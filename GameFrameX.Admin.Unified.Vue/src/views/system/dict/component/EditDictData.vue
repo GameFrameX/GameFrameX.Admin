@@ -6,11 +6,11 @@
         <div class="flex flex-column gap-4">
           <div class="grid grid-cols-2" style="gap: 16px;">
             <div class="field">
-              <label>{{ t('system.dict.dictValue') }} <span class="text-red-500">*</span></label>
+              <FormLabel required>{{ t('system.dict.dictValue') }}</FormLabel>
               <InputText v-model="state.ruleForm.value" :placeholder="t('system.dict.dictValue')" class="w-full"/>
             </div>
             <div class="field">
-              <label>{{ t('common.label.code') }} <span class="text-red-500">*</span></label>
+              <FormLabel required>{{ t('common.label.code') }}</FormLabel>
               <InputText v-model="state.ruleForm.code" :placeholder="t('common.label.code')" class="w-full"/>
             </div>
           </div>
@@ -66,7 +66,7 @@
 import {reactive} from 'vue';
 
 import {globalDictionaryDataUpdatePost, globalDictionaryDataAddPost} from '../../../../api/globalDictionaryData';
-import {UpdateDictDataInput} from '../../../../api/_shared/data-contracts.ts';
+import type {UpdateDictionaryDataRequest} from '../../../../api/globalDictionaryData/types';
 import {isEnabled} from '../../../../utils/isEnabled.ts';
 
 const tagTypeOptions = [
@@ -79,20 +79,16 @@ const tagTypeOptions = [
 
 const props = defineProps({
   title: String,
-  dictTypeId: Number,
 });
 const emits = defineEmits(['query']);
 const state = reactive({
   dialogVisible: false,
-  ruleForm: {} as UpdateDictDataInput,
+  ruleForm: {} as UpdateDictionaryDataRequest,
 });
 
-const openDialog = (row: any) => {
-  state.ruleForm = JSON.parse(JSON.stringify(row));
+const openDialog = (row: UpdateDictionaryDataRequest) => {
+  state.ruleForm = {...row};
   state.ruleForm.isEnabled = isEnabled(state.ruleForm);
-  if (JSON.stringify(row) == '{}') {
-    state.ruleForm.dictTypeId = props.dictTypeId;
-  }
   state.dialogVisible = true;
 };
 
@@ -106,7 +102,7 @@ const cancel = () => {
 };
 
 const submit = async () => {
-  if (state.ruleForm.id != undefined && state.ruleForm.id > 0) {
+  if (state.ruleForm.id) {
     await globalDictionaryDataUpdatePost(state.ruleForm);
   } else {
     await globalDictionaryDataAddPost(state.ruleForm);

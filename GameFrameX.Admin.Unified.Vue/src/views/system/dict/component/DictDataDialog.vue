@@ -76,13 +76,13 @@
       </CrudDataTable>
     </Dialog>
 
-    <EditDictData ref="editDictDataRef" :title="state.editDictDataTitle" :dictTypeId="state.queryParams.dictTypeId"
+    <EditDictData ref="editDictDataRef" :title="state.editDictDataTitle"
                   @query="onQuery"/>
   </div>
 </template>
 
 <script lang="ts" setup name="systemDictData">
-import {onMounted, reactive, ref} from 'vue';
+import {reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../../utils/message.ts';
 import EditDictData from '/@/views/system/dict/component/EditDictData.vue';
 
@@ -109,7 +109,7 @@ const state = reactive({
   queryParams: {
     value: undefined as string | undefined,
     code: undefined as string | undefined,
-    dictTypeId: 0,
+    dictionaryTypeId: '',
   },
   editDictDataTitle: '',
 });
@@ -120,23 +120,30 @@ const tableParams = ref({
   total: 0 as any,
 });
 
-onMounted(async () => {
-  onQuery();
-});
-
 const openDialog = async (row: any) => {
-  state.queryParams.dictTypeId = row.id;
-  onQuery();
+  state.queryParams.dictionaryTypeId = String(row.id);
+  state.queryParams.value = undefined;
+  state.queryParams.code = undefined;
+  state.dictDataData = [];
+  tableParams.value.page = 1;
+  tableParams.value.total = 0;
   state.dialogVisible = true;
+  await onQuery();
 };
 
+let querySequence = 0;
 const onQuery = async () => {
+  const sequence = ++querySequence;
   state.loading = true;
-  let params = Object.assign(state.queryParams, tableParams.value);
-  var res = await globalDictionaryDataPagePost(params);
-  state.dictDataData = res.data.data?.items ?? [];
-  tableParams.value.total = res.data.data?.total;
-  state.loading = false;
+  try {
+    const res = await globalDictionaryDataPagePost({...state.queryParams, ...tableParams.value});
+    if (sequence === querySequence) {
+      state.dictDataData = res.data.data?.items ?? [];
+      tableParams.value.total = res.data.data?.total ?? 0;
+    }
+  } finally {
+    if (sequence === querySequence) state.loading = false;
+  }
 };
 
 const resetQuery = () => {
@@ -147,7 +154,7 @@ const resetQuery = () => {
 
 const openAddDictData = () => {
   state.editDictDataTitle = t('system.dict.addDictData');
-  editDictDataRef.value.openDialog({isEnabled: true, orderNo: 100, dictTypeId: state.queryParams.dictTypeId});
+  editDictDataRef.value.openDialog({isEnabled: true, orderNo: 100, dictionaryTypeId: state.queryParams.dictionaryTypeId});
 };
 
 const openEditDictData = (row: any) => {
