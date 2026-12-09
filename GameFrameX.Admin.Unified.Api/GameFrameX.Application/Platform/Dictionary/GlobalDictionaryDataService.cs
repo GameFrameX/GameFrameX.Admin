@@ -25,6 +25,11 @@ public class GlobalDictionaryDataService : IAdminApiController
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<GlobalDictionaryDataResponse>> PageAsync(PageDictionaryDataRequest input)
     {
+        if (input.DictionaryTypeId <= 0)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
+
         var code = input.Code?.Trim() ?? string.Empty;
         var value = input.Value?.Trim() ?? string.Empty;
         return await _globalDictionaryDataRepository.AsQueryable()
@@ -57,6 +62,7 @@ public class GlobalDictionaryDataService : IAdminApiController
     [DisplayName("增加字典值")]
     public async Task AddDictionaryDataAsync(AddDictionaryDataRequest input)
     {
+        await EnsureDictionaryTypeExistsAsync(input.DictionaryTypeId);
         var isExist = await _globalDictionaryDataRepository.IsAnyAsync(u => u.Code == input.Code && u.DictionaryTypeId == input.DictionaryTypeId);
         if (isExist)
         {
@@ -82,6 +88,7 @@ public class GlobalDictionaryDataService : IAdminApiController
             throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataNotFound);
         }
 
+        await EnsureDictionaryTypeExistsAsync(input.DictionaryTypeId);
         isExist = await _globalDictionaryDataRepository.IsAnyAsync(u => u.Code == input.Code && u.DictionaryTypeId == input.DictionaryTypeId && u.Id != input.Id);
         if (isExist)
         {
@@ -89,6 +96,15 @@ public class GlobalDictionaryDataService : IAdminApiController
         }
 
         await _globalDictionaryDataRepository.Context.UpdateWithOptimisticLockAsync(input.Adapt<GlobalDictionaryDataEntity>());
+    }
+
+    private async Task EnsureDictionaryTypeExistsAsync(long dictionaryTypeId)
+    {
+        if (dictionaryTypeId <= 0 || !await _globalDictionaryDataRepository.Context.Queryable<GlobalDictionaryTypeEntity>()
+                .AnyAsync(u => u.Id == dictionaryTypeId))
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
     }
 
     /// <summary>
