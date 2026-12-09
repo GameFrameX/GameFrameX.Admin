@@ -2,6 +2,8 @@ using GameFrameX.Core.Service.File.Dto;
 using GameFrameX.Core.Service.Business.ObjectStorage;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Entity.Business.ObjectStorage;
+using GameFrameX.Entity.System;
+using GameFrameX.Foundation.Orm.Entity.Filter;
 using GameFrameX.ObjectStorage.Abstract;
 using Microsoft.AspNetCore.StaticFiles;
 
@@ -82,6 +84,9 @@ public class FileService : IAdminApiController
         return new FileResponse
         {
             Id = systemFile.Id,
+            Provider = systemFile.Provider ?? string.Empty,
+            StorageConfigId = systemFile.StorageConfigId,
+            BucketName = systemFile.BucketName,
             Url = systemFile.Url ?? string.Empty,
             SizeKb = systemFile.SizeKb ?? string.Empty,
             Suffix = systemFile.Suffix ?? string.Empty,
@@ -392,20 +397,40 @@ public class FileService : IAdminApiController
     /// <returns></returns>
     [DisplayName("上传电子签名")]
     [ApiDescriptionSettings(Name = "UploadSignature")]
-    public async Task<FileResponse> UploadSignatureAsync([Required] IFormFile file)
+    public Task<FileResponse> UploadSignatureAsync([Required] IFormFile file)
     {
-        var systemUserRepository = _serviceProvider.GetRequiredService<SqlSugarRepository<UserEntity>>();
-        var user = systemUserRepository.GetFirst(u => u.Id == _currentUserContext.UserId);
-        // 删除当前用户已有电子签名
-        if (!string.IsNullOrWhiteSpace(user.Signature) && user.Signature.EndsWith(".png"))
+        return _currentUserContext.SuperAdmin
+            ? SaveUserSignatureAsync<SystemUserEntity>(file)
+            : SaveUserSignatureAsync<UserEntity>(file);
+    }
+
+    private async Task<FileResponse> SaveUserSignatureAsync<TUser>(IFormFile file) where TUser : SystemUserBase, new()
+    {
+        var repository = _serviceProvider.GetRequiredService<SqlSugarRepository<TUser>>();
+        var user = await repository.GetFirstAsync(u => u.Id == _currentUserContext.UserId)
+                   ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+
+        var response = await UploadFileAsync(file, "Upload/Signature");
+        var signature = $"{response.FilePath}/{response.Name}";
+        await repository.UpdateAsync(u => new TUser { Signature = signature, }, u => u.Id == user.Id);
+
+        var previousSignature = user.Signature;
+        if (previousSignature != signature && previousSignature?.EndsWith(".png", StringComparison.OrdinalIgnoreCase) == true
+            && long.TryParse(Path.GetFileNameWithoutExtension(previousSignature), out var previousFileId))
         {
-            var fileId = Path.GetFileNameWithoutExtension(user.Signature);
-            await DeleteFileAsync(new DeleteFileRequest { Id = long.Parse(fileId), });
+            // 同一份上传内容可能命中去重，同时被两个身份表中的账号使用。
+            var database = repository.Context;
+            var usedByPlatform = await database.Queryable<SystemUserEntity>().ClearFilter<ISafeEnabledFilter>()
+                                               .AnyAsync(u => u.Signature == previousSignature);
+            var usedByBusiness = await database.Queryable<UserEntity>().ClearFilter<ISafeEnabledFilter>()
+                                               .AnyAsync(u => u.Signature == previousSignature);
+            if (!usedByPlatform && !usedByBusiness)
+            {
+                await DeleteFileAsync(new DeleteFileRequest { Id = previousFileId, });
+            }
         }
 
-        var res = await UploadFileAsync(file, "Upload/Signature");
-        await systemUserRepository.UpdateAsync(u => new UserEntity { Signature = $"{res.FilePath}/{res.Name}", }, u => u.Id == user.Id);
-        return res;
+        return response;
     }
 
     /// <summary>

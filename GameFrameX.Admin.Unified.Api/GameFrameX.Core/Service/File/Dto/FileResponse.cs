@@ -13,6 +13,16 @@ public class FileResponse
     public string Provider { get; set; } = null!;
 
     /// <summary>
+    /// 上传时使用的对象存储配置 Id。
+    /// </summary>
+    public long? StorageConfigId { get; set; }
+
+    /// <summary>
+    /// 文件所在的对象存储位置。
+    /// </summary>
+    public string? BucketName { get; set; }
+
+    /// <summary>
     /// 名称
     /// </summary>
     public string Name
