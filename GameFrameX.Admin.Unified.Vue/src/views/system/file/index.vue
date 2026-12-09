@@ -78,7 +78,7 @@
       <div>
         <div class="flex flex-column align-items-center justify-center border-dashed border-2 border-round p-5 cursor-pointer hover:border-primary" @click="triggerFileInput">
           <i class="fa-solid fa-cloud-arrow-up" style="font-size: 40px; color: var(--p-text-color-secondary)"></i>
-          <div class="mt-2">{{ t('system.file.dragOrClick') }}<em>{{ t('system.file.clickUpload') }}</em></div>
+          <FormLabel required class="mt-2">{{ t('system.file.dragOrClick') }}<em>{{ t('system.file.clickUpload') }}</em></FormLabel>
           <input ref="fileInputRef" type="file" style="display: none" accept=".jpg,.png,.bmp,.gif,.txt,.pdf,.xlsx,.docx" @change="onFileSelect"/>
         </div>
         <div v-if="selectedFile" class="mt-2 text-sm">{{ selectedFile.name }}</div>
@@ -120,8 +120,9 @@ import '@vue-office/excel/lib/index.css'
 import {useCrudTable} from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 import EditSysFile from '/@/views/system/file/component/EditSysFile.vue'
-import {downloadByUrl} from '../../../utils/download.ts'
-import {filePagePost, fileDeletePost, fileUploadFilePost} from '../../../api/file';
+import {downloadByData} from '../../../utils/download.ts'
+import {resolveBackendFileUrl} from '../../../utils/fileUrl.ts'
+import {filePagePost, fileDeletePost, fileDownloadFilePost, fileUploadFilePost} from '../../../api/file';
 import {FileEntity} from '../../../api/_shared/data-contracts.ts'
 import type {CrudAction, CrudColumnConfig} from '../../../components/crud-data-table/types.ts'
 import {formatUnix} from '../../../utils/formatTime.ts'
@@ -217,14 +218,15 @@ const onFileSelect = (event: Event) => {
 
 const uploadFile = async () => {
   if (!selectedFile.value) return
-  await fileUploadFilePost(selectedFile.value)
+  await fileUploadFilePost({file: selectedFile.value})
   onQuery()
   showSuccess(t('system.file.uploadSuccess'))
   dialogUploadVisible.value = false
 }
 
-const downloadFile = async (row: any) => {
-  downloadByUrl({url: getFileUrl(row)})
+const downloadFile = async (row: FileEntity) => {
+  const res = await fileDownloadFilePost({id: String(row.id)}, {format: 'blob'})
+  downloadByData(res.data, `${row.fileName ?? row.id}${row.suffix ?? ''}`)
 }
 
 const openEditSysFile = (row: any) => {
@@ -261,11 +263,8 @@ const openFilePreviewDialog = async (row: any) => {
 }
 
 const getFileUrl = (row: FileEntity): string => {
-  if (row.bucketName == 'Local') {
-    return `/${row.filePath}/${row.id}${row.suffix}`
-  } else {
-    return row.url!
-  }
+  const url = row.url || (row.bucketName === 'Local' ? `${row.filePath}/${row.id}${row.suffix}` : '')
+  return resolveBackendFileUrl(url)
 }
 
 const renderedHandler = () => {

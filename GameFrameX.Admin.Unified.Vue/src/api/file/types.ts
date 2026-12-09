@@ -26,6 +26,10 @@ export interface FileResponse {
   id?: string;
   /** 提供者 */
   provider?: string | null;
+  /** 上传时使用的对象存储配置 Id。 */
+  storageConfigId?: string | null;
+  /** 文件所在的对象存储位置。 */
+  bucketName?: string | null;
   /** 名称 */
   name?: string | null;
   /** URL */

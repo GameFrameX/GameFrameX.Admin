@@ -78303,6 +78303,16 @@
             "description": "提供者",
             "nullable": true
           },
+          "StorageConfigId": {
+            "type": "string",
+            "description": "上传时使用的对象存储配置 Id。",
+            "nullable": true
+          },
+          "BucketName": {
+            "type": "string",
+            "description": "文件所在的对象存储位置。",
+            "nullable": true
+          },
           "Name": {
             "type": "string",
             "description": "名称",
