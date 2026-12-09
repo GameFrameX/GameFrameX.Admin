@@ -90,6 +90,7 @@ const viteConfig = defineConfig((mode: ConfigEnv) => {
 			port: env.VITE_PORT as unknown as number,
 			open: JSON.parse(env.VITE_OPEN),
 			hmr: true,
+			watch: { ignored: ['**/e2e/.e2e/**'] },
 		},
 		build: {
 			outDir: 'build/dist',
