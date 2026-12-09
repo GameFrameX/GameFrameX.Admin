@@ -97,18 +97,6 @@ defineExpose({
   display: contents;
 }
 
-:global(.server-config-edit-dialog .base-edit-dialog-grid) {
-  grid-template-columns: 120px minmax(0, 1fr);
-}
-
-:global(.server-config-edit-dialog .form-label) {
-  align-self: center;
-  min-width: 0;
-  line-height: 1.35;
-  white-space: normal !important;
-  word-break: break-word;
-}
-
 .md5-readonly {
   font-family: var(--font-mono, monospace);
   word-break: break-all;

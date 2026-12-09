@@ -269,18 +269,6 @@ onChannelQuery()
   display: contents;
 }
 
-:global(.feature-switch-edit-dialog .base-edit-dialog-grid) {
-  grid-template-columns: 120px minmax(0, 1fr);
-}
-
-:global(.feature-switch-edit-dialog .form-label) {
-  align-self: center;
-  min-width: 0;
-  line-height: 1.35;
-  white-space: normal !important;
-  word-break: break-word;
-}
-
 .value-json-error {
   grid-column: 1 / -1;
   margin-bottom: 8px;

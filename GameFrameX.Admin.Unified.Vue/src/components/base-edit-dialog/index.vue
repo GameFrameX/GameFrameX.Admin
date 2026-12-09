@@ -1,20 +1,13 @@
 <template>
-  <Dialog v-model:visible="dialogVisible" modal :draggable="draggable" :header="title" :style="{ width: width }" class="base-edit-dialog">
+  <Dialog v-model:visible="dialogVisible" modal :draggable="draggable" :header="title"
+          :style="{ width: typeof width === 'number' ? `${width}px` : width }" class="base-edit-dialog"
+          :pt="{ content: { style: { maxHeight: scrollable ? scrollMaxHeight : undefined } } }">
     <Form :key="formKey" ref="formRef" :initialValues="ruleForm" :resolver="resolver" @submit="onFormSubmit">
-      <ScrollPanel v-if="scrollable" :style="{ maxHeight: scrollMaxHeight }">
-        <!-- id 走 hidden input：v-show 隐藏仍会被浏览器当用户名自动填充（表单含 Password 字段时），
-             导致新增被填成登录账号、误判为编辑走 update 接口（E2E 实测 400） -->
-        <InputText type="hidden" name="id" v-model="ruleForm.id" autocomplete="off"/>
-        <div class="base-edit-dialog-grid" :style="gridVars">
-          <slot :ruleForm="ruleForm" :isEditor="isEditor"/>
-        </div>
-      </ScrollPanel>
-      <template v-else>
-        <InputText type="hidden" name="id" v-model="ruleForm.id" autocomplete="off"/>
-        <div class="base-edit-dialog-grid" :style="gridVars">
-          <slot :ruleForm="ruleForm" :isEditor="isEditor"/>
-        </div>
-      </template>
+      <!-- 保持 ID 输入为 hidden，避免浏览器自动填充登录账号，导致新增误走更新接口。 -->
+      <InputText type="hidden" name="id" v-model="ruleForm.id" autocomplete="off"/>
+      <div class="base-edit-dialog-grid" :style="gridVars">
+        <slot :ruleForm="ruleForm" :isEditor="isEditor"/>
+      </div>
     </Form>
     <template #footer>
       <slot name="footer">
@@ -113,21 +106,46 @@ defineExpose({openDialog, isEditor, ruleForm, submit, cancel})
 </script>
 
 <style scoped>
-:deep(.p-select),
-:deep(.p-inputnumber) {
-  width: 100%;
+.base-edit-dialog {
+  max-inline-size: calc(100vw - 32px);
 }
 
-/* ScrollPanel 自定义滚动条悬浮在右侧，给内容留右内边距避免出现滚动时压住字段右边缘 */
-:deep(.p-scrollpanel-content) {
-  padding-right: 10px;
+.base-edit-dialog :deep(.p-dialog-content) {
+  scrollbar-gutter: stable;
 }
 
 .base-edit-dialog-grid {
+  --bed-columns: minmax(0, var(--bed-label-width, 120px)) minmax(0, 1fr);
   display: grid;
-  grid-template-columns: var(--bed-label-width, 120px) minmax(0, 1fr);
+  grid-template-columns: var(--bed-columns);
   gap: var(--bed-gap, 12px 16px);
   align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.base-edit-dialog-grid :deep(.form-label) {
+  align-items: baseline;
+  min-inline-size: 0;
+  white-space: normal;
+}
+
+.base-edit-dialog-grid :deep(:is(.p-select, .p-inputnumber)) {
+  inline-size: 100%;
+}
+
+.base-edit-dialog-grid :deep(:is(input, textarea, .p-select, .p-multiselect, .p-inputnumber, .p-datepicker, .p-password, .p-autocomplete)) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.base-edit-dialog-grid :deep(:is(.p-select-label:not(input), .p-multiselect-label)) {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.base-edit-dialog-grid :deep(.p-textarea) {
+  resize: vertical;
 }
 
 .base-edit-dialog-footer {
@@ -139,7 +157,7 @@ defineExpose({openDialog, isEditor, ruleForm, submit, cancel})
 
 @media (max-width: 640px) {
   .base-edit-dialog-grid {
-    grid-template-columns: minmax(0, 1fr);
+    --bed-columns: minmax(0, 1fr);
   }
 
   .base-edit-dialog-footer {

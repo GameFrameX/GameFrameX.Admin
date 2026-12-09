@@ -44,24 +44,17 @@ const showDividerTitle = computed(() => props.variant === 'divider' && !!props.t
 .base-edit-field-group__title {
   color: var(--p-text-muted-color);
   font-weight: 500;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .base-edit-field-group :deep(.p-divider) {
   margin: 16px 0;
 }
 
-/* 继承父级下发的 --bed-label-width / --bed-gap,保证分组内外标签对齐、间距一致 */
 .base-edit-field-group__grid {
   display: grid;
-  grid-template-columns: var(--bed-label-width, 120px) minmax(0, 1fr);
+  grid-template-columns: var(--bed-columns);
   gap: var(--bed-gap, 12px 16px);
   align-items: start;
-}
-
-@media (max-width: 640px) {
-  .base-edit-field-group__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

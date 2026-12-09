@@ -304,18 +304,6 @@ defineExpose({openDialog})
   display: contents;
 }
 
-:global(.global-info-content-edit-dialog .base-edit-dialog-grid) {
-  grid-template-columns: 120px minmax(0, 1fr);
-}
-
-:global(.global-info-content-edit-dialog .form-label) {
-  align-self: start;
-  min-width: 0;
-  line-height: 1.35;
-  white-space: normal !important;
-  word-break: break-word;
-}
-
 .global-info-content-edit-dialog__editor {
   min-width: 0;
 }
