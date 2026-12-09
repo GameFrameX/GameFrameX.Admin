@@ -67,7 +67,7 @@ public sealed class PlatformCaptchaImageSettings
     public string BackgroundColor { get; set; } = "#ffffff";
 
     /// <summary>
-    /// 前景颜色，多个颜色用逗号分隔；空值使用库默认颜色集。
+    /// 前景颜色，多个颜色用逗号分隔，空值使用与背景反差较大的黑色或白色。
     /// </summary>
     public string ForegroundColors { get; set; } = string.Empty;
 
