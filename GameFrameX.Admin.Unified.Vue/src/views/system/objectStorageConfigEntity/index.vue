@@ -129,7 +129,7 @@ const pageStorageConfigs = async (params: any) => {
   const total = result.total ?? 0
   return {
     data: {
-      result: {
+      data: {
         items: items.map(normalizeRow),
         total,
       },
@@ -192,7 +192,7 @@ const openAddStorageConfig = () => {
 
 const openEditStorageConfig = async (row: any) => {
   editTitle.value = t('system.objectStorage.editConfig')
-  const res = await objectStorageConfigDetailGet(toApiId(row.id))
+  const res = await objectStorageConfigDetailGet({id: toApiId(row.id)})
   editDialogRef.value?.openDialog(normalizeRow(readResult(res)))
 }
 
@@ -203,14 +203,14 @@ const onDeleteStorageConfig = async (row: any) => {
     {type: 'danger'},
   )
   if (!confirmed) return
-  const res = await objectStorageConfigDetailGet(toApiId(row.id))
+  const res = await objectStorageConfigDetailGet({id: toApiId(row.id)})
   await deleteStorageConfig(normalizeRow(readResult(res)))
   showSuccess(t('message.common.message.deleteSuccess'))
   onQuery()
 }
 
 const testConnection = async (row: any) => {
-  const res = await objectStorageConfigTestConnectionGet(toApiId(row.id))
+  const res = await objectStorageConfigTestConnectionGet({id: toApiId(row.id)})
   if (readResult(res) !== true) {
     showError(t('system.objectStorage.testConnectionFailed'))
     return
@@ -226,7 +226,7 @@ const toggleEnabled = async (row: any) => {
   )
   if (!confirmed) return
 
-  const res = await objectStorageConfigDetailGet(toApiId(row.id))
+  const res = await objectStorageConfigDetailGet({id: toApiId(row.id)})
   const detail = normalizeRow(readResult(res))
   const input: UpdateObjectStorageConfigInput = {
     id: toApiId(detail.id),

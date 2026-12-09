@@ -60,9 +60,7 @@
 
       <template v-if="schema">
         <template v-for="field in schema.fields" :key="field.key">
-          <FormLabel :name="field.key">
-            {{ field.label }}<span v-if="field.required" class="object-storage-field-required">*</span>
-          </FormLabel>
+          <FormLabel :name="field.key" :required="field.required">{{ field.label }}</FormLabel>
           <FormField :name="field.key" v-slot="{ props: fProps }">
             <div class="object-storage-field">
               <InputText
@@ -299,7 +297,7 @@ const loadSchema = async (provider: string): Promise<StorageSchema | null> => {
     return null
   }
   try {
-    const res = await objectStorageConfigSchemaGet(normalized)
+    const res = await objectStorageConfigSchemaGet({provider: normalized})
     const next = normalizeSchema(readResult(res))
     schema.value = next
     return next
@@ -448,10 +446,6 @@ defineExpose({
   font-size: 12px;
 }
 
-.object-storage-field-required {
-  color: var(--p-red-500);
-  margin-left: 2px;
-}
 
 .object-storage-field-mono {
   line-height: 1.5;
