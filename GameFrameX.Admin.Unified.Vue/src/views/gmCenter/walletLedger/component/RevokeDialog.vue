@@ -8,9 +8,9 @@
       <div class="form-grid">
         <label>{{ t('message.onlineCenter.walletLedger.search.serverId') }}</label>
         <InputText :modelValue="effectiveServerId" disabled />
-        <label>{{ t('message.onlineCenter.walletLedger.search.playerId') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.walletLedger.search.playerId') }}</FormLabel>
         <InputText v-model="playerId" :placeholder="t('message.onlineCenter.walletLedger.search.pleaseEnterPlayerId')" />
-        <label>{{ t('message.onlineCenter.walletLedger.transactionIdLabel') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.walletLedger.transactionIdLabel') }}</FormLabel>
         <InputText v-model="transactionId"
                    :placeholder="t('message.onlineCenter.walletLedger.pleaseEnterTransactionId')" />
         <label>{{ t('message.onlineCenter.walletLedger.businessOrderNumber') }}</label>
@@ -18,9 +18,9 @@
                    :placeholder="t('message.onlineCenter.walletLedger.businessOrderNumberPlaceholder')" />
       </div>
       <div>
-        <label class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium text-color-secondary">
           {{ t('message.onlineCenter.walletLedger.reasonLabel') }}
-        </label>
+        </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1"
                   :placeholder="t('message.onlineCenter.walletLedger.reasonPlaceholder')" />
         <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>

@@ -33,7 +33,7 @@
       <FormLabel>{{ t('message.gameBusiness.isAllPost') }}</FormLabel>
       <div><ToggleSwitch v-model="ruleForm.isAllPost"/></div>
       <TextField v-model="ruleForm.subTitle" name="subTitle" :label="t('message.gameBusiness.mail.subTitle')" :placeholder="t('message.gameBusiness.mail.pleaseEnterSubTitle')" maxlength="255"/>
-      <FormLabel name="playerIdListJson">{{ t('message.gameBusiness.mail.playerIdList') }}</FormLabel>
+      <FormLabel name="playerIdListJson" :required="!ruleForm.isAllPost">{{ t('message.gameBusiness.mail.playerIdList') }}</FormLabel>
       <FormField name="playerIdListJson" v-slot="{ props: fProps, invalid, error }">
         <MultiSelect v-bind="fProps" v-model="selectedPlayerIds" :options="playerOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.mail.searchPlayerId')" showClear filter class="w-full" :loading="false" :disabled="playerOptions.length === 0"/>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>

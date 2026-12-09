@@ -11,13 +11,13 @@
         <div class="grid" style="gap: 0px">
           <div class="col-12 mb20">
             <div class="field mb20">
-              <label>{{ t('system.database.columnName') }}</label>
+              <FormLabel required>{{ t('system.database.columnName') }}</FormLabel>
               <InputText v-model="state.ruleForm.dbColumnName" :placeholder="t('system.database.columnName')" class="w100"/>
             </div>
           </div>
           <div class="col-12 mb20">
             <div class="field mb20">
-              <label>{{ t('common.label.description') }}</label>
+              <FormLabel required>{{ t('common.label.description') }}</FormLabel>
               <Textarea v-model="state.ruleForm.columnDescription" :placeholder="t('system.database.columnDescription')" class="w100" rows="3"/>
             </div>
           </div>

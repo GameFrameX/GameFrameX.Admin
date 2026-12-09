@@ -19,17 +19,17 @@
           </div>
 
           <div class="field">
-            <label for="permitLimit">{{ t('platformRateLimitConfig.permitLimit') }}</label>
+            <FormLabel required for="permitLimit">{{ t('platformRateLimitConfig.permitLimit') }}</FormLabel>
             <InputNumber id="permitLimit" v-model="form.permitLimit" class="w-full" :min="1" :max="100000" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="windowSeconds">{{ t('platformRateLimitConfig.windowSeconds') }}</label>
+            <FormLabel required for="windowSeconds">{{ t('platformRateLimitConfig.windowSeconds') }}</FormLabel>
             <InputNumber id="windowSeconds" v-model="form.windowSeconds" class="w-full" :min="1" :max="3600" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="queueLimit">{{ t('platformRateLimitConfig.queueLimit') }}</label>
+            <FormLabel required for="queueLimit">{{ t('platformRateLimitConfig.queueLimit') }}</FormLabel>
             <InputNumber id="queueLimit" v-model="form.queueLimit" class="w-full" :min="0" :max="100000" :useGrouping="false"/>
           </div>
         </div>

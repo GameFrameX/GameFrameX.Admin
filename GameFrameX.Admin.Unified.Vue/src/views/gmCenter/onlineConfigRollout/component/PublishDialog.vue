@@ -6,26 +6,26 @@
         {{ t('message.onlineCenter.configRollout.publishHint') }}
       </div>
       <div class="form-grid">
-        <label>{{ t('message.onlineCenter.configRollout.configKind') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.configRollout.configKind') }}</FormLabel>
         <Select v-model="configKind" :options="kindOptions" optionLabel="label" optionValue="value"
                 :placeholder="t('message.onlineCenter.configRollout.configKindPlaceholder')" />
-        <label>{{ t('message.onlineCenter.configRollout.configKey') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.configRollout.configKey') }}</FormLabel>
         <InputNumber v-model="configKey" :useGrouping="false"
                      :placeholder="t('message.onlineCenter.configRollout.configKeyPlaceholder')" />
-        <label>{{ t('message.onlineCenter.configRollout.segmentId') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.configRollout.segmentId') }}</FormLabel>
         <Select v-model="segmentId" :options="segmentOptions" optionLabel="label" optionValue="value"
                 :loading="segmentLoading" :placeholder="t('message.onlineCenter.configRollout.segmentPlaceholder')" />
         <label>{{ t('message.onlineCenter.configRollout.serverId') }}</label>
         <InputText :modelValue="effectiveServerId" disabled />
-        <label>{{ t('message.onlineCenter.configRollout.percent') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.configRollout.percent') }}</FormLabel>
         <InputNumber v-model="percent" :min="1" :max="100" :useGrouping="false"
                      :placeholder="t('message.onlineCenter.configRollout.percentPlaceholder')" />
       </div>
       <small class="text-color-secondary">{{ t('message.onlineCenter.configRollout.percentHint') }}</small>
       <div>
-        <label class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium text-color-secondary">
           {{ t('message.onlineCenter.configRollout.reasonLabel') }}
-        </label>
+        </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1"
                   :placeholder="t('message.onlineCenter.configRollout.reasonPlaceholder')" />
         <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>

@@ -16,7 +16,7 @@
           {{ t('message.onlineCenter.controlledOperation.hint') }}
         </div>
         <div v-block-loading="loading" class="form-grid">
-          <label>{{ t('message.onlineCenter.controlledOperation.commandKind') }}</label>
+          <FormLabel required>{{ t('message.onlineCenter.controlledOperation.commandKind') }}</FormLabel>
           <div>
             <Select
               v-model="form.commandKind"
@@ -31,7 +31,7 @@
           </div>
 
           <template v-if="targetField === 'ticketId'">
-            <label>{{ t('message.onlineCenter.controlledOperation.ticketId') }}</label>
+            <FormLabel required>{{ t('message.onlineCenter.controlledOperation.ticketId') }}</FormLabel>
             <div>
               <InputText v-model="form.ticketId" class="w-full"
                          :placeholder="t('message.onlineCenter.controlledOperation.pleaseEnterTicketId')" />
@@ -39,7 +39,7 @@
             </div>
           </template>
           <template v-else-if="targetField === 'matchId'">
-            <label>{{ t('message.onlineCenter.controlledOperation.matchId') }}</label>
+            <FormLabel required>{{ t('message.onlineCenter.controlledOperation.matchId') }}</FormLabel>
             <div>
               <InputText v-model="form.matchId" class="w-full"
                          :placeholder="t('message.onlineCenter.controlledOperation.pleaseEnterMatchId')" />
@@ -47,7 +47,7 @@
             </div>
           </template>
           <template v-else-if="targetField === 'playerId'">
-            <label>{{ t('message.onlineCenter.controlledOperation.playerId') }}</label>
+            <FormLabel required>{{ t('message.onlineCenter.controlledOperation.playerId') }}</FormLabel>
             <div>
               <InputText v-model="form.playerId" class="w-full"
                          :placeholder="t('message.onlineCenter.controlledOperation.pleaseEnterPlayerId')" />
@@ -56,10 +56,7 @@
           </template>
 
           <template v-if="directional">
-            <label>
-              {{ t('message.onlineCenter.controlledOperation.direction') }}
-              <span class="text-red-500">*</span>
-            </label>
+            <FormLabel required>{{ t('message.onlineCenter.controlledOperation.direction') }}</FormLabel>
             <div>
               <Select v-model="form.direction"
                       class="onlineControlledOperation-direction w-full"
@@ -72,20 +69,14 @@
             </div>
           </template>
 
-          <label>
-            {{ t('message.onlineCenter.controlledOperation.reason') }}
-            <span class="text-red-500">*</span>
-          </label>
+          <FormLabel required>{{ t('message.onlineCenter.controlledOperation.reason') }}</FormLabel>
           <div>
             <Textarea v-model="form.reason" :rows="3" :autoResize="true" class="w-full"
                       :placeholder="t('message.onlineCenter.controlledOperation.reasonPlaceholder')" />
             <small v-if="errors.reason" class="text-red-500">{{ t('message.onlineCenter.controlledOperation.reasonRequired') }}</small>
           </div>
 
-          <label>
-            {{ t('message.onlineCenter.controlledOperation.reviewerOperatorId') }}
-            <span class="text-red-500">*</span>
-          </label>
+          <FormLabel required>{{ t('message.onlineCenter.controlledOperation.reviewerOperatorId') }}</FormLabel>
           <div>
             <InputText v-model="form.reviewerOperatorId" class="w-full"
                        :placeholder="t('message.onlineCenter.controlledOperation.pleaseEnterReviewer')" />

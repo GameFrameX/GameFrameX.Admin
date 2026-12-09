@@ -5,7 +5,7 @@
         <div><span class="meta-label">{{ t('message.gameBusiness.trustSafety.penalty.targetId') }}:</span> {{ row?.targetId }}</div>
         <div><span class="meta-label">{{ t('message.gameBusiness.trustSafety.penalty.actionType') }}:</span> {{ actionTypeLabel }}</div>
       </div>
-      <FormLabel>{{ t('message.gameBusiness.trustSafety.penalty.pleaseEnterRevokeReason') }}</FormLabel>
+      <FormLabel required>{{ t('message.gameBusiness.trustSafety.penalty.pleaseEnterRevokeReason') }}</FormLabel>
       <Textarea v-model="reason" rows="4" maxlength="1024" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseEnterRevokeReason')" :invalid="invalid" />
       <small v-if="invalid" class="p-error">{{ t('message.gameBusiness.trustSafety.penalty.pleaseEnterRevokeReason') }}</small>
     </div>

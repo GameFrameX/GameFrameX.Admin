@@ -52,9 +52,7 @@
 
       <template v-if="schema">
         <template v-for="field in schema.fields" :key="field.key">
-          <FormLabel :name="field.key">
-            {{ field.label }}<span v-if="field.required" class="field-required">*</span>
-          </FormLabel>
+          <FormLabel :name="field.key" :required="field.required">{{ field.label }}</FormLabel>
           <FormField :name="field.key" v-slot="{ props: fProps }">
             <div class="dynamic-field">
               <InputText
@@ -346,10 +344,6 @@ defineExpose({
   margin-top: 4px;
 }
 
-.field-required {
-  color: var(--p-red-500);
-  margin-left: 2px;
-}
 
 .full-span {
   grid-column: 1 / -1;

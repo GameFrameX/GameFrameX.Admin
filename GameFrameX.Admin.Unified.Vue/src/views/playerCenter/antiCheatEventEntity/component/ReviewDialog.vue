@@ -12,7 +12,7 @@
         </div>
       </div>
       <div class="field">
-        <label class="required">{{ t('message.gameBusiness.antiCheat.review.target') }}</label>
+        <FormLabel required>{{ t('message.gameBusiness.antiCheat.review.target') }}</FormLabel>
         <Select v-model="form.manualReviewState" :options="REVIEW_TARGET_OPTIONS" optionLabel="label" optionValue="value"
                 :placeholder="t('message.gameBusiness.antiCheat.review.pleaseSelectTarget')" class="w-full" filter/>
       </div>
@@ -91,6 +91,5 @@ defineExpose({open})
 <style scoped>
 .antiCheat-review .field { margin-bottom: 12px; }
 .antiCheat-review .field label { display: block; margin-bottom: 4px; }
-.antiCheat-review .field label.required::after { content: ' *'; color: var(--red-500); }
 .antiCheat-review .readonly { color: var(--p-text-muted-color); }
 </style>

@@ -11,13 +11,13 @@
         <div class="grid" style="gap: 0px">
           <div class="col-12 mb20">
             <div class="field mb20">
-              <label>{{ t('system.openAccess.accessName') }}</label>
+              <FormLabel required>{{ t('system.openAccess.accessName') }}</FormLabel>
               <InputText v-model="state.ruleForm.accessKey" :placeholder="t('system.openAccess.accessName')" class="w100"/>
             </div>
           </div>
           <div class="col-12 mb20">
             <div class="field mb20">
-              <label>{{ t('system.openAccess.authToken') }}</label>
+              <FormLabel required>{{ t('system.openAccess.authToken') }}</FormLabel>
               <div class="flex">
                 <InputText v-model="state.ruleForm.accessSecret" :placeholder="t('system.openAccess.authToken')" class="w100"/>
                 <Button severity="secondary" @click="createSecret">生成密钥</Button>
@@ -26,7 +26,7 @@
           </div>
           <div class="col-6 mb20">
             <div class="field mb20">
-              <label>{{ t('message.system.openAccess.bindUser') }}</label>
+              <FormLabel required>{{ t('message.system.openAccess.bindUser') }}</FormLabel>
               <Select v-model="state.ruleForm.bindUserId" :options="userDataOptions" optionLabel="label" optionValue="id" placeholder="绑定用户" filter showClear class="w100"/>
             </div>
           </div>

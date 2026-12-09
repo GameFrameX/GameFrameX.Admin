@@ -5,21 +5,21 @@
       <form @submit.prevent>
         <div class="grid grid-cols-2" style="gap: 16px;">
           <div class="field">
-            <label>{{ t('system.job.triggerId') }} <span class="text-red-500">*</span></label>
+            <FormLabel required>{{ t('system.job.triggerId') }}</FormLabel>
             <InputText v-model="state.ruleForm.triggerId" :placeholder="t('system.job.triggerId')" class="w-full"/>
           </div>
           <div class="field">
-            <label>{{ t('system.job.triggerType') }}</label>
+            <FormLabel required>{{ t('system.job.triggerType') }}</FormLabel>
             <Select filter v-model="state.ruleForm.triggerType" :options="triggerTypeOptions" optionLabel="label"
                     optionValue="value" class="w-full"/>
           </div>
           <div v-if="state.ruleForm.triggerType == 'GameFrameX.Core.Job.PeriodTrigger'" class="field">
-            <label>{{ t('system.job.periodMs') }}</label>
+            <FormLabel required>{{ t('system.job.periodMs') }}</FormLabel>
             <InputNumber v-model="periodValue" :placeholder="t('system.job.periodMs')" :min="1000" :step="1000"
                          class="w-full"/>
           </div>
           <div v-else class="field col-span-2">
-            <label>{{ t('system.job.cronTrigger') }}</label>
+            <FormLabel required>{{ t('system.job.cronTrigger') }}</FormLabel>
             <div class="flex gap-2 align-items-center">
               <InputText v-model="cronValue" :placeholder="t('system.job.cronExpression')" class="flex-1"/>
               <Menu ref="macroMenuRef" :model="macroMenuItems" :popup="true"/>

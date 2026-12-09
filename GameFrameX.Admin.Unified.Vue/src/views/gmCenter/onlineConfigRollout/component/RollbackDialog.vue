@@ -14,16 +14,16 @@
         <InputText :modelValue="row?.configVersion ?? ''" disabled />
         <label>{{ t('message.onlineCenter.configRollout.targetVersion') }}</label>
         <InputText :modelValue="row?.targetVersion > 0 ? row.targetVersion : '-'" disabled />
-        <label>{{ t('message.onlineCenter.configRollout.rollbackTo') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.configRollout.rollbackTo') }}</FormLabel>
         <InputNumber v-model="targetVersion" :min="1" :useGrouping="false"
                      :placeholder="t('message.onlineCenter.configRollout.rollbackToPlaceholder')" />
         <label>{{ t('message.onlineCenter.configRollout.serverId') }}</label>
         <InputText :modelValue="row?.serverId ?? ''" disabled />
       </div>
       <div>
-        <label class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium text-color-secondary">
           {{ t('message.onlineCenter.configRollout.reasonLabel') }}
-        </label>
+        </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1"
                   :placeholder="t('message.onlineCenter.configRollout.rollbackReasonPlaceholder')" />
         <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>

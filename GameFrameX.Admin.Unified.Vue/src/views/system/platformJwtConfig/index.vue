@@ -17,7 +17,7 @@
 
         <div class="form-grid">
           <div class="field">
-            <label for="issuerSigningKey">{{ t('platformJwtConfig.issuerSigningKey') }}</label>
+            <FormLabel required for="issuerSigningKey">{{ t('platformJwtConfig.issuerSigningKey') }}</FormLabel>
             <Password
                 id="issuerSigningKey"
                 v-model="form.issuerSigningKey"
@@ -30,17 +30,17 @@
           </div>
 
           <div class="field">
-            <label for="validIssuer">{{ t('platformJwtConfig.validIssuer') }}</label>
+            <FormLabel required for="validIssuer">{{ t('platformJwtConfig.validIssuer') }}</FormLabel>
             <InputText id="validIssuer" v-model="form.validIssuer" class="w-full" maxlength="128"/>
           </div>
 
           <div class="field">
-            <label for="validAudience">{{ t('platformJwtConfig.validAudience') }}</label>
+            <FormLabel required for="validAudience">{{ t('platformJwtConfig.validAudience') }}</FormLabel>
             <InputText id="validAudience" v-model="form.validAudience" class="w-full" maxlength="128"/>
           </div>
 
           <div class="field">
-            <label for="clockSkew">{{ t('platformJwtConfig.clockSkew') }}</label>
+            <FormLabel required for="clockSkew">{{ t('platformJwtConfig.clockSkew') }}</FormLabel>
             <InputNumber id="clockSkew" v-model="form.clockSkew" class="w-full" :min="0" :max="300" :useGrouping="false"/>
           </div>
         </div>

@@ -8,7 +8,7 @@
         <div><span class="text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.status') }}：</span>{{ statusDesc(row.status) }}</div>
         <div class="white-space-nowrap overflow-hidden text-overflow-ellipsis"><span class="text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.idempotencyKey') }}：</span>{{ row.idempotencyKey }}</div>
       </div>
-      <div class="font-medium text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.reasonLabel') }}</div>
+      <FormLabel required class="font-medium text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.reasonLabel') }}</FormLabel>
       <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full"
                 :placeholder="t('message.gameBusiness.orderFulfillment.reasonPlaceholder')" />
       <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>

@@ -19,7 +19,7 @@
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.isEnabled') }}</FormLabel>
       <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
-      <FormLabel>{{ t('message.gameBusiness.rewardTemplate.rewardItems') }}</FormLabel>
+      <FormLabel name="rewardItemsJson">{{ t('message.gameBusiness.rewardTemplate.rewardItems') }}</FormLabel>
       <RewardItemsEditor v-model="ruleForm.rewardItemsJson"/>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
     </template>

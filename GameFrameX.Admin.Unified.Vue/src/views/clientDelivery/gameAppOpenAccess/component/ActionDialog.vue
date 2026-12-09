@@ -9,7 +9,7 @@
         </div>
       </div>
 
-      <div class="font-medium text-color-secondary">{{ t('message.gameBusiness.openAccess.reasonLabel') }}</div>
+      <FormLabel :required="requiresReason" class="font-medium text-color-secondary">{{ t('message.gameBusiness.openAccess.reasonLabel') }}</FormLabel>
       <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full"
                 :placeholder="t('message.gameBusiness.openAccess.reasonPlaceholder')" />
       <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>
@@ -47,6 +47,7 @@ const visible = ref(false)
 const loading = ref(false)
 const row = ref<any>(null)
 const action = ref<ActionType>('revoke')
+const requiresReason = computed(() => action.value === 'revoke')
 const reason = ref('')
 const reasonError = ref('')
 
@@ -112,7 +113,7 @@ const confirm = async () => {
   const trimmed = reason.value.trim()
 
   // 吊销必须填写原因
-  if (action.value === 'revoke' && !trimmed) {
+  if (requiresReason.value && !trimmed) {
     reasonError.value = t('message.gameBusiness.openAccess.reasonRequired')
     return
   }

@@ -6,7 +6,7 @@
         {{ t('message.onlineCenter.playerSegment.editHint') }}
       </div>
       <div class="form-grid">
-        <label>{{ t('message.onlineCenter.playerSegment.name') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.playerSegment.name') }}</FormLabel>
         <InputText v-model="form.name" :placeholder="t('message.onlineCenter.playerSegment.namePlaceholder')" />
         <label>{{ t('common.label.description') }}</label>
         <InputText v-model="form.description" :placeholder="t('message.onlineCenter.playerSegment.descriptionPlaceholder')" />
@@ -17,12 +17,19 @@
         <Button :label="t('message.onlineCenter.playerSegment.addCondition')" icon="fa-solid fa-plus" size="small"
                 outlined @click="addCondition" />
       </div>
-      <div v-for="(condition, idx) in conditions" :key="idx" class="flex gap-2 align-items-center">
-        <Select v-model="condition.field" :options="fieldOptions" optionLabel="label" optionValue="value"
-                :placeholder="t('message.onlineCenter.playerSegment.fieldPlaceholder')" class="flex-1" />
-        <Select v-model="condition.op" :options="opOptions" optionLabel="label" optionValue="value"
-                :placeholder="t('message.onlineCenter.playerSegment.opPlaceholder')" class="w-8rem" />
-        <InputText v-model="condition.value" :placeholder="t('message.onlineCenter.playerSegment.valuePlaceholder')" class="flex-1" />
+      <div v-for="(condition, idx) in conditions" :key="idx" class="flex gap-2 align-items-end">
+        <div class="flex-1 flex flex-column gap-1">
+          <FormLabel :for="`segment-field-${idx}`" :required="hasConditionInput(condition)">{{ t('message.onlineCenter.playerSegment.fieldPlaceholder') }}</FormLabel>
+          <Select :inputId="`segment-field-${idx}`" v-model="condition.field" :options="fieldOptions" optionLabel="label" optionValue="value" />
+        </div>
+        <div class="w-8rem flex flex-column gap-1">
+          <FormLabel :for="`segment-operator-${idx}`" :required="hasConditionInput(condition)">{{ t('message.onlineCenter.playerSegment.opPlaceholder') }}</FormLabel>
+          <Select :inputId="`segment-operator-${idx}`" v-model="condition.op" :options="opOptions" optionLabel="label" optionValue="value" />
+        </div>
+        <div class="flex-1 flex flex-column gap-1">
+          <FormLabel :for="`segment-value-${idx}`" :required="hasConditionInput(condition)">{{ t('message.onlineCenter.playerSegment.valuePlaceholder') }}</FormLabel>
+          <InputText :id="`segment-value-${idx}`" v-model="condition.value" class="w-full" />
+        </div>
         <Button icon="fa-solid fa-xmark" severity="secondary" text :disabled="conditions.length <= 1"
                 @click="removeCondition(idx)" />
       </div>
@@ -62,7 +69,8 @@ const isEditor = ref(false)
 const editId = ref<number | string>()
 const editRowVersion = ref<number | string>()
 const form = ref({ name: '', description: '' })
-const conditions = ref<Array<{ field: string; op: string; value: string }>>([{ field: '', op: '', value: '' }])
+type SegmentCondition = { field: string; op: string; value: string }
+const conditions = ref<SegmentCondition[]>([{ field: '', op: '', value: '' }])
 const emit = defineEmits(['reloadTable'])
 
 const fieldOptions = ONLINE_SEGMENT_FIELD_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))
@@ -89,14 +97,15 @@ const removeCondition = (idx: number) => {
   conditions.value.splice(idx, 1)
 }
 
+const hasConditionInput = (condition: SegmentCondition) => Boolean(condition.field || condition.op || condition.value)
+
 const validate = () => {
   if (!form.value.name.trim()) {
     return false
   }
   for (const condition of conditions.value) {
     // 行内任一格已填 → 三格必须齐（field 白名单 + op 白名单 + value 非空）
-    const partiallyFilled = condition.field || condition.op || condition.value
-    if (partiallyFilled && (!condition.field || !condition.op || !condition.value.trim())) {
+    if (hasConditionInput(condition) && (!condition.field || !condition.op || !condition.value.trim())) {
       return false
     }
   }
@@ -157,7 +166,7 @@ defineExpose({
       form.value.description = row.description ?? ''
       if (row.conditionsJson) {
         try {
-          const parsed = JSON.parse(row.conditionsJson) as Array<{ field: string; op: string; value: string }>
+          const parsed = JSON.parse(row.conditionsJson) as SegmentCondition[]
           if (Array.isArray(parsed) && parsed.length > 0) {
             conditions.value = parsed.map((c) => ({ field: c.field ?? '', op: c.op ?? '', value: c.value ?? '' }))
           }

@@ -8,7 +8,7 @@
       <div class="form-grid">
         <label>{{ t('message.onlineCenter.walletLedger.search.serverId') }}</label>
         <InputText :modelValue="effectiveServerId" disabled />
-        <label>{{ t('message.onlineCenter.walletLedger.search.playerId') }}</label>
+        <FormLabel required>{{ t('message.onlineCenter.walletLedger.search.playerId') }}</FormLabel>
         <InputText v-model="playerId" :placeholder="t('message.onlineCenter.walletLedger.search.pleaseEnterPlayerId')" />
         <label>{{ t('message.onlineCenter.walletLedger.businessOrderNumber') }}</label>
         <InputText v-model="businessOrderNumber"
@@ -16,22 +16,28 @@
       </div>
 
       <div class="flex justify-content-between align-items-center">
-        <span class="font-medium">{{ t('message.onlineCenter.walletLedger.grantItems') }}</span>
+        <FormLabel required class="font-medium">{{ t('message.onlineCenter.walletLedger.grantItems') }}</FormLabel>
         <Button :label="t('message.onlineCenter.walletLedger.addGrantItem')" icon="fa-solid fa-plus" size="small"
                 outlined @click="addItem" />
       </div>
-      <div v-for="(item, idx) in items" :key="idx" class="flex gap-2 align-items-center">
-        <InputText v-model="item.itemOrCurrencyType"
-                   :placeholder="t('message.onlineCenter.walletLedger.search.pleaseEnterCurrencyOrItemType')" class="flex-1" />
-        <InputNumber v-model="item.quantity" :placeholder="t('message.onlineCenter.walletLedger.quantity')" class="flex-1" />
+      <div v-for="(item, idx) in items" :key="idx" class="flex gap-2 align-items-end flex-wrap">
+        <div class="flex-1">
+          <FormLabel required :for="`grant-type-${idx}`">{{ t('message.onlineCenter.walletLedger.search.currencyOrItemType') }}</FormLabel>
+          <InputText :id="`grant-type-${idx}`" v-model="item.itemOrCurrencyType" class="w-full"
+                     :placeholder="t('message.onlineCenter.walletLedger.search.pleaseEnterCurrencyOrItemType')" />
+        </div>
+        <div class="flex-1">
+          <FormLabel required :for="`grant-quantity-${idx}`">{{ t('message.onlineCenter.walletLedger.quantity') }}</FormLabel>
+          <InputNumber :inputId="`grant-quantity-${idx}`" v-model="item.quantity" :placeholder="t('message.onlineCenter.walletLedger.quantity')" class="w-full" />
+        </div>
         <Button icon="fa-solid fa-xmark" severity="secondary" text :disabled="items.length <= 1"
                 @click="removeItem(idx)" />
       </div>
 
       <div>
-        <label class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium text-color-secondary">
           {{ t('message.onlineCenter.walletLedger.reasonLabel') }}
-        </label>
+        </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1"
                   :placeholder="t('message.onlineCenter.walletLedger.reasonPlaceholder')" />
         <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>

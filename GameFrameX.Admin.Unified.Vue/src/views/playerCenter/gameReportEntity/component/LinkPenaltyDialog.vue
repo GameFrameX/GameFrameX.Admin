@@ -5,7 +5,7 @@
         <div><span class="meta-label">{{ t('message.gameBusiness.trustSafety.report.targetId') }}:</span> {{ row?.targetId }}</div>
         <div><span class="meta-label">{{ t('message.gameBusiness.trustSafety.report.reportType') }}:</span> {{ reportTypeLabel }}</div>
       </div>
-      <FormLabel>{{ t('message.gameBusiness.trustSafety.report.pleaseEnterPenaltyId') }}</FormLabel>
+      <FormLabel required>{{ t('message.gameBusiness.trustSafety.report.pleaseEnterPenaltyId') }}</FormLabel>
       <InputNumber v-model="penaltyId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.report.pleaseEnterPenaltyId')" :invalid="invalid" />
       <small v-if="invalid" class="p-error">{{ t('message.gameBusiness.trustSafety.report.pleaseEnterPenaltyId') }}</small>
     </div>

@@ -38,7 +38,7 @@
       </FormField>
 
       <!-- 多语言标题列表 -->
-      <FormLabel>{{ t('message.gameBusiness.mailCampaign.titles') }}</FormLabel>
+      <FormLabel required>{{ t('message.gameBusiness.mailCampaign.titles') }}</FormLabel>
       <div class="localized-list">
         <div v-for="(item, index) in ruleForm.titles" :key="`title-${index}`" class="localized-item">
           <Select v-model="item.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.language')" filter style="width: 160px;"/>

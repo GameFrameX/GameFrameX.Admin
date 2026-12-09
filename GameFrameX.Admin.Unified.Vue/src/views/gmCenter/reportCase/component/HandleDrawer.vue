@@ -15,9 +15,9 @@
       </div>
 
       <div>
-        <label class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium text-color-secondary">
           {{ t('message.onlineCenter.reportCase.decisionLabel') }}
-        </label>
+        </FormLabel>
         <Select v-model="decision" :options="decisionOptions" optionLabel="label" optionValue="value"
                 :placeholder="t('message.onlineCenter.reportCase.pleaseSelectDecision')"
                 class="w-full mt-1 onlineReportCase-decision" />
@@ -25,9 +25,9 @@
       </div>
 
       <div v-if="needsDuration">
-        <label class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium text-color-secondary">
           {{ t('message.onlineCenter.reportCase.durationLabel') }}
-        </label>
+        </FormLabel>
         <InputNumber v-model="durationMinutes" mode="decimal" :useGrouping="false" :min="1"
                      :placeholder="t('message.onlineCenter.reportCase.durationPlaceholder')"
                      class="w-full mt-1 onlineReportCase-duration" inputId="onlineReportCaseDurationInput" />
@@ -35,9 +35,9 @@
       </div>
 
       <div>
-        <label class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium text-color-secondary">
           {{ t('message.onlineCenter.reportCase.reasonLabel') }}
-        </label>
+        </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1 onlineReportCase-reason"
                   :placeholder="t('message.onlineCenter.reportCase.reasonPlaceholder')" />
         <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>

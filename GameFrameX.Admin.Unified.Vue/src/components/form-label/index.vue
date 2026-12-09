@@ -1,7 +1,7 @@
 <template>
   <label class="form-label">
     <slot/>
-    <span v-if="isRequired" class="form-label-required">*</span>
+    <span v-if="isRequired" class="form-label-required" aria-hidden="true">*</span>
   </label>
 </template>
 

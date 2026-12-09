@@ -1,7 +1,7 @@
 <template>
   <form class="login-form" novalidate @submit.prevent="onSignIn">
     <div class="login-field" :class="{'is-error': !!state.errors.account}">
-      <label class="login-label" for="login-account">{{ t('message.login.account.accountLabel') }}</label>
+      <FormLabel required class="login-label" for="login-account">{{ t('message.login.account.accountLabel') }}</FormLabel>
       <div class="login-input-mark">
         <InputText
             id="login-account"
@@ -20,7 +20,7 @@
     </div>
 
     <div class="login-field" :class="{'is-error': !!state.errors.password}">
-      <label class="login-label" for="login-password">{{ t('message.login.account.passwordLabel') }}</label>
+      <FormLabel required class="login-label" for="login-password">{{ t('message.login.account.passwordLabel') }}</FormLabel>
       <div class="login-input-mark">
         <Password
             ref="passwordRef"
@@ -40,7 +40,7 @@
     </div>
 
     <div v-if="state.captchaEnabled" class="login-field" :class="{'is-error': !!state.errors.code}">
-      <label class="login-label" for="login-code">{{ t('message.login.account.codeLabel') }}</label>
+      <FormLabel required class="login-label" for="login-code">{{ t('message.login.account.codeLabel') }}</FormLabel>
       <div class="login-code-row">
         <div class="login-input-mark login-code-input">
           <InputText
@@ -65,7 +65,7 @@
     </div>
 
     <div v-if="state.secondVerEnabled" class="login-field" :class="{'is-error': !!state.errors.verify}">
-      <span class="login-label" id="login-verify-label">{{ t('message.login.slideVerify.label') }}</span>
+      <FormLabel required class="login-label" id="login-verify-label">{{ t('message.login.slideVerify.label') }}</FormLabel>
       <LoginSlideVerify v-model="state.verified" ref="slideRef" :invalid="!!state.errors.verify" :describedBy="'login-verify-error'"/>
       <p v-if="state.errors.verify" id="login-verify-error" class="login-error" role="alert">{{ state.errors.verify }}</p>
     </div>

@@ -20,7 +20,7 @@
             <ToggleSwitch id="file-enabled" v-model="form.file.enabled"/>
           </div>
           <div class="field field-wide">
-            <label for="file-fileName">{{ t('platformLoggingConfig.fileName') }}</label>
+            <FormLabel required for="file-fileName">{{ t('platformLoggingConfig.fileName') }}</FormLabel>
             <InputText id="file-fileName" v-model="form.file.fileName" class="w-full" maxlength="4096"/>
           </div>
           <div class="field switch-field">
@@ -28,11 +28,11 @@
             <ToggleSwitch id="file-append" v-model="form.file.append"/>
           </div>
           <div class="field">
-            <label for="file-fileSizeLimitBytes">{{ t('platformLoggingConfig.fileSizeLimitBytes') }}</label>
+            <FormLabel required for="file-fileSizeLimitBytes">{{ t('platformLoggingConfig.fileSizeLimitBytes') }}</FormLabel>
             <InputNumber id="file-fileSizeLimitBytes" v-model="form.file.fileSizeLimitBytes" class="w-full" :min="1024" :max="1073741824" :useGrouping="false"/>
           </div>
           <div class="field">
-            <label for="file-maxRollingFiles">{{ t('platformLoggingConfig.maxRollingFiles') }}</label>
+            <FormLabel required for="file-maxRollingFiles">{{ t('platformLoggingConfig.maxRollingFiles') }}</FormLabel>
             <InputNumber id="file-maxRollingFiles" v-model="form.file.maxRollingFiles" class="w-full" :min="1" :max="365" :useGrouping="false"/>
           </div>
         </div>
@@ -45,7 +45,7 @@
             <ToggleSwitch id="db-enabled" v-model="form.database.enabled"/>
           </div>
           <div class="field">
-            <label for="db-minimumLevel">{{ t('platformLoggingConfig.minimumLevel') }}</label>
+            <FormLabel required for="db-minimumLevel">{{ t('platformLoggingConfig.minimumLevel') }}</FormLabel>
             <Select id="db-minimumLevel" v-model="form.database.minimumLevel" :options="logLevelOptions" optionLabel="label" optionValue="value" filter class="w-full"/>
           </div>
         </div>
@@ -79,7 +79,7 @@
             <ToggleSwitch id="mon-globalEnabled" v-model="form.monitor.globalEnabled"/>
           </div>
           <div class="field">
-            <label for="mon-bahLogLevel">{{ t('platformLoggingConfig.bahLogLevel') }}</label>
+            <FormLabel required for="mon-bahLogLevel">{{ t('platformLoggingConfig.bahLogLevel') }}</FormLabel>
             <Select id="mon-bahLogLevel" v-model="form.monitor.bahLogLevel" :options="logLevelOptions" optionLabel="label" optionValue="value" filter class="w-full"/>
           </div>
           <div class="field switch-field">
@@ -87,11 +87,11 @@
             <ToggleSwitch id="mon-withReturnValue" v-model="form.monitor.withReturnValue"/>
           </div>
           <div class="field">
-            <label for="mon-returnValueThreshold">{{ t('platformLoggingConfig.returnValueThreshold') }}</label>
+            <FormLabel required for="mon-returnValueThreshold">{{ t('platformLoggingConfig.returnValueThreshold') }}</FormLabel>
             <InputNumber id="mon-returnValueThreshold" v-model="form.monitor.returnValueThreshold" class="w-full" :min="0" :max="100000" :useGrouping="false"/>
           </div>
           <div class="field">
-            <label for="mon-jsonBehavior">{{ t('platformLoggingConfig.jsonBehavior') }}</label>
+            <FormLabel required for="mon-jsonBehavior">{{ t('platformLoggingConfig.jsonBehavior') }}</FormLabel>
             <Select id="mon-jsonBehavior" v-model="form.monitor.jsonBehavior" :options="jsonBehaviorOptions" optionLabel="label" optionValue="value" filter class="w-full"/>
           </div>
           <div class="field switch-field">

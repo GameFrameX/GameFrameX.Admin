@@ -54,11 +54,11 @@
 
     <Dialog v-model:visible="testDialogVisible" modal header="测试发送" :style="{ width: 'min(560px, calc(100vw - 32px))' }">
       <div class="test-send-grid">
-        <label>收件邮箱</label>
+        <FormLabel required>收件邮箱</FormLabel>
         <InputText v-model="testForm.receiverEmail" class="w-full" placeholder="ops@example.com"/>
-        <label>主题</label>
+        <FormLabel required>主题</FormLabel>
         <InputText v-model="testForm.subject" class="w-full"/>
-        <label>正文</label>
+        <FormLabel required>正文</FormLabel>
         <Textarea v-model="testForm.body" class="w-full" rows="5" :autoResize="true"/>
       </div>
       <template #footer>

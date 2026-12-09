@@ -33,11 +33,11 @@
     <Dialog v-model:visible="creating" modal :header="t('message.gameAreaMerge.create')" class="merge-dialog" :style="{ width: 'min(42rem, 95vw)' }">
       <form class="merge-form" @submit.prevent="createPlan">
         <Message severity="info" :closable="false">{{ t('message.gameAreaMerge.createHint') }}</Message>
-        <label for="merge-target">{{ t('message.gameAreaMerge.target') }}</label>
+        <FormLabel required for="merge-target">{{ t('message.gameAreaMerge.target') }}</FormLabel>
         <Select inputId="merge-target" v-model="targetServerId" :options="availableServers" optionLabel="name" optionValue="id" :placeholder="t('message.gameAreaMerge.chooseTarget')" filter />
-        <label for="merge-sources">{{ t('message.gameAreaMerge.sources') }}</label>
+        <FormLabel required for="merge-sources">{{ t('message.gameAreaMerge.sources') }}</FormLabel>
         <MultiSelect inputId="merge-sources" v-model="sourceServerIds" :options="sourceOptions" optionLabel="name" optionValue="id" :placeholder="t('message.gameAreaMerge.chooseSources')" filter />
-        <label for="merge-create-reason">{{ t('message.gameAreaMerge.reason') }}</label>
+        <FormLabel required for="merge-create-reason">{{ t('message.gameAreaMerge.reason') }}</FormLabel>
         <Textarea id="merge-create-reason" v-model="createReason" required maxlength="200" rows="3" />
         <Button type="submit" :label="t('message.gameAreaMerge.generate')" :loading="busy" :disabled="!targetServerId || sourceServerIds.length === 0 || !createReason.trim()" />
       </form>
@@ -75,16 +75,16 @@
           <Message v-if="!canApprove" severity="warn" :closable="false">{{ t('message.gameAreaMerge.reviewHint') }}</Message>
           <label for="merge-reviewer">{{ t('message.gameAreaMerge.reviewer') }}</label>
           <InputText id="merge-reviewer" :modelValue="String(currentOperatorId)" readonly />
-          <label for="merge-review-reason">{{ t('message.gameAreaMerge.reason') }}</label>
+          <FormLabel required for="merge-review-reason">{{ t('message.gameAreaMerge.reason') }}</FormLabel>
           <Textarea id="merge-review-reason" v-model="reviewReason" maxlength="200" rows="2" />
           <Button v-auth="'gameAreaMerge:approve'" :label="t('message.gameAreaMerge.approve')" :disabled="!canApprove || !reviewReason.trim()" :loading="busy" @click="approve" />
         </div>
         <div v-if="selected.status === 2 || selected.executionReclaimable === true" class="merge-form">
-          <label for="merge-backup">{{ t('message.gameAreaMerge.backup') }}</label>
+          <FormLabel required for="merge-backup">{{ t('message.gameAreaMerge.backup') }}</FormLabel>
           <InputText id="merge-backup" v-model="backupIdentifier" maxlength="200" />
           <div class="flex gap-2 align-items-center">
             <Checkbox inputId="merge-backup-confirmed" v-model="backupConfirmed" binary />
-            <label for="merge-backup-confirmed">{{ t('message.gameAreaMerge.backupConfirmed') }}</label>
+            <FormLabel required for="merge-backup-confirmed">{{ t('message.gameAreaMerge.backupConfirmed') }}</FormLabel>
           </div>
           <Button v-auth="'gameAreaMerge:execute'" severity="danger" :label="selected.executionReclaimable === true ? t('message.gameAreaMerge.reexecute') : t('message.gameAreaMerge.execute')" :disabled="!backupConfirmed || !backupIdentifier.trim()" :loading="busy" @click="execute" />
         </div>
@@ -94,7 +94,7 @@
     <Dialog v-model:visible="cancellationVisible" modal :header="t('message.gameAreaMerge.cancel')" :style="{ width: 'min(34rem, 95vw)' }">
       <div v-if="selected" class="merge-form">
         <p>{{ selected.planId }}</p>
-        <label for="merge-cancellation-reason">{{ t('message.gameAreaMerge.cancelReason') }}</label>
+        <FormLabel required for="merge-cancellation-reason">{{ t('message.gameAreaMerge.cancelReason') }}</FormLabel>
         <Textarea id="merge-cancellation-reason" v-model="cancellationReason" required maxlength="200" rows="3" />
         <Button v-auth="'gameAreaMerge:cancel'" severity="danger" :label="t('message.gameAreaMerge.cancel')" :disabled="!cancellationReason.trim()" :loading="busy" @click="cancel" />
       </div>

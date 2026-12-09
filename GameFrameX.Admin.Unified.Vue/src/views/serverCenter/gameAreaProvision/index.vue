@@ -8,16 +8,16 @@
         <Message v-if="failure" severity="error" :closable="false" class="mb-3" role="alert">{{ failure }}</Message>
         <form class="provision-form" @submit.prevent="startProvisioning">
           <div class="field">
-            <label for="provision-template">{{ t('message.gameAreaProvision.template') }}</label>
+            <FormLabel required for="provision-template">{{ t('message.gameAreaProvision.template') }}</FormLabel>
             <Select inputId="provision-template" v-model="templateId" :options="templates" optionLabel="name" optionValue="id"
                     :disabled="busy || !!status" class="w-full" @change="previewTemplate" />
           </div>
           <div class="field">
-            <label for="provision-server-id">{{ t('message.gameAreaProvision.fields.ServerId') }}</label>
+            <FormLabel required for="provision-server-id">{{ t('message.gameAreaProvision.fields.ServerId') }}</FormLabel>
             <InputText id="provision-server-id" v-model="serverIdentifier" inputmode="numeric" required :disabled="busy || !!status" class="w-full" />
           </div>
           <div v-for="field in editableFields" :key="field.key" class="field">
-            <label :for="`provision-${field.key}`">{{ t(field.label) }}</label>
+            <FormLabel required :for="`provision-${field.key}`">{{ t(field.label) }}</FormLabel>
             <Textarea v-if="field.key === 'serverParameters'" :id="`provision-${field.key}`" v-model="form[field.key]" rows="4"
                       required :disabled="busy || !!status" class="w-full" />
             <InputText v-else :id="`provision-${field.key}`" v-model="form[field.key]" required :disabled="busy || !!status" class="w-full" />

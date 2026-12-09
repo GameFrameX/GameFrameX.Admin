@@ -5,7 +5,7 @@
     <p class="login-setup-intro">{{ t('message.login.setup.introHint') }}</p>
 
     <div class="login-field" :class="{'is-error': !!state.errors.password}">
-      <label class="login-label" for="setup-password">{{ t('message.login.setup.passwordLabel') }}</label>
+      <FormLabel required class="login-label" for="setup-password">{{ t('message.login.setup.passwordLabel') }}</FormLabel>
       <div class="login-input-mark">
         <Password
             ref="passwordRef"
@@ -25,7 +25,7 @@
     </div>
 
     <div class="login-field" :class="{'is-error': !!state.errors.confirmPassword}">
-      <label class="login-label" for="setup-confirm">{{ t('message.login.setup.confirmLabel') }}</label>
+      <FormLabel required class="login-label" for="setup-confirm">{{ t('message.login.setup.confirmLabel') }}</FormLabel>
       <div class="login-input-mark">
         <Password
             ref="confirmRef"

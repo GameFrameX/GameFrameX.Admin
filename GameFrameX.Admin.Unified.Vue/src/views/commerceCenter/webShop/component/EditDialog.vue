@@ -5,6 +5,7 @@
       width="min(860px, calc(100vw - 32px))"
       scrollable
       :defaultForm="defaultForm"
+      :rules="rules"
       :addApi="gameWebShopAddPost"
       :updateApi="gameWebShopUpdatePost"
       :beforeOpen="beforeOpen"
@@ -104,6 +105,13 @@ const dialogRef = ref()
 const getGoodsList = ref<any>([]);
 const oneItemData = ref<any>({})
 const itemDataList = ref<any>([])
+
+const rules = {
+  name: {required: true, message: t('message.gameBusiness.webshop.itemName') + t('message.common.form.required')},
+  logo: {required: true, message: t('message.gameBusiness.webshop.itemImage') + t('message.common.form.required')},
+  price: {required: true, message: t('message.gameBusiness.webshop.retailPrice') + t('message.common.form.required')},
+  realPrice: {required: true, message: t('message.gameBusiness.webshop.realPrice') + t('message.common.form.required')},
+}
 
 const defaultForm = () => ({
   id: 0,

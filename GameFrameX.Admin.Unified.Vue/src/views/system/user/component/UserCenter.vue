@@ -197,6 +197,7 @@ import {storeToRefs} from 'pinia';
 import Form from '@primevue/forms/form'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
+import {useRequiredFields} from '../../../../composables/useRequiredFields'
 import {buildFormResolver} from '../../../../utils/formResolver.ts'
 import type {FormRules} from '../../../../composables/types/crud.ts'
 import {showConfirm} from '../../../../utils/message.ts';
@@ -269,6 +270,8 @@ const passwordRules = ref<FormRules>({
   passwordNew: [{required: true, message: t('system.userCenter.newPwd') + t('common.form.required'), trigger: 'blur'}],
   passwordNew2: [{required: true, message: t('system.userCenter.confirmPwd') + t('common.form.required'), trigger: 'blur'}],
 })
+useRequiredFields({...baseRules.value, ...passwordRules.value})
+
 const passwordResolver = buildFormResolver(passwordRules, (values: any) => {
   if (values.passwordNew2 !== values.passwordNew) {
     return {passwordNew2: t('system.userCenter.pwdNotMatch')}

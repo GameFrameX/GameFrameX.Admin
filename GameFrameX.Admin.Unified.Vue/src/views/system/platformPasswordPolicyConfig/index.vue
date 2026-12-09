@@ -18,12 +18,12 @@
             <ToggleSwitch id="strongPassword" v-model="form.strongPassword"/>
           </div>
           <div class="field field-wide">
-            <label for="passwordStrengthValidation">{{ t('platformPasswordPolicyConfig.passwordStrengthValidation') }}</label>
+            <FormLabel required for="passwordStrengthValidation">{{ t('platformPasswordPolicyConfig.passwordStrengthValidation') }}</FormLabel>
             <InputText id="passwordStrengthValidation" v-model="form.passwordStrengthValidation" class="w-full" maxlength="1024"/>
             <small class="field-hint">{{ t('platformPasswordPolicyConfig.passwordStrengthValidationHint') }}</small>
           </div>
           <div class="field field-wide">
-            <label for="passwordStrengthValidationMsg">{{ t('platformPasswordPolicyConfig.passwordStrengthValidationMsg') }}</label>
+            <FormLabel required for="passwordStrengthValidationMsg">{{ t('platformPasswordPolicyConfig.passwordStrengthValidationMsg') }}</FormLabel>
             <InputText id="passwordStrengthValidationMsg" v-model="form.passwordStrengthValidationMsg" class="w-full" maxlength="1024"/>
           </div>
         </div>

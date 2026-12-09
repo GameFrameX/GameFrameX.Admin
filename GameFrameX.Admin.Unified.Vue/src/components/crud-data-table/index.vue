@@ -99,6 +99,7 @@
           <Button
             v-if="resolvedActions.edit"
             link size="small"
+            :aria-label="t('common.button.edit')"
             v-auth="`${authPrefix}:update`"
             @click="invokeAction(resolvedActions.edit, data)"
           >
