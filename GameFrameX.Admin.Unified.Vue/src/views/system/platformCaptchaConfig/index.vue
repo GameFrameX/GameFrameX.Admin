@@ -15,21 +15,21 @@
         <div class="form-grid">
           <div class="field switch-field">
             <label for="enabled">{{ t('platformCaptchaConfig.enabled') }}</label>
-            <ToggleSwitch id="enabled" v-model="form.enabled"/>
+            <ToggleSwitch inputId="enabled" v-model="form.isEnabled"/>
           </div>
 
           <div class="field">
-            <label for="captchaType">{{ t('platformCaptchaConfig.captchaType') }}</label>
+            <FormLabel required for="captchaType">{{ t('platformCaptchaConfig.captchaType') }}</FormLabel>
             <InputNumber id="captchaType" v-model="form.captchaType" class="w-full" :min="0" :max="11" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="codeLength">{{ t('platformCaptchaConfig.codeLength') }}</label>
+            <FormLabel required for="codeLength">{{ t('platformCaptchaConfig.codeLength') }}</FormLabel>
             <InputNumber id="codeLength" v-model="form.codeLength" class="w-full" :min="1" :max="8" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="expirySeconds">{{ t('platformCaptchaConfig.expirySeconds') }}</label>
+            <FormLabel required for="expirySeconds">{{ t('platformCaptchaConfig.expirySeconds') }}</FormLabel>
             <InputNumber id="expirySeconds" v-model="form.expirySeconds" class="w-full" :min="10" :max="600" :useGrouping="false"/>
           </div>
 
@@ -48,27 +48,27 @@
           </div>
 
           <div class="field">
-            <label for="width">{{ t('platformCaptchaConfig.width') }}</label>
+            <FormLabel required for="width">{{ t('platformCaptchaConfig.width') }}</FormLabel>
             <InputNumber id="width" v-model="form.imageOption.width" class="w-full" :min="80" :max="400" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="height">{{ t('platformCaptchaConfig.height') }}</label>
+            <FormLabel required for="height">{{ t('platformCaptchaConfig.height') }}</FormLabel>
             <InputNumber id="height" v-model="form.imageOption.height" class="w-full" :min="30" :max="180" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="fontSize">{{ t('platformCaptchaConfig.fontSize') }}</label>
+            <FormLabel required for="fontSize">{{ t('platformCaptchaConfig.fontSize') }}</FormLabel>
             <InputNumber id="fontSize" v-model="form.imageOption.fontSize" class="w-full" :min="12" :max="96" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="fontFamily">{{ t('platformCaptchaConfig.fontFamily') }}</label>
+            <FormLabel required for="fontFamily">{{ t('platformCaptchaConfig.fontFamily') }}</FormLabel>
             <InputText id="fontFamily" v-model="form.imageOption.fontFamily" class="w-full" maxlength="32"/>
           </div>
 
           <div class="field">
-            <label for="backgroundColor">{{ t('platformCaptchaConfig.backgroundColor') }}</label>
+            <FormLabel required for="backgroundColor">{{ t('platformCaptchaConfig.backgroundColor') }}</FormLabel>
             <InputText id="backgroundColor" v-model="form.imageOption.backgroundColor" class="w-full" maxlength="16"/>
           </div>
 
@@ -78,37 +78,37 @@
           </div>
 
           <div class="field">
-            <label for="bubbleMinRadius">{{ t('platformCaptchaConfig.bubbleMinRadius') }}</label>
+            <FormLabel required for="bubbleMinRadius">{{ t('platformCaptchaConfig.bubbleMinRadius') }}</FormLabel>
             <InputNumber id="bubbleMinRadius" v-model="form.imageOption.bubbleMinRadius" class="w-full" :min="0" :max="40" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="bubbleMaxRadius">{{ t('platformCaptchaConfig.bubbleMaxRadius') }}</label>
+            <FormLabel required for="bubbleMaxRadius">{{ t('platformCaptchaConfig.bubbleMaxRadius') }}</FormLabel>
             <InputNumber id="bubbleMaxRadius" v-model="form.imageOption.bubbleMaxRadius" class="w-full" :min="0" :max="60" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="bubbleCount">{{ t('platformCaptchaConfig.bubbleCount') }}</label>
+            <FormLabel required for="bubbleCount">{{ t('platformCaptchaConfig.bubbleCount') }}</FormLabel>
             <InputNumber id="bubbleCount" v-model="form.imageOption.bubbleCount" class="w-full" :min="0" :max="30" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="bubbleThickness">{{ t('platformCaptchaConfig.bubbleThickness') }}</label>
+            <FormLabel required for="bubbleThickness">{{ t('platformCaptchaConfig.bubbleThickness') }}</FormLabel>
             <InputNumber id="bubbleThickness" v-model="form.imageOption.bubbleThickness" class="w-full" :min="0" :max="10" :minFractionDigits="0" :maxFractionDigits="2" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="interferenceLineCount">{{ t('platformCaptchaConfig.interferenceLineCount') }}</label>
+            <FormLabel required for="interferenceLineCount">{{ t('platformCaptchaConfig.interferenceLineCount') }}</FormLabel>
             <InputNumber id="interferenceLineCount" v-model="form.imageOption.interferenceLineCount" class="w-full" :min="0" :max="30" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="frameDelay">{{ t('platformCaptchaConfig.frameDelay') }}</label>
+            <FormLabel required for="frameDelay">{{ t('platformCaptchaConfig.frameDelay') }}</FormLabel>
             <InputNumber id="frameDelay" v-model="form.imageOption.frameDelay" class="w-full" :min="50" :max="2000" :useGrouping="false"/>
           </div>
 
           <div class="field">
-            <label for="quality">{{ t('platformCaptchaConfig.quality') }}</label>
+            <FormLabel required for="quality">{{ t('platformCaptchaConfig.quality') }}</FormLabel>
             <InputNumber id="quality" v-model="form.imageOption.quality" class="w-full" :min="1" :max="100" :useGrouping="false"/>
           </div>
 
@@ -127,7 +127,7 @@
           </div>
           <div>
             <span>{{ t('platformCaptchaConfig.currentStatus') }}</span>
-            <Tag :severity="form.enabled ? 'success' : 'secondary'" :value="form.enabled ? t('platformCaptchaConfig.on') : t('platformCaptchaConfig.off')"/>
+            <Tag :severity="form.isEnabled ? 'success' : 'secondary'" :value="form.isEnabled ? t('platformCaptchaConfig.on') : t('platformCaptchaConfig.off')"/>
           </div>
         </div>
 
@@ -163,7 +163,7 @@ const loading = ref(false)
 const saving = ref(false)
 
 const form = reactive({
-  enabled: false,
+  isEnabled: false,
   captchaType: 10,
   codeLength: 1,
   expirySeconds: 60,
@@ -197,7 +197,7 @@ const loadConfig = async () => {
     const res = await platformCaptchaConfigDetailPost()
     const data = res.data.data || {}
     Object.assign(form, {
-      enabled: data.enabled ?? false,
+      isEnabled: data.isEnabled ?? false,
       captchaType: data.captchaType ?? 10,
       codeLength: data.codeLength ?? 1,
       expirySeconds: data.expirySeconds ?? 60,
