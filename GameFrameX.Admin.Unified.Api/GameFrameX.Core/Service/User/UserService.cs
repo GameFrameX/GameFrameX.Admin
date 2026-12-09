@@ -2,6 +2,7 @@ using GameFrameX.Core.Service.Base;
 using GameFrameX.Core.Service.User.Dto;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Foundation.Orm.Entity.Filter;
 
 namespace GameFrameX.Core.Service.User;
 
@@ -47,7 +48,7 @@ public class UserService : BaseSystemService
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<UserResponse>> PageAsync(PageUserRequest input)
     {
-        return await _userRepository.AsQueryable()
+        return await _userRepository.AsQueryable().ClearFilter<ISafeEnabledFilter>()
                                    .Where(u => u.AccountType != AccountTypeEnum.SuperAdmin)
                                    .WhereIF(!string.IsNullOrWhiteSpace(input.Account), u => u.Account.Contains(input.Account))
                                    .WhereIF(!string.IsNullOrWhiteSpace(input.RealName), u => u.RealName.Contains(input.RealName))
@@ -185,7 +186,8 @@ public class UserService : BaseSystemService
     [ApiDescriptionSettings(Name = "SetStatus")]
     public async Task<int> SetStatusAsync(UserRequest input)
     {
-        var user = await _userRepository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+        var user = await _userRepository.AsQueryable().ClearFilter<ISafeEnabledFilter>()
+                       .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
         if (user.AccountType == AccountTypeEnum.SuperAdmin)
         {
             throw BusinessError.Oh(SystemUserErrorCode.ModifySuperAdminStatusForbidden);
