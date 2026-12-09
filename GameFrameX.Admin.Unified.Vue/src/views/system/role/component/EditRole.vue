@@ -42,6 +42,7 @@ import {computed, onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import Tree from 'primevue/tree';
+import type {TreeNode} from 'primevue/treenode';
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
 import {globalMenuListGet} from '../../../../api/globalMenu';
 import {roleAddPost, roleUpdatePost, roleOwnMenuListGet} from '../../../../api/role';
@@ -60,10 +61,11 @@ const dialogRef = ref()
 const treeRef = ref()
 const loading = ref(false)
 const menuData = ref<GlobalMenuEntity[]>([])
-const selectedMenuKeys = ref<Record<string, boolean>>({})
+const selectedMenuKeys = ref<Record<string, {checked: boolean; partialChecked: boolean}>>({})
+const unlistedMenuIds = ref<number[]>([])
 const menuExpandedKeys = ref<Record<string, boolean>>({})
 
-const convertMenuToTreeNodes = (data: GlobalMenuEntity[]): any[] => {
+const convertMenuToTreeNodes = (data: GlobalMenuEntity[]): TreeNode[] => {
   return data.map(item => ({
     key: String(item.id),
     label: item.title ?? '',
@@ -76,7 +78,7 @@ const menuTreeNodes = computed(() => convertMenuToTreeNodes(menuData.value));
 
 const expandAllMenuNodes = () => {
   const keys: Record<string, boolean> = {};
-  const expandRecursive = (items: any[]) => {
+  const expandRecursive = (items: TreeNode[]) => {
     for (const item of items) {
       if (item.children && item.children.length > 0) {
         keys[item.key] = true;
@@ -88,12 +90,21 @@ const expandAllMenuNodes = () => {
   menuExpandedKeys.value = keys;
 };
 
-onMounted(async () => {
+const loadMenuCatalog = async () => {
   loading.value = true
-  var res = await globalMenuListGet()
-  menuData.value = res.data.data ?? []
-  loading.value = false
-  expandAllMenuNodes();
+  try {
+    const res = await globalMenuListGet()
+    menuData.value = res.data.data ?? []
+    expandAllMenuNodes()
+  } finally {
+    loading.value = false
+  }
+}
+
+let menuCatalog: Promise<void> | undefined
+onMounted(() => {
+  menuCatalog = loadMenuCatalog()
+  return menuCatalog
 })
 
 const rules = {
@@ -108,26 +119,40 @@ const beforeSubmit = (form: any) => ({
   orderNo: form.orderNo,
   isEnabled: isEnabled(form),
   remark: form.remark,
-  menuIdList: Object.keys(selectedMenuKeys.value)
-    .filter(k => selectedMenuKeys.value[k])
-    .map(Number) as Array<number>,
+  menuIdList: [
+    ...Object.entries(selectedMenuKeys.value)
+      .filter(([, selection]) => selection.checked || selection.partialChecked)
+      .map(([key]) => Number(key)),
+    ...unlistedMenuIds.value,
+  ],
   rowVersion: form.rowVersion,
 })
 
+const restoreMenuSelection = (menuIds: number[]) => {
+  const unlistedIds = new Set(menuIds.map(String))
+  const selection: typeof selectedMenuKeys.value = {}
+  const restoreNode = (node: TreeNode): {checked: boolean; partialChecked: boolean} => {
+    const assigned = unlistedIds.delete(node.key)
+    const children = (node.children ?? []).map(restoreNode)
+    const checked = assigned && children.every(child => child.checked)
+    const partialChecked = !checked && (assigned || children.some(child => child.checked || child.partialChecked))
+    if (checked || partialChecked) selection[node.key] = {checked, partialChecked}
+    return {checked, partialChecked}
+  }
+  menuTreeNodes.value.forEach(restoreNode)
+  selectedMenuKeys.value = selection
+  unlistedMenuIds.value = [...unlistedIds].map(Number)
+}
+
+let openRequest = 0
 defineExpose({
   openDialog: async (row: any) => {
-    selectedMenuKeys.value = {}
+    const request = ++openRequest
+    await menuCatalog
+    const response = row.id == null ? undefined : await roleOwnMenuListGet({id: row.id})
+    if (request !== openRequest) return
+    restoreMenuSelection(response?.data.data ?? [])
     await dialogRef.value?.openDialog(row)
-    if (row.id != undefined) {
-      var res = await roleOwnMenuListGet(row.id)
-      setTimeout(() => {
-        const keys: Record<string, boolean> = {};
-        (res.data.data ?? []).forEach((id: any) => {
-          keys[String(id)] = true;
-        });
-        selectedMenuKeys.value = {...keys};
-      }, 100)
-    }
   }
 })
 </script>
