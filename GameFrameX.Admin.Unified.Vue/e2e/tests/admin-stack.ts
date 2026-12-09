@@ -72,20 +72,21 @@ export async function ensureMergeReviewer(page: Page, account: string, realName:
   // 重置密码在行内「更多」弹出菜单（图标按钮无可访问名，是行内第二个按钮）；
   // PrimeVue popup 菜单带过渡动画，偶发开合竞态，允许再点一次按钮重开
   const menuItem = page.getByRole('menuitem', { name: '重置密码' });
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const confirmation = page.locator('.p-confirmdialog:visible');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     await row.getByRole('button').nth(1).click();
     try {
       await menuItem.click({ timeout: 5_000 });
+      await expect(confirmation).toContainText(account, { timeout: 3_000 });
       break;
-    } catch {
-      if (attempt === 1) throw new Error('重置密码菜单项无法点击');
-      await page.waitForTimeout(400);
+    } catch (error) {
+      if (attempt === 2) throw error;
     }
   }
-  await page.getByRole('button', { name: '确定', exact: true }).click();
-  const toast = page.locator('.p-toast-message-text');
-  await expect(toast.first()).toBeVisible({ timeout: 15_000 });
-  const toastText = (await toast.first().innerText()).trim();
+  await confirmation.getByRole('button', { name: '确定', exact: true }).click();
+  const toast = page.locator('.p-toast-message-text').filter({ hasText: '密码重置成功为' });
+  await expect(toast).toBeVisible({ timeout: 15_000 });
+  const toastText = (await toast.innerText()).trim();
   const match = toastText.match(/[:：]\s*(\S+)\s*$/);
   expect(match, `重置密码 toast 应包含明文口令：${toastText.slice(0, 40)}`).toBeTruthy();
   const password = match![1];

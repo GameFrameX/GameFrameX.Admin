@@ -33,11 +33,13 @@ test('合服向导：取消计划释放区服并允许同范围再次建计划',
         await option.click();
       }
       await page.getByRole('dialog').getByText('源服执行成功后退场。请先确认范围，再生成计划。').click();
+      await expect(mergeDialog.locator('label[for="merge-create-reason"] .form-label-required')).toBeVisible();
       await page.locator('#merge-create-reason').fill('C404 取消后重建演练');
       await page.getByRole('button', { name: '生成计划', exact: true }).click();
       await expect(page.getByTestId('merge-status')).toHaveText('草稿');
       await page.getByRole('button', { name: '取消计划', exact: true }).last().click();
       const cancellationDialog = page.getByRole('dialog').last();
+      await expect(cancellationDialog.locator('label[for="merge-cancellation-reason"] .form-label-required')).toBeVisible();
       await cancellationDialog.locator('#merge-cancellation-reason').fill(cancellationReason);
       await cancellationDialog.getByRole('button', { name: '取消计划', exact: true }).click();
       await expect(page.getByText('确认取消此合服计划？取消后参与区服可重新建计划。')).toBeVisible();
@@ -110,12 +112,18 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
     await navigateByMenu(reviewerPage, '合服', '区服');
     // planId 由目标/源服确定，取消用例留下的已取消行与其同 planId：排除已取消行后定位。
     await reviewerPage.getByRole('row').filter({ hasText: planId }).filter({ hasNotText: '已取消' }).getByRole('button', { name: '详情', exact: true }).click();
+    await expect(reviewerPage.locator('label[for="merge-review-reason"] .form-label-required')).toBeVisible();
     await reviewerPage.locator('#merge-review-reason').fill('已核查零全局域写入');
     await reviewerPage.getByRole('button', { name: '批准', exact: true }).click();
     await expect(reviewerPage.getByTestId('merge-status')).toHaveText('已批准');
     await expect(reviewerPage.getByRole('button', { name: '执行合服', exact: true })).toBeDisabled();
+    for (const field of ['merge-backup', 'merge-backup-confirmed']) {
+      await expect(reviewerPage.locator(`label[for="${field}"] .form-label-required`)).toBeVisible();
+    }
+    await shot(reviewerPage, 'merge-execution-required-fields');
     await reviewerPage.locator('#merge-backup').fill(`backup-${Date.now()}`);
-    await reviewerPage.getByLabel('已完成备份', { exact: true }).check();
+    await reviewerPage.locator('label[for="merge-backup-confirmed"]').click();
+    await expect(reviewerPage.getByRole('checkbox', { name: '已完成备份', exact: true })).toBeChecked();
     await reviewerPage.getByRole('button', { name: '执行合服', exact: true }).click();
     await expect(reviewerPage.getByText('确认执行合服？成功后源服将停止对客户端和顶栏选服可见。')).toBeVisible();
     await reviewerPage.getByRole('button', { name: '确定', exact: true }).click();
