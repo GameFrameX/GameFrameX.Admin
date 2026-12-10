@@ -1,12 +1,16 @@
 <template>
   <div class="reward-items-editor">
     <div v-for="(item, index) in rows" :key="index" class="reward-items-editor-row">
-      <Select filter v-model="item._catalogueId" :options="catalogueOptions" optionLabel="value" optionValue="id"
+      <FieldHelp :label="t('message.gameBusiness.goods.pleaseSelectCatalogue')" kind="select">
+        <Select filter v-model="item._catalogueId" :options="catalogueOptions" optionLabel="value" optionValue="id"
               :placeholder="t('message.gameBusiness.goods.pleaseSelectCatalogue')" showClear class="catalogue-select"
               :disabled="disabled" @change="onCatalogueChange(item)"/>
-      <Select v-model="item.id" :options="getFilteredGoods(item._catalogueId)" optionLabel="label" optionValue="id"
+      </FieldHelp>
+      <FieldHelp :label="rewardPlaceholder" kind="select">
+        <Select v-model="item.id" :options="getFilteredGoods(item._catalogueId)" optionLabel="label" optionValue="id"
               :placeholder="rewardPlaceholder" filter class="goods-select"
               :disabled="disabled" @change="onGoodsChange(item)"/>
+      </FieldHelp>
       <Button type="button" severity="danger" outlined class="remove-button" :aria-label="t('message.common.button.delete')"
               :disabled="disabled" @click="removeItem(index)">
         <component :is="faMinus"/>
@@ -20,6 +24,7 @@
 
 <script setup lang="ts">
 import {computed, onMounted, ref, watch} from 'vue'
+import FieldHelp from '../form-help-text/FieldHelp.vue'
 import {faMinus, faPlus} from '../../utils/icons'
 import { gameGoodsPagePost } from '../../api/gameGoods'
 import { gameGoodsCatalogueSelectPost } from '../../api/gameGoodsCatalogue'
@@ -110,7 +115,7 @@ watch(model, (value) => {
   display: grid;
   grid-template-columns: minmax(96px, 160px) minmax(0, 1fr) 44px;
   gap: 8px;
-  align-items: center;
+  align-items: start;
   min-width: 0;
 }
 
@@ -134,7 +139,16 @@ watch(model, (value) => {
 
 @include bp-down(sm) {
   .reward-items-editor-row {
-    grid-template-columns: minmax(84px, 120px) minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .reward-items-editor-row > .field-help {
+    grid-column: 1;
+  }
+
+  .remove-button {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .add-button {
