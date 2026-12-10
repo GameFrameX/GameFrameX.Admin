@@ -7,9 +7,13 @@
       </div>
       <div class="form-grid">
         <FormLabel required>{{ t('message.onlineCenter.playerSegment.name') }}</FormLabel>
-        <InputText v-model="form.name" :placeholder="t('message.onlineCenter.playerSegment.namePlaceholder')" />
+        <FieldHelp name="name" :label="t('message.onlineCenter.playerSegment.name')" kind="text" required>
+          <InputText v-model="form.name" :placeholder="t('message.onlineCenter.playerSegment.namePlaceholder')" />
+        </FieldHelp>
         <label>{{ t('common.label.description') }}</label>
-        <InputText v-model="form.description" :placeholder="t('message.onlineCenter.playerSegment.descriptionPlaceholder')" />
+        <FieldHelp name="description" :label="t('common.label.description')" kind="text">
+          <InputText v-model="form.description" :placeholder="t('message.onlineCenter.playerSegment.descriptionPlaceholder')" />
+        </FieldHelp>
       </div>
 
       <div class="flex justify-content-between align-items-center">
@@ -20,15 +24,21 @@
       <div v-for="(condition, idx) in conditions" :key="idx" class="flex gap-2 align-items-end">
         <div class="flex-1 flex flex-column gap-1">
           <FormLabel :for="`segment-field-${idx}`" :required="hasConditionInput(condition)">{{ t('message.onlineCenter.playerSegment.fieldPlaceholder') }}</FormLabel>
-          <Select :inputId="`segment-field-${idx}`" v-model="condition.field" :options="fieldOptions" optionLabel="label" optionValue="value" />
+          <FieldHelp name="field" :label="t('message.onlineCenter.playerSegment.fieldPlaceholder')" kind="select" :required="hasConditionInput(condition)">
+            <Select :inputId="`segment-field-${idx}`" v-model="condition.field" :options="fieldOptions" optionLabel="label" optionValue="value" />
+          </FieldHelp>
         </div>
         <div class="w-8rem flex flex-column gap-1">
           <FormLabel :for="`segment-operator-${idx}`" :required="hasConditionInput(condition)">{{ t('message.onlineCenter.playerSegment.opPlaceholder') }}</FormLabel>
-          <Select :inputId="`segment-operator-${idx}`" v-model="condition.op" :options="opOptions" optionLabel="label" optionValue="value" />
+          <FieldHelp name="op" :label="t('message.onlineCenter.playerSegment.opPlaceholder')" kind="select" :required="hasConditionInput(condition)">
+            <Select :inputId="`segment-operator-${idx}`" v-model="condition.op" :options="opOptions" optionLabel="label" optionValue="value" />
+          </FieldHelp>
         </div>
         <div class="flex-1 flex flex-column gap-1">
           <FormLabel :for="`segment-value-${idx}`" :required="hasConditionInput(condition)">{{ t('message.onlineCenter.playerSegment.valuePlaceholder') }}</FormLabel>
-          <InputText :id="`segment-value-${idx}`" v-model="condition.value" class="w-full" />
+          <FieldHelp name="value" :label="t('message.onlineCenter.playerSegment.valuePlaceholder')" kind="text" :required="hasConditionInput(condition)">
+            <InputText :id="`segment-value-${idx}`" v-model="condition.value" class="w-full" />
+          </FieldHelp>
         </div>
         <Button icon="fa-solid fa-xmark" severity="secondary" text :disabled="conditions.length <= 1"
                 @click="removeCondition(idx)" />
@@ -43,6 +53,7 @@
 </template>
 
 <script lang="ts" setup name="onlinePlayerSegmentEditDialog">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 /**
  * 玩家分群编辑弹层。
  * 条件构建器：field/op 走后端 OnlineRolloutSemanticMap 白名单（三值 × 三操作符），
