@@ -125,3 +125,50 @@ test('分组表单随弹框一起切换为单列，密码、数字和日期控�
   await expect.poll(() => group.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1);
   await shot(page, 'narrow-grouped-form');
 });
+
+test('新增奖励模板的明细字段在窄屏可以独立展开说明', async ({ page }) => {
+  await page.goto('/');
+  await openList(page, '奖励模板', '内容运营', 'gameRewardTemplate');
+  await page.setViewportSize({ width: 390, height: 750 });
+  await page.getByRole('button', { name: '新增', exact: true }).click();
+  const dialog = dialogFor(page);
+  await dialog.getByRole('button', { name: '添加奖励道具', exact: true }).click();
+  const catalogueHelp = dialog.getByRole('button', { name: '选择目录的说明', exact: true });
+  const itemHelp = dialog.getByRole('button', { name: '请选择奖励道具的说明', exact: true });
+  await catalogueHelp.click();
+  await expect(catalogueHelp).toHaveAttribute('aria-expanded', 'true');
+  await expect(itemHelp).toHaveAttribute('aria-expanded', 'false');
+  await expectDialogFits(dialog, 1);
+  await shot(page, 'narrow-reward-field-help');
+});
+
+test('移动抽屉的开关不会改变桌面侧边栏的展开状态', async ({ page }) => {
+  await page.goto('/');
+  await openList(page, '游戏区服', '区服', 'gameArea');
+  const sidebar = page.locator('.aside-panel');
+  const menuButton = page.locator('.layout-header .collapse-btn');
+  const drawer = page.locator('.mobile-menu-drawer');
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar).not.toHaveClass(/aside-panel-collapsed/);
+
+  await page.setViewportSize({ width: 840, height: 760 });
+  await expect(sidebar).toHaveCount(0);
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+  await menuButton.click();
+  await expect(drawer.getByRole('link', { name: '游戏区服', exact: true })).toBeVisible();
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await expect(drawer).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: '游戏区服', exact: true })).toBeVisible();
+  await expect(sidebar).not.toHaveClass(/aside-panel-collapsed/);
+  await shot(page, 'desktop-sidebar-after-mobile-drawer');
+
+  await menuButton.click();
+  await expect(sidebar).toHaveClass(/aside-panel-collapsed/);
+  await page.setViewportSize({ width: 840, height: 760 });
+  await expect(drawer).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await expect(sidebar).toHaveClass(/aside-panel-collapsed/);
+  await menuButton.click();
+  await expect(sidebar).not.toHaveClass(/aside-panel-collapsed/);
+});
