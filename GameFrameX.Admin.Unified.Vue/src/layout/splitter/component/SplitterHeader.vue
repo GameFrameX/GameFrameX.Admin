@@ -5,12 +5,13 @@
         text
         rounded
         class="collapse-btn flex align-items-center justify-content-center"
-        :aria-label="isCollapse ? t('layout.header.expandMenu') : t('layout.header.collapseMenu')"
+        :aria-label="menuLabel"
+        :aria-expanded="menuOpen"
         @click="onToggleCollapse"
-        v-tooltip.bottom="isCollapse ? t('layout.header.expandMenu') : t('layout.header.collapseMenu')"
+        v-tooltip.bottom="menuLabel"
       >
-        <SvgIcon :name="isCollapse ? 'fa-solid fa-indent' : 'fa-solid fa-outdent'" :size="20" class="collapse-icon-desktop" />
-        <SvgIcon name="fa-solid fa-bars" :size="20" class="collapse-icon-mobile" />
+        <SvgIcon v-if="mobile" name="fa-solid fa-bars" :size="20" />
+        <SvgIcon v-else :name="menuOpen ? 'fa-solid fa-outdent' : 'fa-solid fa-indent'" :size="20" />
       </Button>
       <Breadcrumb class="header-breadcrumb"/>
     </div>
@@ -38,17 +39,20 @@ const TopBar = defineAsyncComponent(() => import('/@/layout/navigationBars/topBa
 const Breadcrumb = defineAsyncComponent(() => import('/@/layout/navigationBars/topBar/BreadcrumbBar.vue'))
 
 const storesTagsViewRoutes = useTagsViewRoutesStore()
+const props = defineProps<{ mobile: boolean; mobileMenuOpen: boolean }>()
+const emit = defineEmits<{ 'toggle-mobile-menu': [] }>()
 const storesThemeConfig = useThemeConfigStore()
 const { isTagsViewCurrenFull } = storeToRefs(storesTagsViewRoutes)
 const { themeConfig } = storeToRefs(storesThemeConfig)
 const { t } = useI18n()
 
-// 侧边栏折叠状态
-const isCollapse = computed(() => themeConfig.value.isCollapse)
+const menuOpen = computed(() => props.mobile ? props.mobileMenuOpen : !themeConfig.value.isCollapse)
+const menuLabel = computed(() => t(menuOpen.value ? 'layout.header.collapseMenu' : 'layout.header.expandMenu'))
 
 // 切换折叠状态
 const onToggleCollapse = () => {
-  themeConfig.value.isCollapse = !themeConfig.value.isCollapse
+  if (props.mobile) emit('toggle-mobile-menu')
+  else themeConfig.value.isCollapse = !themeConfig.value.isCollapse
 }
 </script>
 
@@ -81,20 +85,4 @@ const onToggleCollapse = () => {
   }
 }
 
-.collapse-icon-mobile {
-  display: none;
-}
-
-// 手机端：用汉堡图标 fa-bars（移动端菜单标准，比 fa-outdent 直观），深色醒目
-// FA7 渲染链路已修复，mobile 回归 SvgIcon 方案，与 desktop 统一
-@include bp-down(sm) {
-  .collapse-icon-desktop {
-    display: none;
-  }
-
-  .collapse-icon-mobile {
-    display: block;
-    color: var(--p-text-color);
-  }
-}
 </style>

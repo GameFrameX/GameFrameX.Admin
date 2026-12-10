@@ -4,7 +4,7 @@
     :class="{ 'is-collapse': isCollapse }"
   >
     <Logo v-if="showLogo" />
-    <VerticalMenu :menuList="menuList" class="aside-menu" />
+    <VerticalMenu :menuList="menuList" :collapsed="isCollapse" class="aside-menu" />
     <!-- 装订扣：目录折叠/展开的主控制件（顶栏按钮保留为快捷入口） -->
     <button
       type="button"

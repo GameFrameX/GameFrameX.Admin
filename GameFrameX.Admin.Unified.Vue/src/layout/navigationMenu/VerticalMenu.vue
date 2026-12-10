@@ -1,5 +1,5 @@
 <template>
-  <div :class="{ 'menu-collapsed': state.isCollapse }">
+  <div :class="{ 'menu-collapsed': collapsed }">
     <PanelMenu
         v-model:expandedKeys="expandedKeys"
         :model="menuItems"
@@ -21,7 +21,7 @@
               tabindex="0"
               :aria-label="item.label"
               :aria-haspopup="hasSubmenu ? 'menu' : undefined"
-              :aria-expanded="hasSubmenu ? state.isCollapse && flyoutParentKey === item.key : undefined"
+              :aria-expanded="hasSubmenu ? collapsed && flyoutParentKey === item.key : undefined"
               @click="onParentItemActivate($event, item)"
               @focus="onParentItemHover($event, item)"
               @blur="onParentItemLeave"
@@ -63,10 +63,8 @@
 </template>
 
 <script setup lang="ts" name="navigationMenuVertical">
-import { reactive, computed, ref, onMounted, onUnmounted, watch } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRoute, onBeforeRouteUpdate, RouteRecordRaw } from 'vue-router';
-import { storeToRefs } from 'pinia';
-import { useThemeConfigStore } from '../../stores/themeConfig';
 import PanelMenu from 'primevue/panelmenu';
 import Popover from 'primevue/popover';
 import SvgIcon from '/@/components/svg-icon/index.vue';
@@ -74,19 +72,14 @@ import { convertRoutesToMenuItems, computeExpandedKeys } from './menuConverter';
 import type { NavMenuItem } from './menuConverter';
 
 const props = defineProps({
+  collapsed: Boolean,
   menuList: {
     type: Array<RouteRecordRaw>,
     default: () => [],
   },
 });
 
-const storesThemeConfig = useThemeConfigStore();
-const { themeConfig } = storeToRefs(storesThemeConfig);
 const route = useRoute();
-
-const state = reactive({
-  isCollapse: false,
-});
 
 const expandedKeys = ref<Record<string, boolean>>({});
 
@@ -95,16 +88,6 @@ const menuItems = computed(() => {
 });
 
 
-watch(
-    () => themeConfig.value.isCollapse,
-    (isCollapse) => {
-      document.body.clientWidth < 1024 // 移动端阈值，与 theme/breakpoints.scss --bp-lg 一致
-          ? (state.isCollapse = false)
-          : (state.isCollapse = isCollapse);
-    },
-    { immediate: true },
-);
-
 // Flyout for collapsed menu
 const flyoutRef = ref();
 const flyoutChildren = ref<NavMenuItem[]>([]);
@@ -112,7 +95,7 @@ const flyoutParentKey = ref<string>();
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
 const onParentItemHover = (event: Event, item: NavMenuItem) => {
-  if (!state.isCollapse || !item.items?.length) return;
+  if (!props.collapsed || !item.items?.length) return;
   if (hideTimer) {
     clearTimeout(hideTimer);
     hideTimer = null;
@@ -123,13 +106,13 @@ const onParentItemHover = (event: Event, item: NavMenuItem) => {
 };
 
 const onParentItemActivate = (event: Event, item: NavMenuItem) => {
-  if (!state.isCollapse || !item.items?.length) return;
+  if (!props.collapsed || !item.items?.length) return;
   event.preventDefault();
   onParentItemHover(event, item);
 };
 
 const onParentItemKeydown = (event: KeyboardEvent, item: NavMenuItem) => {
-  if (!state.isCollapse || !item.items?.length) return;
+  if (!props.collapsed || !item.items?.length) return;
   if (event.key === 'Enter' || event.key === ' ') {
     onParentItemActivate(event, item);
   }
@@ -195,8 +178,6 @@ onMounted(() => {
 
 onBeforeRouteUpdate((to) => {
   updateExpandedKeys(to);
-  const clientWidth = document.body.clientWidth;
-  if (clientWidth < 1024) themeConfig.value.isCollapse = false; // 移动端阈值，与 theme/breakpoints.scss --bp-lg 一致
 });
 </script>
 

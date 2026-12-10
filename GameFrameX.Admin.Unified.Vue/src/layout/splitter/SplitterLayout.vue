@@ -1,26 +1,16 @@
 <template>
   <div class="layout-shell overflow-hidden">
-    <!-- 移动端：使用抽屉式菜单 -->
-    <MobileMenuDrawer v-if="isMobile" />
+    <MobileMenuDrawer v-if="isMobile" v-model:visible="mobileMenuOpen" />
 
-    <!-- 桌面端：使用 PrimeFlex 布局 -->
-    <div v-if="!isMobile" class="flex w-full h-full">
+    <div class="flex w-full h-full">
       <!-- 左侧菜单（图纸目录）：右缘发丝线，与纸面世界一致 -->
-      <aside class="aside-panel flex-shrink-0" :class="{ 'aside-panel-collapsed': isCollapse }">
+      <aside v-if="!isMobile" class="aside-panel flex-shrink-0" :class="{ 'aside-panel-collapsed': isCollapse }">
         <SplitterAside />
       </aside>
 
       <!-- 右侧内容 -->
       <main class="flex-1 min-w-0 flex flex-column overflow-hidden desk-surface">
-        <SplitterHeader />
-        <SplitterMain />
-      </main>
-    </div>
-
-    <!-- 移动端：主内容常驻，菜单通过抽屉打开 -->
-    <div v-if="isMobile" class="flex w-full h-full">
-      <main class="flex-1 min-w-0 flex flex-column overflow-hidden desk-surface">
-        <SplitterHeader />
+        <SplitterHeader :mobile="isMobile" :mobileMenuOpen="mobileMenuOpen" @toggle-mobile-menu="mobileMenuOpen = !mobileMenuOpen" />
         <SplitterMain />
       </main>
     </div>
@@ -44,8 +34,10 @@ const defaultAsideWidthPx = `${defaultAsideWidth}px`
 
 // 移动端检测
 const isMobile = ref(false)
+const mobileMenuOpen = ref(false)
 const checkMobile = () => {
   isMobile.value = document.body.clientWidth < 1024 // 移动端阈值，与 theme/breakpoints.scss --bp-lg 一致
+  if (!isMobile.value) mobileMenuOpen.value = false
 }
 
 // 侧边栏折叠状态

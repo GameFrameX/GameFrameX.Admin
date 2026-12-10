@@ -21,7 +21,6 @@ import { computed, watch, defineAsyncComponent } from 'vue'
 import Drawer from 'primevue/drawer'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
-import { useThemeConfigStore } from '../../../stores/themeConfig'
 import { useRoutesListStore } from '../../../stores/routesList'
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
@@ -29,30 +28,17 @@ const Logo = defineAsyncComponent(() => import('/@/layout/logo/index.vue'))
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
 const VerticalMenu = defineAsyncComponent(() => import('/@/layout/navigationMenu/VerticalMenu.vue'))
 
-const storesThemeConfig = useThemeConfigStore()
 const storesRoutesList = useRoutesListStore()
-const { themeConfig } = storeToRefs(storesThemeConfig)
 const { routesList } = storeToRefs(storesRoutesList)
 const menuList = computed(() => routesList.value)
 
 const route = useRoute()
 
-// 移动端时显示抽屉；阈值与 theme/breakpoints.scss --bp-lg 一致
-const visible = computed({
-  get: () => {
-    const clientWidth = document.body.clientWidth
-    return clientWidth < 1024 && themeConfig.value.isCollapse
-  },
-  set: (val) => {
-    themeConfig.value.isCollapse = val
-  },
-})
+const visible = defineModel<boolean>('visible', { required: true })
 
 // 移动端选择菜单项（路由变化）后自动收起抽屉
 watch(() => route.path, () => {
-  if (document.body.clientWidth < 1024) {
-    themeConfig.value.isCollapse = false
-  }
+  visible.value = false
 })
 </script>
 
