@@ -8,32 +8,44 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel name="areaId">{{ t('message.gameBusiness.mail.areaId') }}</FormLabel>
       <FormField name="areaId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="value" optionValue="id" showClear filter :placeholder="t('message.gameBusiness.announcement.allAreas')" class="w-full" :disabled="areaIdOptions.length === 0"/>
+        <FieldHelp name="areaId" :label="t('message.gameBusiness.mail.areaId')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="value" optionValue="id" showClear filter :placeholder="t('message.gameBusiness.announcement.allAreas')" class="w-full" :disabled="areaIdOptions.length === 0"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="name">{{ t('message.gameBusiness.mailCampaign.name') }}</FormLabel>
       <FormField name="name" v-slot="{ props: fProps, invalid, error }">
-        <InputText v-bind="fProps" v-model="ruleForm.name" :placeholder="t('message.gameBusiness.mailCampaign.namePlaceholder')" maxlength="64" class="w-full"/>
+        <FieldHelp name="name" :label="t('message.gameBusiness.mailCampaign.name')" kind="text" maxLength="64">
+          <InputText v-bind="fProps" v-model="ruleForm.name" :placeholder="t('message.gameBusiness.mailCampaign.namePlaceholder')" maxlength="64" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="mailType">{{ t('message.gameBusiness.mailCampaign.mailType') }}</FormLabel>
       <FormField name="mailType" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.mailType" :options="mailTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.mailType')" class="w-full"/>
+        <FieldHelp name="mailType" :label="t('message.gameBusiness.mailCampaign.mailType')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.mailType" :options="mailTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.mailType')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="templateId">{{ t('message.gameBusiness.mailCampaign.template') }}</FormLabel>
       <FormField name="templateId" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.templateId" :min="0" class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.templatePlaceholder')" showButtons/>
+        <FieldHelp name="templateId" :label="t('message.gameBusiness.mailCampaign.template')" kind="number" :min="0">
+          <InputNumber v-bind="fProps" v-model="ruleForm.templateId" :min="0" class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.templatePlaceholder')" showButtons/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="expireAttachmentPolicy">{{ t('message.gameBusiness.mailCampaign.expirePolicy') }}</FormLabel>
       <FormField name="expireAttachmentPolicy" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.expireAttachmentPolicy" :options="expirePolicyOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.expirePolicy')" class="w-full"/>
+        <FieldHelp name="expireAttachmentPolicy" :label="t('message.gameBusiness.mailCampaign.expirePolicy')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.expireAttachmentPolicy" :options="expirePolicyOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.expirePolicy')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="expireTime">{{ t('message.gameBusiness.mailCampaign.expireTime') }}</FormLabel>
       <FormField name="expireTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.expireTime" showTime showSeconds class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.expireTimePlaceholder')" :minDate="minExpireDate"/>
+        <FieldHelp name="expireTime" :label="t('message.gameBusiness.mailCampaign.expireTime')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.expireTime" showTime showSeconds class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.expireTimePlaceholder')" :minDate="minExpireDate"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -41,8 +53,12 @@
       <FormLabel required>{{ t('message.gameBusiness.mailCampaign.titles') }}</FormLabel>
       <div class="localized-list">
         <div v-for="(item, index) in ruleForm.titles" :key="`title-${index}`" class="localized-item">
-          <Select v-model="item.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.language')" filter style="width: 160px;"/>
-          <InputText v-model="item.text" :placeholder="t('message.gameBusiness.mailCampaign.titlePlaceholder')" maxlength="256" style="flex: 1;"/>
+          <FieldHelp name="language" :label="t('message.gameBusiness.mailCampaign.titles')" kind="select" required>
+            <Select v-model="item.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.language')" filter style="width: 160px;"/>
+          </FieldHelp>
+          <FieldHelp name="text" :label="t('message.gameBusiness.mailCampaign.titles')" kind="text" required maxLength="256">
+            <InputText v-model="item.text" :placeholder="t('message.gameBusiness.mailCampaign.titlePlaceholder')" maxlength="256" style="flex: 1;"/>
+          </FieldHelp>
           <Button severity="danger" @click="removeLocalized(ruleForm.titles, index)" style="margin-left: 8px;">
             <i :class="faMinus.className"></i>
           </Button>
@@ -56,8 +72,12 @@
       <FormLabel>{{ t('message.gameBusiness.mailCampaign.senderNames') }}</FormLabel>
       <div class="localized-list">
         <div v-for="(item, index) in ruleForm.senderNames" :key="`sender-${index}`" class="localized-item">
-          <Select v-model="item.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.language')" filter style="width: 160px;"/>
-          <InputText v-model="item.text" :placeholder="t('message.gameBusiness.mailCampaign.senderNamePlaceholder')" maxlength="64" style="flex: 1;"/>
+          <FieldHelp name="language" :label="t('message.gameBusiness.mailCampaign.senderNames')" kind="select">
+            <Select v-model="item.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.language')" filter style="width: 160px;"/>
+          </FieldHelp>
+          <FieldHelp name="text" :label="t('message.gameBusiness.mailCampaign.senderNames')" kind="text" maxLength="64">
+            <InputText v-model="item.text" :placeholder="t('message.gameBusiness.mailCampaign.senderNamePlaceholder')" maxlength="64" style="flex: 1;"/>
+          </FieldHelp>
           <Button severity="danger" @click="removeLocalized(ruleForm.senderNames, index)" style="margin-left: 8px;">
             <i :class="faMinus.className"></i>
           </Button>
@@ -72,12 +92,16 @@
       <div class="localized-list">
         <div v-for="(item, index) in ruleForm.contents" :key="`content-${index}`" class="localized-item localized-item-block">
           <div class="localized-item-row">
-            <Select v-model="item.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.language')" filter style="width: 160px;"/>
+            <FieldHelp name="language" :label="t('message.gameBusiness.mailCampaign.contents')" kind="select">
+              <Select v-model="item.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.language')" filter style="width: 160px;"/>
+            </FieldHelp>
             <Button severity="danger" @click="removeLocalized(ruleForm.contents, index)" style="margin-left: 8px;">
               <i :class="faMinus.className"></i>
             </Button>
           </div>
-          <Textarea v-model="item.text" :placeholder="t('message.gameBusiness.mailCampaign.contentPlaceholder')" :autoResize="true" rows="3" maxlength="2048" style="width: 100%; margin-top: 4px;"/>
+          <FieldHelp name="text" :label="t('message.gameBusiness.mailCampaign.contents')" kind="textarea" maxLength="2048">
+            <Textarea v-model="item.text" :placeholder="t('message.gameBusiness.mailCampaign.contentPlaceholder')" :autoResize="true" rows="3" maxlength="2048" style="width: 100%; margin-top: 4px;"/>
+          </FieldHelp>
         </div>
         <Button @click="addLocalized(ruleForm.contents)" size="small">
           <i :class="faPlus.className" class="mr-1"></i>{{ t('message.gameBusiness.mailCampaign.addContent') }}
@@ -88,11 +112,21 @@
       <FormLabel>{{ t('message.gameBusiness.mailCampaign.attachments') }}</FormLabel>
       <div class="localized-list">
         <div v-for="(item, index) in ruleForm.attachments" :key="`att-${index}`" class="localized-item">
-          <InputNumber v-model="item.slotId" :min="0" :placeholder="t('message.gameBusiness.mailCampaign.attachmentSlotId')" style="width: 120px;"/>
-          <Select v-model="item.rewardType" :options="rewardTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.attachmentRewardType')" style="width: 160px;"/>
-          <InputNumber v-model="item.itemId" :min="0" :placeholder="t('message.gameBusiness.mailCampaign.attachmentItemId')" style="width: 140px;"/>
-          <InputNumber v-model="item.amount" :min="1" :placeholder="t('message.gameBusiness.mailCampaign.attachmentAmount')" style="width: 120px;"/>
-          <InputNumber v-model="item.iconId" :min="0" :placeholder="t('message.gameBusiness.mailCampaign.attachmentIconId')" style="width: 120px;" :useGrouping="false"/>
+          <FieldHelp name="slotId" :label="t('message.gameBusiness.mailCampaign.attachments')" kind="number" :min="0">
+            <InputNumber v-model="item.slotId" :min="0" :placeholder="t('message.gameBusiness.mailCampaign.attachmentSlotId')" style="width: 120px;"/>
+          </FieldHelp>
+          <FieldHelp name="rewardType" :label="t('message.gameBusiness.mailCampaign.attachments')" kind="select">
+            <Select v-model="item.rewardType" :options="rewardTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.mailCampaign.attachmentRewardType')" style="width: 160px;"/>
+          </FieldHelp>
+          <FieldHelp name="itemId" :label="t('message.gameBusiness.mailCampaign.attachments')" kind="number" :min="0">
+            <InputNumber v-model="item.itemId" :min="0" :placeholder="t('message.gameBusiness.mailCampaign.attachmentItemId')" style="width: 140px;"/>
+          </FieldHelp>
+          <FieldHelp name="amount" :label="t('message.gameBusiness.mailCampaign.attachments')" kind="number" :min="1">
+            <InputNumber v-model="item.amount" :min="1" :placeholder="t('message.gameBusiness.mailCampaign.attachmentAmount')" style="width: 120px;"/>
+          </FieldHelp>
+          <FieldHelp name="iconId" :label="t('message.gameBusiness.mailCampaign.attachments')" kind="number" :min="0">
+            <InputNumber v-model="item.iconId" :min="0" :placeholder="t('message.gameBusiness.mailCampaign.attachmentIconId')" style="width: 120px;" :useGrouping="false"/>
+          </FieldHelp>
           <Button severity="danger" @click="removeAttachment(index)" style="margin-left: 8px;">
             <i :class="faMinus.className"></i>
           </Button>
@@ -105,27 +139,37 @@
       <!-- 命中范围过滤 -->
       <FormLabel>{{ t('message.gameBusiness.mailCampaign.serverIds') }}</FormLabel>
       <div>
-        <InputText v-model="ruleForm.serverIdsText" :placeholder="t('message.gameBusiness.mailCampaign.serverIdsPlaceholder')" class="w-full"/>
+        <FieldHelp name="serverIdsText" :label="t('message.gameBusiness.mailCampaign.serverIds')" kind="text">
+          <InputText v-model="ruleForm.serverIdsText" :placeholder="t('message.gameBusiness.mailCampaign.serverIdsPlaceholder')" class="w-full"/>
+        </FieldHelp>
         <small class="text-gray-400">{{ t('message.gameBusiness.mailCampaign.idsHint') }}</small>
       </div>
       <FormLabel>{{ t('message.gameBusiness.mailCampaign.channelIds') }}</FormLabel>
       <div>
-        <InputText v-model="ruleForm.channelIdsText" :placeholder="t('message.gameBusiness.mailCampaign.channelIdsPlaceholder')" class="w-full"/>
+        <FieldHelp name="channelIdsText" :label="t('message.gameBusiness.mailCampaign.channelIds')" kind="text">
+          <InputText v-model="ruleForm.channelIdsText" :placeholder="t('message.gameBusiness.mailCampaign.channelIdsPlaceholder')" class="w-full"/>
+        </FieldHelp>
         <small class="text-gray-400">{{ t('message.gameBusiness.mailCampaign.idsHint') }}</small>
       </div>
       <FormLabel name="minLevel">{{ t('message.gameBusiness.mailCampaign.minLevel') }}</FormLabel>
       <FormField name="minLevel" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.minLevel" :min="0" class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.minLevel')"/>
+        <FieldHelp name="minLevel" :label="t('message.gameBusiness.mailCampaign.minLevel')" kind="number" :min="0">
+          <InputNumber v-bind="fProps" v-model="ruleForm.minLevel" :min="0" class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.minLevel')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="maxLevel">{{ t('message.gameBusiness.mailCampaign.maxLevel') }}</FormLabel>
       <FormField name="maxLevel" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.maxLevel" :min="0" class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.maxLevel')"/>
+        <FieldHelp name="maxLevel" :label="t('message.gameBusiness.mailCampaign.maxLevel')" kind="number" :min="0">
+          <InputNumber v-bind="fProps" v-model="ruleForm.maxLevel" :min="0" class="w-full" :placeholder="t('message.gameBusiness.mailCampaign.maxLevel')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="remark">{{ t('message.gameBusiness.mailCampaign.remark') }}</FormLabel>
       <FormField name="remark" v-slot="{ props: fProps, invalid, error }">
-        <Textarea v-bind="fProps" v-model="ruleForm.remark" :placeholder="t('message.gameBusiness.mailCampaign.remarkPlaceholder')" :autoResize="true" rows="2" maxlength="512" class="w-full"/>
+        <FieldHelp name="remark" :label="t('message.gameBusiness.mailCampaign.remark')" kind="textarea" maxLength="512">
+          <Textarea v-bind="fProps" v-model="ruleForm.remark" :placeholder="t('message.gameBusiness.mailCampaign.remarkPlaceholder')" :autoResize="true" rows="2" maxlength="512" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
     </template>
@@ -133,6 +177,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

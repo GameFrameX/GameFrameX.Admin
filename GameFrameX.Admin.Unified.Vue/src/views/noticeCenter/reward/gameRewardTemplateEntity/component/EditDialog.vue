@@ -9,24 +9,31 @@
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="32"/>
       <FormLabel name="groupId">{{ t('message.gameBusiness.rewardTemplate.group') }}</FormLabel>
       <FormField name="groupId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.groupId" :options="groupList" optionLabel="value" optionValue="id" :placeholder="t('message.gameBusiness.rewardTemplate.pleaseSelectGroup')" showClear filter class="w-full"/>
+        <FieldHelp name="groupId" :label="t('message.gameBusiness.rewardTemplate.group')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.groupId" :options="groupList" optionLabel="value" optionValue="id" :placeholder="t('message.gameBusiness.rewardTemplate.pleaseSelectGroup')" showClear filter class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="sort">{{ t('message.gameBusiness.goods.sort') }}</FormLabel>
       <FormField name="sort" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.sort" :min="0" class="w-full"/>
+        <FieldHelp name="sort" :label="t('message.gameBusiness.goods.sort')" kind="number" :min="0">
+          <InputNumber v-bind="fProps" v-model="ruleForm.sort" :min="0" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.isEnabled') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+      <div><FieldHelp name="isEnabled" :label="t('message.gameBusiness.isEnabled')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
       <FormLabel name="rewardItemsJson">{{ t('message.gameBusiness.rewardTemplate.rewardItems') }}</FormLabel>
-      <RewardItemsEditor v-model="ruleForm.rewardItemsJson"/>
+      <FieldHelp name="rewardItemsJson" :label="t('message.gameBusiness.rewardTemplate.rewardItems')" kind="json">
+        <RewardItemsEditor v-model="ruleForm.rewardItemsJson"/>
+      </FieldHelp>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

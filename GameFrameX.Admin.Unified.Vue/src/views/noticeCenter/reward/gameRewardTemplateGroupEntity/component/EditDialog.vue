@@ -9,17 +9,20 @@
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="32"/>
       <FormLabel name="sort">{{ t('message.gameBusiness.goods.sort') }}</FormLabel>
       <FormField name="sort" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.sort" :min="0" class="w-full"/>
+        <FieldHelp name="sort" :label="t('message.gameBusiness.goods.sort')" kind="number" :min="0">
+          <InputNumber v-bind="fProps" v-model="ruleForm.sort" :min="0" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.isEnabled') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+      <div><FieldHelp name="isEnabled" :label="t('message.gameBusiness.isEnabled')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

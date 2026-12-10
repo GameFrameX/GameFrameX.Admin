@@ -6,34 +6,46 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel name="areaId">{{ t('message.gameBusiness.mail.areaId') }}</FormLabel>
       <FormField name="areaId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="value" optionValue="id" showClear filter :placeholder="t('message.gameBusiness.mail.pleaseSelectAreaId')" class="w-full"/>
+        <FieldHelp name="areaId" :label="t('message.gameBusiness.mail.areaId')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="value" optionValue="id" showClear filter :placeholder="t('message.gameBusiness.mail.pleaseSelectAreaId')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="priority">{{ t('message.gameBusiness.priority') }}</FormLabel>
       <FormField name="priority" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.priority" :placeholder="t('message.gameBusiness.pleaseEnterPriority')" class="w-full"/>
+        <FieldHelp name="priority" :label="t('message.gameBusiness.priority')" kind="number">
+          <InputNumber v-bind="fProps" v-model="ruleForm.priority" :placeholder="t('message.gameBusiness.pleaseEnterPriority')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="startTime">{{ t('message.gameBusiness.startTime') }}</FormLabel>
       <FormField name="startTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.startTime" showTime class="w-full" :placeholder="t('message.gameBusiness.startTime')"/>
+        <FieldHelp name="startTime" :label="t('message.gameBusiness.startTime')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.startTime" showTime class="w-full" :placeholder="t('message.gameBusiness.startTime')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.isActive') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isActive"/></div>
+      <div><FieldHelp name="isActive" :label="t('message.gameBusiness.isActive')" kind="toggle"><ToggleSwitch v-model="ruleForm.isActive"/></FieldHelp></div>
       <FormLabel name="interval">{{ t('message.gameBusiness.bannerAnnouncement.interval') }}</FormLabel>
       <FormField name="interval" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.interval" :placeholder="t('message.gameBusiness.bannerAnnouncement.pleaseEnterInterval')" class="w-full"/>
+        <FieldHelp name="interval" :label="t('message.gameBusiness.bannerAnnouncement.interval')" kind="number">
+          <InputNumber v-bind="fProps" v-model="ruleForm.interval" :placeholder="t('message.gameBusiness.bannerAnnouncement.pleaseEnterInterval')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="repeatCount">{{ t('message.gameBusiness.bannerAnnouncement.repeatCount') }}</FormLabel>
       <FormField name="repeatCount" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.repeatCount" :min="1" :placeholder="t('message.gameBusiness.bannerAnnouncement.pleaseEnterRepeatCount')" class="w-full"/>
+        <FieldHelp name="repeatCount" :label="t('message.gameBusiness.bannerAnnouncement.repeatCount')" kind="number" :min="1">
+          <InputNumber v-bind="fProps" v-model="ruleForm.repeatCount" :min="1" :placeholder="t('message.gameBusiness.bannerAnnouncement.pleaseEnterRepeatCount')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="endTime">{{ t('message.gameBusiness.endTime') }}</FormLabel>
       <FormField name="endTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.endTime" showTime class="w-full" :placeholder="t('message.gameBusiness.endTime')"/>
+        <FieldHelp name="endTime" :label="t('message.gameBusiness.endTime')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.endTime" showTime class="w-full" :placeholder="t('message.gameBusiness.endTime')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextareaField v-model="ruleForm.content" name="content" :label="t('message.gameBusiness.announcement.content')" :placeholder="t('message.gameBusiness.announcement.pleaseEnterContent')" :autoResize="true" rows="3" maxlength="2048"/>
@@ -42,6 +54,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

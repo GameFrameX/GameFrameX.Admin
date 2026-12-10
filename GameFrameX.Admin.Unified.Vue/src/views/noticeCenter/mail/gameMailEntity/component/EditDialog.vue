@@ -14,37 +14,47 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel>{{ t('message.gameBusiness.mail.mailTemplate') }}</FormLabel>
       <div>
-        <Select v-model="selectedTemplateId" :options="templateList" optionLabel="name" optionValue="id"
-                :placeholder="t('message.gameBusiness.mail.selectTemplateAutoFill')" showClear filter class="w-full"
-                :disabled="templateList.length === 0"
-                @change="onTemplateChange"/>
+        <FieldHelp name="selectedTemplateId" :label="t('message.gameBusiness.mail.mailTemplate')" kind="select">
+          <Select v-model="selectedTemplateId" :options="templateList" optionLabel="name" optionValue="id"
+                  :placeholder="t('message.gameBusiness.mail.selectTemplateAutoFill')" showClear filter class="w-full"
+                  :disabled="templateList.length === 0"
+                  @change="onTemplateChange"/>
+        </FieldHelp>
       </div>
       <TextField v-model="ruleForm.title" name="title" :label="t('message.gameBusiness.mail.title')" :placeholder="t('message.gameBusiness.mail.pleaseEnterTitle')" maxlength="255"/>
       <FormLabel name="areaId">{{ t('message.gameBusiness.mail.areaId') }}</FormLabel>
       <FormField name="areaId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="value" optionValue="id" :placeholder="t('message.gameBusiness.mail.pleaseSelectAreaId')" showClear filter class="w-full" :disabled="areaIdOptions.length === 0" @change="onAreaChange"/>
+        <FieldHelp name="areaId" :label="t('message.gameBusiness.mail.areaId')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="value" optionValue="id" :placeholder="t('message.gameBusiness.mail.pleaseSelectAreaId')" showClear filter class="w-full" :disabled="areaIdOptions.length === 0" @change="onAreaChange"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="expirationTime">{{ t('message.gameBusiness.mail.expirationDate') }}</FormLabel>
       <FormField name="expirationTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.expirationTime" showTime class="w-full" :placeholder="t('message.gameBusiness.mail.expirationDate')"/>
+        <FieldHelp name="expirationTime" :label="t('message.gameBusiness.mail.expirationDate')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.expirationTime" showTime class="w-full" :placeholder="t('message.gameBusiness.mail.expirationDate')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.isAllPost') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isAllPost"/></div>
+      <div><FieldHelp name="isAllPost" :label="t('message.gameBusiness.isAllPost')" kind="toggle"><ToggleSwitch v-model="ruleForm.isAllPost"/></FieldHelp></div>
       <TextField v-model="ruleForm.subTitle" name="subTitle" :label="t('message.gameBusiness.mail.subTitle')" :placeholder="t('message.gameBusiness.mail.pleaseEnterSubTitle')" maxlength="255"/>
       <FormLabel name="playerIdListJson" :required="!ruleForm.isAllPost">{{ t('message.gameBusiness.mail.playerIdList') }}</FormLabel>
       <FormField name="playerIdListJson" v-slot="{ props: fProps, invalid, error }">
-        <MultiSelect v-bind="fProps" v-model="selectedPlayerIds" :options="playerOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.mail.searchPlayerId')" showClear filter class="w-full" :loading="false" :disabled="playerOptions.length === 0"/>
+        <FieldHelp name="playerIdListJson" :label="t('message.gameBusiness.mail.playerIdList')" kind="multiselect" :required="!ruleForm.isAllPost">
+          <MultiSelect v-bind="fProps" v-model="selectedPlayerIds" :options="playerOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.mail.searchPlayerId')" showClear filter class="w-full" :loading="false" :disabled="playerOptions.length === 0"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="mailType">{{ t('message.gameBusiness.mail.mailType') }}</FormLabel>
       <FormField name="mailType" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.mailType" :options="getEnumMailTypeData" optionLabel="describe" optionValue="value" :placeholder="t('message.gameBusiness.mail.pleaseSelectMailTypeDefault')" showClear class="w-full"/>
+        <FieldHelp name="mailType" :label="t('message.gameBusiness.mail.mailType')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.mailType" :options="getEnumMailTypeData" optionLabel="describe" optionValue="value" :placeholder="t('message.gameBusiness.mail.pleaseSelectMailTypeDefault')" showClear class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.mail.isTranslate') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isTranslate"/></div>
+      <div><FieldHelp name="isTranslate" :label="t('message.gameBusiness.mail.isTranslate')" kind="toggle"><ToggleSwitch v-model="ruleForm.isTranslate"/></FieldHelp></div>
       <TextareaField v-model="ruleForm.body" name="body" :label="t('message.gameBusiness.detailedContent')" :placeholder="t('message.gameBusiness.mail.pleaseEnterBody')" maxlength="8192" :autoResize="true" rows="3"/>
       <!-- 模板变量 -->
       <template v-if="templateVariables.length > 0">
@@ -53,7 +63,9 @@
           <div style="display: grid; grid-template-columns: repeat(3, auto 1fr); gap: 10px 16px; align-items: start;">
             <template v-for="varName in templateVariables" :key="varName">
               <FormLabel>{{ varName }}</FormLabel>
-              <InputText v-model="variableValues[varName]" :placeholder="t('message.gameBusiness.mail.pleaseEnterVariable', {varName})" class="w-full"/>
+              <FieldHelp :label="varName" kind="text">
+                <InputText v-model="variableValues[varName]" :placeholder="t('message.gameBusiness.mail.pleaseEnterVariable', {varName})" class="w-full"/>
+              </FieldHelp>
             </template>
           </div>
           <Button size="small" @click="applyVariables" style="margin-top: 4px;">
@@ -64,22 +76,27 @@
       <!-- 附件列表 -->
       <FormLabel>{{ t('message.gameBusiness.rewardTemplate.copySnapshot') }}</FormLabel>
       <div>
-        <Select v-model="selectedRewardTemplateId" :options="rewardTemplateList" optionLabel="value" optionValue="id"
-                :placeholder="t('message.gameBusiness.rewardTemplate.selectTemplateCopyRewards')" showClear filter class="w-full"
-                :disabled="isEditor || rewardTemplateList.length === 0"
-                @change="onRewardTemplateChange"/>
+        <FieldHelp name="selectedRewardTemplateId" :label="t('message.gameBusiness.rewardTemplate.copySnapshot')" kind="select">
+          <Select v-model="selectedRewardTemplateId" :options="rewardTemplateList" optionLabel="value" optionValue="id"
+                  :placeholder="t('message.gameBusiness.rewardTemplate.selectTemplateCopyRewards')" showClear filter class="w-full"
+                  :disabled="isEditor || rewardTemplateList.length === 0"
+                  @change="onRewardTemplateChange"/>
+        </FieldHelp>
       </div>
       <FormLabel name="attachmentsJson">{{ t('message.gameBusiness.mail.attachmentList') }}</FormLabel>
       <FormField name="attachmentsJson" v-slot="{ invalid, error }">
-        <RewardItemsEditor v-model="ruleForm.attachmentsJson" :disabled="isEditor"
-                           :rewardPlaceholder="t('message.gameBusiness.mail.pleaseSelectAttachment')"
-                           :addLabel="t('message.gameBusiness.mail.addAttachment')"/>
+        <FieldHelp name="attachmentsJson" :label="t('message.gameBusiness.mail.attachmentList')" kind="json">
+          <RewardItemsEditor v-model="ruleForm.attachmentsJson" :disabled="isEditor"
+                             :rewardPlaceholder="t('message.gameBusiness.mail.pleaseSelectAttachment')"
+                             :addLabel="t('message.gameBusiness.mail.addAttachment')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
     </template>
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed, reactive, onMounted} from 'vue'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../components/crud-form-fields'

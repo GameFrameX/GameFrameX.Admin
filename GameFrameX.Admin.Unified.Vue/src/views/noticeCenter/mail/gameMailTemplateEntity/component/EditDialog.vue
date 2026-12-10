@@ -10,27 +10,35 @@
       <TextField v-model="ruleForm.titleTemplate" name="titleTemplate" :label="t('message.gameBusiness.mail.titleTemplate')" :placeholder="t('message.gameBusiness.mail.pleaseEnterTitleTemplate')" maxlength="512"/>
       <FormLabel name="defaultMailType">{{ t('message.gameBusiness.mail.defaultMailType') }}</FormLabel>
       <FormField name="defaultMailType" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.defaultMailType" :options="getEnumMailTypeData" optionLabel="describe" optionValue="value" :placeholder="t('message.gameBusiness.mail.pleaseSelectMailTypeDefault')" showClear class="w-full"/>
+        <FieldHelp name="defaultMailType" :label="t('message.gameBusiness.mail.defaultMailType')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.defaultMailType" :options="getEnumMailTypeData" optionLabel="describe" optionValue="value" :placeholder="t('message.gameBusiness.mail.pleaseSelectMailTypeDefault')" showClear class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="sort">{{ t('message.gameBusiness.goods.sort') }}</FormLabel>
       <FormField name="sort" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.sort" :min="0" class="w-full"/>
+        <FieldHelp name="sort" :label="t('message.gameBusiness.goods.sort')" kind="number" :min="0">
+          <InputNumber v-bind="fProps" v-model="ruleForm.sort" :min="0" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="categoryId">{{ t('message.gameBusiness.mail.category') }}</FormLabel>
       <FormField name="categoryId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.categoryId" :options="categoryList" optionLabel="value" optionValue="id" :placeholder="t('message.gameBusiness.mail.pleaseSelectCategory')" showClear filter class="w-full"/>
+        <FieldHelp name="categoryId" :label="t('message.gameBusiness.mail.category')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.categoryId" :options="categoryList" optionLabel="value" optionValue="id" :placeholder="t('message.gameBusiness.mail.pleaseSelectCategory')" showClear filter class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.subTitleTemplate" name="subTitleTemplate" :label="t('message.gameBusiness.mail.subTitleTemplate')" :placeholder="t('message.gameBusiness.mail.pleaseEnterSubTitleTemplate')" maxlength="512"/>
       <FormLabel name="defaultExpirationDays">{{ t('message.gameBusiness.mail.defaultExpirationDays') }}</FormLabel>
       <FormField name="defaultExpirationDays" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.defaultExpirationDays" :min="1" :max="365" class="w-full" :placeholder="t('message.gameBusiness.dayUnit')"/>
+        <FieldHelp name="defaultExpirationDays" :label="t('message.gameBusiness.mail.defaultExpirationDays')" kind="number" :min="1" :max="365">
+          <InputNumber v-bind="fProps" v-model="ruleForm.defaultExpirationDays" :min="1" :max="365" class="w-full" :placeholder="t('message.gameBusiness.dayUnit')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.isEnabled') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+      <div><FieldHelp name="isEnabled" :label="t('message.gameBusiness.isEnabled')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
       <TextareaField v-model="ruleForm.bodyTemplate" name="bodyTemplate" :label="t('message.gameBusiness.mail.bodyTemplate')" :placeholder="t('message.gameBusiness.mail.pleaseEnterBodyTemplate')" maxlength="8192" :autoResize="true" rows="6"/>
       <template v-if="detectedVariables.length > 0">
         <FormLabel>{{ t('message.gameBusiness.mail.detectedVariables') }}</FormLabel>
@@ -39,15 +47,18 @@
         </div>
       </template>
       <FormLabel>{{ t('message.gameBusiness.mail.defaultAttachments') }}</FormLabel>
-      <RewardItemsEditor v-model="ruleForm.defaultAttachmentsJson"
-                         :rewardPlaceholder="t('message.gameBusiness.mail.pleaseSelectAttachment')"
-                         :addLabel="t('message.gameBusiness.mail.addAttachment')"/>
+      <FieldHelp name="defaultAttachmentsJson" :label="t('message.gameBusiness.mail.defaultAttachments')" kind="json">
+        <RewardItemsEditor v-model="ruleForm.defaultAttachmentsJson"
+                           :rewardPlaceholder="t('message.gameBusiness.mail.pleaseSelectAttachment')"
+                           :addLabel="t('message.gameBusiness.mail.addAttachment')"/>
+      </FieldHelp>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
