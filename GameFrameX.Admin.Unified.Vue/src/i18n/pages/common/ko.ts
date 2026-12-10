@@ -1,6 +1,7 @@
 export default {
     common: {
         fieldHelp: {
+            sandbox: '켜면 샌드박스 테스트 환경을 사용하고 끄면 프로덕션 환경을 사용합니다.',
             buttonLabel: '필드 도움말',
             toggleNamed: '{label} 도움말',
             text: '이 필드에 해당하는 값을 입력하세요.',
@@ -93,6 +94,12 @@ export default {
             required: '필수 항목입니다',
         },
         label: {
+            package: '패키지',
+            environment: '환경',
+            purpose: '용도',
+            enableSsl: 'SSL 사용',
+            defaultCredentials: '기본 자격 증명',
+            smtpPassword: 'SMTP 비밀번호',
             id: '아이디',
             name: '이름',
             status: '상태',

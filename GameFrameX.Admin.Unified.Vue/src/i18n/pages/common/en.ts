@@ -1,6 +1,7 @@
 export default {
     common: {
         fieldHelp: {
+            sandbox: 'Turn on to use the sandbox. Turn off to use production.',
             buttonLabel: 'Field help',
             toggleNamed: 'Help for {label}',
             text: 'Enter the value for this field.',
@@ -93,6 +94,12 @@ export default {
             required: 'is required',
         },
         label: {
+            package: 'Package',
+            environment: 'Environment',
+            purpose: 'Purpose',
+            enableSsl: 'Enable SSL',
+            defaultCredentials: 'Default credentials',
+            smtpPassword: 'SMTP password',
             id: 'Id',
             name: 'Name',
             status: 'Status',

@@ -1,6 +1,7 @@
 export default {
     common: {
         fieldHelp: {
+            sandbox: '启用开关时使用 Sandbox 测试环境，关闭时使用生产环境。',
             buttonLabel: '字段说明',
             toggleNamed: '{label}的说明',
             text: '请填写该字段对应的值。',
@@ -93,6 +94,12 @@ export default {
             required: '不能为空',
         },
         label: {
+            package: '分包',
+            environment: '环境',
+            purpose: '用途',
+            enableSsl: '启用 SSL',
+            defaultCredentials: '默认凭据',
+            smtpPassword: 'SMTP 密码',
             id: 'Id',
             name: '名称',
             status: '状态',

@@ -1,6 +1,7 @@
 export default {
     common: {
         fieldHelp: {
+            sandbox: 'オンでサンドボックス、オフで本番環境を使用します。',
             buttonLabel: '項目の説明',
             toggleNamed: '{label}の説明',
             text: 'この項目の値を入力してください。',
@@ -93,6 +94,12 @@ export default {
             required: '必須項目です',
         },
         label: {
+            package: 'パッケージ',
+            environment: '環境',
+            purpose: '用途',
+            enableSsl: 'SSL を有効にする',
+            defaultCredentials: '既定の資格情報',
+            smtpPassword: 'SMTP パスワード',
             id: 'ID',
             name: '名前',
             status: 'ステータス',

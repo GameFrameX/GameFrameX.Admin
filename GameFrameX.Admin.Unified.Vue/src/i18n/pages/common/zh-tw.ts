@@ -1,6 +1,7 @@
 export default {
     common: {
         fieldHelp: {
+            sandbox: '開啟時使用 Sandbox 測試環境，關閉時使用正式環境。',
             buttonLabel: '欄位說明',
             toggleNamed: '{label}的說明',
             text: '請填寫此欄位對應的值。',
@@ -93,6 +94,12 @@ export default {
             required: '不能為空',
         },
         label: {
+            package: '分包',
+            environment: '環境',
+            purpose: '用途',
+            enableSsl: '啟用 SSL',
+            defaultCredentials: '預設憑證',
+            smtpPassword: 'SMTP 密碼',
             id: 'Id',
             name: '名稱',
             status: '狀態',
