@@ -15,12 +15,16 @@
     <template #default="{ ruleForm }">
       <FormLabel name="purpose">用途</FormLabel>
       <FormField name="purpose" v-slot="{ props: fProps }">
-        <Select filter v-bind="fProps" v-model="ruleForm.purpose" :options="purposeOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="purpose" :label="t('common.label.purpose')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.purpose" :options="purposeOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
       </FormField>
 
       <FormLabel name="provider">Provider</FormLabel>
       <FormField name="provider" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.provider" :options="providerOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="provider" label="Provider" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.provider" :options="providerOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -29,20 +33,24 @@
 
         <FormLabel name="port">SMTP Port</FormLabel>
         <FormField name="port" v-slot="{ props: fProps }">
-          <InputNumber v-bind="fProps" v-model="ruleForm.port" class="w-full" :min="1" :useGrouping="false"/>
+          <FieldHelp name="port" label="SMTP Port" kind="number" :min="1">
+            <InputNumber v-bind="fProps" v-model="ruleForm.port" class="w-full" :min="1" :useGrouping="false"/>
+          </FieldHelp>
         </FormField>
 
         <FormLabel name="enableSsl">启用 SSL</FormLabel>
-        <div><ToggleSwitch v-model="ruleForm.enableSsl"/></div>
+        <div><FieldHelp name="enableSsl" :label="t('common.label.enableSsl')" kind="toggle"><ToggleSwitch v-model="ruleForm.enableSsl"/></FieldHelp></div>
 
         <FormLabel name="useDefaultCredentials">默认凭据</FormLabel>
-        <div><ToggleSwitch v-model="ruleForm.useDefaultCredentials"/></div>
+        <div><FieldHelp name="useDefaultCredentials" :label="t('common.label.defaultCredentials')" kind="toggle"><ToggleSwitch v-model="ruleForm.useDefaultCredentials"/></FieldHelp></div>
 
         <TextField v-model="ruleForm.userName" name="userName" label="SMTP 用户名"/>
 
         <FormLabel name="password">SMTP 密码</FormLabel>
         <FormField name="password" v-slot="{ props: fProps }">
-          <Password v-bind="fProps" v-model="ruleForm.password" :feedback="false" toggleMask class="w-full"/>
+          <FieldHelp name="password" :label="t('common.label.smtpPassword')" kind="password">
+            <Password v-bind="fProps" v-model="ruleForm.password" :feedback="false" toggleMask class="w-full"/>
+          </FieldHelp>
           <small class="secret-help">编辑时保持 ****** 表示不修改</small>
         </FormField>
       </template>
@@ -52,18 +60,24 @@
 
         <FormLabel name="secretId">SecretId</FormLabel>
         <FormField name="secretId" v-slot="{ props: fProps }">
-          <Password v-bind="fProps" v-model="ruleForm.secretId" :feedback="false" toggleMask class="w-full"/>
+          <FieldHelp name="secretId" label="SecretId" kind="password">
+            <Password v-bind="fProps" v-model="ruleForm.secretId" :feedback="false" toggleMask class="w-full"/>
+          </FieldHelp>
         </FormField>
 
         <FormLabel name="secretKey">SecretKey</FormLabel>
         <FormField name="secretKey" v-slot="{ props: fProps }">
-          <Password v-bind="fProps" v-model="ruleForm.secretKey" :feedback="false" toggleMask class="w-full"/>
+          <FieldHelp name="secretKey" label="SecretKey" kind="password">
+            <Password v-bind="fProps" v-model="ruleForm.secretKey" :feedback="false" toggleMask class="w-full"/>
+          </FieldHelp>
           <small class="secret-help">编辑时保持 ****** 表示不修改</small>
         </FormField>
 
         <FormLabel name="templateId">模板 ID</FormLabel>
         <FormField name="templateId" v-slot="{ props: fProps }">
-          <InputNumber v-bind="fProps" v-model="ruleForm.templateId" class="w-full" :min="1" :useGrouping="false"/>
+          <FieldHelp name="templateId" :label="t('message.gameBusiness.mailCampaign.template')" kind="number" :min="1">
+            <InputNumber v-bind="fProps" v-model="ruleForm.templateId" class="w-full" :min="1" :useGrouping="false"/>
+          </FieldHelp>
         </FormField>
 
         <TextareaField v-model="ruleForm.templateDataJson" name="templateDataJson" label="模板变量 JSON" class="font-mono" rows="5" :autoResize="true"/>
@@ -77,11 +91,13 @@
 
       <FormLabel name="priority">优先级</FormLabel>
       <FormField name="priority" v-slot="{ props: fProps }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.priority" class="w-full" :useGrouping="false"/>
+        <FieldHelp name="priority" :label="t('message.gameBusiness.priority')" kind="number">
+          <InputNumber v-bind="fProps" v-model="ruleForm.priority" class="w-full" :useGrouping="false"/>
+        </FieldHelp>
       </FormField>
 
       <FormLabel name="isEnabled">启用</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+      <div><FieldHelp name="isEnabled" :label="t('common.label.enable')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
 
       <TextareaField v-model="ruleForm.remark" name="remark" label="备注" rows="3" :autoResize="true" maxlength="512"/>
     </template>
@@ -89,6 +105,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import InputNumber from 'primevue/inputnumber'

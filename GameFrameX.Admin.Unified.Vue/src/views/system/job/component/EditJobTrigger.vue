@@ -6,22 +6,30 @@
         <div class="grid grid-cols-2" style="gap: 16px;">
           <div class="field">
             <FormLabel required>{{ t('system.job.triggerId') }}</FormLabel>
-            <InputText v-model="state.ruleForm.triggerId" :placeholder="t('system.job.triggerId')" class="w-full"/>
+            <FieldHelp name="triggerId" :label="t('system.job.triggerId')" kind="text" required>
+              <InputText v-model="state.ruleForm.triggerId" :placeholder="t('system.job.triggerId')" class="w-full"/>
+            </FieldHelp>
           </div>
           <div class="field">
             <FormLabel required>{{ t('system.job.triggerType') }}</FormLabel>
-            <Select filter v-model="state.ruleForm.triggerType" :options="triggerTypeOptions" optionLabel="label"
-                    optionValue="value" class="w-full"/>
+            <FieldHelp name="triggerType" :label="t('system.job.triggerType')" kind="select" required>
+              <Select filter v-model="state.ruleForm.triggerType" :options="triggerTypeOptions" optionLabel="label"
+                      optionValue="value" class="w-full"/>
+            </FieldHelp>
           </div>
           <div v-if="state.ruleForm.triggerType == 'GameFrameX.Core.Job.PeriodTrigger'" class="field">
             <FormLabel required>{{ t('system.job.periodMs') }}</FormLabel>
-            <InputNumber v-model="periodValue" :placeholder="t('system.job.periodMs')" :min="1000" :step="1000"
-                         class="w-full"/>
+            <FieldHelp name="periodValue" :label="t('system.job.periodMs')" kind="number" required :min="1000">
+              <InputNumber v-model="periodValue" :placeholder="t('system.job.periodMs')" :min="1000" :step="1000"
+                           class="w-full"/>
+            </FieldHelp>
           </div>
           <div v-else class="field col-span-2">
             <FormLabel required>{{ t('system.job.cronTrigger') }}</FormLabel>
             <div class="flex gap-2 align-items-center">
-              <InputText v-model="cronValue" :placeholder="t('system.job.cronExpression')" class="flex-1"/>
+              <FieldHelp class="flex-1" name="cronValue" :label="t('system.job.cronTrigger')" kind="text" required>
+                <InputText v-model="cronValue" :placeholder="t('system.job.cronExpression')" class="flex-1"/>
+              </FieldHelp>
               <Menu ref="macroMenuRef" :model="macroMenuItems" :popup="true"/>
               <Button severity="secondary" @click="($refs.macroMenuRef as any)?.toggle($event)">Macro</Button>
               <Button severity="secondary" @click="state.showCronDialog = true">
@@ -31,57 +39,73 @@
           </div>
           <div class="field">
             <label>{{ t('system.job.startTime') }}</label>
-            <DatePicker v-model="state.ruleForm.startTime" showTime :placeholder="t('system.job.startTime')"
-                        class="w-full"/>
+            <FieldHelp name="startTime" :label="t('system.job.startTime')" kind="datetime">
+              <DatePicker v-model="state.ruleForm.startTime" showTime :placeholder="t('system.job.startTime')"
+                          class="w-full"/>
+            </FieldHelp>
           </div>
           <div class="field">
             <label>{{ t('system.job.endTime') }}</label>
-            <DatePicker v-model="state.ruleForm.endTime" showTime :placeholder="t('system.job.endTime')" class="w-full"/>
+            <FieldHelp name="endTime" :label="t('system.job.endTime')" kind="datetime">
+              <DatePicker v-model="state.ruleForm.endTime" showTime :placeholder="t('system.job.endTime')" class="w-full"/>
+            </FieldHelp>
           </div>
           <div class="field">
             <label>{{ t('system.job.maxRunCount') }}</label>
-            <InputNumber v-model="state.ruleForm.maxNumberOfRuns" :placeholder="t('system.job.maxRunCount')"
-                         class="w-full"/>
+            <FieldHelp name="maxNumberOfRuns" :label="t('system.job.maxRunCount')" kind="number">
+              <InputNumber v-model="state.ruleForm.maxNumberOfRuns" :placeholder="t('system.job.maxRunCount')"
+                           class="w-full"/>
+            </FieldHelp>
           </div>
           <div class="field">
             <label>{{ t('system.job.maxErrorCount') }}</label>
-            <InputNumber v-model="state.ruleForm.maxNumberOfErrors" :placeholder="t('system.job.maxErrorCount')"
-                         class="w-full"/>
+            <FieldHelp name="maxNumberOfErrors" :label="t('system.job.maxErrorCount')" kind="number">
+              <InputNumber v-model="state.ruleForm.maxNumberOfErrors" :placeholder="t('system.job.maxErrorCount')"
+                           class="w-full"/>
+            </FieldHelp>
           </div>
           <div class="field">
             <label>{{ t('system.job.retryCount') }}</label>
-            <InputNumber v-model="state.ruleForm.numRetries" :placeholder="t('system.job.retryCount')" class="w-full"/>
+            <FieldHelp name="numRetries" :label="t('system.job.retryCount')" kind="number">
+              <InputNumber v-model="state.ruleForm.numRetries" :placeholder="t('system.job.retryCount')" class="w-full"/>
+            </FieldHelp>
           </div>
           <div class="field">
             <label>{{ t('system.job.retryIntervalMs') }}</label>
-            <InputNumber v-model="state.ruleForm.retryTimeout" :placeholder="t('system.job.retryIntervalMs')"
-                         class="w-full"/>
+            <FieldHelp name="retryTimeout" :label="t('system.job.retryIntervalMs')" kind="number">
+              <InputNumber v-model="state.ruleForm.retryTimeout" :placeholder="t('system.job.retryIntervalMs')"
+                           class="w-full"/>
+            </FieldHelp>
           </div>
           <div class="field">
             <label>{{ t('system.job.startNow') }}</label>
-            <div class="flex gap-4 mt-1">
-              <div class="flex align-items-center gap-2">
-                <RadioButton v-model="state.ruleForm.startNow" :value="true"/>
-                <label>{{ t('common.label.yes') }}</label>
+            <FieldHelp name="startNow" :label="t('system.job.startNow')" kind="choice">
+              <div class="flex gap-4 mt-1">
+                <div class="flex align-items-center gap-2">
+                  <RadioButton v-model="state.ruleForm.startNow" :value="true"/>
+                  <label>{{ t('common.label.yes') }}</label>
+                </div>
+                <div class="flex align-items-center gap-2">
+                  <RadioButton v-model="state.ruleForm.startNow" :value="false"/>
+                  <label>{{ t('common.label.no') }}</label>
+                </div>
               </div>
-              <div class="flex align-items-center gap-2">
-                <RadioButton v-model="state.ruleForm.startNow" :value="false"/>
-                <label>{{ t('common.label.no') }}</label>
-              </div>
-            </div>
+            </FieldHelp>
           </div>
           <div class="field">
             <label>{{ t('system.job.runOnceOnStart') }}</label>
-            <div class="flex gap-4 mt-1">
-              <div class="flex align-items-center gap-2">
-                <RadioButton v-model="state.ruleForm.runOnStart" :value="true"/>
-                <label>{{ t('common.label.yes') }}</label>
+            <FieldHelp name="runOnStart" :label="t('system.job.runOnceOnStart')" kind="choice">
+              <div class="flex gap-4 mt-1">
+                <div class="flex align-items-center gap-2">
+                  <RadioButton v-model="state.ruleForm.runOnStart" :value="true"/>
+                  <label>{{ t('common.label.yes') }}</label>
+                </div>
+                <div class="flex align-items-center gap-2">
+                  <RadioButton v-model="state.ruleForm.runOnStart" :value="false"/>
+                  <label>{{ t('common.label.no') }}</label>
+                </div>
               </div>
-              <div class="flex align-items-center gap-2">
-                <RadioButton v-model="state.ruleForm.runOnStart" :value="false"/>
-                <label>{{ t('common.label.no') }}</label>
-              </div>
-            </div>
+            </FieldHelp>
           </div>
           <div class="field col-span-2">
             <label>
@@ -90,21 +114,25 @@
                 <i class="fa-regular fa-circle-question" style="font-size: 14px; vertical-align: middle"></i>
               </span>
             </label>
-            <div class="flex gap-4 mt-1">
-              <div class="flex align-items-center gap-2">
-                <RadioButton v-model="state.ruleForm.resetOnlyOnce" :value="true"/>
-                <label>{{ t('common.label.yes') }}</label>
+            <FieldHelp name="resetOnlyOnce" kind="choice">
+              <div class="flex gap-4 mt-1">
+                <div class="flex align-items-center gap-2">
+                  <RadioButton v-model="state.ruleForm.resetOnlyOnce" :value="true"/>
+                  <label>{{ t('common.label.yes') }}</label>
+                </div>
+                <div class="flex align-items-center gap-2">
+                  <RadioButton v-model="state.ruleForm.resetOnlyOnce" :value="false"/>
+                  <label>{{ t('common.label.no') }}</label>
+                </div>
               </div>
-              <div class="flex align-items-center gap-2">
-                <RadioButton v-model="state.ruleForm.resetOnlyOnce" :value="false"/>
-                <label>{{ t('common.label.no') }}</label>
-              </div>
-            </div>
+            </FieldHelp>
           </div>
           <div class="field col-span-2">
             <label>{{ t('system.job.description') }}</label>
-            <Textarea v-model="state.ruleForm.description" :placeholder="t('system.job.description')"
-                      :autoResize="true" rows="2" class="w-full"/>
+            <FieldHelp name="description" :label="t('system.job.description')" kind="textarea">
+              <Textarea v-model="state.ruleForm.description" :placeholder="t('system.job.description')"
+                        :autoResize="true" rows="2" class="w-full"/>
+            </FieldHelp>
           </div>
         </div>
       </form>
@@ -122,6 +150,7 @@
 </template>
 
 <script lang="ts" setup name="systemEditJobTrigger">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 
 import {reactive, ref, computed} from 'vue';
 import type {WritableComputedRef} from 'vue';

@@ -14,42 +14,53 @@
     <template #default="{ ruleForm }">
       <FormLabel name="name">{{ t('system.dict.dictName') }}</FormLabel>
       <FormField name="name" v-slot="{ props: fProps, invalid, error }">
-        <InputText v-bind="fProps" v-model="ruleForm.name" :placeholder="t('system.dict.dictName')" maxlength="64" class="w-full"/>
+        <FieldHelp name="name" :label="t('system.dict.dictName')" kind="text" maxLength="64">
+          <InputText v-bind="fProps" v-model="ruleForm.name" :placeholder="t('system.dict.dictName')" maxlength="64" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
       <FormLabel name="code">{{ t('system.dict.dictCode') }}</FormLabel>
       <FormField name="code" v-slot="{ props: fProps, invalid, error }">
-        <InputText v-bind="fProps" v-model="ruleForm.code" :placeholder="t('system.dict.dictCode')" maxlength="64" class="w-full"/>
+        <FieldHelp name="code" :label="t('system.dict.dictCode')" kind="text" maxLength="64">
+          <InputText v-bind="fProps" v-model="ruleForm.code" :placeholder="t('system.dict.dictCode')" maxlength="64" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
       <FormLabel name="isEnabled">{{ t('common.label.status') }}</FormLabel>
       <FormField name="isEnabled" v-slot="{ props: fProps }">
-        <ToggleSwitch v-bind="fProps" v-model="ruleForm.isEnabled"/>
+        <FieldHelp name="isEnabled" :label="t('common.label.status')" kind="toggle">
+          <ToggleSwitch v-bind="fProps" v-model="ruleForm.isEnabled"/>
+        </FieldHelp>
       </FormField>
 
       <FormLabel name="orderNo">{{ t('common.label.sort') }}</FormLabel>
       <FormField name="orderNo" v-slot="{ props: fProps }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.orderNo" :placeholder="t('common.label.sort')" class="w-full"/>
+        <FieldHelp name="orderNo" :label="t('common.label.sort')" kind="number">
+          <InputNumber v-bind="fProps" v-model="ruleForm.orderNo" :placeholder="t('common.label.sort')" class="w-full"/>
+        </FieldHelp>
       </FormField>
 
       <FormLabel name="remark">{{ t('common.label.remark') }}</FormLabel>
       <FormField name="remark" v-slot="{ props: fProps }">
-        <Textarea
-          v-bind="fProps"
-          v-model="ruleForm.remark"
-          :placeholder="t('common.form.pleaseInput')"
-          class="w-full"
-          :autoResize="true"
-          rows="2"
-        />
+        <FieldHelp name="remark" :label="t('common.label.remark')" kind="textarea">
+          <Textarea
+            v-bind="fProps"
+            v-model="ruleForm.remark"
+            :placeholder="t('common.form.pleaseInput')"
+            class="w-full"
+            :autoResize="true"
+            rows="2"
+          />
+        </FieldHelp>
       </FormField>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup name="systemEditDictType">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { ref } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

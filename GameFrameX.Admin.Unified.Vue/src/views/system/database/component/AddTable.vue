@@ -15,13 +15,17 @@
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('system.database.tableDescription') }}</FormLabel>
-              <InputText v-model="state.ruleForm.tableName" :placeholder="t('system.database.tableDescription')" class="w100"/>
+              <FieldHelp name="tableName" :label="t('system.database.tableDescription')" kind="text" required>
+                <InputText v-model="state.ruleForm.tableName" :placeholder="t('system.database.tableDescription')" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('common.label.description') }}</FormLabel>
-              <Textarea v-model="state.ruleForm.description" :placeholder="t('system.database.columnDescription')" class="w100" rows="3"/>
+              <FieldHelp name="description" :label="t('common.label.description')" kind="textarea" required>
+                <Textarea v-model="state.ruleForm.description" :placeholder="t('system.database.columnDescription')" class="w100" rows="3"/>
+              </FieldHelp>
             </div>
           </div>
         </div>
@@ -32,42 +36,58 @@
       <CrudDataTable :value="state.tableData" style="width: 100%" :scrollable="true" scrollHeight="400px" :showPagination="false">
         <Column field="dbColumnName" :header="t('system.database.fieldName')" style="width: 220px">
           <template #body="{ data }">
-            <InputText v-model="data.dbColumnName" class="w100"/>
+            <FieldHelp name="dbColumnName" kind="text">
+              <InputText v-model="data.dbColumnName" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column field="columnDescription" :header="t('common.label.description')" style="width: 220px">
           <template #body="{ data }">
-            <InputText v-model="data.columnDescription" class="w100"/>
+            <FieldHelp name="columnDescription" kind="text">
+              <InputText v-model="data.columnDescription" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column field="isPrimarykey" :header="t('system.database.isPrimarykey')" style="width: 100px">
           <template #body="{ data }">
-            <Select v-model="data.isPrimarykey" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            <FieldHelp name="isPrimarykey" kind="select">
+              <Select v-model="data.isPrimarykey" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column field="isIdentity" :header="t('system.database.isIdentity')" style="width: 100px">
           <template #body="{ data }">
-            <Select v-model="data.isIdentity" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            <FieldHelp name="isIdentity" kind="select">
+              <Select v-model="data.isIdentity" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column field="dataType" :header="t('system.database.dataType')" style="width: 150px">
           <template #body="{ data }">
-            <Select v-model="data.dataType" :options="dataTypeOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            <FieldHelp name="dataType" kind="select">
+              <Select v-model="data.dataType" :options="dataTypeOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column field="isNullable" :header="t('system.database.isNullable')" style="width: 100px">
           <template #body="{ data }">
-            <Select v-model="data.isNullable" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            <FieldHelp name="isNullable" kind="select">
+              <Select v-model="data.isNullable" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column field="length" :header="t('system.database.length')" style="width: 100px">
           <template #body="{ data }">
-            <InputNumber v-model="data.length" class="w100"/>
+            <FieldHelp name="length" kind="number">
+              <InputNumber v-model="data.length" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column field="decimalDigits" :header="t('system.database.decimalDigits')" style="width: 100px">
           <template #body="{ data }">
-            <InputNumber v-model="data.decimalDigits" class="w100"/>
+            <FieldHelp name="decimalDigits" kind="number">
+              <InputNumber v-model="data.decimalDigits" class="w100"/>
+            </FieldHelp>
           </template>
         </Column>
         <Column :header="t('common.table.action')" style="min-width: 200px" align="center">
@@ -111,6 +131,7 @@
 </template>
 
 <script lang="ts" setup name="systemAddTable">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { faArrowDown, faArrowUp, faPlus, faTrash } from '../../../../utils/icons.ts';
 
 import {computed, reactive, ref} from 'vue';

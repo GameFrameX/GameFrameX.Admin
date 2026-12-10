@@ -9,12 +9,13 @@
   >
     <template #default="{ ruleForm }">
       <FormLabel>{{ t('system.file.fileName') }}</FormLabel>
-      <div><InputText v-model="ruleForm.fileName" :placeholder="t('system.file.fileName')" class="w100"/></div>
+      <div><FieldHelp name="fileName" :label="t('system.file.fileName')" kind="text"><InputText v-model="ruleForm.fileName" :placeholder="t('system.file.fileName')" class="w100"/></FieldHelp></div>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup name="systemEditFile">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 
 import {ref} from 'vue'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'

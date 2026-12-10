@@ -12,12 +12,13 @@
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.redeemcode.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')"/>
       <TextField v-model="ruleForm.cron" name="cron" :label="t('message.gameBusiness.timeJob.cron')" placeholder="0 0/5 * * * ?"/>
       <FormLabel>{{ t('message.gameBusiness.isOnce') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isOnce"/></div>
+      <div><FieldHelp name="isOnce" :label="t('message.gameBusiness.isOnce')" kind="toggle"><ToggleSwitch v-model="ruleForm.isOnce"/></FieldHelp></div>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../components/crud-form-fields'

@@ -12,14 +12,18 @@
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('system.openAccess.accessName') }}</FormLabel>
-              <InputText v-model="state.ruleForm.accessKey" :placeholder="t('system.openAccess.accessName')" class="w100"/>
+              <FieldHelp name="accessKey" :label="t('system.openAccess.accessName')" kind="text" required>
+                <InputText v-model="state.ruleForm.accessKey" :placeholder="t('system.openAccess.accessName')" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('system.openAccess.authToken') }}</FormLabel>
               <div class="flex">
-                <InputText v-model="state.ruleForm.accessSecret" :placeholder="t('system.openAccess.authToken')" class="w100"/>
+                <FieldHelp name="accessSecret" :label="t('system.openAccess.authToken')" kind="text" required>
+                  <InputText v-model="state.ruleForm.accessSecret" :placeholder="t('system.openAccess.authToken')" class="w100"/>
+                </FieldHelp>
                 <Button severity="secondary" @click="createSecret">生成密钥</Button>
               </div>
             </div>
@@ -27,7 +31,9 @@
           <div class="col-6 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('message.system.openAccess.bindUser') }}</FormLabel>
-              <Select v-model="state.ruleForm.bindUserId" :options="userDataOptions" optionLabel="label" optionValue="id" placeholder="绑定用户" filter showClear class="w100"/>
+              <FieldHelp name="bindUserId" :label="t('message.system.openAccess.bindUser')" kind="select" required>
+                <Select v-model="state.ruleForm.bindUserId" :options="userDataOptions" optionLabel="label" optionValue="id" placeholder="绑定用户" filter showClear class="w100"/>
+              </FieldHelp>
             </div>
           </div>
         </div>
@@ -41,6 +47,7 @@
 </template>
 
 <script lang="ts" setup name="systemOpenAccessEdit">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 
 import {reactive, ref, computed} from 'vue';
 

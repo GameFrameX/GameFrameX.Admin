@@ -12,49 +12,65 @@
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('system.database.columnName') }}</FormLabel>
-              <InputText v-model="state.ruleForm.dbColumnName" :placeholder="t('system.database.columnName')" class="w100"/>
+              <FieldHelp name="dbColumnName" :label="t('system.database.columnName')" kind="text" required>
+                <InputText v-model="state.ruleForm.dbColumnName" :placeholder="t('system.database.columnName')" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('common.label.description') }}</FormLabel>
-              <Textarea v-model="state.ruleForm.columnDescription" :placeholder="t('system.database.columnDescription')" class="w100" rows="3"/>
+              <FieldHelp name="columnDescription" :label="t('common.label.description')" kind="textarea" required>
+                <Textarea v-model="state.ruleForm.columnDescription" :placeholder="t('system.database.columnDescription')" class="w100" rows="3"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-6 mb20">
             <div class="field mb20">
               <label>{{ t('system.database.isPrimarykey') }}</label>
-              <Select v-model="state.ruleForm.isPrimarykey" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              <FieldHelp name="isPrimarykey" :label="t('system.database.isPrimarykey')" kind="select">
+                <Select v-model="state.ruleForm.isPrimarykey" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-6 mb20">
             <div class="field mb20">
               <label>{{ t('system.database.isIdentity') }}</label>
-              <Select v-model="state.ruleForm.isIdentity" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              <FieldHelp name="isIdentity" :label="t('system.database.isIdentity')" kind="select">
+                <Select v-model="state.ruleForm.isIdentity" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-6 mb20">
             <div class="field mb20">
               <label>{{ t('system.database.dataType') }}</label>
-              <Select v-model="state.ruleForm.dataType" :options="dataTypeOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              <FieldHelp name="dataType" :label="t('system.database.dataType')" kind="select">
+                <Select v-model="state.ruleForm.dataType" :options="dataTypeOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-6 mb20">
             <div class="field mb20">
               <label>{{ t('system.database.isNullable') }}</label>
-              <Select v-model="state.ruleForm.isNullable" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              <FieldHelp name="isNullable" :label="t('system.database.isNullable')" kind="select">
+                <Select v-model="state.ruleForm.isNullable" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-6 mb20">
             <div class="field mb20">
               <label>{{ t('system.database.length') }}</label>
-              <InputNumber v-model="state.ruleForm.length" class="w100"/>
+              <FieldHelp name="length" :label="t('system.database.length')" kind="number">
+                <InputNumber v-model="state.ruleForm.length" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-6 mb20">
             <div class="field mb20">
               <label>{{ t('system.database.decimalDigits') }}</label>
-              <InputNumber v-model="state.ruleForm.decimalDigits" class="w100"/>
+              <FieldHelp name="decimalDigits" :label="t('system.database.decimalDigits')" kind="number">
+                <InputNumber v-model="state.ruleForm.decimalDigits" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
         </div>
@@ -68,6 +84,7 @@
 </template>
 
 <script lang="ts" setup name="systemAddColumn">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 
 import {computed, reactive, ref} from 'vue';
 

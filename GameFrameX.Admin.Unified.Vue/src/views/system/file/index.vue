@@ -76,13 +76,14 @@
         </div>
       </template>
       <div>
-        <div class="flex flex-column align-items-center justify-center border-dashed border-2 border-round p-5 cursor-pointer hover:border-primary" @click="triggerFileInput">
-          <i class="fa-solid fa-cloud-arrow-up" style="font-size: 40px; color: var(--p-text-color-secondary)"></i>
-          <FormLabel required class="mt-2">{{ t('system.file.dragOrClick') }}<em>{{ t('system.file.clickUpload') }}</em></FormLabel>
-          <input ref="fileInputRef" type="file" style="display: none" accept=".jpg,.png,.bmp,.gif,.txt,.pdf,.xlsx,.docx" @change="onFileSelect"/>
-        </div>
+        <FieldHelp :label="t('system.file.uploadFile')" :hint="t('system.file.uploadTip')" kind="file" required>
+          <div class="flex flex-column align-items-center justify-center border-dashed border-2 border-round p-5 cursor-pointer hover:border-primary" @click="triggerFileInput">
+            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 40px; color: var(--p-text-color-secondary)"></i>
+            <FormLabel required class="mt-2">{{ t('system.file.dragOrClick') }}<em>{{ t('system.file.clickUpload') }}</em></FormLabel>
+            <input ref="fileInputRef" type="file" style="display: none" accept=".jpg,.png,.bmp,.gif,.txt,.pdf,.xlsx,.docx" @change="onFileSelect"/>
+          </div>
+        </FieldHelp>
         <div v-if="selectedFile" class="mt-2 text-sm">{{ selectedFile.name }}</div>
-        <div class="mt-2 text-sm" style="color: var(--p-text-color-secondary)">{{ t('system.file.uploadTip') }}</div>
       </div>
       <template #footer>
         <Button severity="secondary" @click="dialogUploadVisible = false">{{ t('common.button.cancel') }}</Button>
@@ -109,6 +110,7 @@
 </template>
 
 <script lang="ts" setup name="systemFile">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 import SearchForm from '/@/components/search-form/index.vue'
 

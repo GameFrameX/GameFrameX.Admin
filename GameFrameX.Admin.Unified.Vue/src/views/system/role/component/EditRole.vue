@@ -14,20 +14,24 @@
       <div style="grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; align-items: start;">
         <FormLabel name="name">{{ t('system.role.roleName') }}</FormLabel>
         <FormField name="name" v-slot="{ props: fProps, invalid, error }">
-          <InputText v-bind="fProps" v-model="ruleForm.name" :placeholder="t('system.role.roleName')" class="w-full"/>
+          <FieldHelp name="name" :label="t('system.role.roleName')" kind="text">
+            <InputText v-bind="fProps" v-model="ruleForm.name" :placeholder="t('system.role.roleName')" class="w-full"/>
+          </FieldHelp>
           <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
         </FormField>
         <FormLabel name="code">{{ t('system.role.roleCode') }}</FormLabel>
         <FormField name="code" v-slot="{ props: fProps, invalid, error }">
-          <InputText v-bind="fProps" v-model="ruleForm.code" :placeholder="t('system.role.roleCode')" class="w-full" :disabled="ruleForm.code == 'sys_admin' && ruleForm.id != undefined"/>
+          <FieldHelp name="code" :label="t('system.role.roleCode')" kind="text">
+            <InputText v-bind="fProps" v-model="ruleForm.code" :placeholder="t('system.role.roleCode')" class="w-full" :disabled="ruleForm.code == 'sys_admin' && ruleForm.id != undefined"/>
+          </FieldHelp>
           <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
         </FormField>
         <FormLabel>{{ t('common.label.sort') }}</FormLabel>
-        <div><InputNumber v-model="ruleForm.orderNo" :placeholder="t('common.label.sort')" class="w100"/></div>
+        <div><FieldHelp name="orderNo" :label="t('common.label.sort')" kind="number"><InputNumber v-model="ruleForm.orderNo" :placeholder="t('common.label.sort')" class="w100"/></FieldHelp></div>
         <FormLabel>{{ t('common.label.status') }}</FormLabel>
-        <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+        <div><FieldHelp name="isEnabled" :label="t('common.label.status')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
         <FormLabel>{{ t('common.label.remark') }}</FormLabel>
-        <div><Textarea v-model="ruleForm.remark" :placeholder="t('common.form.pleaseInput')" class="w-full" autoResize/></div>
+        <div><FieldHelp name="remark" :label="t('common.label.remark')" kind="textarea"><Textarea v-model="ruleForm.remark" :placeholder="t('common.form.pleaseInput')" class="w-full" autoResize/></FieldHelp></div>
         <FormLabel>{{ t('system.role.menuPermission') }}</FormLabel>
         <div v-block-loading="loading">
           <Tree ref="treeRef" :value="menuTreeNodes" v-model:selectionKeys="selectedMenuKeys" selectionMode="checkbox" v-model:expandedKeys="menuExpandedKeys" class="w-full" :metaKeySelection="false"/>
@@ -38,6 +42,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {computed, onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

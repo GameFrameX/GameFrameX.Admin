@@ -16,17 +16,19 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel name="provider">{{ t('system.objectStorage.provider') }}</FormLabel>
       <FormField name="provider" v-slot="{ props: fProps, invalid, error }">
-        <Select filter
-          v-bind="fProps"
-          v-model="ruleForm.provider"
-          :options="providerOptions"
-          optionLabel="label"
-          optionValue="value"
-          :placeholder="t('system.objectStorage.provider')"
-          :disabled="isEditor"
-          class="w-full"
-          @change="onProviderChange(ruleForm)"
-        />
+        <FieldHelp name="provider" :label="t('system.objectStorage.provider')" kind="select">
+          <Select filter
+            v-bind="fProps"
+            v-model="ruleForm.provider"
+            :options="providerOptions"
+            optionLabel="label"
+            optionValue="value"
+            :placeholder="t('system.objectStorage.provider')"
+            :disabled="isEditor"
+            class="w-full"
+            @change="onProviderChange(ruleForm)"
+          />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -34,13 +36,15 @@
 
       <FormLabel name="maxFileSizeBytes">{{ t('system.objectStorage.maxFileSizeBytes') }}</FormLabel>
       <FormField name="maxFileSizeBytes" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber
-          v-bind="fProps"
-          v-model="ruleForm.maxFileSizeBytes"
-          :min="1"
-          :useGrouping="false"
-          class="w-full"
-        />
+        <FieldHelp name="maxFileSizeBytes" :label="t('system.objectStorage.maxFileSizeBytes')" kind="number" :min="1">
+          <InputNumber
+            v-bind="fProps"
+            v-model="ruleForm.maxFileSizeBytes"
+            :min="1"
+            :useGrouping="false"
+            class="w-full"
+          />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -48,13 +52,17 @@
 
       <FormLabel name="enableMd5">{{ t('system.objectStorage.enableMd5') }}</FormLabel>
       <div class="object-storage-switch-row">
-        <ToggleSwitch v-model="ruleForm.enableMd5"/>
+        <FieldHelp name="enableMd5" :label="t('system.objectStorage.enableMd5')" kind="toggle">
+          <ToggleSwitch v-model="ruleForm.enableMd5"/>
+        </FieldHelp>
         <Tag :severity="ruleForm.enableMd5 ? 'success' : 'secondary'" :value="ruleForm.enableMd5 ? t('common.label.yes') : t('common.label.no')"/>
       </div>
 
       <FormLabel name="isEnabled">{{ t('system.objectStorage.status') }}</FormLabel>
       <div class="object-storage-switch-row">
-        <ToggleSwitch v-model="ruleForm.isEnabled"/>
+        <FieldHelp name="isEnabled" :label="t('system.objectStorage.status')" kind="toggle">
+          <ToggleSwitch v-model="ruleForm.isEnabled"/>
+        </FieldHelp>
         <Tag :severity="isEnabled(ruleForm) ? 'success' : 'danger'" :value="isEnabled(ruleForm) ? t('system.objectStorage.enabled') : t('system.objectStorage.disabled')"/>
       </div>
 
@@ -62,52 +70,54 @@
         <template v-for="field in schema.fields" :key="field.key">
           <FormLabel :name="field.key" :required="field.required">{{ field.label }}</FormLabel>
           <FormField :name="field.key" v-slot="{ props: fProps }">
-            <div class="object-storage-field">
-              <InputText
-                v-if="field.type === 'text'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                class="w-full"
-              />
-              <Password
-                v-else-if="field.type === 'secret'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :feedback="false"
-                toggleMask
-                class="w-full"
-              />
-              <Textarea
-                v-else-if="field.type === 'multiline'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                rows="4"
-                :autoResize="true"
-                class="w-full object-storage-field-mono font-mono"
-              />
-              <InputNumber
-                v-else-if="field.type === 'number'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                class="w-full"
-              />
-              <ToggleSwitch
-                v-else-if="field.type === 'bool'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-              />
-              <Select filter
-                v-else-if="field.type === 'select'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :options="field.options"
-                optionLabel="label"
-                optionValue="value"
-                class="w-full"
-              />
-              <InputText v-else v-bind="fProps" v-model="ruleForm[field.key]" class="w-full"/>
-              <small v-if="field.help" class="object-storage-field-help">{{ field.help }}</small>
-            </div>
+            <FieldHelp :name="field.key" :label="field.label" :kind="providerFieldHelpKind(field.type)" :hint="field.help" :required="field.required">
+              <div class="object-storage-field">
+                <InputText
+                  v-if="field.type === 'text'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  class="w-full"
+                />
+                <Password
+                  v-else-if="field.type === 'secret'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :feedback="false"
+                  toggleMask
+                  class="w-full"
+                />
+                <Textarea
+                  v-else-if="field.type === 'multiline'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  rows="4"
+                  :autoResize="true"
+                  class="w-full object-storage-field-mono font-mono"
+                />
+                <InputNumber
+                  v-else-if="field.type === 'number'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  class="w-full"
+                />
+                <ToggleSwitch
+                  v-else-if="field.type === 'bool'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                />
+                <Select filter
+                  v-else-if="field.type === 'select'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :options="field.options"
+                  optionLabel="label"
+                  optionValue="value"
+                  class="w-full"
+                />
+                <InputText v-else v-bind="fProps" v-model="ruleForm[field.key]" class="w-full"/>
+
+              </div>
+            </FieldHelp>
           </FormField>
         </template>
       </template>
@@ -121,6 +131,8 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import {providerFieldHelpKind} from '/@/components/form-help-text/fieldPurpose'
 import {onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import InputText from 'primevue/inputtext'
@@ -441,10 +453,6 @@ defineExpose({
   gap: 4px;
 }
 
-.object-storage-field-help {
-  color: var(--p-text-muted-color);
-  font-size: 12px;
-}
 
 
 .object-storage-field-mono {

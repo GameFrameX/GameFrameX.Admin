@@ -12,13 +12,17 @@
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('system.database.tableDescription') }}</FormLabel>
-              <InputText v-model="state.ruleForm.tableName" :placeholder="t('system.database.tableDescription')" class="w100"/>
+              <FieldHelp name="tableName" :label="t('system.database.tableDescription')" kind="text" required>
+                <InputText v-model="state.ruleForm.tableName" :placeholder="t('system.database.tableDescription')" class="w100"/>
+              </FieldHelp>
             </div>
           </div>
           <div class="col-12 mb20">
             <div class="field mb20">
               <FormLabel required>{{ t('common.label.description') }}</FormLabel>
-              <Textarea v-model="state.ruleForm.description" :placeholder="t('system.database.columnDescription')" class="w100" rows="3"/>
+              <FieldHelp name="description" :label="t('common.label.description')" kind="textarea" required>
+                <Textarea v-model="state.ruleForm.description" :placeholder="t('system.database.columnDescription')" class="w100" rows="3"/>
+              </FieldHelp>
             </div>
           </div>
         </div>
@@ -32,6 +36,7 @@
 </template>
 
 <script lang="ts" setup name="systemEditTable">
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 
 import {reactive, ref} from 'vue';
 
