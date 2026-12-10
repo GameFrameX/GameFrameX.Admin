@@ -8,45 +8,59 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel name="areaId">{{ t('message.gameBusiness.redeemcode.areaIdNote') }}</FormLabel>
       <FormField name="areaId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.mail.pleaseSelectAreaId')" showClear filter class="w-full" :disabled="isEditor"/>
+        <FieldHelp name="areaId" :label="t('message.gameBusiness.redeemcode.areaIdNote')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.mail.pleaseSelectAreaId')" showClear filter class="w-full" :disabled="isEditor"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.code" name="code" :label="t('message.gameBusiness.redeemcode.code')" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterCode')" maxlength="255" :disabled="isEditor"/>
       <FormLabel>{{ t('message.gameBusiness.isActive') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isActive" :disabled="isEditor"/></div>
+      <div><FieldHelp name="isActive" :label="t('message.gameBusiness.isActive')" kind="toggle"><ToggleSwitch v-model="ruleForm.isActive" :disabled="isEditor"/></FieldHelp></div>
       <FormLabel name="startTime">{{ t('message.gameBusiness.redeemcode.validStartTime') }}</FormLabel>
       <FormField name="startTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.startTime" showTime class="w-full" :placeholder="t('message.gameBusiness.redeemcode.validStartTime')" :disabled="isEditor"/>
+        <FieldHelp name="startTime" :label="t('message.gameBusiness.redeemcode.validStartTime')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.startTime" showTime class="w-full" :placeholder="t('message.gameBusiness.redeemcode.validStartTime')" :disabled="isEditor"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="channelId">{{ t('message.gameBusiness.redeemcode.channelId') }}</FormLabel>
       <FormField name="channelId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.channelId" :options="redeemCodeChannelOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.redeemcode.pleaseSelectChannelId')" showClear class="w-full" :disabled="isEditor"/>
+        <FieldHelp name="channelId" :label="t('message.gameBusiness.redeemcode.channelId')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.channelId" :options="redeemCodeChannelOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.redeemcode.pleaseSelectChannelId')" showClear class="w-full" :disabled="isEditor"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.redeemcode.description')" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterDescription')" maxlength="255" :disabled="isEditor"/>
       <FormLabel name="usageLimit">{{ t('message.gameBusiness.redeemcode.usageLimit') }}</FormLabel>
       <FormField name="usageLimit" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.usageLimit" :min="1" :max="99999999" class="w-full" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterUsageLimit')" :disabled="isEditor"/>
+        <FieldHelp name="usageLimit" :label="t('message.gameBusiness.redeemcode.usageLimit')" kind="number" :min="1" :max="99999999">
+          <InputNumber v-bind="fProps" v-model="ruleForm.usageLimit" :min="1" :max="99999999" class="w-full" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterUsageLimit')" :disabled="isEditor"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="endTime">{{ t('message.gameBusiness.redeemcode.invalidTime') }}</FormLabel>
       <FormField name="endTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.endTime" showTime class="w-full" :placeholder="t('message.gameBusiness.redeemcode.invalidTime')" :disabled="isEditor"/>
+        <FieldHelp name="endTime" :label="t('message.gameBusiness.redeemcode.invalidTime')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.endTime" showTime class="w-full" :placeholder="t('message.gameBusiness.redeemcode.invalidTime')" :disabled="isEditor"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.rewardTemplate.copySnapshot') }}</FormLabel>
       <div>
-        <Select v-model="selectedRewardTemplateId" :options="rewardTemplateList" optionLabel="value" optionValue="id"
-                :placeholder="t('message.gameBusiness.rewardTemplate.selectTemplateCopyRewards')" showClear filter class="w-full"
-                :disabled="isEditor || rewardTemplateList.length === 0"
-                @change="onRewardTemplateChange"/>
+        <FieldHelp name="selectedRewardTemplateId" :label="t('message.gameBusiness.rewardTemplate.copySnapshot')" kind="select">
+          <Select v-model="selectedRewardTemplateId" :options="rewardTemplateList" optionLabel="value" optionValue="id"
+                  :placeholder="t('message.gameBusiness.rewardTemplate.selectTemplateCopyRewards')" showClear filter class="w-full"
+                  :disabled="isEditor || rewardTemplateList.length === 0"
+                  @change="onRewardTemplateChange"/>
+        </FieldHelp>
       </div>
       <FormLabel name="contents">{{ t('message.gameBusiness.redeemcode.giftContent') }}</FormLabel>
       <FormField name="contents" v-slot="{ invalid, error }">
-        <RewardItemsEditor v-model="ruleForm.contents" :disabled="isEditor"
-                           :rewardPlaceholder="t('message.gameBusiness.mail.pleaseSelectAttachment')"
-                           :addLabel="t('message.gameBusiness.mail.addAttachment')"/>
+        <FieldHelp name="contents" :label="t('message.gameBusiness.redeemcode.giftContent')" kind="multiselect">
+          <RewardItemsEditor v-model="ruleForm.contents" :disabled="isEditor"
+                             :rewardPlaceholder="t('message.gameBusiness.mail.pleaseSelectAttachment')"
+                             :addLabel="t('message.gameBusiness.mail.addAttachment')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
     </template>
@@ -54,6 +68,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

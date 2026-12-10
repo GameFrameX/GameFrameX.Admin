@@ -13,21 +13,23 @@
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
       <FormLabel name="roleUsageLimit">{{ t('message.gameBusiness.redeemcode.roleUsageLimit') }}</FormLabel>
       <FormField name="roleUsageLimit" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.roleUsageLimit" :min="0" :max="99999999" class="w-full" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterRoleUsageLimit')"/>
+        <FieldHelp name="roleUsageLimit" :label="t('message.gameBusiness.redeemcode.roleUsageLimit')" kind="number"
+                   :hint="t('message.gameBusiness.redeemcode.roleUsageLimitHint')" :min="0" :max="99999999">
+          <InputNumber v-bind="fProps" v-model="ruleForm.roleUsageLimit" :min="0" :max="99999999" class="w-full" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterRoleUsageLimit')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
-      <FormHelpText>{{ t('message.gameBusiness.redeemcode.roleUsageLimitHint') }}</FormHelpText>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import InputNumber from 'primevue/inputnumber'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import FormHelpText from '/@/components/form-help-text/index.vue'
 import {TextField} from '../../../../components/crud-form-fields'
 import { gameRedeemCodeChannelAddPost, gameRedeemCodeChannelUpdatePost } from '../../../../api/gameRedeemCodeChannel'
 

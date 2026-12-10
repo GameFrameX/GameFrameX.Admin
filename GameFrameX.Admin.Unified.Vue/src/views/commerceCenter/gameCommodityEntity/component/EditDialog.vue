@@ -4,17 +4,20 @@
       <TextField v-model="ruleForm.status" name="status" :label="t('message.gameBusiness.area.status')" :placeholder="t('message.gameBusiness.user.pleaseSelectStatus')" maxlength="64" :disabled="isEditor"/>
       <FormLabel name="categoryId">{{ t('message.gameBusiness.commodity.category') }}</FormLabel>
       <FormField name="categoryId" v-slot="{ props: fProps, invalid, error }">
-        <CascadeSelect v-bind="fProps" v-model="ruleForm.categoryId" :options="cascadeOptions" optionLabel="label" optionValue="value" optionGroupLabel="label" optionGroupChildren="items" :placeholder="t('message.gameBusiness.goods.pleaseSelectClassify')" class="w-full"/>
+        <FieldHelp name="categoryId" :label="t('message.gameBusiness.commodity.category')" kind="select">
+          <CascadeSelect v-bind="fProps" v-model="ruleForm.categoryId" :options="cascadeOptions" optionLabel="label" optionValue="value" optionGroupLabel="label" optionGroupChildren="items" :placeholder="t('message.gameBusiness.goods.pleaseSelectClassify')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.gameBusiness.commodity.costRmb') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.cost"/></div>
+      <div><FieldHelp name="cost" :label="t('message.gameBusiness.commodity.costRmb')" kind="toggle"><ToggleSwitch v-model="ruleForm.cost"/></FieldHelp></div>
       <TextField v-model="ruleForm.number" name="number" :label="t('message.gameBusiness.commodity.number')" :placeholder="t('message.gameBusiness.commodity.pleaseEnterNumber')" maxlength="20"/>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

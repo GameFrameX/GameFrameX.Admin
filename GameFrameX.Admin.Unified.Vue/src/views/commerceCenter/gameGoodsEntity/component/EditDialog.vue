@@ -3,12 +3,16 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel name="configId">{{ t('message.gameBusiness.goods.configId') }}</FormLabel>
       <FormField name="configId" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.configId" :placeholder="t('message.gameBusiness.goods.pleaseEnterConfigId')" class="w-full"/>
+        <FieldHelp name="configId" :label="t('message.gameBusiness.goods.configId')" kind="number">
+          <InputNumber v-bind="fProps" v-model="ruleForm.configId" :placeholder="t('message.gameBusiness.goods.pleaseEnterConfigId')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="classifyId">{{ t('message.gameBusiness.commodity.category') }}</FormLabel>
       <FormField name="classifyId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.classifyId" showClear filter :options="filteredClassifyIdOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.goods.pleaseSelectClassify')" class="w-full"/>
+        <FieldHelp name="classifyId" :label="t('message.gameBusiness.commodity.category')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.classifyId" showClear filter :options="filteredClassifyIdOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.goods.pleaseSelectClassify')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="64"/>
@@ -18,6 +22,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

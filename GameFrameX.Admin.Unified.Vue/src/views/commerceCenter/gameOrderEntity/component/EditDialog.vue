@@ -5,14 +5,18 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel name="status">{{ t('message.gameBusiness.order.orderStatus') }}</FormLabel>
       <FormField name="status" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.status" :options="statusOptions" optionLabel="label"
-                optionValue="value" :placeholder="t('message.gameBusiness.order.pleaseSelectOrderStatus')" class="w-full" />
+        <FieldHelp name="status" :label="t('message.gameBusiness.order.orderStatus')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.status" :options="statusOptions" optionLabel="label"
+                  optionValue="value" :placeholder="t('message.gameBusiness.order.pleaseSelectOrderStatus')" class="w-full" />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
       <FormLabel>{{ t('message.gameBusiness.order.moneyAmountCents') }}</FormLabel>
       <FormField name="amount" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.amount" class="w-full" />
+        <FieldHelp name="amount" :label="t('message.gameBusiness.order.moneyAmountCents')" kind="number">
+          <InputNumber v-bind="fProps" v-model="ruleForm.amount" class="w-full" />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -22,7 +26,9 @@
 
       <FormLabel>{{ t('message.gameBusiness.order.isSandboxEnv') }}</FormLabel>
       <FormField name="isSandbox">
-        <ToggleSwitch v-model="ruleForm.isSandbox" />
+        <FieldHelp name="isSandbox" :label="t('message.gameBusiness.order.isSandboxEnv')" kind="toggle">
+          <ToggleSwitch v-model="ruleForm.isSandbox" />
+        </FieldHelp>
       </FormField>
 
       <TextField v-model="ruleForm.orderId" name="orderId" :label="t('message.gameBusiness.order.thirdPartyOrderId')" />
@@ -31,6 +37,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
