@@ -8,37 +8,51 @@
     <template #default="{ ruleForm }">
       <FormLabel name="areaId">{{ t('message.gameBusiness.trustSafety.penalty.areaId') }}</FormLabel>
       <FormField name="areaId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter showClear v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.trustSafety.penalty.allServer')" class="w-full" :disabled="areaIdOptions.length === 0"/>
+        <FieldHelp name="areaId" :label="t('message.gameBusiness.trustSafety.penalty.areaId')" kind="select">
+          <Select filter showClear v-bind="fProps" v-model="ruleForm.areaId" :options="areaIdOptions" optionLabel="label" optionValue="id" :placeholder="t('message.gameBusiness.trustSafety.penalty.allServer')" class="w-full" :disabled="areaIdOptions.length === 0"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="targetType">{{ t('message.gameBusiness.trustSafety.penalty.targetType') }}</FormLabel>
       <FormField name="targetType" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.targetType" :options="targetTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseSelectTargetType')" class="w-full"/>
+        <FieldHelp name="targetType" :label="t('message.gameBusiness.trustSafety.penalty.targetType')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.targetType" :options="targetTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseSelectTargetType')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="targetId">{{ t('message.gameBusiness.trustSafety.penalty.targetId') }}</FormLabel>
       <FormField name="targetId" v-slot="{ props: fProps, invalid, error }">
-        <InputText v-bind="fProps" v-model="ruleForm.targetId" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseEnterTargetId')" maxlength="128" class="w-full"/>
+        <FieldHelp name="targetId" :label="t('message.gameBusiness.trustSafety.penalty.targetId')" kind="text" maxLength="128">
+          <InputText v-bind="fProps" v-model="ruleForm.targetId" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseEnterTargetId')" maxlength="128" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="actionType">{{ t('message.gameBusiness.trustSafety.penalty.actionType') }}</FormLabel>
       <FormField name="actionType" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.actionType" :options="actionTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseSelectActionType')" class="w-full"/>
+        <FieldHelp name="actionType" :label="t('message.gameBusiness.trustSafety.penalty.actionType')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.actionType" :options="actionTypeOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseSelectActionType')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="reason">{{ t('message.gameBusiness.trustSafety.penalty.reason') }}</FormLabel>
       <FormField name="reason" v-slot="{ props: fProps, invalid, error }">
-        <Textarea v-bind="fProps" v-model="ruleForm.reason" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseEnterReason')" rows="3" maxlength="1024" class="w-full"/>
+        <FieldHelp name="reason" :label="t('message.gameBusiness.trustSafety.penalty.reason')" kind="textarea" maxLength="1024">
+          <Textarea v-bind="fProps" v-model="ruleForm.reason" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseEnterReason')" rows="3" maxlength="1024" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="expireTime">{{ t('message.gameBusiness.trustSafety.penalty.expiresAt') }}</FormLabel>
       <FormField name="expireTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.expireTime" showTime showClear class="w-full" :placeholder="t('message.gameBusiness.trustSafety.penalty.expiresAtPlaceholder')"/>
+        <FieldHelp name="expireTime" :label="t('message.gameBusiness.trustSafety.penalty.expiresAt')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.expireTime" showTime showClear class="w-full" :placeholder="t('message.gameBusiness.trustSafety.penalty.expiresAtPlaceholder')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="sourceReportId">{{ t('message.gameBusiness.trustSafety.penalty.sourceReportId') }}</FormLabel>
       <FormField name="sourceReportId" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.sourceReportId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.penalty.sourceReportIdPlaceholder')"/>
+        <FieldHelp name="sourceReportId" :label="t('message.gameBusiness.trustSafety.penalty.sourceReportId')" kind="number" :min="1">
+          <InputNumber v-bind="fProps" v-model="ruleForm.sourceReportId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.penalty.sourceReportIdPlaceholder')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
     </template>
@@ -46,6 +60,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

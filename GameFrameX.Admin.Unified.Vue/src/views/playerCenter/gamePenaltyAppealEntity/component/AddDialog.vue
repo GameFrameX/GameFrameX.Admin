@@ -8,12 +8,16 @@
     <template #default="{ ruleForm }">
       <FormLabel name="penaltyId">{{ t('message.gameBusiness.trustSafety.appeal.penaltyId') }}</FormLabel>
       <FormField name="penaltyId" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.penaltyId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.appeal.pleaseEnterPenaltyId')"/>
+        <FieldHelp name="penaltyId" :label="t('message.gameBusiness.trustSafety.appeal.penaltyId')" kind="number" :min="1">
+          <InputNumber v-bind="fProps" v-model="ruleForm.penaltyId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.appeal.pleaseEnterPenaltyId')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="appellantId">{{ t('message.gameBusiness.trustSafety.appeal.appellantId') }}</FormLabel>
       <FormField name="appellantId" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.appellantId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.appeal.pleaseEnterAppellantId')"/>
+        <FieldHelp name="appellantId" :label="t('message.gameBusiness.trustSafety.appeal.appellantId')" kind="number" :min="1">
+          <InputNumber v-bind="fProps" v-model="ruleForm.appellantId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.appeal.pleaseEnterAppellantId')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextareaField v-model="ruleForm.reason" name="reason" :label="t('message.gameBusiness.trustSafety.appeal.reason')" :placeholder="t('message.gameBusiness.trustSafety.appeal.pleaseEnterReason')" rows="4" maxlength="1024"/>
@@ -22,6 +26,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { ref } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

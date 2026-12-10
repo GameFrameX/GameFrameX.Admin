@@ -3,7 +3,9 @@
     <template #default="{ ruleForm }">
       <FormLabel name="status">{{ t('message.gameBusiness.area.status') }}</FormLabel>
       <FormField name="status" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.status" showClear :options="statusOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.user.pleaseSelectStatus')" class="w-full"/>
+        <FieldHelp name="status" :label="t('message.gameBusiness.area.status')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.status" showClear :options="statusOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.user.pleaseSelectStatus')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.user.nickname')" :placeholder="t('message.gameBusiness.user.pleaseEnterNickname')" maxlength="64"/>
@@ -13,6 +15,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
