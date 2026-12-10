@@ -43,21 +43,11 @@ function collectTsFiles(dir) {
 
 /** 从 .ts 文件内容中提取导出的对象 */
 function parseTsObject(filePath) {
-  let content = readFileSync(filePath, 'utf-8');
-
-  // 去除单行注释
-  content = content.replace(/\/\/.*$/gm, '');
-  // 去除多行注释
-  content = content.replace(/\/\*[\s\S]*?\*\//g, '');
-  // 去除 export default
-  content = content.replace(/export\s+default\s*/, '');
-
-  const trimmed = content.trim().replace(/;$/, '');
-  if (!trimmed || trimmed === '{}') return {};
+  const content = readFileSync(filePath, 'utf-8').trim();
+  if (!content) return {};
 
   try {
-    // 用括号包裹防止 ASI 将 `return` + 换行 + `{` 误解析为 return undefined
-    return new Function(`return (${trimmed})`)();
+    return new Function(content.replace(/^\s*export\s+default\s*/m, 'return '))();
   } catch (e) {
     console.error(`\n💥 解析失败: ${filePath}\n    ${e.message}\n    翻译文件格式可能已变化，脚本需更新。\n`);
     process.exit(1);

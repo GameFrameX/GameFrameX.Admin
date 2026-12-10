@@ -326,13 +326,9 @@ function matchComponent(component, modules) {
 }
 
 function parseTsObject(filePath) {
-    let content = readText(filePath)
-    content = content.replace(/\/\/.*$/gm, '')
-    content = content.replace(/\/\*[\s\S]*?\*\//g, '')
-    content = content.replace(/export\s+default\s*/, '')
-    const trimmed = content.trim().replace(/;$/, '')
-    if (!trimmed || trimmed === '{}') return {}
-    return new Function(`return (${trimmed})`)()
+    const content = readText(filePath).trim()
+    if (!content) return {}
+    return new Function(content.replace(/^\s*export\s+default\s*/m, 'return '))()
 }
 
 function extractKeyPaths(obj, prefix = '') {
