@@ -11,21 +11,21 @@
 
     <div v-if="activeModeDef" :key="`mode-content-${currentModeCode}`" class="mode-content-editor__content">
       <div v-for="keyDef in contentKeyDefs" :key="`${currentModeCode}-${keyDef.keyName}`" class="mode-content-editor__row">
-        <span v-if="keyDef.description" v-tooltip.top="keyDef.description" class="mode-content-editor__label">
-          {{ keyDef.displayName }}
-        </span>
-        <span v-else class="mode-content-editor__label">{{ keyDef.displayName }}</span>
+        <span class="mode-content-editor__label">{{ keyDef.displayName }}</span>
         <div class="mode-content-editor__control">
-          <ToggleSwitch v-if="keyDef.valueType === 'bool'"
-                        :key="`switch-${currentModeCode}-${keyDef.keyName}`"
-                        :modelValue="getValue(keyDef)"
-                        @update:modelValue="setValue(keyDef.keyName, $event)"/>
-          <InputText v-else
-                     :key="`${keyDef.valueType}-${currentModeCode}-${keyDef.keyName}`"
-                     :modelValue="getValue(keyDef)"
-                     @update:modelValue="setValue(keyDef.keyName, $event)"
-                     :placeholder="t('message.common.form.pleaseInput')"
-                     class="w-full"/>
+          <FieldHelp :label="keyDef.displayName" :hint="keyDef.description"
+                     :kind="keyDef.valueType === 'bool' ? 'toggle' : keyDef.valueType === 'long' ? 'number' : 'text'">
+            <ToggleSwitch v-if="keyDef.valueType === 'bool'"
+                          :key="`switch-${currentModeCode}-${keyDef.keyName}`"
+                          :modelValue="getValue(keyDef)"
+                          @update:modelValue="setValue(keyDef.keyName, $event)"/>
+            <InputText v-else
+                       :key="`${keyDef.valueType}-${currentModeCode}-${keyDef.keyName}`"
+                       :modelValue="getValue(keyDef)"
+                       @update:modelValue="setValue(keyDef.keyName, $event)"
+                       :placeholder="t('message.common.form.pleaseInput')"
+                       class="w-full"/>
+          </FieldHelp>
           <Message v-if="longValueErrors?.[keyDef.keyName]" severity="error" size="small" variant="simple">
             {{ longValueErrors[keyDef.keyName] }}
           </Message>
@@ -35,22 +35,25 @@
 
     <div class="mode-content-editor__mode-row">
       <span class="mode-content-editor__label">{{ t('message.client.currentUsingMode') }}</span>
-      <div class="mode-content-editor__radio-group">
-        <div v-for="modeDef in modeDefs" :key="modeDef.modeCode" class="flex align-items-center gap-2">
-          <RadioButton :modelValue="activeModeCode"
-                       :value="modeDef.modeCode"
-                       :inputId="`mode-${modeDef.modeCode}`"
-                       name="activeModeCode"
-                       @update:modelValue="emit('update:activeModeCode', $event)"/>
-          <label :for="`mode-${modeDef.modeCode}`">{{ modeDef.displayName }}</label>
+      <FieldHelp :label="t('message.client.currentUsingMode')" kind="choice">
+        <div class="mode-content-editor__radio-group">
+          <div v-for="modeDef in modeDefs" :key="modeDef.modeCode" class="flex align-items-center gap-2">
+            <RadioButton :modelValue="activeModeCode"
+                         :value="modeDef.modeCode"
+                         :inputId="`mode-${modeDef.modeCode}`"
+                         name="activeModeCode"
+                         @update:modelValue="emit('update:activeModeCode', $event)"/>
+            <label :for="`mode-${modeDef.modeCode}`">{{ modeDef.displayName }}</label>
+          </div>
         </div>
-      </div>
+      </FieldHelp>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import {computed} from 'vue'
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import Message from 'primevue/message'
 import Tabs from 'primevue/tabs'
 import TabList from 'primevue/tablist'
@@ -133,15 +136,12 @@ const setValue = (keyName: string, value: any) => {
 .mode-content-editor__label {
   min-width: 0;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .mode-content-editor__control {
-  display: flex;
+  display: grid;
   min-width: 0;
-  align-items: center;
   gap: 8px;
 }
 

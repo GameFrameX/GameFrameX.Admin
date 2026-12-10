@@ -3,11 +3,17 @@
     <div class="key-form">
 
       <div class="key-label">生效时间</div>
-      <DatePicker v-model="notBeforeTime" showTime class="w-full" placeholder="留空表示立即生效"/>
+      <FieldHelp name="notBeforeTime" kind="datetime">
+        <DatePicker v-model="notBeforeTime" showTime class="w-full" placeholder="留空表示立即生效"/>
+      </FieldHelp>
       <div class="key-label">过期时间</div>
-      <DatePicker v-model="expireTime" showTime class="w-full" placeholder="留空表示永不过期"/>
+      <FieldHelp name="expireTime" kind="datetime">
+        <DatePicker v-model="expireTime" showTime class="w-full" placeholder="留空表示永不过期"/>
+      </FieldHelp>
       <div class="key-label">备注</div>
-      <InputText v-model="remark" class="w-full" placeholder="备注（可选）"/>
+      <FieldHelp name="remark" kind="text">
+        <InputText v-model="remark" class="w-full" placeholder="备注（可选）"/>
+      </FieldHelp>
       <small class="key-tip">密钥明文由服务端随机生成，提交后在弹窗中一次性展示；同一应用可并存多把密钥（多版本客户端各持一把）。</small>
     </div>
     <template #footer>
@@ -18,6 +24,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { ref } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'

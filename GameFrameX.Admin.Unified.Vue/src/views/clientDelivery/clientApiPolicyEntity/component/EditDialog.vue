@@ -18,15 +18,19 @@
       <BaseEditFieldGroup :title="t('message.client.clientApiPolicySectionToken')">
         <FormLabel name="signingKey">{{ t('message.client.clientApiPolicySigningKey') }}</FormLabel>
         <FormField name="signingKey" v-slot="{ props: fProps, invalid, error }">
-          <Password v-bind="fProps" v-model="ruleForm.signingKey" :feedback="false" toggleMask class="w-full"/>
-          <small class="field-help">{{ t('message.client.clientApiPolicySigningKeyHint') }}</small>
+          <FieldHelp name="signingKey" :label="t('message.client.clientApiPolicySigningKey')" kind="password"
+                     :hint="t('message.client.clientApiPolicySigningKeyHint')">
+            <Password v-bind="fProps" v-model="ruleForm.signingKey" :feedback="false" toggleMask class="w-full"/>
+          </FieldHelp>
           <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
         </FormField>
 
         <FormLabel name="lifetimeMinutes">{{ t('message.client.clientApiPolicyLifetimeMinutes') }}</FormLabel>
         <FormField name="lifetimeMinutes" v-slot="{ props: fProps, invalid, error }">
-          <InputNumber v-bind="fProps" v-model="ruleForm.lifetimeMinutes" :min="1" :max="10080" class="w-full"/>
-          <small class="field-help">{{ t('message.client.clientApiPolicyLifetimeRange') }}</small>
+          <FieldHelp name="lifetimeMinutes" :label="t('message.client.clientApiPolicyLifetimeMinutes')" kind="number"
+                     :hint="t('message.client.clientApiPolicyLifetimeRange')">
+            <InputNumber v-bind="fProps" v-model="ruleForm.lifetimeMinutes" :min="1" :max="10080" class="w-full"/>
+          </FieldHelp>
           <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
         </FormField>
       </BaseEditFieldGroup>
@@ -34,38 +38,44 @@
       <BaseEditFieldGroup :title="t('message.client.clientApiPolicySectionTicket')">
         <FormLabel name="ticketExpireTime">{{ t('message.client.clientApiPolicyTicketExpireTime') }}</FormLabel>
         <FormField name="ticketExpireTime" v-slot="{ props: fProps, invalid, error }">
-          <DatePicker
-              v-bind="fProps"
-              v-model="ruleForm.ticketExpireTime"
-              showTime
-              class="w-full"
-              :placeholder="t('message.client.clientApiPolicyTicketExpireHint')"
-              :minDate="minExpireDate"
-              :maxDate="maxExpireDate"
-          />
+          <FieldHelp name="ticketExpireTime" :label="t('message.client.clientApiPolicyTicketExpireTime')" kind="datetime">
+            <DatePicker
+                v-bind="fProps"
+                v-model="ruleForm.ticketExpireTime"
+                showTime
+                class="w-full"
+                :placeholder="t('message.client.clientApiPolicyTicketExpireHint')"
+                :minDate="minExpireDate"
+                :maxDate="maxExpireDate"
+            />
+          </FieldHelp>
           <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
         </FormField>
 
         <FormLabel name="enableKeyAutoCreate">{{ t('message.client.clientApiPolicyEnableKeyAutoCreate') }}</FormLabel>
         <div>
-          <ToggleSwitch v-model="ruleForm.enableKeyAutoCreate"/>
-          <small class="field-help block">{{ t('message.client.clientApiPolicyEnableKeyAutoCreateHint') }}</small>
+          <FieldHelp name="enableKeyAutoCreate" :label="t('message.client.clientApiPolicyEnableKeyAutoCreate')" kind="toggle"
+                     :hint="t('message.client.clientApiPolicyEnableKeyAutoCreateHint')">
+            <ToggleSwitch v-model="ruleForm.enableKeyAutoCreate"/>
+          </FieldHelp>
         </div>
       </BaseEditFieldGroup>
 
       <BaseEditFieldGroup :title="t('message.client.clientApiPolicySectionArea')">
         <FormLabel name="enableReturnHttpManager">{{ t('message.client.clientApiPolicyReturnHttpManager') }}</FormLabel>
-        <div><ToggleSwitch v-model="ruleForm.enableReturnHttpManager"/></div>
+        <div><FieldHelp name="enableReturnHttpManager" :label="t('message.client.clientApiPolicyReturnHttpManager')" kind="toggle"><ToggleSwitch v-model="ruleForm.enableReturnHttpManager"/></FieldHelp></div>
       </BaseEditFieldGroup>
 
       <BaseEditFieldGroup :title="t('message.client.clientApiPolicySectionOrder')">
         <FormLabel name="enableSandBoxRecharge">{{ t('message.client.clientApiPolicyEnableSandBoxRecharge') }}</FormLabel>
-        <div><ToggleSwitch v-model="ruleForm.enableSandBoxRecharge"/></div>
+        <div><FieldHelp name="enableSandBoxRecharge" :label="t('message.client.clientApiPolicyEnableSandBoxRecharge')" kind="toggle"><ToggleSwitch v-model="ruleForm.enableSandBoxRecharge"/></FieldHelp></div>
       </BaseEditFieldGroup>
 
       <FormLabel name="remark">{{ t('message.common.label.remark') }}</FormLabel>
       <FormField name="remark" v-slot="{ props: fProps, invalid, error }">
-        <Textarea v-bind="fProps" v-model="ruleForm.remark" rows="3" :autoResize="true" maxlength="512" :placeholder="t('message.common.label.remark')" class="w-full"/>
+        <FieldHelp name="remark" :label="t('message.common.label.remark')" kind="textarea" maxLength="512">
+          <Textarea v-bind="fProps" v-model="ruleForm.remark" rows="3" :autoResize="true" maxlength="512" :placeholder="t('message.common.label.remark')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
     </template>
@@ -73,6 +83,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Password from 'primevue/password'
@@ -176,10 +187,3 @@ defineExpose({
   }),
 })
 </script>
-
-<style scoped>
-.field-help {
-  color: var(--p-text-muted-color);
-  font-size: 12px;
-}
-</style>

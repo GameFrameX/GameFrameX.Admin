@@ -7,51 +7,70 @@
       <TextareaField v-model="ruleForm.description" name="description" :label="t('message.client.descriptionInfo')" :placeholder="t('message.common.form.pleaseInput')" maxlength="512" :autoResize="true" rows="2"/>
       <FormLabel name="audience">{{ t('message.featureSwitch.audience') }}</FormLabel>
       <FormField name="audience" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.audience" :placeholder="t('message.common.form.pleaseSelect')" :options="audienceOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="audience" :label="t('message.featureSwitch.audience')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.audience" :placeholder="t('message.common.form.pleaseSelect')" :options="audienceOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextareaField v-model="ruleForm.valueJson" name="valueJson" :label="t('message.featureSwitch.valueJson')" :placeholder="t('message.featureSwitch.valueJsonPlaceholder')" :autoResize="true" rows="3"/>
       <Message v-if="valueJsonError" severity="error" size="small" variant="simple" class="value-json-error">{{ valueJsonError }}</Message>
       <FormLabel name="startTime">{{ t('message.gameBusiness.startTime') }}</FormLabel>
       <FormField name="startTime" v-slot="{ props: fProps }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.startTime" showTime showSeconds hourFormat="24" class="w-full" :placeholder="t('message.featureSwitch.startTimePlaceholder')"/>
+        <FieldHelp name="startTime" :label="t('message.gameBusiness.startTime')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.startTime" showTime showSeconds hourFormat="24" class="w-full" :placeholder="t('message.featureSwitch.startTimePlaceholder')"/>
+        </FieldHelp>
       </FormField>
       <FormLabel name="endTime">{{ t('message.gameBusiness.endTime') }}</FormLabel>
       <FormField name="endTime" v-slot="{ props: fProps }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.endTime" showTime showSeconds hourFormat="24" class="w-full" :placeholder="t('message.featureSwitch.endTimePlaceholder')"/>
+        <FieldHelp name="endTime" :label="t('message.gameBusiness.endTime')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.endTime" showTime showSeconds hourFormat="24" class="w-full" :placeholder="t('message.featureSwitch.endTimePlaceholder')"/>
+        </FieldHelp>
         <Message v-if="isTimeWindowReversed(ruleForm)" severity="error" size="small" variant="simple">{{ t('message.featureSwitch.timeWindowReversed') }}</Message>
       </FormField>
       <FormLabel name="platform">{{ t('message.featureSwitch.scopePlatform') }}</FormLabel>
       <FormField name="platform" v-slot="{ props: fProps }">
-        <Select v-bind="fProps" v-model="ruleForm.platform" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.platform" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="platform" :label="t('message.featureSwitch.scopePlatform')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.platform" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.platform" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
       </FormField>
       <FormLabel name="package">{{ t('message.featureSwitch.scopePackage') }}</FormLabel>
       <FormField name="package" v-slot="{ props: fProps }">
-        <Select v-bind="fProps" v-model="ruleForm.package" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.package" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="package" :label="t('message.featureSwitch.scopePackage')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.package" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.package" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
       </FormField>
       <FormLabel name="language">{{ t('message.featureSwitch.scopeLanguage') }}</FormLabel>
       <FormField name="language" v-slot="{ props: fProps }">
-        <Select v-bind="fProps" v-model="ruleForm.language" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.language" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="language" :label="t('message.featureSwitch.scopeLanguage')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.language" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.language" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
       </FormField>
       <FormLabel name="channel">{{ t('message.featureSwitch.scopeChannel') }}</FormLabel>
       <FormField name="channel" v-slot="{ props: fProps }">
-        <Select v-bind="fProps" v-model="ruleForm.channel" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.channel" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="channel" :label="t('message.featureSwitch.scopeChannel')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.channel" filter :placeholder="t('message.common.form.pleaseSelect')" :options="scopeOptions.channel" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
       </FormField>
       <FormLabel name="rolloutPercent">{{ t('message.client.rolloutPercent') }}</FormLabel>
       <FormField name="rolloutPercent" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.rolloutPercent" :min="0" :max="100" suffix="%" class="w-full"/>
+        <FieldHelp name="rolloutPercent" :label="t('message.client.rolloutPercent')" kind="number" :min="0" :max="100">
+          <InputNumber v-bind="fProps" v-model="ruleForm.rolloutPercent" :min="0" :max="100" suffix="%" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextareaField v-model="ruleForm.deviceWhitelistJson" name="deviceWhitelistJson" :label="t('message.client.deviceWhitelistJson')" :placeholder="t('message.client.deviceWhitelistJsonPlaceholder')" :autoResize="true" rows="3"/>
       <FormLabel>{{ t('message.client.isEnabled') }}</FormLabel>
       <div>
-        <ToggleSwitch v-model="ruleForm.isEnabled"/>
+        <FieldHelp name="isEnabled" :label="t('message.client.isEnabled')" kind="toggle">
+          <ToggleSwitch v-model="ruleForm.isEnabled"/>
+        </FieldHelp>
       </div>
       </div>
     </template>
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {computed, ref, watch} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

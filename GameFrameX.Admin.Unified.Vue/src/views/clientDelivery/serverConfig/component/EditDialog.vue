@@ -11,13 +11,17 @@
       </div>
       <FormLabel name="config">{{ t('message.client.serverConfigContent') }}</FormLabel>
       <FormField name="config" v-slot="{ props: fProps, invalid, error }">
-        <Textarea v-bind="fProps" v-model="ruleForm.config" :placeholder="t('message.client.serverConfigContentPlaceholder')" :autoResize="true" rows="14" class="w-full code-textarea" @update:model-value="validateJson"/>
+        <FieldHelp name="config" :label="t('message.client.serverConfigContent')" kind="textarea">
+          <Textarea v-bind="fProps" v-model="ruleForm.config" :placeholder="t('message.client.serverConfigContentPlaceholder')" :autoResize="true" rows="14" class="w-full code-textarea" @update:model-value="validateJson"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
         <Message v-else-if="jsonError" severity="error" size="small" variant="simple">{{ jsonError }}</Message>
       </FormField>
       <FormLabel>{{ t('message.client.isEnabled') }}</FormLabel>
       <div>
-        <ToggleSwitch v-model="ruleForm.enabled"/>
+        <FieldHelp name="enabled" :label="t('message.client.isEnabled')" kind="toggle">
+          <ToggleSwitch v-model="ruleForm.enabled"/>
+        </FieldHelp>
         <div class="md5-help">{{ t('message.client.serverConfigEnabledHelp') }}</div>
       </div>
       <TextareaField v-model="ruleForm.description" name="description" :label="t('message.client.descriptionInfo')" :placeholder="t('message.common.form.pleaseInput')" maxlength="512" :autoResize="true" rows="2"/>
@@ -26,6 +30,7 @@
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

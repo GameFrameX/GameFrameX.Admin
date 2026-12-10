@@ -13,19 +13,22 @@
       <TextField v-model="ruleForm.platformCode" name="platformCode" :label="t('message.client.platform')" :placeholder="t('message.client.allPlatform')" maxlength="64"/>
       <FormLabel name="channelType">{{ t('message.client.channelType') }}</FormLabel>
       <FormField name="channelType" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.channelType" :options="typeOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        <FieldHelp name="channelType" :label="t('message.client.channelType')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.channelType" :options="typeOptions" optionLabel="label" optionValue="value" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.common.label.description')" :placeholder="t('message.common.form.pleaseInput')" maxlength="512"/>
       <FormLabel>{{ t('message.client.isDefault') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isDefault"/></div>
+      <div><FieldHelp name="isDefault" :label="t('message.client.isDefault')" kind="toggle"><ToggleSwitch v-model="ruleForm.isDefault"/></FieldHelp></div>
       <FormLabel>{{ t('message.client.isEnabled') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+      <div><FieldHelp name="isEnabled" :label="t('message.client.isEnabled')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { ref } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

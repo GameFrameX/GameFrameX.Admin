@@ -14,7 +14,9 @@
 
       <FormLabel>{{ t('gameBusiness.package.parentPackage') }}</FormLabel>
       <div>
-        <Select filter v-model="ruleForm.parentPackageId" :options="parentPackageOptions()" optionLabel="label" optionValue="id" :placeholder="t('gameBusiness.package.parentPackagePlaceholder')" showClear class="w-full"/>
+        <FieldHelp name="parentPackageId" :label="t('gameBusiness.package.parentPackage')" kind="select">
+          <Select filter v-model="ruleForm.parentPackageId" :options="parentPackageOptions()" optionLabel="label" optionValue="id" :placeholder="t('gameBusiness.package.parentPackagePlaceholder')" showClear class="w-full"/>
+        </FieldHelp>
         <Message severity="secondary" size="small" variant="simple" style="margin-top: 4px">{{ t('gameBusiness.package.parentPackageHint') }}</Message>
       </div>
 
@@ -22,13 +24,17 @@
 
       <FormLabel name="platformCode">{{ t('gameBusiness.package.platform') }}</FormLabel>
       <FormField name="platformCode" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.platformCode" :options="platformOptions" optionLabel="value" optionValue="value" :disabled="isEditor" class="w-full"/>
+        <FieldHelp name="platformCode" :label="t('gameBusiness.package.platform')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.platformCode" :options="platformOptions" optionLabel="value" optionValue="value" :disabled="isEditor" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
       <FormLabel name="channelId">{{ t('gameBusiness.package.channel') }}</FormLabel>
       <FormField name="channelId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.channelId" :options="channelOptions" optionLabel="label" optionValue="value" :disabled="isEditor" class="w-full"/>
+        <FieldHelp name="channelId" :label="t('gameBusiness.package.channel')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.channelId" :options="channelOptions" optionLabel="label" optionValue="value" :disabled="isEditor" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -37,7 +43,7 @@
       <TextField v-model="ruleForm.packageVersion" name="packageVersion" :label="t('gameBusiness.package.packageVersion')" :placeholder="t('gameBusiness.package.packageVersion')" maxlength="64"/>
 
       <FormLabel>{{ t('gameBusiness.package.isDefault') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isDefault"/></div>
+      <div><FieldHelp name="isDefault" :label="t('gameBusiness.package.isDefault')" kind="toggle"><ToggleSwitch v-model="ruleForm.isDefault"/></FieldHelp></div>
 
       <TextField v-model="ruleForm.remark" name="remark" :label="t('gameBusiness.app.remark')" :placeholder="t('gameBusiness.app.remark')" maxlength="512"/>
     </template>
@@ -45,6 +51,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

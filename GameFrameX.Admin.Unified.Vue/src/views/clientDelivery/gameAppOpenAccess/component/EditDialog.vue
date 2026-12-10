@@ -15,8 +15,10 @@
 
       <FormLabel name="bindUserId">{{ t('message.gameBusiness.openAccess.bindUserId') }}</FormLabel>
       <FormField name="bindUserId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.bindUserId" :options="userOptions" optionLabel="label" optionValue="id"
-                :placeholder="t('message.gameBusiness.openAccess.pleaseSelectBindUser')" class="w-full" />
+        <FieldHelp name="bindUserId" :label="t('message.gameBusiness.openAccess.bindUserId')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.bindUserId" :options="userOptions" optionLabel="label" optionValue="id"
+                  :placeholder="t('message.gameBusiness.openAccess.pleaseSelectBindUser')" class="w-full" />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -28,21 +30,26 @@
 
       <FormLabel name="scopesArray">{{ t('message.gameBusiness.openAccess.scopes') }}</FormLabel>
       <FormField name="scopesArray" v-slot="{ props: fProps, invalid, error }">
-        <MultiSelect v-bind="fProps" v-model="ruleForm.scopesArray" :options="scopeOptions" optionLabel="label" optionValue="value"
-                     :placeholder="t('message.gameBusiness.openAccess.pleaseSelectScopes')" display="chip" class="w-full" />
+        <FieldHelp name="scopesArray" :label="t('message.gameBusiness.openAccess.scopes')" kind="multiselect">
+          <MultiSelect v-bind="fProps" v-model="ruleForm.scopesArray" :options="scopeOptions" optionLabel="label" optionValue="value"
+                       :placeholder="t('message.gameBusiness.openAccess.pleaseSelectScopes')" display="chip" class="w-full" />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
       <FormLabel>{{ t('message.gameBusiness.openAccess.expiresTime') }}</FormLabel>
       <div>
-        <DatePicker v-model="ruleForm.expiresTime" :placeholder="t('message.gameBusiness.openAccess.pleaseSelectExpiresTime')"
-                    dateFormat="yy-mm-dd" :showTime="true" showIcon showClear class="w-full" />
+        <FieldHelp name="expiresTime" :label="t('message.gameBusiness.openAccess.expiresTime')" kind="datetime">
+          <DatePicker v-model="ruleForm.expiresTime" :placeholder="t('message.gameBusiness.openAccess.pleaseSelectExpiresTime')"
+                      dateFormat="yy-mm-dd" :showTime="true" showIcon showClear class="w-full" />
+        </FieldHelp>
       </div>
     </template>
   </BaseEditDialog>
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

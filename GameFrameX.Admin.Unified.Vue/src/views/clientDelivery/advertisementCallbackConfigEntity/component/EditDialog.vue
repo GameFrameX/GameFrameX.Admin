@@ -16,24 +16,28 @@
 
       <FormLabel name="provider">Provider</FormLabel>
       <FormField name="provider" v-slot="{ props: fProps, invalid, error }">
-        <Select
-          filter
-          v-bind="fProps"
-          v-model="ruleForm.provider"
-          :options="providerOptions"
-          optionLabel="label"
-          optionValue="value"
-          placeholder="请选择 Provider"
-          class="w-full"
-          @change="onProviderChange(ruleForm)"
-        />
+        <FieldHelp name="provider" label="Provider" kind="select">
+          <Select
+            filter
+            v-bind="fProps"
+            v-model="ruleForm.provider"
+            :options="providerOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="请选择 Provider"
+            class="w-full"
+            @change="onProviderChange(ruleForm)"
+          />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
       <FormLabel name="packageId">分包</FormLabel>
       <FormField name="packageId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.packageId" :options="packageOptions"
-                optionLabel="label" optionValue="value" placeholder="请选择分包" class="w-full"/>
+        <FieldHelp name="packageId" :label="t('common.label.package')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.packageId" :options="packageOptions"
+                  optionLabel="label" optionValue="value" placeholder="请选择分包" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
@@ -54,47 +58,49 @@
         <template v-for="field in schema.fields" :key="field.key">
           <FormLabel :name="field.key" :required="field.required">{{ field.label }}</FormLabel>
           <FormField :name="field.key" v-slot="{ props: fProps }">
-            <div class="dynamic-field">
-              <InputText
-                v-if="field.type === 'text'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :placeholder="fieldPlaceholder(field)"
-                class="w-full"
-              />
-              <Password
-                v-else-if="field.type === 'secret'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :placeholder="fieldPlaceholder(field)"
-                :feedback="false"
-                toggleMask
-                class="w-full"
-              />
-              <Textarea
-                v-else-if="field.type === 'multiline'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :placeholder="fieldPlaceholder(field)"
-                rows="4"
-                :autoResize="true"
-                class="w-full font-mono"
-              />
-              <InputNumber v-else-if="field.type === 'number'" v-bind="fProps" v-model="ruleForm[field.key]" class="w-full"/>
-              <ToggleSwitch v-else-if="field.type === 'bool'" v-bind="fProps" v-model="ruleForm[field.key]"/>
-              <Select
-                filter
-                v-else-if="field.type === 'select'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :options="field.options"
-                optionLabel="label"
-                optionValue="value"
-                class="w-full"
-              />
-              <InputText v-else v-bind="fProps" v-model="ruleForm[field.key]" :placeholder="fieldPlaceholder(field)" class="w-full"/>
-              <small v-if="field.help" class="field-help">{{ field.help }}</small>
-            </div>
+            <FieldHelp :name="field.key" :label="field.label" :kind="providerFieldHelpKind(field.type)" :hint="field.help" :required="field.required">
+              <div class="dynamic-field">
+                <InputText
+                  v-if="field.type === 'text'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :placeholder="fieldPlaceholder(field)"
+                  class="w-full"
+                />
+                <Password
+                  v-else-if="field.type === 'secret'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :placeholder="fieldPlaceholder(field)"
+                  :feedback="false"
+                  toggleMask
+                  class="w-full"
+                />
+                <Textarea
+                  v-else-if="field.type === 'multiline'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :placeholder="fieldPlaceholder(field)"
+                  rows="4"
+                  :autoResize="true"
+                  class="w-full font-mono"
+                />
+                <InputNumber v-else-if="field.type === 'number'" v-bind="fProps" v-model="ruleForm[field.key]" class="w-full"/>
+                <ToggleSwitch v-else-if="field.type === 'bool'" v-bind="fProps" v-model="ruleForm[field.key]"/>
+                <Select
+                  filter
+                  v-else-if="field.type === 'select'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :options="field.options"
+                  optionLabel="label"
+                  optionValue="value"
+                  class="w-full"
+                />
+                <InputText v-else v-bind="fProps" v-model="ruleForm[field.key]" :placeholder="fieldPlaceholder(field)" class="w-full"/>
+
+              </div>
+            </FieldHelp>
           </FormField>
         </template>
       </template>
@@ -103,7 +109,7 @@
       <div v-if="!schema && ruleForm.provider" class="config-tip">正在加载字段定义...</div>
 
       <FormLabel name="isEnabled">启用</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+      <div><FieldHelp name="isEnabled" :label="t('common.label.enable')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
 
       <TextareaField v-model="ruleForm.remark" name="remark" label="备注" placeholder="备注" maxlength="512" :autoResize="true" rows="3"/>
     </template>
@@ -111,6 +117,8 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import {providerFieldHelpKind} from '/@/components/form-help-text/fieldPurpose'
 import {onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import InputText from 'primevue/inputtext'
@@ -337,12 +345,6 @@ defineExpose({
 </script>
 
 <style scoped>
-.field-help {
-  color: var(--p-text-muted-color);
-  display: block;
-  font-size: 12px;
-  margin-top: 4px;
-}
 
 
 .full-span {

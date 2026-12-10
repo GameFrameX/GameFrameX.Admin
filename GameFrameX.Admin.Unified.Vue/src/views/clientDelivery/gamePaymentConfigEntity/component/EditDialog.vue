@@ -20,23 +20,27 @@
 
       <FormLabel name="payChannel">支付渠道</FormLabel>
       <FormField name="payChannel" v-slot="{ props: fProps, invalid, error }">
-        <Select
-          filter
-          v-bind="fProps"
-          v-model="ruleForm.payChannel"
-          :options="channelOptions"
-          optionLabel="label"
-          optionValue="value"
-          placeholder="请选择支付渠道"
-          class="w-full"
-          @change="onChannelChange(ruleForm)"
-        />
+        <FieldHelp name="payChannel" :label="t('message.gameBusiness.order.payChannel')" kind="select">
+          <Select
+            filter
+            v-bind="fProps"
+            v-model="ruleForm.payChannel"
+            :options="channelOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="请选择支付渠道"
+            class="w-full"
+            @change="onChannelChange(ruleForm)"
+          />
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
 
       <FormLabel name="isSandbox">环境</FormLabel>
       <div class="payment-config-env">
-        <ToggleSwitch v-model="ruleForm.isSandbox"/>
+        <FieldHelp name="isSandbox" :label="t('common.label.environment')" :hint="t('common.fieldHelp.sandbox')" kind="toggle">
+          <ToggleSwitch v-model="ruleForm.isSandbox"/>
+        </FieldHelp>
         <Tag v-if="ruleForm.isSandbox" severity="warn" value="Sandbox"/>
         <Tag v-else severity="success" value="Prod"/>
       </div>
@@ -45,54 +49,56 @@
         <template v-for="field in schema.fields" :key="field.key">
           <FormLabel :name="field.key" :required="field.required">{{ field.label }}</FormLabel>
           <FormField :name="field.key" v-slot="{ props: fProps, invalid, error }">
-            <div class="payment-field">
-              <InputText
-                v-if="field.type === 'text'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                class="w-full"
-              />
-              <Password
-                v-else-if="field.type === 'secret'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :feedback="false"
-                toggleMask
-                class="w-full"
-              />
-              <Textarea
-                v-else-if="field.type === 'multiline'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                rows="4"
-                :autoResize="true"
-                class="w-full payment-field-mono font-mono"
-              />
-              <InputNumber
-                v-else-if="field.type === 'number'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                class="w-full"
-              />
-              <ToggleSwitch
-                v-else-if="field.type === 'bool'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-              />
-              <Select
-                filter
-                v-else-if="field.type === 'select'"
-                v-bind="fProps"
-                v-model="ruleForm[field.key]"
-                :options="field.options"
-                optionLabel="label"
-                optionValue="value"
-                class="w-full"
-              />
-              <InputText v-else v-bind="fProps" v-model="ruleForm[field.key]" class="w-full"/>
-              <small v-if="field.help" class="payment-field-help">{{ field.help }}</small>
-              <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
-            </div>
+            <FieldHelp :name="field.key" :label="field.label" :kind="providerFieldHelpKind(field.type)" :hint="field.help" :required="field.required">
+              <div class="payment-field">
+                <InputText
+                  v-if="field.type === 'text'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  class="w-full"
+                />
+                <Password
+                  v-else-if="field.type === 'secret'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :feedback="false"
+                  toggleMask
+                  class="w-full"
+                />
+                <Textarea
+                  v-else-if="field.type === 'multiline'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  rows="4"
+                  :autoResize="true"
+                  class="w-full payment-field-mono font-mono"
+                />
+                <InputNumber
+                  v-else-if="field.type === 'number'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  class="w-full"
+                />
+                <ToggleSwitch
+                  v-else-if="field.type === 'bool'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                />
+                <Select
+                  filter
+                  v-else-if="field.type === 'select'"
+                  v-bind="fProps"
+                  v-model="ruleForm[field.key]"
+                  :options="field.options"
+                  optionLabel="label"
+                  optionValue="value"
+                  class="w-full"
+                />
+                <InputText v-else v-bind="fProps" v-model="ruleForm[field.key]" class="w-full"/>
+
+                <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
+              </div>
+            </FieldHelp>
           </FormField>
         </template>
       </template>
@@ -106,6 +112,8 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import {providerFieldHelpKind} from '/@/components/form-help-text/fieldPurpose'
 import {onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import InputText from 'primevue/inputtext'
@@ -324,10 +332,6 @@ defineExpose({
   gap: 4px;
 }
 
-.payment-field-help {
-  color: var(--p-text-muted-color);
-  font-size: 12px;
-}
 
 
 .payment-field-mono {

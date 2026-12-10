@@ -3,45 +3,61 @@
     <template #default="{ ruleForm, isEditor }">
       <FormLabel name="channel">{{ t('message.client.channelName') }}</FormLabel>
       <FormField name="channel" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.channel" :options="queryParams.channel" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectChannelPlaceholder')" :disabled="isEditor" class="w-full"/>
+        <FieldHelp name="channel" :label="t('message.client.channelName')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.channel" :options="queryParams.channel" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectChannelPlaceholder')" :disabled="isEditor" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="platform">{{ t('message.client.platform') }}</FormLabel>
       <FormField name="platform" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.platform" :options="queryParams.platform" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectPlatformPlaceholder')" :disabled="isEditor" class="w-full"/>
+        <FieldHelp name="platform" :label="t('message.client.platform')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.platform" :options="queryParams.platform" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectPlatformPlaceholder')" :disabled="isEditor" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="appVersion">{{ t('message.client.gameVersion') }}</FormLabel>
       <FormField name="appVersion" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.appVersion" :options="queryParams.appVersion" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectGameVersionPlaceholder')" :disabled="isEditor" class="w-full"/>
+        <FieldHelp name="appVersion" :label="t('message.client.gameVersion')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.appVersion" :options="queryParams.appVersion" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectGameVersionPlaceholder')" :disabled="isEditor" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="package">{{ t('message.client.packageName') }}</FormLabel>
       <FormField name="package" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.package" :options="ensureValueOption(queryParams.package, ruleForm.package)" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectPackagePlaceholder')" :disabled="isEditor" @change="onPackageChange" class="w-full"/>
+        <FieldHelp name="package" :label="t('message.client.packageName')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.package" :options="ensureValueOption(queryParams.package, ruleForm.package)" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectPackagePlaceholder')" :disabled="isEditor" @change="onPackageChange" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="language">{{ t('message.client.language') }}</FormLabel>
       <FormField name="language" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.language" :options="queryParams.language" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectLanguagePlaceholder')" :disabled="isEditor" class="w-full"/>
+        <FieldHelp name="language" :label="t('message.client.language')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.language" :options="queryParams.language" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectLanguagePlaceholder')" :disabled="isEditor" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="assetPackageName">{{ t('message.client.assetPackage') }}</FormLabel>
       <FormField name="assetPackageName" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.assetPackageName" :options="queryParams.assetPackageName" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectAssetPackagePlaceholder')" :disabled="isEditor" class="w-full"/>
+        <FieldHelp name="assetPackageName" :label="t('message.client.assetPackage')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.assetPackageName" :options="queryParams.assetPackageName" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.pleaseSelectAssetPackagePlaceholder')" :disabled="isEditor" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel>{{ t('message.client.masterPackage') }}</FormLabel>
-      <div><Select v-model="selectedPackageMaster" :options="queryParams.package" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.masterPackagePlaceholder')" class="w-full"/></div>
+      <div><FieldHelp name="selectedPackageMaster" :label="t('message.client.masterPackage')" kind="select"><Select v-model="selectedPackageMaster" :options="queryParams.package" optionLabel="label" optionValue="value" showClear filter :placeholder="t('message.client.masterPackagePlaceholder')" class="w-full"/></FieldHelp></div>
       <TextField v-model="ruleForm.rootPath" name="rootPath" :label="t('message.client.resourceRootPath')" :placeholder="t('message.client.pleaseInputResourceRootPath')" maxlength="64" :disabled="!!selectedPackageMaster"/>
       <FormLabel name="resourceVersion">{{ t('message.client.assetVersion') }}</FormLabel>
       <FormField name="resourceVersion" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.resourceVersion" :options="ensureValueOption(queryParams.resourceVersion, ruleForm.resourceVersion)" optionLabel="label" optionValue="value" showClear filter editable :placeholder="t('message.client.pleaseSelectResourceVersionPlaceholder')" :disabled="!!selectedPackageMaster || !ruleForm.package" class="w-full"/>
+        <FieldHelp name="resourceVersion" :label="t('message.client.assetVersion')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.resourceVersion" :options="ensureValueOption(queryParams.resourceVersion, ruleForm.resourceVersion)" optionLabel="label" optionValue="value" showClear filter editable :placeholder="t('message.client.pleaseSelectResourceVersionPlaceholder')" :disabled="!!selectedPackageMaster || !ruleForm.package" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="deviceGroupId">{{ t('message.client.deviceGroup') }}</FormLabel>
       <FormField name="deviceGroupId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.deviceGroupId" :options="deviceGroupOptions" optionLabel="name" optionValue="id" showClear filter :placeholder="t('message.client.pleaseSelectDeviceGroup')" :disabled="!!selectedPackageMaster" class="w-full"/>
+        <FieldHelp name="deviceGroupId" :label="t('message.client.deviceGroup')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.deviceGroupId" :options="deviceGroupOptions" optionLabel="name" optionValue="id" showClear filter :placeholder="t('message.client.pleaseSelectDeviceGroup')" :disabled="!!selectedPackageMaster" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextareaField v-model="ruleForm.description" name="description" :label="t('message.client.detailedDescription')" :placeholder="t('message.client.pleaseInputDetailedDescription')" maxlength="512" :autoResize="true" rows="3" :disabled="!!selectedPackageMaster"/>
@@ -49,6 +65,7 @@
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'

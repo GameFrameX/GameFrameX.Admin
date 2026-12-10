@@ -5,13 +5,16 @@
       <TextareaField v-model="ruleForm.description" name="description" :label="t('message.client.descriptionInfo')" :placeholder="t('message.common.form.pleaseInput')" maxlength="512" :autoResize="true" rows="3"/>
       <FormLabel name="deviceIds">{{ t('message.client.deviceSelection') }}</FormLabel>
       <FormField name="deviceIds" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" clearable filter v-model="ruleForm.deviceIds" :placeholder="t('message.client.machineCode')" multiple :options="deviceOptions" optionLabel="deviceUniqueIdentifier" optionValue="id" class="w-full"/>
+        <FieldHelp name="deviceIds" :label="t('message.client.deviceSelection')" kind="select">
+          <Select v-bind="fProps" clearable filter v-model="ruleForm.deviceIds" :placeholder="t('message.client.machineCode')" multiple :options="deviceOptions" optionLabel="deviceUniqueIdentifier" optionValue="id" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
     </template>
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
