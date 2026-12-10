@@ -2,7 +2,7 @@
   <div class="field-help">
     <div class="field-help-control">
       <div class="field-help-input">
-        <slot/>
+        <slot :descriptionId="expanded ? helpId : undefined"/>
       </div>
       <button
         v-if="hasHelp"
