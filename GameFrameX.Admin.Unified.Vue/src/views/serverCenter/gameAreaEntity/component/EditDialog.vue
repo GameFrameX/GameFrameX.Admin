@@ -8,15 +8,17 @@
     <template #default="{ ruleForm }">
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="64"/>
       <FormLabel>{{ t('message.gameBusiness.isEnabled') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isEnabled"/></div>
+      <div><FieldHelp name="isEnabled" :label="t('message.gameBusiness.isEnabled')" kind="toggle"><ToggleSwitch v-model="ruleForm.isEnabled"/></FieldHelp></div>
       <FormLabel>{{ t('message.gameBusiness.isDefault') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isDefault"/></div>
+      <div><FieldHelp name="isDefault" :label="t('message.gameBusiness.isDefault')" kind="toggle"><ToggleSwitch v-model="ruleForm.isDefault"/></FieldHelp></div>
       <FormLabel>{{ t('message.gameBusiness.isRecommend') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.isRecommend"/></div>
+      <div><FieldHelp name="isRecommend" :label="t('message.gameBusiness.isRecommend')" kind="toggle"><ToggleSwitch v-model="ruleForm.isRecommend"/></FieldHelp></div>
       <TextField v-model="ruleForm.localizationKey" name="localizationKey" :label="t('message.gameBusiness.localizationKey')" :placeholder="t('message.gameBusiness.pleaseEnterLocalizationKey')" maxlength="512"/>
       <FormLabel name="serverStatus">{{ t('message.gameBusiness.area.serverStatus') }}</FormLabel>
       <FormField name="serverStatus" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.serverStatus" :options="serverStatusOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectServerStatus')" class="w-full" showClear filter/>
+        <FieldHelp name="serverStatus" :label="t('message.gameBusiness.area.serverStatus')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.serverStatus" :options="serverStatusOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectServerStatus')" class="w-full" showClear filter/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.serverContainerId" name="serverContainerId" :label="t('message.gameBusiness.area.containerId')" :placeholder="t('message.gameBusiness.area.pleaseEnterContainerId')"/>
@@ -27,58 +29,78 @@
       <TextField v-model="ruleForm.gmApiPrefix" name="gmApiPrefix" :label="t('message.gameBusiness.area.gmApiPrefix')" :placeholder="t('message.gameBusiness.area.pleaseEnterGmApiPrefix')" maxlength="64"/>
       <TextField v-model="ruleForm.controlApiPrefix" name="controlApiPrefix" :label="t('message.gameBusiness.area.controlApiPrefix')" :placeholder="t('message.gameBusiness.area.pleaseEnterControlApiPrefix')" maxlength="64"/>
       <FormLabel>{{ t('message.gameBusiness.area.enableClientGmApi') }}</FormLabel>
-      <div><ToggleSwitch v-model="ruleForm.enableClientGmApi"/></div>
+      <div><FieldHelp name="enableClientGmApi" :label="t('message.gameBusiness.area.enableClientGmApi')" kind="toggle"><ToggleSwitch v-model="ruleForm.enableClientGmApi"/></FieldHelp></div>
       <TextField v-model="ruleForm.tcpSocketUrl" name="tcpSocketUrl" :label="t('message.gameBusiness.area.tcpSocketUrl')" :placeholder="t('message.gameBusiness.area.pleaseEnterTcpSocketUrl')" maxlength="255"/>
       <FormLabel name="capacity">{{ t('message.gameBusiness.area.maxPlayers') }}</FormLabel>
       <FormField name="capacity" v-slot="{ props: fProps, invalid, error }">
-        <InputNumber v-bind="fProps" v-model="ruleForm.capacity" :placeholder="t('message.gameBusiness.area.pleaseEnterMaxPlayers')" class="w-full"/>
+        <FieldHelp name="capacity" :label="t('message.gameBusiness.area.maxPlayers')" kind="number">
+          <InputNumber v-bind="fProps" v-model="ruleForm.capacity" :placeholder="t('message.gameBusiness.area.pleaseEnterMaxPlayers')" class="w-full"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="creationTime">{{ t('message.gameBusiness.area.enabledDate') }}</FormLabel>
       <FormField name="creationTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.creationTime" showTime class="w-full" :placeholder="t('message.gameBusiness.area.enabledDate')"/>
+        <FieldHelp name="creationTime" :label="t('message.gameBusiness.area.enabledDate')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.creationTime" showTime class="w-full" :placeholder="t('message.gameBusiness.area.enabledDate')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="serverVersion">{{ t('message.gameBusiness.area.serverVersionLabel') }}</FormLabel>
       <FormField name="serverVersion" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.serverVersion" :options="dockerTagOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.serverVersionLabel')" class="w-full" showClear/>
+        <FieldHelp name="serverVersion" :label="t('message.gameBusiness.area.serverVersionLabel')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.serverVersion" :options="dockerTagOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.serverVersionLabel')" class="w-full" showClear/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="language">{{ t('message.gameBusiness.area.language') }}</FormLabel>
       <FormField name="language" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectLanguage')" class="w-full" showClear/>
+        <FieldHelp name="language" :label="t('message.gameBusiness.area.language')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.language" :options="languageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectLanguage')" class="w-full" showClear/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="channelId">{{ t('message.gameBusiness.area.channel') }}</FormLabel>
       <FormField name="channelId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.channelId" :options="channelOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectChannel')" class="w-full" showClear/>
+        <FieldHelp name="channelId" :label="t('message.gameBusiness.area.channel')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.channelId" :options="channelOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectChannel')" class="w-full" showClear/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="packageId">{{ t('message.gameBusiness.area.package') }}</FormLabel>
       <FormField name="packageId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.packageId" :options="packageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectPackage')" class="w-full" showClear/>
+        <FieldHelp name="packageId" :label="t('message.gameBusiness.area.package')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.packageId" :options="packageOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectPackage')" class="w-full" showClear/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="classifyId">{{ t('message.gameBusiness.area.classifyName') }}</FormLabel>
       <FormField name="classifyId" v-slot="{ props: fProps, invalid, error }">
-        <Select v-bind="fProps" v-model="ruleForm.classifyId" :options="classifyIdOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectClassifyName')" class="w-full" showClear filter/>
+        <FieldHelp name="classifyId" :label="t('message.gameBusiness.area.classifyName')" kind="select">
+          <Select v-bind="fProps" v-model="ruleForm.classifyId" :options="classifyIdOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectClassifyName')" class="w-full" showClear filter/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.webSocketUrl" name="webSocketUrl" :label="t('message.gameBusiness.area.webSocketUrl')" :placeholder="t('message.gameBusiness.area.pleaseEnterWebSocketUrl')" maxlength="255"/>
       <FormLabel name="lastMaintenanceTime">{{ t('message.gameBusiness.area.lastMaintenanceDate') }}</FormLabel>
       <FormField name="lastMaintenanceTime" v-slot="{ props: fProps, invalid, error }">
-        <DatePicker v-bind="fProps" v-model="ruleForm.lastMaintenanceTime" showTime class="w-full" :placeholder="t('message.gameBusiness.area.lastMaintenanceDate')"/>
+        <FieldHelp name="lastMaintenanceTime" :label="t('message.gameBusiness.area.lastMaintenanceDate')" kind="datetime">
+          <DatePicker v-bind="fProps" v-model="ruleForm.lastMaintenanceTime" showTime class="w-full" :placeholder="t('message.gameBusiness.area.lastMaintenanceDate')"/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextField v-model="ruleForm.serverType" name="serverType" :label="t('message.gameBusiness.area.serverTypeLabel')" :placeholder="t('message.gameBusiness.area.pleaseEnterServerType')" maxlength="255"/>
       <FormLabel name="platformId">{{ t('message.gameBusiness.area.platform') }}</FormLabel>
       <FormField name="platformId" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.platformId" :options="platformOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectPlatform')" class="w-full" showClear/>
+        <FieldHelp name="platformId" :label="t('message.gameBusiness.area.platform')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.platformId" :options="platformOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.pleaseSelectPlatform')" class="w-full" showClear/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <FormLabel name="appVersion">{{ t('message.gameBusiness.area.gameAppVersionDefinition') }}</FormLabel>
       <FormField name="appVersion" v-slot="{ props: fProps, invalid, error }">
-        <Select filter v-bind="fProps" v-model="ruleForm.appVersion" :options="gameAppVersionDefinitionOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.gameAppVersionDefinition')" class="w-full" showClear/>
+        <FieldHelp name="appVersion" :label="t('message.gameBusiness.area.gameAppVersionDefinition')" kind="select">
+          <Select filter v-bind="fProps" v-model="ruleForm.appVersion" :options="gameAppVersionDefinitionOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.gameAppVersionDefinition')" class="w-full" showClear/>
+        </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
       <TextareaField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512" :autoResize="true" rows="3"/>
@@ -91,6 +113,7 @@
 </template>
 
 <script lang="ts" setup>
+import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref, computed, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
