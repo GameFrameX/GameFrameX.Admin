@@ -13,13 +13,13 @@ public sealed class KeyRingSingleMainTests
             database.InitBusinessTables(typeof(AppSignatureKeyEntity));
             database.MainDb.Insertable(new AppSignatureKeyEntity
             {
-                Id = 1, Kid = "old", Secret = "old-secret", IsEnabled = true, CreatedTime = 1, UpdateTime = 0,
+                ApplicationId = database.TestApplication.Id, Id = 1, Kid = "old", Secret = "old-secret", IsEnabled = true, CreatedTime = 1, UpdateTime = 0,
             }).ExecuteCommand();
             var resolver = new SignatureKeyResolver(database.MainDb);
             Assert.Equal("old-secret", (await resolver.ResolveAsync("old")).Secret);
             database.MainDb.Insertable(new AppSignatureKeyEntity
             {
-                Id = 2, Kid = "new", Secret = "new-secret", IsEnabled = true, CreatedTime = 2, UpdateTime = 0,
+                ApplicationId = database.TestApplication.Id, Id = 2, Kid = "new", Secret = "new-secret", IsEnabled = true, CreatedTime = 2, UpdateTime = 0,
             }).ExecuteCommand();
             Assert.Equal(new[] { "new", "old" }, (await resolver.GetActiveKeysAsync()).Select(key => key.Kid));
             database.MainDb.Updateable<AppSignatureKeyEntity>()
@@ -39,13 +39,13 @@ public sealed class KeyRingSingleMainTests
             database.InitBusinessTables(typeof(SessionKeyEntity));
             database.MainDb.Insertable(new SessionKeyEntity
             {
-                Id = 1, Kid = "old", Secret = "old-secret", IsEnabled = true, CreatedTime = 1, UpdateTime = 0,
+                ApplicationId = database.TestApplication.Id, Id = 1, Kid = "old", Secret = "old-secret", IsEnabled = true, CreatedTime = 1, UpdateTime = 0,
             }).ExecuteCommand();
             var resolver = new SessionKeyResolver(database.MainDb);
             Assert.Equal("old-secret", (await resolver.ResolveAsync("old")).Secret);
             database.MainDb.Insertable(new SessionKeyEntity
             {
-                Id = 2, Kid = "new", Secret = "new-secret", IsEnabled = true, CreatedTime = 2, UpdateTime = 0,
+                ApplicationId = database.TestApplication.Id, Id = 2, Kid = "new", Secret = "new-secret", IsEnabled = true, CreatedTime = 2, UpdateTime = 0,
             }).ExecuteCommand();
             Assert.Equal("new-secret", (await resolver.ResolveAsync("new")).Secret);
             database.MainDb.Updateable<SessionKeyEntity>()

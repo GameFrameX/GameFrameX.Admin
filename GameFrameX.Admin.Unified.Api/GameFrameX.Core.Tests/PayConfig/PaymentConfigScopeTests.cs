@@ -48,9 +48,10 @@ public class PaymentConfigScopeTests
     [Fact]
     public void PackageMatchesScope_RequiresExistingEnabledPackage()
     {
-        var package = new GameAppPackageEntity { IsEnabled = true };
+        var package = new GameAppPackageEntity { ApplicationId = 123, IsEnabled = true, IsDeleted = false };
         Assert.True(PaymentOptionSettingProvider.PackageMatchesScope(package));
         Assert.False(PaymentOptionSettingProvider.PackageMatchesScope(null));
+        Assert.False(PaymentOptionSettingProvider.PackageMatchesScope(new GameAppPackageEntity { IsEnabled = true }));
         package.IsEnabled = false;
         Assert.False(PaymentOptionSettingProvider.PackageMatchesScope(package));
     }

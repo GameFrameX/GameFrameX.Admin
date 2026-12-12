@@ -10,6 +10,8 @@ using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.System;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Payment.AliPay;
+using GameFrameX.Core.Tests.Application;
+using GameFrameX.Entity.Business.Game.App;
 using Microsoft.AspNetCore.Http;
 using SqlSugar;
 
@@ -23,7 +25,7 @@ namespace GameFrameX.Core.Tests.PayConfig;
 // 与公开回调测试同款 PG fixture。SQLite 侧等价回归见 RuntimeCredentialDecryptClosureTests。
 public sealed class PaymentOptionSettingDecryptClosureTests
 {
-    [PostgreSqlFact]
+    [Fact]
     public void GetOptionSetting_SensitiveJsonFieldDecrypts()
     {
         var originalKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
@@ -31,16 +33,18 @@ public sealed class PaymentOptionSettingDecryptClosureTests
         _ = Assembly.Load("GameFrameX.Payment.AliPay");
         try
         {
-            using var fixture = new PostgresPaymentFixture();
+            using var fixture = new LegacyAdminTestDatabase();
+            fixture.InitBusinessTables(typeof(GameAppPackageEntity), typeof(GamePaymentConfigEntity));
+            var package = fixture.Insert(new GameAppPackageEntity { ApplicationId = fixture.ApplicationId, PackageName = "pay.decrypt" });
             var configJson = PaymentConfigCrypto.EncryptConfigJson("alipay",
                 "{\"AliPayAppId\":\"2021001\",\"AliPayMerchantPrivateKey\":\"plain-merchant-key\",\"AliPayGatewayUrl\":\"https://openapi.alipay.com/gateway.do\"}");
-            fixture.MainDb.Insertable(new GamePaymentConfigEntity
+            fixture.Insert(new GamePaymentConfigEntity
             {
-                Id = 1900000004201, IsEnabled = true, PayChannel = "alipay", ConfigJson = configJson,
-            }).ExecuteCommand();
+                ApplicationId = fixture.ApplicationId, Id = 1900000004201, IsEnabled = true, PayChannel = "alipay", ConfigJson = configJson,
+            });
 
             var httpContext = new DefaultHttpContext();
-            httpContext.Items[GameFrameX.Core.Middleware.PublicCallbackRouteContext.ItemKey] = true;
+            httpContext.Request.Headers[PaymentOptionSettingProvider.PackageIdHeader] = package.Id.ToString();
             var provider = new PaymentOptionSettingProvider(fixture.MainDb, new HttpContextAccessor { HttpContext = httpContext, });
 
             var setting = provider.GetOptionSetting<AliPayOptionSetting>("alipay");
@@ -55,101 +59,4 @@ public sealed class PaymentOptionSettingDecryptClosureTests
         }
     }
 
-    /// <summary>
-    /// 独立 PG 测试库 fixture（不跨测试类共享状态）：
-    /// 建库 → 主库注册渠道行 → 目标库建配置表，Dispose 整库删除。
-    /// </summary>
-    private sealed class PostgresPaymentFixture : IDisposable
-    {
-        private readonly string _databaseName;
-
-        public PostgresPaymentFixture()
-        {
-            _databaseName = ("gfx_c372_pay_" + Guid.NewGuid().ToString("N")).ToLowerInvariant();
-            ExecuteAdminCommand($"CREATE DATABASE \"{_databaseName}\"");
-
-            var mainConfig = CreateConfig("postgres", _databaseName);
-            MainDb = new SqlSugarScope(mainConfig);
-
-
-            MainDb.CodeFirst.InitTables(typeof(GamePaymentConfigEntity));
-        }
-
-        public SqlSugarScope MainDb { get; }
-
-
-
-        public void Dispose()
-        {
-            MainDb.Dispose();
-            ExecuteAdminCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)");
-        }
-
-        private static void ExecuteAdminCommand(string sql)
-        {
-            using var scope = new SqlSugarScope(CreateConfig("postgres", "postgres"));
-            scope.Ado.ExecuteCommand(sql);
-        }
-
-        private static ConnectionConfig CreateConfig(string configId, string databaseName)
-        {
-            var config = new ConnectionConfig
-            {
-                ConfigId = configId,
-                DbType = DbType.PostgreSQL,
-                ConnectionString = BuildConnectionString(databaseName),
-                IsAutoCloseConnection = true,
-            };
-            SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-            return config;
-        }
-
-        private static string BuildConnectionString(string databaseName)
-        {
-            return new Npgsql.NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("GFX_TEST_PG_CONNECTION_STRING")) { Database = databaseName }.ConnectionString;
-        }
-    }
-
-    /// <summary>
-    /// 本地 PG（127.0.0.1:5432 postgres/postgres）不可用时跳过。
-    /// </summary>
-    private sealed class PostgreSqlFactAttribute : FactAttribute
-    {
-        internal const string SkipReason = "PostgreSQL integration tests require an explicit GFX_TEST_PG_CONNECTION_STRING.";
-
-        private static readonly Lazy<bool> IsPostgreSqlAvailable = new(CheckPostgreSqlAvailable);
-
-        public PostgreSqlFactAttribute()
-        {
-            if (!IsPostgreSqlAvailable.Value)
-            {
-                Skip = SkipReason;
-            }
-        }
-
-        private static bool CheckPostgreSqlAvailable()
-        {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("GFX_TEST_PG_CONNECTION_STRING")))
-            {
-                return false;
-            }
-
-            try
-            {
-                using var scope = new SqlSugarScope(new ConnectionConfig
-                {
-                    ConfigId = "postgres_admin",
-                    DbType = DbType.PostgreSQL,
-                    ConnectionString = Environment.GetEnvironmentVariable("GFX_TEST_PG_CONNECTION_STRING"),
-                    IsAutoCloseConnection = true,
-                });
-                scope.Ado.ExecuteCommand("SELECT 1");
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-    }
 }

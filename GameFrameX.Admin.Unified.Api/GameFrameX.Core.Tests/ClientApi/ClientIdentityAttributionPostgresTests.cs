@@ -46,6 +46,7 @@ public sealed class ClientIdentityAttributionPostgresTests
         using (postgres!)
         {
             var config = postgres!.BuildDbConfig("main", false);
+            SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
             config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
             using var database = new SqlSugarScope(new List<ConnectionConfig> { config });
             SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
@@ -185,6 +186,7 @@ public sealed class ClientIdentityAttributionPostgresTests
         using (postgres!)
         {
             var config = postgres!.BuildDbConfig("main", false);
+            SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
             config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
             using var database = new SqlSugarScope(new List<ConnectionConfig> { config });
             SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
@@ -310,12 +312,12 @@ public sealed class ClientIdentityAttributionPostgresTests
         var message = CanonicalRequestBuilder.BuildV2Message("POST", path, "", kid, ts, nonce, body);
         var signature = CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes("test-signature-" + (application ?? "b")), message);
         // 旧全局签名可以通过传输校验，但无法证明应用归属，业务入口仍须拒绝。
-        var header = $"v2;{kid};{ts};{nonce};{signature}";
+        var header = $"v2;{kid};{ts};{nonce};{Convert.ToBase64String(signature)}";
         if (application == null)
         {
             var legacy = SignatureValidationMiddleware.BuildSignatureMessage("POST", path, "", ts, ulong.Parse(nonce), body);
             var mac = CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes("test-legacy-unattributed"), legacy);
-            header = $"v1;{ts};{nonce};{mac}";
+            header = $"v1;{ts};{nonce};{Convert.ToBase64String(mac)}";
         }
         request.Headers.Add("Signature", header);
         if (application == null) request.Headers.Add("ApplicationId", "1");

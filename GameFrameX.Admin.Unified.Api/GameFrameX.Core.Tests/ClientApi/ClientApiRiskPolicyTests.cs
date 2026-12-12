@@ -25,9 +25,9 @@ public sealed class ClientApiRiskPolicyTests
             database.InitBusinessTables(typeof(ClientApiPolicyEntity));
             database.MainDb.Insertable(new[]
             {
-                new ClientApiPolicyEntity { Id = 1, IsEnabled = true, RiskPolicy = "FailOpen", },
-                new ClientApiPolicyEntity { Id = 2, IsEnabled = true, SignatureRequired = true, RiskPolicy = "invalid", },
-                new ClientApiPolicyEntity { Id = 3, IsEnabled = false, RiskPolicy = "FailOpen", },
+                new ClientApiPolicyEntity { ApplicationId = database.TestApplication.Id, Id = 1, IsEnabled = true, RiskPolicy = "FailOpen", },
+                new ClientApiPolicyEntity { ApplicationId = database.TestApplication.Id, Id = 2, IsEnabled = true, SignatureRequired = true, RiskPolicy = "invalid", },
+                new ClientApiPolicyEntity { ApplicationId = database.TestApplication.Id, Id = 3, IsEnabled = false, RiskPolicy = "FailOpen", },
             }).ExecuteCommand();
             var resolver = new GameAppRiskEnforcementModeResolver(database.MainDb);
             Assert.Equal(RiskEnforcementModeEnum.FailClosed, resolver.Resolve());

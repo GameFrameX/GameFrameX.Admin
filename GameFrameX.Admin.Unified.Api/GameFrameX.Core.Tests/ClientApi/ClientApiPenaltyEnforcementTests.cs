@@ -119,7 +119,7 @@ public sealed class ClientApiPenaltyEnforcementTests
     {
         var entity = new GamePenaltyEntity
         {
-            Id = id,
+            ApplicationId = db.TestApplication.Id, Id = id,
             AreaId = areaId,
             TargetType = areaId.HasValue ? PenaltyTargetTypeEnum.Role : PenaltyTargetTypeEnum.Account,
             TargetId = areaId.HasValue ? "role-3001" : "user-1001",

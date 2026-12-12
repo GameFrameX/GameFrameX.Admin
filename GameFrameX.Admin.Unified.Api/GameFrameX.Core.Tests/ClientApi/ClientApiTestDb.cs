@@ -1,5 +1,12 @@
+using GameFrameX.Core.Tests.Application;
+using GameFrameX.Core.Cache;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Core.Middleware;
+using GameFrameX.Core.Extension.Cache;
+using GameFrameX.Core.SignatureAuth;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using System.Text;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Enum;
 using GameFrameX.Client.Api.GameWebShop.Dto;
@@ -39,6 +46,8 @@ internal sealed class ClientApiTestDb : IDisposable
     public SqlSugarScope MainDb { get; }
 
     public string MainDbPath { get; }
+
+    public ReadServiceTestAuthorization AuthorizeAdmin(params string[] routes) => new(MainDb, TestApplication.Id, routes);
 
     public ApplicationEntity TestApplication => _testApplication ??= SeedApplication(
         GameFrameX.Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), "client-api-fixture");
@@ -89,6 +98,25 @@ internal sealed class ClientApiTestDb : IDisposable
 
         return context;
     }
+
+    /// <summary>使用持久化密钥签名并通过真实中间件建立请求归属。</summary>
+    public static void SignRequest(ISqlSugarClient database, HttpContext context, AppSignatureKeyEntity key)
+    {
+        context.Request.Method = "POST";
+        var path = context.Request.Path.Value ?? "/";
+        context.Request.Path = path;
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var nonce = Interlocked.Increment(ref _signatureNonce).ToString();
+        var message = CanonicalRequestBuilder.BuildV2Message("POST", path, "", key.Kid, timestamp, nonce, Array.Empty<byte>());
+        var signature = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(key.Secret), message));
+        context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = $"v2;{key.Kid};{timestamp};{nonce};{signature}";
+        var middleware = new SignatureValidationMiddleware(_ => Task.CompletedTask);
+        middleware.InvokeAsync(context, Options.Create(new SignatureValidationOptions { IsEnabled = true }),
+            new MemoryCacheService(), new SignatureKeyResolver(database), NullLogger<SignatureValidationMiddleware>.Instance).GetAwaiter().GetResult();
+        Assert.True(context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem));
+    }
+
+    private static long _signatureNonce;
 
     public void AttachContext(Controller controller, long? packageId = null)
     {
@@ -178,7 +206,7 @@ internal sealed class ClientApiTestDb : IDisposable
     public GameAppFeatureSwitchEntity SeedFeatureSwitch(GameAppFeatureSwitchEntity entity)
     {
         InitBusinessTables(typeof(GameAppFeatureSwitchEntity));
-        RequireApplication(entity.ApplicationId);
+        entity.ApplicationId = RequireApplication(entity.ApplicationId == 0 ? TestApplication.Id : entity.ApplicationId);
         WithBasic(entity);
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;

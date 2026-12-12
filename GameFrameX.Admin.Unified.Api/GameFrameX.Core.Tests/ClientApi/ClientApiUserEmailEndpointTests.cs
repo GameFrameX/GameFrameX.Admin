@@ -14,7 +14,7 @@ public sealed class ClientApiUserEmailEndpointTests
         {
             database.InitBusinessTables(typeof(GameUserEmailEntity), typeof(GameUserEntity));
             var sender = new RecordingEmailSender();
-            var controller = CreateController(database, sender);
+            var controller = CreateController(database, sender, nameof(GameUserEmailController.SendRegister));
             var request = new GameUserMailRegisterEntityRequest
             {
                 Email = $"{Guid.NewGuid():N}@example.test", Language = "zh",
@@ -38,7 +38,7 @@ public sealed class ClientApiUserEmailEndpointTests
         {
             database.InitBusinessTables(typeof(GameUserEmailEntity), typeof(GameUserEntity));
             var sender = new RecordingEmailSender();
-            var controller = CreateController(database, sender);
+            var controller = CreateController(database, sender, nameof(GameUserEmailController.SendReset));
             var result = ClientApiResultReader.Read(await controller.SendReset(new GameUserMailResetEntityRequest
             {
                 Email = $"{Guid.NewGuid():N}@example.test", Language = "en",
@@ -49,11 +49,11 @@ public sealed class ClientApiUserEmailEndpointTests
         }
     }
 
-    private static GameUserEmailController CreateController(ClientApiTestDb database, RecordingEmailSender sender)
+    private static GameUserEmailController CreateController(ClientApiTestDb database, RecordingEmailSender sender, string action)
     {
         var controller = new GameUserEmailController(database.Repository<GameUserEmailEntity>(),
             database.Repository<GameUserEntity>(), sender);
-        database.AttachContext(controller);
+        ClientIdentityTestContext.Attach(database, controller, action);
         return controller;
     }
 

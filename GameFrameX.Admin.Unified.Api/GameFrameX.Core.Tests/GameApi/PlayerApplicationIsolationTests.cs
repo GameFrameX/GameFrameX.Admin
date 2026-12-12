@@ -98,7 +98,7 @@ public sealed class PlayerApplicationIsolationTests
             Assert.Equal(1, (await rewards.ReceiveRewards(new() { UserId = User, Key = "same", Token = "second" })).Data.Rcode);
             PlayerBusinessTestContext.Attach(misc, db, User, app);
             await misc.MarkLogout(new() { UserId = User, Version = app.ToString() });
-            await db.MainDb.Insertable(new GameUserArchiveEntity { ApplicationId = app, UserId = app, NickName = app == AppB ? "乙机器人" : "甲机器人", Icon = "icon" }).ExecuteCommandAsync();
+            await db.MainDb.Insertable(new GameUserArchiveEntity { ApplicationId = app, UserId = app, Name = "robot", NickName = app == AppB ? "乙机器人" : "甲机器人", Icon = "icon" }).ExecuteCommandAsync();
         }
         PlayerBusinessTestContext.Attach(misc, db, User);
         Assert.Equal("甲机器人", (await misc.RandomRobots(new() { UserId = User, RobotCount = 1 })).Data.Robots.Single().Name);

@@ -1,7 +1,4 @@
-using System.Security.Claims;
-using GameFrameX.Core.Const;
 using GameFrameX.Core.Exceptions;
-using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Entity.Business;
@@ -11,8 +8,6 @@ using GameFrameX.Entity.Global;
 using GameFrameX.Entity.System;
 using GameFrameX.Foundation.Orm.Entity;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Routing.Patterns;
 using SqlSugar;
 
 namespace GameFrameX.Core.Tests.Application;
@@ -63,35 +58,24 @@ internal sealed class LegacyAdminTestDatabase : IDisposable
     {
         var endpoint = Insert(new GlobalApiEndpointEntity
         {
-            HttpMethod = Method(route), RoutePath = "api/" + route.ToLowerInvariant(), IsOrphan = false,
+            HttpMethod = ReadServiceTestAuthorization.Method("api/" + route), RoutePath = "api/" + route.ToLowerInvariant(), IsOrphan = false,
         });
         var menu = Insert(new GlobalMenuEntity { Type = MenuTypeEnum.Button, Key = route.Replace('/', ':'), Title = route });
         Insert(new GlobalMenuEndpointEntity { EndpointId = endpoint.Id, MenuId = menu.Id });
         Insert(new RoleMenuEntity { RoleId = Role, MenuId = menu.Id });
     }
 
-    private static string Method(string route) => route.EndsWith("/detail", StringComparison.Ordinal)
-        || route.EndsWith("/available", StringComparison.Ordinal) ? "GET" : "POST";
+    public void Enter(string route) => ReadServiceTestAuthorization.Enter("api/" + route, Actor, ApplicationId);
 
-    private void Request(string route)
+    public T For<T>(string route, T service)
     {
-        var context = new DefaultHttpContext();
-        context.User = new ClaimsPrincipal(new ClaimsIdentity(new[]
-        {
-            new Claim(ClaimConst.UserId, Actor.ToString()), new Claim(ClaimConst.Account, "legacy-operator"),
-            new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SystemAdmin).ToString()),
-        }, "legacy-test"));
-        context.Request.Method = Method(route);
-        context.Request.Path = "/api/" + route;
-        context.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = ApplicationId.ToString();
-        context.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse("api/" + route), 0,
-            new EndpointMetadataCollection(new HttpMethodMetadata(new[] { Method(route) })), route));
-        _accessor.HttpContext = context;
+        Enter(route);
+        return service;
     }
 
     // 非 async：在调用方执行上下文设置请求，使生产 HttpContextAccessor 和 CurrentUserContext 读取同一身份。
-    public Task<T> CallAsync<T>(string route, Func<Task<T>> action) { Request(route); return action(); }
-    public Task CallAsync(string route, Func<Task> action) { Request(route); return action(); }
+    public Task<T> CallAsync<T>(string route, Func<Task<T>> action) { Enter(route); return action(); }
+    public Task CallAsync(string route, Func<Task> action) { Enter(route); return action(); }
 
     public async Task AssertDeniedAsync(string route, Func<Task> action)
     {

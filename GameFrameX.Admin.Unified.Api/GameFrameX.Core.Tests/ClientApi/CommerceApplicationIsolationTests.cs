@@ -32,6 +32,8 @@ namespace GameFrameX.Core.Tests.ClientApi;
 
 public sealed class CommerceApplicationIsolationTests
 {
+    private sealed record HttpResult(int Status, JsonElement Root);
+
     private const long User = 1001;
     private const long OtherApplication = 8_000_000_002;
 
@@ -203,7 +205,7 @@ public sealed class CommerceApplicationIsolationTests
         }).StartAsync();
         using var client = host.GetTestClient();
         long messageId = 0;
-        async Task<(int Status, JsonElement Root)> Send(string action, object body, long app, string bearer)
+        async Task<HttpResult> Send(string action, object body, long app, string bearer)
         {
             var path = "/api/GameUserPay/" + action;
             var json = JsonHelper.Serialize(body);
@@ -220,7 +222,7 @@ public sealed class CommerceApplicationIsolationTests
             request.Headers.Add("Authorization", bearer);
             using var response = await client.SendAsync(request);
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            return ((int)response.StatusCode, document.RootElement.Clone());
+            return new HttpResult((int)response.StatusCode, document.RootElement.Clone());
         }
         var created = await Send("Create", CreateRequest(), db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.Equal(200, created.Status);

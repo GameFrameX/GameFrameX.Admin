@@ -44,11 +44,11 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.InitBusinessTables(typeof(AppSignatureKeyEntity));
         _db.MainDb.Insertable(new AppSignatureKeyEntity
         {
-            Id = 7101, Kid = "kid-plain", Secret = "sig-plain", IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7101, Kid = "kid-plain", Secret = "sig-plain", IsEnabled = true,
         }).ExecuteCommand();
         _db.MainDb.Insertable(new AppSignatureKeyEntity
         {
-            Id = 7102, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("sig-cipher")!, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7102, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("sig-cipher")!, IsEnabled = true,
         }).ExecuteCommand();
 
         var resolver = new SignatureKeyResolver(_db.MainDb);
@@ -69,11 +69,11 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.InitBusinessTables(typeof(SessionKeyEntity));
         _db.MainDb.Insertable(new SessionKeyEntity
         {
-            Id = 7201, Kid = "kid-plain", Secret = "session-plain", IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7201, Kid = "kid-plain", Secret = "session-plain", IsEnabled = true,
         }).ExecuteCommand();
         _db.MainDb.Insertable(new SessionKeyEntity
         {
-            Id = 7202, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("session-cipher")!, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7202, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("session-cipher")!, IsEnabled = true,
         }).ExecuteCommand();
 
         var resolver = new SessionKeyResolver(_db.MainDb);
@@ -116,10 +116,10 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.InitBusinessTables(typeof(ClientApiPolicyEntity));
         _db.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            Id = 7401, SigningKey = SecretCrypto.Encrypt("policy-signing-key")!, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7401, SigningKey = SecretCrypto.Encrypt("policy-signing-key")!, IsEnabled = true,
         }).ExecuteCommand();
 
-        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = CreateAdvertisementContext(7500), });
+        var provider = new ClientApiOptionsProvider(_db.MainDb, ClientIdentityTestContext.Accessor(_db));
 
         var policy = await provider.GetTokenPolicyAsync();
 
@@ -218,11 +218,11 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
             "{\"AliPayAppId\":\"2021001\",\"AliPayMerchantPrivateKey\":\"plain-merchant-key\",\"AliPayGatewayUrl\":\"https://openapi.alipay.com/gateway.do\"}");
         _db.MainDb.Insertable(new GamePaymentConfigEntity
         {
-            Id = 7701, PayChannel = "alipay", ConfigJson = configJson, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7701, PayChannel = "alipay", ConfigJson = configJson, IsEnabled = true,
         }).ExecuteCommand();
 
-        var context = _db.CreateHttpContext();
-        context.Items[GameFrameX.Core.Middleware.PublicCallbackRouteContext.ItemKey] = true;
+        var package = _db.SeedPackage(7702, "pay.decrypt");
+        var context = _db.CreateHttpContext(package.Id);
         var provider = new PaymentOptionSettingProvider(_db.MainDb, new HttpContextAccessor { HttpContext = context, });
 
         var setting = provider.GetOptionSetting<AliPayOptionSetting>("alipay");

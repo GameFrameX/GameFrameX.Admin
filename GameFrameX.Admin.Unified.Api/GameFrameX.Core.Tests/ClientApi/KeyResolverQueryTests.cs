@@ -13,14 +13,14 @@ public sealed class KeyResolverQueryTests
             database.InitBusinessTables(typeof(SessionKeyEntity), typeof(AppSignatureKeyEntity));
             database.MainDb.Insertable(new[]
             {
-                new SessionKeyEntity { Id = 1, Kid = "active", Secret = "active-secret", IsEnabled = true },
-                new SessionKeyEntity { Id = 2, Kid = "unrelated", Secret = "enc:sec:v1:invalid", IsEnabled = false },
+                new SessionKeyEntity { ApplicationId = database.TestApplication.Id, Id = 1, Kid = "active", Secret = "active-secret", IsEnabled = true },
+                new SessionKeyEntity { ApplicationId = database.TestApplication.Id, Id = 2, Kid = "unrelated", Secret = "enc:sec:v1:invalid", IsEnabled = false },
             }).ExecuteCommand();
             database.MainDb.Insertable(new[]
             {
-                new AppSignatureKeyEntity { Id = 1, Kid = "active", Secret = "active-secret", IsEnabled = true },
-                new AppSignatureKeyEntity { Id = 2, Kid = "disabled", Secret = "enc:sec:v1:invalid", IsEnabled = false },
-                new AppSignatureKeyEntity { Id = 3, Kid = "expired", Secret = "enc:sec:v1:invalid", IsEnabled = true, ExpireTime = 1 },
+                new AppSignatureKeyEntity { ApplicationId = database.TestApplication.Id, Id = 1, Kid = "active", Secret = "active-secret", IsEnabled = true },
+                new AppSignatureKeyEntity { ApplicationId = database.TestApplication.Id, Id = 2, Kid = "disabled", Secret = "enc:sec:v1:invalid", IsEnabled = false },
+                new AppSignatureKeyEntity { ApplicationId = database.TestApplication.Id, Id = 3, Kid = "expired", Secret = "enc:sec:v1:invalid", IsEnabled = true, ExpireTime = 1 },
             }).ExecuteCommand();
             var statements = new List<string>();
             database.MainDb.Aop.OnLogExecuting = (sql, parameters) => statements.Add(sql);

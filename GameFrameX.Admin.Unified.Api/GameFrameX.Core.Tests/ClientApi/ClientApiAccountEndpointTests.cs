@@ -16,7 +16,7 @@ public sealed class ClientApiAccountEndpointTests
     {
         using var db = new ClientApiTestDb();
         var controller = CreateController(db);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Register));
 
         var result = await controller.Register(new GameUserGuestRegisterEntityRequest
         {
@@ -39,7 +39,7 @@ public sealed class ClientApiAccountEndpointTests
         using var db = new ClientApiTestDb();
         db.SeedUser(1001, "guest-c108");
         var controller = CreateController(db);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Register));
 
         var result = await controller.Register(new GameUserGuestRegisterEntityRequest
         {
@@ -58,7 +58,7 @@ public sealed class ClientApiAccountEndpointTests
         using var db = new ClientApiTestDb();
         db.SeedUser(1001, "guest-c108", "right-password");
         var controller = CreateController(db);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Login));
 
         var result = await controller.Login(new LoginGameUserEntityRequest
         {
@@ -80,7 +80,7 @@ public sealed class ClientApiAccountEndpointTests
         var issuer = CreateTokenIssuer();
         var token = await issuer.IssueAsync(tokenUser, "Guest");
         var controller = CreateController(db, issuer);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Get));
 
         var result = await controller.Get(new QueryByIdGameUserEntityRequest
         {
@@ -101,7 +101,7 @@ public sealed class ClientApiAccountEndpointTests
         var issuer = CreateTokenIssuer();
         var token = await issuer.IssueAsync(user, "Guest");
         var controller = CreateController(db, issuer);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.LogOff));
 
         var result = await controller.LogOff(new GameUserLogOffRequest
         {
@@ -124,7 +124,7 @@ public sealed class ClientApiAccountEndpointTests
         var issuer = CreateTokenIssuer();
         var token = await issuer.IssueAsync(user, "Guest");
         var controller = CreateController(db, issuer);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.BindPhone));
 
         var result = await controller.BindPhone(new BindPhoneGameUserRequest
         {
@@ -147,7 +147,7 @@ public sealed class ClientApiAccountEndpointTests
         var issuer = CreateTokenIssuer();
         var token = await issuer.IssueAsync(user, "Guest");
         var controller = CreateController(db, issuer);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.BindPhone));
 
         var bindResult = await controller.BindPhone(new BindPhoneGameUserRequest
         {
@@ -185,7 +185,7 @@ public sealed class ClientApiAccountEndpointTests
         // SeedUser 用 Argon2id 写入 EmailPassword，与生产 GameUserPasswordService 一致
         db.SeedUser(2001, "player@example.test", "right-password", email: "player@example.test");
         var controller = CreateController(db);
-        ClientIdentityTestContext.Attach(db, controller);
+        ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.EmailLogin));
 
         // 正确密码 -> 登录成功（Argon2id 常量时间比对通过）
         var ok = await controller.EmailLogin(new LoginGameUserEntityRequest
@@ -238,25 +238,30 @@ internal static class ClientIdentityTestContext
         return new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = context };
     }
 
-    public static void Attach(ClientApiTestDb db, Microsoft.AspNetCore.Mvc.Controller controller)
+    public static void Attach(ClientApiTestDb db, Microsoft.AspNetCore.Mvc.Controller controller, string? action = null)
     {
         db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
         db.AttachContext(controller);
-        // 控制器测试使用真实密钥行的验签结果；完整 HMAC/MVC 由 PostgreSQL 回归覆盖。
+        if (action != null) controller.Request.Path = "/api/" + controller.GetType().Name.Replace("Controller", string.Empty) + "/" + action;
+        // 使用真实持久化密钥验证签名；完整请求体和 MVC 绑定由 PostgreSQL HTTP 用例覆盖。
         ApplyCredential(db, controller.HttpContext, db.TestApplication.Id);
     }
 
     public static void ApplyCredential(ClientApiTestDb db, Microsoft.AspNetCore.Http.HttpContext context, long applicationId)
     {
-        db.InitBusinessTables(typeof(AppSignatureKeyEntity));
-        var key = db.MainDb.Queryable<AppSignatureKeyEntity>().First(x => x.ApplicationId == applicationId);
+        ApplyCredential(db.MainDb, context, applicationId);
+    }
+
+    internal static void ApplyCredential(global::SqlSugar.ISqlSugarClient database, Microsoft.AspNetCore.Http.HttpContext context, long applicationId)
+    {
+        database.CodeFirst.InitTables(typeof(AppSignatureKeyEntity));
+        var key = database.Queryable<AppSignatureKeyEntity>().First(x => x.ApplicationId == applicationId);
         if (key == null)
         {
             key = new AppSignatureKeyEntity { ApplicationId = applicationId, Kid = "identity-fixture-" + applicationId,
                 Secret = "identity-fixture-secret", IsEnabled = true };
-            db.MainDb.Insertable(key).ExecuteCommand();
+            GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(database, key);
         }
-        context.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedSignatureKeyItem] =
-            new GameFrameX.Core.Middleware.VerifiedSignatureKey(key.Id, key.ApplicationId, key.Kid);
+        ClientApiTestDb.SignRequest(database, context, key);
     }
 }
