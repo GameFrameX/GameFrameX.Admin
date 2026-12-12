@@ -1,8 +1,8 @@
-using System.Security.Claims;
+using GameFrameX.Core.Tests.Application;
+using Mapster;
 using System.Threading;
 using GameFrameX.Application.Audit.Logging;
 using GameFrameX.Application.Audit.Logging.Dto;
-using GameFrameX.Core.Const;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Enum;
@@ -20,6 +20,8 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"gfx_log_searchkey_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _db;
+    private readonly AuditLogTestAuthorization _authorization;
+    private bool _platform;
     private long _visitId;
     private long _operationId;
     private long _exceptionId;
@@ -29,12 +31,13 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
+            ConfigId = "main", DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _db = new SqlSugarScope(config);
+        _db = new SqlSugarScope(new List<ConnectionConfig> { config });
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new AuditLogTestAuthorization(_db);
         _db.CodeFirst.InitTables(
             typeof(GameFrameX.Entity.System.SystemUserEntity),
             typeof(SystemLogVisitEntity),
@@ -49,6 +52,8 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
 
     public void Dispose()
     {
+        _authorization.Dispose();
+        _db.Dispose();
         if (File.Exists(_dbPath))
         {
             File.Delete(_dbPath);
@@ -62,7 +67,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         await SeedVisitAsync("控制台", "bob", "10.0.0.2", "北京");
 
         var service = BuildVisitService();
-        var page = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, });
+        var page = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, });
 
         Assert.Equal(2, page.Total);
     }
@@ -77,22 +82,22 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         var service = BuildVisitService();
 
         // 命中 ActionName="控制台"
-        var byAction = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "控制台", });
+        var byAction = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "控制台", });
         Assert.Single(byAction.Items);
         Assert.Equal("bob", byAction.Items.First().Account);
 
         // 命中 RemoteIp="192.168.1.5"
-        var byIp = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "192.168", });
+        var byIp = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "192.168", });
         Assert.Single(byIp.Items);
         Assert.Equal("carol", byIp.Items.First().Account);
 
         // 命中 Account="alice"
-        var byAccount = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "alice", });
+        var byAccount = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "alice", });
         Assert.Single(byAccount.Items);
         Assert.Equal("alice", byAccount.Items.First().Account);
 
         // 不命中任何列
-        var none = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "不存在的关键字", });
+        var none = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "不存在的关键字", });
         Assert.Empty(none.Items);
     }
 
@@ -102,7 +107,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         await SeedVisitAsync("登录页", "alice", "10.0.0.1", "上海");
 
         var service = BuildVisitService();
-        var page = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "   alice   ", });
+        var page = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "   alice   ", });
 
         Assert.Single(page.Items);
         Assert.Equal("alice", page.Items.First().Account);
@@ -118,11 +123,11 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         var service = BuildOperationService();
 
         // 命中 RequestUrl
-        var byUrl = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "user", });
+        var byUrl = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "user", });
         Assert.Equal(2, byUrl.Total);
 
         // 命中 Message
-        var byMessage = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "dict list", });
+        var byMessage = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "dict list", });
         Assert.Single(byMessage.Items);
     }
 
@@ -134,10 +139,10 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
 
         var service = BuildExceptionService();
 
-        var byMessage = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "stack overflow", });
+        var byMessage = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "stack overflow", });
         Assert.Single(byMessage.Items);
 
-        var byUrl = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "submit", });
+        var byUrl = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "submit", });
         Assert.Single(byUrl.Items);
     }
 
@@ -150,15 +155,15 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         var service = BuildDiffService();
 
         // 命中 DiffType
-        var byDiffType = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "Insert", });
+        var byDiffType = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "Insert", });
         Assert.Single(byDiffType.Items);
 
         // 命中 Sql
-        var bySql = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "UPDATE", });
+        var bySql = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "UPDATE", });
         Assert.Single(bySql.Items);
 
         // 不命中 BigString（BeforeData 即使包含关键字也不应返回，排除验证）
-        var notMatched = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "beforedata", });
+        var notMatched = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "beforedata", });
         Assert.Empty(notMatched.Items);
     }
 
@@ -166,25 +171,25 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     public async Task SearchKey_CombinesWithTimeRange_AsAndCondition()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await _db.Insertable(new SystemLogVisitEntity
+        await InsertAuditAsync<LogVisitEntity, SystemLogVisitEntity>(new LogVisitEntity
         {
             Id = Interlocked.Increment(ref _visitId),
             DisplayTitle = "old hit", Account = "alice", ActionName = "X", CreatedTime = now - 10_000,
-        }).ExecuteCommandAsync();
-        await _db.Insertable(new SystemLogVisitEntity
+        });
+        await InsertAuditAsync<LogVisitEntity, SystemLogVisitEntity>(new LogVisitEntity
         {
             Id = Interlocked.Increment(ref _visitId),
             DisplayTitle = "new hit", Account = "alice", ActionName = "Y", CreatedTime = now + 10_000,
-        }).ExecuteCommandAsync();
-        await _db.Insertable(new SystemLogVisitEntity
+        });
+        await InsertAuditAsync<LogVisitEntity, SystemLogVisitEntity>(new LogVisitEntity
         {
             Id = Interlocked.Increment(ref _visitId),
             DisplayTitle = "old miss", Account = "bob", ActionName = "Z", CreatedTime = now - 10_000,
-        }).ExecuteCommandAsync();
+        });
 
         var service = BuildVisitService();
         // searchKey="hit" + 时间范围(只保留最近) => 仅 new hit
-        var page = await service.PageAsync(new PageLogRequest
+        var page = await _authorization.For(service, "page").PageAsync(new PageLogRequest
         {
             Page = 1,
             PageSize = 20,
@@ -203,49 +208,67 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     [InlineData(false)]
     public async Task EveryAccount_SeesCurrentAndHistoricalLogs_AndClearsBoth(bool superAdmin)
     {
+        _platform = superAdmin;
         await SeedVisitAsync("current", "operator", "127.0.0.1", "local");
         await SeedOperationAsync("POST", "/current", "current operation", "200");
         await SeedExceptionAsync("POST", "/current", "current exception");
         await SeedDiffAsync("Insert", "current SQL", "before");
-        await _db.Insertable(new LogVisitEntity { Id = 100, Account = "historical", CreatedTime = 1 }).ExecuteCommandAsync();
-        await _db.Insertable(new LogOperationEntity { Id = 100, Message = "historical", CreatedTime = 1 }).ExecuteCommandAsync();
-        await _db.Insertable(new LogExceptionEntity { Id = 100, Message = "historical", CreatedTime = 1 }).ExecuteCommandAsync();
-        await _db.Insertable(new LogDiffEntity { Id = 100, DiffType = "historical", CreatedTime = 1 }).ExecuteCommandAsync();
-        var context = BuildContext(superAdmin);
-        var visits = new LogVisitService(new() { Context = _db }, new() { Context = _db }, context);
-        var operations = new LogOperationService(new() { Context = _db }, new() { Context = _db }, context);
-        var exceptions = new LogExceptionService(new() { Context = _db }, new() { Context = _db }, context);
-        var differences = new LogDiffService(new() { Context = _db }, new() { Context = _db }, context);
+        await InsertAuditAsync<LogVisitEntity, SystemLogVisitEntity>(new LogVisitEntity
+        { Id = 100, Account = "historical", CreatedTime = 1 });
+        await InsertAuditAsync<LogOperationEntity, SystemLogOperationEntity>(new LogOperationEntity
+        { Id = 100, Message = "historical", CreatedTime = 1 });
+        await InsertAuditAsync<LogExceptionEntity, SystemLogExceptionEntity>(new LogExceptionEntity
+        { Id = 100, Message = "historical", CreatedTime = 1 });
+        await InsertAuditAsync<LogDiffEntity, SystemLogDiffEntity>(new LogDiffEntity
+        { Id = 100, DiffType = "historical", CreatedTime = 1 });
+        var visits = BuildVisitService();
+        var operations = BuildOperationService();
+        var exceptions = BuildExceptionService();
+        var differences = BuildDiffService();
         var input = new PageLogRequest { Page = 1, PageSize = 20, OrderBy = "createdTime", IsDescending = true };
-        Assert.Equal(2, (await visits.PageAsync(input)).Total);
-        var operationPage = await operations.PageAsync(input);
+        Assert.Equal(2, (await _authorization.For(visits, "page").PageAsync(input)).Total);
+        var operationPage = await _authorization.For(operations, "page").PageAsync(input);
         Assert.Equal(2, operationPage.Total);
         Assert.Equal("current operation", operationPage.Items.First().Message);
-        Assert.Equal(2, (await exceptions.PageAsync(input)).Total);
-        Assert.Equal(2, (await differences.PageAsync(input)).Total);
-        var historical = await visits.PageAsync(new PageLogRequest { Page = 1, PageSize = 1, SearchKey = "historical" });
+        Assert.Equal(2, (await _authorization.For(exceptions, "page").PageAsync(input)).Total);
+        Assert.Equal(2, (await _authorization.For(differences, "page").PageAsync(input)).Total);
+        var historical = await _authorization.For(visits, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 1, SearchKey = "historical" });
         Assert.Equal("historical", Assert.Single(historical.Items).Account);
-        var operationExport = (Microsoft.AspNetCore.Mvc.FileStreamResult)await operations.ExportLogOpAsync(new LogRequest());
+        var operationExport = (Microsoft.AspNetCore.Mvc.FileStreamResult)await _authorization.For(operations, "export").ExportLogOpAsync(new LogRequest());
         using (operationExport.FileStream)
         {
             Assert.True(operationExport.FileStream.Length > 0);
         }
-        Assert.True(await visits.ClearAsync());
-        Assert.True(await operations.ClearAsync());
-        Assert.True(await exceptions.ClearAsync());
-        Assert.True(await differences.ClearAsync());
-        Assert.Equal(0, (await visits.PageAsync(input)).Total);
-        Assert.Equal(0, (await operations.PageAsync(input)).Total);
-        Assert.Equal(0, (await exceptions.PageAsync(input)).Total);
-        Assert.Equal(0, (await differences.PageAsync(input)).Total);
+        Assert.True(await _authorization.For(visits, "clear").ClearAsync());
+        Assert.True(await _authorization.For(operations, "clear").ClearAsync());
+        Assert.True(await _authorization.For(exceptions, "clear").ClearAsync());
+        Assert.True(await _authorization.For(differences, "clear").ClearAsync());
+        Assert.Equal(0, (await _authorization.For(visits, "page").PageAsync(input)).Total);
+        Assert.Equal(0, (await _authorization.For(operations, "page").PageAsync(input)).Total);
+        Assert.Equal(0, (await _authorization.For(exceptions, "page").PageAsync(input)).Total);
+        Assert.Equal(0, (await _authorization.For(differences, "page").PageAsync(input)).Total);
     }
 
-    // ---------- helpers ----------
+    private Task InsertAuditAsync<TApp, TPlatform>(TApp row)
+        where TApp : class, new() where TPlatform : class, new()
+    {
+        if (_platform)
+        {
+            var platform = row.Adapt<TPlatform>();
+            typeof(TPlatform).GetProperty("EventScope")!.SetValue(platform, "Global");
+            return _db.Insertable(platform).ExecuteCommandAsync();
+        }
+        typeof(TApp).GetProperty("EventScope")!.SetValue(row, "Application");
+        typeof(TApp).GetProperty("ApplicationId")!.SetValue(row, ReadServiceTestAuthorization.ApplicationId);
+        typeof(TApp).GetProperty("SourceModule")!.SetValue(row, "gameMail");
+        return _db.Insertable(row).ExecuteCommandAsync();
+    }
+
 
     private async Task SeedVisitAsync(string displayTitle, string account, string remoteIp, string location)
     {
         var id = Interlocked.Increment(ref _visitId);
-        await _db.Insertable(new SystemLogVisitEntity
+        await InsertAuditAsync<LogVisitEntity, SystemLogVisitEntity>(new LogVisitEntity
         {
             Id = id,
             DisplayTitle = displayTitle,
@@ -257,13 +280,13 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             Browser = "Chrome",
             Os = "Linux",
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-        }).ExecuteCommandAsync();
+        });
     }
 
     private async Task SeedOperationAsync(string httpMethod, string requestUrl, string message, string status)
     {
         var id = Interlocked.Increment(ref _operationId);
-        await _db.Insertable(new SystemLogOperationEntity
+        await InsertAuditAsync<LogOperationEntity, SystemLogOperationEntity>(new LogOperationEntity
         {
             Id = id,
             HttpMethod = httpMethod,
@@ -273,13 +296,13 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             Account = "tester",
             ActionName = "test",
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-        }).ExecuteCommandAsync();
+        });
     }
 
     private async Task SeedExceptionAsync(string httpMethod, string requestUrl, string message)
     {
         var id = Interlocked.Increment(ref _exceptionId);
-        await _db.Insertable(new SystemLogExceptionEntity
+        await InsertAuditAsync<LogExceptionEntity, SystemLogExceptionEntity>(new LogExceptionEntity
         {
             Id = id,
             HttpMethod = httpMethod,
@@ -289,13 +312,13 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             Account = "tester",
             ActionName = "test",
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-        }).ExecuteCommandAsync();
+        });
     }
 
     private async Task SeedDiffAsync(string diffType, string sql, string beforeData)
     {
         var id = Interlocked.Increment(ref _diffId);
-        await _db.Insertable(new SystemLogDiffEntity
+        await InsertAuditAsync<LogDiffEntity, SystemLogDiffEntity>(new LogDiffEntity
         {
             Id = id,
             DiffType = diffType,
@@ -303,7 +326,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             BeforeData = beforeData,
             AfterData = "after",
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-        }).ExecuteCommandAsync();
+        });
     }
 
     [Fact]
@@ -319,19 +342,23 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         await _db.Insertable(root).ExecuteCommandAsync();
         await _db.Insertable(new[]
         {
-            new SystemLogOperationEntity { Id = 501, Account = "renamed-root", CreatedId = 999, Message = "root-record" },
-            new SystemLogOperationEntity { Id = 502, Account = "superadmin", CreatedId = 0, Message = "root-login-record" },
-            new SystemLogOperationEntity { Id = 503, Account = "operator", CreatedId = 2001, Message = "{\"Password\":\"" + plain + "\",\"AccessToken\":\"" + plain + "\"}" },
-            new SystemLogOperationEntity { Id = 504, Account = "renamed-account", CreatedId = 999, Message = "root-id-record" },
+            new SystemLogOperationEntity { EventScope = "Global", Id = 501, Account = "renamed-root", CreatedId = 999, Message = "root-record" },
+            new SystemLogOperationEntity { EventScope = "Global", Id = 502, Account = "superadmin", CreatedId = 0, Message = "root-login-record" },
+            new SystemLogOperationEntity { EventScope = "Global", Id = 503, Account = "operator", CreatedId = 2001, Message = "{\"Password\":\"" + plain + "\",\"AccessToken\":\"" + plain + "\"}" },
+            new SystemLogOperationEntity { EventScope = "Global", Id = 504, Account = "renamed-account", CreatedId = 999, Message = "root-id-record" },
         }).ExecuteCommandAsync();
-        await _db.Insertable(new LogOperationEntity { Id = 601, Account = "renamed-root", CreatedId = 0, Message = "historical-root-login-record" }).ExecuteCommandAsync();
-        var service = new LogOperationService(new() { Context = _db }, new() { Context = _db }, BuildContext(false));
-        var page = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20 });
+        await _db.Insertable(new SystemLogOperationEntity { EventScope = "Global", Id = 601, Account = "renamed-root", CreatedId = 0, Message = "historical-root-login-record" }).ExecuteCommandAsync();
+        foreach (var platformRow in await _db.Queryable<SystemLogOperationEntity>().ToListAsync())
+        {
+            await InsertAuditAsync<LogOperationEntity, SystemLogOperationEntity>(platformRow.Adapt<LogOperationEntity>());
+        }
+        var service = BuildOperationService();
+        var page = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20 });
         var own = Assert.Single(page.Items);
         Assert.Equal(503, own.Id);
         // 页面详情直接展示分页行 Message，没有独立 detail HTTP 入口。
         Assert.DoesNotContain(plain, own.Message);
-        var file = (Microsoft.AspNetCore.Mvc.FileStreamResult)await service.ExportLogOpAsync(new LogRequest());
+        var file = (Microsoft.AspNetCore.Mvc.FileStreamResult)await _authorization.For(service, "export").ExportLogOpAsync(new LogRequest());
         using (file.FileStream)
         using (var archive = new global::System.IO.Compression.ZipArchive(file.FileStream))
         {
@@ -349,49 +376,42 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             Assert.Contains("******", content);
         }
 
-        Assert.Equal(5, (await BuildOperationService().PageAsync(new PageLogRequest { Page = 1, PageSize = 20 })).Total);
+        Assert.True(await _authorization.For(service, "clear").ClearAsync());
+        Assert.Equal(4, await _db.Queryable<LogOperationEntity>().CountAsync());
+        _platform = true;
+        Assert.Equal(5, (await _authorization.For(BuildOperationService(), "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20 })).Total);
     }
 
     private LogVisitService BuildVisitService()
     {
         var systemRepo = new SqlSugarRepository<SystemLogVisitEntity> { Context = _db };
         var repo = new SqlSugarRepository<LogVisitEntity> { Context = _db };
-        return new LogVisitService(systemRepo, repo, BuildContext());
+        var user = new CurrentUserContext(new HttpContextAccessor());
+        return _platform ? new GlobalLogVisitService(systemRepo, repo, user) : new LogVisitService(systemRepo, repo, user);
     }
 
     private LogOperationService BuildOperationService()
     {
         var systemRepo = new SqlSugarRepository<SystemLogOperationEntity> { Context = _db };
         var repo = new SqlSugarRepository<LogOperationEntity> { Context = _db };
-        return new LogOperationService(systemRepo, repo, BuildContext());
+        var user = new CurrentUserContext(new HttpContextAccessor());
+        return _platform ? new GlobalLogOperationService(systemRepo, repo, user) : new LogOperationService(systemRepo, repo, user);
     }
 
     private LogExceptionService BuildExceptionService()
     {
         var systemRepo = new SqlSugarRepository<SystemLogExceptionEntity> { Context = _db };
         var repo = new SqlSugarRepository<LogExceptionEntity> { Context = _db };
-        return new LogExceptionService(systemRepo, repo, BuildContext());
+        var user = new CurrentUserContext(new HttpContextAccessor());
+        return _platform ? new GlobalLogExceptionService(systemRepo, repo, user) : new LogExceptionService(systemRepo, repo, user);
     }
 
     private LogDiffService BuildDiffService()
     {
         var systemRepo = new SqlSugarRepository<SystemLogDiffEntity> { Context = _db };
         var repo = new SqlSugarRepository<LogDiffEntity> { Context = _db };
-        return new LogDiffService(systemRepo, repo, BuildContext());
+        var user = new CurrentUserContext(new HttpContextAccessor());
+        return _platform ? new GlobalLogDiffService(systemRepo, repo, user) : new LogDiffService(systemRepo, repo, user);
     }
 
-    /// <summary>
-    /// 构造 SuperAdmin CurrentUserContext，让 BaseLogService 走系统日志（system_log_*）主库路径。
-    /// </summary>
-    private static CurrentUserContext BuildContext(bool superAdmin = true)
-    {
-        var claims = new[]
-        {
-            new Claim(ClaimConst.AccountType, ((int)(superAdmin ? AccountTypeEnum.SuperAdmin : AccountTypeEnum.NormalUser)).ToString()),
-        };
-        var identity = new ClaimsIdentity(claims, "Test");
-        var principal = new ClaimsPrincipal(identity);
-        var httpContext = new DefaultHttpContext { User = principal, };
-        return new CurrentUserContext(new HttpContextAccessor { HttpContext = httpContext, });
-    }
 }

@@ -1,3 +1,5 @@
+using GameFrameX.Core.Service.Cache;
+using GameFrameX.Core.Api;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
@@ -33,7 +35,14 @@ public partial class GlobalMenuSeedData
         return new GlobalMenuEntity
         {
             Id = StableSeedId.Menu(key), Key = key, Pid = 0, Type = MenuTypeEnum.Button,
-            Permission = key, Title = key, IsHide = true, IsEnabled = true, IsDeleted = false,
+            Permission = key switch
+            {
+                "systemCache:keysByPrefixKey" => MenuSeedRouteName.Of<SystemCacheService>(nameof(SystemCacheService.GetKeysByPrefixKeyAsync)),
+                "systemCache:value" => MenuSeedRouteName.Of<SystemCacheService>(nameof(SystemCacheService.GetValueAsync)),
+                "globalCache:keysByPrefixKey" => MenuSeedRouteName.Of<GlobalCacheService>(nameof(GlobalCacheService.KeysByPrefixKeyAsync)),
+                "globalCache:value" => MenuSeedRouteName.Of<GlobalCacheService>(nameof(GlobalCacheService.ValueAsync)),
+                _ => key,
+            }, Title = key, IsHide = true, IsEnabled = true, IsDeleted = false,
             SuperAdminOnly = false, OrderNo = 100, CreatedTime = 1706499485,
         };
     }

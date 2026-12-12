@@ -1,9 +1,8 @@
-using System.Security.Claims;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.Audit.Logging;
 using GameFrameX.Application.Audit.Logging.Dto;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Tests.System;
-using GameFrameX.Core.Const;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.SqlSugar;
@@ -29,9 +28,12 @@ public sealed class LogPagePostgresTests
         using (var scope = new SqlSugarScope(postgres!.BuildDbConfig("main", false)))
         {
             var database = scope.GetConnectionScope("main");
+            using var authorization = new AuditLogTestAuthorization(database);
             database.CodeFirst.InitTables<SystemLogOperationEntity, LogOperationEntity, SystemUserEntity>();
             database.Insertable(CreateLog<SystemLogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
             database.Insertable(CreateLog<LogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
+            database.Insertable(CreateLog<SystemLogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
+            database.Insertable(CreateLog<LogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
             var administrator = new SystemUserEntity { Id = 999, Account = "root-account", AccountType = AccountTypeEnum.SuperAdmin, IsDeleted = true };
             foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null))
             {
@@ -43,22 +45,20 @@ public sealed class LogPagePostgresTests
             rootRow.CreatedId = 999;
             rootRow.Message = "root-private-record";
             database.Insertable(rootRow).ExecuteCommand();
-            var loginRow = CreateLog<LogOperationEntity>(4, 20, "superadmin");
+            var loginRow = CreateLog<SystemLogOperationEntity>(4, 20, "superadmin");
             loginRow.CreatedId = 0;
             loginRow.Message = "root-login-private-record";
             database.Insertable(loginRow).ExecuteCommand();
-            var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
-            {
-                new Claim(ClaimConst.AccountType, ((int)(superAdmin ? AccountTypeEnum.SuperAdmin : AccountTypeEnum.NormalUser)).ToString()),
-            }, "test"));
-            var context = new CurrentUserContext(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = principal } });
-            var service = new LogOperationService(new() { Context = database }, new() { Context = database }, context);
-            var page = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 1, OrderBy = "createdTime", IsDescending = true });
+            var context = new CurrentUserContext(new HttpContextAccessor());
+            LogOperationService service = superAdmin
+                ? new GlobalLogOperationService(new() { Context = database }, new() { Context = database }, context)
+                : new LogOperationService(new() { Context = database }, new() { Context = database }, context);
+            var page = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 1, OrderBy = "createdTime", IsDescending = true });
             Assert.Equal(superAdmin ? 4 : 2, page.Total);
             Assert.Equal("current-admin", Assert.Single(page.Items).Account);
-            var filtered = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 10, OrderBy = "createdTime", SearchKey = "historical" });
+            var filtered = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 10, OrderBy = "createdTime", SearchKey = "historical" });
             Assert.Equal("historical-admin", Assert.Single(filtered.Items).Account);
-            var export = (FileStreamResult)await service.ExportLogOpAsync(new LogRequest());
+            var export = (FileStreamResult)await authorization.For(service, "export").ExportLogOpAsync(new LogRequest());
             using (export.FileStream)
             {
                 Assert.True(export.FileStream.Length > 0);
@@ -86,6 +86,9 @@ public sealed class LogPagePostgresTests
             property.SetValue(row, string.Empty);
         }
 
+        row.EventScope = row is SystemLogOperationEntity ? "Global" : "Application";
+        row.ApplicationId = row is SystemLogOperationEntity ? null : ReadServiceTestAuthorization.ApplicationId;
+        row.SourceModule = "gameMail";
         row.Id = identity;
         row.CreatedTime = timestamp;
         row.LogDateTime = timestamp;

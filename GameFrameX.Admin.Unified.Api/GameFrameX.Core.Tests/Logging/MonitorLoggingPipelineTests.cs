@@ -1,3 +1,5 @@
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Core.Tests.Application;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
@@ -165,11 +167,13 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     [Fact]
     public async Task Page_WithUserIdentity_WritesOperationRowToMainDatabase()
     {
-        var statusCode = await PostAsync("/api/monitorPipeline/page", Identity, "{\"keyword\":\"query\"}");
+        var db = _db.GetConnectionScope(MainConfigId);
+        using var authorization = new ReadServiceTestAuthorization(db, ReadServiceTestAuthorization.ApplicationId, 2001, "api/logOperation/page");
+        authorization.Grant("api/monitorPipeline/page", "POST");
+        var statusCode = await PostAsync("/api/monitorPipeline/page", Identity, "{\"keyword\":\"query\"}", ReadServiceTestAuthorization.ApplicationId);
 
         Assert.Equal(HttpStatusCode.OK, statusCode);
-        var db = _db.GetConnectionScope(MainConfigId);
-        var rows = await db.Queryable<SystemLogOperationEntity>()
+        var rows = await db.Queryable<LogOperationEntity>()
             .Where(u => u.RequestUrl.Contains("/api/monitorPipeline/page"))
             .ToListAsync();
 
@@ -177,16 +181,16 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
         Assert.Equal("admin", row.Account);
         Assert.Equal("GetPage", row.ActionName);
         Assert.Contains("query", row.RequestParam);
-        var context = new CurrentUserContext(new HttpContextAccessor
-        {
-            HttpContext = new DefaultHttpContext { User = BuildTestPrincipal(Identity) },
-        });
+        Assert.Equal("Application", row.EventScope);
+        Assert.Equal(ReadServiceTestAuthorization.ApplicationId, row.ApplicationId);
+        Assert.Equal("monitorpipeline", row.SourceModule);
+        var context = new CurrentUserContext(new HttpContextAccessor());
         var service = new LogOperationService(new() { Context = db }, new() { Context = db }, context);
-        var page = await service.PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "admin" });
+        var page = await authorization.For("api/logOperation/page", service).PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "admin" });
         Assert.Equal(row.Id, Assert.Single(page.Items).Id);
 
         var mainDb = _db.GetConnectionScope(MainConfigId);
-        Assert.Single(await mainDb.Queryable<SystemLogOperationEntity>().Where(u => u.RequestUrl.Contains("/api/monitorPipeline/page")).ToListAsync());
+        Assert.Single(await mainDb.Queryable<LogOperationEntity>().Where(u => u.RequestUrl.Contains("/api/monitorPipeline/page")).ToListAsync());
         Assert.Empty(await db.Queryable<SystemLogVisitEntity>().Where(u => u.ActionName == "GetPage").ToListAsync());
     }
 
@@ -490,6 +494,12 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
                         await next();
                     });
                     app.UseRouting();
+                    app.Use(async (context, next) =>
+                    {
+                        if (context.Request.Path == "/api/monitorPipeline/page" && context.Request.Headers.ContainsKey(ApplicationAuthorizationService.ApplicationIdHeaderName))
+                            await ApplicationReadGuard.RequireAsync(_db, "api/monitorPipeline/page");
+                        await next();
+                    });
                     app.UseEndpoints(endpoints =>
                     {
                         endpoints.MapControllers();
@@ -502,12 +512,13 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
         return host;
     }
 
-    private async Task<HttpStatusCode> PostAsync(string path, string identity, string json)
+    private async Task<HttpStatusCode> PostAsync(string path, string identity, string json, long? applicationId = null)
     {
         using (var client = _host.GetTestClient())
         using (var request = new HttpRequestMessage(HttpMethod.Post, path))
         {
             request.Headers.Add("X-Test-Identity", identity);
+            if (applicationId.HasValue) request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
             var response = await client.SendAsync(request);
             var statusCode = response.StatusCode;

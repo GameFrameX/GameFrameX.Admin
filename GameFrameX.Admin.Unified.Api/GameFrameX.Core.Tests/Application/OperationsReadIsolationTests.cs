@@ -1,3 +1,7 @@
+using GameFrameX.Application.ServerCenter.Mail;
+using GameFrameX.Application.ServerCenter.GameAreaMerge;
+using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
+using GameFrameX.Application.ServerCenter.Online;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -21,6 +25,8 @@ namespace GameFrameX.Core.Tests.Application;
 [Collection("MenuSeedCatalog")]
 public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadIsolationTests.Fixture>
 {
+    private sealed record SamplePair(long Own, long Foreign, string Marker);
+
     private readonly Fixture _host;
     public OperationsReadIsolationTests(Fixture host) => _host = host;
 
@@ -58,8 +64,8 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         var hidden = await Read(client, "gameOrder/summary", new { areaId = foreign.Id });
         Assert.Equal(0, hidden.GetProperty("totalCount").GetInt32());
         var home = await Read(client, "gameHome/overview", new { });
-        Assert.Equal(2, home.GetProperty("PendingShipmentCount").GetInt32());
-        Assert.Equal(existingAreas + 2, home.GetProperty("AreaTotalCount").GetInt32());
+        Assert.Equal(2, home.GetProperty("pendingShipmentCount").GetInt32());
+        Assert.Equal(existingAreas + 2, home.GetProperty("areaTotalCount").GetInt32());
     }
 
     [SkippableFact]
@@ -73,9 +79,9 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         await Grant(role, "api/gameMail/page");
         using var client = _host.CreateClient();
         var home = await Read(client, "gameHome/overview", new { }, Member);
-        Assert.Equal(0, home.GetProperty("TodayOrderCount").GetInt32());
-        Assert.Equal(0, home.GetProperty("PendingShipmentCount").GetInt32());
-        Assert.Equal(0, home.GetProperty("RefundingCount").GetInt32());
+        Assert.Equal(0, home.GetProperty("todayOrderCount").GetInt32());
+        Assert.Equal(0, home.GetProperty("pendingShipmentCount").GetInt32());
+        Assert.Equal(0, home.GetProperty("refundingCount").GetInt32());
         using var denied = await _host.SendAsync(client, "api/gameOrder/summary", Member, new { }, applicationId: _host.ApplicationA);
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         using var otherAction = await _host.SendAsync(client, "api/gameHome/onlineTrend", Member, new { }, applicationId: _host.ApplicationA);
@@ -184,9 +190,10 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameMail", Account = marker, LogDateTime = 100, Message = "visible-mail" });
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameOrder", Account = marker, LogDateTime = 200, Message = "secret-order" });
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationB, EventScope = "Application", SourceModule = "gameMail", Account = marker, LogDateTime = 300, Message = "foreign-mail" });
-        await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Unknown", SourceModule = "gameMail", Account = marker, LogDateTime = 400, Message = "unknown-mail" });
+        await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = null, EventScope = "Unknown", SourceModule = "gameMail", Account = marker, LogDateTime = 400, Message = "unknown-mail" });
         await Insert(new GameFrameX.Entity.Log.SystemLogOperationEntity { EventScope = "Global", SourceModule = "gameMail", Account = marker, LogDateTime = 500, Message = "platform-mail" });
         using var client = _host.CreateClient();
+        await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameMail", Account = "superadmin", RealName = marker, LogDateTime = 600, Message = "private-root-action" });
         var result = await Read(client, "onlineAuditSearch/page", new { @operator = marker, pageSize = 1 }, Member);
         var row = Assert.Single(result.GetProperty("items").EnumerateArray());
         Assert.Equal("visible-mail", row.GetProperty("summary").GetString());
@@ -293,20 +300,25 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         scope.ServiceProvider.GetRequiredService<GameFrameX.Core.Service.Menu.GlobalMenuService>().InvalidateEndpointPermissionMap();
     }
 
-    private async Task<(long Own, long Foreign, string Marker)> Pair<T>() where T : EntityBase, new()
+    private async Task<SamplePair> Pair<T>() where T : EntityBase, new()
     {
         var marker = Guid.NewGuid().ToString("N");
-        var foreign = new T(); var own = new T();
+        var foreign = new T { IsEnabled = true }; var own = new T { IsEnabled = true };
         typeof(T).GetProperty("ApplicationId")!.SetValue(foreign, _host.ApplicationB);
         typeof(T).GetProperty("ApplicationId")!.SetValue(own, _host.ApplicationA);
         typeof(T).GetProperty("Name")!.SetValue(foreign, marker + "-foreign");
         typeof(T).GetProperty("Name")!.SetValue(own, marker + "-own");
         await Insert(foreign); await Insert(own);
-        return (own.Id, foreign.Id, marker);
+        return new SamplePair(own.Id, foreign.Id, marker);
     }
 
     private async Task<T> Insert<T>(T row) where T : class, new()
     {
+        if (row is GameOrderEntity order)
+        {
+            order.AppleTransactionId = Guid.NewGuid().ToString("N");
+            order.ProviderTransactionId = Guid.NewGuid().ToString("N");
+        }
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
             if (property.GetValue(row) == null) property.SetValue(row, string.Empty);
         await _host.Database.Db.Insertable(row).ExecuteCommandAsync();
@@ -330,6 +342,12 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         {
             Database.Db.CodeFirst.InitTables(typeof(GameUserEntity).Assembly.GetTypes().Where(t => t.GetCustomAttributes(typeof(SugarTable), false).Length > 0).ToArray());
             services.AddHttpClient();
+            services.AddScoped<OnlineScopeContextFactory>();
+            services.AddHttpClient<IMailCampaignServerClient, MailCampaignServerClient>();
+            services.AddScoped<IOnlineServerEndpointResolver, OnlineServerEndpointResolver>();
+            services.AddHttpClient<IOnlineServerClient, OnlineServerClient>();
+            services.AddScoped<IOnlineLiveOpsDispatchService, OnlineLiveOpsDispatchService>();
+            services.AddGameAreaMergeClient();
             services.AddControllersWithViews().PartManager.ApplicationParts.Add(new AssemblyPart(typeof(GameHomeService).Assembly));
         }
     }

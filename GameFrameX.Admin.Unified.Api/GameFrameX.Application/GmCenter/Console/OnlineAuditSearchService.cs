@@ -1,3 +1,5 @@
+using GameFrameX.Core.Service.User;
+using GameFrameX.Application.Audit.Logging;
 using System.ComponentModel;
 using GameFrameX.Application.GmCenter.Console.Dto;
 using GameFrameX.Application.ServerCenter.Online;
@@ -132,6 +134,7 @@ public class OnlineAuditSearchService : IAdminApiController
         foreach (var route in routes)
             if (await OperationsReadAuthorization.CanReadAsync(_operationLogRepository.Context, applicationId, route)) modules.Add(route.Split('/')[1].ToLowerInvariant());
         var query = _operationLogRepository.Context.Queryable<LogOperationEntity>()
+            .Where(AuditActorVisibility.For<LogOperationEntity>(_operationLogRepository.Context, new CurrentUserContext(new HttpContextAccessor())))
             .Where(row => row.ApplicationId == applicationId && row.EventScope == "Application" && row.IsDeleted == false)
             .Where(row => modules.Contains(row.SourceModule.ToLower()));
         return await QueryOperationLogsAsync(query, input, cursorSeconds);

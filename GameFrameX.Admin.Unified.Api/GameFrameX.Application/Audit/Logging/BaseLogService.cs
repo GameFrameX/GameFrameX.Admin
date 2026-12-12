@@ -147,6 +147,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         {
             await MixedScopeReadGuard.RequirePlatformAsync(SystemLogRepository.Context, ActionRoute("clear"));
             return await SystemLogRepository.AsDeleteable()
+                .Where(AuditActorVisibility.For<TSystemLog>(SystemLogRepository.Context, CurrentUserContext))
                 .Where("event_scope = @scope AND application_id IS NULL", new { scope = "Global" }).ExecuteCommandAsync() > 0;
         }
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute("clear"));
@@ -157,6 +158,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         if (sources.Any(source => !allowed.Contains(source)))
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         return await LogRepository.AsDeleteable()
+            .Where(AuditActorVisibility.For<TLog>(LogRepository.Context, CurrentUserContext))
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
             .Where(BuildSourceFilter<TLog>(allowed)).ExecuteCommandAsync() > 0;
     }
@@ -187,6 +189,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     {
         var searchKey = input.SearchKey?.Trim();
         return repo.AsQueryable()
+                         .Where(AuditActorVisibility.For<TLog>(repo.Context, CurrentUserContext))
                          .Where("is_deleted = @deleted", new { deleted = false })
                          .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= timestampRange.StartTimestamp)
                          .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= timestampRange.EndTimestamp)

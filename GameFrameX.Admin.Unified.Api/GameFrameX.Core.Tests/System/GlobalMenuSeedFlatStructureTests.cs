@@ -58,7 +58,14 @@ public class GlobalMenuSeedFlatStructureTests
             "route:commerceCenter", "route:clientDelivery", "route:audit", "route:system",
         };
         var prefixes = new[] { "dashboard", "serverCenter", "noticeCenter", "gmCenter", "playerCenter", "commerceCenter", "clientDelivery", "audit", "system" };
-        var roots = menus.Where(menu => menu.Pid == 0).OrderBy(menu => menu.OrderNo).ToArray();
+        var topLevel = menus.Where(menu => menu.Pid == 0).ToList();
+        Assert.All(topLevel.Where(menu => menu.Type == MenuTypeEnum.Button), button =>
+        {
+            Assert.True(button.IsHide);
+            Assert.True(button.IsEnabled);
+            Assert.False(string.IsNullOrWhiteSpace(button.Permission));
+        });
+        var roots = topLevel.Where(menu => menu.Type != MenuTypeEnum.Button).OrderBy(menu => menu.OrderNo).ToArray();
         Assert.Equal(expectedKeys, roots.Select(menu => menu.Key));
         Assert.Equal(prefixes.Select(prefix => $"/{prefix}"), roots.Select(menu => menu.Path));
         Assert.Equal(Enumerable.Range(0, 9).Select(index => index * 100), roots.Select(menu => menu.OrderNo));

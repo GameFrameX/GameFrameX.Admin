@@ -264,14 +264,14 @@ public static class OnlineAuditSourceMap
     /// </summary>
     private static string BuildAdminOperationCommandType(LogOperationFields row)
     {
-        var controller = FirstNonEmpty(row.ControllerName, string.Empty);
-        var action = FirstNonEmpty(row.ActionName, string.Empty);
-        if (controller.Length > 0 && action.Length > 0)
+        var controller = row.ControllerName;
+        var action = row.ActionName;
+        if (!string.IsNullOrWhiteSpace(controller) && !string.IsNullOrWhiteSpace(action))
         {
             return controller + "." + action;
         }
 
-        return FirstNonEmpty(row.RequestUrl, controller + action);
+        return FirstNonEmpty(row.RequestUrl, FirstNonEmpty(controller, action)) ?? string.Empty;
     }
 
     private static string? FirstNonEmpty(string? first, string? second)
