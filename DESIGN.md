@@ -672,7 +672,12 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 - **批删权限的历史豁免与后端真实契约（平台全局配置）**：
   - `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Platform.cs`（L419–528）对 `route:systemConfig` 仅种入 `page/update/add/delete` 四个按钮（均 `SuperAdminOnly = true`），**并无 `systemConfig:batchDelete` 按钮种子**；该权限键目前登记于 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys-ignored.json` L18 与 `GameFrameX.Admin.Unified.Vue/scripts/frontend-standards-allowlist.json` `permissions["systemConfig:batchDelete"]` 历史豁免中——**历史豁免仅放行静态门禁，不证明普通角色具备批删授权**。
   - 后端 `GameFrameX.Admin.Unified.Api/GameFrameX.Core/Service/Config/SystemConfigService.cs`（L16 `[PlatformScoped]`，登记于 `GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/Architecture/PlatformScopedEndpoints.baseline.txt` L61）的 `BatchDeleteConfigAsync(List<long> ids)`（L153–173）**仅接收 ID 列表、返回 `Task`**（无逐条结果返回体；循环内遇不存在记录或 `SysFlag == YesNoEnum.Y` 会 `continue` 静默跳过，遇受保护配置码抛异常中断）。
-- **运营广播高危确认现状**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue` 已用状态机 `canEdit` 控制发布/撤回可见性，并用独立 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue` 与 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue` 承载发布前预估命中数预览（`Preview`）与不可逆提示；`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue` 已实现 Dry-Run 报告 + 双人复核 + 备份勾选确认。
+- **运营邮件广播状态机、动作权限与受众四字段现状**：
+  - **生命周期状态枚举（已实现）**：`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Game/Mail/MailCampaignPublishStatus.cs`（L18–33）与前端镜像 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/constants.ts`（L22–27）定义为 `Draft = 0`、`Published = 1`、`Revoked = 2`、`Failed = 3`。
+  - **发布侧状态条件与权限键（已实现，与撤回分离）**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue` L109 定义 `canEdit(status)` 为 `Draft` 或 `Failed`，**仅控制**内置 `edit`（L170）、`delete`（L171，另加 `row.isDelete !== true`）及 `customActions` 中的 `preview`（L180）与 `publish`（L188）；后端 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/NoticeCenter/GameMailCampaign/GameMailCampaignService.cs` `PublishAsync`（L150–156）同样仅放行 `Draft`/`Failed`，否则抛 `MailCampaignErrorCode.AlreadyPublishedOrRevoked`（`31400001`，`GameFrameX.Admin.Unified.Api/GameFrameX.Core/Enum/Errors/MailCampaignErrorCode.cs` L12）。
+  - **撤回侧状态条件与权限键（已实现，与 `canEdit` 互斥）**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue` L196 规定 `revoke` **仅在 `row.publishStatus === MailCampaignPublishStatus.Published` 时可见**；`detail`（L199–202）全状态可见；`Revoked` 行发布与撤回均不可见。后端 `GameMailCampaignService.cs` `RevokeAsync`（L220–226）仅放行 `Published`，否则抛 `MailCampaignErrorCode.StateOperationForbidden`（`31400005`，`MailCampaignErrorCode.cs` L36）。
+  - **动作权限渲染与后端种子（已实现）**：本页 `authPrefix="mailCampaign"`（L21），`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue` 为内置编辑/删除渲染 `v-auth="`${authPrefix}:update`"`（L103）与 `:delete`（L111），为 `customActions` 渲染 `v-auth="`${authPrefix}:${action.auth}`"`（L116–121），即发布受 **`mailCampaign:publish`** 控制、撤回受 **`mailCampaign:revoke`** 控制（其余 `mailCampaign:preview`、`mailCampaign:detail`、`mailCampaign:update`、`mailCampaign:delete`）；权限键见 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt` L277–285，种子见 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Content.cs`（`mailCampaign:preview` L839–864、`mailCampaign:publish` L867–892、`mailCampaign:revoke` L895–920，均为 `SuperAdminOnly = false`、`AllowAdminWhenSuperAdminOnly = false`，属普通管理员可见业务按钮）。
+  - **受众四字段采集、预览/发布同源与现状弹窗缺口**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/EditDialog.vue`（L140–167 收集区服/渠道/最低/最高等级，L312–313 经 `parseIdsToArray` 序列化 `serverIdsJson`/`channelIdsJson`）；`GameFrameX.Admin.Unified.Api/GameFrameX.Application/ServerCenter/Mail/PublishMailCampaignRequest.cs`（L40–50）定义 `ServerIds`（空表示不限）、`ChannelIds`（空表示不限）、`MinLevel`（0 表示不限）、`MaxLevel`（0 表示不限）；`GameMailCampaignService.cs` 的 `BuildPreviewRequest`（L318–333，四字段 L326–329）与 `BuildPublishRequest`（L335–353，四字段 L346–349）同源传入该四字段，且实体 `AreaId`（`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameMailCampaignEntity.cs` L27）经 `ResolveAreaAsync`（L158/L228）解析目标区服与所属应用。现状 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue`（L4–17）仅展示名称、邮件类型、发布状态、`serverCampaignId` 与预估命中数，**尚无四字段受众条件摘要**；`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue` 仅作不可逆提示；`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue` 已实现 Dry-Run 报告 + 双人复核 + 备份勾选确认。
 
 #### 新增要求
 将两类风险与作用域截然不同的批量/广播场景**分开规范**，并明确前端筛选与后端应用授权的职责边界：
@@ -687,17 +692,44 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
    - **真实响应 vs 未来逐条回执契约**：
      - **当前后端契约（返回 `Task`）**：前端不得虚构逐条成功/失败明细；请求完成后清空选集并全量重载列表，同时以提示说明「已提交批量删除，内置系统参数未删除项将在刷新后的列表中保留」；
      - **未来后端扩展逐条回执协议 / 验收模拟部分失败**：当批量接口返回 `{ succeededIds, failedItems: [{ id, reason }] }`（或验收阶段通过 Playwright 路由桩模拟部分失败响应）时，必须以结果面板或粘滞错误提示展示成功数、失败数与逐条失败原因（支持复制排查），并将已成功项移出选集。
-3. **场景 B2 · 区服广播 / 运营批量下发（参考 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue`、未来批量封禁/发奖）**：
-   - **L3 影响范围确认弹窗**：`:dismissableMask="false"`，使用 PrimeVue `<Message severity="warn|error" :closable="false">`（严禁 `bg-yellow-50`/`bg-orange-50` 亮色硬编码块），清晰回显 **目标应用归属（多应用态）、目标区服列表（空值标红警示「全服全量玩家」）、渠道/等级筛选条件、附件/奖励清单与预估命中人数（`Preview`）**；
-   - **强确认与操作留痕**：广播发布与不可逆撤回须要求填写操作原因或勾选「已核对影响范围与附件」，确认键使用 `severity="danger"`（撤回等可用 `warn`）+ `:loading`。
+3. **场景 B2 · 区服广播 / 运营批量下发（运营邮件广播发布与撤回，参考 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue`、未来批量封禁/发奖）**：
+   - **L3 影响范围确认弹窗与预览摘要（新增要求；现状弹窗尚无受众摘要）**：`:dismissableMask="false"`，使用 PrimeVue `<Message severity="warn|error" :closable="false">`（严禁 `bg-yellow-50`/`bg-orange-50` 亮色硬编码块），必须按预览与发布同源的四个受众字段（`ServerIds` / `ChannelIds` / `MinLevel` / `MaxLevel`，对应 `PublishMailCampaignRequest.cs` L40–50 与 `GameMailCampaignService.cs` `BuildPreviewRequest` L326–329、`BuildPublishRequest` L346–349）**逐项生成一致的受众条件摘要**（区服、渠道、等级各自写明「不限」或具体值），同步展示目标应用归属（实体 `AreaId` 解析到应用，多应用态显式显示应用名/ID）、附件/奖励清单与预估命中人数（`Preview`）；**严禁仅凭 `ServerIds` 为空推断或提示全量玩家**。
+   - **广播受众范围文案规则与边界对照（新增要求，静态预期；预览摘要与发布确认必须一致）**：
+     - **反例（空区服 ≠ 全量）**：`ServerIds=[]`、`ChannelIds=[7]`、`MinLevel=20`、`MaxLevel=0` → 必须展示 **「不限区服；仅渠道 7；最低 20 级」**，**禁止出现「全量玩家」**；
+     - **应用内全量判定**：仅当四个受众字段全部不限（`ServerIds=[]`、`ChannelIds=[]`、`MinLevel=0`、`MaxLevel=0`）**且目标应用已明确**（实体 `AreaId` 解析到具体应用，多应用态标明应用名/ID）时，才提示 **「目标应用 X 内全量玩家」**；目标应用不明确时不得提示全量，必须先明确应用范围；
+     - **边界对照表（四字段取值 → 预期摘要）**：
+
+       | 用例 | `ServerIds` | `ChannelIds` | `MinLevel` | `MaxLevel` | 目标应用状态 | 预期受众摘要文案（预览与发布一致） |
+       |---|---|---|---|---|---|---|
+       | 反例：空区服 + 有限渠道与最低等级 | `[]` | `[7]` | `20` | `0` | 已明确（应用 X） | 目标应用 X：不限区服；仅渠道 7；最低 20 级（禁止出现「全量玩家」） |
+       | 应用内全量：四字段全不限 + 应用明确 | `[]` | `[]` | `0` | `0` | 已明确（应用 X） | 目标应用 X 内全量玩家（不限区服；不限渠道；不限等级） |
+       | 边界 1：四字段全不限 + 应用未明确 | `[]` | `[]` | `0` | `0` | 未明确 | 阻断确认，提示「请先明确目标应用范围」（禁止提示全量） |
+       | 边界 2：指定区服白名单，其余不限 | `[3, 5]` | `[]` | `0` | `0` | 已明确（应用 X） | 目标应用 X：仅区服 3、5；不限渠道；不限等级 |
+       | 边界 3：闭区间等级限制 | `[]` | `[]` | `20` | `50` | 已明确（应用 X） | 目标应用 X：不限区服；不限渠道；20–50 级 |
+       | 边界 4：仅上限等级限制 | `[]` | `[]` | `0` | `30` | 已明确（应用 X） | 目标应用 X：不限区服；不限渠道；最高 30 级 |
+
+   - **发布 / 撤回状态与动作权限正反例表（标明：以下为静态预期，未实发请求）**：
+
+     | 行状态 | 动作权限 | 前端预期（已实现：可见性条件与 `v-auth`） | 后端直调预期（已实现：端点鉴权与状态守卫） | 新增要求 |
+     |---|---|---|---|---|
+     | `Published`（1） | 有 `mailCampaign:revoke` | 撤回可见，发布/预览/编辑/删除不可见 | 允许撤回 | 撤回弹窗须回显对象、填原因并做强确认 |
+     | `Published`（1） | 无 `mailCampaign:revoke` | 撤回按钮被 `v-auth` 隐藏，发布亦不可见 | 直调 `POST /api/gameMailCampaign/revoke` 权限拒绝（403），数据不变 | — |
+     | `Draft`（0）/ `Failed`（3） | 有 `mailCampaign:publish`（及 `preview`） | 发布、预览可见，撤回不可见 | 允许发布与预览 | 发布确认弹窗须回显四字段受众摘要与强确认 |
+     | `Draft`（0）/ `Failed`（3） | 无 `mailCampaign:publish` | 发布按钮被 `v-auth` 隐藏，撤回亦不可见 | 直调 `POST /api/gameMailCampaign/publish` 权限拒绝（403），数据不变 | — |
+     | `Published`（1）/ `Revoked`（2） | 任意（直调 publish） | 发布按钮不可见 | 后端抛 `MailCampaignErrorCode.AlreadyPublishedOrRevoked`（`31400001`） | — |
+     | `Draft`（0）/ `Failed`（3）/ `Revoked`（2） | 任意（直调 revoke） | 撤回按钮不可见（`Revoked` 行发布与撤回均不可见） | 后端抛 `MailCampaignErrorCode.StateOperationForbidden`（`31400005`） | — |
+
+   - **强确认与操作留痕（新增要求）**：广播发布与不可逆撤回须要求回显操作对象、填写操作原因或勾选「已核对影响范围与附件」，确认键使用 `severity="danger"`（撤回等可用 `warn`）+ `:loading`。
 
 #### 对应验收方法
-1. **静态核查**：核验多选列用 `v-if="auth('...')"`、批量按钮带权限控制；核验 L3 确认弹窗含 `:dismissableMask="false"`、使用 `<Message severity="error|warn">` 而非 `bg-yellow-50`/`bg-orange-50`、确认按钮带 `:loading` 且受强确认门禁；核验搜索/重置/翻页/提交后均有清空选集逻辑。
-2. **三类可执行、可断言的真浏览器与接口验收用例**：
-   - **① 撤权拒绝断言**：先验证有权会话可见批量入口；随后撤销目标账号的批删/发布权限（或应用成员角色），断言：① 下一次交互或刷新后多选复选框列不挂载（`v-if` 为 `false`）、批量按钮不可见（`v-auth` 隐藏）且原页业务数据清除；② 使用该会话 Token 直接 `POST` 对应写接口（如 `/api/systemConfig/batchDelete` 或 `/api/gameMailCampaign/publish`）返回 HTTP `403` / 权限拒绝信封，数据库零变更。
+1. **静态核查**：核验多选列用 `v-if="auth('...')"`、批量按钮带权限控制；核验 `mailCampaignEntity` 发布（Draft/Failed + `mailCampaign:publish`）与撤回（Published + `mailCampaign:revoke`）状态及权限键完全分离；核验 L3 确认弹窗含 `:dismissableMask="false"`、使用 `<Message severity="error|warn">` 而非 `bg-yellow-50`/`bg-orange-50`、确认按钮带 `:loading` 且受强确认门禁；核验搜索/重置/翻页/提交后均有清空选集逻辑。
+2. **可执行、可断言的真浏览器与接口验收用例**：
+   - **① 撤权拒绝断言**：先验证有权会话可见批量/发布/撤回入口；随后撤销目标账号对应权限（如 `systemConfig:batchDelete`、`mailCampaign:publish`、`mailCampaign:revoke` 或应用成员角色），断言：① 下一次交互或刷新后多选复选框列不挂载（`v-if` 为 `false`）、对应按钮不可见（`v-auth` 隐藏）且原页业务数据清除；② 使用该会话 Token 直接 `POST` 对应写接口（`/api/systemConfig/batchDelete`、`/api/gameMailCampaign/publish` 或 `/api/gameMailCampaign/revoke`）返回 HTTP `403` / 权限拒绝信封，数据库零变更。
    - **② 越范围拒绝断言**：构造越过边界的请求——场景 B1 在批删 ID 列表中夹带受保护配置 ID（如验证码/限流/日志/密码策略配置）断言服务端 `EnsureNotProtected` 拒绝；场景 B2 在多应用隔离下篡改 `X-Application-Id` 或在请求体注入无授权应用/越范围区服的目标 ID，断言后端按应用授权校验拒绝且不披露对象是否存在。
    - **③ 清选断言**：勾选 2 行后断言顶部批量栏显示「已选 2 项」与清空按钮 → 分别执行「搜索」「重置」「翻页」「提交成功」「提交失败刷新」五种路径，每条路径均断言选集长度归 `0`、表头全选框复位为未选、批量栏消失。
    - **④ 真实返回与模拟部分失败分轨断言**：对接真实 `SystemConfigService.BatchDeleteConfigAsync`（`Task`）时断言单次请求、确认键 loading、刷新后列表反映真实保留/删除状态；针对前端部分失败 UI 能力，另用 Playwright 路由桩**显式标注「模拟部分失败响应」**（1 成功 1 失败）验证成功数/失败数与逐条失败原因展示并 `shot()` 留证。
+   - **⑤ 运营邮件发布/撤回状态与权限分开验收断言**：按上表正反例分别验证 `Published` 行（有/无 `mailCampaign:revoke`）、`Draft`/`Failed` 行（有/无 `mailCampaign:publish`）与 `Revoked` 行的按钮显隐，并验证非法状态直调 publish 返回 `AlreadyPublishedOrRevoked`（`31400001`）、直调 revoke 返回 `StateOperationForbidden`（`31400005`）。
+   - **⑥ 运营邮件四字段广播范围与预览摘要一致性断言**：分别构造反例（`ServerIds=[]`、`ChannelIds=[7]`、`MinLevel=20`、`MaxLevel=0`）与全不限用例（`ServerIds=[]`、`ChannelIds=[]`、`MinLevel=0`、`MaxLevel=0`），断言：① 反例预览与发布弹窗均展示「不限区服；仅渠道 7；最低 20 级」且不出现「全量玩家」；② 四字段全不限且目标应用明确时展示「目标应用 X 内全量玩家」，应用未明确时阻断全量提示；③ 预览摘要与发布确认摘要逐项一致。
 
 ---
 
