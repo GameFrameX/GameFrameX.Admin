@@ -77,7 +77,7 @@ components:
 
 # Design System: GameFrameX Admin
 
-> **文档层级说明**：本文件是**登录门面（`src/views/login/`）「纸面剧作卡」特化子契约**。GameFrameX Admin 全后台控制台的统一视觉、布局、组件、表格、表单、运营交互与 AI 验收主规范位于仓库根目录 [`../DESIGN.md`](../DESIGN.md)；冲突裁决优先级以根目录 `../DESIGN.md` 元信息节为准。
+> **文档层级说明**：本文件是**登录门面（`GameFrameX.Admin.Unified.Vue/src/views/login/`）「纸面剧作卡」特化子契约**。GameFrameX Admin 全后台控制台的统一视觉、布局、组件、表格、表单、运营交互与 AI 验收主规范位于仓库根目录 [`../DESIGN.md`](../DESIGN.md)（从任意目录可执行 `git rev-parse --show-toplevel` 拼 `/DESIGN.md` 定位）；冲突裁决优先级以根目录 `../DESIGN.md` 元信息节为准。注：下文中「十阶色板」系历史表述，源码 `GameFrameX.Admin.Unified.Vue/src/theme/brand.ts` 实际导出 `50–950` 共 11 阶（`500` 为 `#03538f` / `#03538F`）。
 
 ## Overview
 
