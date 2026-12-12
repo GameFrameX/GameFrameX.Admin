@@ -61,13 +61,13 @@ for (const registrationFailures of [0, 1]) {
     await expect(wizard.getByText('将从模板复制的配置', { exact: true })).toBeVisible();
     const identifier = String(Date.now() * 10 + registrationFailures);
     const name = `开服回归-${identifier}`;
-    await wizard.getByLabel('新区服编号', { exact: true }).fill(identifier);
-    await wizard.getByLabel('新区服名称', { exact: true }).fill(name);
+    await wizard.getByRole('textbox', { name: '新区服编号', exact: true }).fill(identifier);
+    await wizard.getByRole('textbox', { name: '新区服名称', exact: true }).fill(name);
     // 容器化 Web.Api 经 host.docker.internal 回连宿主桩；宿主进程跑法保持 127.0.0.1
-    await wizard.getByLabel('游戏服 HTTP 管理地址', { exact: true }).fill(`http://${process.env.E2E_PROVISION_STUB_HOST ?? '127.0.0.1'}:${port}`);
-    await wizard.getByLabel('TCP 连接地址', { exact: true }).fill('tcp://127.0.0.1:22241');
-    await wizard.getByLabel('WebSocket 连接地址', { exact: true }).fill('ws://127.0.0.1:22242');
-    await wizard.getByLabel('容器环境变量覆盖项（JSON 字符串字典）', { exact: true }).fill(JSON.stringify({ ServerId: identifier }));
+    await wizard.getByRole('textbox', { name: '游戏服 HTTP 管理地址', exact: true }).fill(`http://${process.env.E2E_PROVISION_STUB_HOST ?? '127.0.0.1'}:${port}`);
+    await wizard.getByRole('textbox', { name: 'TCP 连接地址', exact: true }).fill('tcp://127.0.0.1:22241');
+    await wizard.getByRole('textbox', { name: 'WebSocket 连接地址', exact: true }).fill('ws://127.0.0.1:22242');
+    await wizard.getByRole('textbox', { name: '容器环境变量覆盖项（JSON 字符串字典）', exact: true }).fill(JSON.stringify({ ServerId: identifier }));
     const executeResponse = page.waitForResponse(response => /\/gameAreaProvision\/execute$/.test(response.url()));
     await wizard.getByRole('button', { name: '创建并开服', exact: true }).click();
     const envelope: unknown = await (await executeResponse).json();

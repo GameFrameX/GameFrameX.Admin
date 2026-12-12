@@ -134,7 +134,9 @@ test('d 全页面请求不含旧作用域字段且区服请求携带 serverId', 
   const serverSelector = page.locator('.server-selector').first();
   if (await serverSelector.count()) {
     await serverSelector.getByRole('combobox', { name: '选择区服', exact: true }).click();
-    const areaOption = page.locator('.p-select-option', { hasText: 'E2E-区服一' }).first();
+    const name = process.env.E2E_SERVER_NAME ?? process.env.E2E_MERGE_TARGET_NAME;
+    if (!name) throw new Error('必须明确配置当前回归应用内的区服名称');
+    const areaOption = page.getByRole('option', { name, exact: true });
     await areaOption.waitFor({ state: 'visible', timeout: 10_000 });
     await areaOption.click();
     await page.waitForTimeout(1_000);
@@ -196,6 +198,8 @@ test('f 支付配置回调地址为单 packageId 形态', async ({ page, context
   await navigateByMenu(page, '支付配置', 'C 端交付');
   await expect(page).toHaveURL(/#\/clientDelivery\/gamePaymentConfigEntity/);
   await expect(page.locator('.p-datatable')).toBeVisible();
+  await page.locator('.payment-scope-pkg').click();
+  await page.getByRole('option', { name: /com\.e2e\.pkg\.alpha/ }).click();
 
   // 新装库无支付配置行：经真实 UI 新增一条（渠道字段由 schema 默认值自动填充）
   await page.getByRole('button', { name: '新增' }).first().click();
@@ -207,7 +211,7 @@ test('f 支付配置回调地址为单 packageId 形态', async ({ page, context
   await channelOption.click();
   await page.waitForTimeout(800);
   // 渠道 schema 的必填字段（各渠道不同）逐个补齐，否则表单校验拦截提交
-  const requiredInputs = paymentDialog.locator('input[type="text"]:visible');
+  const requiredInputs = paymentDialog.locator('input[type="text"]:visible, textarea:visible');
   const requiredCount = await requiredInputs.count();
   for (let index = 0; index < requiredCount; index += 1) {
     const input = requiredInputs.nth(index);
@@ -222,7 +226,7 @@ test('f 支付配置回调地址为单 packageId 形态', async ({ page, context
   await expect(page.locator('.p-datatable-tbody tr:not(:has-text("暂无数据"))').first()).toBeVisible({ timeout: 20_000 });
 
   // 复制回调地址 → 校验剪贴板 URL 形态：/api/gameOrder/notify{Channel}(/packageId)?，不出现旧三段数字
-  await page.locator('.p-datatable-tbody tr').first().getByText('复制回调地址').click();
+  await page.locator('.p-datatable-tbody tr').first().getByText('复制回调地址', { exact: true }).locator('..').click();
   await expect(page.locator('.p-toast')).toBeVisible();
   const notifyUrl = await page.evaluate(() => navigator.clipboard.readText());
   expect(notifyUrl, `回调地址应为单 packageId 形态：${notifyUrl}`).toMatch(/\/api\/gameOrder\/notify\w+(\/\d+)?$/);
@@ -230,7 +234,7 @@ test('f 支付配置回调地址为单 packageId 形态', async ({ page, context
   await shot(page, 'c406-f-payment-notify-single-package');
 
   // 清理：删除新增行，保持库内无测试残留
-  await page.locator('.p-datatable-tbody tr').first().getByText('删除').click();
+  await page.locator('.p-datatable-tbody tr').first().getByText('删除', { exact: true }).locator('..').click();
   await page.locator('.p-confirmdialog-accept-button, .p-dialog-footer button', { hasText: '确定' }).last().click();
   await expect(page.locator('.p-datatable-tbody tr').first()).toBeHidden({ timeout: 20_000 }).catch(() => {});
 });

@@ -29,10 +29,15 @@ def save(path, value):
     path.chmod(0o600)
 
 
-def free_port():
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        return sock.getsockname()[1]
+def free_port(allowed=None):
+    for number in allowed or [0]:
+        with socket.socket() as sock:
+            try:
+                sock.bind(('127.0.0.1', number))
+            except OSError:
+                continue
+            return sock.getsockname()[1]
+    raise RuntimeError('No isolated protocol-stub port is available')
 
 
 class Fixture:
@@ -218,6 +223,11 @@ class Fixture:
         for package in ['com.e2e.pkg.alpha', 'com.e2e.pkg.beta', 'com.gameframex.e2e']:
             self.api('gameAppPackage/add', dict(name=package, packageName=package, platformCode='iOS', platformName='iOS', channelId=str(channel), packageKind=1), app)
             packages.append(self.rows('SELECT id FROM game_app_package_entity WHERE application_id='+str(app)+' AND package_name='+quote(package))[0]['id'])
+        self.api('gameGoodsCatalogue/add', dict(id='0', name='Regression goods category', description='Isolated regression fixture'), app)
+        category = self.rows('SELECT id FROM game_goods_catalogue_entity WHERE application_id='+str(app)+" AND name='Regression goods category'")[0]['id']
+        self.api('gameGoods/add', dict(id='0', configId=10001, classifyId=str(category), name='Regression persistent goods', description='Isolated regression fixture'), app)
+        self.api('gameRewardTemplateGroup/add', dict(name='Regression rewards', description='Isolated regression fixture', sort=1, isEnabled=True), app)
+        self.insert('log_visit_entity', dict(id=9417000000001, application_id=app, source_module='gameHome', event_scope='Application', account=self.c['env']['E2E_ACCOUNT'], real_name='Isolated regression admin', controller_name='gameHome', action_name='overview', display_title='Regression app visit', log_date_time=int(time.time()), created_time=int(time.time()), is_deleted=False))
         return dict(E2E_PACKAGE_A_ID=str(packages[0]), E2E_PACKAGE_B_ID=str(packages[1]), E2E_MERGE_TARGET_NAME='Harness Target', E2E_MERGE_SOURCE_NAMES=json.dumps(['Harness Source 1', 'Harness Source 2']), E2E_PROVISION_TEMPLATE_NAME=template, E2E_PROVISION_STUB_PORT=str(provision_port), E2E_CRUD_APPLICATION_ID=str(app))
 
     def control(self, args):
@@ -337,7 +347,8 @@ def run(args):
             time.sleep(0.5)
         else:
             raise RuntimeError('Fresh PostgreSQL readiness timeout')
-        host_env = dict(os.environ, DBTYPE='PostgreSQL', CONNECTIONSTRING=f'Host=127.0.0.1;Port={ports["PG"]};Database=joint;Username=joint;Password={password}', GAMEFRAMEX_ADMIN_INITIAL_ACCOUNT=env['E2E_ACCOUNT'], GAMEFRAMEX_ADMIN_INITIAL_PASSWORD=env['E2E_PASSWORD'], GFX_SUPERADMIN_INITIAL_PASSWORD=env['E2E_SUPERADMIN_PASSWORD'], JWTSettings__IssuerSigningKey=secrets.token_hex(32), GFX_U15_ACCEPTANCE='true', GFX_DISABLE_SCHEDULE='1', CORS_ORIGINS=env['E2E_APP_URL'], ASPNETCORE_ENVIRONMENT='Development', DOTNET_PROCESSOR_COUNT='2')
+        host_env = dict(os.environ, DBTYPE='PostgreSQL', CONNECTIONSTRING=f'Host=127.0.0.1;Port={ports["PG"]};Database=joint;Username=joint;Password={password}', GAMEFRAMEX_ADMIN_INITIAL_ACCOUNT=env['E2E_ACCOUNT'], GAMEFRAMEX_ADMIN_INITIAL_PASSWORD=env['E2E_PASSWORD'], GFX_SUPERADMIN_INITIAL_PASSWORD=env['E2E_SUPERADMIN_PASSWORD'], JWTSettings__IssuerSigningKey=secrets.token_hex(32), GFX_U15_ACCEPTANCE='true', CORS_ORIGINS=env['E2E_APP_URL'], ASPNETCORE_ENVIRONMENT='Development', DOTNET_PROCESSOR_COUNT='2')
+        host_env.pop('GFX_DISABLE_SCHEDULE', None)
         for host, key in [('Web', 'ADMIN_API'), ('Client', 'CLIENT_API'), ('Hub', 'HUB_API')]:
             folder = work/f'api/GameFrameX.{host}.Api'
             log = (work/(host+'.private.log')).open('w')
@@ -362,6 +373,8 @@ def run(args):
                 generated = vue/'joint.playwright.config.ts'
                 generated.write_text("import config from './playwright.config';\nexport default {...config, projects: config.projects?.map(p => p.name === 'admin' ? {...p, testIgnore: ['**/*.setup.e2e.ts', '**/application-*.e2e.ts']} : p)};\n")
                 command.extend(['--config', str(generated)])
+            if name == 'normal' and args.normal_grep:
+                command.extend(['--grep', args.normal_grep])
             environment = dict(os.environ)
             for key in list(environment):
                 if key.startswith('E2E_'):
@@ -376,14 +389,7 @@ def run(args):
                 shutil.copy2(report, folder/'report.json')
                 data = json.loads(report.read_text())
                 stats = data.get('stats', {})
-                cases = []
-                def collect(suites):
-                    for suite in suites:
-                        for spec in suite.get('specs', []):
-                            for test in spec.get('tests', []):
-                                cases.append(dict(file=spec.get('file'), title=spec['title'], project=test.get('projectName'), status=test.get('status'), errors=[e.get('message', '') for r in test.get('results', []) for e in r.get('errors', [])]))
-                        collect(suite.get('suites', []))
-                collect(data.get('suites', []))
+                cases = report_cases(data)
                 for artifact in ['results', 'report']:
                     path = vue/'e2e/.e2e'/artifact
                     if path.exists():
@@ -435,7 +441,7 @@ def run(args):
             if setup == 0:
                 fixture.login()
                 app = fixture.rows('SELECT id FROM application_entity WHERE name='+quote(env['E2E_APPLICATION_NAME']))[0]['id']
-                provision_port, merge_port = free_port(), free_port()
+                provision_port, merge_port = free_port(range(22200, 22300)), free_port()
                 env.update(fixture.normal(app, provision_port, merge_port))
                 merge = subprocess.Popen(['node', 'e2e/stubs/server-merge.mjs'], cwd=vue, env=dict(os.environ, MERGE_STUB_PORT=str(merge_port)), stdout=(work/'Merge.log').open('w'), stderr=subprocess.STDOUT)
                 processes.append(merge)
@@ -464,12 +470,38 @@ def run(args):
         print('Evidence: '+str(work)+' (private configuration and logs must not be published)', flush=True)
 
 
+def report_cases(data):
+    cases = []
+    def collect(suites, parents=()):
+        for suite in suites:
+            path = parents + (suite['title'],)
+            for spec in suite.get('specs', []):
+                for test in spec.get('tests', []):
+                    cases.append(dict(file=spec.get('file'), title=spec['title'], titlePath=list(path + (spec['title'],)), project=test.get('projectName'), status=test.get('status'), errors=[e.get('message', '') for r in test.get('results', []) for e in r.get('errors', [])]))
+            collect(suite.get('suites', []), path)
+    collect(data.get('suites', []))
+    return cases
+
+
 def aggregate(summaries):
     counts = {key: sum(s['stats'].get(key, 0) for s in summaries) for key in ['expected', 'unexpected', 'flaky', 'skipped']}
     cases = [dict(stage=s['stage'], **c) for s in summaries for c in s['cases']]
-    keys = [(c['file'], c['title'], c['project']) for c in cases]
+    keys = [(c['file'], tuple(c['titlePath']), c['project']) for c in cases]
     duplicates = [list(k) for k in set(keys) if keys.count(k) > 1]
     return dict(stats=counts, total=sum(counts.values()), duplicateCases=duplicates, stages=[{k: v for k, v in s.items() if k != 'cases'} for s in summaries], cases=cases)
+
+
+def summarize(work):
+    previous = json.loads((work/'summary.json').read_text())
+    stages = []
+    for stage in previous['stages']:
+        folder = work/'stages'/stage['stage']
+        stage['cases'] = report_cases(json.loads((folder/'report.json').read_text()))
+        save(folder/'summary.json', stage)
+        stages.append(stage)
+    result = aggregate(stages)
+    save(work/'summary.json', result)
+    print(json.dumps({key: result[key] for key in ['stats', 'total', 'duplicateCases']}))
 
 
 if __name__ == '__main__':
@@ -479,7 +511,12 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--work', type=Path, required=True, help='New private runtime directory; must not exist')
         parser.add_argument('--stages', help='Comma-separated query,members,shell,zones,audit,audit-read,business,operations,normal; default all')
+        parser.add_argument('--normal-grep', help='Filter normal regression only for a focused fixture check; omit for complete acceptance')
+        parser.add_argument('--summarize', action='store_true', help='Rebuild counts and full-title identities from completed stage reports only; no deployment or tests')
         args = parser.parse_args()
         if args.stages and set(args.stages.split(',')) - {'query', 'members', 'shell', 'zones', 'audit', 'audit-read', 'business', 'operations', 'normal'}:
             parser.error('Unknown fixture stage')
-        sys.exit(run(args))
+        if args.summarize:
+            summarize(args.work.resolve())
+        else:
+            sys.exit(run(args))
