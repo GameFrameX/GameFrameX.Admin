@@ -76,7 +76,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             new SugarParameter("@application", context.ApplicationId), new SugarParameter("@plan", JsonSerializer.Serialize(plan)));
     }
 
-    /// <summary>逐模板精确核对动作、平台角色、账号 ID 和其他应用原授权；已撤权成员只报告，不重授。</summary>
+    /// <summary>逐模板精确核对应用动作、平台角色动作不收缩、账号 ID 和其他应用原授权；已撤权成员与平台角色新增动作只报告，不重授。</summary>
     public OwnershipMigrationResult Verify(ISqlSugarClient db, OwnershipMigrationContext context)
     {
         Validate(context);
@@ -252,7 +252,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
                 Difference(result, "application_member_entity", key, "PREEXISTING_MEMBERSHIP_CHANGED", "迁移前已有授权缺失。");
         foreach (var role in plan.Roles)
         {
-            CheckMenus(role.SourceId, role.PlatformMenuIds);
+            CheckPlatformRole(role);
             if (role.ApplicationMenuIds.Count == 0) continue;
             var template = roles.SingleOrDefault(row => Id(row, "id") == role.TemplateId);
             if (template == null || Number(template, "usage") != (long)RoleUsageEnum.ApplicationTemplate || Flag(template, "is_application_administrator"))
@@ -275,6 +275,25 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             var actual = roleMenus.Where(row => Id(row, "role_id") == roleId).Select(row => Id(row, "menu_id")).Order().ToList();
             if (!actual.SequenceEqual(expected))
                 Difference(result, "role_menu_entity", roleId, "ACTION_SET_CHANGED", "角色动作集合与迁移时确认的精确集合不一致。");
+        }
+
+        /// <summary>
+        /// 平台旧角色的动作集合按“不得收缩”核对：迁移授予的平台动作必须仍在。
+        /// <para>
+        /// 宿主启动的内置管理员种子会按种子目录补授平台角色菜单（手工删除的授权会在重启后恢复），
+        /// 因此平台角色多出的菜单属正常种子回填，不构成越权；只记录不阻断。
+        /// 应用侧精确集合仍由迁移模板单独阻断核对，不受此处影响。
+        /// </para>
+        /// </summary>
+        void CheckPlatformRole(RolePlan role)
+        {
+            var actual = roleMenus.Where(row => Id(row, "role_id") == role.SourceId).Select(row => Id(row, "menu_id")).ToHashSet();
+            var missing = role.PlatformMenuIds.Where(menuId => !actual.Contains(menuId)).Order().ToList();
+            if (missing.Count > 0)
+                Difference(result, "role_menu_entity", role.SourceId, "PLATFORM_ACTION_SET_SHRUNK", "迁移授予的平台动作在迁移后被移除。");
+            var extra = actual.Except(role.PlatformMenuIds).Order().ToList();
+            if (extra.Count > 0)
+                Difference(result, "role_menu_entity", role.SourceId, "PLATFORM_ACTION_SET_EXPANDED", "平台角色新增动作（内置管理员种子回填或人工调整），不影响应用内授权边界。", false);
         }
     }
 

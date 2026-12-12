@@ -108,6 +108,48 @@ public sealed class OwnershipGrantMigrationTests
         Assert.Contains(migration.Verify(db, context).Differences, difference => difference.Code == "ACTION_SET_CHANGED" && difference.Blocking);
     }
 
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PlatformRoleSeedRefill_IsAuditedButNotBlocking_AndShrunkPlatformActionsStillBlock(bool postgres)
+    {
+        using var fixture = Create(postgres);
+        fixture.Prepare();
+        var db = fixture.Db;
+        var migration = new OwnershipGrantMigration();
+        var context = new OwnershipMigrationContext(501);
+        db.Ado.BeginTran();
+        try
+        {
+            db.CodeFirst.InitTables(typeof(ApplicationEntity));
+            migration.Apply(db, context);
+            db.Insertable(new ApplicationEntity { Id = 501, Name = "迁移应用", Code = "migrated-501", IsEnabled = true }).ExecuteCommand();
+            db.Ado.CommitTran();
+        }
+        catch { db.Ado.RollbackTran(); throw; }
+        var authorization = new GameFrameX.Core.Service.Application.ApplicationAuthorizationService(db);
+        Assert.Equal(new long[] { 501 }, await authorization.GetAccessibleApplicationIdsAsync(101));
+        Assert.Equal(new long[] { 501 }, await authorization.GetAccessibleApplicationIdsAsync(102));
+
+        // 宿主启动的内置管理员种子会按种子目录给平台角色补授菜单：迁移核对只报告，不阻断。
+        db.Insertable(new RoleMenuEntity { Id = 9901, RoleId = 201, MenuId = 12 }).ExecuteCommand();
+        var expanded = migration.Verify(db, context);
+        Assert.False(expanded.HasBlockingDifferences, Codes(expanded));
+        Assert.Contains(expanded.Differences, difference => difference.Code == "PLATFORM_ACTION_SET_EXPANDED" && !difference.Blocking);
+
+        // 平台角色重新持有应用动作绑定不授予应用访问：成员撤销后应用对该账号不可见，其他成员不受影响。
+        db.Ado.ExecuteCommand("DELETE FROM application_member_entity WHERE application_id=501 AND user_id=101");
+        Assert.Empty(await authorization.GetAccessibleApplicationIdsAsync(101));
+        Assert.Empty(await authorization.GetMemberRolesAsync(101, 501));
+        Assert.Equal(new long[] { 501 }, await authorization.GetAccessibleApplicationIdsAsync(102));
+
+        // 迁移授予的平台动作被移除仍属阻断差异：存量账号必须保留已确认的访问范围。
+        db.Ado.ExecuteCommand("DELETE FROM role_menu_entity WHERE role_id=201 AND menu_id=31");
+        var shrunk = migration.Verify(db, context);
+        Assert.Contains(shrunk.Differences, difference => difference.Code == "PLATFORM_ACTION_SET_SHRUNK" && difference.Blocking);
+        Assert.True(shrunk.HasBlockingDifferences);
+    }
+
     [SkippableFact]
     public void UnknownBoundAction_BlocksInspectAndApply_WithoutChangingBaseline()
     {
