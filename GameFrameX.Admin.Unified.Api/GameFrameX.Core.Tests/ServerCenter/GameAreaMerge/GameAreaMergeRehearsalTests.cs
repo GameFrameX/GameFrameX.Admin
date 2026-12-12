@@ -19,6 +19,9 @@ public sealed class GameAreaMergeRehearsalTests
             var plan = await context.ApproveAsync();
             await context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "rehearsal-backup" });
             var client = new GameAreaController(context.Repository<GameAreaEntity>(), FakeOptionsProvider.WithAreaPolicy(false));
+            client.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+            client.Request.Path = "/api/GameArea/GetAreaList";
+            ClientIdentityTestContext.ApplyCredential(context.Database, client.HttpContext, context.ApplicationId);
             var result = await client.GetAreaList(new GameAreaGetAreaListRequest());
             var areas = ClientApiResultReader.Data(ClientApiResultReader.Read(result))[0].GetProperty("GameAreaList");
             var identifiers = areas.EnumerateArray().Select(area => area.GetProperty("Id").GetInt64()).ToArray();

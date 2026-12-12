@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Core.Const.MenuSeed;
 using System.Net;
 using System.Text.Json;
@@ -34,12 +35,13 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     {
         var configuration = new ConnectionConfig
         {
-            ConfigId = "gamearea-provision", DbType = DbType.Sqlite, ConnectionString = $"DataSource={_databasePath}",
+            ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={_databasePath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(configuration);
         _owner = new SqlSugarScope(new List<ConnectionConfig> { configuration });
-        _database = _owner.GetConnectionScope("gamearea-provision");
+        _database = _owner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_database);
+        _authorization = new ReadServiceTestAuthorization(_database, "api/gameAreaProvision/preview", "api/gameAreaProvision/create", "api/gameAreaProvision/execute", "api/gameAreaProvision/status", "api/gameArea/open");
         SqlSugarUnifiedConfig.ConfigureClientFilters(_database);
         _database.CodeFirst.InitTables<GameAreaEntity, GameAreaClassifyEntity>();
         _httpClient = new HttpClient(_handler);
@@ -54,15 +56,15 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     [Fact]
     public async Task Provision_Success_ClonesConfigurationAndEnablesOnlyAfterRegistration()
     {
-        var preview = await _service.PreviewAsync(new BaseIdRequest { Id = 100 });
+        var preview = await _authorization.For("api/gameAreaProvision/preview", _service).PreviewAsync(new BaseIdRequest { Id = 100 });
         Assert.Equal("1.2.3", preview.ClonedFields["ServerVersion"]);
         Assert.DoesNotContain("ServerContainerId", preview.ClonedFields.Keys);
         Assert.Contains("ServerParameters", preview.RequiredFields);
         Assert.Contains("Shared", preview.ClonedFields["ServerParameters"]);
-        var created = await _service.CreateAsync(Request());
+        var created = await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
         Assert.False(created.IsEnabled);
         Assert.False(created.ContainerCreated);
-        var result = await _service.ExecuteAsync(new BaseIdRequest { Id = 200 });
+        var result = await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 });
         Assert.True(result.IsEnabled && result.Registered && result.ContainerCreated);
         Assert.Equal(200, _handler.LastServerId);
         Assert.Equal("200", _handler.LastContainerName);
@@ -78,8 +80,8 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     [Fact]
     public async Task Provision_EnvironmentMapping_PreservesTemplateAndAppliesOperatorOverrides()
     {
-        await _service.CreateAsync(Request());
-        await _service.ExecuteAsync(new BaseIdRequest { Id = 200 });
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
+        await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 });
         var area = await Repository<GameAreaEntity>().GetByIdAsync(200);
         var parameters = JsonSerializer.Deserialize<Dictionary<string, string>>(area.ServerParams)!;
         Assert.Equal("template", parameters["Shared"]);
@@ -90,30 +92,30 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     [Fact]
     public async Task Provision_ContainerFailure_IsExplicitAndRetryDoesNotDuplicateRow()
     {
-        await _service.CreateAsync(Request());
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
         _handler.ContainerCode = 17;
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => _service.ExecuteAsync(new BaseIdRequest { Id = 200 }));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 }));
         Assert.Equal(60600004, exception.Code);
         Assert.Contains("manager unavailable", exception.Message);
-        Assert.False((await _service.StatusAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
+        Assert.False((await _authorization.For("api/gameAreaProvision/status", _service).StatusAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
         Assert.Equal(0, _handler.RegistrationCount);
         _handler.ContainerCode = 0;
-        await _service.CreateAsync(Request());
-        Assert.True((await _service.ExecuteAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
+        Assert.True((await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
         Assert.Equal(2, await _database.Queryable<GameAreaEntity>().Filter(null, true).CountAsync());
     }
 
     [Fact]
     public async Task Provision_RegistrationFailure_RetryKeepsContainerAndEnablesLater()
     {
-        await _service.CreateAsync(Request());
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
         _handler.RegistrationFailures = 1;
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => _service.ExecuteAsync(new BaseIdRequest { Id = 200 }));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 }));
         Assert.Equal(60600005, exception.Code);
-        var failed = await _service.StatusAsync(new BaseIdRequest { Id = 200 });
+        var failed = await _authorization.For("api/gameAreaProvision/status", _service).StatusAsync(new BaseIdRequest { Id = 200 });
         Assert.True(failed.ContainerCreated);
         Assert.False(failed.Registered || failed.IsEnabled);
-        Assert.True((await _service.ExecuteAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
+        Assert.True((await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
         Assert.Equal(1, _handler.ContainerCount);
         Assert.Equal(2, _handler.RegistrationCount);
     }
@@ -121,10 +123,10 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     [Fact]
     public async Task Provision_ResponseLostAfterRegistration_RecoversByCalendar()
     {
-        await _service.CreateAsync(Request());
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
         _handler.LoseRegistrationResponse = true;
-        await Assert.ThrowsAsync<BusinessException>(() => _service.ExecuteAsync(new BaseIdRequest { Id = 200 }));
-        Assert.True((await _service.ExecuteAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
+        await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 }));
+        Assert.True((await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
         Assert.Equal(1, _handler.RegistrationCount);
         Assert.Equal(1, _handler.ContainerCount);
     }
@@ -132,26 +134,29 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     [Fact]
     public async Task Provision_RepeatedCreateAndExecute_AreIdempotent()
     {
-        await _service.CreateAsync(Request());
-        await _service.CreateAsync(Request());
-        var first = await _service.ExecuteAsync(new BaseIdRequest { Id = 200 });
-        var second = await _service.ExecuteAsync(new BaseIdRequest { Id = 200 });
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
+        var first = await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 });
+        var second = await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 });
         Assert.Equal(first.OpenedAtUnixMilliseconds, second.OpenedAtUnixMilliseconds);
         Assert.Equal(1, _handler.ContainerCount);
         Assert.Equal(1, _handler.RegistrationCount);
         var different = Request();
         different.Name = "different";
-        Assert.Equal(60600003, (await Assert.ThrowsAsync<BusinessException>(() => _service.CreateAsync(different))).Code);
+        Assert.Equal(60600003, (await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(different))).Code);
     }
 
     [Fact]
     public async Task Provision_EnabledServerAppearsInRealClientAreaList()
     {
-        await _service.CreateAsync(Request());
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
         var controller = new GameAreaController(Repository<GameAreaEntity>(), FakeOptionsProvider.WithAreaPolicy(false));
+        controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+        controller.Request.Path = "/api/GameArea/GetAreaList";
+        ClientIdentityTestContext.ApplyCredential(_database, controller.HttpContext, ReadServiceTestAuthorization.ApplicationId);
         var before = await controller.GetAreaList(new GameAreaGetAreaListRequest());
         Assert.DoesNotContain(before.Data.SelectMany(category => category.GameAreaList), area => area.Id == 200);
-        await _service.ExecuteAsync(new BaseIdRequest { Id = 200 });
+        await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 });
         var after = await controller.GetAreaList(new GameAreaGetAreaListRequest());
         Assert.Contains(after.Data.SelectMany(category => category.GameAreaList), area => area.Id == 200 && area.Name == "new server");
     }
@@ -159,12 +164,12 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     [Fact]
     public async Task Provision_ExternallyDisabledCompletedServer_CannotBeReenabled()
     {
-        await _service.CreateAsync(Request());
-        await _service.ExecuteAsync(new BaseIdRequest { Id = 200 });
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
+        await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 });
         var area = await Repository<GameAreaEntity>().GetByIdAsync(200);
         area.IsEnabled = false;
         await _database.Updateable(area).AS().ExecuteCommandAsync();
-        Assert.Equal(60600009, (await Assert.ThrowsAsync<BusinessException>(() => _service.ExecuteAsync(new BaseIdRequest { Id = 200 }))).Code);
+        Assert.Equal(60600009, (await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 }))).Code);
     }
 
     [Fact]
@@ -172,16 +177,18 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     {
         var request = Request();
         request.ServerParameters = "[]";
-        Assert.Equal(60600001, (await Assert.ThrowsAsync<BusinessException>(() => _service.CreateAsync(request))).Code);
+        Assert.Equal(60600001, (await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(request))).Code);
         request = Request();
         request.ServerId = 100;
-        await Assert.ThrowsAsync<BusinessException>(() => _service.CreateAsync(request));
-        await _service.CreateAsync(Request());
+        await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(request));
+        await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
         var area = await _database.Queryable<GameAreaEntity>().Filter(null, true).FirstAsync(area => area.Id == 200);
         area.IsDeleted = true;
         await _database.Updateable(area).AS().ExecuteCommandAsync();
-        Assert.Equal(60600003, (await Assert.ThrowsAsync<BusinessException>(() => _service.CreateAsync(Request()))).Code);
-        Assert.Equal(60600008, (await Assert.ThrowsAsync<BusinessException>(() => _service.StatusAsync(new BaseIdRequest { Id = 200 }))).Code);
+        Assert.Equal(60600003, (await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request()))).Code);
+        var hidden = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/status", _service).StatusAsync(new BaseIdRequest { Id = 200 }));
+        Assert.Equal(404, hidden.HttpStatusCode);
+        Assert.Equal(20000001, hidden.Code);
     }
 
     [Fact]
@@ -218,12 +225,14 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
     {
         _database.Insertable(new GameAreaClassifyEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 10, Name = "classify", LocalizationKey = "classify", HttpManagerUrl = "http://provision.test/",
             DockerRegister = "registry", ImageName = "gameframex-server", DockerUserName = "", DockerPassword = "",
             ContainerNetName = "gameframex", ContainerSubnet = "", ContainerGateway = "", IsEnabled = true, IsDeleted = false,
         }).ExecuteCommand();
         _database.Insertable(new GameAreaEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 100, ClassifyId = 10, Name = "template", Description = "template", HttpManageUrl = "http://template.test",
             TcpSocketUrl = "tcp://template.test", WebSocketUrl = "ws://template.test", Capacity = 1000,
             ServerVersion = "1.2.3", ServerType = "normal", LocalizationKey = "server", AllowedPlayerProfile = "{}",
@@ -233,8 +242,11 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
         }).ExecuteCommand();
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _httpClient.Dispose();
         _owner.Dispose();
         File.Delete(_databasePath);

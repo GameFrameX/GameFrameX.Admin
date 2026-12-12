@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Console;
 using GameFrameX.Application.GmCenter.Console.Dto;
 using GameFrameX.Application.ServerCenter.Online;
@@ -22,14 +23,15 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "online-player-timeline",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-player-timeline");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/onlinePlayerTimelineQuery/query");
         _db.CodeFirst.InitTables(
 
             typeof(GameAreaEntity));
@@ -136,18 +138,23 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
             PlayerId = "player-9",
         }));
 
-        Assert.Equal((int)OnlineErrorCode.ScopeDenied, exception.Code);
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal(20000001, exception.Code);
         Assert.Empty(fake.Calls);
     }
 
     private OnlinePlayerTimelineQueryService CreateService(IOnlineServerClient onlineServerClient)
     {
+        _authorization.Enter("api/onlinePlayerTimelineQuery/query");
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
         return new OnlinePlayerTimelineQueryService(onlineServerClient, factory);
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

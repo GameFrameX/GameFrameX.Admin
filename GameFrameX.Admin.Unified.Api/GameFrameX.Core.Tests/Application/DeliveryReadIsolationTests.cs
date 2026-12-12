@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.Http;
+using GameFrameX.Core.SqlSugar;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
@@ -27,6 +31,7 @@ public sealed class DeliveryReadIsolationTests
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
     public DeliveryReadIsolationTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
     private const long First = 71001, Second = 71002, Other = 71003, Mixed = 71004;
+    private sealed record QuerySample(string Sql, SugarParameter[] Parameters);
     private sealed record Route(string Group, string Entity, string Action, string Verb = "POST")
     {
         public string Path => $"api/{Group}/{Action}";
@@ -70,12 +75,40 @@ public sealed class DeliveryReadIsolationTests
         return result.ToArray();
     }
 
+    private sealed class QueryRecorder : IStartupFilter
+    {
+        private readonly Fixture _fixture;
+        public QueryRecorder(Fixture fixture) => _fixture = fixture;
+
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, run) =>
+            {
+                if (context.Request.Path == "/api/gameAppPackage/page" || context.Request.Path == "/api/gameArea/page")
+                {
+                    var db = context.RequestServices.GetRequiredService<ISqlSugarClient>().GetMainDatabaseScope();
+                    db.Aop.OnLogExecuting = (sql, parameters) =>
+                    {
+                        if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
+                            && (sql.Contains("game_app_package_entity", StringComparison.OrdinalIgnoreCase) || sql.Contains("game_area_entity", StringComparison.OrdinalIgnoreCase)))
+                            _fixture.Queries.Enqueue(new QuerySample(sql, parameters.Select(p => new SugarParameter(p.ParameterName, p.Value)).ToArray()));
+                    };
+                }
+                await run();
+            });
+            next(app);
+        };
+    }
+
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
+        public readonly global::System.Collections.Concurrent.ConcurrentQueue<QuerySample> Queries = new();
+
         public Fixture(bool postgres) : base(postgres, "c412_delivery_reads") { }
 
         protected override void ConfigureServices(IServiceCollection services)
         {
+            services.AddSingleton<IStartupFilter>(new QueryRecorder(this));
             services.AddHttpClient();
             services.AddScoped<IPaymentConfigSchemaProvider, PaymentConfigSchemaProvider>();
             services.AddScoped<IAdvertisementCallbackConfigSchemaProvider, AdvertisementCallbackConfigSchemaProvider>();
@@ -96,7 +129,7 @@ public sealed class DeliveryReadIsolationTests
             foreach (var route in Routes)
             {
                 var button = 87000L + buttons.Count;
-                await Database.SeedButtonAsync(button, $"{route.Group}:{route.Action}");
+                await Database.SeedButtonAsync(button, $"c412:{route.Group}:{route.Action}");
                 await Database.BindEndpointAsync(route.Verb, route.Path.ToLowerInvariant(), button);
                 buttons.Add(button);
             }
@@ -156,15 +189,7 @@ public sealed class DeliveryReadIsolationTests
         try
         {
             await fixture.PrepareAsync();
-            var queryEvidence = new global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)>();
-            fixture.Database.Db.Aop.OnLogExecuting = (sql, parameters) =>
-            {
-                var path = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext?.Request.Path.Value;
-                if ((path == "/api/gameAppPackage/page" || path == "/api/gameArea/page")
-                    && sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
-                    && (sql.Contains("game_app_package_entity", StringComparison.OrdinalIgnoreCase) || sql.Contains("game_area_entity", StringComparison.OrdinalIgnoreCase)))
-                    queryEvidence.Enqueue((sql, parameters.Select(parameter => new SugarParameter(parameter.ParameterName, parameter.Value)).ToArray()));
-            };
+            var queryEvidence = fixture.Queries;
             using var client = fixture.CreateClient();
             foreach (var route in Routes)
             {

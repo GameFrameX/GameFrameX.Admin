@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ServerCenter.Online;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Service.User;
@@ -73,6 +74,7 @@ internal static class OnlineAssetTestSupport
     {
         return new GameAreaEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = id,
             Name = $"area-{id}",
             Description = string.Empty,

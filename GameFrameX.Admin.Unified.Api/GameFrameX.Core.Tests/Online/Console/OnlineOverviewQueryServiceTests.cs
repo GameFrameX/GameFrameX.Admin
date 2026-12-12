@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Console;
 using GameFrameX.Application.GmCenter.Console.Dto;
 using GameFrameX.Application.ServerCenter.Online;
@@ -22,14 +23,15 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "online-overview",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-overview");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/onlineOverviewQuery/snapshot");
         _db.CodeFirst.InitTables(
 
             typeof(GameAreaEntity));
@@ -94,18 +96,23 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
             ServerId = 9999,
         }));
 
-        Assert.Equal((int)OnlineErrorCode.ScopeDenied, exception.Code);
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal(20000001, exception.Code);
         Assert.Empty(fake.Calls);
     }
 
     private OnlineOverviewQueryService CreateService(IOnlineServerClient onlineServerClient)
     {
+        _authorization.Enter("api/onlineOverviewQuery/snapshot");
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
         return new OnlineOverviewQueryService(onlineServerClient, factory);
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

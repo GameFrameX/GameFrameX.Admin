@@ -21,6 +21,8 @@ namespace GameFrameX.Core.Tests.Application;
 [Collection("MenuSeedCatalog")]
 public sealed class OwnerOpsParentMutationTests
 {
+    private sealed record AreaAndRole(GameAreaEntity Area, GameRoleEntity Role);
+
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
         public Fixture(bool postgres) : base(postgres, "c411_owner_ops") { }
@@ -378,12 +380,12 @@ public sealed class OwnerOpsParentMutationTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    private static async Task<(GameAreaEntity Area, GameRoleEntity Role)> Parents(ISqlSugarClient db, long application, string url)
+    private static async Task<AreaAndRole> Parents(ISqlSugarClient db, long application, string url)
     {
         var area = await Insert(db, new GameAreaEntity { ApplicationId = application, HttpManageUrl = url, ServerStatus = GameServerStatus.Online });
         var role = await Insert(db, new GameRoleEntity { AreaId = area.Id, UserId = 77, Name = "role" });
         await Insert(db, new GameAppPlayerProfileEntity { ApplicationId = application, UserId = 77 });
-        return (area, role);
+        return new AreaAndRole(area, role);
     }
 
     private static async Task<T> Insert<T>(ISqlSugarClient db, T entity) where T : class, new()

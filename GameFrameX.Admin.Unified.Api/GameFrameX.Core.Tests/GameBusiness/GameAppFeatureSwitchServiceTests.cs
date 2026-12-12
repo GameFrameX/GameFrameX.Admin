@@ -38,7 +38,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
         var service = CreateService();
         await service.AddAsync(NewRequest("switch.table"));
 
-        var tableNames = await _db.Ado.SqlQueryAsync<string>("SELECT name FROM sqlite_master WHERE type = 'table'");
+        var tableNames = await _db.Ado.SqlQueryAsync<string>("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()");
         Assert.Contains("game_app_feature_switch_entity", tableNames);
     }
 
@@ -253,7 +253,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
         var service = CreateService();
         var row = await service.AddAsync(NewRequest("switch.locked"));
 
-        await service.UpdateAsync(new UpdateGameAppFeatureSwitchRequest
+        await _database.For("gameAppFeatureSwitch/update", service).UpdateAsync(new UpdateGameAppFeatureSwitchRequest
         {
             Id = row.Id,
             RowVersion = row.RowVersion,
@@ -276,7 +276,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
         var service = CreateService();
         var row = await service.AddAsync(NewRequest("switch.self"));
 
-        await service.UpdateAsync(new UpdateGameAppFeatureSwitchRequest
+        await _database.For("gameAppFeatureSwitch/update", service).UpdateAsync(new UpdateGameAppFeatureSwitchRequest
         {
             Id = row.Id,
             RowVersion = row.RowVersion,
@@ -298,7 +298,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
     {
         var service = CreateService();
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(new UpdateGameAppFeatureSwitchRequest
+        await Assert.ThrowsAsync<BusinessException>(() => _database.For("gameAppFeatureSwitch/update", service).UpdateAsync(new UpdateGameAppFeatureSwitchRequest
         {
             Id = 99999999,
             SwitchKey = "switch.missing",
@@ -320,9 +320,9 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
 
         var service = CreateService();
 
-        var page = await service.PageAsync(new PageGameAppFeatureSwitchRequest());
+        var page = await _database.For("gameAppFeatureSwitch/page", service).PageAsync(new PageGameAppFeatureSwitchRequest());
         Assert.Equal(3, page.Items.Count());
-        var filtered = await service.PageAsync(new PageGameAppFeatureSwitchRequest { SwitchKey = "switch.default", });
+        var filtered = await _database.For("gameAppFeatureSwitch/page", service).PageAsync(new PageGameAppFeatureSwitchRequest { SwitchKey = "switch.default", });
         Assert.Equal("switch.default", Assert.Single(filtered.Items).SwitchKey);
     }
 
@@ -336,7 +336,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
 
     private GameAppFeatureSwitchService CreateService()
     {
-        _database.CallAsync("gameAppFeatureSwitch/add", () => Task.CompletedTask).GetAwaiter().GetResult();
+        _database.Enter("gameAppFeatureSwitch/add");
         return new GameAppFeatureSwitchService(
             new SqlSugarRepository<GameAppFeatureSwitchEntity> { Context = _db, },
             new SqlSugarRepository<GameAppPackageEntity> { Context = _db, });

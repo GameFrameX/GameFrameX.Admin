@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using System.Collections.Generic;
 using System.Globalization;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
@@ -36,17 +37,18 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
 
     public OnlineLiveOpsDispatchServiceTests()
     {
-        // 专属 ConfigId（同 OnlineScopeContextFactoryTests 范式）：静态实体缓存与其它 fixture 隔离。
+        // 独占 SQLite 文件，使用生产授权查询要求的 main 连接。
         var config = new ConnectionConfig
         {
-            ConfigId = "online-liveops",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-liveops");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/onlineLiveOpsDispatch/dispatch", "api/gameOnlinePlayerSegment/syncOnline");
         _db.CodeFirst.InitTables(
 
             typeof(GameAreaEntity),
@@ -172,7 +174,8 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
     [Fact]
     public async Task DispatchAsync_MailServerMismatch_Rejected()
     {
-        await SeedAsync(); // Campaign 9101 归属 Area1001，请求打 Area9999
+        await SeedAsync(); // 同应用内另一台有效区服也不能接收该 Campaign。
+        await _db.Insertable(NewArea(9999, DateTimeOffset.UtcNow.ToUnixTimeSeconds())).ExecuteCommandAsync();
         var service = CreateService();
 
         var input = NewRequest(LiveOpsSourceKind.MailCampaign, 9101);
@@ -195,11 +198,13 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
 
         var segment = new GameOnlinePlayerSegmentEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 7001,
             Name = "七日活跃",
             ConditionsJson = "[{\"Field\":\"activeDays\",\"Op\":\"gte\",\"Value\":\"7\"}]",
         };
 
+        _authorization.Enter("api/gameOnlinePlayerSegment/syncOnline");
         var result = await service.SyncSegmentToOnlineAsync(segment, Area1001, "测试同步");
 
         Assert.Equal("syncPlayerSegment", result.OnlineAction);
@@ -223,6 +228,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
 
     private OnlineLiveOpsDispatchService CreateService()
     {
+        _authorization.Enter("api/onlineLiveOpsDispatch/dispatch");
         return new OnlineLiveOpsDispatchService(
             _client,
             new OnlineScopeContextFactory(Repository<GameAreaEntity>()),
@@ -245,15 +251,16 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         await _db.Insertable(NewArea(Area1001, now)).ExecuteCommandAsync();
 
         // 四类配置来源各一行；公告 9005 为独立记录
-        await _db.Insertable(FillStrings(new GameAppRemoteConfigEntity { Id = 9001, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameAppDeviceGroupEntity { Id = 9002, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameTimeJobEntity { Id = 9003, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameAnnouncementEntity { Id = 9004, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameAnnouncementEntity { Id = 9005, })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAppRemoteConfigEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9001, })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAppDeviceGroupEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9002, })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameTimeJobEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9003, })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAnnouncementEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9004, })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAnnouncementEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9005, })).ExecuteCommandAsync();
 
         // 邮件方案C 场景：9101 Published（Area1001 / v3 / CampaignId 77），9102 Draft
         await _db.Insertable(FillStrings(new GameMailCampaignEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 9101,
             AreaId = Area1001,
             Name = "campaign-published",
@@ -265,6 +272,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         })).ExecuteCommandAsync();
         await _db.Insertable(FillStrings(new GameMailCampaignEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 9102,
             AreaId = Area1001,
             Name = "campaign-draft",
@@ -278,6 +286,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
     {
         return FillStrings(new GameAreaEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = id,
             CreatedTime = now,
             IsDeleted = false,
@@ -342,8 +351,11 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         }
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

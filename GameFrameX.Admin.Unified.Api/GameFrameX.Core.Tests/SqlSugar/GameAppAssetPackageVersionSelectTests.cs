@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion;
 using GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.Dto;
 using GameFrameX.Core.BaseInputOutput;
@@ -23,12 +24,14 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
     {
         var config = new ConnectionConfig
         {
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _db = new SqlSugarScope(config);
+        _db = new SqlSugarScope(new List<ConnectionConfig> { config });
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/gameAppAssetPackageVersion/select");
         _db.CodeFirst.InitTables(typeof(GameAppPackageEntity), typeof(GameAppAssetPackageVersionEntity));
     }
 
@@ -69,6 +72,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             Repository<GameAppPackageEntity>(),
             Repository<GameAppAssetPackageEntity>());
 
+        _authorization.Enter("api/gameAppAssetPackageVersion/select");
         return await service.SelectAsync(new PageGameAppAssetPackageVersionSelectRequest
         {
             AppPackageId = appPackageId,
@@ -87,6 +91,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         await _db.Insertable(new GameAppPackageEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 1,
             Name = "pkg-a",
             PackageName = "com.app.a",
@@ -101,6 +106,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         await _db.Insertable(new GameAppPackageEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 2,
             Name = "pkg-b",
             PackageName = "com.app.b",
@@ -115,6 +121,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         await _db.Insertable(new GameAppPackageEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 3,
             Name = "pkg-c",
             PackageName = "com.app.a",
@@ -129,6 +136,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 11,
             Channel = "default",
             Platform = "android",
@@ -145,6 +153,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 12,
             Channel = "default",
             Platform = "android",
@@ -161,6 +170,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 13,
             Channel = "default",
             Platform = "android",
@@ -177,6 +187,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 21,
             Channel = "default",
             Platform = "android",
@@ -192,8 +203,11 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
         }).ExecuteCommandAsync();
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _db.Dispose();
         if (File.Exists(_dbPath))
         {

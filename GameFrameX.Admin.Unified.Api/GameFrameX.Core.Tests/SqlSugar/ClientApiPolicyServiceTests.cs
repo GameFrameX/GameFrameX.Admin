@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.ClientApiPolicy;
 using GameFrameX.Application.ClientDelivery.ClientApiPolicy.Dto;
 using GameFrameX.Core.Exceptions;
@@ -36,9 +37,10 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
     [Fact]
     public async Task AddAsync_BlankSigningKey_Generates64Hex()
     {
+        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
         var service = CreateService();
 
-        await service.AddAsync(new AddClientApiPolicyRequest
+        await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest
         {
             SigningKey = string.Empty,
             LifetimeMinutes = 60,
@@ -52,19 +54,21 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
     [Fact]
     public async Task AddAsync_DuplicateScope_ThrowsRecordAlreadyExists()
     {
+        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
         var service = CreateService();
 
-        await service.AddAsync(new AddClientApiPolicyRequest { SigningKey = "k1", });
+        await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k1", });
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(new AddClientApiPolicyRequest { SigningKey = "k3", }));
+        await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k3", }));
     }
 
     [Fact]
     public async Task AddAsync_TicketExpireBeyond30Days_ThrowsValidation()
     {
+        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
         var service = CreateService();
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(new AddClientApiPolicyRequest
+        await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest
         {
             SigningKey = "k1",
             TicketExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 31L * 24 * 60 * 60,
@@ -74,10 +78,11 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
     [Fact]
     public async Task UpdateAsync_MaskedSigningKey_PreservesStoredValue()
     {
+        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
         var service = CreateService();
-        var created = await service.AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
+        var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
 
-        await service.UpdateAsync(new UpdateClientApiPolicyRequest
+        await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
         {
             Id = created.Id,
             SigningKey = SensitiveFieldMask.MaskValue,
@@ -94,11 +99,12 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
     [Fact]
     public async Task UpdateAsync_BlankSigningKey_PreservesStoredValue()
     {
+        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
         var service = CreateService();
-        var created = await service.AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
+        var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
 
         // 空白与掩码同义
-        await service.UpdateAsync(new UpdateClientApiPolicyRequest
+        await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
         {
             Id = created.Id,
             SigningKey = string.Empty,

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.GameAppPackage;
 using GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 using GameFrameX.Core.Exceptions;
@@ -17,21 +18,22 @@ public sealed class MainDatabasePackageServiceTests
     {
         using (var database = new ClientApiTestDb())
         {
+            using var authorization = database.AuthorizeAdmin("api/gameAppPackage/add", "api/gameAppPackage/list", "api/gameAppPackage/select");
             var service = CreateService(database);
-            var first = await service.AddAsync(Input("first", isDefault: true));
-            var second = await service.AddAsync(Input("second", isDefault: true));
+            var first = await authorization.For("api/gameAppPackage/add", service).AddAsync(Input("first", isDefault: true));
+            var second = await authorization.For("api/gameAppPackage/add", service).AddAsync(Input("second", isDefault: true));
             Assert.False((await database.MainDb.Queryable<GameAppPackageEntity>().InSingleAsync(first.Id)).IsDefault);
             Assert.True((await database.MainDb.Queryable<GameAppPackageEntity>().InSingleAsync(second.Id)).IsDefault);
             var childInput = Input("child");
             childInput.ParentPackageId = first.Id;
-            var child = await service.AddAsync(childInput);
+            var child = await authorization.For("api/gameAppPackage/add", service).AddAsync(childInput);
             Assert.Equal(PackageKindEnum.Derived, child.PackageKind);
             var invalid = Input("grandchild");
             invalid.ParentPackageId = child.Id;
-            await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(invalid));
-            await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(Input("first")));
-            Assert.Equal(3, (await service.ListAsync()).Count);
-            Assert.Single(await service.SelectAsync(new() { SearchKey = "child" }));
+            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/gameAppPackage/add", service).AddAsync(invalid));
+            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/gameAppPackage/add", service).AddAsync(Input("first")));
+            Assert.Equal(3, (await authorization.For("api/gameAppPackage/list", service).ListAsync()).Count);
+            Assert.Single(await authorization.For("api/gameAppPackage/select", service).SelectAsync(new() { SearchKey = "child" }));
         }
     }
 
@@ -40,13 +42,14 @@ public sealed class MainDatabasePackageServiceTests
     {
         using (var database = new ClientApiTestDb())
         {
+            using var authorization = database.AuthorizeAdmin("api/gameAppPackage/add", "api/gameAppPackage/list", "api/gameAppPackage/select");
             var service = CreateService(database);
             var missingPlatform = Input("missing-platform");
             missingPlatform.PlatformCode = "missing";
-            await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(missingPlatform));
+            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/gameAppPackage/add", service).AddAsync(missingPlatform));
             var missingChannel = Input("missing-channel");
             missingChannel.ChannelId = 999;
-            await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(missingChannel));
+            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/gameAppPackage/add", service).AddAsync(missingChannel));
         }
     }
 

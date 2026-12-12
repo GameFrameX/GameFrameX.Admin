@@ -127,7 +127,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         await service.PublishAsync(NewPublish(30)); // v1：30%
         await service.PublishAsync(NewPublish(80)); // v2：80%
 
-        var rollback = await service.RollbackAsync(NewRollback(targetVersion: 1));
+        var rollback = await _database.For("gameOnlineConfigRollout/rollback", service).RollbackAsync(NewRollback(targetVersion: 1));
 
         Assert.Equal(3, rollback.ConfigVersion);
         Assert.Equal(1, rollback.TargetVersion);
@@ -153,17 +153,18 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         var service = CreateService();
         await service.PublishAsync(NewPublish(30)); // 只有 v1
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.RollbackAsync(NewRollback(targetVersion: 42)));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _database.For("gameOnlineConfigRollout/rollback", service).RollbackAsync(NewRollback(targetVersion: 42)));
 
-        Assert.Equal(20000003, exception.Code);
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal(20000001, exception.Code);
         Assert.Equal(0, _dispatch.RollbackCalls);
     }
 
     /// <summary>
-    /// 下发失败（Online 非 0 协议码镜像异常）：删除未确认版本行后原样重抛——无生效事实不留半生效审计行。
+    /// 远端下发失败后保留待核对版本，重试不能二次下发。
     /// </summary>
     [Fact]
-    public async Task PublishAsync_DispatchFailureDeletesRowAndRethrows()
+    public async Task PublishAsync_DispatchFailureRetainsClaimAndPreventsRedispatch()
     {
         await SeedAsync();
         var service = CreateService();
@@ -171,11 +172,17 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
 
         await Assert.ThrowsAsync<BusinessException>(() => service.PublishAsync(NewPublish(50)));
 
-        Assert.Equal(0, await _db.Queryable<GameOnlineConfigRolloutEntity>().CountAsync());
-        // 失败重试：版本号未被污染，仍从 1 起
+        var pending = Assert.Single(await _db.Queryable<GameOnlineConfigRolloutEntity>().ToListAsync());
+        Assert.Equal(OnlineConfigRolloutStatus.Dispatching, pending.Status);
+        Assert.Equal(1, pending.ConfigVersion);
+        var claim = Assert.Single(await _db.Queryable<OperationsParentMutationEntity>().ToListAsync());
+        Assert.Equal(_database.ApplicationId, claim.ApplicationId);
+        Assert.False(claim.Completed);
+
         _dispatch.FailNextPublish = false;
-        var retry = await service.PublishAsync(NewPublish(50));
-        Assert.Equal(1, retry.ConfigVersion);
+        await Assert.ThrowsAsync<BusinessException>(() => service.PublishAsync(NewPublish(50)));
+        Assert.Equal(1, _dispatch.PublishCalls);
+        Assert.Equal(pending.Id, Assert.Single(await _db.Queryable<GameOnlineConfigRolloutEntity>().ToListAsync()).Id);
     }
 
     private PublishConfigRolloutRequest NewPublish(int percent)
@@ -215,7 +222,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
 
     private GameOnlineConfigRolloutService CreateService()
     {
-        _database.CallAsync("gameOnlineConfigRollout/publish", () => Task.CompletedTask).GetAwaiter().GetResult();
+        _database.Enter("gameOnlineConfigRollout/publish");
         return new GameOnlineConfigRolloutService(
             Repository<GameOnlineConfigRolloutEntity>(),
             Repository<GameOnlinePlayerSegmentEntity>(),

@@ -1,18 +1,15 @@
+using GameFrameX.Core.Tests.Application;
 using System.Collections.Generic;
 using System.Net.Http;
-using System.Security.Claims;
 using GameFrameX.Application.GmCenter.Social;
 using GameFrameX.Application.GmCenter.Social.Dto;
 using GameFrameX.Application.ServerCenter.Online;
-using GameFrameX.Core.Const;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Exceptions;
-using GameFrameX.Core.Service.User;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Orm.Entity;
-using Microsoft.AspNetCore.Http;
 using SqlSugar;
 
 // / 断链修复点
@@ -34,17 +31,18 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
 
     public OnlinePenaltyLinkCommandServiceTests()
     {
-        // 专属 ConfigId：防静态实体信息缓存与其它 fixture 互抢（同 OnlineServerClientTests ctor 注释）。
+        // 独占 SQLite 文件，使用生产授权查询要求的 main 连接。
         var config = new ConnectionConfig
         {
-            ConfigId = "penalty-link",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("penalty-link");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/onlinePenaltyLinkCommand/execute");
         _db.CodeFirst.InitTables(
 
             typeof(GameAreaEntity),
@@ -199,7 +197,8 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.ExecuteLinkAsync(9999, OnlinePenaltyCommandKind.Mute));
 
-        Assert.Equal(CommonErrorCode.RecordNotFound, Assert.IsType<CommonErrorCode>(exception.ErrorCode));
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal(CommonErrorCode.NotFound, Assert.IsType<CommonErrorCode>(exception.ErrorCode));
     }
 
     /// <summary>
@@ -219,7 +218,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
 
     private OnlinePenaltyLinkCommandService CreateService(IOnlineServerClient onlineServerClient)
     {
-        var userContext = CreateUserContext();
+        _authorization.Enter("api/onlinePenaltyLinkCommand/execute");
         var factory = new OnlineScopeContextFactory(Repository<GameAreaEntity>());
         return new OnlinePenaltyLinkCommandService(
             Repository<GamePenaltyEntity>(),
@@ -243,6 +242,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     {
         var penalty = new GamePenaltyEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             AreaId = areaId,
             TargetType = PenaltyTargetTypeEnum.Account,
             TargetId = targetId,
@@ -262,6 +262,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     {
         return new GameAreaEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = id,
             Name = $"area-{id}",
             Description = string.Empty,
@@ -290,13 +291,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
         return new SqlSugarRepository<T> { Context = _db, };
     }
 
-    private static CurrentUserContext CreateUserContext()
-    {
-        var identity = new ClaimsIdentity("TestAuth");
-        var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity), };
-        var accessor = new HttpContextAccessor { HttpContext = httpContext, };
-        return new CurrentUserContext(accessor);
-    }
+
 
     /// <summary>
     /// 手写 fake：按 action 记录调用（含作用域 ServerId），可配置异常；默认返回联动命令成功确认。
@@ -335,8 +330,11 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     /// </summary>
     private sealed record OnlineCall(string Action, object Request, long ServerId);
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

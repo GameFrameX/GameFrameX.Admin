@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.Device.GameAppDevice;
 using GameFrameX.Application.ClientDelivery.Device.GameAppDevice.Dto;
 using GameFrameX.Application.ClientDelivery.Device.DeviceGroup;
@@ -23,13 +24,15 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
     {
         var config = new ConnectionConfig
         {
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _db = new SqlSugarScope(config);
+        _db = new SqlSugarScope(new List<ConnectionConfig> { config });
         _db.Aop.DataExecuting = (oldValue, entityInfo) => SqlSugarAopHelper.HandleBaseAudit(oldValue, entityInfo);
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/deviceGroup/add", "api/deviceGroup/detail", "api/gameAppDevice/page", "api/gameAppDevice/add");
         _db.CodeFirst.InitTables(
             typeof(GameAppDeviceEntity),
             typeof(GameAppDeviceGroupEntity),
@@ -43,7 +46,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var service = new DeviceGroupService(
             Repository<GameAppDeviceGroupEntity>());
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(new AddDeviceGroupRequest
+        await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/deviceGroup/add", service).AddAsync(new AddDeviceGroupRequest
         {
 
             Name = "group-app100",
@@ -58,7 +61,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var service = new DeviceGroupService(
             Repository<GameAppDeviceGroupEntity>());
 
-        var group = await service.AddAsync(new AddDeviceGroupRequest
+        var group = await _authorization.For("api/deviceGroup/add", service).AddAsync(new AddDeviceGroupRequest
         {
 
             Name = "group-app100",
@@ -69,7 +72,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
                                  .Where(r => r.DeviceGroupId == group.Id)
                                  .ToListAsync();
         Assert.Equal(2, relations.Count);
-        var detail = await service.GetDetailAsync(new GameFrameX.Core.BaseInputOutput.BaseIdRequest { Id = group.Id });
+        var detail = await _authorization.For("api/deviceGroup/detail", service).GetDetailAsync(new GameFrameX.Core.BaseInputOutput.BaseIdRequest { Id = group.Id });
         Assert.Equal(new[] { DeviceA1, DeviceB1 }, detail.DeviceIds!.OrderBy(id => id));
     }
 
@@ -80,7 +83,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var service = new GameAppDeviceService(
             Repository<GameAppDeviceEntity>());
 
-        var page = await service.PageAsync(new GameAppDeviceRequest());
+        var page = await _authorization.For("api/gameAppDevice/page", service).PageAsync(new GameAppDeviceRequest());
 
         var ids = page.Items.Select(u => u.Id).OrderBy(i => i).ToArray();
         Assert.Equal(new[] { DeviceA1, DeviceA2, DeviceB1, }, ids);
@@ -93,7 +96,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var service = new GameAppDeviceService(
             Repository<GameAppDeviceEntity>());
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(new AddGameAppDeviceRequest
+        await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAppDevice/add", service).AddAsync(new AddGameAppDeviceRequest
         {
 
             Name = "dup",
@@ -108,7 +111,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var service = new GameAppDeviceService(
             Repository<GameAppDeviceEntity>());
 
-        var device = await service.AddAsync(new AddGameAppDeviceRequest
+        var device = await _authorization.For("api/gameAppDevice/add", service).AddAsync(new AddGameAppDeviceRequest
         {
             Name = "unique-device",
             DeviceUniqueIdentifier = "uid-new",
@@ -133,6 +136,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 
         await _db.Insertable(new GameAppDeviceEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = DeviceA1,
 
             Name = "device-a1",
@@ -143,6 +147,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 
         await _db.Insertable(new GameAppDeviceEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = DeviceA2,
 
             Name = "device-a2",
@@ -153,6 +158,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 
         await _db.Insertable(new GameAppDeviceEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = DeviceB1,
 
             Name = "device-b1",
@@ -162,8 +168,11 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         }).ExecuteCommandAsync();
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _db.Dispose();
         if (File.Exists(_dbPath))
         {

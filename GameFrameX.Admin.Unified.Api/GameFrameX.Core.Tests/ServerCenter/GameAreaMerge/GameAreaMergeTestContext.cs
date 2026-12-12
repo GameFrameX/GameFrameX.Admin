@@ -111,6 +111,26 @@ internal sealed class GameAreaMergeTestContext : IDisposable
         return Service;
     }
 
+    // 独立 HTTP 请求各持有自己的身份上下文、连接和事务。
+    public Task<bool> ConcurrentRequestAsync(string action, Func<GameAreaMergeService, Task> operation)
+    {
+        var userId = long.Parse(Accessor.HttpContext!.User.FindFirst(ClaimConst.UserId)!.Value);
+        using (ExecutionContext.SuppressFlow())
+        {
+            return Task.Run(async () =>
+            {
+                using var connection = new SqlSugarScope(new List<ConnectionConfig> { Database.CurrentConnectionConfig });
+                SqlSugarUnifiedConfig.ConfigureBaseFilters(connection);
+                ReadServiceTestAuthorization.Enter("api/gameAreaMerge/" + action, userId, ApplicationId);
+                var areas = new SqlSugarRepository<GameAreaEntity> { Context = connection };
+                var client = new GameAreaMergeClient(_httpClient, new OnlineServerEndpointResolver(), areas, new OnlineScopeContextFactory(areas));
+                var service = new GameAreaMergeService(new() { Context = connection }, areas, client, new CurrentUserContext(new HttpContextAccessor()));
+                try { await operation(service); return true; }
+                catch (GameFrameX.Core.Exceptions.BusinessException) { return false; }
+            });
+        }
+    }
+
     public Task<GameAreaMergePlanResponse> CreateAsync() => For("add").AddAsync(new CreateGameAreaMergePlanRequest
     {
         TargetServerId = 101, SourceServerIds = new List<long> { 103, 102 }, Reason = "合服演练",

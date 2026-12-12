@@ -16,6 +16,8 @@ namespace GameFrameX.Core.Tests.Application;
 [Collection("MenuSeedCatalog")]
 public sealed class ParentApplicationMutationTests
 {
+    private sealed record PenaltyParents(GameAreaEntity Area, GameRoleEntity Role, GamePenaltyEntity Penalty);
+
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
         public Fixture(bool postgres) : base(postgres, "gfx_parent_mutation") { }
@@ -247,7 +249,7 @@ public sealed class ParentApplicationMutationTests
     private static string? Text(object value) => value is GameRoleEntity role ? role.Name : value is GamePenaltyAppealEntity appeal ? appeal.Reason : ((GameRedeemCodeUseRecordEntity)value).Code;
     private static Task<T> RowAsync<T>(ISqlSugarClient db, long id) where T : class, new() => db.Queryable<T>().ClearFilter().InSingleAsync(id);
 
-    private static async Task<(GameAreaEntity Area, GameRoleEntity Role, GamePenaltyEntity Penalty)> ParentsAsync(ISqlSugarClient db, long app)
+    private static async Task<PenaltyParents> ParentsAsync(ISqlSugarClient db, long app)
     {
         var area = await InsertAsync(db, new GameAreaEntity { ApplicationId = app });
         var role = await InsertAsync(db, new GameRoleEntity { AreaId = area.Id, UserId = 77, Name = "original" });
@@ -255,7 +257,7 @@ public sealed class ParentApplicationMutationTests
         await InsertAsync(db, new GameRedeemCodeEntity { ApplicationId = app, AreaId = area.Id, Code = "code" });
         await InsertAsync(db, new GameRedeemCodeEntity { ApplicationId = app, AreaId = area.Id, Code = "changed" });
         await InsertAsync(db, new GameAppPlayerProfileEntity { ApplicationId = app, UserId = 77 });
-        return (area, role, penalty);
+        return new PenaltyParents(area, role, penalty);
     }
 
     private static async Task<T> InsertAsync<T>(ISqlSugarClient db, T entity) where T : class, new()

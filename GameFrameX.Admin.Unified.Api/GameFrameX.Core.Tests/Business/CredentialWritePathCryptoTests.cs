@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using System.Text.Json.Nodes;
 using GameFrameX.Advertisement.Abstract;
 using GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig;
@@ -43,15 +44,16 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
     [Fact]
     public async Task SignatureKey_AddAndRotate_RevealPlaintextOnce_StoreCipherOnly()
     {
+        using var authorization = _db.AuthorizeAdmin("api/appSignatureKey/add", "api/appSignatureKey/rotate");
         var service = new AppSignatureKeyService(
             new Repository<AppSignatureKeyEntity>(_db.MainDb));
 
-        var added = await service.AddAsync(new AppSignatureKeyAddRequest { Remark = "unit-add", });
+        var added = await authorization.For("api/appSignatureKey/add", service).AddAsync(new AppSignatureKeyAddRequest { Remark = "unit-add", });
         var storedAdded = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == added.Id);
         Assert.StartsWith(SecretCrypto.EncryptedPrefix, storedAdded.Secret, StringComparison.Ordinal);
         Assert.Equal(added.Secret, SecretCrypto.Decrypt(storedAdded.Secret));
 
-        var rotated = await service.RotateAsync(new AppSignatureKeyRotateRequest { });
+        var rotated = await authorization.For("api/appSignatureKey/rotate", service).RotateAsync(new AppSignatureKeyRotateRequest { });
         var storedRotated = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == rotated.Id);
         Assert.StartsWith(SecretCrypto.EncryptedPrefix, storedRotated.Secret, StringComparison.Ordinal);
         Assert.Equal(rotated.Secret, SecretCrypto.Decrypt(storedRotated.Secret));
@@ -62,13 +64,14 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
     [Fact]
     public async Task AdvertisementConfig_AddEncryptsColumnsAndSensitiveJsonFields_MaskUpdatePreserves()
     {
+        using var authorization = _db.AuthorizeAdmin("api/advertisementCallbackConfig/add", "api/advertisementCallbackConfig/update");
         var service = new AdvertisementCallbackConfigService(
             new Repository<AdvertisementCallbackConfigEntity>(_db.MainDb),
             new AdvertisementCallbackConfigSchemaProvider(),
             new Repository<GameAppPackageEntity>(_db.MainDb));
         var configJson = "{\"callbackUrl\":\"https://cb.example.com/hook\",\"signingSecret\":\"ad-plain-secret\"}";
 
-        var added = await service.AddAsync(new AddAdvertisementCallbackConfigRequest
+        var added = await authorization.For("api/advertisementCallbackConfig/add", service).AddAsync(new AddAdvertisementCallbackConfigRequest
         {
             PackageId = 8801,
             Provider = "Pangle",
@@ -90,7 +93,7 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
         // 汇总列在掩码更新时重定基到 JSON 携带的密文（列与 JSON 各自独立加盐，本就不是同一密文串）——
         // 断言语义保留：仍是密文、解出同一明文、且与 JSON 字段密文一致。
         var cipherJsonBefore = stored.ConfigJson;
-        await service.UpdateAsync(new UpdateAdvertisementCallbackConfigRequest
+        await authorization.For("api/advertisementCallbackConfig/update", service).UpdateAsync(new UpdateAdvertisementCallbackConfigRequest
         {
             Id = added.Id,
             PackageId = 8801,

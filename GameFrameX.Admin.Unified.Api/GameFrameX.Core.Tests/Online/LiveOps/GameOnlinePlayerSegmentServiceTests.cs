@@ -1,3 +1,5 @@
+using GameFrameX.Core.Tests.Online.Asset;
+using GameFrameX.Core.Tests.Application;
 using System.Collections.Generic;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch.Dto;
@@ -32,17 +34,18 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "online-segment",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-segment");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/gameOnlinePlayerSegment/add", "api/gameOnlinePlayerSegment/syncOnline", "api/gameOnlinePlayerSegment/delete");
         _db.CodeFirst.InitTables(
 
-            typeof(GameOnlinePlayerSegmentEntity),
+            typeof(GameAreaEntity), typeof(GameOnlinePlayerSegmentEntity),
             typeof(GameOnlineConfigRolloutEntity));
     }
 
@@ -55,7 +58,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         await SeedAsync();
         var service = CreateService();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(NewAdd("[{\"Field\":\"nickname\",\"Op\":\"eq\",\"Value\":\"bot\"}]")));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameOnlinePlayerSegment/add", service).AddAsync(NewAdd("[{\"Field\":\"nickname\",\"Op\":\"eq\",\"Value\":\"bot\"}]")));
 
         Assert.Equal(20000002, exception.Code);
         Assert.Equal(0, await _db.Queryable<GameOnlinePlayerSegmentEntity>().CountAsync());
@@ -70,7 +73,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         await SeedAsync();
         var service = CreateService();
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(NewAdd("[{\"Field\":\"activeDays\",\"Op\":\"gt\",\"Value\":\"7\"}]")));
+        await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameOnlinePlayerSegment/add", service).AddAsync(NewAdd("[{\"Field\":\"activeDays\",\"Op\":\"gt\",\"Value\":\"7\"}]")));
     }
 
     /// <summary>
@@ -82,7 +85,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         await SeedAsync();
         var service = CreateService();
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(NewAdd("[{\"Field\":\"activeDays\",\"Op\":\"gte\",\"Value\":\" \"}]")));
+        await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameOnlinePlayerSegment/add", service).AddAsync(NewAdd("[{\"Field\":\"activeDays\",\"Op\":\"gte\",\"Value\":\" \"}]")));
     }
 
     /// <summary>
@@ -94,7 +97,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         await SeedAsync();
         var service = CreateService();
 
-        var response = await service.AddAsync(NewAdd(
+        var response = await _authorization.For("api/gameOnlinePlayerSegment/add", service).AddAsync(NewAdd(
             "[{\"Field\":\"activeDays\",\"Op\":\"gte\",\"Value\":\"7\"},{\"Field\":\"retentionDays\",\"Op\":\"lte\",\"Value\":\"30\"},{\"Field\":\"totalPaymentAmount\",\"Op\":\"eq\",\"Value\":\"0\"}]"));
 
         var persisted = await _db.Queryable<GameOnlinePlayerSegmentEntity>().FirstAsync(u => u.Id == response.Id);
@@ -110,11 +113,11 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
     {
         await SeedAsync();
         var service = CreateService();
-        var segment = await service.AddAsync(NewAdd(null));
+        var segment = await _authorization.For("api/gameOnlinePlayerSegment/add", service).AddAsync(NewAdd(null));
         _dispatch.NextOnlineSegmentId = 501;
         _dispatch.NextConfirmVersion = "seg-cv-9";
 
-        var result = await service.SyncOnlineAsync(new SyncPlayerSegmentOnlineRequest
+        var result = await _authorization.For("api/gameOnlinePlayerSegment/syncOnline", service).SyncOnlineAsync(new SyncPlayerSegmentOnlineRequest
         {
             Id = segment.Id,
             ServerId = 2001,
@@ -139,10 +142,10 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
     {
         await SeedAsync();
         var service = CreateService();
-        var segment = await service.AddAsync(NewAdd(null));
+        var segment = await _authorization.For("api/gameOnlinePlayerSegment/add", service).AddAsync(NewAdd(null));
         _dispatch.FailNextSync = true;
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.SyncOnlineAsync(new SyncPlayerSegmentOnlineRequest
+        await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameOnlinePlayerSegment/syncOnline", service).SyncOnlineAsync(new SyncPlayerSegmentOnlineRequest
         {
             Id = segment.Id,
             ServerId = 2001,
@@ -161,7 +164,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
     {
         await SeedAsync();
         var service = CreateService();
-        var segment = await service.AddAsync(NewAdd(null));
+        var segment = await _authorization.For("api/gameOnlinePlayerSegment/add", service).AddAsync(NewAdd(null));
 
         await _db.Insertable(new GameOnlineConfigRolloutEntity
         {
@@ -181,7 +184,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
             IsDeleted = false,
         }).ExecuteCommandAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DeleteAsync(new BaseDeleteRequest { Id = segment.Id, }));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameOnlinePlayerSegment/delete", service).DeleteAsync(new BaseDeleteRequest { Id = segment.Id, }));
 
         Assert.Equal(20000002, exception.Code);
     }
@@ -209,9 +212,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         return new SqlSugarRepository<T> { Context = _db, };
     }
 
-    private async Task SeedAsync()
-    {
-    }
+    private Task SeedAsync() => OnlineAssetTestSupport.SeedScopeAsync(_db);
 
     private sealed class FakeDispatchService : IOnlineLiveOpsDispatchService
     {
@@ -258,8 +259,11 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         }
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

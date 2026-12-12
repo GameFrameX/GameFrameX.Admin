@@ -102,12 +102,13 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
             PlayerId = "player-1",
         }));
 
-        Assert.Equal((int)OnlineErrorCode.ScopeDenied, exception.Code);
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal(20000001, exception.Code);
         Assert.Empty(fake.Calls);
     }
 
     /// <summary>
-    /// 作用域缺失：ServerId=0 抛 ScopeMissing（32200005），Online 调用零次。
+    /// 作用域缺失：ServerId=0 与不可见区服同样返回 404，Online 调用零次。
     /// </summary>
     [Fact]
     public async Task PageAsync_RejectsMissingScope()
@@ -121,7 +122,8 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
             PlayerId = "player-1",
         }));
 
-        Assert.Equal((int)OnlineErrorCode.ScopeMissing, exception.Code);
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal(20000001, exception.Code);
         Assert.Empty(fake.Calls);
     }
 
@@ -154,7 +156,7 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
 
     private OnlineAssetLedgerQueryService CreateService(IOnlineServerClient onlineServerClient)
     {
-        _database.CallAsync("onlineAssetLedgerQuery/page", () => Task.CompletedTask).GetAwaiter().GetResult();
+        _database.Enter("onlineAssetLedgerQuery/page");
         var factory = new OnlineScopeContextFactory(new SqlSugarRepository<GameAreaEntity> { Context = _db });
         return new OnlineAssetLedgerQueryService(onlineServerClient, factory);
     }

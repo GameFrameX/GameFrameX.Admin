@@ -111,8 +111,8 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
         using (var context = new GameAreaMergeTestContext())
         {
             var plan = await context.ApproveAsync();
-            var cancelTask = TryCancelAsync(context, plan.Id);
-            var executeTask = TryExecuteAsync(context, plan.Id);
+            var cancelTask = context.ConcurrentRequestAsync("cancel", service => service.CancelAsync(new() { Id = plan.Id, Reason = "并发取消" }));
+            var executeTask = context.ConcurrentRequestAsync("execute", service => service.ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup-concurrent" }));
             var results = await Task.WhenAll(cancelTask, executeTask);
 
             Assert.Single(results, result => result);
@@ -242,19 +242,6 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             })
             .Where(item => item.Id == identifier)
             .ExecuteCommandAsync();
-    }
-
-    private static async Task<bool> TryCancelAsync(GameAreaMergeTestContext context, long identifier)
-    {
-        try
-        {
-            await context.For("cancel").CancelAsync(new() { Id = identifier, Reason = "并发取消" });
-            return true;
-        }
-        catch (BusinessException)
-        {
-            return false;
-        }
     }
 
     private static async Task<bool> TryExecuteAsync(GameAreaMergeTestContext context, long identifier)

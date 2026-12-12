@@ -1,3 +1,5 @@
+using GameFrameX.Entity.Business;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.CommerceCenter.GameOrder;
 using GameFrameX.Core.Enum;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
@@ -27,6 +29,8 @@ public class GameOrderShipServiceTests : IDisposable
         _db = new SqlSugarScope(config);
         _db.Aop.DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit;
         _db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity>();
+        _db.CodeFirst.InitTables<ApplicationEntity>();
+        ReadServiceTestAuthorization.Insert(_db, new ApplicationEntity { Id = ReadServiceTestAuthorization.ApplicationId, Name = "ship", Code = "ship", IsEnabled = true });
         _service = new GameOrderShipService(_db, new TestHttpClientFactory(_handler));
     }
 
@@ -201,6 +205,7 @@ public class GameOrderShipServiceTests : IDisposable
 
         await _db.Insertable(new GameAreaEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = areaId,
             CreatedId = 1,
             CreatedTime = now,
@@ -269,6 +274,7 @@ public class GameOrderShipServiceTests : IDisposable
 
         await _db.Insertable(new GameOrderEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = orderId,
             CreatedId = 1,
             CreatedTime = now,

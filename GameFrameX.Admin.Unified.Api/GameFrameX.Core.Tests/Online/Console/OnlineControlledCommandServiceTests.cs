@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Console;
 using GameFrameX.Application.GmCenter.Console.Dto;
 using GameFrameX.Application.ServerCenter.Online;
@@ -23,14 +24,15 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "online-controlled-command",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-controlled-command");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/onlineControlledCommand/execute");
         _db.CodeFirst.InitTables(
 
             typeof(GameAreaEntity));
@@ -281,12 +283,16 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
 
     private OnlineControlledCommandService CreateService(IOnlineServerClient onlineServerClient)
     {
+        _authorization.Enter("api/onlineControlledCommand/execute");
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
         return new OnlineControlledCommandService(onlineServerClient, factory, _db);
     }
 
+    private readonly ReadServiceTestAuthorization _authorization;
+
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {
