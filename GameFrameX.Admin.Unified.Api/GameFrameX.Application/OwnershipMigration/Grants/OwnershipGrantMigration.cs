@@ -322,7 +322,12 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
     private static string Text(DataRow row, string column) => row.Table.Columns.Contains(column) && row[column] != DBNull.Value ? Convert.ToString(row[column]) ?? string.Empty : string.Empty;
     private static long Id(DataRow row, string column) => Number(row, column);
     private static long Number(DataRow row, string column) => row.Table.Columns.Contains(column) && row[column] != DBNull.Value ? Convert.ToInt64(row[column]) : 0;
-    private static bool Flag(DataRow row, string column) => row.Table.Columns.Contains(column) && row[column] != DBNull.Value && Convert.ToBoolean(row[column]);
+    /// <summary>读取提供者布尔值；SQLite 混合空值列可返回字符串 0/1，其他非法表示仍抛错阻断迁移。</summary>
+    private static bool Flag(DataRow row, string column)
+    {
+        if (!row.Table.Columns.Contains(column) || row[column] == DBNull.Value) return false;
+        return row[column] switch { "0" => false, "1" => true, var value => Convert.ToBoolean(value) };
+    }
     private static bool Active(DataRow row) => !Flag(row, "is_deleted") && (!row.Table.Columns.Contains("is_enabled") || row["is_enabled"] == DBNull.Value || Flag(row, "is_enabled"));
     private static string MemberKey(DataRow row) => $"{Id(row, "application_id")}/{Id(row, "user_id")}/{Id(row, "role_id")}";
     private static void Difference(OwnershipMigrationResult result, string table, object key, string code, string detail, bool blocking = true)

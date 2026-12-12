@@ -21,8 +21,9 @@ public sealed class OwnershipDataMigrationPostgresTests
         var container = Environment.GetEnvironmentVariable("GFX_OWNERSHIP_PG_CONTAINER");
         Skip.If(string.IsNullOrEmpty(dump) || string.IsNullOrEmpty(container), "Explicit isolated legacy snapshot required.");
         using var database = Database();
+        var username = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString).Username!;
         var start = new ProcessStartInfo("docker") { RedirectStandardInput = true, RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
-        foreach (var argument in new[] { "exec", "-i", container!, "pg_restore", "-U", "gfx_u15", "--no-owner", "--no-privileges", "-d", database.DatabaseName }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { "exec", "-i", container!, "pg_restore", "-U", username, "--no-owner", "--no-privileges", "-d", database.DatabaseName }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         using (var input = File.OpenRead(dump!)) input.CopyTo(process.StandardInput.BaseStream);
         process.StandardInput.Close();

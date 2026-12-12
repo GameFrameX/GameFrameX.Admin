@@ -57,10 +57,12 @@ public sealed class OwnershipGrantMigrationTests
         catch { db.Ado.RollbackTran(); throw; }
     }
 
-    [SkippableFact]
-    public void LegacyRoles_MapExactActions_PreserveSharedAccountsAndOtherApplication_AndNeverRegrantRevokedMember()
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LegacyRoles_MapExactActions_PreserveSharedAccountsAndOtherApplication_AndNeverRegrantRevokedMember(bool postgres)
     {
-        using var fixture = Create();
+        using var fixture = Create(postgres);
         var db = fixture.Db;
         var migration = new OwnershipGrantMigration();
         var context = new OwnershipMigrationContext(501);
@@ -99,6 +101,9 @@ public sealed class OwnershipGrantMigrationTests
         var verified = migration.Verify(db, context);
         Assert.False(verified.HasBlockingDifferences, Codes(verified));
         Assert.Contains(verified.Differences, difference => difference.Code == "MEMBERSHIP_REVOKED");
+        db.Ado.ExecuteCommand("UPDATE role_entity SET is_application_administrator=true WHERE id=@id", new SugarParameter("@id", mailRole));
+        Assert.Contains(migration.Verify(db, context).Differences, difference => difference.Code == "TEMPLATE_SCOPE_CHANGED" && difference.Blocking);
+        db.Ado.ExecuteCommand("UPDATE role_entity SET is_application_administrator=false WHERE id=@id", new SugarParameter("@id", mailRole));
         db.Insertable(new RoleMenuEntity { Id = 881, RoleId = mailRole, MenuId = 12 }).ExecuteCommand();
         Assert.Contains(migration.Verify(db, context).Differences, difference => difference.Code == "ACTION_SET_CHANGED" && difference.Blocking);
     }
@@ -139,20 +144,22 @@ public sealed class OwnershipGrantMigrationTests
 
     private static long[] MenuIds(ISqlSugarClient db, long role) => db.Ado.SqlQuery<long>("SELECT menu_id FROM role_menu_entity WHERE role_id=@role ORDER BY menu_id", new SugarParameter("@role", role)).ToArray();
     private static string Codes(OwnershipMigrationResult result) => string.Join(",", result.Differences.Where(item => item.Blocking).Select(item => item.Code + ":" + item.Key));
-    private static Fixture Create()
+    private static Fixture Create(bool postgres = true)
     {
-        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
-        return new Fixture(postgres!);
+        if (!postgres) return new Fixture(null);
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var database, out var reason), reason);
+        return new Fixture(database!);
     }
 
     private sealed class Fixture : IDisposable
     {
-        private readonly PostgresTestDatabase _postgres;
+        private readonly PostgresTestDatabase? _postgres;
         public SqlSugarClient Db { get; }
-        public Fixture(PostgresTestDatabase postgres)
+        public Fixture(PostgresTestDatabase? postgres)
         {
             _postgres = postgres;
-            Db = new SqlSugarClient(postgres.BuildDbConfig("main", false));
+            Db = postgres is not null ? new SqlSugarClient(postgres.BuildDbConfig("main", false))
+                : OwnershipMigrationDatabaseGate.Open(new ConnectionConfig { ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = "Data Source=:memory:" });
             Db.CurrentConnectionConfig.MoreSettings.IsAutoRemoveDataCache = false;
             Db.CodeFirst.InitTables(typeof(RoleEntity), typeof(RoleMenuEntity), typeof(ApplicationMemberEntity));
             Db.Ado.ExecuteCommand(@"
@@ -196,9 +203,9 @@ INSERT INTO global_menu_endpoint_entity VALUES(11,411),(12,412),(13,412),(14,414
         }
         public void Prepare()
         {
-            Db.Ado.ExecuteCommand("ALTER TABLE role_entity ADD COLUMN usage integer NOT NULL DEFAULT 0; ALTER TABLE role_entity ADD COLUMN is_application_administrator boolean NOT NULL DEFAULT false; UPDATE role_entity SET usage=1 WHERE id=299;");
+            Db.Ado.ExecuteCommand("ALTER TABLE role_entity ADD COLUMN usage integer; ALTER TABLE role_entity ADD COLUMN is_application_administrator boolean; UPDATE role_entity SET usage=1 WHERE id=299;");
             Db.Insertable(new ApplicationMemberEntity { Id = 9099, ApplicationId = 999, UserId = 101, RoleId = 299 }).ExecuteCommand();
         }
-        public void Dispose() { Db.Dispose(); _postgres.Dispose(); }
+        public void Dispose() { Db.Dispose(); _postgres?.Dispose(); }
     }
 }
