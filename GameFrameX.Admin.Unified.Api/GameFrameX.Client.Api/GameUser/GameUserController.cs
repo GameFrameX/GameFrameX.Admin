@@ -27,6 +27,9 @@ public class GameUserController : BaseController<GameUserEntity>
     private readonly Repository<GameUserEmailEntity> _gameUserEmailService;
     private readonly GameUserPasswordService _gameUserPasswordService;
 
+
+    /// <summary>玩家自助动作声明的玩家标识及可选会话凭据。</summary>
+    private sealed record SelfIdentityRequest(long UserId, string? Token);
     /*private readonly GoogleOAuth2Service _googleOAuth2Service;*/
 
     /// <summary>
@@ -52,7 +55,12 @@ public class GameUserController : BaseController<GameUserEntity>
 
         /*_googleOAuth2Service = googleOAuth2Service;*/
     }
-    /// <summary>登录先证明应用，身份自助先证明本人，均在任何数据库改写之前执行。</summary>
+    /// <summary>
+    /// 在控制器动作执行前完成应用上下文与玩家本人身份守卫：登录先证明应用，身份自助先证明本人，均在任何数据库改写之前执行。
+    /// </summary>
+    /// <param name="context">当前动作执行上下文。</param>
+    /// <param name="next">后续动作管道委托。</param>
+    /// <returns>异步任务。</returns>
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var action = context.ActionDescriptor.RouteValues["action"] ?? string.Empty;
@@ -61,11 +69,12 @@ public class GameUserController : BaseController<GameUserEntity>
         {
             await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
             var loginInput = context.ActionArguments.Values.FirstOrDefault();
-            if (loginInput is LoginWeChatRequest or LoginQQRequest or LoginFacebookRequest or LoginGoogleRequest or AppleLoginRequest)
+            if (loginInput is LoginDeviceRequest or LoginWeChatRequest or LoginQQRequest or LoginFacebookRequest or LoginGoogleRequest or AppleLoginRequest)
             {
                 // 旧协议只有公开的外部标识，不能把它当作玩家凭证；已登录身份只可重登自己的绑定。
                 var user = loginInput switch
                 {
+                    LoginDeviceRequest value when !string.IsNullOrWhiteSpace(value.DeviceId) => await PRepository.GetFirstAsync(x => x.DeviceId == value.DeviceId),
                     LoginWeChatRequest value when !string.IsNullOrWhiteSpace(value.WeChatId) => await PRepository.GetFirstAsync(x => x.WeChatId == value.WeChatId),
                     LoginQQRequest value when !string.IsNullOrWhiteSpace(value.QQId) => await PRepository.GetFirstAsync(x => x.QqId == value.QQId),
                     LoginFacebookRequest value when !string.IsNullOrWhiteSpace(value.FacebookId) => await PRepository.GetFirstAsync(x => x.FacebookId == value.FacebookId),
@@ -82,29 +91,29 @@ public class GameUserController : BaseController<GameUserEntity>
         {
             var input = context.ActionArguments.Values.FirstOrDefault()
                 ?? throw new BadHttpRequestException("缺少身份参数", 403);
-            var (userId, token) = input switch
+            var identity = input switch
             {
-                BindWeChatGameUserRequest value => (value.UserId, (string?)null),
-                UnbindWeChatGameUserRequest value => (value.UserId, (string?)null),
-                BindQQGameUserRequest value => (value.UserId, (string?)null),
-                UnbindQQGameUserRequest value => (value.UserId, (string?)null),
-                BindFacebookGameUserRequest value => (value.UserId, (string?)null),
-                UnbindFacebookGameUserRequest value => (value.UserId, (string?)null),
-                BindGoogleGameUserRequest value => (value.UserId, (string?)null),
-                UnbindGoogleGameUserRequest value => (value.UserId, (string?)null),
-                BindAppleGameUserRequest value => (value.UserId, (string?)null),
-                UnbindAppleGameUserRequest value => (value.UserId, (string?)null),
-                BindEmailGameUserRequest value => (value.UserId, (string?)null),
-                BindPhoneGameUserRequest value => (value.UserId, value.AccessToken),
-                QueryByIdGameUserEntityRequest value => (value.Id, value.AccessToken),
-                GameUserLogOffRequest value => (value.Id, value.AccessToken),
-                GameUserUnbindRequest value => (value.Id, value.AccessToken),
-                GameUserReActiveRequest value => (value.Id, (string?)null),
-                GameUserResetEntityRequest value => ((await PRepository.GetFirstAsync(x => x.Email == value.UserName))?.Id ?? 0, (string?)null),
-                _ => (0L, (string?)null),
+                BindWeChatGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                UnbindWeChatGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                BindQQGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                UnbindQQGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                BindFacebookGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                UnbindFacebookGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                BindGoogleGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                UnbindGoogleGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                BindAppleGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                UnbindAppleGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                BindEmailGameUserRequest value => new SelfIdentityRequest(value.UserId, null),
+                BindPhoneGameUserRequest value => new SelfIdentityRequest(value.UserId, value.AccessToken),
+                QueryByIdGameUserEntityRequest value => new SelfIdentityRequest(value.Id, value.AccessToken),
+                GameUserLogOffRequest value => new SelfIdentityRequest(value.Id, value.AccessToken),
+                GameUserUnbindRequest value => new SelfIdentityRequest(value.Id, value.AccessToken),
+                GameUserReActiveRequest value => new SelfIdentityRequest(value.Id, null),
+                GameUserResetEntityRequest value => new SelfIdentityRequest((await PRepository.GetFirstAsync(x => x.Email == value.UserName))?.Id ?? 0, null),
+                _ => new SelfIdentityRequest(0L, null),
             };
-            if (userId <= 0) throw new BadHttpRequestException("身份不可判定", 403);
-            await RequireSelfAsync(userId, token);
+            if (identity.UserId <= 0) throw new BadHttpRequestException("身份不可判定", 403);
+            await RequireSelfAsync(identity.UserId, identity.Token);
         }
         await next();
     }
@@ -228,7 +237,7 @@ public class GameUserController : BaseController<GameUserEntity>
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
         if (!string.IsNullOrEmpty(input.Password))
         {
-            if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword))
+            if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword ?? string.Empty))
             {
                 return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
             }
@@ -361,7 +370,7 @@ public class GameUserController : BaseController<GameUserEntity>
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
         if (!string.IsNullOrEmpty(input.Password))
         {
-            if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword))
+            if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword ?? string.Empty))
             {
                 return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
             }
@@ -494,7 +503,7 @@ public class GameUserController : BaseController<GameUserEntity>
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
         if (!string.IsNullOrEmpty(input.Password))
         {
-            if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword))
+            if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword ?? string.Empty))
             {
                 return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
             }
@@ -573,7 +582,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordByEmailError, "账号或密码错误");
         }
 
-        if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword))
+        if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword ?? string.Empty))
         {
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordByEmailError, "账号或密码错误");
         }

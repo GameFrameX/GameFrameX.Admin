@@ -20,8 +20,11 @@ public sealed class ApplicationRuntimeResolver
     public const string VerifiedLegacySignatureItem = "ApplicationRuntime.VerifiedLegacySignature";
 
     /// <summary>交叉验证凭证、分包和区服归属；缺少可信来源或不一致时拒绝。</summary>
-    public async Task<long> RequireAsync(HttpContext context, long? packageId = null, long? areaId = null)
+    public async Task<long> RequireAsync(HttpContext? context, long? packageId = null, long? areaId = null)
     {
+        if (context == null)
+            throw new BadHttpRequestException("缺少可信应用上下文", StatusCodes.Status403Forbidden);
+
         long applicationId;
         if (context.Items.TryGetValue(VerifiedMachineApplicationItem, out var machine) && machine is long machineId && machineId > 0)
         {

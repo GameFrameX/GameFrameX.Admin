@@ -1,5 +1,6 @@
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game;
+using System.Net;
 using System.Globalization;
 using System.Threading;
 using GameFrameX.Application.ServerCenter.GameAreaMerge.Dto;
@@ -71,10 +72,12 @@ public class GameAreaMergeService : IAdminApiController
         RequireReason(input.Reason);
         return await MutateAsync(input.Id, "cancel", async (entity, _) =>
         {
-            if (entity.ExecutionStartedTime != null || IsPending(entity))
+            var canCancelStatus = entity.Status == GameAreaMergePlanStatus.Draft
+                || entity.Status == GameAreaMergePlanStatus.DryRunCompleted
+                || entity.Status == GameAreaMergePlanStatus.Approved
+                || entity.Status == GameAreaMergePlanStatus.Failed;
+            if (!canCancelStatus || entity.ExecutionStartedTime != null || IsPending(entity))
                 throw BusinessError.Oh(AreaMergeErrorCode.CancellationNotAllowed);
-            EnsureState(entity, GameAreaMergePlanStatus.Draft, GameAreaMergePlanStatus.DryRunCompleted,
-                GameAreaMergePlanStatus.Approved, GameAreaMergePlanStatus.Failed);
             entity.Status = GameAreaMergePlanStatus.Cancelled;
             entity.CancelledByOperatorId = _currentUser.UserId;
             entity.CancelledTime = Now();
@@ -114,21 +117,22 @@ public class GameAreaMergeService : IAdminApiController
                     CreatedTime = Now(), IsDeleted = false, RowVersion = 0,
                 };
                 await ParentApplicationMutation.ValidateAsync(_repository.Context, plan, applicationId);
-                var participants = Sources(plan).Append(plan.TargetServerId).ToArray();
-                var areas = await _areaRepository.AsQueryable().ClearFilter()
-                    .Where(area => participants.Contains(area.Id)).ToListAsync();
-                if (areas.Any(area => area.ServerStatus == GameServerStatus.Merged || area.IsEnabled != true))
-                    throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers);
-                var active = await _repository.AsQueryable().ClearFilter().Where(row => row.IsDeleted == false
-                    && row.Status != GameAreaMergePlanStatus.Completed && row.Status != GameAreaMergePlanStatus.Cancelled).ToListAsync();
-                if (active.Any(row => Sources(row).Append(row.TargetServerId).Intersect(participants).Any()))
-                    throw BusinessError.Oh(AreaMergeErrorCode.SourceReserved);
+                await RequireAvailableParticipantsAsync(plan);
                 await _repository.InsertWithDiffLogAsync(plan);
                 return plan;
             });
-            // 已校验计划先持久化；远端未知时保留占用，禁止当作可重试失败。
-            var report = await _client.DispatchAsync("plan_server_merge", entity.TargetServerId, entity.SourceServerIds);
-            ValidateReport(entity, report, false);
+            // 已校验计划先持久化；远端明确失败时落 Failed 以便释放或取消，结果未知/超时保留占用待核对。
+            GameAreaMergeReportResponse report;
+            try
+            {
+                report = await _client.DispatchAsync("plan_server_merge", entity.TargetServerId, entity.SourceServerIds);
+                ValidateReport(entity, report, false);
+            }
+            catch (Exception ex) when (!IsUnknownRemoteOutcome(ex))
+            {
+                await FailAsync(entity, "add");
+                throw;
+            }
             return await MutateAsync(entity.Id, "add", async (current, _) =>
             {
                 RequireSnapshot(current, entity);
@@ -144,6 +148,21 @@ public class GameAreaMergeService : IAdminApiController
         }
     }
 
+    /// <summary>在锁定参与区服的短事务中检查状态与其他计划占用。明确失败释放占用，重演须重新取得占用。</summary>
+    private async Task RequireAvailableParticipantsAsync(GameAreaMergePlanEntity plan)
+    {
+        var participants = Sources(plan).Append(plan.TargetServerId).ToArray();
+        var areas = await _areaRepository.AsQueryable().ClearFilter()
+            .Where(area => participants.Contains(area.Id)).ToListAsync();
+        if (areas.Any(area => area.ServerStatus == GameServerStatus.Merged || area.IsEnabled != true))
+            throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers);
+        var active = await _repository.AsQueryable().ClearFilter().Where(row => row.IsDeleted == false && row.Id != plan.Id
+            && (row.Status != GameAreaMergePlanStatus.Failed || row.FailureMessage == PendingResult)
+            && row.Status != GameAreaMergePlanStatus.Completed && row.Status != GameAreaMergePlanStatus.Cancelled).ToListAsync();
+        if (active.Any(row => Sources(row).Append(row.TargetServerId).Intersect(participants).Any()))
+            throw BusinessError.Oh(AreaMergeErrorCode.SourceReserved);
+    }
+
     /// <summary>仅草稿或失败计划可重新预演；保存报告供复核。</summary>
     [HttpPost("dryRun")]
     [DisplayName("预演合服计划")]
@@ -157,13 +176,23 @@ public class GameAreaMergeService : IAdminApiController
                 EnsureState(plan, GameAreaMergePlanStatus.Draft, GameAreaMergePlanStatus.Failed);
                 if (IsPending(plan) || string.IsNullOrWhiteSpace(plan.PlanId))
                     throw BusinessError.Oh(AreaMergeErrorCode.InvalidState);
+                if (plan.Status == GameAreaMergePlanStatus.Failed) await RequireAvailableParticipantsAsync(plan);
                 plan.FailureMessage = PendingResult;
                 await PersistAsync(plan);
                 return plan;
             });
-            var report = await _client.DispatchAsync("dry_run_server_merge", entity.TargetServerId, entity.SourceServerIds);
-            ValidateReport(entity, report, true);
-            if (!report.DryRun) throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport);
+            GameAreaMergeReportResponse report;
+            try
+            {
+                report = await _client.DispatchAsync("dry_run_server_merge", entity.TargetServerId, entity.SourceServerIds);
+                ValidateReport(entity, report, true);
+                if (!report.DryRun) throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport);
+            }
+            catch (Exception)
+            {
+                await FailAsync(entity, "dryRun");
+                throw;
+            }
             return await MutateAsync(input.Id, "dryRun", async (plan, _) =>
             {
                 RequireSnapshot(plan, entity);
@@ -247,8 +276,18 @@ public class GameAreaMergeService : IAdminApiController
             return plan;
         });
         if (entity.Status == GameAreaMergePlanStatus.Completed) return ToResponse(entity);
-        // Server 合服协议支持 AlreadyExecuted 回放；超时仍保留 Executing，不能标成普通失败重跑。
-        var report = await _client.DispatchAsync("execute_server_merge", entity.TargetServerId, entity.SourceServerIds);
+        // Server 合服协议支持 AlreadyExecuted 回放；超时或网关/服务不可用等结果未知场景保留 Executing，
+        // 仅明确派发失败可释放占用；无法证明结果的报告保留执行占位，以供核对。
+        GameAreaMergeReportResponse report;
+        try
+        {
+            report = await _client.DispatchAsync("execute_server_merge", entity.TargetServerId, entity.SourceServerIds);
+        }
+        catch (Exception ex) when (!IsUnknownRemoteOutcome(ex))
+        {
+            await FailAsync(entity, "execute");
+            throw;
+        }
         ValidateReport(entity, report, true);
         if (report.DryRun || report.GlobalDomainRowsTouched != 0)
             throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport);
@@ -290,7 +329,7 @@ public class GameAreaMergeService : IAdminApiController
     private async Task<T> TransactionAsync<T>(Func<Task<T>> mutation)
     {
         // 外层事务会将占位回滚并跨远端请求持锁，必须由本服务完成提交。
-        if (_repository.Context.Ado.Transaction != null) throw new InvalidOperationException("Merge operations require an independent transaction.");
+        if (_repository.Context.Ado.Transaction != null) throw BusinessError.Oh(AreaMergeErrorCode.InvalidState);
         await _repository.Context.Ado.BeginTranAsync();
         try
         {
@@ -314,6 +353,42 @@ public class GameAreaMergeService : IAdminApiController
             throw BusinessError.Oh(AreaMergeErrorCode.InvalidState);
     }
 
+    /// <summary>
+    /// 判断远端合服异常是否属于结果未知场景（超时、408/502/503/504 网关不可用或残缺传输信封）；
+    /// 结果未知时不能落普通失败，须保留占位状态待核对或超时回收。
+    /// </summary>
+    private static bool IsUnknownRemoteOutcome(Exception exception)
+    {
+        if (exception is OperationCanceledException or TimeoutException or InvalidOperationException or System.Text.Json.JsonException
+            || exception is HttpRequestException { HttpRequestError: HttpRequestError.ResponseEnded or HttpRequestError.InvalidResponse or HttpRequestError.HttpProtocolError })
+        {
+            return true;
+        }
+
+        return exception is HttpRequestException
+        {
+            StatusCode: HttpStatusCode.RequestTimeout
+                        or HttpStatusCode.BadGateway
+                        or HttpStatusCode.ServiceUnavailable
+                        or HttpStatusCode.GatewayTimeout,
+        };
+    }
+
+    /// <summary>在短事务内重锁原计划并验证父链归属与乐观锁快照，确认无并发变更后落 Failed 并清除占位标记。</summary>
+    private async Task FailAsync(GameAreaMergePlanEntity snapshot, string action)
+    {
+        await MutateAsync(snapshot.Id, action, async (plan, _) =>
+        {
+            RequireSnapshot(plan, snapshot);
+            // ExecutionStartedTime 只记录是否曾进入执行，落 Failed 不得清除，否则已进入执行的计划会被错误恢复为可取消。
+            plan.Status = GameAreaMergePlanStatus.Failed;
+            plan.FailedTime = Now();
+            // 不将含 URL/凭证的底层异常保存为可见报告。
+            plan.FailureMessage = ((int)AreaMergeErrorCode.DispatchFailed).ToString(CultureInfo.InvariantCulture);
+            await PersistAsync(plan);
+            return true;
+        });
+    }
 
     /// <summary>保留父链与乐观版本条件，必须位于已校验父链的事务中。</summary>
     private async Task PersistAsync(GameAreaMergePlanEntity entity)

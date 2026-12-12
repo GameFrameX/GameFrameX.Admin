@@ -8,6 +8,7 @@ using GameFrameX.Core.Const;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Service.User;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
@@ -275,7 +276,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             Repository<GamePenaltyEntity>(),
             userContext,
             linkService);
-        return new OnlineReportCaseService(onlineServerClient, factory, penaltyService, linkService, _db);
+        return new OnlineReportCaseService(onlineServerClient, factory, penaltyService, linkService, new ApplicationMutationAuthorizationService(_db));
     }
 
     private async Task SeedScopeAsync()

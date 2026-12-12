@@ -96,9 +96,14 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     }
 
 
+    /// <summary>短事务已验证的角色、管理地址和派发占位。</summary>
+    private sealed record PreparedRoleOperation(
+        Entity.Business.Game.GameRoleEntity Role,
+        string Address,
+        Entity.Business.Game.OperationsParentMutationEntity Operation);
+
     /// <summary>短事务内锁定角色和父区服，保存已授权请求；提交后才允许调用远端。</summary>
-    private async Task<(Entity.Business.Game.GameRoleEntity Role, string Address, Entity.Business.Game.OperationsParentMutationEntity Operation)>
-        RequireRoleAsync(UpdateGameRoleEntityRequest input, string route, string command, object request)
+    private async Task<PreparedRoleOperation> RequireRoleAsync(UpdateGameRoleEntityRequest input, string route, string command, object request)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
         if (!long.TryParse(input.RoleId, out var id))
@@ -117,7 +122,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
             var address = GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, command);
             var operation = await GameFrameX.Application.GmCenter.OperationsParentMutation.ClaimAsync(Repository.Context,
                 applicationId, id, route, new { Role = role, Request = request });
-            return (role, address, operation);
+            return new PreparedRoleOperation(role, address, operation);
         });
     }
 
@@ -152,13 +157,13 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     public async Task UpdateToSandBoxAsync(UpdateGameRoleEntityRequest input)
     {
         var request = new PlayerSetSandBoxRequest { IsSandbox = true };
-        var (gameRoleEntity, areaAddress, operation) = await RequireRoleAsync(input, "api/gameRole/updateToSandBox", "req_player_set_sand_box", request);
-        var content = await _httpClient.PostJsonToStringAsync(areaAddress, request);
+        var prepared = await RequireRoleAsync(input, "api/gameRole/updateToSandBox", "req_player_set_sand_box", request);
+        var content = await _httpClient.PostJsonToStringAsync(prepared.Address, request);
         var respPlayerSetSandBoxResponse = content.ToHttpJsonResult<PlayerSetSandBoxResponse>();
         // 设置成功
         if (respPlayerSetSandBoxResponse.IsSuccess)
         {
-            await CompleteRoleAsync(gameRoleEntity, operation, role => role.IsSandbox = true);
+            await CompleteRoleAsync(prepared.Role, prepared.Operation, role => role.IsSandbox = true);
             return;
         }
 
@@ -198,13 +203,13 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     public async Task UpdateToUnSandBoxAsync(UpdateGameRoleEntityRequest input)
     {
         var request = new PlayerSetSandBoxRequest { IsSandbox = false };
-        var (gameRoleEntity, areaAddress, operation) = await RequireRoleAsync(input, "api/gameRole/updateToUnSandBox", "req_player_set_sand_box", request);
-        var content = await _httpClient.PostJsonToStringAsync(areaAddress, request);
+        var prepared = await RequireRoleAsync(input, "api/gameRole/updateToUnSandBox", "req_player_set_sand_box", request);
+        var content = await _httpClient.PostJsonToStringAsync(prepared.Address, request);
         var respPlayerSetSandBoxResponse = content.ToHttpJsonResult<PlayerSetSandBoxResponse>();
         // 设置成功
         if (respPlayerSetSandBoxResponse.IsSuccess)
         {
-            await CompleteRoleAsync(gameRoleEntity, operation, role => role.IsSandbox = false);
+            await CompleteRoleAsync(prepared.Role, prepared.Operation, role => role.IsSandbox = false);
             return;
         }
 
@@ -221,13 +226,13 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     public async Task SyncAsync(UpdateGameRoleEntityRequest input)
     {
         var request = new PlayerGetInfoRequest();
-        var (gameRoleEntity, areaAddress, operation) = await RequireRoleAsync(input, "api/gameRole/sync", "req_player_get_info", request);
-        var content = await _httpClient.PostJsonToStringAsync(areaAddress, request);
+        var prepared = await RequireRoleAsync(input, "api/gameRole/sync", "req_player_get_info", request);
+        var content = await _httpClient.PostJsonToStringAsync(prepared.Address, request);
         var respPlayerSetSandBoxResponse = content.ToHttpJsonResult<PlayerGetInfoResponse>();
         // 设置成功
         if (respPlayerSetSandBoxResponse.IsSuccess)
         {
-            await CompleteRoleAsync(gameRoleEntity, operation, role =>
+            await CompleteRoleAsync(prepared.Role, prepared.Operation, role =>
             {
                 role.Level = (int)respPlayerSetSandBoxResponse.Data.PlayerInfo.Level;
                 role.Avatar = respPlayerSetSandBoxResponse.Data.PlayerInfo.Avatar;

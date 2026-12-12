@@ -2,6 +2,7 @@ using GameFrameX.Application.GmCenter.Asset;
 using GameFrameX.Application.GmCenter.Asset.Dto;
 using GameFrameX.Application.ServerCenter.Online;
 using GameFrameX.Core.Exceptions;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
 using SqlSugar;
@@ -286,7 +287,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
     private OnlineAssetGrantCommandService CreateService(IOnlineServerClient onlineServerClient)
     {
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
-        return new OnlineAssetGrantCommandService(onlineServerClient, factory, _db);
+        return new OnlineAssetGrantCommandService(onlineServerClient, factory, new ApplicationMutationAuthorizationService(_db));
     }
 
     public void Dispose()

@@ -14,7 +14,7 @@ public sealed class OperationsParentMutationEntity : EntityBasic
     public long ApplicationId { get; set; }
 
     /// <summary>实际授权动作路由。</summary>
-    [SugarColumn(Length = 256)]
+    [SugarColumn(Length = EntityStringLength.Length256)]
     public string Route { get; set; } = string.Empty;
 
     /// <summary>持久化原目标主键。</summary>

@@ -5,7 +5,10 @@ namespace GameFrameX.Application.Platform.Job;
 /// <summary>平台作业只能选择服务端已知实现；脚本与任意 HTTP 配置不能证明应用边界。</summary>
 internal static class PlatformJobTypes
 {
-    private static readonly (Type Type, string? AssemblyName)[] Types =
+    /// <summary>内置作业实现及其受信任程序集。</summary>
+    private sealed record PlatformJobTypeEntry(Type Type, string? AssemblyName);
+
+    private static readonly PlatformJobTypeEntry[] Types =
     {
         Entry(typeof(GameFrameX.Core.Job.LogJob)),
         Entry(typeof(GameFrameX.Core.Job.OnlineUserJob)),
@@ -14,7 +17,7 @@ internal static class PlatformJobTypes
         Entry(typeof(GameTimeJobDispatchJob)),
     };
 
-    private static (Type, string?) Entry(Type type) => (type, type.Assembly.GetName().Name);
+    private static PlatformJobTypeEntry Entry(Type type) => new(type, type.Assembly.GetName().Name);
 
     internal static bool Contains(Type? type)
     {
