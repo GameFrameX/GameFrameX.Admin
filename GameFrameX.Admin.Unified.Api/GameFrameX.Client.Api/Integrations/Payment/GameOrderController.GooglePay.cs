@@ -80,6 +80,10 @@ public partial class GameOrderController
                     var voidedPurchase = googleWebHookInputGooglePlayNotification.VoidedPurchaseNotification;
                     LogHelper.Info($"收到Google Play退款通知，订单ID: {voidedPurchase.OrderId}, 退款原因: {voidedPurchase.VoidedReason}, 退款来源: {voidedPurchase.VoidedSource}");
                     var orderId = voidedPurchase.OrderId;
+                    if (string.IsNullOrWhiteSpace(orderId))
+                    {
+                        return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                    }
 
                     var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == orderId);
                     if (gameOrderEntity != null)
