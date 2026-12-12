@@ -4,12 +4,13 @@ import {readField} from './admin-stack';
 
 // 独立环境的真实登录、上传、受认证内容流及本地匿名拒绝。
 test.use({storageState: {cookies: [], origins: []}});
-test('本人签名经认证 Blob 展示，上传与重载不暴露匿名静态内容', async ({page, playwright}) => {
+for (const identity of ['admin', 'superadmin'] as const) {
+test(`${identity} 本人签名经认证 Blob 展示，上传与重载不暴露匿名静态内容`, async ({page, playwright}) => {
   const api = process.env.E2E_ADMIN_API_URL!;
   expect(api).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   await page.goto('/#/login');
-  await page.locator('#login-account').fill(process.env.E2E_ACCOUNT!);
-  await page.locator('#login-password').fill(process.env.E2E_PASSWORD!);
+  await page.locator('#login-account').fill(identity === 'admin' ? process.env.E2E_ACCOUNT! : process.env.E2E_SUPERADMIN_ACCOUNT!);
+  await page.locator('#login-password').fill(identity === 'admin' ? process.env.E2E_PASSWORD! : process.env.E2E_SUPERADMIN_PASSWORD!);
   const login = page.waitForResponse(response => /\/api\/systemAuth\/login$/i.test(response.url()) && response.request().method() === 'POST');
   await page.locator('.login-submit').click();
   expect((await (await login).json()).code).toBe(0);
@@ -48,3 +49,4 @@ test('本人签名经认证 Blob 展示，上传与重载不暴露匿名静态�
     await anonymous.dispose();
   }
 });
+}

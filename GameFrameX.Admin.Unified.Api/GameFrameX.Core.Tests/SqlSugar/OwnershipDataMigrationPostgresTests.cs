@@ -251,8 +251,8 @@ public sealed class OwnershipDataMigrationPostgresTests
         });
     }
 
-    private static string JobSnapshot(ISqlSugarClient db) => System.Text.Json.JsonSerializer.Serialize(
-        db.Ado.GetDataTable("SELECT * FROM system_job_detail_entity ORDER BY id").Rows.Cast<System.Data.DataRow>().Select(row => row.ItemArray));
+    private static string JobSnapshot(ISqlSugarClient db) => global::System.Text.Json.JsonSerializer.Serialize(
+        db.Ado.GetDataTable("SELECT * FROM system_job_detail_entity ORDER BY id").Rows.Cast<global::System.Data.DataRow>().Select(row => row.ItemArray));
 
     private static PostgresTestDatabase Database()
     {

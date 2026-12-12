@@ -18,9 +18,6 @@ import urllib.error
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[2]
-SPECIAL = ['application-query-isolation', 'application-members', 'application-shell',
-           'application-zone-acceptance', 'application-audit-ui', 'application-audit-read-isolation',
-           'application-business-acceptance', 'application-operations-read', 'application-crud-isolation']
 
 
 def lower(value):
@@ -162,7 +159,7 @@ class Fixture:
             self.insert('log_operation_entity', dict(id=8141400000001+n, application_id=app, source_module='gameMail', event_scope='Application', display_title='AUDITUI-'+label+'-visible', action_name='AUDITUI-'+label+'-visible', message='AUDITUI-'+label+'-sensitive', request_param='AUDITUI-'+label+'-payload', log_date_time=1797100000, created_time=1797100000, is_deleted=False))
         for n, scope in enumerate(['Global', 'Unknown']):
             marker = 'AUDITUI-PLATFORM-visible' if n == 0 else 'AUDITUI-UNKNOWN-hidden'
-            self.insert('system_log_operation_entity', dict(id=8141400000003+n, event_scope=scope, display_title=marker, action_name=marker, message=marker, log_date_time=1797100000, created_time=1797100000, is_deleted=False))
+            self.insert('system_log_operation_entity', dict(id=8141400000003+n, event_scope=scope, display_title=marker, action_name=marker, message='AUDITUI-PLATFORM-sensitive' if n == 0 else 'AUDITUI-UNKNOWN-sensitive', log_date_time=1797100000, created_time=1797100000, is_deleted=False))
         return e
 
     def audit_read(self):
@@ -171,7 +168,7 @@ class Fixture:
         uid, password = self.account('audit_read')
         self.grant(apps[0], uid, [role])
         for n, marker in enumerate(['C412-A-visible', 'C412-B-hidden', 'C412-Unknown-hidden']):
-            self.insert('log_operation_entity', dict(id=8141500000010+n, application_id=apps[n] if n < 2 else 0, source_module='gameMail', event_scope='Application' if n < 2 else 'Unknown', display_title=marker, action_name=marker, message=marker, log_date_time=int(time.time()), created_time=int(time.time()), is_deleted=False))
+            self.insert('log_operation_entity', dict(id=8141500000010+n, application_id=apps[n] if n < 2 else None, source_module='gameMail', event_scope='Application' if n < 2 else 'Unknown', display_title=marker, action_name=marker, message=marker, log_date_time=int(time.time()), created_time=int(time.time()), is_deleted=False))
         return dict(E2E_ACCOUNT='audit_read', E2E_PASSWORD=password, E2E_AUDIT_APPLICATION_ID=str(apps[0]))
 
     def business(self, receiver_port):
@@ -196,7 +193,7 @@ class Fixture:
 
     def operations(self):
         apps = {label: self.app('operations-edge-' + label, 'OPERATIONS_' + label) for label in ['A', 'B']}
-        role = self.role('operations_read', 1, ['gameHome:GetOnline', 'gameAreaEntity:page', 'gameMailTemplateCategoryEntity:page', 'gameOrderEntity:page', 'gameOrderEntity:detail', 'gameOrderEntity:summary'])
+        role = self.role('operations_read', 1, ['permission:auto:gamehome:overview', 'gameAreaEntity:page', 'gameMailTemplateCategoryEntity:page', 'gameOrderEntity:page', 'gameOrderEntity:detail', 'gameOrderEntity:summary'])
         user, password = self.account('operations_read')
         self.grant(apps['A'], user, [role])
         for label in ['A', 'B']:
@@ -206,6 +203,22 @@ class Fixture:
             for n in range(2 if label == 'A' else 1):
                 self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], role_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         return dict(E2E_ACCOUNT='operations_read', E2E_PASSWORD=password, E2E_OPERATIONS_APPLICATION_ID=str(apps['A']), E2E_OPERATIONS_VISIBLE_MARKER='operations-A-marker', E2E_OPERATIONS_HIDDEN_MARKER='operations-B-marker')
+
+    def normal(self, app, provision_port, merge_port):
+        # Parameterized existing harness-data preparation; all writes use formal APIs.
+        template = 'E2E 开服模板'
+        self.api('gameAreaClassify/add', dict(name=template, description='Isolated regression fixture', httpManagerUrl=f'http://127.0.0.1:{provision_port}', dockerRegister='localhost', imageName='joint-test', containerNetName='joint-isolated'), app)
+        classify = self.rows('SELECT id FROM game_area_classify_entity WHERE application_id='+str(app)+' AND name='+quote(template))[0]['id']
+        names = ['E2E-区服一', 'E2E-区服二', 'Harness Target', 'Harness Source 1', 'Harness Source 2']
+        for name in names:
+            self.api('gameArea/add', dict(id='0', name=name, description='Isolated regression fixture', classifyId=str(classify), httpManageUrl=f'http://127.0.0.1:{merge_port}', tcpSocketUrl='tcp://127.0.0.1:9', webSocketUrl='ws://127.0.0.1:9', capacity=100, creationTime=1797000000, lastMaintenanceTime=1797000000, serverVersion='1.0', serverType='Game', isEnabled=True, serverStatus=1, language=0, onlineAdminApiPrefix='online/admin', serverParams='{}', allowedPlayerProfile='[]', serverEvents='[]', accessControls='[]'), app)
+        self.api('channelDefinition/add', dict(name='Harness official', code='harness_official', description='Isolated regression fixture', platformCode='all', isEnabled=True), app)
+        channel = self.rows('SELECT id FROM channel_definition_entity WHERE application_id='+str(app)+" AND code='harness_official'")[0]['id']
+        packages = []
+        for package in ['com.e2e.pkg.alpha', 'com.e2e.pkg.beta', 'com.gameframex.e2e']:
+            self.api('gameAppPackage/add', dict(name=package, packageName=package, platformCode='iOS', platformName='iOS', channelId=str(channel), packageKind=1), app)
+            packages.append(self.rows('SELECT id FROM game_app_package_entity WHERE application_id='+str(app)+' AND package_name='+quote(package))[0]['id'])
+        return dict(E2E_PACKAGE_A_ID=str(packages[0]), E2E_PACKAGE_B_ID=str(packages[1]), E2E_MERGE_TARGET_NAME='Harness Target', E2E_MERGE_SOURCE_NAMES=json.dumps(['Harness Source 1', 'Harness Source 2']), E2E_PROVISION_TEMPLATE_NAME=template, E2E_PROVISION_STUB_PORT=str(provision_port), E2E_CRUD_APPLICATION_ID=str(app))
 
     def control(self, args):
         if args == ['snapshot']:
@@ -280,10 +293,10 @@ def wait_http(process, url):
         if process.poll() is not None:
             raise RuntimeError('Host exited; inspect private runtime log')
         try:
-            with urllib.request.urlopen(url, timeout=2):
+            from urllib.parse import urlparse
+            address = urlparse(url)
+            with socket.create_connection((address.hostname, address.port), timeout=2):
                 return
-        except urllib.error.HTTPError:
-            return  # Middleware is listening, even if the root has no route.
         except (OSError, TimeoutError):
             time.sleep(0.5)
     raise RuntimeError('Host readiness timed out: '+url)
@@ -416,12 +429,17 @@ def run(args):
             fixture.login()
             edge('operations', ['e2e/tests/application-operations-read.e2e.ts'], fixture.operations())
         if 'normal' in selected:
+            fixture.login()
+            fixture.app(env['E2E_APPLICATION_NAME'], 'C415_HARNESS_A')
             setup = edge('normal-setup', ['--project=setup-admin'], setup=True)
             if setup == 0:
                 fixture.login()
                 app = fixture.rows('SELECT id FROM application_entity WHERE name='+quote(env['E2E_APPLICATION_NAME']))[0]['id']
-                fixture.areas(app, 'Regression ', 2)
-                env['E2E_CRUD_APPLICATION_ID'] = str(app)
+                provision_port, merge_port = free_port(), free_port()
+                env.update(fixture.normal(app, provision_port, merge_port))
+                merge = subprocess.Popen(['node', 'e2e/stubs/server-merge.mjs'], cwd=vue, env=dict(os.environ, MERGE_STUB_PORT=str(merge_port)), stdout=(work/'Merge.log').open('w'), stderr=subprocess.STDOUT)
+                processes.append(merge)
+                wait_http(merge, f'http://127.0.0.1:{merge_port}')
             edge('normal', [], ignore='**/application-*.e2e.ts')
             if setup == 0:
                 edge('crud', ['e2e/tests/application-crud-isolation.e2e.ts'])

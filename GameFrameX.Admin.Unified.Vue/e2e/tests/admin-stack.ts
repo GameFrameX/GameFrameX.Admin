@@ -138,7 +138,8 @@ export async function grantTestApplicationAdministrator(page: Page, userId: stri
   await dialog.getByLabel('已有后台账号 ID', { exact: true }).fill(userId);
   await dialog.locator('.p-multiselect').click();
   await page.getByRole('option', { name: String(readField(administrator, 'name')), exact: true }).click();
-  await dialog.locator('.p-dialog-title').click();
+  await dialog.locator('.p-multiselect-dropdown').click();
+  await expect(page.locator('.p-multiselect-overlay:visible')).toHaveCount(0);
   const pending = page.waitForResponse(response => response.url().includes('/api/applicationMember/grant'));
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   const response = await pending;
