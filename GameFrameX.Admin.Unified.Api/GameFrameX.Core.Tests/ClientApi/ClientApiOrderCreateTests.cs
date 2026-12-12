@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Client.Api.Services.PayVerification;
 using GameFrameX.Client.Api.Integrations.Payment.Dto;
 using GameFrameX.Client.Api.Services;
@@ -44,6 +45,28 @@ public sealed class ClientApiOrderCreateTests
         Assert.Equal("provider-order-1", data.GetProperty("OrderId").GetString());
         Assert.Equal(OrderStatusEnum.Unpaid, saved.Status);
         Assert.Equal(650u, saved.Amount);
+    }
+
+    [Fact]
+    public async Task GameOrder_Create_SkipsPaymentOrderWhenGameServerReturnsNoPaymentRequired()
+    {
+        using var db = new ClientApiTestDb();
+        db.SeedAreaClassify(10);
+        db.SeedArea(2001, 10);
+        db.SeedRole(3001, 1001, 2001);
+        var gameServer = new ClientApiRecordingHttpHandler();
+        const string path = "/game/api/req_player_create_order";
+        gameServer.SetJson(path, HttpJsonResultData<string>.Success("{\"IsNeedPay\":false}").ToString());
+        var controller = CreateController(db, new TestPaymentChannelFactory(), gameServer);
+        db.AttachContext(controller);
+
+        var result = await controller.Create(new CreateGameOrderEntityRequest { RoleId = 3001, AreaId = 2001, Sku = 9001 });
+
+        var root = ClientApiResultReader.Read(result);
+        Assert.Equal(0, ClientApiResultReader.Code(root));
+        Assert.False(ClientApiResultReader.Data(root).GetProperty("IsNeedPay").GetBoolean());
+        Assert.Equal(path, Assert.Single(gameServer.RequestPaths));
+        Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
     }
 
     [Fact]
@@ -99,14 +122,14 @@ public sealed class ClientApiOrderCreateTests
         Assert.Equal(0, orderCount);
     }
 
-    private static GameOrderController CreateController(ClientApiTestDb db, IPaymentChannelFactory factory)
+    private static GameOrderController CreateController(ClientApiTestDb db, IPaymentChannelFactory factory, ClientApiRecordingHttpHandler? gameServer = null)
     {
         db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity));
         return new GameOrderController(
             db.Repository<GameOrderEntity>(),
             FakeOptionsProvider.WithAreaPolicy(false),
             db.Repository<GameRoleEntity>(),
-            new HttpClient(ClientApiRecordingHttpHandler.WithGameServerDefaults(), false),
+            new HttpClient(gameServer ?? ClientApiRecordingHttpHandler.WithGameServerDefaults(), false),
             new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(ClientApiRecordingHttpHandler.WithGameServerDefaults())),
             factory,
             new TestGooglePubSubPushAuthenticator(),
