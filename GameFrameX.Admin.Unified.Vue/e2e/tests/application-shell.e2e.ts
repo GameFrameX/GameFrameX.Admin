@@ -45,8 +45,13 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
         await page.getByRole('dialog').getByRole('button', {name: '保存', exact: true}).click();
         const envelope = await (await created).json();
         expect(envelope.code).toBe(0);
-        ids.push(String(readField(envelope.data, 'id')));
-        await expect(page.getByRole('combobox', {name: '选择应用', exact: true})).toContainText(name);
+        const id = String(readField(envelope.data, 'id'));
+        expect(id).toMatch(/^[1-9]\d*$/);
+        ids.push(id);
+        const selector = page.getByRole('combobox', {name: '选择应用', exact: true});
+        await expect(selector).toContainText(name);
+        await expect(selector).toBeEnabled();
+        await expect(page).toHaveURL(/#\/application-context$/);
     }
     await select(page, names[0]);
     const mailPage = page.waitForResponse(r => r.url().includes('/api/gameMailTemplateCategory/page'));

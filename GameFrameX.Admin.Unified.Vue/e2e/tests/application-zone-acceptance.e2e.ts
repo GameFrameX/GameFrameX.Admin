@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Response } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { navigateByMenu, shot } from './helpers';
 import { readField } from './admin-stack';
 
@@ -104,17 +105,37 @@ test('区服运维：A 两服、开服模板与合服源目标均不出现 B', a
   await page.keyboard.press('Escape');
   const plans = response(page, 'gameAreaMerge/page');
   await navigateByMenu(page, '合服', '区服');
-  expect((await (await plans).json()).code).toBe(0);
+  const planResponse = await plans;
+  expect((await planResponse.json()).code).toBe(0);
   await page.locator('[data-testid="merge-page"]').getByRole('button', { name: '新建计划', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('#merge-target').click();
-  await expect(page.getByRole('option', { name: 'Zones A1', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Zones B1', exact: true })).toHaveCount(0);
-  await page.getByRole('option', { name: 'Zones A1', exact: true }).click();
-  await dialog.locator('#merge-sources').click();
-  await expect(page.getByRole('option', { name: 'Zones A2', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Zones B1', exact: true })).toHaveCount(0);
+  const options = page.getByRole('listbox').filter({ visible: true }).getByRole('option');
+  await expect(options).toHaveCount(2);
+  await expect.poll(async () => (await options.allTextContents()).map(name => name.trim()).sort()).toEqual(['Zones A1', 'Zones A2']);
+  await options.filter({ hasText: /^Zones A1$/ }).click();
+  const sources = dialog.locator('.p-multiselect');
+  await sources.click();
+  await expect(options).toHaveText(['Zones A2']);
+  await options.click();
+  await page.keyboard.press('Escape');
+  await expect(sources).toContainText('Zones A2');
   await shot(page, 'A-merge-source-target-options');
+
+  const snapshot = () => JSON.parse(execFileSync('python3', ['e2e/joint-fixtures.py', 'control', 'zone-snapshot'], { encoding: 'utf8' }));
+  const before = snapshot();
+  const area = (name: string) => before.areas.find((row: { name: string }) => row.name === name).id;
+  const headers = planResponse.request().headers();
+  const denied = await page.request.post(new URL('/api/gameAreaMerge/add', planResponse.url()).href, {
+    headers: { Authorization: headers.authorization, 'X-Application-Id': setting('E2E_ZONES_A') },
+    data: { targetServerId: area('Zones A1'), sourceServerIds: [area('Zones B1')], reason: 'Isolated cross-application check' },
+  });
+  expect(denied.status()).toBe(404);
+  const denial = await denied.json();
+  expect(denial.code).toBe(20000001);
+  const after = snapshot();
+  expect(after).toEqual(before);
+  await test.info().attach('cross-application-merge', { body: JSON.stringify({ status: denied.status(), code: denial.code, before, after }), contentType: 'application/json' });
 });
 
 test('双应用切换：真实响应晚到不可恢复 A 列表或总数，刷新保持 B', async ({ page }) => {

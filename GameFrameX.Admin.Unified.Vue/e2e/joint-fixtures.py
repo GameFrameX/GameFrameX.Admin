@@ -17,6 +17,8 @@ import time
 import urllib.error
 import urllib.request
 
+from business_fixture_data import legacy_order_export
+
 REPO = Path(__file__).resolve().parents[2]
 
 
@@ -109,18 +111,18 @@ class Fixture:
                 values[key] = False if kind == 'boolean' else ('' if kind in ('text', 'character varying', 'character') else 0)
         self.sql('INSERT INTO ' + table + ' (' + ','.join(values) + ') VALUES (' + ','.join(quote(v) for v in values.values()) + ')')
 
-    def areas(self, app, label, count):
+    def areas(self, app, label, count, receiver_port=9):
         self.api('gameAreaClassify/add', {'name': label + ' class', 'description': 'Isolated acceptance', 'httpManagerUrl': 'http://127.0.0.1:9'}, app)
         classify = self.rows('SELECT id FROM game_area_classify_entity WHERE application_id=' + str(app))[0]['id']
         for n in range(1, count + 1):
-            self.api('gameArea/add', {'id': '0', 'name': f'{label}{n}', 'description': 'Isolated acceptance', 'classifyId': str(classify), 'httpManageUrl': 'http://127.0.0.1:9', 'tcpSocketUrl': 'tcp://127.0.0.1:9', 'webSocketUrl': 'ws://127.0.0.1:9', 'capacity': 100, 'creationTime': 1797000000, 'lastMaintenanceTime': 1797000000, 'serverVersion': '1.0', 'serverType': 'Game', 'isEnabled': True, 'serverStatus': 1, 'language': 0}, app)
+            self.api('gameArea/add', {'id': '0', 'name': f'{label}{n}', 'description': 'Isolated acceptance', 'classifyId': str(classify), 'httpManageUrl': f'http://127.0.0.1:{receiver_port}', 'onlineAdminApiPrefix': 'online/admin', 'tcpSocketUrl': 'tcp://127.0.0.1:9', 'webSocketUrl': 'ws://127.0.0.1:9', 'capacity': 100, 'creationTime': 1797000000, 'lastMaintenanceTime': 1797000000, 'serverVersion': '1.0', 'serverType': 'Game', 'isEnabled': True, 'serverStatus': 1, 'language': 0}, app)
 
-    def zones(self):
+    def zones(self, receiver_port):
         e = {}
         for label, count in [('A', 2), ('B', 1)]:
             app = self.app('Zones ' + label, 'ZONES' + label)
             e['E2E_ZONES_' + label] = str(app)
-            self.areas(app, 'Zones ' + label, count)
+            self.areas(app, 'Zones ' + label, count, receiver_port)
             self.api('channelDefinition/add', {'name': 'Zones ' + label + ' channel', 'code': 'zones_' + label.lower(), 'description': 'Isolated acceptance', 'platformCode': 'all', 'isEnabled': True}, app)
             channel = self.rows('SELECT id FROM channel_definition_entity WHERE application_id=' + str(app))[0]['id']
             for n in range(1, 3):
@@ -136,7 +138,7 @@ class Fixture:
                 self.grant(int(e['E2E_ZONES_A']), uid, [role])
         platform = self.role('zones_account_admin', 0, predicate="key LIKE 'systemUser:%'")
         _, password = self.account('zones_account_only', [platform])
-        e.update(E2E_ACCOUNT='zones_account_only', E2E_PASSWORD=password, E2E_ZONES_ISOLATED='1')
+        e.update(E2E_ACCOUNT='zones_account_only', E2E_PASSWORD=password, E2E_ZONES_ISOLATED='1', E2E_ZONES_PRIVATE=str(self.work/'private.json'))
         return e
 
     def audit(self):
@@ -181,6 +183,7 @@ class Fixture:
         roles = {kind: self.role('business_' + kind, 1, keys) for kind, keys in {
             'mail': ['gameMailEntity:page', 'gameMailEntity:detail', 'gameMailEntity:send'],
             'order': ['gameOrderEntity:page', 'gameOrderEntity:detail'],
+            'mailPage': ['gameMailEntity:page', 'gameMailEntity:send'], 'orderPage': ['gameOrderEntity:page'],
             'export': ['gameOrderEntity:export'], 'send': ['gameOrderEntity:send']}.items()}
         user, password = self.account('business_acceptance')
         for label, kind in [('A', 'mail'), ('B', 'order')]:
@@ -192,6 +195,8 @@ class Fixture:
             self.insert('game_mail_entity', dict(id=941500301+n, application_id=apps[label], area_id=area, title='Business mail '+label, body='Isolated acceptance', status=0, player_id_list_json=json.dumps([str(player)]), is_all_post=False, expiration_time=int(time.time())+86400, is_deleted=False, attachments_json='[]'))
             self.insert('game_order_entity', dict(id=941500401+n, application_id=apps[label], area_id=area, role_id=str(player), account_id=str(941500201+n), order_id='Business order '+label, amount=100+n, status=2, content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), sku=941500501+n, pay_channel='acceptance', provider_transaction_id='business-'+label, is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         self.insert('game_mail_entity', dict(id=941500303, application_id=apps['A'], area_id=941500001, title='Business cross recipient', body='Must reject', status=0, player_id_list_json='["941500102"]', is_all_post=False, is_deleted=False, attachments_json='[]'))
+        self.insert('game_mail_entity', dict(id=941500304, application_id=apps['A'], area_id=941500001, title='Business followup mail', body='Valid followup', status=0, player_id_list_json='["941500101"]', is_all_post=False, expiration_time=int(time.time())+86400, is_deleted=False, attachments_json='[]'))
+        self.insert('file_entity', legacy_order_export(self.work/'api/GameFrameX.Web.Api/wwwroot', apps['B']))
         self.c['business'] = dict(applications=apps, roles=roles, user=user)
         self.persist()
         return dict(E2E_BUSINESS_ACCOUNT='business_acceptance', E2E_BUSINESS_PASSWORD=password, E2E_BUSINESS_PRIVATE=str(self.work/'private.json'))
@@ -231,10 +236,23 @@ class Fixture:
         return dict(E2E_PACKAGE_A_ID=str(packages[0]), E2E_PACKAGE_B_ID=str(packages[1]), E2E_MERGE_TARGET_NAME='Harness Target', E2E_MERGE_SOURCE_NAMES=json.dumps(['Harness Source 1', 'Harness Source 2']), E2E_PROVISION_TEMPLATE_NAME=template, E2E_PROVISION_STUB_PORT=str(provision_port), E2E_CRUD_APPLICATION_ID=str(app))
 
     def control(self, args):
-        if args == ['snapshot']:
+        if args == ['zone-snapshot']:
+            print(json.dumps(dict(areas=self.rows('SELECT * FROM game_area_entity ORDER BY id'),
+                                  plans=self.rows('SELECT * FROM game_area_merge_plan_entity ORDER BY id'),
+                                  tasks=self.rows('SELECT * FROM game_time_job_entity ORDER BY id'),
+                                  dispatches=(self.work/'receiver-paths.log').read_text().splitlines())))
+        elif len(args) == 3 and args[0] == 'switch':
+            _, label, kind = args
+            b = self.c['business']
+            application = b['applications'][label]
+            self.token = self.c['controlToken']
+            self.api('applicationMember/revoke', dict(applicationId=application, userId=b['user']), application)
+            self.grant(application, b['user'], [b['roles'][kind]])
+        elif args == ['snapshot']:
             result = {key: self.rows(query) for key, query in {
                 'mails': 'SELECT id,application_id,status FROM game_mail_entity ORDER BY id',
                 'orders': 'SELECT id,application_id,status FROM game_order_entity ORDER BY id',
+                'files': 'SELECT id,application_id,file_scope,source_module,file_path,file_name,suffix,url FROM file_entity ORDER BY id',
                 'fulfillments': 'SELECT application_id,order_id,status,operator_id,type FROM game_order_fulfillment_entity ORDER BY id'}.items()}
             result['deliveries'] = json.loads((self.work/'deliveries.json').read_text())
             print(json.dumps(result))
@@ -261,11 +279,14 @@ def quote(value):
 
 def receiver(work):
     records = []
+    (work/'receiver-paths.log').write_text('')
     save(work/'deliveries.json', records)
     class Receiver(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
         def do_POST(self):
+            with (work/'receiver-paths.log').open('a') as log:
+                print(self.path, file=log)
             if self.headers.get('Transfer-Encoding', '').lower() == 'chunked':
                 chunks = []
                 while True:
@@ -411,9 +432,11 @@ def run(args):
             edge('members', ['e2e/tests/application-members.e2e.ts'], {'E2E_APPLICATION_MEMBERS_ISOLATED': '1'})
         if 'shell' in selected:
             edge('shell', ['e2e/tests/application-shell.e2e.ts'])
+        if selected.intersection({'zones', 'business'}):
+            server = receiver(work)
         if 'zones' in selected:
             fixture.login()
-            edge('zones', ['e2e/tests/application-zone-acceptance.e2e.ts'], fixture.zones())
+            edge('zones', ['e2e/tests/application-zone-acceptance.e2e.ts'], fixture.zones(server.server_port))
         if 'audit' in selected:
             fixture.login()
             edge('audit', ['e2e/tests/application-audit-ui.e2e.ts'], fixture.audit())
@@ -422,12 +445,11 @@ def run(args):
             edge('audit-read', ['e2e/tests/application-audit-read-isolation.e2e.ts'], fixture.audit_read())
         if 'business' in selected:
             fixture.login()
-            server = receiver(work)
             business_env = fixture.business(server.server_port)
             # Keep the existing test's control path, with a runtime-only PostgreSQL adapter.
             # No tracked fixture or test is changed; candidate.json records the original source.
             adapter = vue/'e2e/tests/application-business-acceptance.fixture.py'
-            adapter.write_text('import runpy, sys\nsys.argv = ['+repr(str(vue/'e2e/joint-fixtures.py'))+", 'control', *sys.argv[1:]]\nrunpy.run_path(sys.argv[0], run_name='__main__')\n")
+            adapter.write_text('import os, sys\nscript = '+repr(str(vue/'e2e/joint-fixtures.py'))+"\nos.execv(sys.executable, [sys.executable, script, 'control', *sys.argv[1:]])\n")
             fixture.c['controlToken'] = fixture.token
             fixture.persist()
             edge('business', ['e2e/tests/application-business-acceptance.e2e.ts'], business_env)
@@ -506,7 +528,8 @@ def summarize(work):
 
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'control':
-        Fixture(Path(os.environ['E2E_BUSINESS_PRIVATE']).parent).control(sys.argv[2:])
+        config_var = 'E2E_ZONES_PRIVATE' if sys.argv[2:] == ['zone-snapshot'] else 'E2E_BUSINESS_PRIVATE'
+        Fixture(Path(os.environ[config_var]).parent).control(sys.argv[2:])
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--work', type=Path, required=True, help='New private runtime directory; must not exist')

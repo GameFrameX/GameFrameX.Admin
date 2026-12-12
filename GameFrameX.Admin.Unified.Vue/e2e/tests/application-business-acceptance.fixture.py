@@ -16,6 +16,8 @@ import time
 import urllib.error
 import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'e2e'))
+from business_fixture_data import legacy_order_export
 
 def lower(value):
     return {key[0].lower() + key[1:]: item for key, item in value.items()}
@@ -46,16 +48,26 @@ def snapshot(config):
             'mails': 'select id,application_id,status from game_mail_entity order by id',
             'fulfillments': 'select application_id,order_id,status,operator_id,type from game_order_fulfillment_entity order by id',
             'orders': 'select id,application_id,status from game_order_entity order by id',
+            'files': 'select id,application_id,file_scope,source_module,file_path,file_name,suffix,url from file_entity order by id',
         }.items()} | {'deliveries': json.loads(Path(config['deliveries']).read_text())}
 
 def command():
     config = json.loads(Path(os.environ['E2E_BUSINESS_PRIVATE']).read_text())
     if sys.argv[1] == 'snapshot':
         print(json.dumps(snapshot(config)))
-    else:
-        action, kind = sys.argv[1:3]
-        api(config, 'applicationMember/' + action, {'applicationId': config['applications']['B'], 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, config['applications']['B'])
-        print('Formal membership ' + action + ' completed')
+        return
+    action = sys.argv[1]
+    if action == 'switch':
+        # 切换该应用的成员角色：先撤销全部角色再授予目标角色，授权只走正式 API。
+        label, kind = sys.argv[2:4]
+        application = config['applications'][label]
+        api(config, 'applicationMember/revoke', {'applicationId': application, 'userId': config['user']}, application)
+        api(config, 'applicationMember/grant', {'applicationId': application, 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, application)
+        print('Formal membership switch completed')
+        return
+    kind = sys.argv[2]
+    api(config, 'applicationMember/' + action, {'applicationId': config['applications']['B'], 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, config['applications']['B'])
+    print('Formal membership ' + action + ' completed')
 
 def port():
     with socket.socket() as sock:
@@ -149,6 +161,8 @@ def run():
         config['roles'] = {
             'mail': role('business_mail', ['gameMailEntity:page', 'gameMailEntity:detail', 'gameMailEntity:send']),
             'order': role('business_order', ['gameOrderEntity:page', 'gameOrderEntity:detail']),
+            'mailPage': role('business_mail_page', ['gameMailEntity:page', 'gameMailEntity:send']),
+            'orderPage': role('business_order_page', ['gameOrderEntity:page']),
             'export': role('business_export', ['gameOrderEntity:export']),
             'send': role('business_send', ['gameOrderEntity:send']),
         }
@@ -160,6 +174,7 @@ def run():
         for label, kind in [('A', 'mail'), ('B', 'order')]:
             api(config, 'applicationMember/grant', {'applicationId': config['applications'][label], 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, config['applications'][label])
         with database(config) as db:
+            insert(db, 'file_entity', legacy_order_export(host / 'wwwroot', int(config['applications']['B'])))
             for index, label in enumerate(('A', 'B')):
                 application = int(config['applications'][label])
                 area, player = 941500001 + index, 941500101 + index

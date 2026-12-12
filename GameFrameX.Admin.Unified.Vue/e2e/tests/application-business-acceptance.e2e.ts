@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test, expect, type Page, type Response } from '@playwright/test';
+import { test, expect, type APIResponse, type Page, type Response } from '@playwright/test';
+import { readField } from './admin-stack';
 import { navigateByMenu, renderedMenuLeaves, shot } from './helpers';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -27,6 +30,7 @@ function control(...args: string[]) {
 interface Snapshot {
   mails: { id: number; application_id: number; status: number }[];
   orders: { id: number; application_id: number; status: number }[];
+  files: { id: number; application_id: number; file_scope: string; source_module: string; url: string }[];
   fulfillments: { application_id: number; order_id: number; operator_id: number; status: number; type: number }[];
   deliveries: { path: string; roles: number[]; title?: string; isSandbox?: boolean }[];
 }
@@ -83,6 +87,70 @@ async function confirm(page: Page) {
   await page.locator('.p-confirmdialog').getByRole('button', { name: /确定|确认|是/ }).click();
 }
 
+function sessionHeaders(response: Response) {
+  const headers = response.request().headers();
+  expect(headers.authorization).toBeTruthy();
+  return { Authorization: headers.authorization, 'X-Application-Id': headers['x-application-id'] };
+}
+
+async function detailBoundary(page: Page, detail: Response, application: 'A' | 'B', otherId: string) {
+  const headers = sessionHeaders(detail);
+  const otherUrl = new URL(detail.url());
+  // Use the query key emitted by the generated client.
+  const key = [...otherUrl.searchParams.keys()].find(key => key.toLowerCase() === 'id')!;
+  expect(key).toBeTruthy();
+  otherUrl.searchParams.set(key, otherId);
+  const cross = await page.request.get(otherUrl.href, { headers });
+  expect(cross.status()).toBe(404);
+  expect((await cross.json()).code).toBe(20000001);
+  const ownRole = application === 'A' ? 'mail' : 'order';
+  try {
+    control('switch', application, ownRole + 'Page');
+    const forbidden = await page.request.get(detail.url(), { headers });
+    expect(forbidden.status()).toBe(403);
+    expect((await forbidden.json()).code).toBe(20100004);
+    await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).last().click();
+    await select(page, application === 'A' ? 'B' : 'A');
+    await select(page, application);
+    if (application === 'A') await mail(page);
+    else await orders(page);
+    await expect(page.getByRole('button', { name: '详情', exact: true })).toHaveCount(0);
+    await shot(page, application + '-detail-revoked');
+    await test.info().attach('detail-boundary', { body: JSON.stringify({ own: detail.status(), crossApplication: cross.status(), withoutDetail: forbidden.status() }), contentType: 'application/json' });
+  } finally {
+    control('switch', application, ownRole);
+  }
+}
+
+async function rejectedFile(response: APIResponse, status: number) {
+  expect(response.status()).toBe(status);
+  expect(response.headers()['content-disposition']).toBeUndefined();
+  const bytes = await response.body();
+  expect(response.headers()['location']).toBeUndefined();
+  if (bytes.length) {
+    expect(response.headers()['content-type']).toContain('json');
+    const envelope = await response.json();
+    expect(envelope.code).toBe(status === 403 ? 20100004 : 20000001);
+    expect(envelope.data ?? null).toBeNull();
+    expect(envelope.extras ?? null).toBeNull();
+    expect(bytes.toString()).not.toMatch(/Business order|PK\u0003\u0004|UEsDB/);
+  }
+  return { url: response.url(), status, errorBodyBytes: bytes.length, errorBody: bytes.toString('utf8') };
+}
+
+function workbookText(path: string): string {
+  const script = `
+import sys
+from xml.etree import ElementTree
+from zipfile import ZipFile
+with ZipFile(sys.argv[1]) as workbook:
+    for name in workbook.namelist():
+        if name == 'xl/sharedStrings.xml' or (name.startswith('xl/worksheets/') and name.endswith('.xml')):
+            print(''.join(ElementTree.fromstring(workbook.read(name)).itertext()))
+`;
+  return execFileSync('python3', ['-c', script, path], { encoding: 'utf8' });
+}
+
 test('业务矩阵：同一账号 A 仅邮件，B 仅订单，切换后无残留菜单和危险按钮', async ({ page }) => {
   const initial = snapshot();
   await login(page, 'A');
@@ -108,9 +176,15 @@ test('邮件查看含详情：无删除权限仍应可通过真实行按钮打�
   const detailResp = response(page, 'gameMail/detail');
   const row = page.getByRole('row').filter({ hasText: 'Business mail A' });
   await row.getByRole('button', { name: '详情', exact: true }).click();
-  await success(await detailResp);
-  await expect(page.getByRole('dialog')).toContainText('Business mail A');
+  const detail = await detailResp;
+  await success(detail);
+  const data = (await detail.json()).data;
+  for (const key of ['title', 'body', 'areaId', 'playerIdListJson']) {
+    await expect(page.getByRole('dialog')).toContainText(String(readField(data, key)));
+  }
+  expect(pageApis.get(page)?.filter(api => /game(Area|Goods)\/selectString/i.test(api.path))).toEqual([]);
   await shot(page, 'A-mail-detail');
+  await detailBoundary(page, detail, 'A', '941500302');
 });
 
 test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不占发送权', async ({ page }) => {
@@ -160,9 +234,15 @@ test('B 仅订单查看：表格与详情不依赖区服管理、渠道或平台
   await shot(page, 'B-order-table');
   const pending = response(page, 'gameOrder/detail');
   await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '详情', exact: true }).click();
-  await success(await pending);
-  await expect(page.getByRole('dialog')).toContainText('Business order B');
+  const detail = await pending;
+  await success(detail);
+  const data = (await detail.json()).data;
+  for (const key of ['id', 'orderId', 'amount', 'areaId', 'roleId', 'accountId', 'payChannel', 'sku']) {
+    await expect(page.getByRole('dialog')).toContainText(String(readField(data, key)));
+  }
+  await expect(page.getByRole('dialog')).toContainText('1 x1');
   await shot(page, 'B-order-detail');
+  await detailBoundary(page, detail, 'B', '941500401');
 });
 
 test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游戏服收件', async ({ page }) => {
@@ -206,32 +286,46 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     const exportDownloadPath = exportResp.headers()['x-export-download-path'];
     expect(exportFileId, '服务端必须持久化导出文件并返回 X-Export-File-Id').toMatch(/^\d+$/);
     expect(exportDownloadPath, '服务端必须返回受控重取路径').toBe(`/api/file/exportDownload?id=${exportFileId}`);
-    const authHeader = exportResp.request().headers()['authorization'];
-    const appHeader = exportResp.request().headers()['x-application-id'];
-    const apiOrigin = new URL(exportResp.url()).origin;
-    // 撤权前：同一会话通过受控下载端点重取持久化导出文件成功，静态直链返回 404。
-    const reDownloadBefore = await page.request.get(`${apiOrigin}${exportDownloadPath}`, {
-      headers: { Authorization: authHeader, 'X-Application-Id': appHeader },
-    });
+    const headers = sessionHeaders(exportResp);
+    const downloadUrl = new URL(exportDownloadPath, exportResp.url()).href;
+    const legacy = snapshot().files.find(row => row.id === 941500601)!;
+    expect(legacy).toMatchObject({ application_id: Number(headers['X-Application-Id']), file_scope: 'Application', source_module: 'gameOrder' });
+    expect(legacy.url).toMatch(/^\/Upload\//);
+    const legacyUrl = new URL(`/api/file/exportDownload?id=${legacy.id}`, exportResp.url()).href;
+    const staticUrl = new URL(legacy.url, exportResp.url()).href;
+    const reDownloadBefore = await page.request.get(downloadUrl, { headers });
     expect(reDownloadBefore.status()).toBe(200);
     expect(reDownloadBefore.headers()['cache-control']).toBe('no-store');
-    const staticProbe = await page.request.get(`${apiOrigin}/Export/gameOrder/${exportFileId}.xlsx`);
-    expect(staticProbe.status()).toBe(404);
-    await file.saveAs(test.info().outputPath('B-orders.xlsx'));
-    const cells = execFileSync('python3', ['-c', 'import sys,zipfile,xml.etree.ElementTree as E; z=zipfile.ZipFile(sys.argv[1]); print("\\n".join("".join(E.fromstring(z.read(n)).itertext()) for n in z.namelist() if n.endswith(".xml") and (n.startswith("xl/worksheets/") or n=="xl/sharedStrings.xml")))', test.info().outputPath('B-orders.xlsx')], { encoding: 'utf8' });
-    expect(cells).toContain('Business order B');
-    expect(cells).not.toContain('Business order A');
+    const bytes = await reDownloadBefore.body();
+    const serverFile = test.info().outputPath('B-orders-server.xlsx');
+    writeFileSync(serverFile, bytes);
+    const uiFile = test.info().outputPath('B-orders.xlsx');
+    await file.saveAs(uiFile);
+    expect(bytes.equals(readFileSync(uiFile))).toBe(true);
+    expect(bytes.length).toBeGreaterThan(0);
+    const cells = workbookText(serverFile);
+    const containsBusinessOrderB = cells.includes('Business order B');
+    const containsBusinessOrderA = cells.includes('Business order A');
+    expect(containsBusinessOrderB).toBe(true);
+    expect(containsBusinessOrderA).toBe(false);
+    const legacyBefore = await page.request.get(legacyUrl, { headers });
+    expect(legacyBefore.status()).toBe(200);
+    expect(await legacyBefore.text()).toBe('order\r\nHistorical Business order B\r\n');
+    await rejectedFile(await page.request.get(new URL(`/Export/gameOrder/${exportFileId}.xlsx`, downloadUrl).href), 404);
     control('revoke', 'export');
-    // 撤权后：同一旧会话重取已生成的服务端导出文件必须立刻返回 403！
-    const reDownloadAfter = await page.request.get(`${apiOrigin}${exportDownloadPath}`, {
-      headers: { Authorization: authHeader, 'X-Application-Id': appHeader },
-    });
-    expect(reDownloadAfter.status()).toBe(403);
+    const rejected = [];
+    for (const [url, status] of [[downloadUrl, 403], [legacyUrl, 403], [staticUrl, 404]] as const) {
+      rejected.push(await rejectedFile(await page.request.get(url, { headers }), status));
+    }
+    const legacyFileRoute = new URL('/api/file/downloadFile', exportResp.url()).href;
+    rejected.push(await rejectedFile(await page.request.post(legacyFileRoute, { headers, data: { id: legacy.id } }), 403));
     const originalUrl = page.url();
     const deniedExport = response(page, 'gameOrder/export');
     const refreshed = response(page, 'globalMenu/loginMenuTree');
     await page.getByRole('button', { name: '导出', exact: true }).click();
-    expect((await deniedExport).status()).toBe(403);
+    const denied = await deniedExport;
+    expect(denied.status()).toBe(403);
+    expect((await denied.json()).code).toBe(20100004);
     await success(await refreshed);
     await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toBeEnabled();
     expect(page.url()).toBe(originalUrl);
@@ -241,10 +335,23 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     const pending = response(page, 'gameOrder/send');
     await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '发货', exact: true }).click();
     await confirm(page);
-    await success(await pending);
-    expect(snapshot().fulfillments.length).toBe(before.fulfillments.length + 1);
-    expect(snapshot().fulfillments.at(-1)).toMatchObject({ order_id: 941500402, application_id: before.orders.find(row => row.id === 941500402)!.application_id, status: 2 });
-    expect(snapshot().deliveries.length).toBe(before.deliveries.length + 1);
+    const sent = await pending;
+    await success(sent);
+    const after = snapshot();
+    expect(after.fulfillments).toHaveLength(before.fulfillments.length + 1);
+    expect(after.deliveries).toHaveLength(before.deliveries.length + 1);
+    expect(after.fulfillments.slice(0, -1)).toEqual(before.fulfillments);
+    expect(after.fulfillments.at(-1)).toMatchObject({ order_id: 941500402, application_id: before.orders.find(row => row.id === 941500402)!.application_id, status: 2 });
+    expect(after.deliveries.slice(0, -1)).toEqual(before.deliveries);
+    expect(after.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102], isSandbox: true });
+    const summary = { url: downloadUrl, status: reDownloadBefore.status(), bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'), containsBusinessOrderB, containsBusinessOrderA,
+      legacyBefore: { url: legacyUrl, status: legacyBefore.status() }, rejected, newExport: denied.status(),
+      shipment: { status: sent.status(), code: (await sent.json()).code, ledgerAdded: after.fulfillments.length - before.fulfillments.length,
+        deliveriesAdded: after.deliveries.length - before.deliveries.length, delivery: after.deliveries.at(-1) } };
+    const summaryFile = test.info().outputPath('download.json');
+    writeFileSync(summaryFile, JSON.stringify(summary, null, 2));
+    await test.info().attach('download-summary', { path: summaryFile, contentType: 'application/json' });
     await shot(page, 'B-export-revoked-shipment-retained');
   } finally {
     control('revoke', 'export');

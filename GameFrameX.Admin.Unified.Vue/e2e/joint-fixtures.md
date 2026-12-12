@@ -28,6 +28,8 @@ python3 GameFrameX.Admin.Unified.Vue/e2e/joint-fixtures.py --work "$HOME/Library
 
 business 原专项测试固定调用 `e2e/tests/application-business-acceptance.fixture.py`。入口只在**运行副本**用一个小适配器转入本入口 `control` 子命令，使 snapshot/grant/revoke 使用同一 PG，而不再另起 SQLite/Web/Vue；原仓文件和测试断言不变。控制凭据只在私有配置中，页面账号不增加任何权限。
 
+**C408 端点契约差异。** 订单详情沿用 `gameOrderEntity:detail` 对应的 `GET api/gameOrder/detail`。导出成功响应通过 `X-Export-Download-Path` 标识可重复下载的服务端对象。新增的 `GET api/file/exportDownload?id=…` 属于应用文件读取，每次校验有效账号、目标应用成员、文件归属和来源模块的读取与导出权限。订单文件要求 `gameOrderEntity:page` 和 `gameOrderEntity:export`，没有独立下载按钮。S6 合入时应在 C408 后续端点清单登记此应用级入口，并在 Architecture 的 AdminEndpointGolden 快照登记 `GameFrameX.Core.Service.File.FileService|api/file/exportDownload|GET`。下载用例的 `download.json` 记录同一对象撤权前的字节数、SHA-256、工作簿标记，以及撤权后的 HTTP 与发货结果。
+
 定向运行仍会新建完整独立栈，例如：
 
 ```bash
