@@ -36,16 +36,18 @@ public class ExportLogResponse
     [ExcelColumn(Name = "请求跟踪Id")] public string TraceId { get; set; } = string.Empty;
 
     /// <summary>
-    /// 将日志数据导出为 Excel 文件结果
+    /// 将日志数据导出为 Excel 文件结果；当为应用级导出且传入主库与来源路由段时同步持久化受控导出文件记录。
     /// </summary>
-    public static async Task<IActionResult> ExportAsExcelAsync(List<ExportLogResponse> logList, string fileNameSuffix)
+    public static async Task<IActionResult> ExportAsExcelAsync(List<ExportLogResponse> logList, string fileNameSuffix, ISqlSugarClient? database = null, string? sourceModule = null)
     {
-        var stream = new MemoryStream();
+        using var stream = new MemoryStream();
         await stream.SaveAsAsync(logList, excelType: ExcelType.XLSX);
-        stream.Position = 0;
-        return new FileStreamResult(stream, "application/octet-stream")
+        var payload = new GameFrameX.Core.Export.ExportedExcelPayload(stream.ToArray(), DateTime.Now.ToString("yyyyMMddHHmm") + fileNameSuffix + ".xlsx");
+        if (database != null && !string.IsNullOrWhiteSpace(sourceModule))
         {
-            FileDownloadName = DateTime.Now.ToString("yyyyMMddHHmm") + fileNameSuffix + ".xlsx",
-        };
+            await GameFrameX.Core.Export.ExportFilePersistence.TryPersistAsync(database, sourceModule, payload);
+        }
+
+        return GameFrameX.Core.Export.DataExportHelper.BuildFileStreamResult(payload);
     }
 }

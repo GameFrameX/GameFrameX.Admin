@@ -58,6 +58,6 @@ public class LogOperationService : BaseLogService<SystemLogOperationEntity, LogO
     public async Task<IActionResult> ExportLogOpAsync(LogRequest input)
     {
         var list = await QueryExportListAsync(input);
-        return await ExportLogResponse.ExportAsExcelAsync(list, LogDisplayName);
+        return await ExportLogResponse.ExportAsExcelAsync(list, LogDisplayName, LogRepository.Context, PlatformAudit ? null : "logOperation");
     }
 }

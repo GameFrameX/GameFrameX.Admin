@@ -194,6 +194,8 @@ public class FileService : IAdminApiController
     public async Task<IActionResult> DownloadFileAsync(FileRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_systemFileRepository.Context, "api/file/downloadFile");
+        if (input == null || (input.Id <= 0 && string.IsNullOrWhiteSpace(input.Url)))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var file = await _systemFileRepository.AsQueryable()
             .Where(row => row.FileScope == "Application" && row.ApplicationId == applicationId && row.IsDeleted == false)
             .WhereIF(input.Id > 0, row => row.Id == input.Id)
@@ -206,6 +208,7 @@ public class FileService : IAdminApiController
         var context = resolved.Context;
         var objectKey = BuildObjectKey(file);
         var stream = await adapter.OpenReadAsync(context, objectKey, default);
+        ApplyNoStoreHeaders();
         var fileName = HttpUtility.UrlEncode(file.FileName, Encoding.GetEncoding("UTF-8"));
         return new FileStreamResult(stream, "application/octet-stream") { FileDownloadName = fileName + file.Suffix, };
     }
@@ -236,6 +239,8 @@ public class FileService : IAdminApiController
     public async Task<IActionResult> PlatformDownloadAsync(FileRequest input)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platformDownload");
+        if (input == null || (input.Id <= 0 && string.IsNullOrWhiteSpace(input.Url)))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var file = await _systemFileRepository.AsQueryable()
             .Where(row => row.FileScope == "Platform" && row.ApplicationId == null && row.SourceModule == "file" && row.IsDeleted == false)
             .WhereIF(input.Id > 0, row => row.Id == input.Id)
@@ -243,6 +248,7 @@ public class FileService : IAdminApiController
             ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var resolved = await ResolveForExistingFileAsync(file);
         var stream = await resolved.Adapter.OpenReadAsync(resolved.Context, BuildObjectKey(file), default);
+        ApplyNoStoreHeaders();
         return new FileStreamResult(stream, "application/octet-stream") { FileDownloadName = file.FileName + file.Suffix };
     }
 
@@ -504,6 +510,82 @@ public class FileService : IAdminApiController
         http.Response.Headers.CacheControl = "no-store";
         http.Response.Headers["X-Content-Type-Options"] = "nosniff";
         return new FileStreamResult(stream, "application/octet-stream");
+    }
+
+    /// <summary>
+    /// 受控导出文件下载：每次重取均实时校验账号状态、目标应用成员身份、文件应用归属及来源模块读权与导出权。
+    /// <para>适用于新生成导出文件及已迁移带明确应用归属的旧导出文件；缺少归属元数据（<c>FileScope!=Application</c>、
+    /// <c>ApplicationId</c> 为空或跨应用、<c>SourceModule</c> 缺失或非业务导出源）的历史文件一律按不存在拒绝，禁止 fallback 放行。
+    /// 仅撤销导出权限时返回 403 且不影响发货等其他动作；撤销应用授权返回 404；账号失效返回 401。</para>
+    /// </summary>
+    [AuthenticatedOnly]
+    [NonUnify]
+    [DisplayName("下载导出文件")]
+    [HttpGet("exportDownload")]
+    [ApiDescriptionSettings(Name = "ExportDownload")]
+    public async Task<IActionResult> ExportDownloadAsync([FromQuery] BaseIdRequest input)
+    {
+        var http = new HttpContextAccessor().HttpContext;
+        var database = _systemFileRepository.Context;
+        if (http?.User.Identity?.IsAuthenticated != true
+            || !await AuthenticatedSubjectValidator.IsActiveAsync(database, http.User)
+            || !long.TryParse(http.User.FindFirst(ClaimConst.UserId)?.Value, out var userId)
+            || userId <= 0)
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(401);
+        }
+
+        var requestedApplicationId = ApplicationAuthorizationService.ReadRequestedApplicationId(http.Request);
+        if (requestedApplicationId is not > 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
+        var authorization = new ApplicationAuthorizationService(database);
+        await authorization.RequireMemberRolesAsync(userId, requestedApplicationId.Value);
+
+        if (input == null || input.Id <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
+        var file = await database.Queryable<FileEntity>().ClearFilter()
+            .Where(row => row.Id == input.Id
+                && row.IsDeleted == false
+                && row.FileScope == "Application"
+                && row.ApplicationId == requestedApplicationId.Value)
+            .FirstAsync();
+        if (file == null
+            || string.IsNullOrWhiteSpace(file.SourceModule)
+            || string.Equals(file.SourceModule, "file", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(file.SourceModule, "avatar", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(file.SourceModule, "signature", StringComparison.OrdinalIgnoreCase))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
+        await MixedScopeReadGuard.RequireSourceAsync(database, requestedApplicationId.Value, file.SourceModule, true);
+
+        http.Items[ApplicationMutationGuard.AuthorizedApplicationKey] = requestedApplicationId.Value;
+        http.Items[ApplicationMutationGuard.SourceModuleKey] = file.SourceModule;
+        http.Items.Remove("AuthorizedPlatformAction");
+
+        var resolved = await ResolveForExistingFileAsync(file);
+        var stream = await resolved.Adapter.OpenReadAsync(resolved.Context, BuildObjectKey(file), http.RequestAborted);
+        ApplyNoStoreHeaders();
+        var downloadName = string.IsNullOrWhiteSpace(file.FileName) ? $"{file.Id}{file.Suffix}" : $"{file.FileName}{file.Suffix}";
+        return new FileStreamResult(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        {
+            FileDownloadName = downloadName,
+        };
+    }
+
+    private static void ApplyNoStoreHeaders()
+    {
+        var http = new HttpContextAccessor().HttpContext;
+        if (http == null) return;
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers["X-Content-Type-Options"] = "nosniff";
     }
 
     private async Task<FileResponse> SaveUserSignatureAsync<TUser>(IFormFile file) where TUser : SystemUserBase, new()

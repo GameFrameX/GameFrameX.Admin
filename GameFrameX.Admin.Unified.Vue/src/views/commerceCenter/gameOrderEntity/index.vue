@@ -71,6 +71,7 @@
                        authPrefix="gameOrderEntity"
                        :customActions="customActions"
                        :columns="columns"
+                       actionColumnWidth="180px"
                        showExport exportService="gameOrder"
                        :exportQuery="queryParams"
                        @page="onPage" showIdColumn :idColumnHeader="t('message.gameBusiness.order.orderId')" idColumnWidth="160px">
@@ -98,6 +99,7 @@
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
         </CrudDataTable>
         <editDialog ref="editDialogRef" :title="editGameOrderEntityTitle" @reloadTable="onQuery" />
+        <detailDialog ref="detailDialogRef" :areaList="areaList" :statusOptions="getEnumStatusData_Index" />
       </template>
     </Card>
   </div>
@@ -115,6 +117,7 @@ import { formatUnix } from '../../../utils/formatTime.ts'
 import { createAction } from '../../../components/crud-data-table'
 import {parseRewardItems} from '../../../components/reward-items-editor/rewardItems.ts'
 import editDialog from '/@/views/commerceCenter/gameOrderEntity/component/EditDialog.vue'
+import detailDialog from '/@/views/commerceCenter/gameOrderEntity/component/DetailDialog.vue'
 import { gameOrderPagePost, gameOrderSendPost, gameOrderSummaryPost } from '../../../api/gameOrder'
 import { systemEnumEnumDataListGet } from '../../../api/systemEnum';
 import commonFunction from '../../../utils/commonFunction.ts'
@@ -132,6 +135,7 @@ const getEnumStatusData_Index = ref<any>([])
 
 const { getEnumDesc } = commonFunction()
 const editDialogRef = ref()
+const detailDialogRef = ref()
 const getEnumChannelData = ref<any>([])
 const getEnumPlatformData = ref<any>([])
 const editGameOrderEntityTitle = ref('')
@@ -226,6 +230,10 @@ const onSendGameOrderEntity = async (row: any) => {
   showSuccess(t('message.common.message.success'))
 }
 
+const openDetailDialog = (row: any) => {
+  detailDialogRef.value?.openDialog(row)
+}
+
 const sendShowButton = (row: any) => {
   for (let valueKey in getEnumStatusData_Index.value) {
     const enumItem = getEnumStatusData_Index.value[valueKey]
@@ -256,6 +264,10 @@ const columns = computed<CrudColumnConfig[]>(() => [
 ])
 
 const customActions: CrudAction[] = [
+  createAction('detail', openDetailDialog, {
+    label: t('message.gameBusiness.detail'),
+    icon: 'fa-solid fa-circle-info',
+  }),
   createAction('send', onSendGameOrderEntity, {
     label: t('message.gameBusiness.delivery'),
     icon: 'fa-solid fa-cart-shopping',

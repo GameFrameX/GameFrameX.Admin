@@ -129,7 +129,7 @@ public class Startup
                                                              .AllowAnyMethod()
                                                              .WithOrigins(origins)
                                                              // 跨域默认读不到 Content-Disposition，导出文件名会丢（getFileName 崩溃）
-                                                             .WithExposedHeaders("Content-Disposition")
+                                                             .WithExposedHeaders("Content-Disposition", "X-Export-File-Id", "X-Export-Download-Path")
                                                              .AllowCredentials());
                 });
             }
@@ -141,7 +141,7 @@ public class Startup
                 options.AddDefaultPolicy(policy => policy.AllowAnyHeader()
                                                          .AllowAnyMethod()
                                                          .SetIsOriginAllowed(_ => true)
-                                                         .WithExposedHeaders("Content-Disposition")
+                                                         .WithExposedHeaders("Content-Disposition", "X-Export-File-Id", "X-Export-Download-Path")
                                                          .AllowCredentials());
             });
         }

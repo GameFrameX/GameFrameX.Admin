@@ -58,12 +58,12 @@ public class GameMailDeliveryJob : IScheduleJob
                              ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         if (gameMailEntity.Status == GameMailStatus.Sent) return Task.CompletedTask;
         if (gameMailEntity.Status != GameMailStatus.Draft)
-            throw BusinessError.Oh("邮件发送结果待核对，禁止重复投递或清理任务。");
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
 
-        var gameAreaEntity = await _gameAreaEntityRepository.GetSingleAsync(u => u.Id == gameMailEntity.AreaId && u.IsDeleted == false, cancellationToken);
+        var gameAreaEntity = await _gameAreaEntityRepository.GetSingleAsync(u => u.Id == gameMailEntity.AreaId && u.IsDeleted == false, cancellationToken)
+                             ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         ApplicationMutationGuard.RequireSameApplication(applicationId, gameMailEntity.ApplicationId);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, gameAreaEntity?.ApplicationId);
-
+        ApplicationMutationGuard.RequireSameApplication(applicationId, gameAreaEntity.ApplicationId);
         List<long> playerIdArray;
 
         // 如果不是全区发的获取角色列表
@@ -107,7 +107,7 @@ public class GameMailDeliveryJob : IScheduleJob
 
         await ApplicationMutationGuard.RequireAsync(_mailRepository.Context, "api/gameMail/send", execution.ApplicationId, execution.UserId);
         if (!await GameMailDeliveryClaim.TryClaimAsync(_mailRepository.Context, gameMailEntity))
-            throw BusinessError.Oh("邮件已变化或发送权已被占用，禁止重复发送。");
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
         var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest, cancellationToken);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
         if (resultData.IsSuccess)
@@ -117,7 +117,7 @@ public class GameMailDeliveryJob : IScheduleJob
         else
         {
             _logger.LogError("发送邮件失败: {Message}", resultData.Message);
-            throw BusinessError.Oh("邮件投递失败，发送权已保留，请核对游戏服结果。");
+            throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed, new { resultData.Message });
         }
 
         return Task.CompletedTask;

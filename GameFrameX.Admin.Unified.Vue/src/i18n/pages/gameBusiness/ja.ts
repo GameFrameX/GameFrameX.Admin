@@ -208,6 +208,7 @@ export default {
             paidCount: '支払済注文数',
             channelBreakdown: 'チャネル明細',
             statusBreakdown: 'ステータス明細',
+            detailTitle: '注文詳細',
         },
 
         // ロールモジュール

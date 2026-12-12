@@ -208,6 +208,7 @@ export default {
             paidCount: '已付订单数',
             channelBreakdown: '渠道明细',
             statusBreakdown: '状态明细',
+            detailTitle: '订单详情',
         },
 
         // Role module

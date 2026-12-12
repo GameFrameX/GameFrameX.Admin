@@ -55,11 +55,30 @@ public class GameMailCampaignService
     }
 
     /// <summary>
+    /// 运营邮件活动详情与列表共享有效区服归属判定，跨应用、无归属或父区服已跨应用/软删的记录均按不存在返回 404。
+    /// </summary>
+    [HttpGet(CrudActionRoutes.Detail)]
+    [ApiDescriptionSettings(Name = "Detail")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [DisplayName("获取运营邮件活动详情")]
+    public override async Task<GameMailCampaignResponse> GetAsync([FromQuery] BaseIdRequest input)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/detail", "GET");
+        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Where(campaign => campaign.Id == input.Id && (campaign.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                .Where(area => area.Id == campaign.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()))
+            .Select<GameMailCampaignResponse>()
+            .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+    }
+
+    /// <summary>
     /// 分页查询：按 Name / MailType / PublishStatus / TemplateId / ServerCampaignId / AreaId 过滤。
     /// </summary>
     protected override ISugarQueryable<GameMailCampaignResponse> BuildPageQuery(PageGameMailCampaignEntityRequest input)
     {
         return Repository.AsQueryable()
+                         .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                             .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
                          .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
                          .WhereIF(input.MailType.HasValue, u => u.MailType == input.MailType.Value)
@@ -88,7 +107,7 @@ public class GameMailCampaignService
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
@@ -115,7 +134,7 @@ public class GameMailCampaignService
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
@@ -161,7 +180,7 @@ public class GameMailCampaignService
     public async Task<PublishMailCampaignEntityResponse> PublishAsync(PublishMailCampaignEntityRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/publish");
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         await ValidateReferencesAsync(entity, applicationId);
         if (!IsEditableDraft(entity))
@@ -237,7 +256,7 @@ public class GameMailCampaignService
     public async Task<RevokeMailCampaignEntityResponse> RevokeAsync(RevokeMailCampaignEntityRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/revoke");
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         await ValidateReferencesAsync(entity, applicationId);
         if (entity.PublishStatus != MailCampaignPublishStatus.Published)

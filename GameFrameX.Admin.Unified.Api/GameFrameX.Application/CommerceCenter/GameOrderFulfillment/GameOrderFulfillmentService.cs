@@ -57,11 +57,30 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
+    /// 权益发货账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。
+    /// </summary>
+    [HttpGet(CrudActionRoutes.Detail)]
+    [ApiDescriptionSettings(Name = "Detail")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [DisplayName("获取权益发货账本详情")]
+    public override async Task<GameOrderFulfillmentResponse> GetAsync([FromQuery] BaseIdRequest input)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/detail", "GET");
+        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Where(row => row.Id == input.Id && (row.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                .Where(area => area.Id == row.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()))
+            .Select<GameOrderFulfillmentResponse>()
+            .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+    }
+
+    /// <summary>
     /// 账本分页查询过滤（字段穷举见 change）。
     /// </summary>
     protected override ISugarQueryable<GameOrderFulfillmentResponse> BuildPageQuery(PageGameOrderFulfillmentEntityRequest input)
     {
         return Repository.AsQueryable()
+                         .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                             .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
                          .WhereIF(input.OrderId.HasValue, u => u.OrderId == input.OrderId.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.RoleId), u => u.RoleId == input.RoleId)
                          .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
@@ -162,11 +181,11 @@ public class GameOrderFulfillmentService
         var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId);
         if (fulfillment == null || fulfillment.OrderId <= 0)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId);
-        return order ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        return order ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
     /// <summary>人工履约先核对订单或账本的实际应用，再解析最终订单；跨应用关联不触发退款或发货。</summary>

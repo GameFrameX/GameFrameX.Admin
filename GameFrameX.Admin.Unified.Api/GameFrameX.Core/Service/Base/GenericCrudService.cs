@@ -148,7 +148,9 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
             rows = await exportQuery.Take(DataExportHelper.MaxExportRows).ToListAsync();
         }
 
-        return await DataExportHelper.BuildExcelResultAsync(rows, columns ?? new List<ExportColumnRequest>(), fileSuffix);
+        var payload = await DataExportHelper.BuildExcelPayloadAsync(rows, columns ?? new List<ExportColumnRequest>(), fileSuffix);
+        await ExportFilePersistence.TryPersistAsync(Repository.Context, AdminApiRouteNaming.ControllerRouteSegment(GetType()), payload);
+        return DataExportHelper.BuildFileStreamResult(payload);
     }
 
     /// <summary>

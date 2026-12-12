@@ -150,7 +150,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
         var address = GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail");
         var operation = await GameFrameX.Application.GmCenter.OperationsParentMutation.ClaimAsync(Repository.Context,
             applicationId, entity.Id, "api/gameWebShopOrder/redo", new { Order = entity, Request = reqPostMailRequest }, once: true);
-        return (Entity: entity, Address: address, Request: reqPostMailRequest, Operation: operation);
+        return new PreparedWebShopOrderRedo(entity, address, reqPostMailRequest, operation);
         });
         var content = await _httpClient.PostJsonToStringAsync(prepared.Address, prepared.Request);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
@@ -174,6 +174,29 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
         {
             throw new Exception("邮件发送未获成功确认，结果待核对，禁止自动重试");
         }
+    }
+
+    /// <summary>
+    /// 网页商城订单补发准备结果（事务内锁定并占位后的不可变上下文，避免匿名元组）。
+    /// </summary>
+    private sealed class PreparedWebShopOrderRedo
+    {
+        public PreparedWebShopOrderRedo(
+            Entity.Business.Game.GameWebShopOrderEntity entity,
+            string address,
+            PostMailRequest request,
+            Entity.Business.Game.OperationsParentMutationEntity operation)
+        {
+            Entity = entity;
+            Address = address;
+            Request = request;
+            Operation = operation;
+        }
+
+        public Entity.Business.Game.GameWebShopOrderEntity Entity { get; }
+        public string Address { get; }
+        public PostMailRequest Request { get; }
+        public Entity.Business.Game.OperationsParentMutationEntity Operation { get; }
     }
 }
 #pragma warning restore CS8602, CS8629

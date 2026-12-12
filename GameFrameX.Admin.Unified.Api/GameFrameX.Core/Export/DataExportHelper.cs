@@ -20,6 +20,28 @@ public static class DataExportHelper
     public const int MaxExportRows = 10000;
 
     /// <summary>
+    /// 按列白名单投影数据行并生成 Excel 二进制载荷与文件名。
+    /// </summary>
+    /// <typeparam name="T">行数据类型（通常为实体 Response DTO）。</typeparam>
+    /// <param name="rows">已查询并通过权限过滤的数据行。</param>
+    /// <param name="columns">前端可见列白名单。</param>
+    /// <param name="fileSuffix">文件名后缀（业务名，如「游戏订单」）。</param>
+    /// <returns>生成的二进制内容与文件名。</returns>
+    public static async Task<ExportedExcelPayload> BuildExcelPayloadAsync<T>(
+        IEnumerable<T> rows,
+        IReadOnlyList<ExportColumnRequest> columns,
+        string fileSuffix)
+    {
+        var resolvedColumns = ResolveColumns<T>(columns);
+        var dictionaryRows = ProjectRows(rows, resolvedColumns);
+
+        using var stream = new MemoryStream();
+        await stream.SaveAsAsync(dictionaryRows, excelType: ExcelType.XLSX);
+        var fileName = DateTime.Now.ToString("yyyyMMddHHmm") + fileSuffix + ".xlsx";
+        return new ExportedExcelPayload(stream.ToArray(), fileName);
+    }
+
+    /// <summary>
     /// 按列白名单投影数据行并生成 Excel 文件结果。
     /// </summary>
     /// <typeparam name="T">行数据类型（通常为实体 Output DTO）。</typeparam>
@@ -32,17 +54,18 @@ public static class DataExportHelper
         IReadOnlyList<ExportColumnRequest> columns,
         string fileSuffix)
     {
-        var resolvedColumns = ResolveColumns<T>(columns);
-        var dictionaryRows = ProjectRows(rows, resolvedColumns);
+        var payload = await BuildExcelPayloadAsync(rows, columns, fileSuffix);
+        return BuildFileStreamResult(payload);
+    }
 
-        var stream = new MemoryStream();
-        await stream.SaveAsAsync(dictionaryRows, excelType: ExcelType.XLSX);
-        stream.Position = 0;
-
-        var fileName = DateTime.Now.ToString("yyyyMMddHHmm") + fileSuffix + ".xlsx";
-        return new FileStreamResult(stream, "application/octet-stream")
+    /// <summary>
+    /// 将已生成的 Excel 载荷包装为标准下载流结果。
+    /// </summary>
+    public static FileStreamResult BuildFileStreamResult(ExportedExcelPayload payload)
+    {
+        return new FileStreamResult(new MemoryStream(payload.Bytes, writable: false), "application/octet-stream")
         {
-            FileDownloadName = fileName,
+            FileDownloadName = payload.FileName,
         };
     }
 

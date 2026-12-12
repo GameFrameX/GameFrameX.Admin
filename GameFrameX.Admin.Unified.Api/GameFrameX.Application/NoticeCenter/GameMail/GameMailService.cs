@@ -34,9 +34,30 @@ public class GameMailService
         _gameAreaEntityRepository = systemGameAreaEntity;
     }
 
+    /// <summary>
+    /// 邮件详情与列表采用一致的有效区服归属约束：跨应用、无归属或父区服损坏的历史邮件统一返回不存在，
+    /// 防止通过直查详情探测其他应用或遗留数据是否存在。
+    /// </summary>
+    [HttpGet(CrudActionRoutes.Detail)]
+    [ApiDescriptionSettings(Name = "Detail")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [DisplayName("获取游戏邮件详情")]
+    public override async Task<GameMailResponse> GetAsync([FromQuery] BaseIdRequest input)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameMail/detail", "GET");
+        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Where(mail => mail.Id == input.Id && (mail.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                .Where(area => area.Id == mail.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()))
+            .Select<GameMailResponse>()
+            .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+    }
+
     protected override ISugarQueryable<GameMailResponse> BuildPageQuery(PageGameMailEntityRequest input)
     {
         return Repository.AsQueryable()
+                         // 与详情保持同一有效区服归属口径，跨应用或损坏区服关联不计入分页与搜索总数。
+                         .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                             .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
                          .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u =>
                                       u.Title.Contains(input.SearchKey.Trim()))
                          .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Title.Contains(input.Title.Trim()))
@@ -122,11 +143,11 @@ public class GameMailService
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
         if (existing.Status != GameMailStatus.Draft)
-            throw BusinessError.Oh("仅草稿可编辑；发送中或结果未知的邮件须先核对游戏服记录。");
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
         await ValidateTargetsAsync(input, applicationId);
     }
 
@@ -140,7 +161,7 @@ public class GameMailService
     public async Task SendAsync(BaseIdRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/send");
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         // 发送前重新校验持久化收件人与附件，历史草稿和编辑后的草稿同样受应用边界约束。
         var gameAreaEntity = await _gameAreaEntityRepository.GetFirstAsync(u => u.Id == entity.AreaId && u.IsDeleted == false
@@ -150,7 +171,7 @@ public class GameMailService
         await ValidateTargetsAsync(validation, applicationId);
         entity.AttachmentsJson = validation.AttachmentsJson;
         if (entity.Status != GameMailStatus.Draft)
-            throw BusinessError.Oh("邮件已处理、正在发送或结果未知，禁止重复发送；请核对游戏服记录。");
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
 
         List<long> playerIdArray;
 
@@ -190,7 +211,7 @@ public class GameMailService
         }
 
         if (!await GameMailDeliveryClaim.TryClaimAsync(Repository.Context, entity))
-            throw BusinessError.Oh("邮件已变化或发送权已被占用，禁止重复发送。");
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
         var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
         if (resultData.IsSuccess)
@@ -199,7 +220,7 @@ public class GameMailService
             return;
         }
 
-        throw new Exception("邮件已发送失败" + resultData.Message);
+        throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed, new { resultData.Message });
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

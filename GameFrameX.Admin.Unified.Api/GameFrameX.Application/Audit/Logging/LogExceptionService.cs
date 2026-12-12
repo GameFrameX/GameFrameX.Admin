@@ -58,6 +58,6 @@ public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogE
     public async Task<IActionResult> ExportLogExAsync(LogRequest input)
     {
         var list = await QueryExportListAsync(input);
-        return await ExportLogResponse.ExportAsExcelAsync(list, LogDisplayName);
+        return await ExportLogResponse.ExportAsExcelAsync(list, LogDisplayName, LogRepository.Context, PlatformAudit ? null : "logException");
     }
 }

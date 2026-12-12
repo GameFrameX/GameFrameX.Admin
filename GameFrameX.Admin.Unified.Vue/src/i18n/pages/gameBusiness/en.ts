@@ -208,6 +208,7 @@ export default {
             paidCount: 'Paid Orders',
             channelBreakdown: 'Channel Breakdown',
             statusBreakdown: 'Status Breakdown',
+            detailTitle: 'Order Detail',
         },
 
         // Role module

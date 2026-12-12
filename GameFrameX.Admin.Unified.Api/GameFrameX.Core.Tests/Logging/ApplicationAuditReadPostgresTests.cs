@@ -60,6 +60,11 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var export = await _fixture.SendAsync(client, $"/api/{controller}/export", Fixture.MailAuditor, applicationId: _fixture.ApplicationA);
             Assert.Equal(HttpStatusCode.OK, export.StatusCode);
             Assert.NotEmpty(await export.Content.ReadAsByteArrayAsync());
+            if (export.Headers.TryGetValues(GameFrameX.Core.Export.ExportFilePersistence.ExportFileIdHeader, out var exportIds)
+                && long.TryParse(exportIds.SingleOrDefault(), out var persistedFileId))
+            {
+                await db.Deleteable<FileEntity>().Where(row => row.Id == persistedFileId).ExecuteCommandAsync();
+            }
             Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, $"/api/{controller}/export", Fixture.AuditOnly, applicationId: _fixture.ApplicationA)).StatusCode);
         }
     }

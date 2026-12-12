@@ -183,7 +183,7 @@ const customActions: CrudAction[] = [
     onClick: onCopyGameMailEntity,
   },
   {
-    auth: 'delete',
+    auth: 'detail',
     label: t('message.gameBusiness.detail'),
     icon: 'fa-solid fa-circle-info',
     onClick: getGameMailEntity,

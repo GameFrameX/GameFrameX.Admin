@@ -208,6 +208,7 @@ export default {
             paidCount: '결제 주문 수',
             channelBreakdown: '채널 세부내역',
             statusBreakdown: '상태 세부내역',
+            detailTitle: '주문 상세',
         },
 
         // 역할 모듈

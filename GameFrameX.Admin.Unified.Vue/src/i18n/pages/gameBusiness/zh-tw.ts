@@ -208,6 +208,7 @@ export default {
             paidCount: '已付訂單數',
             channelBreakdown: '渠道明細',
             statusBreakdown: '狀態明細',
+            detailTitle: '訂單詳情',
         },
 
         // Role module

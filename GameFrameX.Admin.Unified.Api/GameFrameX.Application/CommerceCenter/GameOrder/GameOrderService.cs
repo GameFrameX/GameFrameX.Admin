@@ -28,14 +28,19 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
         _currentUserContext = currentUserContext;
     }
 
-    /// <summary>按当前应用的订单导出权限和列表筛选条件生成 Excel。</summary>
+    /// <summary>
+    /// 按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。
+    /// </summary>
     [HttpPost(CrudActionRoutes.Export)]
     [ApiDescriptionSettings(Name = "Export")]
     [NonUnify]
     [DisplayName("导出游戏订单")]
-    public Task<IActionResult> ExportAsync(DataExportRequest<PageGameOrderEntityRequest> input)
+    public async Task<IActionResult> ExportAsync(DataExportRequest<PageGameOrderEntityRequest> input)
     {
-        return ExportCoreAsync(input.Query, input.Columns.Where(column => ExportFields.Contains(column.Field)).ToList(), input.Range, "游戏订单");
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrder/export");
+        if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrder/page"))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        return await ExportCoreAsync(input.Query, input.Columns.Where(column => ExportFields.Contains(column.Field)).ToList(), input.Range, "游戏订单");
     }
 
     /// <summary>
@@ -43,7 +48,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     /// </summary>
     protected override Task OnAddingAsync(AddGameOrderEntityRequest input)
     {
-        throw new Exception("游戏订单由客户端下单链路产生，不支持通过管理后台直接创建");
+        throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
     }
 
     /// <summary>订单编辑保留持久化应用，并校验更改后的区服与角色关联。</summary>
@@ -60,6 +65,8 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     /// <summary>详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。</summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [DisplayName("获取游戏订单详情")]
     public override async Task<GameOrderResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrder/detail", "GET");
