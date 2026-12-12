@@ -51,6 +51,7 @@ Admin/
 ├── docker-compose.admin.yml          # Admin-independent stack: own PostgreSQL + 3 API hosts, no frontend container
 ├── .env.example                     # Compose environment variable template (copy to .env and override as needed)
 ├── AGENTS.md / CLAUDE.md            # AI agent entry points (root instructions + readme_i18n config)
+├── DESIGN.md                        # Console-wide Chinese design specification & AI acceptance entry (login sub-contract: Vue/DESIGN.md)
 └── LICENSE.md                       # License
 ```
 

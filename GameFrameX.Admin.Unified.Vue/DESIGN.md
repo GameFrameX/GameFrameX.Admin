@@ -77,6 +77,8 @@ components:
 
 # Design System: GameFrameX Admin
 
+> **文档层级说明**：本文件是**登录门面（`src/views/login/`）「纸面剧作卡」特化子契约**。GameFrameX Admin 全后台控制台的统一视觉、布局、组件、表格、表单、运营交互与 AI 验收主规范位于仓库根目录 [`../DESIGN.md`](../DESIGN.md)；冲突裁决优先级以根目录 `../DESIGN.md` 元信息节为准。
+
 ## Overview
 
 **Creative North Star: "纸面剧作卡"**
