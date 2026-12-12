@@ -1,4 +1,7 @@
 using GameFrameX.Application.Platform.TimeJob.GameTimeJob.Dto;
+using GameFrameX.Core.Const;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Entity.Business.Game;
 
 namespace GameFrameX.Application.Platform.TimeJob.GameTimeJob;
 
@@ -16,26 +19,52 @@ public class GameTimeJobService
     {
     }
 
-    /// <summary>
-    /// 手动新增时由服务端固定任务来源。
-    /// </summary>
-    protected override Task OnAddingAsync(AddGameTimeJobEntityRequest input)
+    /// <summary>手动任务显式写入已授权应用与发起账号，关联邮件必须同应用。</summary>
+    [HttpPost(CrudActionRoutes.Add)]
+    public override async Task<GameTimeJobResponse> AddAsync(AddGameTimeJobEntityRequest input)
     {
-        // 任务来源是系统标记非用户输入字段，手动新增固定 Manual，否则实体 NOT NULL 列 insert 500
-        input.Source = "Manual";
-        return Task.CompletedTask;
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/add");
+        await RequireMailAsync(applicationId, input.MailId);
+        var entity = input.Adapt<GameTimeJobEntity>();
+        entity.ApplicationId = applicationId;
+        entity.Source = "Manual";
+        long.TryParse(new HttpContextAccessor().HttpContext?.User.FindFirst(ClaimConst.UserId)?.Value, out var userId);
+        entity.CreatedId = userId;
+        entity.RowVersion ??= 0;
+        await Repository.InsertWithDiffLogAsync(entity);
+        return entity.Adapt<GameTimeJobResponse>();
     }
 
-    /// <summary>
-    /// 更新前验证记录存在。
-    /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameTimeJobEntityRequest input)
+    /// <summary>修改仅限已授权应用，保留原始发起者供后台执行时实时复查。</summary>
+    [HttpPost(CrudActionRoutes.Update)]
+    public override async Task UpdateAsync(UpdateGameTimeJobEntityRequest input)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/update");
+        var existing = await Repository.GetFirstAsync(row => row.Id == input.Id)
+                       ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
+        input.MailId ??= existing.MailId;
+        await RequireMailAsync(applicationId, input.MailId.Value);
+        await base.UpdateAsync(input);
+    }
+
+    /// <summary>删除前核对持久化归属，跨应用不会影响调度行。</summary>
+    [HttpPost(CrudActionRoutes.Delete)]
+    [ApiDescriptionSettings(Name = "Delete")]
+    public override async Task DeleteAsync(BaseDeleteRequest input)
+    {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/delete");
+        var existing = await Repository.GetFirstAsync(row => row.Id == input.Id)
+                       ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
+        await base.DeleteAsync(input);
+    }
+
+    private async Task RequireMailAsync(long applicationId, long mailId)
+    {
+        if (mailId <= 0) return;
+        var mail = await Repository.Context.Queryable<GameMailEntity>().FirstAsync(row => row.Id == mailId && row.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, mail?.ApplicationId);
     }
 
     protected override ISugarQueryable<GameTimeJobResponse> BuildPageQuery(PageGameTimeJobEntityRequest input)

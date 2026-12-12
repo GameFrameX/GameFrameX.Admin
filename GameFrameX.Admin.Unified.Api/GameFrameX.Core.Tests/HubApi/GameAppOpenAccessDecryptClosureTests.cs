@@ -156,6 +156,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
         _db.MainDb.Insertable(bindUser).ExecuteCommand();
         _db.MainDb.Insertable(new GameAppOpenAccessEntity
         {
+            ApplicationId = _db.TestApplication.Id,
             Id = 7802, BindUserId = 7801,
             Scenario = "ci", Purpose = "unit-test", SubjectName = "unit-test",
             ScopesJson = "[\"PackageBuildReport\"]",

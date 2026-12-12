@@ -7,6 +7,7 @@ using GameFrameX.Foundation.Hash;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Base;
 using GameFrameX.Entity.System;
+using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Device;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.Announcement;
@@ -27,17 +28,44 @@ namespace GameFrameX.Core.Tests.ClientApi;
 internal sealed class ClientApiTestDb : IDisposable
 {
     private readonly List<string> _dbPaths = new();
+    private ApplicationEntity _testApplication;
 
     public ClientApiTestDb()
     {
         MainDb = CreateScope("main");
-        MainDbPath = CreateDatabasePath("main");
-
+        MainDbPath = _dbPaths[0];
     }
 
     public SqlSugarScope MainDb { get; }
 
     public string MainDbPath { get; }
+
+    public ApplicationEntity TestApplication => _testApplication ??= SeedApplication(
+        GameFrameX.Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), "client-api-fixture");
+
+    /// <summary>创建真实测试应用；多应用场景必须分别创建并显式传给根对象种子。</summary>
+    public ApplicationEntity SeedApplication(long applicationId, string code)
+    {
+        InitBusinessTables(typeof(ApplicationEntity));
+        var entity = new ApplicationEntity { Id = applicationId, Code = code, Name = code, IsEnabled = true, IsDeleted = false };
+        MainDb.Insertable(entity).ExecuteCommand();
+        return entity;
+    }
+
+    private long RequireApplication(long applicationId)
+    {
+        if (applicationId <= 0 || !MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == applicationId))
+            throw new InvalidOperationException($"Seed application {applicationId} before its business objects.");
+        return applicationId;
+    }
+
+    private long AreaApplication(long areaId)
+    {
+        InitBusinessTables(typeof(GameAreaEntity));
+        var area = MainDb.Queryable<GameAreaEntity>().Single(x => x.Id == areaId)
+            ?? throw new InvalidOperationException($"Seed real area {areaId} before its business objects.");
+        return RequireApplication(area.ApplicationId);
+    }
 
 
     public Repository<T> Repository<T>() where T : EntityBase, new()
@@ -67,12 +95,13 @@ internal sealed class ClientApiTestDb : IDisposable
         controller.ControllerContext = new ControllerContext { HttpContext = CreateHttpContext(packageId), };
     }
 
-    public GameAppPackageEntity SeedPackage(long packageId, string packageName)
+    public GameAppPackageEntity SeedPackage(long packageId, string packageName, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameAppPackageEntity));
         var entity = WithSelect(new GameAppPackageEntity
         {
             Id = packageId,
+            ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Name = "C108 Test Package",
             PackageName = packageName,
             PlatformCode = "ios",
@@ -86,12 +115,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameAreaClassifyEntity SeedAreaClassify(long classifyId)
+    public GameAreaClassifyEntity SeedAreaClassify(long classifyId, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameAreaClassifyEntity));
         var entity = WithSelect(new GameAreaClassifyEntity
         {
             Id = classifyId,
+            ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Name = "Asia",
             LocalizationKey = "area_asia",
             DockerRegister = "registry.test",
@@ -111,9 +141,12 @@ internal sealed class ClientApiTestDb : IDisposable
     public GameAreaEntity SeedArea(long areaId, long classifyId, bool isEnabled = true, GameServerStatus status = GameServerStatus.Online)
     {
         InitBusinessTables(typeof(GameAreaEntity));
+        var classify = MainDb.Queryable<GameAreaClassifyEntity>().Single(x => x.Id == classifyId)
+            ?? throw new InvalidOperationException($"Seed area classification {classifyId} first.");
         var entity = WithSelect(new GameAreaEntity
         {
             Id = areaId,
+            ApplicationId = RequireApplication(classify.ApplicationId),
             Name = $"Area-{areaId}",
             ClassifyId = classifyId,
             IsEnabled = isEnabled,
@@ -145,18 +178,20 @@ internal sealed class ClientApiTestDb : IDisposable
     public GameAppFeatureSwitchEntity SeedFeatureSwitch(GameAppFeatureSwitchEntity entity)
     {
         InitBusinessTables(typeof(GameAppFeatureSwitchEntity));
+        RequireApplication(entity.ApplicationId);
         WithBasic(entity);
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
     }
 
-    public GameAppRemoteConfigEntity SeedRemoteConfig(long id, string packageName, string content)
+    public GameAppRemoteConfigEntity SeedRemoteConfig(long id, string packageName, string content, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameAppRemoteConfigEntity));
         var entity = WithBasic(new GameAppRemoteConfigEntity
         {
             Id = id,
             Platform = "ios",
+            ApplicationId = PackageApplication(packageName, applicationId),
             Package = packageName,
             AppVersion = "1.0.0",
             Language = "zh-CN",
@@ -173,13 +208,14 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameAppReleaseVersionEntity SeedAppVersion(long id, string packageName)
+    public GameAppReleaseVersionEntity SeedAppVersion(long id, string packageName, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameAppReleaseVersionEntity));
         var entity = WithBasic(new GameAppReleaseVersionEntity
         {
             Id = id,
             Platform = "ios",
+            ApplicationId = PackageApplication(packageName, applicationId),
             Package = packageName,
             OldVersion = "1.0.0",
             AppVersion = "1.1.0",
@@ -195,13 +231,14 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameAppAssetPackageVersionEntity SeedAssetPackageVersion(long id, string packageName)
+    public GameAppAssetPackageVersionEntity SeedAssetPackageVersion(long id, string packageName, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameAppAssetPackageVersionEntity), typeof(GameAppDeviceEntity));
         var entity = WithBasic(new GameAppAssetPackageVersionEntity
         {
             Id = id,
             Platform = "ios",
+            ApplicationId = PackageApplication(packageName, applicationId),
             Package = packageName,
             AppVersion = "1.0.0",
             Language = "zh-CN",
@@ -215,12 +252,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameAnnouncementEntity SeedAnnouncement(long id, long? areaId, string language, string title, bool isActive = true)
+    public GameAnnouncementEntity SeedAnnouncement(long id, long? areaId, string language, string title, bool isActive = true, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameAnnouncementEntity));
         var entity = WithBasic(new GameAnnouncementEntity
         {
             Id = id,
+            ApplicationId = areaId.HasValue ? AreaApplication(areaId.Value) : RequireApplication(applicationId ?? TestApplication.Id),
             AreaId = areaId,
             Language = language,
             Title = title,
@@ -274,6 +312,7 @@ internal sealed class ClientApiTestDb : IDisposable
     public GameRoleEntity SeedRole(long roleId, long userId, long areaId, string name = "Role", bool isSandbox = false)
     {
         InitBusinessTables(typeof(GameRoleEntity));
+        AreaApplication(areaId);
         var entity = WithSelect(new GameRoleEntity
         {
             Id = roleId,
@@ -297,12 +336,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameGoodsEntity SeedGoods(long goodsId, long classifyId = 1, int configId = 10001, bool isEnabled = true)
+    public GameGoodsEntity SeedGoods(long goodsId, long classifyId = 1, int configId = 10001, bool isEnabled = true, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameGoodsEntity));
         var entity = WithSelect(new GameGoodsEntity
         {
             Id = goodsId,
+            ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Name = $"Goods-{goodsId}",
             Description = "C108 goods",
             ClassifyId = classifyId,
@@ -315,12 +355,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameWebShopEntity SeedWebShop(long shopId, string realPrice, string itemJson, bool isUp = true, int weight = 10)
+    public GameWebShopEntity SeedWebShop(long shopId, string realPrice, string itemJson, bool isUp = true, int weight = 10, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameWebShopEntity));
         var entity = WithSelect(new GameWebShopEntity
         {
             Id = shopId,
+            ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Name = $"Shop-{shopId}",
             Logo = "https://client.example.test/logo.png",
             Description = "C108 webshop",
@@ -342,6 +383,7 @@ internal sealed class ClientApiTestDb : IDisposable
         var entity = WithBasic(new GameOrderEntity
         {
             Id = orderId,
+            ApplicationId = AreaApplication(areaId),
             Status = status,
             RoleId = roleId.ToString(),
             Amount = (uint)amount,
@@ -376,12 +418,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameRedeemCodeEntity SeedRedeemCode(long codeId, string code, long areaId, string contents, bool isActive = true, int usageLimit = 1, int usedCount = 0, DateTime? startTime = null, DateTime? endTime = null, long? channelId = null)
+    public GameRedeemCodeEntity SeedRedeemCode(long codeId, string code, long areaId, string contents, bool isActive = true, int usageLimit = 1, int usedCount = 0, DateTime? startTime = null, DateTime? endTime = null, long? channelId = null, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameRedeemCodeEntity));
         var entity = WithBasic(new GameRedeemCodeEntity
         {
             Id = codeId,
+            ApplicationId = areaId == 0 ? RequireApplication(applicationId ?? TestApplication.Id) : AreaApplication(areaId),
             AreaId = areaId,
             ChannelId = channelId,
             Code = code,
@@ -397,12 +440,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameRedeemCodeChannelEntity SeedChannel(long channelId, string name, int roleUsageLimit = 0)
+    public GameRedeemCodeChannelEntity SeedChannel(long channelId, string name, int roleUsageLimit = 0, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameRedeemCodeChannelEntity));
         var entity = WithSelect(new GameRedeemCodeChannelEntity
         {
             Id = channelId,
+            ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Name = name,
             RoleUsageLimit = roleUsageLimit,
         });
@@ -413,6 +457,7 @@ internal sealed class ClientApiTestDb : IDisposable
     public GameWebShopOrderEntity SeedWebShopOrder(long orderId, long roleId, long areaId, long shopId, string reason = "", bool orderStatus = false)
     {
         InitBusinessTables(typeof(GameWebShopOrderEntity));
+        AreaApplication(areaId);
         var entity = WithSelect(new GameWebShopOrderEntity
         {
             Id = orderId,
@@ -445,12 +490,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameUserEmailEntity SeedEmailCode(long id, string email, string code, bool expired = false)
+    public GameUserEmailEntity SeedEmailCode(long id, string email, string code, bool expired = false, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameUserEmailEntity));
         var entity = WithBasic(new GameUserEmailEntity
         {
             Id = id,
+            ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Email = email,
             UserName = email,
             Language = "zh-CN",
@@ -495,6 +541,18 @@ internal sealed class ClientApiTestDb : IDisposable
         var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_c108_{name}_{Guid.NewGuid():N}.db");
         _dbPaths.Add(dbPath);
         return dbPath;
+    }
+
+    private long PackageApplication(string packageName, long? applicationId)
+    {
+        InitBusinessTables(typeof(GameAppPackageEntity));
+        var packages = MainDb.Queryable<GameAppPackageEntity>()
+            .Where(x => x.PackageName == packageName)
+            .WhereIF(applicationId.HasValue, x => x.ApplicationId == applicationId.Value)
+            .ToList();
+        if (packages.Count != 1)
+            throw new InvalidOperationException($"Seed exactly one package '{packageName}' before its configuration.");
+        return RequireApplication(packages[0].ApplicationId);
     }
 
     private T WithSelect<T>(T entity) where T : EntityBasicSelect

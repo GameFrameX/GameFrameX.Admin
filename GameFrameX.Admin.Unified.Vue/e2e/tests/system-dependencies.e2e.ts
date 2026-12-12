@@ -266,8 +266,14 @@ test('默认存储配置用于文件上传，预览与下载读回原文件', as
   expect(files).toHaveLength(1);
   expect(String(readField(files[0], 'storageConfigId'))).toBe(String(configId));
   const fileRow = tableRow(page, fileName);
+  const preview = responseFor(page, 'file/downloadFile');
   await button(fileRow, '预览').click();
+  const previewResponse = await preview;
+  expect(previewResponse.ok()).toBe(true);
+  expect(previewResponse.request().headers().authorization).toMatch(/^Bearer /);
+  expect((await previewResponse.body()).equals(bytes)).toBe(true);
   const image = visibleDialog(page).locator('img');
+  await expect(image).toHaveAttribute('src', /^blob:/);
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
   await shot(page, 'stored-file-preview');
   await button(visibleDialog(page), '关闭').click();

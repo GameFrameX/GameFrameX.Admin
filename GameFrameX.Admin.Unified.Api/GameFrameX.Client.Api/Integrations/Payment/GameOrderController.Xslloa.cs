@@ -63,7 +63,9 @@ public partial class GameOrderController
                         {
                             // 用户验证
                             var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == userId);
-                            if (gameRoleEntity == null)
+                            var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+                            if (gameRoleEntity == null || package == null
+                                || !await PRepository.AsSugarClient().Queryable<GameAreaEntity>().AnyAsync(x => x.Id == gameRoleEntity.AreaId && x.ApplicationId == package.ApplicationId && x.IsDeleted == false))
                             {
                                 // 用户角色ID不存在
                                 Response.StatusCode = 400;
@@ -97,7 +99,8 @@ public partial class GameOrderController
                             }
 
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == xsollaWebHookOrderPaidInput.Order.Id.ToString());
-                            if (gameOrderEntity == null)
+                            if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity)
+                                || gameOrderEntity.RoleId != userId.ToString())
                             {
                                 // 订单信息找不到
                                 Response.StatusCode = 400;
@@ -196,6 +199,8 @@ public partial class GameOrderController
                         if (!string.IsNullOrWhiteSpace(refundOrderId))
                         {
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == refundOrderId);
+                            if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             if (gameOrderEntity != null)
                             {
                                 return await _shipService.RefundAsync(gameOrderEntity.Id, $"Xsolla refund: externalId={refundExternalId}");
@@ -221,6 +226,8 @@ public partial class GameOrderController
         }
 
         var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == orderId);
+        if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
         if (gameOrderEntity == null)
         {
             LogHelper.Warning($"Xsolla取消通知未找到订单 - type:{notificationType}, orderId:{orderId}, externalId:{externalId}");

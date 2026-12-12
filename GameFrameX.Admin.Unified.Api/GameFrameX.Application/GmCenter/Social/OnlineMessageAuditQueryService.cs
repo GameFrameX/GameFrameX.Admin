@@ -40,6 +40,7 @@ public class OnlineMessageAuditQueryService : IAdminApiController
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("消息审计分页查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMessageAuditPageResponse> PageAsync(PageOnlineMessageAuditRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "message-audit-page");

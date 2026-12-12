@@ -1,8 +1,9 @@
-import type {AxiosResponse, AxiosError, InternalAxiosRequestConfig} from 'axios';
+import {isCancel, type AxiosResponse, type AxiosError, type InternalAxiosRequestConfig} from 'axios';
 import {local, session} from '../storage';
 import {formatDate} from '../formatTime';
 import {showError} from '../message';
 import {t, te} from '../../i18n/index';
+import {clearApplicationSession} from './applicationContext';
 import {getActivePinia} from 'pinia';
 import {useServerStore} from '../../stores/server';
 
@@ -20,7 +21,7 @@ export const getToken = (): string | null => {
 export const clearTokens = (): void => {
     local.remove(ACCESS_TOKEN_KEY);
     local.remove(REFRESH_ACCESS_TOKEN_KEY);
-    if (getActivePinia()) useServerStore().resetServers();
+    if (!clearApplicationSession() && getActivePinia()) useServerStore().resetServers();
     session.clear();
 };
 
@@ -287,6 +288,7 @@ export function createResponseInterceptor() {
  */
 export function createResponseErrorHandler(options: ResponseInterceptorOptions = {}) {
     return (error: AxiosError): Promise<never> => {
+        if (isCancel(error)) return Promise.reject(error);
         if (error.response) {
             if (error.response.status === 401) {
                 clearAccessTokens();
@@ -321,6 +323,7 @@ export function createResponseErrorHandler(options: ResponseInterceptorOptions =
  */
 export function createRequestErrorHandler() {
     return (error: Error): Promise<never> => {
+        if (isCancel(error)) return Promise.reject(error);
         showError(error.message);
         return Promise.reject(error);
     };

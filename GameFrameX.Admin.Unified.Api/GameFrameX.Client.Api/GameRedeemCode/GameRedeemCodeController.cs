@@ -1,3 +1,5 @@
+using GameFrameX.Client.Api.Integrations.Payment;
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Application.ServerCenter;
 using GameFrameX.Client.Api.GameRedeemCode.Dto;
 using GameFrameX.Client.Api.GameWebShop.Dto;
@@ -49,11 +51,19 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
     [ProducesResponseType(typeof(BaseOperationAckResponse), 200)]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> Consume([FromBody] GameRedeemCodeConsumeEntityRequest input)
     {
-        var gameRedeemCodeEntity = await PRepository.GetAsync(m => m.Code == input.Code);
+        var database = PRepository.AsSugarClient();
+        var applicationId = await new ApplicationRuntimeResolver(database).RequireAsync(HttpContext, PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext), input.AreaId);
+        var role = await database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == input.RoleId && x.AreaId == input.AreaId && x.IsDeleted == false);
+        if (role == null)
+            return GameApiResult.Error<BaseOperationAckResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在");
+        await PlayerBusinessScope.RequireAsync(this, role.UserId, input.AreaId);
+        var gameRedeemCodeEntity = await PRepository.GetAsync(m => m.Code == input.Code && m.ApplicationId == applicationId);
         if (gameRedeemCodeEntity == null)
         {
             return GameApiResult.Error<BaseOperationAckResponse>(RedeemCodeErrorCode.RedeemCodeNotFound, "兑换码不存在");
         }
+        if (gameRedeemCodeEntity.AreaId > 0 && gameRedeemCodeEntity.AreaId != input.AreaId)
+            return GameApiResult.Error<BaseOperationAckResponse>(AreaErrorCode.AreaNotFound, "区服不存在");
 
         if (!gameRedeemCodeEntity.IsActive)
         {
@@ -74,8 +84,8 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
         // 如果兑换码没有指定区服，则使用默认区服
         if (gameRedeemCodeEntity.AreaId <= 0)
         {
-            // 获取传入区服信息
-            gameAreaEntity = await _areaRepository.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(m => m.Id == input.AreaId);
+            // 未绑定单一区服的兑换码只允许在其所属应用内核销。
+            gameAreaEntity = await _areaRepository.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(m => m.Id == input.AreaId && m.ApplicationId == applicationId);
             if (gameAreaEntity == null)
             {
                 return GameApiResult.Error<BaseOperationAckResponse>(AreaErrorCode.AreaNotFound, "区服不存在");
@@ -168,7 +178,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
 
         var channel = await _channelRepository.GetSingleAsync(c => c.Id == code.ChannelId.Value);
         // 渠道不存在：按配置异常安全拒绝（不向客户端泄露具体原因）
-        if (channel == null)
+        if (channel == null || channel.ApplicationId != code.ApplicationId)
         {
             return ChannelRoleUsageContext.AsRejected();
         }

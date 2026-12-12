@@ -5,8 +5,12 @@ import PrimeVue from 'primevue/config';
 import TopBar from './index.vue';
 import {gameAreaPagePost} from '../../../api/gameArea';
 
-const {userStore} = vi.hoisted(() => ({userStore: {isSuperAdmin: true}}));
+const {userStore, application} = vi.hoisted(() => ({
+  userStore: {isSuperAdmin: true, userInfos: {authBtnList: [] as string[]}},
+  application: {selectedApplicationId: '', applications: [], loading: false, loadFailed: false},
+}));
 vi.mock('../../../stores/userInfo', () => ({useUserInfoStore: () => userStore}));
+vi.mock('../../../stores/application', () => ({useApplicationStore: () => application}));
 vi.mock('../../../api/gameArea', () => ({gameAreaPagePost: vi.fn()}));
 vi.mock('vue-i18n', () => ({useI18n: () => ({t: (key: string) => key})}));
 vi.mock('./UserDropdown.vue', () => ({__esModule: true, default: {template: '<div />'}}));
@@ -17,10 +21,12 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', {getItem: () => null, setItem: vi.fn(), removeItem: vi.fn()});
   vi.clearAllMocks();
   userStore.isSuperAdmin = true;
+  userStore.userInfos.authBtnList = [];
+  application.selectedApplicationId = '';
   pageRequest.mockResolvedValue({data: {data: {items: []}}} as unknown as Awaited<ReturnType<typeof gameAreaPagePost>>);
 });
 
-test('超管顶栏不挂载区服选择器，也不加载区服', async () => {
+test('未选择授权应用时不挂载区服选择器', async () => {
   const wrapper = mount(TopBar, {global: {plugins: [PrimeVue]}});
   await flushPromises();
   expect(wrapper.find('.server-selector').exists()).toBe(false);
@@ -28,8 +34,9 @@ test('超管顶栏不挂载区服选择器，也不加载区服', async () => {
   wrapper.unmount();
 });
 
-test('普通管理员顶栏挂载全局区服选择器并显示空态', async () => {
-  userStore.isSuperAdmin = false;
+test('已选应用且有区服查询动作时显示区服选择器，不按账号类型绕过权限', async () => {
+  application.selectedApplicationId = '101';
+  userStore.userInfos.authBtnList = ['gameAreaEntity:page'];
   const wrapper = mount(TopBar, {global: {plugins: [PrimeVue]}});
   await flushPromises();
   expect(wrapper.find('.server-selector').exists()).toBe(true);

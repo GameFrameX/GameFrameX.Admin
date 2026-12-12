@@ -34,23 +34,14 @@
             <Tag rounded :value="data.suffix"/>
           </template>
           <template #body-url="{ data }">
-            <Image
-                :src="getFileUrl(data)"
-                :alt="t('system.file.cannotPreview')"
-                preview
-                width="60"
-                height="60"
-                imageStyle="object-fit: scale-down"
-            />
+            <Button link @click="openFilePreviewDialog(data)" v-auth="'systemFile:downloadFile'">
+              {{ t('system.file.previewBtn') }}
+            </Button>
           </template>
           <template #body-provider="{ data }">{{ getFileField(data, 'provider', 'Provider') || '-' }}</template>
           <template #body-storageConfigId="{ data }">{{ getFileField(data, 'storageConfigId', 'StorageConfigId') || '-' }}</template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
           <template #action-extra="{ data }">
-            <Button link @click="openFilePreviewDialog(data)" v-auth="'systemFile:delete'">
-              <i class="fa-solid fa-eye mr-1"></i>
-              {{ t('system.file.previewBtn') }}
-            </Button>
             <Button link @click="downloadFile(data)" v-auth="'systemFile:downloadFile'">
               <i class="fa-solid fa-download mr-1"></i>
               {{ t('system.file.download') }}
@@ -114,7 +105,7 @@ import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 import SearchForm from '/@/components/search-form/index.vue'
 
-import {computed, ref} from 'vue'
+import {computed, ref, watch, onBeforeUnmount} from 'vue'
 import {showSuccess, showError} from '../../../utils/message.ts'
 import VueOfficeExcel from '@vue-office/excel'
 import VueOfficePdf from '@vue-office/pdf'
@@ -123,7 +114,6 @@ import {useCrudTable} from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 import EditSysFile from '/@/views/system/file/component/EditSysFile.vue'
 import {downloadByData} from '../../../utils/download.ts'
-import {resolveBackendFileUrl} from '../../../utils/fileUrl.ts'
 import {filePagePost, fileDeletePost, fileDownloadFilePost, fileUploadFilePost} from '../../../api/file';
 import {FileEntity} from '../../../api/_shared/data-contracts.ts'
 import type {CrudAction, CrudColumnConfig} from '../../../components/crud-data-table/types.ts'
@@ -247,26 +237,45 @@ const pdfUrl = ref('')
 const fileName = ref('')
 const previewList = ref<string[]>([])
 
-const openFilePreviewDialog = async (row: any) => {
-  if (row.suffix == '.pdf') {
-    fileName.value = `【${row.fileName}${row.suffix}】`
-    pdfUrl.value = getFileUrl(row)
-    dialogPdfVisible.value = true
-  } else if (row.suffix == '.xlsx') {
-    fileName.value = `【${row.fileName}${row.suffix}】`
-    excelUrl.value = getFileUrl(row)
-    dialogXlsxVisible.value = true
-  } else if (['.jpg', '.png', '.jpeg', '.bmp'].findIndex((e) => e == row.suffix) > -1) {
-    previewList.value = [getFileUrl(row)]
-    showViewer.value = true
-  } else {
-    showError(t('system.file.previewNotSupported'))
-  }
+let previewObjectUrl = ''
+const releasePreview = () => {
+  if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl)
+  previewObjectUrl = ''
+  previewList.value = []
+  pdfUrl.value = ''
+  excelUrl.value = ''
 }
+watch(() => showViewer.value || dialogPdfVisible.value || dialogXlsxVisible.value, visible => {
+  if (!visible) releasePreview()
+})
+onBeforeUnmount(releasePreview)
 
-const getFileUrl = (row: FileEntity): string => {
-  const url = row.url || (row.bucketName === 'Local' ? `${row.filePath}/${row.id}${row.suffix}` : '')
-  return resolveBackendFileUrl(url)
+const openFilePreviewDialog = async (row: FileEntity) => {
+  const suffix = row.suffix?.toLowerCase() ?? ''
+  const mimeTypes: Record<string, string> = {
+    '.pdf': 'application/pdf', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.bmp': 'image/bmp',
+  }
+  const mimeType = mimeTypes[suffix]
+  if (!mimeType) {
+    showError(t('system.file.previewNotSupported'))
+    return
+  }
+  // 预览与下载使用相同的实时应用及来源授权，不使用可匿名重放的存储地址。
+  const response = await fileDownloadFilePost({id: String(row.id)}, {format: 'blob'})
+  releasePreview()
+  previewObjectUrl = URL.createObjectURL(new Blob([response.data], {type: mimeType}))
+  fileName.value = `【${row.fileName}${row.suffix}】`
+  if (suffix === '.pdf') {
+    pdfUrl.value = previewObjectUrl
+    dialogPdfVisible.value = true
+  } else if (suffix === '.xlsx') {
+    excelUrl.value = previewObjectUrl
+    dialogXlsxVisible.value = true
+  } else {
+    previewList.value = [previewObjectUrl]
+    showViewer.value = true
+  }
 }
 
 const renderedHandler = () => {

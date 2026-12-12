@@ -40,6 +40,7 @@ public class OnlineAssetLedgerQueryService : IAdminApiController
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("资产流水分页查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineAssetLedgerPageResponse> PageAsync(PageOnlineAssetLedgerRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "asset-ledger-page");

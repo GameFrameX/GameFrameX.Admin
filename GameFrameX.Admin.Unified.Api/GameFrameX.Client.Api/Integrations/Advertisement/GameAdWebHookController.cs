@@ -71,8 +71,11 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
         {
             return Json(new { code = 0, isValid = false, msg = "签名验证失败", });
         }
+        var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+        if (package == null || package.Id != advertisementOptions.PackageId)
+            return Json(new { code = 0, isValid = false, msg = "分包不存在", });
 
-        var entity = await PRepository.GetSingleAsync(m => m.TransId == input.TransId);
+        var entity = await PRepository.GetSingleAsync(m => m.TransId == input.TransId && m.PackageId == package.Id);
         if (entity != null)
         {
             return Json(new { code = 0, isValid = false, msg = "流水ID已存在", });
@@ -132,13 +135,15 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
             }
 
             var gameRoleEntity = await _roleRepository.GetByIdAsync(playerId);
-            if (gameRoleEntity == null)
+            var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+            if (gameRoleEntity == null || package == null || gameRoleEntity.UserId != userId
+                || !await PRepository.AsSugarClient().Queryable<GameAreaEntity>().AnyAsync(x => x.Id == gameRoleEntity.AreaId && x.ApplicationId == package.ApplicationId && x.IsDeleted == false))
             {
                 return;
             }
 
             // 幂等：同 TransId 已写过事实则跳过（与 service 账本幂等协同，避免双写）
-            var existingRecord = await PRepository.GetSingleAsync(m => m.TransId == input.TransactionId);
+            var existingRecord = await PRepository.GetSingleAsync(m => m.TransId == input.TransactionId && m.PackageId == package.Id);
             if (existingRecord != null)
             {
                 return;

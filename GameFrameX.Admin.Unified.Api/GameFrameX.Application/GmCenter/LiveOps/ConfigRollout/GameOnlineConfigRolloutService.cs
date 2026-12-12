@@ -51,14 +51,16 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     }
 
     /// <summary>
-    /// 分页查询版本行：按 ConfigKind / ConfigKey / Status / ServerId 过滤，新版本在前。
+    /// 校验版本读取动作，先由有效父区服限定应用，再按版本条件筛选和分页计数。
     /// </summary>
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("分页查询灰度版本行")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<SqlSugarPagedList<GameOnlineConfigRolloutResponse>> PageAsync(PageGameOnlineConfigRolloutRequest input)
     {
-        return await _repository.AsQueryable()
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameOnlineConfigRollout/page");
+        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(_repository.AsQueryable(), applicationId)
                          .WhereIF(input.ConfigKind.HasValue, u => u.ConfigKind == input.ConfigKind.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.ConfigKey), u => u.ConfigKey == input.ConfigKey.Trim())
                          .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
@@ -70,44 +72,46 @@ public class GameOnlineConfigRolloutService : IAdminApiController
 
     /// <summary>
     /// 灰度发布：校验（Percent 边界 / 来源存在 / 分群已同步）→ 分配 ConfigVersion → 落版本行 → 经单一入口下发 Online → 回写确认版本并替代旧生效行。
-    /// <para>下发失败（Online 非 0 协议码 / 作用域拒绝）时删除刚插入的版本行后原样抛出——Online 未确认即无生效事实，不留半生效审计行，可整重试。</para>
+    /// <para>短事务保存已授权父链及下发占位；远端结果不明保留待核对状态，禁止删除记录后盲重试。</para>
     /// </summary>
     [HttpPost("publish")]
     [ApiDescriptionSettings(Name = "Publish")]
     [DisplayName("发布配置灰度版本")]
     public async Task<PublishConfigRolloutResponse> PublishAsync(PublishConfigRolloutRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameOnlineConfigRollout/publish");
+        var prepared = await InTransactionAsync(async () =>
+        {
         EnsurePublishPercent(input.Percent);
-        await EnsureConfigSourceAsync(input.ConfigKind, input.ConfigKey);
-        var segment = await EnsureSegmentSyncedAsync(input.SegmentId);
+        var segment = await EnsureSegmentSyncedAsync(input.SegmentId, applicationId);
 
         var entity = new GameOnlineConfigRolloutEntity
         {
             ServerId = input.ServerId,
             ConfigKind = input.ConfigKind,
             ConfigKey = input.ConfigKey.Trim(),
-            ConfigVersion = await AllocateConfigVersionAsync(input.ConfigKind, input.ConfigKey.Trim()),
+            ConfigVersion = 0,
             SegmentId = segment.Id,
             Percent = input.Percent,
-            Status = OnlineConfigRolloutStatus.Published,
+            Status = OnlineConfigRolloutStatus.Dispatching,
             TargetVersion = 0,
             Reason = input.Reason.Trim(),
             DispatchOperator = GetCurrentOperator(),
             PublishedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         };
+        await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, applicationId);
+        await LockSourceAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
+        await LockPublishedAsync(entity, applicationId);
+        await EnsureConfigSourceAsync(input.ConfigKind, input.ConfigKey);
+        entity.ConfigVersion = await AllocateConfigVersionAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
+        var operation = await OperationsParentMutation.ClaimAsync(_repository.Context, applicationId, long.Parse(entity.ConfigKey),
+            "api/gameOnlineConfigRollout/publish", entity);
         await _repository.InsertWithDiffLogAsync(entity);
-
-        try
-        {
-            var result = await _dispatchService.PublishRolloutToOnlineAsync(entity);
-            await ConfirmDispatchedAsync(entity, result.ConfirmVersion);
-        }
-        catch (BusinessException)
-        {
-            // Online 未确认：无生效事实，删除未确认版本行后原样抛出（版本号可复用，整动作可重试）
-            await _repository.DeleteByIdAsync(entity.Id);
-            throw;
-        }
+        return (Entity: entity, Operation: operation);
+        });
+        var entity = prepared.Entity;
+        var result = await _dispatchService.PublishRolloutToOnlineAsync(entity);
+        await ConfirmDispatchedAsync(entity, result.ConfirmVersion, prepared.Operation);
 
         return await GetRolloutResponseAsync<PublishConfigRolloutResponse>(entity.Id);
     }
@@ -121,44 +125,55 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     [DisplayName("回滚配置灰度版本")]
     public async Task<RollbackConfigRolloutResponse> RollbackAsync(RollbackConfigRolloutRequest input)
     {
-        await EnsureConfigSourceAsync(input.ConfigKind, input.ConfigKey);
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameOnlineConfigRollout/rollback");
+        var prepared = await InTransactionAsync(async () =>
+        {
 
         var configKey = input.ConfigKey.Trim();
         var target = await _repository.GetFirstAsync(u => u.ConfigKind == input.ConfigKind
                                                        && u.ConfigKey == configKey
-                                                       && u.ConfigVersion == input.TargetVersion);
+                                                       && u.ConfigVersion == input.TargetVersion && u.IsDeleted == false
+                                                       && SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == u.ServerId && area.ApplicationId == applicationId && area.IsDeleted == false).Any());
         if (target == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound,
-                new { input.ConfigKind, configKey, input.TargetVersion, message = "回滚目标版本不存在", });
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
+        target = await ParentApplicationMutation.LockAsync<GameOnlineConfigRolloutEntity>(_repository.Context, target.Id);
+        await ParentApplicationMutation.ValidateAsync(_repository.Context, target, applicationId);
+        if (target.ConfigKind != input.ConfigKind || target.ConfigKey != configKey
+            || target.ConfigVersion != input.TargetVersion)
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (target.Status == OnlineConfigRolloutStatus.Dispatching)
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "目标版本结果待核对" });
+        await EnsureSegmentSyncedAsync(target.SegmentId, applicationId);
 
         var entity = new GameOnlineConfigRolloutEntity
         {
             ServerId = input.ServerId,
             ConfigKind = input.ConfigKind,
             ConfigKey = configKey,
-            ConfigVersion = await AllocateConfigVersionAsync(input.ConfigKind, configKey),
+            ConfigVersion = 0,
             SegmentId = target.SegmentId,
             Percent = target.Percent,
-            Status = OnlineConfigRolloutStatus.Published,
+            Status = OnlineConfigRolloutStatus.Dispatching,
             TargetVersion = input.TargetVersion,
             Reason = input.Reason.Trim(),
             DispatchOperator = GetCurrentOperator(),
             PublishedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         };
+        await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, applicationId);
+        await LockSourceAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
+        await LockPublishedAsync(entity, applicationId);
+        await EnsureConfigSourceAsync(input.ConfigKind, input.ConfigKey);
+        entity.ConfigVersion = await AllocateConfigVersionAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
+        var operation = await OperationsParentMutation.ClaimAsync(_repository.Context, applicationId, long.Parse(entity.ConfigKey),
+            "api/gameOnlineConfigRollout/rollback", entity);
         await _repository.InsertWithDiffLogAsync(entity);
-
-        try
-        {
-            var result = await _dispatchService.RollbackRolloutToOnlineAsync(entity);
-            await ConfirmDispatchedAsync(entity, result.ConfirmVersion);
-        }
-        catch (BusinessException)
-        {
-            await _repository.DeleteByIdAsync(entity.Id);
-            throw;
-        }
+        return (Entity: entity, Operation: operation);
+        });
+        var entity = prepared.Entity;
+        var result = await _dispatchService.RollbackRolloutToOnlineAsync(entity);
+        await ConfirmDispatchedAsync(entity, result.ConfirmVersion, prepared.Operation);
 
         return await GetRolloutResponseAsync<RollbackConfigRolloutResponse>(entity.Id);
     }
@@ -202,13 +217,10 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     /// <summary>
     /// 分群校验：必须存在且已同步 Online（未同步分群 Online 无法解释命中）。
     /// </summary>
-    private async Task<GameOnlinePlayerSegmentEntity> EnsureSegmentSyncedAsync(long segmentId)
+    private async Task<GameOnlinePlayerSegmentEntity> EnsureSegmentSyncedAsync(long segmentId, long applicationId)
     {
-        var segment = await _segmentRepository.GetFirstAsync(u => u.Id == segmentId);
-        if (segment == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { segmentId, });
-        }
+        var segment = await ParentApplicationMutation.LockAsync<GameOnlinePlayerSegmentEntity>(_repository.Context, segmentId);
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, segment.ApplicationId);
 
         if (segment.SyncStatus != OnlinePlayerSegmentSyncStatus.Synced)
         {
@@ -219,35 +231,107 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         return segment;
     }
 
-    /// <summary>
-    /// 分配下一个 ConfigVersion（ConfigKind + ConfigKey 维度递增；发布与回滚共用序列。
-    /// 当前实现为 max+1 非原子自增，极端并发下可能同号——灰度发布为低频运营操作且入口经操作人确认，残余风险记录于 change review）。
-    /// </summary>
-    private async Task<int> AllocateConfigVersionAsync(OnlineConfigRolloutKind kind, string configKey)
+    /// <summary>持有来源行锁时分配应用内配置版本，发布与回滚共用序列。</summary>
+    private async Task<int> AllocateConfigVersionAsync(OnlineConfigRolloutKind kind, string configKey, long applicationId)
     {
         var maxVersion = await _repository.AsQueryable()
             .Where(u => u.ConfigKind == kind && u.ConfigKey == configKey)
+            .Where(u => SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == u.ServerId && area.ApplicationId == applicationId && area.IsDeleted == false).Any())
             .MaxAsync(u => u.ConfigVersion);
         return maxVersion + 1;
     }
 
-    /// <summary>
-    /// 下发确认收尾：回写 Online 确认版本 + 将同配置其余生效行（Published）置 RolledBack（新版本替代，历史行不可变仅状态流转）。
-    /// </summary>
-    private async Task ConfirmDispatchedAsync(GameOnlineConfigRolloutEntity entity, string? confirmVersion)
+    /// <summary>回执确认在短事务内重锁原版本与父链，原行未变化才写生效状态及替代历史版本。</summary>
+    private async Task ConfirmDispatchedAsync(GameOnlineConfigRolloutEntity original, string? confirmVersion,
+        Entity.Business.Game.OperationsParentMutationEntity operation)
     {
-        entity.OnlineConfirmVersion = confirmVersion;
-        await _repository.Context.Updateable(entity)
-            .UpdateColumns(p => new { p.OnlineConfirmVersion, })
-            .ExecuteCommandAsync();
+        await InTransactionAsync(async () =>
+        {
+            var entity = await ParentApplicationMutation.LockAsync<GameOnlineConfigRolloutEntity>(_repository.Context, original.Id);
+            await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, operation.ApplicationId);
+            if (entity.RowVersion != original.RowVersion || entity.ServerId != original.ServerId || entity.SegmentId != original.SegmentId
+                || entity.ConfigKind != original.ConfigKind || entity.ConfigKey != original.ConfigKey || entity.Status != OnlineConfigRolloutStatus.Dispatching)
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "下发结果待核对，原版本已变化" });
+            await LockSourceAsync(entity.ConfigKind, entity.ConfigKey, operation.ApplicationId);
+            var previous = await LockPublishedAsync(entity, operation.ApplicationId);
+            foreach (var row in previous)
+            {
+                row.Status = OnlineConfigRolloutStatus.RolledBack;
+                OperationsApplicationReferences.RequireSingleRow(await _repository.Context.Updateable(row)
+                    .Where(value => value.Id == row.Id && value.IsDeleted == false && value.ServerId == entity.ServerId)
+                    .UpdateColumns(value => new { value.Status }).ExecuteCommandWithOptLockAsync(true));
+            }
+            entity.OnlineConfirmVersion = confirmVersion;
+            entity.Status = OnlineConfigRolloutStatus.Published;
+            OperationsApplicationReferences.RequireSingleRow(await _repository.Context.Updateable(entity)
+                .Where(row => row.Id == entity.Id && row.IsDeleted == false && row.ServerId == original.ServerId)
+                .UpdateColumns(row => new { row.OnlineConfirmVersion, row.Status }).ExecuteCommandWithOptLockAsync(true));
+            await OperationsParentMutation.CompleteAsync(_repository.Context, operation);
+            return true;
+        });
+    }
 
-        await _repository.Context.Updateable<GameOnlineConfigRolloutEntity>()
-            .SetColumns(p => p.Status == OnlineConfigRolloutStatus.RolledBack)
-            .Where(u => u.ConfigKind == entity.ConfigKind
-                     && u.ConfigKey == entity.ConfigKey
-                     && u.Status == OnlineConfigRolloutStatus.Published
-                     && u.Id != entity.Id)
-            .ExecuteCommandAsync();
+    /// <summary>在远端调用前及确认时校验所有将被替代的版本，避免发现无效历史父链之前已经发送。</summary>
+    private async Task<List<GameOnlineConfigRolloutEntity>> LockPublishedAsync(GameOnlineConfigRolloutEntity entity, long applicationId)
+    {
+        var rows = await _repository.AsQueryable().Where(row => row.ConfigKind == entity.ConfigKind
+            && row.ConfigKey == entity.ConfigKey && row.ServerId == entity.ServerId && row.Status == OnlineConfigRolloutStatus.Published
+            && row.Id != entity.Id && row.IsDeleted == false).OrderBy(row => row.Id).ToListAsync();
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var row = await ParentApplicationMutation.LockAsync<GameOnlineConfigRolloutEntity>(_repository.Context, rows[index].Id);
+            await ParentApplicationMutation.ValidateAsync(_repository.Context, row, applicationId);
+            if (row.ConfigKind != entity.ConfigKind || row.ConfigKey != entity.ConfigKey || row.ServerId != entity.ServerId
+                || row.Status != OnlineConfigRolloutStatus.Published)
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            rows[index] = row;
+        }
+        return rows;
+    }
+
+    /// <summary>来源实体在同一事务内锁定并核验应用；来源行锁也串行化同一配置版本分配。</summary>
+    private async Task LockSourceAsync(OnlineConfigRolloutKind kind, string key, long applicationId)
+    {
+        if (!long.TryParse(key, out var id) || id <= 0)
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        long actual;
+        switch (kind)
+        {
+            case OnlineConfigRolloutKind.RemoteConfig:
+                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigEntity>(_repository.Context, id)).ApplicationId;
+                break;
+            case OnlineConfigRolloutKind.Announcement:
+                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Game.Announcement.GameAnnouncementEntity>(_repository.Context, id)).ApplicationId;
+                break;
+            case OnlineConfigRolloutKind.DeviceGroup:
+                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Device.GameAppDeviceGroupEntity>(_repository.Context, id)).ApplicationId;
+                break;
+            case OnlineConfigRolloutKind.ScheduledTask:
+                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameTimeJobEntity>(_repository.Context, id)).ApplicationId;
+                break;
+            default:
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, actual);
+    }
+
+    /// <summary>持久化操作必须独立提交，避免外层回滚抹掉远端已执行的事实。</summary>
+    private async Task<T> InTransactionAsync<T>(Func<Task<T>> action)
+    {
+        if (_repository.Context.Ado.Transaction != null)
+            throw new InvalidOperationException("Rollout dispatch requires an independently committed operation.");
+        await _repository.Context.Ado.BeginTranAsync();
+        try
+        {
+            var result = await action();
+            await _repository.Context.Ado.CommitTranAsync();
+            return result;
+        }
+        catch
+        {
+            await _repository.Context.Ado.RollbackTranAsync();
+            throw;
+        }
     }
 
     /// <summary>

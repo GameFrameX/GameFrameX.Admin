@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -75,7 +76,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     [ProducesResponseType(200, Type = typeof(GameWebShopResponse))]
     public async Task<HttpJsonResultData<List<GameWebShopResponse>>> Get()
     {
-        var list = await PRepository.AsQueryable().Where(g => g.IsUp).Select<GameWebShopResponse>().OrderByDescending(g => g.Weight).ToListAsync();
+        var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext, PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext));
+        var list = await PRepository.AsQueryable().Where(g => g.IsUp && g.ApplicationId == applicationId).Select<GameWebShopResponse>().OrderByDescending(g => g.Weight).ToListAsync();
         return HttpJsonResultData<List<GameWebShopResponse>>.Success(list);
     }
 
@@ -88,6 +90,12 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     [ProducesResponseType(200, Type = typeof(GameWebShopEntityBuyResponse))]
     public async Task<HttpJsonResultData<GameWebShopEntityBuyResponse>> Buy([FromBody] GameWebShopEntityBuyRequest input)
     {
+        var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext, areaId: input.AreaId);
+        var packageId = PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext);
+        if (!packageId.HasValue)
+            return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaCannotBuy, "缺少支付分包");
+        await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext, packageId, input.AreaId);
+        HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = packageId.Value;
         var role = await _roleService.GetByIdAsync(input.RoleId);
         //角色不存在
         if (role == null)
@@ -100,6 +108,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         {
             return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaNotFound, "区服不一致");
         }
+        await PlayerBusinessScope.RequireAsync(this, role.UserId, input.AreaId);
 
         var gameAreaEntity = await _areaService.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == input.AreaId);
 
@@ -111,7 +120,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         }
 
         //查询商品
-        var shop = await PRepository.GetAsync(g => g.Id == input.Id && g.IsUp);
+        var shop = await PRepository.GetAsync(g => g.Id == input.Id && g.IsUp && g.ApplicationId == applicationId);
         if (shop == null)
         {
             return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品不存在");
@@ -122,6 +131,12 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         {
             return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "支付方式不正确");
         }
+        // 商品和快照中的道具都必须属于当前应用，扣款前拒绝跨应用引用。
+        var rewards = JsonHelper.Deserialize<List<PropertyItemResponse>>(shop.ItemJson) ?? new List<PropertyItemResponse>();
+        var rewardIds = rewards.Select(item => item.Id).Distinct().ToArray();
+        if (rewardIds.Length > 0 && await PRepository.AsSugarClient().Queryable<GameGoodsEntity>()
+            .CountAsync(item => rewardIds.Contains(item.Id) && item.ApplicationId == applicationId && item.IsDeleted == false) != rewardIds.Length)
+            return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品不存在");
 
         var param = new Dictionary<string, string>();
         param["RoleId"] = input.RoleId.ToString();
@@ -129,7 +144,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         param["ShopId"] = input.Id.ToString();
 
         var postParams = new Dictionary<string, string>();
-        var systemConfig = await _systemConfigService.GetAsync(g => g.Code == "web_shop_params");
+        var systemConfig = await GetWebShopConfigAsync();
         if (systemConfig == null)
         {
             return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaCannotBuy, "订单服务器参数错误");
@@ -137,7 +152,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 
         try
         {
-            var systemConfigParams = JsonHelper.Deserialize<GameWebConfig>(systemConfig.Value);
+            var systemConfigParams = systemConfig;
             if (!decimal.TryParse(shop.RealPrice, out var realPrice))
             {
                 return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品价格不正确");
@@ -165,7 +180,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             postParams["sign"] = CreateMd5Sign(postParams, systemConfigParams.Sign);
 
             // 预创建 Unpaid 订单落参数快照，回调只信此单；预创建失败则不向网关提交
-            if (!await InsertPreCreatedOrderAsync(input, role, shop, outTradeNo, realPrice))
+            if (!await InsertPreCreatedOrderAsync(input, role, shop, outTradeNo, realPrice, rewards))
             {
                 return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "预创建订单失败");
             }
@@ -210,13 +225,15 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     [HttpGet("{packageId:long?}")]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyWebShop([FromQuery] GameWebShopEntityBuyNotifyRequest data)
     {
+        var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+        if (package == null)
+            return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "分包不存在");
         if (data.TradeStatus != "TRADE_SUCCESS")
         {
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
-        var systemConfig = await _systemConfigService.GetAsync(g => g.Code == "web_shop_params");
-        var systemConfigParams = systemConfig == null ? null : JsonHelper.Deserialize<GameWebConfig>(systemConfig.Value);
+        var systemConfigParams = await GetWebShopConfigAsync();
         if (systemConfigParams == null)
         {
             await InsertFailedWebShopOrderAsync(data.OutTradeNo, 0, 0, 0, "订单服务器参数错误");
@@ -240,6 +257,9 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             await InsertFailedWebShopOrderAsync(data.OutTradeNo, 0, 0, 0, "预创建订单不存在");
             return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在");
         }
+        // 归属校验先于锁及终态回放，错误分包不能认领、回放或发货。
+        if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, order))
+            return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在");
 
         // 同订单回调按订单主键加进程内信号量串行化（同 GameOrderShipService 的订单锁约定），
         // 避免并发重复回调重复发送邮件；锁内重读订单后按状态守卫推进。
@@ -248,6 +268,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         try
         {
             order = await _gameOrderEntity.GetAsync(g => g.OrderId == data.OutTradeNo);
+            if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, order))
+                return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在");
 
             // 状态守卫：仅 Unpaid（待认领）与 NotShipped（认领后待发货 / 失败重试）可进入发货；
             // 其余状态（Shipped 已发货、InitiateRefund/RefundAgreement 退款中、Refunded 已退款、
@@ -275,11 +297,15 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             var newList = new List<PropertyItemResponse>();
             foreach (var propertyItem in snapshotItems)
             {
-                var gameGoodsEntity = await PRepository.AsSugarClient().Queryable<GameGoodsEntity>().SingleAsync(m => m.Id == propertyItem.Id);
+                var gameGoodsEntity = await PRepository.AsSugarClient().Queryable<GameGoodsEntity>().SingleAsync(m => m.Id == propertyItem.Id && m.ApplicationId == order.ApplicationId);
                 if (gameGoodsEntity != null)
                 {
                     propertyItem.Id = gameGoodsEntity.ConfigId;
                     newList.Add(propertyItem);
+                }
+                else
+                {
+                    return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.WebShopNotFound, "商品不存在");
                 }
             }
 
@@ -445,8 +471,9 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <param name="shop">已校验的商城商品（道具列表来源）。</param>
     /// <param name="outTradeNo">雪花 ID 幂等键。</param>
     /// <param name="realPrice">实付金额（元，已 TryParse 校验）。</param>
+    /// <param name="rewards">已核验应用归属的道具快照。</param>
     /// <returns>预创建是否成功。</returns>
-    private async Task<bool> InsertPreCreatedOrderAsync(GameWebShopEntityBuyRequest input, GameRoleEntity role, GameWebShopEntity shop, string outTradeNo, decimal realPrice)
+    private async Task<bool> InsertPreCreatedOrderAsync(GameWebShopEntityBuyRequest input, GameRoleEntity role, GameWebShopEntity shop, string outTradeNo, decimal realPrice, List<PropertyItemResponse> rewards)
     {
         var snapshot = new PlayerCreateOrderResponse
         {
@@ -454,10 +481,11 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             Sku = input.Id,
             Amount = (uint)(realPrice * 100),
             IsNeedPay = true,
-            RewardsItem = JsonHelper.Deserialize<List<PropertyItemResponse>>(shop.ItemJson) ?? new List<PropertyItemResponse>(),
+            RewardsItem = rewards,
         };
         var order = new GameOrderEntity
         {
+            ApplicationId = shop.ApplicationId,
             Sku = input.Id,
             AreaId = input.AreaId,
             OrderId = outTradeNo,
@@ -496,8 +524,28 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         };
     }
 
+    /// <summary>分包独立商城密钥；旧全局配置只允许在唯一启用分包可证明归属时兼容。</summary>
+    private async Task<GameWebConfig?> GetWebShopConfigAsync()
+    {
+        var database = PRepository.AsSugarClient();
+        var package = await CommerceOwnership.CallbackPackageAsync(database, HttpContext);
+        if (package == null) return null;
+        var code = "web_shop_params:" + package.Id;
+        var config = await _systemConfigService.GetAsync(x => x.Code == code);
+        if (config == null)
+        {
+            var applications = await database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ClearFilter().Take(2).ToListAsync();
+            if (applications.Count != 1 || applications[0].Id != package.ApplicationId || applications[0].IsDeleted != false) return null;
+            var count = await database.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
+                .CountAsync(x => x.IsEnabled == true && x.IsDeleted == false);
+            if (count != 1) return null;
+            config = await _systemConfigService.GetAsync(x => x.Code == "web_shop_params");
+        }
+        return config == null ? null : JsonHelper.Deserialize<GameWebConfig>(config.Value);
+    }
+
     /// <summary>
-    /// 落网页商城失败单（保留排障语义）：验签失败/查无订单时无预创建快照可回读，RoleId/AreaId/GameShopId 以 0 填充。
+    /// 仅为已追溯区服的失败订单记录业务事实，未验证请求只写运行日志。
     /// </summary>
     /// <param name="outTradeNo">回传订单号。</param>
     /// <param name="roleId">失败单角色 id（无快照时 0）。</param>
@@ -506,6 +554,12 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <param name="reason">失败原因。</param>
     private async Task InsertFailedWebShopOrderAsync(string outTradeNo, long roleId, long areaId, long gameShopId, string reason)
     {
+        // 未能追溯真实区服的拒绝请求只记运行日志，不能伪造零区服业务记录。
+        if (areaId <= 0)
+        {
+            LogHelper.Warning($"网页商城回调拒绝：order={outTradeNo}, reason={reason}");
+            return;
+        }
         await _webShopOrderService.InsertAsync(new GameWebShopOrderEntity
         {
             RoleId = roleId,

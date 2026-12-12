@@ -93,7 +93,7 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         {
             _db.MainDb.Insertable(new GameLoginTicketKeyEntity
             {
-                Id = 7301, Kid = "kid-ticket",
+                Id = 7301, ApplicationId = _db.TestApplication.Id, Kid = "kid-ticket",
                 Algorithm = GameLoginTicketSigningKey.AlgorithmRs256,
                 PrivateKeyPem = SecretCrypto.Encrypt(rsa.ExportPkcs8PrivateKeyPem())!,
                 PublicKeyPem = rsa.ExportSubjectPublicKeyInfoPem(),
@@ -102,7 +102,7 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         }
 
         // 存在生效 key 时 optionsProvider（自动建 key 开关）不被触达，传 null 即可
-        var resolver = new GameLoginTicketKeyResolver(_db.MainDb, null!);
+        var resolver = new GameLoginTicketKeyResolver(_db.MainDb, null!, ClientIdentityTestContext.Accessor(_db));
 
         var signingKey = await resolver.ResolveSigningKeyAsync();
 
@@ -194,13 +194,13 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.InitBusinessTables(typeof(EmailConfigEntity));
         _db.MainDb.Insertable(new EmailConfigEntity
         {
-            Id = 7601, FromEmailAddress = "noreply@example.com",
+            Id = 7601, ApplicationId = _db.TestApplication.Id, FromEmailAddress = "noreply@example.com",
             FromEmailSecretId = SecretCrypto.Encrypt("email-plain-id")!,
             FromEmailSecretKey = SecretCrypto.Encrypt("email-plain-key")!,
             IsEnabled = true,
         }).ExecuteCommand();
 
-        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = _db.CreateHttpContext(), });
+        var provider = new ClientApiOptionsProvider(_db.MainDb, ClientIdentityTestContext.Accessor(_db));
 
         var options = await provider.GetEmailOptionsAsync();
 

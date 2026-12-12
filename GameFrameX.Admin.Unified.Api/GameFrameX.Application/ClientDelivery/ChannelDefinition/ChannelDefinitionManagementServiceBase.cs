@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.ChannelDefinition.Dto;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Entity.Enum;
@@ -106,6 +107,11 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                                        .Filter(null, true)
                                        .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh("渠道不存在");
 
+        if (ManagedScope == ChannelScopeEnum.Business)
+        {
+            var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/channelDefinition/update");
+            ApplicationMutationGuard.RequireSameApplication(applicationId, (existing as GameFrameX.Entity.Business.ChannelDefinitionEntity)?.ApplicationId);
+        }
         if (existing.Scope != ManagedScope)
         {
             throw BusinessError.Oh("渠道不属于当前管理入口");
@@ -157,6 +163,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
     /// </summary>
     protected async Task<List<AvailableChannelDefinitionResponse>> QueryAvailableAsync([FromQuery] BaseSelectPageRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/channelDefinition/available", "GET");
         var searchKey = input?.SearchKey?.Trim();
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var channels = new List<GameFrameX.Entity.System.ChannelDefinition>();
@@ -174,9 +181,8 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                                                             .ToListAsync());
         }
 
-        channels.AddRange(await Repository.AsQueryable()
-                                          .Filter(null, true)
-                                          .Where(u => u.IsDeleted == false)
+        // 合并只读公共渠道与当前应用业务渠道；清除启用过滤后仍保留显式归属条件。
+        channels.AddRange(await ApplicationReadQuery.Apply(Repository.AsQueryable().Filter(null, true), applicationId)
                                           .Where(u => (u.IsEnabled == true || u.IsEnabled == null) &&
                                                       u.Scope == ManagedScope)
                                           .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
@@ -203,9 +209,13 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
     /// </summary>
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
+        long? applicationId = ManagedScope == ChannelScopeEnum.Business
+            ? await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/channelDefinition/delete") : null;
         var entity = await Repository.AsQueryable()
                                      .Filter(null, true)
-                                     .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh("渠道不存在");
+                                     .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (applicationId.HasValue)
+            ApplicationMutationGuard.RequireSameApplication(applicationId.Value, (entity as GameFrameX.Entity.Business.ChannelDefinitionEntity)?.ApplicationId);
         if (entity.Scope != ManagedScope)
         {
             throw BusinessError.Oh("渠道不属于当前管理入口");
@@ -269,14 +279,11 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
             throw BusinessError.Oh("业务渠道编码不能与系统渠道重复");
         }
 
-        var existsCode = excludeId.HasValue
-                                   ? await Repository.AsQueryable().Filter(null, true)
-                                                     .AnyAsync(u => u.Scope == ChannelScopeEnum.Business &&
-                                                                    u.Code == code &&
-                                                                    u.Id != excludeId.Value)
-                                   : await Repository.AsQueryable().Filter(null, true)
-                                                     .AnyAsync(u => u.Scope == ChannelScopeEnum.Business &&
-                                                                    u.Code == code);
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/channelDefinition/update" : "api/channelDefinition/add");
+        var existsCode = await Repository.Context.Queryable<GameFrameX.Entity.Business.ChannelDefinitionEntity>()
+            .ClearFilter().Where(u => u.ApplicationId == applicationId && u.Scope == ChannelScopeEnum.Business && u.Code == code)
+            .WhereIF(excludeId.HasValue, u => u.Id != excludeId!.Value).AnyAsync();
         if (existsCode)
         {
             throw BusinessError.Oh("业务渠道编码已存在");

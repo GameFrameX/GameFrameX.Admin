@@ -4,7 +4,7 @@ using GameFrameX.Entity.Log;
 namespace GameFrameX.Application.Audit.Logging;
 
 /// <summary>
-/// 系统访问日志服务。C156 起：SuperAdmin 查询主库 system_log_visit，管理员查询主库 log_visit。
+/// 应用访问日志服务，仅读取已授权应用且有来源读取权的事件。
 /// </summary>
 [ApiDescriptionSettings(Order = 340)]
 public class LogVisitService : BaseLogService<SystemLogVisitEntity, LogVisitEntity, LogVisitFields>

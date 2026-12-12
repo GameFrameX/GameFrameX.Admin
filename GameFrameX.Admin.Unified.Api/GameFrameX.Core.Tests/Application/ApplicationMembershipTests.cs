@@ -537,7 +537,7 @@ public sealed class ApplicationMembershipTests : IDisposable
     }
 
     [Fact]
-    public async Task EndpointCheck_AutomaticButtonsInheritPageForReadsOnly()
+    public async Task EndpointCheck_AutomaticReadsRequireExplicitGrant_AndAutomaticWritesRemainForbidden()
     {
         var application = await _host.SeedApplicationAsync("ROMA");
         await _host.SeedButtonAsync(PageMenu, "order:page");
@@ -547,17 +547,19 @@ public sealed class ApplicationMembershipTests : IDisposable
         var read = new EndpointPermissionEntry { HttpMethod = "GET", RoutePath = "api/gameOrder/detail", BoundMenuIds = new HashSet<long> { AutoWriteButton }, };
 
         Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, write, application));
+        Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, read, application));
+        await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.Member, await TemplateAsync("EXPLICIT_READER", AutoWriteButton));
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, read, application));
+        Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, write, application));
     }
 
     [Fact]
-    public async Task EndpointCheck_WithoutAnyApplication_KeepsLegacyDecision()
+    public async Task EndpointCheck_WithoutAnyApplication_RejectsMissingTarget()
     {
         _host.SignOut();
         var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameOrder/page", };
 
-        Assert.False(await _host.Authorization.IsIsolationActiveAsync());
-        Assert.Equal(ApplicationEndpointDecision.Legacy, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, 1));
+        Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, 1));
     }
 
     [Fact]

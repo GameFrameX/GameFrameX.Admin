@@ -14,16 +14,17 @@ public sealed class ClientApiPolicyScopeResolutionTests : IDisposable
     }
 
     [Fact]
-    public async Task AllSections_UseLatestEnabledRowWithoutRequestContext()
+    public async Task AllSections_UseLatestEnabledRowInVerifiedApplication()
     {
         var expireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600;
         _database.MainDb.Insertable(new[]
         {
-            new ClientApiPolicyEntity { Id = 1, SigningKey = "old-key", IsEnabled = true, },
-            new ClientApiPolicyEntity { Id = 2, SigningKey = "current-key", LifetimeMinutes = 60,
+            new ClientApiPolicyEntity { Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "old-key", IsEnabled = true, },
+            new ClientApiPolicyEntity { Id = 2, ApplicationId = _database.TestApplication.Id, SigningKey = "current-key", LifetimeMinutes = 60,
                 TicketExpireTime = expireTime, EnableKeyAutoCreate = true, EnableSandBoxRecharge = true,
                 EnableReturnHttpManager = true, IsEnabled = true, },
-            new ClientApiPolicyEntity { Id = 3, SigningKey = "disabled-key", IsEnabled = false, },
+            new ClientApiPolicyEntity { Id = 3, ApplicationId = _database.TestApplication.Id, SigningKey = "disabled-key", IsEnabled = false, },
+            new ClientApiPolicyEntity { Id = 999, ApplicationId = _database.SeedApplication(202, "policy-other").Id, SigningKey = "foreign", IsEnabled = true, },
         }).ExecuteCommand();
         var provider = CreateProvider();
 
@@ -38,7 +39,7 @@ public sealed class ClientApiPolicyScopeResolutionTests : IDisposable
     {
         _database.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            Id = 1, SigningKey = "disabled", IsEnabled = false, EnableSandBoxRecharge = true,
+            Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "disabled", IsEnabled = false, EnableSandBoxRecharge = true,
         }).ExecuteCommand();
         var provider = CreateProvider();
 
@@ -62,13 +63,13 @@ public sealed class ClientApiPolicyScopeResolutionTests : IDisposable
     {
         _database.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            Id = 1, SigningKey = "cached-key", IsEnabled = true,
+            Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "cached-key", IsEnabled = true,
         }).ExecuteCommand();
         var provider = CreateProvider();
         Assert.Equal("cached-key", (await provider.GetTokenPolicyAsync()).SigningKey);
         _database.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            Id = 2, SigningKey = "new-key", IsEnabled = true, EnableSandBoxRecharge = true,
+            Id = 2, ApplicationId = _database.TestApplication.Id, SigningKey = "new-key", IsEnabled = true, EnableSandBoxRecharge = true,
         }).ExecuteCommand();
 
         Assert.False((await provider.GetOrderPolicyAsync()).EnableSandBoxRecharge);
@@ -76,9 +77,16 @@ public sealed class ClientApiPolicyScopeResolutionTests : IDisposable
         Assert.True((await CreateProvider().GetOrderPolicyAsync()).EnableSandBoxRecharge);
     }
 
+    [Fact]
+    public async Task MissingVerifiedApplication_RejectsPolicyInsteadOfSelectingAnyRow()
+    {
+        var provider = new ClientApiOptionsProvider(_database.MainDb, new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
+        await Assert.ThrowsAsync<BadHttpRequestException>(() => provider.GetTokenPolicyAsync());
+    }
+
     private ClientApiOptionsProvider CreateProvider()
     {
-        return new ClientApiOptionsProvider(_database.MainDb, new HttpContextAccessor());
+        return new ClientApiOptionsProvider(_database.MainDb, ClientIdentityTestContext.Accessor(_database));
     }
 
     public void Dispose()

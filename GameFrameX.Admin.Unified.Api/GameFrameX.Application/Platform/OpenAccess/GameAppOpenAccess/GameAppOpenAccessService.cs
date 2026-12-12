@@ -3,6 +3,7 @@ using GameFrameX.Entity.Business.Game.App;
 using System.Security.Cryptography;
 using GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess.Dto;
 using GameFrameX.Core.Service.Business;
+using GameFrameX.Core.Service.Application;
 
 namespace GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 
@@ -38,11 +39,12 @@ public class GameAppOpenAccessService : IAdminApiController
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<GameAppOpenAccessResponse>> PageAsync(PageGameAppOpenAccessRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/page");
         var accessKey = input.AccessKey?.Trim() ?? string.Empty;
         var scenario = input.Scenario?.Trim() ?? string.Empty;
         var subjectName = input.SubjectName?.Trim() ?? string.Empty;
 
-        return await _repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false)
+        return await _repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false && u.ApplicationId == applicationId)
                          .LeftJoin<UserEntity>((u, t) => u.BindUserId == t.Id)
                          .WhereIF(!string.IsNullOrWhiteSpace(accessKey), (u, t) => u.AccessKey.Contains(accessKey))
                          .WhereIF(!string.IsNullOrWhiteSpace(scenario), (u, t) => u.Scenario == scenario)
@@ -83,6 +85,7 @@ public class GameAppOpenAccessService : IAdminApiController
     [DisplayName("签发应用开放访问凭证")]
     public async Task<GameAppOpenAccessSecretResponse> AddAsync(AddGameAppOpenAccessRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/add");
         await EnsureBindUserExistsAsync(input.BindUserId);
         var scopes = EnsureValidScopes(input.ScopesJson);
 
@@ -96,6 +99,7 @@ public class GameAppOpenAccessService : IAdminApiController
 
         var entity = new GameAppOpenAccessEntity
         {
+            ApplicationId = applicationId,
             BindUserId = input.BindUserId,
             Scenario = input.Scenario.Trim(),
             Purpose = input.Purpose.Trim(),
@@ -125,7 +129,9 @@ public class GameAppOpenAccessService : IAdminApiController
     [DisplayName("更新应用开放访问凭证")]
     public async Task UpdateAsync(UpdateGameAppOpenAccessRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/update");
         var existing = await GetCredentialAsync(input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
         await EnsureBindUserExistsAsync(input.BindUserId);
         var scopes = EnsureValidScopes(input.ScopesJson);
 
@@ -149,7 +155,9 @@ public class GameAppOpenAccessService : IAdminApiController
     [DisplayName("删除应用开放访问凭证")]
     public async Task DeleteAsync(GameAppOpenAccessActionRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/delete");
         var existing = await GetCredentialAsync(input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
         await _repository.DeleteAsync(existing);
     }
 
@@ -162,7 +170,9 @@ public class GameAppOpenAccessService : IAdminApiController
     [DisplayName("吊销应用开放访问凭证")]
     public async Task RevokeAsync(GameAppOpenAccessActionRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/revoke");
         var existing = await GetCredentialAsync(input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
         existing.RevokedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 #pragma warning disable CS8601 // input.Reason 为 string?，实体 RevokeReason 字段在 DB schema 允许 null（= null! 仅满足 CS8618）
@@ -183,7 +193,9 @@ public class GameAppOpenAccessService : IAdminApiController
     [DisplayName("启用应用开放访问凭证")]
     public async Task EnableAsync(GameAppOpenAccessActionRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/enable");
         var existing = await GetCredentialAsync(input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
         if (existing.RevokedTime != null)
         {
@@ -205,7 +217,9 @@ public class GameAppOpenAccessService : IAdminApiController
     [DisplayName("禁用应用开放访问凭证")]
     public async Task DisableAsync(GameAppOpenAccessActionRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/disable");
         var existing = await GetCredentialAsync(input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
         existing.IsEnabled = false;
         existing.RowVersion = input.RowVersion;
@@ -223,7 +237,9 @@ public class GameAppOpenAccessService : IAdminApiController
     [DisplayName("轮换应用开放访问凭证密钥")]
     public async Task<GameAppOpenAccessSecretResponse> RefreshAsync(GameAppOpenAccessActionRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/refresh");
         var existing = await GetCredentialAsync(input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
         var plainSecret = GenerateAccessSecret();
         existing.AccessSecret = SecretCrypto.Encrypt(plainSecret) ?? string.Empty;
@@ -327,7 +343,7 @@ public class GameAppOpenAccessService : IAdminApiController
         var entity = await _repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == id);
         if (entity == null)
         {
-            throw BusinessError.Oh(OpenAccessErrorCode.CredentialNotFoundOrNotOwned);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         return entity;

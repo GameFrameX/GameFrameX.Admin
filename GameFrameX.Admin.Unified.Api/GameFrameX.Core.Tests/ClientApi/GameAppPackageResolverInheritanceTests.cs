@@ -135,7 +135,8 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
         var scope = new SqlSugarScope(mainConfig);
 
         var mainDb = scope;
-        mainDb.CodeFirst.InitTables(typeof(GameAppPackageEntity));
+        mainDb.CodeFirst.InitTables(typeof(GameAppPackageEntity), typeof(GameFrameX.Entity.Business.ApplicationEntity));
+        mainDb.Insertable(new GameFrameX.Entity.Business.ApplicationEntity { Id = 110, Code = "inheritance-test", Name = "inheritance-test", IsEnabled = true, IsDeleted = false }).ExecuteCommand();
 
         return new ResolverFixture(scope, mainDb);
     }
@@ -224,6 +225,7 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
         {
             return new GameAppPackageEntity
             {
+                ApplicationId = 110,
                 Id = id,
                 Name = $"pkg-{id}",
                 PackageName = packageName,

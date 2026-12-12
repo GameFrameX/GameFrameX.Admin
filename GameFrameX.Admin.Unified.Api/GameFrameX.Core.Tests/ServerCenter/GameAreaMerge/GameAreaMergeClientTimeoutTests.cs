@@ -49,13 +49,16 @@ public class GameAreaMergeClientTimeoutTests
             using (var provider = services.BuildServiceProvider())
             using (var scope = provider.CreateScope())
             {
+                context.For("add");
                 var service = scope.ServiceProvider.GetRequiredService<GameAreaMergeService>();
                 var plan = await service.AddAsync(new()
                 {
                     TargetServerId = 101, SourceServerIds = new() { 102, 103 }, Reason = "超时配置演练",
                 });
+                context.For("dryRun");
                 await service.DryRunAsync(new() { Id = plan.Id });
                 context.Login(12);
+                context.For("approve");
                 await service.ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核超时演练" });
 
                 var executionObserved = false;
@@ -67,6 +70,7 @@ public class GameAreaMergeClientTimeoutTests
                     Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), executionClient.Timeout);
                     Assert.False(sharedClientResolved);
                 };
+                context.For("execute");
                 var completed = await service.ExecuteAsync(new()
                 {
                     Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "timeout-rehearsal-backup",

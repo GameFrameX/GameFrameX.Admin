@@ -13,6 +13,7 @@ public static class MvcFilterApp
     /// <param name="filterCollection"></param>
     public static void Init(FilterCollection filterCollection)
     {
+        filterCollection.Add<ApplicationRuntimeRejectionFilter>();
         filterCollection.Add<GlobalRequestHandlerFilter>();
         // 全局数据格式统一处理
         filterCollection.Add<GlobalResponseHandlerFilter>();

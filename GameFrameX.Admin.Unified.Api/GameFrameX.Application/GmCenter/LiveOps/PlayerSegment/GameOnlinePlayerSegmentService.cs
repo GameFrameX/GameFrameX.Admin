@@ -92,11 +92,13 @@ public class GameOnlinePlayerSegmentService
     [DisplayName("删除玩家分群")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOnlinePlayerSegment/delete");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         }
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
         var referenced = await _rolloutRepository.GetFirstAsync(u => u.SegmentId == input.Id);
         if (referenced != null)
@@ -117,11 +119,14 @@ public class GameOnlinePlayerSegmentService
     [DisplayName("同步分群到Online")]
     public async Task<SyncPlayerSegmentOnlineResponse> SyncOnlineAsync(SyncPlayerSegmentOnlineRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOnlinePlayerSegment/syncOnline");
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (entity == null)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         }
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+        await OperationsApplicationReferences.AreaAsync(Repository.Context, input.ServerId, applicationId);
 
         if (string.IsNullOrWhiteSpace(input.Reason))
         {
@@ -143,13 +148,14 @@ public class GameOnlinePlayerSegmentService
 
             entity.LastServerCode = 0;
             entity.LastServerMessage = result.Message;
-            await Repository.Context.Updateable(entity)
+            OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                            .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId)
                             .UpdateColumns(p => new
                             {
                                 p.SyncStatus, p.LastSyncTime, p.LastSyncServerId, p.LastOnlineSegmentId,
                                 p.LastServerCode, p.LastServerMessage,
                             })
-                            .ExecuteCommandAsync();
+                            .ExecuteCommandAsync());
 
             return new SyncPlayerSegmentOnlineResponse
             {
@@ -169,12 +175,13 @@ public class GameOnlinePlayerSegmentService
             entity.LastSyncServerId = input.ServerId;
             entity.LastServerCode = ex.ErrorCode != null ? Convert.ToInt32(ex.ErrorCode) : 0;
             entity.LastServerMessage = ex.Message;
-            await Repository.Context.Updateable(entity)
+            OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                            .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId)
                             .UpdateColumns(p => new
                             {
                                 p.SyncStatus, p.LastSyncTime, p.LastSyncServerId, p.LastServerCode, p.LastServerMessage,
                             })
-                            .ExecuteCommandAsync();
+                            .ExecuteCommandAsync());
             throw;
         }
     }

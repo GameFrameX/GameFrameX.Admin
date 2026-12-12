@@ -65,19 +65,20 @@ public sealed class PackageBuildReportSingleMainTests
             }
 
             var controller = CreateController(database);
-            var result = ClientApiResultReader.Read(await controller.Report(new PackageBuildReportRequest { PackageId = 1, ReportType = "asset" }));
-
-            Assert.NotEqual(0, ClientApiResultReader.Code(result));
+            var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Report(new PackageBuildReportRequest { PackageId = 1, ReportType = "asset" }));
+            Assert.Equal(404, error.StatusCode);
             Assert.Equal(0, database.MainDb.Queryable<GameAppAssetPackageVersionEntity>().Count());
         }
     }
 
     private static PackageBuildReportController CreateController(ClientApiTestDb database)
     {
-        return new PackageBuildReportController(database.Repository<GameAppPackageEntity>(),
+        var controller = new PackageBuildReportController(database.Repository<GameAppPackageEntity>(),
             database.Repository<GameAppAssetPackageVersionEntity>(), database.Repository<GameAppReleaseVersionEntity>())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
+        controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = database.TestApplication.Id;
+        return controller;
     }
 }

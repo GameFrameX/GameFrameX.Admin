@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.GameUserRace.Dto;
 using GameFrameX.Client.Api.GameUserRace.Models;
 using GameFrameX.Core.Service;
@@ -8,6 +9,7 @@ namespace GameFrameX.Client.Api.GameUserRace;
 /// 游戏玩家比赛控制器（比赛域：BL 比赛 6 op 自建，形状全同收编单端点）
 /// <para>路由：POST /api/GameUserRace/Entry（继承 BaseController 基类路由）。</para>
 /// </summary>
+/// <remarks>比赛对手只从当前可信应用的存档池抽样；不足时合成，不读取其他应用档案。</remarks>
 public class GameUserRaceController : BaseController
 {
     private readonly Repository<GameUserArchiveEntity> _archiveRepository;
@@ -31,10 +33,11 @@ public class GameUserRaceController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserRaceEntryResponse>> Entry([FromBody] GameUserRaceEntryRequest request)
     {
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var total = (int)request.RobotCount;
         var exclude = new HashSet<long>(request.ExcludeUserIds) { request.UserId, };
         // ponytail: 真实档候选全量取回内存随机（同 RandomRobots）；玩家量上来后改 SQL 随机抽样或机器人池配置
-        var candidates = await _archiveRepository.GetListAsync(x => x.NickName != string.Empty && x.Icon != string.Empty);
+        var candidates = await _archiveRepository.GetListAsync(x => x.ApplicationId == applicationId && x.NickName != string.Empty && x.Icon != string.Empty);
         Shuffle(candidates);
         var pool = new Queue<GameUserArchiveEntity>(candidates.Where(x => !exclude.Contains(x.UserId)));
         var round = Math.Max(request.Round ?? 1, 1);

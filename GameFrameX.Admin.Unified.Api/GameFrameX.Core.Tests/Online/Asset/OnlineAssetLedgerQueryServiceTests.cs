@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Asset;
 using GameFrameX.Application.GmCenter.Asset.Dto;
 using GameFrameX.Application.ServerCenter.Online;
@@ -14,25 +15,14 @@ namespace GameFrameX.Core.Tests.Online.Asset;
 // 作用域缺失 / 跨作用域越界拒绝（越界拒绝在 scope factory 抛，fake zero calls）。
 public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"asset_ledger_{Guid.NewGuid():N}.db");
-    private readonly SqlSugarScope _scopeOwner;
-    private readonly SqlSugarScopeProvider _db;
+    private readonly LegacyAdminTestDatabase _database = new("onlineAssetLedgerQuery/page");
+    private readonly SqlSugarScope _db;
 
     public OnlineAssetLedgerQueryServiceTests()
     {
-        var config = new ConnectionConfig
-        {
-            ConfigId = "online-asset-ledger",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-asset-ledger");
-        SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
-        _db.CodeFirst.InitTables(
-
-            typeof(GameAreaEntity));
+        _db = _database.MainDb;
+        _database.SeedAreaClassify(100);
+        _database.SeedArea(OnlineAssetTestSupport.Area1001, 100);
     }
 
     /// <summary>
@@ -42,7 +32,6 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
     [Fact]
     public async Task PageAsync_PassesFiltersAndCursor_RoundTripsToAdminResponse()
     {
-        await OnlineAssetTestSupport.SeedScopeAsync(_db);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         fake.SetPayload(new OnlineAssetLedgerQueryResultResponse
         {
@@ -104,7 +93,6 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
     [Fact]
     public async Task PageAsync_RejectsNonexistentServer_BeforeAnyOnlineCall()
     {
-        await OnlineAssetTestSupport.SeedScopeAsync(_db);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
 
@@ -124,7 +112,6 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
     [Fact]
     public async Task PageAsync_RejectsMissingScope()
     {
-        await OnlineAssetTestSupport.SeedScopeAsync(_db);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
 
@@ -138,18 +125,42 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
         Assert.Empty(fake.Calls);
     }
 
+    [Fact]
+    public async Task PageAsync_WithoutMembershipOrActionPermission_DoesNotCallOnline()
+    {
+        var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
+        var service = CreateService(fake);
+        await _database.AssertDeniedAsync("onlineAssetLedgerQuery/page", () => service.PageAsync(new PageOnlineAssetLedgerRequest
+        {
+            ServerId = OnlineAssetTestSupport.Area1001,
+            PlayerId = "player-1",
+        }));
+        Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
+    public async Task PageAsync_InvisibleServer_MatchesUnknownServerWithoutOnlineCall()
+    {
+        _database.Insert(new GameAreaEntity { Id = 2002, ApplicationId = _database.ApplicationId + 1, ClassifyId = 101, Name = "hidden" });
+        var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
+        var service = CreateService(fake);
+        var hidden = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new() { ServerId = 2002, PlayerId = "player-1" }));
+        var missing = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new() { ServerId = 9999, PlayerId = "player-1" }));
+        Assert.Equal(404, hidden.HttpStatusCode);
+        Assert.Equal(missing.HttpStatusCode, hidden.HttpStatusCode);
+        Assert.Equal(missing.Code, hidden.Code);
+        Assert.Empty(fake.Calls);
+    }
+
     private OnlineAssetLedgerQueryService CreateService(IOnlineServerClient onlineServerClient)
     {
-        var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
+        _database.CallAsync("onlineAssetLedgerQuery/page", () => Task.CompletedTask).GetAwaiter().GetResult();
+        var factory = new OnlineScopeContextFactory(new SqlSugarRepository<GameAreaEntity> { Context = _db });
         return new OnlineAssetLedgerQueryService(onlineServerClient, factory);
     }
 
     public void Dispose()
     {
-        _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _database.Dispose();
     }
 }

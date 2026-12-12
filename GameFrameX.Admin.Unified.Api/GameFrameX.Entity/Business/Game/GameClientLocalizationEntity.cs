@@ -16,6 +16,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameClientLocalizationEntity : EntityBase
 {
+    /// <summary>保留的本地化数据所属应用；无活跃入口时仍不得当作平台数据。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
     /// 名称
     /// </summary>

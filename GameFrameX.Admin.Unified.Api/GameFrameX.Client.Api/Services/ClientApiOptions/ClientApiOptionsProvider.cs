@@ -31,7 +31,9 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
     public async Task<EmailOptions> GetEmailOptionsAsync()
     {
         var db = _database;
-        var entity = await EmailConfigSelector.SelectAsync(db, 0);
+        var context = _httpContextAccessor.HttpContext ?? throw new BadHttpRequestException("缺少可信应用上下文", 403);
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(db).RequireAsync(context);
+        var entity = await EmailConfigSelector.SelectAsync(db, 0, applicationId: applicationId);
         return entity == null
                    ? null
                    : new EmailOptions
@@ -160,8 +162,18 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
     {
         if (!_effectivePolicyRowFetched)
         {
+            var context = _httpContextAccessor.HttpContext ?? throw new BadHttpRequestException("缺少可信应用上下文", 403);
+            long applicationId;
+            if (context.Items.TryGetValue(PublicCallbackRouteContext.ItemKey, out var callback) && callback is PublicCallbackRouteContext route)
+            {
+                var package = await _database.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
+                    .FirstAsync(x => x.Id == route.PackageId && x.IsEnabled == true && x.IsDeleted == false);
+                applicationId = package?.ApplicationId ?? 0;
+                if (applicationId <= 0) throw new BadHttpRequestException("分包归属不可判定", 404);
+            }
+            else applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context);
             _effectivePolicyRow = await _database.Queryable<ClientApiPolicyEntity>()
-                .Where(c => c.IsEnabled == true)
+                .Where(c => c.ApplicationId == applicationId && c.IsEnabled == true && c.IsDeleted == false)
                 .OrderByDescending(c => c.Id)
                 .FirstAsync();
             _effectivePolicyRowFetched = true;

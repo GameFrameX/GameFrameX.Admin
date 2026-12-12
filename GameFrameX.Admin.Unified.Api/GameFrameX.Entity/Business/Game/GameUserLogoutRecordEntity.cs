@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameUserLogoutRecordEntity : EntityBasicSelect
 {
+    /// <summary>退出记录所属应用，共享玩家身份不能单独确定归属。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
     /// 玩家 id
     /// </summary>

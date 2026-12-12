@@ -33,15 +33,18 @@ public sealed class GameAntiCheatEventService
     }
 
     /// <summary>
-    /// 分页查询反作弊事件（按 Provider / RiskLevel / ManualReviewState / TargetType / TargetId 过滤）。
+    /// 逐次验证事件读取动作，在分页计数前限定当前应用与业务筛选条件。
     /// </summary>
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<SqlSugarPagedList<GameAntiCheatEventResponse>> PageAsync(
         PageGameAntiCheatEventRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/page");
         var targetId = string.IsNullOrWhiteSpace(input.TargetId) ? null : input.TargetId.Trim();
         var query = Repository.AsQueryable()
+                              .Where(u => u.ApplicationId == applicationId)
                               .Where(u => u.IsDeleted == false)
 
                               .WhereIF(input.Provider.HasValue, u => u.Provider == input.Provider.Value)
@@ -56,14 +59,16 @@ public sealed class GameAntiCheatEventService
     }
 
     /// <summary>
-    /// 详情。
+    /// 逐次验证详情动作；跨应用、未知归属与不存在的事件统一按不存在处理。
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<GameAntiCheatEventResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
-        var entity = await InnerGetAsync(input);
-        return entity == null ? default : entity.Adapt<GameAntiCheatEventResponse>();
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/detail", "GET");
+        var entity = await Repository.AsQueryable().FirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
+        return entity == null ? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404) : entity.Adapt<GameAntiCheatEventResponse>();
     }
 
     /// <summary>
@@ -78,6 +83,7 @@ public sealed class GameAntiCheatEventService
     [ApiDescriptionSettings(Name = "Submit")]
     public async Task<GameAntiCheatEventResponse> SubmitAsync(AddGameAntiCheatEventRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/submit");
         var idempotencyKey = input.IdempotencyKey?.Trim() ?? string.Empty;
         if (idempotencyKey.Length == 0)
         {
@@ -85,6 +91,8 @@ public sealed class GameAntiCheatEventService
         }
 
         var entity = input.Adapt<GameAntiCheatEventEntity>();
+        entity.ApplicationId = applicationId;
+        await OperationsApplicationReferences.ValidateAsync(Repository.Context, entity, applicationId);
         entity.ManualReviewState = ManualReviewStateEnum.Pending;
 #pragma warning disable CS8625 // 新建反作弊事件初始化字段为 null（DB schema 允许 null；= null! 仅满足 CS8618）
         entity.ReviewerId = null;
@@ -101,7 +109,7 @@ public sealed class GameAntiCheatEventService
         if (decision.DecisionKind == IdempotencyDecisionKind.Replay)
         {
             // 同键重放：返回既有事件（不重复入账、不抛错）
-            var existing = await Repository.GetFirstAsync(u => u.IdempotencyKey == idempotencyKey);
+            var existing = await Repository.GetFirstAsync(u => u.IdempotencyKey == idempotencyKey && u.ApplicationId == applicationId);
             return existing!.Adapt<GameAntiCheatEventResponse>();
         }
 
@@ -119,15 +127,16 @@ public sealed class GameAntiCheatEventService
     [ApiDescriptionSettings(Name = "Review")]
     public async Task ReviewAsync(UpdateGameAntiCheatEventReviewRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/review");
         if (!ValidReviewTargets.Contains(input.ManualReviewState))
         {
             throw BusinessError.Oh("目标复核状态非法，仅允许 Approved/Rejected/Escalated");
         }
 
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id);
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
         if (entity == null)
         {
-            throw BusinessError.Oh("反作弊事件不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         if (entity.ManualReviewState != ManualReviewStateEnum.Pending)
@@ -144,7 +153,9 @@ public sealed class GameAntiCheatEventService
         entity.ReviewerId = TryGetCurrentUserId();
         entity.ReviewedTime = TimerHelper.UnixTimeSeconds();
 
-        await Repository.Context.Updateable(entity)
+        OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                        .Where(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false
+                            && u.ManualReviewState == ManualReviewStateEnum.Pending)
                         .UpdateColumns(u => new
                         {
                             u.ManualReviewState,
@@ -154,7 +165,7 @@ public sealed class GameAntiCheatEventService
                             u.ReviewedTime,
                         })
                         .EnableDiffLogEvent()
-                        .ExecuteCommandWithOptLockAsync(true);
+                        .ExecuteCommandWithOptLockAsync(true));
     }
 
     private static long? TryGetCurrentUserId()

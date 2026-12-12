@@ -11,7 +11,7 @@ namespace GameFrameX.Client.Api.GameUserSession;
 /// <summary>
 /// 游戏玩家登录会话控制器（登录控制面：LoginAsync 自建，承接原 BLLogin）
 /// <para>路由：POST /api/GameUserSession/{Action}（继承 BaseController 基类路由）。</para>
-/// <para>签名中间件验证请求，用户身份由请求正文携带，配置从主库读取。</para>
+/// <para>签名证明应用归属，Bearer 证明本人身份；正文 UserId 仅作一致性校验。</para>
 /// </summary>
 public class GameUserSessionController : BaseController
 {
@@ -64,7 +64,13 @@ public class GameUserSessionController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserSessionLoginResponse>> Login([FromBody] GameUserSessionLoginRequest request)
     {
-        // 注销判定：P0-3 rcode=2；查无行 = 放行（游客链路 Game.Api 不持有账号行）
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_userRepository.Context).RequireAsync(HttpContext);
+        var authorization = Request.Headers.Authorization.ToString();
+        var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? authorization[7..] : string.Empty;
+        var identity = await HttpContext.RequestServices.GetRequiredService<GameFrameX.Client.Api.Services.Auth.ClientApiTokenIssuer>().ValidateAsync(token);
+        if (!identity.IsValid || identity.UserId != request.UserId || (identity.ApplicationId != 0 && identity.ApplicationId != applicationId))
+            throw new BadHttpRequestException("授权无效", 403);
+        // 已注销账号保留旧协议拒绝码，不签发会话、不创建应用档案。
         var user = await _userRepository.GetFirstAsync(x => x.Id == request.UserId);
         if (user != null && user.Status == GameUserStatus.Deleted)
         {
@@ -75,52 +81,70 @@ public class GameUserSessionController : BaseController
                 RequestId = request.RequestId,
             });
         }
-
-        // 版本过低：P0-3 rcode=1（MinClientVersion 恒放行起步，直测 IsClientVersionTooLow）
-        if (IsClientVersionTooLow(request.Version, MinClientVersion))
+        // 档案建联与存档会话标记一起提交；配置读取等后续失败时不留下半完成登录。
+        await _userRepository.Context.Ado.BeginTranAsync();
+        try
         {
-            return HttpJsonResultData<GameUserSessionLoginResponse>.Success(new GameUserSessionLoginResponse
+            if (_userRepository.Context.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
+                await _userRepository.Context.Queryable<GameUserEntity>().Where(x => x.Id == request.UserId)
+                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync();
+            await new GameFrameX.Core.Middleware.ApplicationPlayerProfileService(_userRepository.Context).EnsureAsync(applicationId, request.UserId);
+
+            // 版本过低：保留客户端拒绝码，不建立存档会话。
+            if (IsClientVersionTooLow(request.Version, MinClientVersion))
             {
-                Rcode = 1,
+                var rejected = HttpJsonResultData<GameUserSessionLoginResponse>.Success(new GameUserSessionLoginResponse
+                {
+                    Rcode = 1,
+                    RequestId = request.RequestId,
+                });
+                await _userRepository.Context.Ado.CommitTranAsync();
+                return rejected;
+            }
+
+            // 存档链路负责建行；已有存档只更新本应用会话标记。
+            var archive = await _archiveRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId);
+            var lastSyncTime = 0L;
+            var installationId = string.Empty;
+            var updateDeviceModel = string.Empty;
+            var session = CreateSessionId();
+            if (archive != null)
+            {
+                lastSyncTime = archive.SyncTime;
+                installationId = archive.InstallationId;
+                updateDeviceModel = archive.DeviceModel;
+                archive.SessionId = session;
+                archive.SessionDeviceModel = request.DeviceModel;
+                await _archiveRepository.UpdateAsync(archive);
+            }
+
+            // 累计充值仅统计当前应用已到账的订单。
+            var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
+            var orders = await _orderRepository.GetListAsync(x => x.ApplicationId == applicationId && x.AccountId == accountId && x.Status >= OrderStatusEnum.Shipped);
+            var totalPay = orders.Sum(x => (long)x.Amount);
+
+            var result = HttpJsonResultData<GameUserSessionLoginResponse>.Success(new GameUserSessionLoginResponse
+            {
+                Rcode = 0,
+                Config = await BuildConfigAsync(request.ConfigEntries, applicationId),
+                LastSyncTime = lastSyncTime,
+                ServerTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                TotalPay = totalPay,
                 RequestId = request.RequestId,
+                InstallationId = installationId,
+                UpdateDeviceModel = updateDeviceModel,
+                Session = session,
+                HeartBeatInterval = HeartBeatIntervalDefault,
+                HeartBeatIntervalIdle = HeartBeatIntervalIdleDefault,
             });
+            await _userRepository.Context.Ado.CommitTranAsync();
+            return result;
         }
-
-        // 存档行（复用）：有档读 SyncTime/InstallationId/DeviceModel 并覆盖会话标记；无档 lastSyncTime=0 不建行（存档链路负责建行）
-        var archive = await _archiveRepository.GetFirstAsync(x => x.UserId == request.UserId);
-        var lastSyncTime = 0L;
-        var installationId = string.Empty;
-        var updateDeviceModel = string.Empty;
-        var session = CreateSessionId();
-        if (archive != null)
+        catch
         {
-            lastSyncTime = archive.SyncTime;
-            installationId = archive.InstallationId;
-            updateDeviceModel = archive.DeviceModel;
-            archive.SessionId = session;
-            archive.SessionDeviceModel = request.DeviceModel;
-            await _archiveRepository.UpdateAsync(archive);
+            await _userRepository.Context.Ado.RollbackTranAsync();
+            throw;
         }
-
-        // 累计充值： 订单已到账（Shipped 及以后）汇总（AccountId = userId 字符串）
-        var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
-        var orders = await _orderRepository.GetListAsync(x => x.AccountId == accountId && x.Status >= OrderStatusEnum.Shipped);
-        var totalPay = orders.Sum(x => (long)x.Amount);
-
-        return HttpJsonResultData<GameUserSessionLoginResponse>.Success(new GameUserSessionLoginResponse
-        {
-            Rcode = 0,
-            Config = await BuildConfigAsync(request.ConfigEntries),
-            LastSyncTime = lastSyncTime,
-            ServerTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            TotalPay = totalPay,
-            RequestId = request.RequestId,
-            InstallationId = installationId,
-            UpdateDeviceModel = updateDeviceModel,
-            Session = session,
-            HeartBeatInterval = HeartBeatIntervalDefault,
-            HeartBeatIntervalIdle = HeartBeatIntervalIdleDefault,
-        });
     }
 
     /// <summary>
@@ -149,7 +173,7 @@ public class GameUserSessionController : BaseController
     /// <para>主库启用配置按键下发，运营管理面保存时自动重算内容版本号。</para>
     /// <para>"md5"/"config" 为协议小写键（客户端 ConfigModel 按 value.md5 / value.config 读取）。</para>
     /// </summary>
-    private async Task<string> BuildConfigAsync(List<Models.GameUserSessionConfigEntry>? entries)
+    private async Task<string> BuildConfigAsync(List<Models.GameUserSessionConfigEntry>? entries, long applicationId)
     {
         var uploaded = new Dictionary<string, string>();
         if (entries != null)
@@ -160,7 +184,7 @@ public class GameUserSessionController : BaseController
             }
         }
 
-        var effective = await GameServerConfigProvider.LoadEffectiveAsync(_serverConfigRepository);
+        var effective = await GameServerConfigProvider.LoadEffectiveAsync(_serverConfigRepository, applicationId);
         var config = new Dictionary<string, object>(effective.Count);
         foreach (var pair in effective)
         {

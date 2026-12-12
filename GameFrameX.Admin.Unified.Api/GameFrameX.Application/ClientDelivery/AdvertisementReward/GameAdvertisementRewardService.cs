@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.ComponentModel;
 using GameFrameX.Application.ClientDelivery.AdvertisementReward.Dto;
 
@@ -7,7 +8,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward;
 /// <summary>
 /// 广告奖励发放账本 Admin 查询服务（事实源的管理面跟进，MENU-P2-03 欠账清理）。
 /// <para>只读：PageAsync（继承基类）/ GetAsync 详情（继承基类）/ ExportAsync 导出当前过滤列表（上限 1000 行，文件化由前端处理）。</para>
-/// <para>事实数据铁律：OnAddingAsync / OnUpdatingAsync 抛错关闭默认 AddAsync/UpdateAsync 端点，无 DeleteAsync 端点。</para>
+/// <para>禁止直接新增或修改事实数据；软删除通过统一父记录链校验分包和区服，仅影响当前授权应用。</para>
 /// <para>高风险动作 RetryAsync / MarkProcessedAsync 涉及 幂等状态机（同 IdempotencyKey 复用账本行从 Failed 翻回），
 /// 留待单独 change 落地；前端对应按钮已由 gameAdRewardEntity:retry / :markProcessed 权限码门控，未种码即隐藏。</para>
 /// </summary>
@@ -26,18 +27,21 @@ public class GameAdvertisementRewardService
     /// <summary>
     /// 账本由广告服务端回调链路产生（Client.Api GameAdvertisementRewardService），禁止管理后台直接创建。
     /// </summary>
-    protected override Task OnAddingAsync(AddGameAdvertisementRewardEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameAdvertisementRewardEntityRequest input)
     {
-        throw new Exception("广告奖励账本由广告回调链路产生，不支持通过管理后台直接创建");
+        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAdvertisementReward/add");
+        throw BusinessError.Oh(GameFrameX.Core.Enum.Errors.AuthErrorCode.Unauthorized).StatusCode(403);
     }
 
     /// <summary>
     /// 账本为事实数据，禁止管理后台修改。
     /// </summary>
-    protected override Task OnUpdatingAsync(UpdateGameAdvertisementRewardEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAdvertisementRewardEntityRequest input)
     {
-        throw new Exception("广告奖励账本为事实数据，不支持修改");
+        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAdvertisementReward/update");
+        throw BusinessError.Oh(GameFrameX.Core.Enum.Errors.AuthErrorCode.Unauthorized).StatusCode(403);
     }
+
 
     /// <summary>
     /// 账本分页查询过滤。
@@ -63,12 +67,15 @@ public class GameAdvertisementRewardService
     /// <summary>
     /// 导出当前过滤条件下的账本列表（上限 1000 行；文件化由前端处理）。
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Export)]
     [ApiDescriptionSettings(Name = "Export")]
     [DisplayName("导出广告奖励账本")]
     public async Task<List<GameAdvertisementRewardResponse>> ExportAsync(PageGameAdvertisementRewardEntityRequest input)
     {
-        return await BuildPageQuery(input).Take(1000).ToListAsync();
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAdvertisementReward/export");
+        var visible = ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId).Select(row => row.Id);
+        return await BuildPageQuery(input).MergeTable().In<long>(row => row.Id, visible).Take(1000).ToListAsync();
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

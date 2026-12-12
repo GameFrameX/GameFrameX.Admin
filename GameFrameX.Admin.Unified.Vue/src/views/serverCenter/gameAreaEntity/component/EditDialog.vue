@@ -114,7 +114,8 @@
 
 <script lang="ts" setup>
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import {ref, computed, onMounted} from 'vue'
+import {ref, computed} from 'vue'
+import {auth} from '../../../../utils/authFunction'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
@@ -215,16 +216,26 @@ const rules = {
 }
 
 const loadScopedOptions = async () => {
-
   const params = {page: 1, pageSize: MAX_PAGE_SIZE}
-  getEnumPackageData.value = (await gameAppPackagePagePost(params)).data.data?.items ?? []
-  getEnumDockerTag.value = (await gameDockerTagSelectPost({pageSize: MAX_SELECT_SIZE})).data.data ?? []
-  getGameAppVersionDefinitionData.value = (await gameAppVersionDefinitionPagePost(params)).data.data?.items ?? []
-  const classifyList = await gameAreaClassifySelectPost({searchKey: '', pageSize: MAX_SELECT_SIZE})
-  gameAreaClassifyEntityClassifyIdDropdownList.value = classifyList.data.data ?? []
+  const select = {searchKey: '', pageSize: MAX_SELECT_SIZE}
+  getEnumServerStatusData.value = (await systemEnumEnumDataListGet({ EnumName: 'GameServerStatus' })).data.data ?? []
+  getEnumLanguageData.value = (await systemEnumEnumDataListGet({ EnumName: 'GameLanguage' })).data.data ?? []
+  getEnumChannelData.value = auth('channelDefinition:available')
+    ? (await channelDefinitionAvailableGet(select)).data.data ?? [] : []
+  getEnumPlatformData.value = auth('globalPlatform:Select')
+    ? (await globalPlatformSelectPost(select)).data.data ?? [] : []
+  getEnumPackageData.value = auth('gameAppPackage:page')
+    ? (await gameAppPackagePagePost(params)).data.data?.items ?? [] : []
+  getEnumDockerTag.value = auth('permission:auto:gamedockertag:select')
+    ? (await gameDockerTagSelectPost(select)).data.data ?? [] : []
+  getGameAppVersionDefinitionData.value = auth('gameAppVersionDefinition:page')
+    ? (await gameAppVersionDefinitionPagePost(params)).data.data?.items ?? [] : []
+  gameAreaClassifyEntityClassifyIdDropdownList.value = auth('gameAreaClassifyEntity:select')
+    ? (await gameAreaClassifySelectPost(select)).data.data ?? [] : []
 }
 
 const beforeOpen = async (form: any, isEditor: boolean) => {
+  await loadScopedOptions()
   if (form.channelId == 0 || form.channelId == null) {
     form.channelId = getEnumChannelData.value.find((x: any) => x.isDefault)?.id ?? 0
   }
@@ -234,7 +245,6 @@ const beforeOpen = async (form: any, isEditor: boolean) => {
 
 
 
-  await loadScopedOptions()
   // 接口配置默认值：ClientDispatch/Fulfillment 默认 game/api；Gm/Control 空 = 不构造对应能力 URL；EnableClientGm 默认关闭。
   // 仅新增模式填前缀默认；编辑回显保持后端归一化后的存储值，null 前缀规整为空串避免显示 "null"。
   if (form.clientDispatchApiPrefix == null && !isEditor) form.clientDispatchApiPrefix = 'game/api'
@@ -265,13 +275,6 @@ const beforeSubmit = (form: any) => {
   }
   return payload
 }
-
-onMounted(async () => {
-  getEnumServerStatusData.value = (await systemEnumEnumDataListGet({ EnumName: 'GameServerStatus' })).data.data ?? []
-  getEnumLanguageData.value = (await systemEnumEnumDataListGet({ EnumName: 'GameLanguage' })).data.data ?? []
-  getEnumChannelData.value = (await channelDefinitionAvailableGet({pageSize: MAX_SELECT_SIZE})).data.data || []
-  getEnumPlatformData.value = (await globalPlatformSelectPost({searchKey: '', pageSize: MAX_SELECT_SIZE})).data.data ?? []
-})
 
 defineExpose({
   openDialog: (row: any) => dialogRef.value?.openDialog(row),

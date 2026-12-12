@@ -1,4 +1,5 @@
 import axios, {AxiosInstance} from 'axios';
+import {applyApplicationRequestContext, installApplicationResponseGuard} from './http/applicationContext';
 import {
     createRequestInterceptor,
     createResponseInterceptor,
@@ -38,13 +39,14 @@ service.interceptors.request.use(
                 config.data = {};
                 config.url = url;
             }
-            return config;
+            return applyApplicationRequestContext(config);
         },
     }),
     (error: Error) => Promise.reject(error)
 );
 
 // 响应拦截器：401 / token 刷新 / 响应解包 / 时间戳转换
+installApplicationResponseGuard(service);
 service.interceptors.response.use(
     createResponseInterceptor(),
     createResponseErrorHandler()

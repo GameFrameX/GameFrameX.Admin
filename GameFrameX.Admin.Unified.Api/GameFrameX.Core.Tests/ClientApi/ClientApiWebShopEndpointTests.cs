@@ -22,7 +22,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedWebShop(5001, "6.50", ItemJson(), true, 20);
         db.SeedWebShop(5002, "7.50", ItemJson(), false, 30);
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Get();
 
@@ -41,10 +41,11 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
+        db.SeedGoods(11, configId: 90011);
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson("https://client.example.test"));
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        controller.ControllerContext = new ControllerContext { HttpContext = db.CreateHttpContext(7001), };
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
@@ -69,10 +70,11 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
+        db.SeedGoods(11, configId: 90011);
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson("https://client.example.test/api/GameWebShop/NotifyWebShop/123/456/7001")); // c406-keep
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        controller.ControllerContext = new ControllerContext { HttpContext = db.CreateHttpContext(7001), };
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
@@ -96,10 +98,11 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
+        db.SeedGoods(11, configId: 90011);
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson("https://client.example.test/pay/notify"));
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
@@ -124,9 +127,10 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
+        db.SeedGoods(11, configId: 90011);
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
@@ -148,10 +152,11 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
+        db.SeedGoods(11, configId: 90011);
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
@@ -179,7 +184,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var outTradeNo = await SeedUnpaidOrderAsync(db);
         var result = await controller.NotifyWebShop(BuildSignedNotifyRequest(outTradeNo, 6.50m, "sign-secret"));
@@ -207,7 +212,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var outTradeNo = await SeedUnpaidOrderAsync(db);
         var result = await controller.NotifyWebShop(BuildSignedNotifyRequest(outTradeNo, 6.50m, "sign-secret", "forged-sign"));
@@ -221,8 +226,7 @@ public sealed class ClientApiWebShopEndpointTests
         Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
         Assert.Equal(0, role.AllRecharge);
         Assert.Equal(0, handler.Count("/game/api/post_mail"));
-        Assert.Single(failedOrders);
-        Assert.Contains("验签失败", failedOrders[0].Reason);
+        Assert.Empty(failedOrders);
     }
 
     [Fact]
@@ -239,7 +243,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var outTradeNo = await SeedUnpaidOrderAsync(db);
         var result = await controller.NotifyWebShop(BuildSignedNotifyRequest(outTradeNo, 6.50m, "sign-secret"));
@@ -269,7 +273,7 @@ public sealed class ClientApiWebShopEndpointTests
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         handler.SetJson("/game/api/post_mail", HttpJsonResultData<GameWebShpBuySendMailResponse>.Fail("游戏服邮件网关不可用").ToString());
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var outTradeNo = await SeedUnpaidOrderAsync(db);
         var failed = ClientApiResultReader.Read(await controller.NotifyWebShop(BuildSignedNotifyRequest(outTradeNo, 6.50m, "sign-secret")));
@@ -307,7 +311,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var outTradeNo = await SeedUnpaidOrderAsync(db);
         var request = BuildSignedNotifyRequest(outTradeNo, 6.50m, "sign-secret");
@@ -336,7 +340,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         // 已作废 / 已退款订单收到有效签名回调：幂等返回成功，不发货、不累充、状态不变
         var outTradeNo = await SeedUnpaidOrderAsync(db, status);
@@ -363,7 +367,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var outTradeNo = await SeedUnpaidOrderAsync(db);
         var result = await controller.NotifyWebShop(BuildSignedNotifyRequest(outTradeNo, 1.00m, "sign-secret"));
@@ -392,7 +396,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.NotifyWebShop(BuildSignedNotifyRequest("999999999999999999", 6.50m, "sign-secret"));
 
@@ -404,7 +408,7 @@ public sealed class ClientApiWebShopEndpointTests
         Assert.Equal(0, orderCount);
         Assert.Equal(0, role.AllRecharge);
         Assert.Equal(0, handler.Count("/game/api/post_mail"));
-        Assert.Single(failedOrders);
+        Assert.Empty(failedOrders);
     }
 
     [Fact]
@@ -412,7 +416,7 @@ public sealed class ClientApiWebShopEndpointTests
     {
         using var db = new ClientApiTestDb();
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.NotifyWebShop(new GameWebShopEntityBuyNotifyRequest { OutTradeNo = "unknown-order", TradeStatus = "TRADE_SUCCESS", });
 
@@ -427,6 +431,7 @@ public sealed class ClientApiWebShopEndpointTests
         const string orderId = "800000000000001";
         await db.MainDb.Insertable(new GameOrderEntity
         {
+            ApplicationId = db.TestApplication.Id,
             Id = 800000000000001,
             OrderId = orderId,
             RoleId = "3001",

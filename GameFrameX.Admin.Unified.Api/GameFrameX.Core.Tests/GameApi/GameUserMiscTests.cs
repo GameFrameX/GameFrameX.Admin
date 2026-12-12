@@ -20,7 +20,7 @@ public sealed class GameUserMiscTests
     public async Task MarkLogout_PersistsRecord()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 4001);
 
         var result = await controller.MarkLogout(new MarkLogoutRequest { UserId = 4001, Version = "1.0.0", });
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
@@ -37,12 +37,13 @@ public sealed class GameUserMiscTests
     {
         using var db = new ClientApiTestDb();
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
-        var archiveController = CreateArchiveController(db);
+        var archiveController = CreateArchiveController(db, 4101);
         // 真实档 2 个（4101/4102），exclude 4101 → 请 3 个：真实 1 + 合成 2 凑满
         await archiveController.Upload(MakeUpload(4101, "real_one"));
+        PlayerBusinessTestContext.Attach(archiveController, db, 4102);
         await archiveController.Upload(MakeUpload(4102, "real_two"));
 
-        var controller = CreateController(db);
+        var controller = CreateController(db, 4002);
         var result = await controller.RandomRobots(new RandomRobotsRequest
         {
             UserId = 4002,
@@ -65,21 +66,21 @@ public sealed class GameUserMiscTests
         }
     }
 
-    private static GameUserMiscController CreateController(ClientApiTestDb db)
+    private static GameUserMiscController CreateController(ClientApiTestDb db, long userId)
     {
         db.InitBusinessTables(typeof(GameUserLogoutRecordEntity));
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
         var dbProvider = db.MainDb;
         var logoutRepository = new Repository<GameUserLogoutRecordEntity>(db.MainDb);
         var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
-        return new GameUserMiscController(logoutRepository, archiveRepository);
+        return PlayerBusinessTestContext.Attach(new GameUserMiscController(logoutRepository, archiveRepository), db, userId);
     }
 
-    private static GameUserArchiveController CreateArchiveController(ClientApiTestDb db)
+    private static GameUserArchiveController CreateArchiveController(ClientApiTestDb db, long userId)
     {
         var dbProvider = db.MainDb;
         var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
-        return new GameUserArchiveController(archiveRepository);
+        return PlayerBusinessTestContext.Attach(new GameUserArchiveController(archiveRepository), db, userId);
     }
 
     private static GameUserArchiveUploadRequest MakeUpload(long userId, string name)

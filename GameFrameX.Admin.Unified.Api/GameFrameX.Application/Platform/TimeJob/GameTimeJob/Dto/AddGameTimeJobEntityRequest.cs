@@ -5,6 +5,9 @@ namespace GameFrameX.Application.Platform.TimeJob.GameTimeJob.Dto;
 /// </summary>
 public class AddGameTimeJobEntityRequest : BaseAddRequest
 {
+    /// <summary>待投递邮件；非零时必须与任务同属当前应用。</summary>
+    public long MailId { get; set; }
+
     /// <summary>
     /// 主键Id
     /// </summary>

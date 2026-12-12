@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.Security.Cryptography;
 using GameFrameX.Foundation.Logger;
 using GameFrameX.Entity.Business.Game;
@@ -27,11 +28,14 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// <summary>
     /// 分页查询签名密钥（仅公钥与元数据，私钥永不回显）。
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost("page")]
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<GameLoginTicketKeyResponse>> PageAsync(PageGameLoginTicketKeyRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/page");
         return await Repository.AsQueryable()
+                               .Where(u => u.ApplicationId == applicationId)
                                .Where(u => u.IsDeleted == false)
                                .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
                                .OrderBy(u => u.CreatedTime, OrderByType.Desc)
@@ -46,10 +50,11 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     [ApiDescriptionSettings(Name = "Detail")]
     public async Task<GameLoginTicketKeyResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id);
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/detail", "GET");
+        var entity = await Repository.AsQueryable().FirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
         if (entity == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         return entity.Adapt<GameLoginTicketKeyResponse>();
@@ -64,6 +69,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     [ApiDescriptionSettings(Name = "Rotate")]
     public async Task RotateAsync(GameLoginTicketKeyRotateRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/rotate");
         var now = TimerHelper.UnixTimeSeconds();
         var oldKeyExpireTime = input.OldKeyExpireTime ?? now + OldKeyDefaultExpireSeconds;
         if (oldKeyExpireTime <= now)
@@ -80,6 +86,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
         {
             var entity = new GameLoginTicketKeyEntity
             {
+                ApplicationId = applicationId,
                 Kid = $"admin-rotate-{TimerHelper.TimestampSecondsToDateTime(now, true):yyyyMMddHHmmss}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}",
                 Algorithm = "RS256",
                 PrivateKeyPem = SecretCrypto.Encrypt(rsa.ExportPkcs8PrivateKeyPem()) ?? string.Empty,
@@ -90,7 +97,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
                 Remark = "Admin 手动轮换生成",
             };
             await Repository.InsertAsync(entity);
-            await MarkOldKeyRotatedAsync(entity.Id, now, oldKeyExpireTime);
+            await MarkOldKeyRotatedAsync(applicationId, entity.Id, now, oldKeyExpireTime);
 
             // 审计：密钥生命周期操作结构化审计行；DB 操作日志管线断链期先落应用日志，管线修复后统一接入
             LogHelper.Info($"[KeyAudit] action=TicketKeyRotate newKid={entity.Kid} oldKeyExpireTime={oldKeyExpireTime} operator={_currentUserContext.Account}");
@@ -110,9 +117,10 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// <summary>
     /// 标记旧钥退场：最新一把未标记的生效旧钥打 RotatedTime=now 并收窄 ExpireTime（与传输签名密钥环 MarkOldKeyRotatedAsync 同模型）。
     /// </summary>
-    private async Task MarkOldKeyRotatedAsync(long newKeyId, long now, long oldKeyExpireTime)
+    private async Task MarkOldKeyRotatedAsync(long applicationId, long newKeyId, long now, long oldKeyExpireTime)
     {
         var oldKey = await Repository.AsQueryable()
+                                     .Where(e => e.ApplicationId == applicationId)
                                      .Where(e => e.Id != newKeyId && e.IsDeleted == false && e.IsEnabled == true && e.RotatedTime == null
                                                  && (e.ExpireTime == null || e.ExpireTime > now))
                                      .OrderByDescending(e => e.CreatedTime)
@@ -153,12 +161,17 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// </summary>
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
+        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/delete");
         throw BusinessError.Oh("签名密钥不允许删除，请改用禁用或轮换");
     }
 
     private async Task SetEnabledAsync(long id, bool enabled)
     {
-        var entity = await Repository.GetFirstAsync(e => e.Id == id);
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            enabled ? "api/gameLoginTicketKey/enable" : "api/gameLoginTicketKey/disable");
+        var entity = await Repository.AsQueryable().ClearFilter()
+            .FirstAsync(e => e.Id == id && e.ApplicationId == applicationId && e.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             throw BusinessError.Oh("签名密钥不存在");

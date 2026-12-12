@@ -37,7 +37,7 @@ public sealed class PostgresTestDatabase : IDisposable
     /// 尝试创建测试库。PG 不可达时返回 false（<paramref name="unavailableReason"/> 供 Assert.Skip），
     /// 不抛异常——PG 可达性属环境前置条件而非被测行为。
     /// </summary>
-    public static bool TryCreate(out PostgresTestDatabase? database, out string unavailableReason)
+    public static bool TryCreate(out PostgresTestDatabase? database, out string unavailableReason, string databasePrefix = "gfx_test")
     {
         var maintainConnectionString = Environment.GetEnvironmentVariable(ConnectionStringEnvironmentVariable);
         if (string.IsNullOrWhiteSpace(maintainConnectionString))
@@ -63,7 +63,9 @@ public sealed class PostgresTestDatabase : IDisposable
             return false;
         }
 
-        var databaseName = "gfx_test_" + Guid.NewGuid().ToString("N");
+        if (databasePrefix.Length == 0 || databasePrefix.Any(character => !(char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '_')))
+            throw new ArgumentException("测试库前缀只能使用小写字母、数字和下划线", nameof(databasePrefix));
+        var databaseName = databasePrefix + "_" + Guid.NewGuid().ToString("N");
         ExecuteNonQuery(maintainConnectionString, "CREATE DATABASE \"" + databaseName + "\"");
         database = new PostgresTestDatabase(databaseName, maintainConnectionString);
         unavailableReason = string.Empty;

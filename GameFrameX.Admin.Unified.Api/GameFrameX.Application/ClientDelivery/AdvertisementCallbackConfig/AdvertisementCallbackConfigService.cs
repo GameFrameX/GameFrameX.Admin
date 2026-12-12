@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.Text.Json.Nodes;
 using GameFrameX.Advertisement.Abstract;
 using GameFrameX.Core.Service;
@@ -51,15 +52,20 @@ public class AdvertisementCallbackConfigService
     /// </summary>
     public override async Task<AdvertisementCallbackConfigResponse> AddAsync(AddAdvertisementCallbackConfigRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/add");
+        return await InMutationTransactionAsync(async () =>
+        {
         var provider = NormalizeProvider(input.Provider, true);
-        var packageId = await ValidatePackageAsync(input.PackageId);
+        var packageId = await ValidatePackageAsync(input.PackageId, applicationId);
         var configJson = NormalizeConfigJson(provider, input.ConfigJson, null);
-        await CheckUniqueScopeAsync(packageId, provider, null);
+        // 分包行锁同时串行化同包配置的唯一性检查。
 
         var entity = input.Adapt<Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity>();
         entity.Provider = provider;
         entity.PackageId = packageId;
         entity.ConfigJson = configJson;
+        await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
+        await CheckUniqueScopeAsync(packageId, provider, null);
         ApplyConfigSummary(entity, configJson);
         // C371：确定最终明文之后、落库之前加密——汇总列整列密文 + ConfigJson 敏感字段级密文（Encrypt 幂等兼容存量明文/密文）
         entity.SigningSecret = SecretCrypto.Encrypt(entity.SigningSecret) ?? string.Empty;
@@ -67,8 +73,10 @@ public class AdvertisementCallbackConfigService
         entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
         entity.ParameterPurposeJson = BuildParameterPurposeJson(provider);
         entity.IsEnabled = input.IsEnabled;
+        entity.RowVersion ??= 0;
         await Repository.InsertAsync(entity);
         return entity.Adapt<AdvertisementCallbackConfigResponse>();
+        });
     }
 
     /// <summary>
@@ -76,19 +84,19 @@ public class AdvertisementCallbackConfigService
     /// </summary>
     public override async Task UpdateAsync(UpdateAdvertisementCallbackConfigRequest input)
     {
-        var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
-        if (entity == null)
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/update");
+        await InMutationTransactionAsync(async () =>
         {
-            throw BusinessError.Oh("广告回调配置不存在");
-        }
+        var entity = await RequireMutationEntityAsync(input.Id, applicationId);
 
         var provider = NormalizeProvider(input.Provider, true);
-        var packageId = await ValidatePackageAsync(input.PackageId);
+        var packageId = await ValidatePackageAsync(input.PackageId, applicationId);
         var configJson = NormalizeConfigJson(provider, input.ConfigJson, entity.ConfigJson);
         await CheckUniqueScopeAsync(packageId, provider, input.Id);
         entity.Provider = provider;
         entity.PackageId = packageId;
         entity.ConfigJson = configJson;
+        await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
         ApplyConfigSummary(entity, configJson);
         // C371：确定最终明文之后、落库之前加密——保留语义下 NormalizeConfigJson 回填的可能是存量密文，Encrypt 幂等跳过不换密文
         entity.SigningSecret = SecretCrypto.Encrypt(entity.SigningSecret) ?? string.Empty;
@@ -99,7 +107,7 @@ public class AdvertisementCallbackConfigService
         entity.Remark = input.Remark;
         entity.RowVersion = input.RowVersion;
 
-        await Repository.AsUpdateable(entity)
+        var rows = await Repository.AsUpdateable(entity)
                         .UpdateColumns(e => new
                         {
                             e.Provider,
@@ -111,9 +119,15 @@ public class AdvertisementCallbackConfigService
                             e.ParameterPurposeJson,
                             e.IsEnabled,
                             e.Remark,
+                            e.RowVersion,
                         })
+                        .Where(e => e.Id == input.Id && e.IsDeleted == false)
                         .ExecuteCommandWithOptLockAsync(true);
+        if (rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        return true;
+        });
     }
+
 
     /// <summary>
     /// 分页查询（敏感字段脱敏）。
@@ -141,7 +155,7 @@ public class AdvertisementCallbackConfigService
         var entity = await InnerGetAsync(input);
         if (entity == null)
         {
-            throw BusinessError.Oh("广告回调配置不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         var output = entity.Adapt<AdvertisementCallbackConfigResponse>();
@@ -150,40 +164,43 @@ public class AdvertisementCallbackConfigService
     }
 
     /// <summary>
-    /// 获取指定广告 Provider 的动态配置字段 schema。
+    /// 取得当前应用已授权广告配置动作的字段描述，返回元数据前实时验证该独立入口权限。
     /// </summary>
     [HttpGet]
     [ApiDescriptionSettings(Name = "Schema")]
-    public AdvertisementCallbackConfigSchema? GetSchema([FromQuery] string provider)
+    public async Task<AdvertisementCallbackConfigSchema?> GetSchemaAsync([FromQuery] string provider)
     {
+        await ApplicationReadGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/schema", "GET");
         var normalized = NormalizeProvider(provider, true);
         return _schemaProvider.GetSchema(normalized);
     }
 
     /// <summary>
-    /// 获取首批支持的广告 Provider 清单。
+    /// 取得广告 Provider 清单；平台身份不能代替当前应用的清单动作授权。
     /// </summary>
     [HttpGet]
     [ApiDescriptionSettings(Name = "Providers")]
-    public List<AdvertisementCallbackProviderItem> GetProviders()
+    public async Task<List<AdvertisementCallbackProviderItem>> GetProvidersAsync()
     {
+        await ApplicationReadGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/providers", "GET");
         return _schemaProvider.GetProviders();
     }
 
     /// <summary>
     /// 校验并返回配置绑定的分包 Id：必填正数，且分包必须存在并启用（与回调解析的启用校验一致）。
     /// </summary>
-    private async Task<long> ValidatePackageAsync(long? packageId)
+    private async Task<long> ValidatePackageAsync(long? packageId, long applicationId)
     {
         if (packageId == null || packageId <= 0)
         {
             throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageIdRequired);
         }
 
-        var package = await _packageRepository.GetFirstAsync(x => x.Id == packageId.Value && x.IsEnabled == true);
-        if (package == null)
+        var package = await ParentApplicationMutation.LockAsync<GameAppPackageEntity>(_packageRepository.Context, packageId.Value);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, package.ApplicationId);
+        if (package.IsEnabled != true)
         {
-            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         return packageId.Value;
@@ -192,8 +209,8 @@ public class AdvertisementCallbackConfigService
     private async Task CheckUniqueScopeAsync(long packageId, string provider, long? excludeId)
     {
         var exists = excludeId.HasValue
-                         ? await Repository.IsAnyAsync(x => x.PackageId == packageId && x.Provider == provider && x.Id != excludeId.Value)
-                         : await Repository.IsAnyAsync(x => x.PackageId == packageId && x.Provider == provider);
+                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.IsDeleted == false && x.PackageId == packageId && x.Provider == provider && x.Id != excludeId.Value)
+                         : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.IsDeleted == false && x.PackageId == packageId && x.Provider == provider);
         if (exists)
         {
             throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageProviderAlreadyExists);

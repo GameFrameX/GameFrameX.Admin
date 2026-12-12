@@ -1,13 +1,14 @@
 <template>
   <div class="layout-parent">
-    <router-view v-slot="{ Component }">
+    <ApplicationEmpty v-if="application.loadFailed"/>
+    <router-view v-if="application.ready && !application.loading" v-slot="{ Component }">
       <transition :name="setTransitionName" mode="out-in">
-        <keep-alive :include="getKeepAliveNames">
+        <keep-alive :key="application.revision" :include="getKeepAliveNames">
           <component :is="Component" :key="state.refreshRouterViewKey" class="w100" v-show="!isIframePage"/>
         </keep-alive>
       </transition>
     </router-view>
-    <transition :name="setTransitionName" mode="out-in">
+    <transition v-if="application.ready && !application.loading" :key="application.revision" :name="setTransitionName" mode="out-in">
       <Iframes class="w100" v-show="isIframePage" :refreshKey="state.iframeRefreshKey" :name="setTransitionName"
                :list="state.iframeList"/>
     </transition>
@@ -22,6 +23,8 @@ import {useKeepAliveNamesStore} from '../../stores/keepAliveNames';
 import {useThemeConfigStore} from '../../stores/themeConfig';
 import {useTagsViewRoutesStore} from '../../stores/tagsViewRoutes';
 import mittBus from '../../utils/mitt';
+import {useApplicationStore} from '../../stores/application';
+import ApplicationEmpty from '../../components/application-selector/ApplicationEmpty.vue';
 
 // 引入组件
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
@@ -33,6 +36,7 @@ const router = useRouter();
 const storesKeepAliveNames = useKeepAliveNamesStore();
 const storesThemeConfig = useThemeConfigStore();
 const storesTagsViewRoutes = useTagsViewRoutesStore();
+const application = useApplicationStore();
 const {cachedViews} = storeToRefs(storesKeepAliveNames);
 const {themeConfig} = storeToRefs(storesThemeConfig);
 const {tagsViewList} = storeToRefs(storesTagsViewRoutes);
@@ -65,6 +69,17 @@ const getIframeListRoutes = async () => {
     }
   });
 };
+watch(() => application.revision, () => {
+  state.iframeList = [];
+  state.iframeRefreshKey = '';
+  state.refreshRouterViewKey = '';
+});
+watch(() => application.ready, ready => {
+  if (ready) {
+    state.iframeList = [];
+    getIframeListRoutes();
+  }
+});
 onBeforeMount(() => {
   mittBus.on('onTagsViewRefreshRouterView', (fullPath: string) => {
     state.refreshRouterViewKey = '';

@@ -8,7 +8,7 @@ using GameFrameX.Core.Extension;
 using GameFrameX.Core.Service;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.SqlSugar;
-using GameFrameX.Core.Tests.ClientApi;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Entity.Business.ClientApiConfig;
 using GameFrameX.Entity.Business.Game;
 
@@ -21,7 +21,7 @@ namespace GameFrameX.Core.Tests.Business;
 // 审计：两个 Rotate 端点源码级断言含 [KeyAudit] 结构化审计行（DB 操作日志管线断链期的调用意图守护）。
 public sealed class KeyLifecycleRotateTests : IDisposable
 {
-    private readonly ClientApiTestDb _db = new();
+    private readonly LegacyAdminTestDatabase _db = new("clientApiPolicy/add", "clientApiPolicy/rotate", "gameLoginTicketKey/rotate");
     private readonly string? _originalKey;
 
     public KeyLifecycleRotateTests()
@@ -59,6 +59,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         var oldKey = new GameLoginTicketKeyEntity
         {
            
+            ApplicationId = _db.ApplicationId,
             Kid = "kid-old-active",
             Algorithm = "RS256",
             PrivateKeyPem = SecretCrypto.Encrypt("old-private-pem") ?? string.Empty,
@@ -68,7 +69,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
             IsEnabled = true,
             Remark = "seed",
         };
-        _db.MainDb.Insertable(oldKey).ExecuteCommand();
+        _db.Insert(oldKey);
         return _db.MainDb.Queryable<GameLoginTicketKeyEntity>().First(u => u.Kid == "kid-old-active");
     }
 
@@ -76,9 +77,14 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     public async Task TicketKeyRotate_DefaultOldKeyExpiresIn7Days()
     {
         var oldKey = SeedActiveTicketKey();
+        await _db.AssertDeniedAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest()));
+        Assert.Equal(1, _db.MainDb.Queryable<GameLoginTicketKeyEntity>().Count());
+        var unchanged = _db.MainDb.Queryable<GameLoginTicketKeyEntity>().InSingle(oldKey.Id);
+        Assert.Null(unchanged.ExpireTime);
+        Assert.Null(unchanged.RotatedTime);
         var before = TimerHelper.UnixTimeSeconds();
 
-        await CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { });
+        await _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { }));
 
         var after = TimerHelper.UnixTimeSeconds();
         var storedOld = _db.MainDb.Queryable<GameLoginTicketKeyEntity>().First(u => u.Id == oldKey.Id);
@@ -100,7 +106,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         var now = TimerHelper.UnixTimeSeconds();
         var explicitExpire = now + 30 * 24 * 3600; // 上限边界（恰好 30 天）应放行
 
-        await CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { OldKeyExpireTime = explicitExpire, });
+        await _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { OldKeyExpireTime = explicitExpire, }));
 
         var storedOld = _db.MainDb.Queryable<GameLoginTicketKeyEntity>().First(u => u.Id == oldKey.Id);
         Assert.Equal(explicitExpire, storedOld.ExpireTime);
@@ -117,7 +123,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
             OldKeyExpireTime = TimerHelper.UnixTimeSeconds() + GameLoginTicketKeyService.OldKeyMaxExpireSeconds + 1,
         };
 
-        await Assert.ThrowsAsync<BusinessException>(() => CreateTicketKeyService().RotateAsync(request));
+        await Assert.ThrowsAsync<BusinessException>(() => _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(request)));
     }
 
     [Fact]
@@ -130,14 +136,14 @@ public sealed class KeyLifecycleRotateTests : IDisposable
             OldKeyExpireTime = TimerHelper.UnixTimeSeconds(),
         };
 
-        await Assert.ThrowsAsync<BusinessException>(() => CreateTicketKeyService().RotateAsync(request));
+        await Assert.ThrowsAsync<BusinessException>(() => _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(request)));
     }
 
     [Fact]
     public async Task TicketKeyRotate_NoActiveOldKey_IsNoop()
     {
         // 无旧钥场景（首把密钥轮换）：仅生成新钥，不抛错
-        await CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { });
+        await _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { }));
 
         var count = _db.MainDb.Queryable<GameLoginTicketKeyEntity>().Count();
         Assert.Equal(1, count);
@@ -146,18 +152,20 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     [Fact]
     public async Task PolicyRotate_GeneratesNewCipher_OldValueRevokedImmediately()
     {
-        var added = await CreatePolicyService().AddAsync(new AddClientApiPolicyRequest
+        var added = await _db.CallAsync("clientApiPolicy/add", () => CreatePolicyService().AddAsync(new AddClientApiPolicyRequest
         {
             SigningKey = string.Empty,
             LifetimeMinutes = 30,
             TicketExpireTime = 0,
-        });
+        }));
         var cipherBefore = _db.MainDb.Queryable<ClientApiPolicyEntity>().Filter(null, true).First(u => u.Id == added.Id).SigningKey;
         var plainBefore = SecretCrypto.Decrypt(cipherBefore);
         Assert.StartsWith(SecretCrypto.EncryptedPrefix, cipherBefore, StringComparison.Ordinal);
+        await _db.AssertDeniedAsync("clientApiPolicy/rotate", () => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = added.Id }));
+        Assert.Equal(cipherBefore, _db.MainDb.Queryable<ClientApiPolicyEntity>().InSingle(added.Id).SigningKey);
 
         var before = TimerHelper.UnixTimeSeconds();
-        await CreatePolicyService().RotateAsync(new BaseIdRequest { Id = added.Id, });
+        await _db.CallAsync("clientApiPolicy/rotate", () => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = added.Id, }));
         var after = TimerHelper.UnixTimeSeconds();
 
         var stored = _db.MainDb.Queryable<ClientApiPolicyEntity>().Filter(null, true).First(u => u.Id == added.Id);
@@ -175,7 +183,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     [Fact]
     public async Task PolicyRotate_MissingRecord_Throws()
     {
-        await Assert.ThrowsAsync<BusinessException>(() => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = 41060401, }));
+        await Assert.ThrowsAsync<BusinessException>(() => _db.CallAsync("clientApiPolicy/rotate", () => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = 41060401, })));
     }
 
     /// <summary>
@@ -197,9 +205,9 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         Assert.Contains("operator={_currentUserContext.Account}", policySource, StringComparison.Ordinal);
     }
 
-    private static string GetRepositoryRoot()
+    private static string GetRepositoryRoot([global::System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var directory = new DirectoryInfo(Path.GetDirectoryName(sourceFile)!);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
         {
             directory = directory.Parent!;

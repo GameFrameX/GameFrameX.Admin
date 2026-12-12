@@ -40,14 +40,17 @@ public class PackageBuildReportController : BaseController
     }
 
     /// <summary>
-    /// 打包上报（资源包 / 整包）。
+    /// 打包上报（资源包 / 整包）；先验证机器凭证与目标分包同属一个应用，再按该应用幂等写入。
     /// </summary>
     /// <param name="input">上报输入。</param>
     /// <returns>上报结果。</returns>
     [HttpPost]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> Report([FromBody] PackageBuildReportRequest input)
     {
-        var package = await _packageRepo.GetFirstAsync(p => p.Id == input.PackageId && p.IsEnabled == true);
+        // 先核验机器凭证与目标分包，拒绝请求不得进入查询回放或版本写入。
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_packageRepo.AsSugarClient())
+            .RequireAsync(HttpContext, packageId: input.PackageId);
+        var package = await _packageRepo.GetFirstAsync(p => p.Id == input.PackageId && p.ApplicationId == applicationId && p.IsEnabled == true);
         if (package == null)
         {
             return HttpJsonResultData<BaseOperationAckResponse>.Fail("分包不存在或已禁用");
@@ -85,12 +88,12 @@ public class PackageBuildReportController : BaseController
     }
 
     /// <summary>
-    /// 资源包版本幂等 upsert（Package + AppVersion + AssetPackageName + Language 命中则更新，否则新增）。
+    /// 资源包版本在已验证应用内幂等 upsert（Package + AppVersion + AssetPackageName + Language）。
     /// </summary>
     private async Task UpsertAssetVersionAsync(GameAppPackageEntity package, PackageBuildReportRequest input, string language)
     {
         var existing = await _assetVersionRepo.GetFirstAsync(v =>
-                                                                 v.Package == package.PackageName
+                                                                 v.ApplicationId == package.ApplicationId && v.Package == package.PackageName
                                                                  && v.AppVersion == input.AppVersion
                                                                  && v.AssetPackageName == input.AssetPackageName
                                                                  && v.Language == language);
@@ -107,6 +110,7 @@ public class PackageBuildReportController : BaseController
 
         var entity = new GameAppAssetPackageVersionEntity
         {
+            ApplicationId = package.ApplicationId,
             Package = package.PackageName,
             Platform = package.PlatformCode,
             Channel = package.ChannelCode,
@@ -115,17 +119,18 @@ public class PackageBuildReportController : BaseController
             ResourceVersion = input.ResourceVersion,
             RootPath = input.RootPath,
             Language = language,
+            Description = string.Empty,
         };
         await _assetVersionRepo.InsertAsync(entity);
     }
 
     /// <summary>
-    /// 整包版本幂等 upsert（Package + AppVersion + Language 命中则更新，否则新增）。
+    /// 整包版本在已验证应用内幂等 upsert（Package + AppVersion + Language），重试不改变归属。
     /// </summary>
     private async Task UpsertReleaseVersionAsync(GameAppPackageEntity package, PackageBuildReportRequest input, string language)
     {
         var existing = await _releaseVersionRepo.GetFirstAsync(v =>
-                                                                   v.Package == package.PackageName
+                                                                   v.ApplicationId == package.ApplicationId && v.Package == package.PackageName
                                                                    && v.AppVersion == input.AppVersion
                                                                    && v.Language == language);
 
@@ -140,10 +145,15 @@ public class PackageBuildReportController : BaseController
 
         var entity = new GameAppReleaseVersionEntity
         {
+            ApplicationId = package.ApplicationId,
             Package = package.PackageName,
             Platform = package.PlatformCode,
             Channel = package.ChannelCode,
             AppVersion = input.AppVersion,
+            // 上报协议没有来源版本维度，新发布行采用应用内默认来源版本。
+            OldVersion = GameDimensionConst.AppVersionDefault,
+            Announcement = string.Empty,
+            Description = string.Empty,
             DownloadUrl = input.DownloadUrl,
             Language = language,
         };

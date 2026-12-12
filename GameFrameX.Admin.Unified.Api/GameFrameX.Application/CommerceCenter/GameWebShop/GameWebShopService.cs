@@ -22,6 +22,13 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
         _httpClient = httpClient;
     }
 
+    /// <summary>新增货架时完整校验奖励道具均属于目标应用。</summary>
+    protected override async Task OnAddingAsync(AddGameWebShopEntityRequest input)
+    {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), "api/gameWebShop/add");
+    }
+
     /// <summary>
     /// 构建分页查询条件
     /// </summary>
@@ -40,6 +47,8 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameWebShopEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), "api/gameWebShop/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {

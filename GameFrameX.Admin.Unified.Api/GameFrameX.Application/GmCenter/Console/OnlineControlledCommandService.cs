@@ -62,16 +62,18 @@ public class OnlineControlledCommandService : IAdminApiController
 
     private readonly IOnlineServerClient _onlineServerClient;
     private readonly OnlineScopeContextFactory _scopeContextFactory;
+    private readonly ISqlSugarClient _database;
 
     /// <summary>
     /// Online 控制台受控操作命令服务构造函数。
     /// </summary>
     public OnlineControlledCommandService(
         IOnlineServerClient onlineServerClient,
-        OnlineScopeContextFactory scopeContextFactory)
+        OnlineScopeContextFactory scopeContextFactory, ISqlSugarClient database)
     {
         _onlineServerClient = onlineServerClient;
         _scopeContextFactory = scopeContextFactory;
+        _database = database;
     }
 
     /// <summary>
@@ -90,6 +92,8 @@ public class OnlineControlledCommandService : IAdminApiController
     [DisplayName("执行Online受控操作命令")]
     public async Task<OnlineControlledCommandAckResponse> ExecuteAsync(OnlineControlledCommandRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineControlledCommand/execute");
+        await OperationsApplicationReferences.AreaAsync(_database, input.ServerId, applicationId);
         ValidateReasonAndReviewer(input.Reason, input.ReviewerOperatorId);
         var route = ResolveCommandTarget(input);
 

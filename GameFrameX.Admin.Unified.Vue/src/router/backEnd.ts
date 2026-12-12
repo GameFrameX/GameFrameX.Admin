@@ -11,6 +11,23 @@ import {useTagsViewRoutesStore} from '../stores/tagsViewRoutes';
 
 import {getAPI} from '../utils/axiosUtils';
 import {GlobalMenu} from '../api/globalMenu';
+import ApplicationEmpty from '../components/application-selector/ApplicationEmpty.vue';
+
+const applicationContextRoute: RouteRecordRaw = {
+    path: '/application-context', name: 'applicationContext', component: ApplicationEmpty,
+    meta: {title: 'message.menu.applicationManagement', isHide: true, isKeepAlive: false},
+};
+
+export async function refreshApplicationRoutes(preservePage = false): Promise<void> {
+    const current = router.currentRoute.value;
+    const routes = await getBackEndControlRoutes();
+    dynamicRoutes[0].children = [...backEndComponent(routes), applicationContextRoute];
+    // 移除旧的整棵动态路由，旧链接和浏览器返回都必须重新匹配当前权限。
+    for (const route of dynamicRoutes) if (route.name && router.hasRoute(route.name)) router.removeRoute(route.name);
+    await setAddRoute();
+    await setFilterMenuAndCacheTagsViewRoutes();
+    await router.replace(preservePage && current.name && router.hasRoute(current.name) ? current.fullPath : '/application-context');
+}
 
 // 后端控制路由
 
@@ -42,11 +59,7 @@ export async function initBackEndControlRoutes() {
     await useUserInfoStore().setDictList();
     // 获取路由菜单数据
     const res = await getBackEndControlRoutes();
-    // 无登录权限时，添加判断
-    // https://gitee.com/lyt-top/vue-next-admin/issues/I64HVO
-    if (res == undefined || res.length <= 0) return Promise.resolve(true);
-    // 处理路由（component），替换 dynamicRoutes（/@/router/route）第一个顶级 children 的路由
-    dynamicRoutes[0].children = await backEndComponent(res);
+    dynamicRoutes[0].children = [...backEndComponent(res), applicationContextRoute];
     // 添加动态路由
     await setAddRoute();
     // 设置路由到 pinia routesList 中（已处理成多级嵌套路由）及缓存多级嵌套数组处理后的一维数组
@@ -104,12 +117,8 @@ export async function setAddRoute() {
  * @returns 返回后端路由菜单数据
  */
 export async function getBackEndControlRoutes() {
-    try {
-        var res = await getAPI(GlobalMenu).globalMenuLoginMenuTreeGet();
-        return res.data.data ?? [];
-    } catch {
-        return [];
-    }
+    const res = await getAPI(GlobalMenu).globalMenuLoginMenuTreeGet();
+    return res.data.data ?? [];
 }
 
 /**

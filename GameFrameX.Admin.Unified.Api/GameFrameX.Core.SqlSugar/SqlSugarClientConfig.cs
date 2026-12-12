@@ -23,6 +23,7 @@ public static class SqlSugarClientConfig
     /// <returns></returns>
     public static SqlSugarScope AddSqlSugarClientService(ConnectionConfig mainConfig, Action<DataFilterModel>? userAuditHandler = null)
     {
+        OwnershipMigration.OwnershipMigrationDatabaseGate.EnsureReady(mainConfig);
         //Scoped用SqlSugarClient
         var dbConfig = new ConnectionConfig
         {

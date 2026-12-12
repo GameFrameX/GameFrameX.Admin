@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { ADMIN_STATE, navigateByMenu, shot, signIn } from './helpers';
+import { ADMIN_STATE, navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 import { installApiRecorder, readApiRecords } from './module-coverage';
 import { globalServerSelector, selectServerOption } from './server-selection';
 import { readField } from './admin-stack';
@@ -48,6 +48,7 @@ for (const registrationFailures of [0, 1]) {
     await startStub(registrationFailures);
     await installApiRecorder(page);
     await signIn(page, process.env.E2E_ACCOUNT ?? 'admin', process.env.E2E_PASSWORD ?? '123456');
+    await selectTestApplication(page);
     // 同账号真实登录会替换旧会话，更新后续串行用例的状态文件。
     await page.context().storageState({ path: ADMIN_STATE });
     await navigateByMenu(page, '开服向导', '区服');

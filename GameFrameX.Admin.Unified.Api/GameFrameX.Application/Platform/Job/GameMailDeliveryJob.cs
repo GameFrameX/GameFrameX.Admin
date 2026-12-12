@@ -1,13 +1,15 @@
 using GameFrameX.Application.NoticeCenter.GameMail.Dto;
 using GameFrameX.Application.ServerCenter;
 using GameFrameX.Core.Job;
-using GameFrameX.Core.Service.Cache;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Http.Extension;
 using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Foundation.Json;
 using Microsoft.Extensions.Logging;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Application.GmCenter;
+using GameFrameX.Application.NoticeCenter.GameMail;
 
 // 游戏内邮件定时投递任务（调度合一：解除自单仓整合以来的整体块注释，并把执行体移植到当前 API 面）。
 // 注意：本类不是 Admin API 控制器（不继承 BaseService），经 Startup 显式注册进 DI，
@@ -18,53 +20,49 @@ using Microsoft.Extensions.Logging;
 namespace GameFrameX.Application.Platform.Job;
 
 /// <summary>
-/// 游戏内邮件定时投递任务：按 <see cref="GameTimeJobDispatchJob.MailIdCacheKey"/> 缓存通道传入的邮件 Id，
-/// 把草稿邮件经 Fulfillment 通道投递到区服游戏服。
+/// 游戏内邮件定时投递任务，从已授权的异步流上下文获取应用、发起账号与邮件，不使用全局缓存传参。
 /// </summary>
 public class GameMailDeliveryJob : IScheduleJob
 {
     private readonly ILogger<GameMailDeliveryJob> _logger;
     private readonly HttpClient _httpClientFactory;
-    private readonly SystemCacheService _systemCacheService;
     private readonly SqlSugarRepository<GameMailEntity> _mailRepository;
     private readonly SqlSugarRepository<GameAreaEntity> _gameAreaEntityRepository;
     private readonly SqlSugarRepository<GameRoleEntity> _gameRoleEntityRepository;
 
-    public GameMailDeliveryJob(ILogger<GameMailDeliveryJob> logger, SqlSugarRepository<GameMailEntity> mailRepository, SqlSugarRepository<GameAreaEntity> systemGameAreaEntity, SqlSugarRepository<GameRoleEntity> systemGameRoleEntity, HttpClient httpClientFactory, SystemCacheService systemCacheService)
+    public GameMailDeliveryJob(ILogger<GameMailDeliveryJob> logger, SqlSugarRepository<GameMailEntity> mailRepository, SqlSugarRepository<GameAreaEntity> systemGameAreaEntity, SqlSugarRepository<GameRoleEntity> systemGameRoleEntity, HttpClient httpClientFactory)
     {
         _mailRepository = mailRepository;
         _gameAreaEntityRepository = systemGameAreaEntity;
         _gameRoleEntityRepository = systemGameRoleEntity;
         _logger = logger;
         _httpClientFactory = httpClientFactory;
-        _systemCacheService = systemCacheService;
     }
 
     /// <summary>
-    /// 执行任务：MailId 为空或 0 时直接返回（派发侧总会写入该键，0 表示无邮件载荷）。
+    /// 执行前再次核对邮件、区服和全部收件角色归属，撤权或混合应用时不发送。
     /// </summary>
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
     public async Task<Task> ExecuteAsync(CancellationToken cancellationToken)
     {
-        var cachedValue = _systemCacheService.GetValue(GameTimeJobDispatchJob.MailIdCacheKey);
-        if (cachedValue == null || (long)cachedValue == 0)
-        {
-            return null;
-        }
-
-        var mailId = (long)cachedValue;
+        var execution = ApplicationExecutionContext.Current
+                        ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_mailRepository.Context, "api/gameMail/send", execution.ApplicationId, execution.UserId);
+        var mailId = execution.MailId;
+        if (mailId <= 0) return Task.CompletedTask;
         _logger.LogInformation("GameMailDeliveryJob 执行时间: {ExecutionTime}, MailId: {MailId}", DateTime.Now, mailId);
 
-        // 查找要发送的邮件（仅草稿态；非草稿视作已处理）
-        var gameMailEntity = await _mailRepository.GetSingleAsync(u => u.Id == mailId && u.Status == GameMailStatus.Draft, cancellationToken);
-        if (gameMailEntity == null)
-        {
-            _systemCacheService.Remove(GameTimeJobDispatchJob.MailIdCacheKey);
-            return null;
-        }
+        // 已发送可正常结束；发送中和未知结果必须保留待核对，不能当成成功清理任务。
+        var gameMailEntity = await _mailRepository.GetSingleAsync(u => u.Id == mailId && u.ApplicationId == applicationId && u.IsDeleted == false, cancellationToken)
+                             ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (gameMailEntity.Status == GameMailStatus.Sent) return Task.CompletedTask;
+        if (gameMailEntity.Status != GameMailStatus.Draft)
+            throw BusinessError.Oh("邮件发送结果待核对，禁止重复投递或清理任务。");
 
-        var gameAreaEntity = await _gameAreaEntityRepository.GetSingleAsync(u => u.Id == gameMailEntity.AreaId, cancellationToken);
+        var gameAreaEntity = await _gameAreaEntityRepository.GetSingleAsync(u => u.Id == gameMailEntity.AreaId && u.IsDeleted == false, cancellationToken);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, gameMailEntity.ApplicationId);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, gameAreaEntity?.ApplicationId);
 
         List<long> playerIdArray;
 
@@ -72,15 +70,17 @@ public class GameMailDeliveryJob : IScheduleJob
         if (gameMailEntity.IsAllPost)
         {
             playerIdArray = _gameRoleEntityRepository.AsQueryable()
-                                                    .Where(u => gameMailEntity.AreaId == u.AreaId)
+                                                    .Where(u => gameMailEntity.AreaId == u.AreaId && u.IsDeleted == false)
                                                     .ToList(m => m.Id);
         }
         else
         {
             var playerIdList = JsonHelper.Deserialize<List<string>>(gameMailEntity.PlayerIdListJson);
             playerIdArray = _gameRoleEntityRepository.AsQueryable()
-                                                    .Where(u => gameMailEntity.AreaId == u.AreaId && playerIdList.Contains(u.Id.ToString()))
+                                                    .Where(u => gameMailEntity.AreaId == u.AreaId && u.IsDeleted == false && playerIdList.Contains(u.Id.ToString()))
                                                     .ToList(m => m.Id);
+            if (playerIdArray.Count != playerIdList.Distinct().Count())
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         var reqPostMailRequest = new PostMailRequest
@@ -93,6 +93,7 @@ public class GameMailDeliveryJob : IScheduleJob
             ExpirationTime = gameMailEntity.ExpirationTime,
             MailType = gameMailEntity.MailType,
         };
+        await OperationsApplicationReferences.ItemsAsync(_mailRepository.Context, gameMailEntity.AttachmentsJson, applicationId);
         if (!gameMailEntity.AttachmentsJson.IsNullOrEmpty())
         {
             // 发送邮件
@@ -104,17 +105,19 @@ public class GameMailDeliveryJob : IScheduleJob
             }
         }
 
+        await ApplicationMutationGuard.RequireAsync(_mailRepository.Context, "api/gameMail/send", execution.ApplicationId, execution.UserId);
+        if (!await GameMailDeliveryClaim.TryClaimAsync(_mailRepository.Context, gameMailEntity))
+            throw BusinessError.Oh("邮件已变化或发送权已被占用，禁止重复发送。");
         var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest, cancellationToken);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
-        _systemCacheService.Remove(GameTimeJobDispatchJob.MailIdCacheKey);
         if (resultData.IsSuccess)
         {
-            gameMailEntity.Status = GameMailStatus.Sent;
-            await _mailRepository.UpdateAsync(gameMailEntity, cancellationToken);
+            await GameMailDeliveryClaim.CompleteAsync(_mailRepository.Context, gameMailEntity);
         }
         else
         {
             _logger.LogError("发送邮件失败: {Message}", resultData.Message);
+            throw BusinessError.Oh("邮件投递失败，发送权已保留，请核对游戏服结果。");
         }
 
         return Task.CompletedTask;

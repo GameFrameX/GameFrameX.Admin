@@ -1,4 +1,6 @@
 using GameFrameX.Core.Service.File.Dto;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Business.ObjectStorage;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Entity.Business.ObjectStorage;
@@ -18,7 +20,7 @@ namespace GameFrameX.Core.Service.File;
 /// <item>下载/删除按文件记录的 <see cref="FileEntity.StorageConfigId"/> 精确解析（即使该配置已被禁用）。</item>
 /// <item><see cref="FileEntity.StorageConfigId"/> 为 null 的历史记录按本地 legacy 行为兜底（wwwroot 下原 FilePath）。</item>
 /// <item>大小限额直接按字节比较 <see cref="ObjectStorageConfigEntity.MaxFileSizeBytes"/>。</item>
-/// <item>MD5 去重 key 收紧为 StorageConfigId + FileMd5 + SizeKb。</item>
+/// <item>MD5 去重包含存储配置、范围、应用、个人所有者与来源模块，禁止跨应用或跨账号复用文件记录。</item>
 /// <item>上传 Provider 失败 → 不写文件记录；删除 Provider 失败 → 保留记录并记录日志。</item>
 /// </list>
 /// </summary>
@@ -58,36 +60,53 @@ public class FileService : IAdminApiController
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<FileResponse>> PageAsync(PageFileRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(_systemFileRepository.Context, "api/file/page");
+        var sources = await _systemFileRepository.AsQueryable()
+            .Where(file => file.FileScope == "Application" && file.ApplicationId == applicationId && file.IsDeleted == false)
+            .Select(file => file.SourceModule).Distinct().ToListAsync();
+        var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(_systemFileRepository.Context, applicationId, sources!);
         var startTimestamp = input.StartTime ?? 0;
         var endTimestamp = input.EndTime ?? long.MaxValue;
 
-        return await _systemFileRepository.AsQueryable()
+        var page = await _systemFileRepository.AsQueryable()
+                                   .Where(file => file.FileScope == "Application" && file.ApplicationId == applicationId
+                                       && file.IsDeleted == false && allowed.Contains(file.SourceModule!))
                                    .WhereIF(!string.IsNullOrWhiteSpace(input.FileName), u => (u.FileName ?? string.Empty).Contains((input.FileName ?? string.Empty).Trim()))
                                    .WhereIF(input.StartTime.HasValue && input.EndTime.HasValue,
                                             u => u.CreatedTime >= startTimestamp && u.CreatedTime <= endTimestamp)
                                    .OrderBy(u => u.CreatedTime, OrderByType.Desc)
                                    .Select<FileResponse>()
                                    .ToPagedListAsync(input.Page, input.PageSize);
+        foreach (var item in page.Items) item.Url = string.Empty;
+        return page;
     }
 
     /// <summary>
-    /// 上传文件
+    /// 上传当前应用文件；平台自用文件必须显式选择范围并通过平台权限校验。
     /// </summary>
     /// <param name="file"></param>
     /// <param name="path"></param>
+    /// <remarks>可选查询参数 fileScope 默认为 Application。选择 Platform 时单独验证平台权限。</remarks>
     /// <returns></returns>
     [DisplayName("上传文件")]
     [ApiDescriptionSettings(Name = "UploadFile")]
+    [MixedScoped]
     public async Task<FileResponse> UploadFileAsync([Required] IFormFile file, [FromQuery] string? path)
     {
-        var systemFile = await HandleUploadFileAsync(file, path);
+        return await UploadScopedFileAsync(file, path, false);
+    }
+
+    private async Task<FileResponse> UploadScopedFileAsync(IFormFile file, string? path, bool personal)
+    {
+        var systemFile = await HandleUploadFileAsync(file, path, personal);
         return new FileResponse
         {
             Id = systemFile.Id,
             Provider = systemFile.Provider ?? string.Empty,
             StorageConfigId = systemFile.StorageConfigId,
             BucketName = systemFile.BucketName,
-            Url = systemFile.Url ?? string.Empty,
+            Url = systemFile.FileScope == "Self" && systemFile.SourceModule == "avatar" ? systemFile.Url ?? string.Empty
+                : systemFile.FileScope == "Self" && systemFile.SourceModule == "signature" ? "/api/file/selfSignature" : string.Empty,
             SizeKb = systemFile.SizeKb ?? string.Empty,
             Suffix = systemFile.Suffix ?? string.Empty,
             FilePath = systemFile.FilePath ?? string.Empty,
@@ -111,9 +130,7 @@ public class FileService : IAdminApiController
         }
 
         var fileData = Convert.FromBase64String(strBase64);
-        var ms = new MemoryStream();
-        ms.Write(fileData);
-        ms.Seek(0, SeekOrigin.Begin);
+        using var ms = new MemoryStream(fileData, writable: false);
         if (string.IsNullOrEmpty(fileName))
         {
             fileName = $"{SnowFlakeIdHelper.Instance.NextId()}.jpg";
@@ -133,25 +150,29 @@ public class FileService : IAdminApiController
     }
 
     /// <summary>
-    /// 上传文件Base64
+    /// 从 Base64 上传文件，沿用与表单上传相同的范围、授权和去重边界。
     /// </summary>
     /// <param name="input"></param>
+    /// <remarks>可通过查询参数 fileScope 显式选择 Platform，默认使用当前应用。</remarks>
     /// <returns></returns>
     [DisplayName("上传文件Base64")]
     [HttpPost]
     [ApiDescriptionSettings(Name = "UploadFileFromBase64")]
+    [MixedScoped]
     public async Task<FileResponse> UploadFileFromBase64Async(UploadFileFromBase64Request input)
     {
         return await UploadFileFromBase64Async(input.FileDataBase64, input.FileName, input.ContentType, input.Path);
     }
 
     /// <summary>
-    /// 上传多文件
+    /// 批量上传同一范围的文件，所有新记录显式保留当前授权应用或平台归属。
     /// </summary>
     /// <param name="files"></param>
+    /// <remarks>批次内每个文件使用相同的 fileScope 查询参数。</remarks>
     /// <returns></returns>
     [DisplayName("上传多文件")]
     [ApiDescriptionSettings(Name = "UploadFiles")]
+    [MixedScoped]
     public async Task<List<FileResponse>> UploadFilesAsync([Required] List<IFormFile> files)
     {
         var filelist = new List<FileResponse>();
@@ -172,11 +193,13 @@ public class FileService : IAdminApiController
     [ApiDescriptionSettings(Name = "DownloadFile")]
     public async Task<IActionResult> DownloadFileAsync(FileRequest input)
     {
-        var file = input.Id > 0 ? await GetFileAsync(input) : await _systemFileRepository.GetFirstAsync(u => u.Url == input.Url);
-        if (file == null)
-        {
-            throw BusinessError.Oh(FileErrorCode.FileNotFound);
-        }
+        var applicationId = await ApplicationReadGuard.RequireAsync(_systemFileRepository.Context, "api/file/downloadFile");
+        var file = await _systemFileRepository.AsQueryable()
+            .Where(row => row.FileScope == "Application" && row.ApplicationId == applicationId && row.IsDeleted == false)
+            .WhereIF(input.Id > 0, row => row.Id == input.Id)
+            .WhereIF(input.Id <= 0, row => row.Url == input.Url).FirstAsync()
+            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        await MixedScopeReadGuard.RequireSourceAsync(_systemFileRepository.Context, applicationId, file.SourceModule, true);
 
         var resolved = await ResolveForExistingFileAsync(file);
         var adapter = resolved.Adapter;
@@ -187,6 +210,42 @@ public class FileService : IAdminApiController
         return new FileStreamResult(stream, "application/octet-stream") { FileDownloadName = fileName + file.Suffix, };
     }
 
+    /// <summary>平台文件入口只展示明确 Platform 且来源为文件模块的记录，未知与个人文件均不参与。</summary>
+    [PlatformScoped]
+    [DisplayName("查询平台文件")]
+    [HttpPost("platformPage")]
+    [ApiDescriptionSettings(Name = "PlatformPage")]
+    public async Task<SqlSugarPagedList<FileResponse>> PlatformPageAsync(PageFileRequest input)
+    {
+        await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platformPage");
+        var page = await _systemFileRepository.AsQueryable()
+            .Where(file => file.FileScope == "Platform" && file.ApplicationId == null && file.SourceModule == "file" && file.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.FileName), file => file.FileName!.Contains(input.FileName!.Trim()))
+            .WhereIF(input.StartTime.HasValue, file => file.CreatedTime >= input.StartTime)
+            .WhereIF(input.EndTime.HasValue, file => file.CreatedTime <= input.EndTime)
+            .OrderBy(file => file.CreatedTime, OrderByType.Desc).Select<FileResponse>().ToPagedListAsync(input.Page, input.PageSize);
+        foreach (var item in page.Items) item.Url = string.Empty;
+        return page;
+    }
+
+    /// <summary>平台下载再次限定平台归属，不能凭全局文件权限下载应用文件。</summary>
+    [PlatformScoped]
+    [DisplayName("下载平台文件")]
+    [HttpPost("platformDownload")]
+    [ApiDescriptionSettings(Name = "PlatformDownload")]
+    public async Task<IActionResult> PlatformDownloadAsync(FileRequest input)
+    {
+        await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platformDownload");
+        var file = await _systemFileRepository.AsQueryable()
+            .Where(row => row.FileScope == "Platform" && row.ApplicationId == null && row.SourceModule == "file" && row.IsDeleted == false)
+            .WhereIF(input.Id > 0, row => row.Id == input.Id)
+            .WhereIF(input.Id <= 0, row => row.Url == input.Url).FirstAsync()
+            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var resolved = await ResolveForExistingFileAsync(file);
+        var stream = await resolved.Adapter.OpenReadAsync(resolved.Context, BuildObjectKey(file), default);
+        return new FileStreamResult(stream, "application/octet-stream") { FileDownloadName = file.FileName + file.Suffix };
+    }
+
     /// <summary>
     /// 删除文件
     /// </summary>
@@ -195,13 +254,12 @@ public class FileService : IAdminApiController
     [ApiDescriptionSettings(Name = "Delete")]
     [HttpPost]
     [DisplayName("删除文件")]
+    [MixedScoped]
     public async Task DeleteFileAsync(DeleteFileRequest input)
     {
-        var file = await _systemFileRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (file == null)
-        {
-            return;
-        }
+        var file = await _systemFileRepository.GetFirstAsync(u => u.Id == input.Id)
+                   ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        await RequireFileWriteAsync(file, "api/file/delete");
 
         // 删除对象存储对象；Provider 失败时保留记录并记录日志，不删除 DB 行。
         try
@@ -229,13 +287,12 @@ public class FileService : IAdminApiController
     [ApiDescriptionSettings(Name = "Update")]
     [HttpPost]
     [DisplayName("更新文件")]
+    [MixedScoped]
     public async Task UpdateFileAsync(FileRequest input)
     {
-        var isExist = await _systemFileRepository.IsAnyAsync(u => u.Id == input.Id);
-        if (!isExist)
-        {
-            throw BusinessError.Oh(FileErrorCode.FileNotFound);
-        }
+        var file = await _systemFileRepository.GetFirstAsync(u => u.Id == input.Id)
+                   ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        await RequireFileWriteAsync(file, "api/file/update");
 
         await _systemFileRepository.UpdateAsync(u => new FileEntity { FileName = input.FileName, }, u => u.Id == input.Id);
     }
@@ -256,9 +313,25 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="file">文件</param>
     /// <param name="savePath">路径覆盖值；为空时使用配置的 PathTemplate</param>
+    /// <param name="personal">是否为当前账号本人专用入口，个人所有者仅取登录身份。</param>
     /// <returns></returns>
-    private async Task<FileEntity> HandleUploadFileAsync(IFormFile file, string? savePath)
+    private async Task<FileEntity> HandleUploadFileAsync(IFormFile file, string? savePath, bool personal)
     {
+        var request = new HttpContextAccessor().HttpContext?.Request;
+        var targetScope = personal ? "Application" : request?.Query["fileScope"].FirstOrDefault() ?? "Application";
+        if (!personal && targetScope != "Application" && targetScope != "Platform")
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var platform = !personal && targetScope == "Platform";
+        if (platform && !_currentUserContext.SuperAdmin)
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var fileScope = personal ? "Self" : platform ? "Platform" : "Application";
+        var sourceModule = personal ? (savePath == "Upload/Avatar" ? "avatar" : "signature") : "file";
+        var ownerUserId = personal ? (long?)_currentUserContext.UserId : null;
+        if (personal && ownerUserId is not > 0)
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var route = request?.Path.Value ?? "api/file/uploadFile";
+        long? applicationId = personal || platform ? null : await ApplicationMutationGuard.RequireAsync(_systemFileRepository.Context, route);
+        if (personal || platform) BindPlatformAuditScope();
         if (file == null)
         {
             throw BusinessError.Oh(FileErrorCode.FileNotFound);
@@ -290,7 +363,7 @@ public class FileService : IAdminApiController
         var sizeKb = ((long)(file.Length / 1024.0)).ToString();
         var path = ResolveUploadPath(savePath, config.PathTemplate);
 
-        // MD5 去重 key 收紧为 StorageConfigId + FileMd5 + SizeKb。
+        // 去重不跨应用、个人所有者和来源模块。
         var fileMd5 = string.Empty;
         if (config.EnableMd5)
         {
@@ -301,6 +374,8 @@ public class FileService : IAdminApiController
 
             var dup = await _systemFileRepository.GetFirstAsync(u => u.StorageConfigId == config.Id
                                                               && u.FileMd5 == fileMd5
+                                                              && u.FileScope == fileScope && u.ApplicationId == applicationId
+                                                              && u.OwnerUserId == ownerUserId && u.SourceModule == sourceModule
                                                               && u.SizeKb == sizeKb);
             if (dup != null)
             {
@@ -310,6 +385,10 @@ public class FileService : IAdminApiController
 
         var newFile = new FileEntity
         {
+            ApplicationId = applicationId,
+            FileScope = fileScope,
+            OwnerUserId = ownerUserId,
+            SourceModule = sourceModule,
             Id = SnowFlakeIdHelper.Instance.NextId(),
             Provider = config.Provider,
             BucketName = string.Empty,
@@ -341,7 +420,8 @@ public class FileService : IAdminApiController
         }
 
         newFile.BucketName = context.Bucket;
-        newFile.Url = adapter.BuildPublicUrl(context, objectKey);
+        newFile.Url = fileScope == "Self" && sourceModule == "signature"
+            ? "/api/file/selfSignature" : adapter.BuildPublicUrl(context, objectKey);
 
         // DB 插入若在 Provider 上传成功后失败，必须补偿删除已上传对象，避免孤儿数据（spec-review 执行提示）。
         // 补偿失败时留下不含凭证的运维线索（objectKey + StorageConfigId），不能对调用方报告上传成功。
@@ -374,20 +454,12 @@ public class FileService : IAdminApiController
     /// <returns></returns>
     [DisplayName("上传头像")]
     [ApiDescriptionSettings(Name = "UploadAvatar")]
+    [AuthenticatedOnly]
     public async Task<FileResponse> UploadAvatarAsync([Required] IFormFile file)
     {
-        var systemUserRepository = _serviceProvider.GetRequiredService<SqlSugarRepository<UserEntity>>();
-        var user = systemUserRepository.GetFirst(u => u.Id == _currentUserContext.UserId);
-        // 删除当前用户已有头像
-        if (!string.IsNullOrWhiteSpace(user.Avatar))
-        {
-            var fileId = Path.GetFileNameWithoutExtension(user.Avatar);
-            await DeleteFileAsync(new DeleteFileRequest { Id = long.Parse(fileId), });
-        }
-
-        var res = await UploadFileAsync(file, "Upload/Avatar");
-        await systemUserRepository.UpdateAsync(u => new UserEntity { Avatar = $"{res.FilePath}/{res.Name}", }, u => u.Id == user.Id);
-        return res;
+        return _currentUserContext.SuperAdmin
+            ? await SaveUserAvatarAsync<SystemUserEntity>(file)
+            : await SaveUserAvatarAsync<UserEntity>(file);
     }
 
     /// <summary>
@@ -397,11 +469,41 @@ public class FileService : IAdminApiController
     /// <returns></returns>
     [DisplayName("上传电子签名")]
     [ApiDescriptionSettings(Name = "UploadSignature")]
+    [AuthenticatedOnly]
     public Task<FileResponse> UploadSignatureAsync([Required] IFormFile file)
     {
         return _currentUserContext.SuperAdmin
             ? SaveUserSignatureAsync<SystemUserEntity>(file)
             : SaveUserSignatureAsync<UserEntity>(file);
+    }
+
+    /// <summary>仅返回有效当前账号所引用且由本人持有的未删除签名；对象存储内容经服务端读流，不重定向到公共地址。</summary>
+    [AuthenticatedOnly]
+    [DisplayName("读取本人电子签名")]
+    [HttpGet("selfSignature")]
+    [ApiDescriptionSettings(Name = "SelfSignature")]
+    public async Task<IActionResult> SelfSignatureAsync()
+    {
+        var http = new HttpContextAccessor().HttpContext;
+        var database = _systemFileRepository.Context;
+        if (http?.User.Identity?.IsAuthenticated != true
+            || !await AuthenticatedSubjectValidator.IsActiveAsync(database, http.User))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(401);
+        var signature = _currentUserContext.SuperAdmin
+            ? await database.Queryable<SystemUserEntity>().Where(user => user.Id == _currentUserContext.UserId).Select(user => user.Signature).FirstAsync()
+            : await database.Queryable<UserEntity>().Where(user => user.Id == _currentUserContext.UserId).Select(user => user.Signature).FirstAsync();
+        if (!long.TryParse(Path.GetFileNameWithoutExtension(signature), out var fileId))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var file = await database.Queryable<FileEntity>().ClearFilter()
+            .Where(row => row.Id == fileId && row.FileScope == "Self" && row.ApplicationId == null
+                && row.SourceModule == "signature" && row.OwnerUserId == _currentUserContext.UserId && row.IsDeleted == false)
+            .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        BindPlatformAuditScope();
+        var resolved = await ResolveForExistingFileAsync(file);
+        var stream = await resolved.Adapter.OpenReadAsync(resolved.Context, BuildObjectKey(file), http.RequestAborted);
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return new FileStreamResult(stream, "application/octet-stream");
     }
 
     private async Task<FileResponse> SaveUserSignatureAsync<TUser>(IFormFile file) where TUser : SystemUserBase, new()
@@ -410,7 +512,7 @@ public class FileService : IAdminApiController
         var user = await repository.GetFirstAsync(u => u.Id == _currentUserContext.UserId)
                    ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
 
-        var response = await UploadFileAsync(file, "Upload/Signature");
+        var response = await UploadScopedFileAsync(file, "Upload/Signature", true);
         var signature = $"{response.FilePath}/{response.Name}";
         await repository.UpdateAsync(u => new TUser { Signature = signature, }, u => u.Id == user.Id);
 
@@ -424,13 +526,63 @@ public class FileService : IAdminApiController
                                                .AnyAsync(u => u.Signature == previousSignature);
             var usedByBusiness = await database.Queryable<UserEntity>().ClearFilter<ISafeEnabledFilter>()
                                                .AnyAsync(u => u.Signature == previousSignature);
-            if (!usedByPlatform && !usedByBusiness)
+            var previous = await _systemFileRepository.GetFirstAsync(item => item.Id == previousFileId);
+            if (!usedByPlatform && !usedByBusiness && previous?.FileScope == "Self" && previous.OwnerUserId == _currentUserContext.UserId)
             {
                 await DeleteFileAsync(new DeleteFileRequest { Id = previousFileId, });
             }
         }
 
         return response;
+    }
+
+    /// <summary>本人头像仅写当前账号，旧文件清理仍核对个人所有者。</summary>
+    private async Task<FileResponse> SaveUserAvatarAsync<TUser>(IFormFile file) where TUser : SystemUserBase, new()
+    {
+        var repository = _serviceProvider.GetRequiredService<SqlSugarRepository<TUser>>();
+        var user = await repository.GetFirstAsync(item => item.Id == _currentUserContext.UserId)
+                   ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+        var response = await UploadScopedFileAsync(file, "Upload/Avatar", true);
+        await repository.UpdateAsync(item => new TUser { Avatar = $"{response.FilePath}/{response.Name}" }, item => item.Id == user.Id);
+        if (long.TryParse(Path.GetFileNameWithoutExtension(user.Avatar), out var previousId) && previousId != response.Id)
+        {
+            var previous = await _systemFileRepository.GetFirstAsync(item => item.Id == previousId);
+            if (previous?.FileScope == "Self" && previous.OwnerUserId == _currentUserContext.UserId)
+                await DeleteFileAsync(new DeleteFileRequest { Id = previousId });
+        }
+        return response;
+    }
+
+    /// <summary>在对象存储副作用之前核对文件真实范围，未知历史文件不可操作。</summary>
+    private async Task RequireFileWriteAsync(FileEntity file, string route)
+    {
+        if (file.FileScope == "Self")
+        {
+            if (file.OwnerUserId != _currentUserContext.UserId || _currentUserContext.UserId <= 0)
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            BindPlatformAuditScope();
+            return;
+        }
+        if (file.FileScope == "Platform" && file.ApplicationId == null)
+        {
+            if (!_currentUserContext.SuperAdmin)
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            BindPlatformAuditScope();
+            return;
+        }
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_systemFileRepository.Context, route);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, file.ApplicationId);
+        if (file.FileScope != "Application" || file.SourceModule != "file")
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+    }
+
+    private static void BindPlatformAuditScope()
+    {
+        var context = new HttpContextAccessor().HttpContext;
+        if (context == null) return;
+        context.Items["AuthorizedPlatformAction"] = true;
+        context.Items.Remove("AuthorizedApplicationId");
+        context.Items.Remove("AuthorizedSourceModule");
     }
 
     /// <summary>

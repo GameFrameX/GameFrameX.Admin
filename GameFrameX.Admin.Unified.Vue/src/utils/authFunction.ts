@@ -5,9 +5,6 @@ function getAuthBtnList(): string[] {
     return stores.userInfos.authBtnList ?? [];
 }
 
-function isSuperAdmin(): boolean {
-    return useUserInfoStore().isSuperAdmin;
-}
 
 /**
  * 单个权限验证，用于 v-if / prop 绑定等指令不适用的场景
@@ -15,7 +12,6 @@ function isSuperAdmin(): boolean {
  * @returns 有权限返回 true
  */
 export function auth(value: string): boolean {
-    if (isSuperAdmin()) return true;
     return getAuthBtnList().includes(value);
 }
 
@@ -27,7 +23,6 @@ export function auth(value: string): boolean {
  */
 export function hasAnyAuth(...permissions: string[]): boolean {
     if (permissions.length === 0) return false;
-    if (isSuperAdmin()) return true;
     const authBtnList = getAuthBtnList();
     return permissions.some((p) => authBtnList.includes(p));
 }

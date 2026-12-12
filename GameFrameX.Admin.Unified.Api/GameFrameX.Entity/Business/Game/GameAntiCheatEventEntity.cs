@@ -11,13 +11,21 @@ namespace GameFrameX.Entity.Business.Game;
 /// <para>幂等：ux_anticheat_idempotency 在数据库层保证 IdempotencyKey 唯一，重复上报不重复入账。</para>
 /// </summary>
 [SugarTable(null, "反作弊事件账本")]
-[SugarIndex("ux_anticheat_idempotency", nameof(IdempotencyKey), OrderByType.Asc, true)]
+[SugarIndex("ux_anticheat_idempotency", nameof(ApplicationId), OrderByType.Asc, nameof(IdempotencyKey), OrderByType.Asc, true)]
 [SugarIndex("idx_anticheat_risk_level", nameof(RiskLevel), OrderByType.Asc)]
 [SugarIndex("idx_anticheat_manual_review", nameof(ManualReviewState), OrderByType.Asc)]
 [BusinessTable]
 [IncrementTable]
 public class GameAntiCheatEventEntity : EntityBasic
 {
+    /// <summary>业务所属应用，共享玩家身份不能单独确定归属。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
+    /// <summary>可选区服，填写时须与事件属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "区服Id", IsNullable = true)]
+    public long? AreaId { get; set; }
+
 
     /// <summary>
     /// 上报来源 Provider（TopOn/GoogleAdMob/UnityAds/Custom）。

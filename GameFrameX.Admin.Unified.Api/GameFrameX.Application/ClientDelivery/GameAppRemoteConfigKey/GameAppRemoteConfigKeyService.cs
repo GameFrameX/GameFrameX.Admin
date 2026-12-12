@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.GameAppRemoteConfigKey.Dto;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfigKey;
@@ -37,11 +38,13 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
     /// </summary>
     protected override async Task OnAddingAsync(AddGameAppRemoteConfigKeyRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigKey/add");
         var keyName = input.KeyName?.Trim() ?? string.Empty;
         input.KeyName = keyName;
         input.ValueType = NormalizeValueType(input.ValueType);
 
-        var exists = await Repository.AsQueryable()
+        var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
+                                     .Where(x => x.ApplicationId == applicationId)
                                      .Where(x => x.KeyName == keyName)
                                      .AnyAsync();
         if (exists)
@@ -55,6 +58,7 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigKeyRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigKey/update");
         var keyName = input.KeyName?.Trim() ?? string.Empty;
         input.KeyName = keyName;
         input.ValueType = NormalizeValueType(input.ValueType);
@@ -77,7 +81,8 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
             throw BusinessError.Oh("内容元数据类型创建后不可修改");
         }
 
-        var exists = await Repository.AsQueryable()
+        var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
+                                     .Where(x => x.ApplicationId == applicationId)
                                      .Where(x => x.KeyName == keyName && x.Id != input.Id)
                                      .AnyAsync();
         if (exists)

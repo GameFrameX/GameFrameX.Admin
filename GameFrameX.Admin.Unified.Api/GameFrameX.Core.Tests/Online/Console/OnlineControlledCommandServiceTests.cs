@@ -282,7 +282,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
     private OnlineControlledCommandService CreateService(IOnlineServerClient onlineServerClient)
     {
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
-        return new OnlineControlledCommandService(onlineServerClient, factory);
+        return new OnlineControlledCommandService(onlineServerClient, factory, _db);
     }
 
     public void Dispose()

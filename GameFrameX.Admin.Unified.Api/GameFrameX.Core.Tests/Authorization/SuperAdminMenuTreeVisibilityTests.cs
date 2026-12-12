@@ -18,15 +18,17 @@ using Microsoft.Extensions.Options;
 namespace GameFrameX.Core.Tests.Authorization;
 
 /// <summary>
-/// 登录菜单树口径：超管可见全部启用菜单（含游戏业务运营域），不含按钮与软删行；
-/// 普通管理员仍只见角色授权且非超管专属子树的菜单。
+/// 登录菜单树按应用成员与平台动作分域；超管无成员时只见平台动作入口。
+/// 平台角色残留的应用页面授权不得产生应用导航或按钮。
 /// </summary>
+[Collection("MenuSeedCatalog")]
 public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
 {
     private const long BusinessMenuId = 201;
     private const long ProtectedMenuId = 202;
     private const long ButtonId = 203;
     private const long DeletedMenuId = 204;
+    private const long PlatformButtonId = 205;
 
     private readonly ClientApiTestDb _database = new();
     private readonly SystemCacheService _cache = new(new MemoryCacheService(), Options.Create(new CacheOptions()));
@@ -37,13 +39,26 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
     public SuperAdminMenuTreeVisibilityTests()
     {
         MenuSeedCatalogTestData.LoadSampleMenus();
-        _database.InitBusinessTables(typeof(GlobalMenuEntity), typeof(RoleEntity), typeof(RoleMenuEntity), typeof(UserRoleEntity));
+        _database.InitBusinessTables(typeof(GlobalMenuEntity), typeof(RoleEntity), typeof(RoleMenuEntity), typeof(UserRoleEntity),
+            typeof(GlobalApiEndpointEntity), typeof(GlobalMenuEndpointEntity));
+        _database.MainDb.Insertable(new[]
+        {
+            new GlobalApiEndpointEntity { Id = 501, HttpMethod = "POST", RoutePath = "api/test/business", IsPlatformScoped = false, IsEnabled = true, IsDeleted = false },
+            new GlobalApiEndpointEntity { Id = 502, HttpMethod = "POST", RoutePath = "api/test/platform", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false },
+        }).ExecuteCommand();
+        _database.MainDb.Insertable(new[]
+        {
+            new GlobalMenuEndpointEntity { Id = 601, MenuId = ButtonId, EndpointId = 501 },
+            new GlobalMenuEndpointEntity { Id = 602, MenuId = PlatformButtonId, EndpointId = 502 },
+            new GlobalMenuEndpointEntity { Id = 603, MenuId = DeletedMenuId, EndpointId = 502 },
+        }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
             new GlobalMenuEntity { Id = BusinessMenuId, Key = "test:business", Title = "业务运营", Type = MenuTypeEnum.Menu, IsEnabled = true, IsDeleted = false },
             new GlobalMenuEntity { Id = ProtectedMenuId, Key = "test:protected", Title = "平台专属", Type = MenuTypeEnum.Menu, IsEnabled = true, IsDeleted = false, SuperAdminOnly = true },
             new GlobalMenuEntity { Id = ButtonId, Key = "test:button", Title = "业务按钮", Type = MenuTypeEnum.Button, Pid = BusinessMenuId, IsEnabled = true, IsDeleted = false },
             new GlobalMenuEntity { Id = DeletedMenuId, Key = "test:deleted", Title = "已删菜单", Type = MenuTypeEnum.Menu, IsEnabled = true, IsDeleted = true },
+            new GlobalMenuEntity { Id = PlatformButtonId, Key = "test:platform", Title = "平台按钮", Type = MenuTypeEnum.Button, Pid = ProtectedMenuId, IsEnabled = true, IsDeleted = false },
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
@@ -81,27 +96,27 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
     }
 
     [Fact]
-    public async Task SuperAdminTree_ContainsBusinessMenusAndExcludesButtonsAndDeletedRows()
+    public async Task SuperAdminWithoutApplicationGrant_SeesPlatformOnlyAndExcludesDeletedRows()
     {
         UseIdentity(superAdmin: true);
         var tree = await _menus.GetLoginMenuTreeAsync();
 
-        Assert.Contains(tree, menu => menu.Id == BusinessMenuId);
+        Assert.DoesNotContain(tree, menu => menu.Id == BusinessMenuId);
         Assert.Contains(tree, menu => menu.Id == ProtectedMenuId);
         Assert.DoesNotContain(tree, menu => menu.Id == ButtonId);
         Assert.DoesNotContain(tree, menu => menu.Id == DeletedMenuId);
 
-        var business = tree.Single(menu => menu.Id == BusinessMenuId);
-        Assert.DoesNotContain(business.Children, menu => menu.Id == ButtonId);
+        var platform = tree.Single(menu => menu.Id == ProtectedMenuId);
+        Assert.DoesNotContain(platform.Children, menu => menu.Id == PlatformButtonId);
     }
 
     [Fact]
-    public async Task AdminTree_StillOnlyContainsGrantedMenus()
+    public async Task AdminPlatformRole_CannotExposeApplicationPageFromLegacyGrant()
     {
         UseIdentity(superAdmin: false);
         var tree = await _menus.GetLoginMenuTreeAsync();
 
-        Assert.Contains(tree, menu => menu.Id == BusinessMenuId);
+        Assert.DoesNotContain(tree, menu => menu.Id == BusinessMenuId);
         Assert.DoesNotContain(tree, menu => menu.Id == ProtectedMenuId);
         Assert.DoesNotContain(tree, menu => menu.Id == DeletedMenuId);
     }

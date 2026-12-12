@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.GameUserRank.Dto;
 using GameFrameX.Client.Api.GameUserRank.Models;
 using GameFrameX.Core.Service;
@@ -10,6 +11,7 @@ namespace GameFrameX.Client.Api.GameUserRank;
 /// <para>分组模型：组按 RankType+ConfigKey+ConfigId+RoundToken 匹配（RoundToken = 报名时代币数），
 /// 组容量满自动开新组；机器人补位行同表存储，保证 GetAsync/Query/HeartBeat 三视图一致。</para>
 /// </summary>
+/// <remarks>榜单查询、分组、计分和机器人候选池均限定当前可信应用，组号相同也不得混榜。</remarks>
 public class GameUserRankController : BaseController
 {
     /// <summary>
@@ -52,8 +54,9 @@ public class GameUserRankController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserRankJoinResponse>> JoinRank([FromBody] GameUserRankJoinRequest request)
     {
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var entries = await _rankRepository.GetListAsync(x =>
-                                                             x.RankType == request.RankType && x.ConfigKey == request.ConfigKey &&
+                                                             x.ApplicationId == applicationId && x.RankType == request.RankType && x.ConfigKey == request.ConfigKey &&
                                                              x.ConfigId == request.ConfigId && x.RoundToken == request.Token);
         // 未满组取 GroupId 字典序最小者（同轮次先入的组先填）；无组则开新组
         var groupId = entries.GroupBy(x => x.GroupId)
@@ -65,6 +68,7 @@ public class GameUserRankController : BaseController
         {
             own = new GameRankEntryEntity
             {
+                ApplicationId = applicationId,
                 RankType = request.RankType,
                 GroupId = groupId,
                 ConfigKey = request.ConfigKey,
@@ -89,8 +93,8 @@ public class GameUserRankController : BaseController
             await _rankRepository.UpdateAsync(own);
         }
 
-        var rows = await _rankRepository.GetListAsync(x => x.RankType == request.RankType && x.GroupId == groupId);
-        await PadRobotsAsync(request, groupId, rows);
+        var rows = await _rankRepository.GetListAsync(x => x.ApplicationId == applicationId && x.RankType == request.RankType && x.GroupId == groupId);
+        await PadRobotsAsync(applicationId, request, groupId, rows);
         var beforeRank = rows.ToDictionary(x => x.Id, x => x.Rank);
         var ordered = RecomputeRanks(rows);
         var changed = ordered.Where(x => beforeRank[x.Id] != x.Rank).ToArray();
@@ -123,7 +127,8 @@ public class GameUserRankController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserRankQueryResponse>> Query([FromBody] GameUserRankQueryRequest request)
     {
-        var rows = await _rankRepository.GetListAsync(x => x.RankType == request.RankType && x.GroupId == request.GroupId);
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
+        var rows = await _rankRepository.GetListAsync(x => x.ApplicationId == applicationId && x.RankType == request.RankType && x.GroupId == request.GroupId);
         // 查询只读：重算不落库（Rank 列仅作写路径缓存）
         var ordered = RecomputeRanks(rows);
         return HttpJsonResultData<GameUserRankQueryResponse>.Success(new GameUserRankQueryResponse
@@ -134,7 +139,7 @@ public class GameUserRankController : BaseController
     }
 
     /// <summary>
-    /// 排行心跳（原 RSHeartBeat HTTP 分支收编；Session 旧通道会话透传不校验——Game.Api 无会话源）
+    /// 排行心跳：本人由 Bearer 凭证验证，保留旧 Session 字段但不以其代替身份认证。
     /// <para>更新本人四榜行 Score（无行则跳过该榜），回四榜名次（无行回 0）。</para>
     /// </summary>
     /// <param name="request"></param>
@@ -142,18 +147,19 @@ public class GameUserRankController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserRankHeartBeatResponse>> HeartBeat([FromBody] GameUserRankHeartBeatRequest request)
     {
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var response = new GameUserRankHeartBeatResponse { Rcode = 0, };
-        response.BakeoutRank = await UpdateBoardScoreAsync(1, request.UserId, request.BakeoutToken);
-        response.MultiRank = await UpdateBoardScoreAsync(2, request.UserId, request.MultiToken);
-        response.Weekly1Rank = await UpdateBoardScoreAsync(3, request.UserId, request.Weekly1Token);
-        response.Weekly2Rank = await UpdateBoardScoreAsync(4, request.UserId, request.Weekly2Token);
+        response.BakeoutRank = await UpdateBoardScoreAsync(applicationId, 1, request.UserId, request.BakeoutToken);
+        response.MultiRank = await UpdateBoardScoreAsync(applicationId, 2, request.UserId, request.MultiToken);
+        response.Weekly1Rank = await UpdateBoardScoreAsync(applicationId, 3, request.UserId, request.Weekly1Token);
+        response.Weekly2Rank = await UpdateBoardScoreAsync(applicationId, 4, request.UserId, request.Weekly2Token);
         return HttpJsonResultData<GameUserRankHeartBeatResponse>.Success(response);
     }
 
     /// <summary>
     /// 机器人补位到榜单固定规模（真实玩家档抽样 + 合成凑满，插入同表保证三视图一致）
     /// </summary>
-    private async Task PadRobotsAsync(GameUserRankJoinRequest request, string groupId, List<GameRankEntryEntity> rows)
+    private async Task PadRobotsAsync(long applicationId, GameUserRankJoinRequest request, string groupId, List<GameRankEntryEntity> rows)
     {
         if (rows.Count >= BoardSize)
         {
@@ -162,7 +168,7 @@ public class GameUserRankController : BaseController
 
         var memberIds = rows.Select(x => x.UserId).ToHashSet();
         // ponytail: 真实档候选全量取回内存随机（同 RandomRobots）；玩家量上来后改 SQL 随机抽样或机器人池配置
-        var candidates = await _archiveRepository.GetListAsync(x => x.NickName != string.Empty && x.Icon != string.Empty);
+        var candidates = await _archiveRepository.GetListAsync(x => x.ApplicationId == applicationId && x.NickName != string.Empty && x.Icon != string.Empty);
         Shuffle(candidates);
         var pool = new Queue<GameUserArchiveEntity>(
             candidates.Where(x => !memberIds.Contains(x.UserId) && x.UserId != request.UserId));
@@ -199,6 +205,7 @@ public class GameUserRankController : BaseController
             // ponytail: 机器人分数围绕玩家 token 散布（伪随机 0.1x~1.9x）；旧服机器人难度曲线黑盒
             robots.Add(new GameRankEntryEntity
             {
+                ApplicationId = applicationId,
                 RankType = request.RankType,
                 GroupId = groupId,
                 ConfigKey = request.ConfigKey,
@@ -220,17 +227,17 @@ public class GameUserRankController : BaseController
     /// <summary>
     /// 更新一榜分数并返回组内名次（无行返回 0）
     /// </summary>
-    private async Task<long> UpdateBoardScoreAsync(int rankType, long userId, long score)
+    private async Task<long> UpdateBoardScoreAsync(long applicationId, int rankType, long userId, long score)
     {
         // 玩家可能因 token 推进在多个组留有历史行，取最新一行（雪花 Id 单调）作为当前榜
-        var ownRows = await _rankRepository.GetListAsync(x => x.RankType == rankType && x.UserId == userId);
+        var ownRows = await _rankRepository.GetListAsync(x => x.ApplicationId == applicationId && x.RankType == rankType && x.UserId == userId);
         if (ownRows.Count == 0)
         {
             return 0;
         }
 
         var ownGroupId = ownRows.OrderByDescending(x => x.Id).First().GroupId;
-        var groupRows = await _rankRepository.GetListAsync(x => x.RankType == rankType && x.GroupId == ownGroupId);
+        var groupRows = await _rankRepository.GetListAsync(x => x.ApplicationId == applicationId && x.RankType == rankType && x.GroupId == ownGroupId);
         var tracked = groupRows.First(x => x.UserId == userId);
         tracked.Score = score;
         var ordered = groupRows.OrderByDescending(x => x.Score).ThenBy(x => x.UserId).ToList();

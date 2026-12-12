@@ -42,6 +42,7 @@ export default defineConfig({
       name: 'setup-admin',
       testMatch: /auth\.setup\.e2e\.ts/,
       use: { storageState: NO_STORAGE_STATE },
+      dependencies: ['setup-superadmin'],
     },
     {
       name: 'setup-superadmin',

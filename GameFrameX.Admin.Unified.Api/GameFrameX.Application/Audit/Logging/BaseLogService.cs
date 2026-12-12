@@ -1,21 +1,20 @@
 using GameFrameX.Core.Logging;
-using GameFrameX.Entity.System;
-using GameFrameX.Entity.Enum;
 using System.Linq.Expressions;
 using System.Reflection;
 using GameFrameX.Application.Audit.Logging.Dto;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Foundation.Orm.Entity;
+using GameFrameX.Core.Service.Application;
 
 namespace GameFrameX.Application.Audit.Logging;
 
 /// <summary>
-/// 系统日志服务基类，提供统一的日志查询、清空和导出功能。
-/// 查询、清空和导出统一覆盖主库新日志与迁入主库的历史日志。
-/// <typeparamref name="TDto"/> 为统一投影目标（共享字段基类），保证前端字段形状不随实体拆分而变化。
+/// 日志查询按事件对象归属分立；范围与来源读权必须在分页、计数及导出前生效。
+/// 平台入口仅查询明确 Global 的平台表，应用入口仅查询目标应用的 Application 事件。
+/// <typeparamref name="TDto"/> 为统一投影目标。
 /// </summary>
-/// <typeparam name="TSystemLog">主库新日志实体</typeparam>
-/// <typeparam name="TLog">主库历史日志实体</typeparam>
+/// <typeparam name="TSystemLog">平台日志实体</typeparam>
+/// <typeparam name="TLog">应用日志实体</typeparam>
 /// <typeparam name="TDto">日志投影 DTO，字段与实体共享基类一致</typeparam>
 public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiController
     where TSystemLog : EntityBase, new()
@@ -28,7 +27,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     protected readonly SqlSugarRepository<TSystemLog> SystemLogRepository;
 
     /// <summary>
-    /// 管理员日志仓储（主库 log_* 历史表）
+    /// 应用日志仓储（主库 log_*，不接纳未知历史行）
     /// </summary>
     protected readonly SqlSugarRepository<TLog> LogRepository;
 
@@ -41,7 +40,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     /// 构造函数
     /// </summary>
     /// <param name="systemLogRepository">平台日志仓储</param>
-    /// <param name="logRepository">管理员日志仓储</param>
+    /// <param name="logRepository">应用日志仓储</param>
     /// <param name="currentUserContext">当前登录用户</param>
     protected BaseLogService(SqlSugarRepository<TSystemLog> systemLogRepository, SqlSugarRepository<TLog> logRepository, CurrentUserContext currentUserContext)
     {
@@ -54,6 +53,39 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     /// 日志显示名称，用于导出文件名等场景
     /// </summary>
     protected abstract string LogDisplayName { get; }
+
+    /// <summary>入口范围由服务类型固定，调用者不能用查询参数切换。</summary>
+    protected virtual bool PlatformAudit => false;
+
+    private string ActionRoute(string action) => $"api/{GetType().Name.Replace("Service", string.Empty)}/{action}";
+
+    /// <summary>在 SQL 内限定可信事件及来源模块，未知记录不会进入列表或计数。</summary>
+    private async Task<ISugarQueryable<TProjection>> ScopedQueryAsync<TProjection>(PageLogRequest input, string action) where TProjection : class, new()
+    {
+        var range = ConvertToTimestampRange(input);
+        if (PlatformAudit)
+        {
+            await MixedScopeReadGuard.RequirePlatformAsync(SystemLogRepository.Context, ActionRoute(action));
+            return QueryFiltered(SystemLogRepository, input, range)
+                .Where("event_scope = @scope AND application_id IS NULL", new { scope = "Global" }).Select<TProjection>();
+        }
+        var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute(action));
+        var sources = await LogRepository.AsQueryable()
+            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
+            .Select<string>("source_module").Distinct().ToListAsync();
+        var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
+        return QueryFiltered(LogRepository, input, range)
+            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
+            .Where(BuildSourceFilter<TLog>(allowed)).Select<TProjection>();
+    }
+
+    private static Expression<Func<TEntity, bool>> BuildSourceFilter<TEntity>(string[] sources)
+    {
+        var row = Expression.Parameter(typeof(TEntity), "row");
+        var contains = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new[] { typeof(string) },
+            Expression.Constant(sources), Expression.Property(row, "SourceModule"));
+        return Expression.Lambda<Func<TEntity, bool>>(contains, row);
+    }
 
     /// <summary>
     /// 可被 <c>SearchKey</c> 模糊匹配的实体列名集合（不区分大小写，OR Contains 关系）。
@@ -72,10 +104,8 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     [ApiDescriptionSettings(Name = "Page")]
     public virtual async Task<SqlSugarPagedList<TDto>> PageAsync(PageLogRequest input)
     {
-        var timestampRange = ConvertToTimestampRange(input);
-        var current = QueryFiltered(SystemLogRepository, input, timestampRange).Select<TDto>();
-        var historical = QueryFiltered(LogRepository, input, timestampRange).Select<TDto>();
-        var page = await SystemLogRepository.Context.UnionAll(current, historical)
+        var query = await ScopedQueryAsync<TDto>(input, "page");
+        var page = await query.MergeTable().ClearFilter()
                                         .OrderBy(BuildProjectionOrder(input))
                                         .ToPagedListAsync(input.Page, input.PageSize);
         foreach (var item in page.Items)
@@ -105,7 +135,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     }
 
     /// <summary>
-    /// 清空主库新日志和历史日志。
+    /// 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
     /// </summary>
     /// <returns>清空结果</returns>
     [ApiDescriptionSettings(Name = "Clear")]
@@ -113,9 +143,22 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     [DisplayName("清空日志")]
     public virtual async Task<bool> ClearAsync()
     {
-        var count = await SystemLogRepository.AsDeleteable().Where(u => u.Id > 0).ExecuteCommandAsync();
-        count += await LogRepository.AsDeleteable().Where(u => u.Id > 0).ExecuteCommandAsync();
-        return count > 0;
+        if (PlatformAudit)
+        {
+            await MixedScopeReadGuard.RequirePlatformAsync(SystemLogRepository.Context, ActionRoute("clear"));
+            return await SystemLogRepository.AsDeleteable()
+                .Where("event_scope = @scope AND application_id IS NULL", new { scope = "Global" }).ExecuteCommandAsync() > 0;
+        }
+        var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute("clear"));
+        var sources = await LogRepository.AsQueryable()
+            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
+            .Select<string>("source_module").Distinct().ToListAsync();
+        var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
+        if (sources.Any(source => !allowed.Contains(source)))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        return await LogRepository.AsDeleteable()
+            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
+            .Where(BuildSourceFilter<TLog>(allowed)).ExecuteCommandAsync() > 0;
     }
 
     /// <summary>
@@ -125,13 +168,9 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     /// <returns>导出 DTO 列表</returns>
     protected async Task<List<ExportLogResponse>> QueryExportListAsync(LogRequest input)
     {
-        var timestampRange = ConvertToTimestampRange(input);
         var pageInput = new PageLogRequest { StartTime = input.StartTime, EndTime = input.EndTime };
-        var current = QueryFiltered(SystemLogRepository, pageInput, timestampRange).Select<ExportLogResponse>();
-        var historical = QueryFiltered(LogRepository, pageInput, timestampRange).Select<ExportLogResponse>();
-        var rows = await SystemLogRepository.Context.UnionAll(current, historical)
-                                        .OrderBy(u => u.LogDateTime, OrderByType.Desc)
-                                        .ToListAsync();
+        var query = await ScopedQueryAsync<ExportLogResponse>(pageInput, "export");
+        var rows = await query.OrderBy(row => row.LogDateTime, OrderByType.Desc).ToListAsync();
         foreach (var row in rows)
         {
             RedactSnapshot(row);
@@ -148,40 +187,13 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     {
         var searchKey = input.SearchKey?.Trim();
         return repo.AsQueryable()
-                         .Where(BuildVisibilityFilter<TLog>())
+                         .Where("is_deleted = @deleted", new { deleted = false })
                          .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= timestampRange.StartTimestamp)
                          .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= timestampRange.EndTimestamp)
                          .WhereIF(!string.IsNullOrWhiteSpace(searchKey) && SearchableTextColumns.Count > 0,
                                   BuildSearchKeyFilter<TLog>(searchKey!));
     }
 
-    private Expression<Func<TLog, bool>> BuildVisibilityFilter<TLog>() where TLog : EntityBase, new()
-    {
-        if (CurrentUserContext.SuperAdmin)
-        {
-            return row => true;
-        }
-
-        // 包含软删账号，防止账号退场后旧日志重新对普通运营可见。
-        var administrators = SystemLogRepository.Context.Queryable<SystemUserEntity>()
-            .ClearFilter().Where(user => user.AccountType == AccountTypeEnum.SuperAdmin)
-            .Select(user => new { user.Id, user.Account }).ToList();
-        var identities = administrators.Select(user => (long?)user.Id).ToArray();
-        var accounts = administrators.Select(user => user.Account).Append("superadmin").Distinct().ToArray();
-        var parameter = Expression.Parameter(typeof(TLog), "row");
-        var createdId = Expression.Convert(Expression.Property(parameter, nameof(EntityBase.CreatedId)), typeof(long?));
-        var containsIdentity = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new[] { typeof(long?) }, Expression.Constant(identities), createdId);
-        Expression body = Expression.OrElse(Expression.Equal(createdId, Expression.Constant(null, typeof(long?))), Expression.Not(containsIdentity));
-        var accountProperty = typeof(TLog).GetProperty("Account");
-        if (accountProperty != null)
-        {
-            var account = Expression.Property(parameter, accountProperty);
-            var containsAccount = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new[] { typeof(string) }, Expression.Constant(accounts), account);
-            body = Expression.AndAlso(body, Expression.OrElse(Expression.Equal(account, Expression.Constant(null, typeof(string))), Expression.Not(containsAccount)));
-        }
-
-        return Expression.Lambda<Func<TLog, bool>>(body, parameter);
-    }
 
     private static void RedactSnapshot(object item)
     {

@@ -7,6 +7,14 @@ using GameFrameX.Application.ServerCenter.Online;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.Application;
+using GameFrameX.Core.Tests.SqlSugar;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Enum;
+using GameFrameX.Entity.Global;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Foundation.Json;
@@ -18,33 +26,62 @@ namespace GameFrameX.Core.Tests.ServerCenter.GameAreaMerge;
 
 internal sealed class GameAreaMergeTestContext : IDisposable
 {
-    private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"gameframex-merge-{Guid.NewGuid():N}.db");
-    private readonly SqlSugarScope _owner;
+    private readonly AuthorizationPipelineDatabase _owner;
+    private readonly HttpContext? _previousContext = new HttpContextAccessor().HttpContext;
+    public long ApplicationId { get; }
+    public long OtherApplicationId { get; }
     private readonly HttpClient _httpClient;
-    public SqlSugarScopeProvider Database { get; }
+    public ISqlSugarClient Database => _owner.Db;
     public HttpContextAccessor Accessor { get; } = new() { HttpContext = new DefaultHttpContext() };
     public MergeHandler Handler { get; } = new();
     public GameAreaMergeService Service { get; }
 
     public GameAreaMergeTestContext()
     {
-        var configuration = new ConnectionConfig { ConfigId = "game-area-merge-tests", DbType = DbType.Sqlite, ConnectionString = $"DataSource={_databasePath}" };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(configuration);
-        _owner = new SqlSugarScope(new List<ConnectionConfig> { configuration });
-        Database = _owner.GetConnectionScope("game-area-merge-tests");
-        SqlSugarUnifiedConfig.ConfigureBaseFilters(Database);
+        PostgresTestDatabase? postgres = null;
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresTestDatabase.ConnectionStringEnvironmentVariable))
+            && !PostgresTestDatabase.TryCreate(out postgres, out var reason, "c411_merge_regression"))
+            throw new InvalidOperationException(reason);
+        _owner = new AuthorizationPipelineDatabase(postgres);
+        ApplicationId = _owner.SeedApplicationAsync("merge-a").GetAwaiter().GetResult();
+        OtherApplicationId = _owner.SeedApplicationAsync("merge-b").GetAwaiter().GetResult();
+        foreach (var identifier in new long[] { 11, 12, 13 })
+            _owner.SeedBusinessUserAsync(identifier, $"merge-{identifier}").GetAwaiter().GetResult();
+        const long button = 782001;
+        _owner.SeedButtonAsync(button, "merge-regression:operate").GetAwaiter().GetResult();
+        var writer = _owner.SeedRoleAsync("merge-writer", RoleUsageEnum.ApplicationTemplate, false, button).GetAwaiter().GetResult();
+        var reader = _owner.SeedRoleAsync("merge-no-actions", RoleUsageEnum.ApplicationTemplate, false).GetAwaiter().GetResult();
+        foreach (var identifier in new long[] { 11, 12 })
+            _owner.SeedMembershipAsync(ApplicationId, identifier, writer).GetAwaiter().GetResult();
+        _owner.SeedMembershipAsync(ApplicationId, 13, reader).GetAwaiter().GetResult();
+        long endpointId = 782010;
+        foreach (var action in new[] { "add", "dryRun", "approve", "execute", "cancel", "detail", "page" })
+        {
+            ReadServiceTestAuthorization.Insert(Database, new GlobalApiEndpointEntity
+            {
+                Id = endpointId, HttpMethod = action == "detail" ? "GET" : "POST",
+                RoutePath = $"api/gameareamerge/{action}".ToLowerInvariant(), IsEnabled = true, IsOrphan = false, IsDeleted = false,
+            });
+            ReadServiceTestAuthorization.Insert(Database, new GlobalMenuEndpointEntity { Id = endpointId + 100, EndpointId = endpointId, MenuId = button });
+            endpointId++;
+        }
+        ReadServiceTestAuthorization.Insert(Database, new GlobalApiEndpointEntity
+        {
+            Id = endpointId, HttpMethod = "POST", RoutePath = "api/gamearea/page", IsEnabled = true, IsOrphan = false, IsDeleted = false,
+        });
+        ReadServiceTestAuthorization.Insert(Database, new GlobalMenuEndpointEntity { Id = endpointId + 100, EndpointId = endpointId, MenuId = button });
         Database.CodeFirst.InitTables(typeof(GameAreaMergePlanEntity), typeof(GameAreaEntity), typeof(GameAreaClassifyEntity));
-        Database.Insertable(new GameAreaClassifyEntity { Id = 10, Name = "合服测试分类", LocalizationKey = "area", DockerRegister = "", ImageName = "", DockerUserName = "", DockerPassword = "", ContainerNetName = "", ContainerSubnet = "", ContainerGateway = "", IsEnabled = true, IsDeleted = false }).ExecuteCommand();
+        ReadServiceTestAuthorization.Insert(Database, new GameAreaClassifyEntity { Id = 10, ApplicationId = ApplicationId, Name = "合服测试分类", LocalizationKey = "area", IsEnabled = true, IsDeleted = false });
         foreach (var identifier in new long[] { 101, 102, 103, 104 })
         {
-            Database.Insertable(new GameAreaEntity
+            ReadServiceTestAuthorization.Insert(Database, new GameAreaEntity
             {
-                Id = identifier, Name = $"合服区服{identifier}", ClassifyId = 10, IsDeleted = false,
+                Id = identifier, ApplicationId = ApplicationId, Name = $"合服区服{identifier}", ClassifyId = 10, IsEnabled = true, IsDeleted = false, RowVersion = 0,
                 HttpManageUrl = "http://127.0.0.1:22390", TcpSocketUrl = "tcp://localhost", WebSocketUrl = "ws://localhost",
                 ServerVersion = "1", ServerType = "normal", LocalizationKey = "area", AllowedPlayerProfile = "{}",
                 ServerEvents = "[]", AccessControls = "{}", ServerContainerId = "", ServerParams = "{}", AppVersion = "1",
                 GmApiPrefix = "gm/api", ControlApiPrefix = "control", OnlineAdminApiPrefix = "online/admin",
-            }).ExecuteCommand();
+            });
         }
         Login(11);
         _httpClient = new HttpClient(Handler);
@@ -57,10 +94,24 @@ internal sealed class GameAreaMergeTestContext : IDisposable
 
     public void Login(long identifier)
     {
-        Accessor.HttpContext!.User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, identifier.ToString()) }, "test"));
+        Accessor.HttpContext!.User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimConst.UserId, identifier.ToString()),
+            new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SystemAdmin).ToString()),
+        }, "test"));
+        Accessor.HttpContext.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = ApplicationId.ToString();
     }
 
-    public Task<GameAreaMergePlanResponse> CreateAsync() => Service.AddAsync(new CreateGameAreaMergePlanRequest
+    public GameAreaMergeService For(string action, string controller = "gameAreaMerge")
+    {
+        var route = $"api/{controller}/{action}";
+        Accessor.HttpContext!.Request.Method = action == "detail" ? "GET" : "POST";
+        Accessor.HttpContext.Request.Path = "/" + route;
+        Accessor.HttpContext.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse(route), 0, EndpointMetadataCollection.Empty, route));
+        return Service;
+    }
+
+    public Task<GameAreaMergePlanResponse> CreateAsync() => For("add").AddAsync(new CreateGameAreaMergePlanRequest
     {
         TargetServerId = 101, SourceServerIds = new List<long> { 103, 102 }, Reason = "合服演练",
     });
@@ -68,16 +119,16 @@ internal sealed class GameAreaMergeTestContext : IDisposable
     public async Task<GameAreaMergePlanResponse> ApproveAsync()
     {
         var plan = await CreateAsync();
-        await Service.DryRunAsync(new() { Id = plan.Id });
+        await For("dryRun").DryRunAsync(new() { Id = plan.Id });
         Login(12);
-        return await Service.ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核无全局数据写入" });
+        return await For("approve").ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核无全局数据写入" });
     }
 
     public void Dispose()
     {
         _httpClient.Dispose();
         _owner.Dispose();
-        File.Delete(_databasePath);
+        Accessor.HttpContext = _previousContext;
     }
 
     internal sealed class MergeHandler : HttpMessageHandler

@@ -182,6 +182,7 @@ GameFrameX.Application.CommerceCenter.GameGoodsCatalogue.GameGoodsCatalogueServi
 GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/add|POST
 GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/delete|POST
 GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/detail|GET
+GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/export|POST
 GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/page|POST
 GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/send|POST
 GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/summary|POST

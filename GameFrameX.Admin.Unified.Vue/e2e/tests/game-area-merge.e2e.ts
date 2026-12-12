@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ADMIN_STATE, anonPage, navigateByMenu, shot, signIn } from './helpers';
+import { ADMIN_STATE, anonPage, navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 import { installApiRecorder, readApiRecords } from './module-coverage';
 import { globalServerSelector } from './server-selection';
 import { readField, readMergeReviewerCredentials } from './admin-stack';
@@ -17,6 +17,7 @@ test('合服向导：取消计划释放区服并允许同范围再次建计划',
   try {
     await installApiRecorder(page);
     await signIn(page, process.env.E2E_ACCOUNT ?? 'admin', process.env.E2E_PASSWORD ?? '123456');
+    await selectTestApplication(page);
     await page.context().storageState({ path: ADMIN_STATE });
     await navigateByMenu(page, '合服', '区服');
     for (const [round, cancellationReason] of ['取消错误范围', '再次取消演练'].entries()) {
@@ -76,6 +77,7 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
   try {
     await installApiRecorder(applicant);
     await signIn(applicant, process.env.E2E_ACCOUNT ?? 'admin', process.env.E2E_PASSWORD ?? '123456');
+    await selectTestApplication(applicant);
     await applicant.context().storageState({ path: ADMIN_STATE });
     await navigateByMenu(applicant, '合服', '区服');
     await applicant.getByRole('button', { name: '新建计划', exact: true }).click();
@@ -109,6 +111,7 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
 
     await installApiRecorder(reviewerPage);
     await signIn(reviewerPage, reviewer.account, reviewer.password);
+    await selectTestApplication(reviewerPage);
     await navigateByMenu(reviewerPage, '合服', '区服');
     // planId 由目标/源服确定，取消用例留下的已取消行与其同 planId：排除已取消行后定位。
     await reviewerPage.getByRole('row').filter({ hasText: planId }).filter({ hasNotText: '已取消' }).getByRole('button', { name: '详情', exact: true }).click();

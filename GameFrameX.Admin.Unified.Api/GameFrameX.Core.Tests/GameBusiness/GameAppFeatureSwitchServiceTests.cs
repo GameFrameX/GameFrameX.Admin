@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.FeatureSwitch;
 using GameFrameX.Application.ClientDelivery.FeatureSwitch.Dto;
 using GameFrameX.Core.Exceptions;
@@ -18,19 +19,12 @@ namespace GameFrameX.Core.Tests.GameBusiness;
 public sealed class GameAppFeatureSwitchServiceTests : IDisposable
 {
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"feature_switch_service_{Guid.NewGuid():N}.db");
+    private readonly LegacyAdminTestDatabase _database = new("gameAppFeatureSwitch/add", "gameAppFeatureSwitch/update", "gameAppFeatureSwitch/page");
     private readonly SqlSugarScope _db;
 
     public GameAppFeatureSwitchServiceTests()
     {
-        var config = new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _db = new SqlSugarScope(config);
-        SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _db = _database.MainDb;
         _db.CodeFirst.InitTables(typeof(GameAppFeatureSwitchEntity));
         _db.CodeFirst.InitTables(typeof(GameAppPackageEntity));
     }
@@ -126,7 +120,8 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
 
         var defaultRow = NewRequest("switch.layered");
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(default));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(defaultRow));
+        Assert.Equal(20000004, exception.Code);
     }
 
     /// <summary>
@@ -331,8 +326,17 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
         Assert.Equal("switch.default", Assert.Single(filtered.Items).SwitchKey);
     }
 
+    [Fact]
+    public async Task Add_WithoutMembershipOrActionPermission_DoesNotWrite()
+    {
+        var service = CreateService();
+        await _database.AssertDeniedAsync("gameAppFeatureSwitch/add", () => service.AddAsync(NewRequest("switch.denied")));
+        Assert.Equal(0, await _db.Queryable<GameAppFeatureSwitchEntity>().CountAsync());
+    }
+
     private GameAppFeatureSwitchService CreateService()
     {
+        _database.CallAsync("gameAppFeatureSwitch/add", () => Task.CompletedTask).GetAwaiter().GetResult();
         return new GameAppFeatureSwitchService(
             new SqlSugarRepository<GameAppFeatureSwitchEntity> { Context = _db, },
             new SqlSugarRepository<GameAppPackageEntity> { Context = _db, });
@@ -354,11 +358,12 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
     // （紧凑布局、同毫秒有序列），旧「同毫秒两次插入同主键」退化不再成立。
     private long _nextSeedId = 900000;
 
-    private async Task InsertAsync(string switchKey)
+    private Task InsertAsync(string switchKey)
     {
-        await _db.Insertable(new GameAppFeatureSwitchEntity
+        _database.Insert(new GameAppFeatureSwitchEntity
         {
             Id = _nextSeedId++,
+            ApplicationId = _database.ApplicationId,
             SwitchKey = switchKey,
             DisplayName = switchKey,
             Audience = FeatureSwitchAudienceValues.Both,
@@ -371,14 +376,16 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             IsEnabled = true,
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             IsDeleted = false,
-        }).ExecuteCommandAsync();
+        });
+        return Task.CompletedTask;
     }
 
-    private async Task InsertPackageAsync(string packageName)
+    private Task InsertPackageAsync(string packageName)
     {
-        await _db.Insertable(new GameAppPackageEntity
+        _database.Insert(new GameAppPackageEntity
         {
             Id = _nextSeedId++,
+            ApplicationId = _database.ApplicationId,
             Name = packageName,
             PackageName = packageName,
             PlatformCode = "android",
@@ -388,15 +395,12 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             IsEnabled = true,
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             IsDeleted = false,
-        }).ExecuteCommandAsync();
+        });
+        return Task.CompletedTask;
     }
 
     public void Dispose()
     {
-        _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _database.Dispose();
     }
 }

@@ -1,7 +1,6 @@
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Entity.Business.Game.FeatureSwitch;
 using GameFrameX.Entity.Business.Game.RemoteConfig;
-using System.Text.Json;
 using GameFrameX.Core.Option;
 using GameFrameX.Application.SeedData.Client;
 using GameFrameX.Entity.Business.Device;
@@ -52,9 +51,8 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
     };
 
     private readonly List<string> _dbPaths = new();
-
     [Fact]
-    public void InitDatabase_SeedsBusinessDefaultsOnce_AndKeepsOperatorChanges()
+    public void InitDatabase_SeedsOnlyPlatformDefaults_AndKeepsOperatorChanges()
     {
         SqlSugarCache.Configure(new FakeCache());
         using (var scope = CreateScope("main"))
@@ -62,6 +60,7 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             var config = CreateConfig("main");
             config.SeedSettings.EnableInitSeed = true;
             var types = new[] { typeof(GlobalMenuEntity), typeof(GlobalMenuSeedData), typeof(ChannelDefinitionEntity),
+                typeof(SystemConfigEntity), typeof(SystemConfigSeedData),
                 typeof(BusinessChannelSeedData), typeof(GameAppDeviceGroupEntity), typeof(GameAppDeviceGroupSeedData),
                 typeof(GameAppVersionDefinitionEntity), typeof(GameAppVersionDefinitionSeedData),
                 typeof(GameAreaClassifyEntity), typeof(GameAreaClassifySeedData),
@@ -85,68 +84,30 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
                 typeof(GameAppRemoteConfigEntity), typeof(GameAppRemoteConfigSeedData) };
             SqlSugarSetup.InitDatabase(scope, config, types);
             var database = scope.GetConnectionScope("main");
-            var channel = Assert.Single(database.Queryable<ChannelDefinitionEntity>().ToList());
-            Assert.Equal("business-default", channel.Code);
-            Assert.True(channel.IsDefault);
-            Assert.True(channel.IsEnabled);
-            Assert.Single(database.Queryable<GameAppDeviceGroupEntity>().ToList());
-            Assert.Equal(new[] { "1.0.0", "default" }, database.Queryable<GameAppVersionDefinitionEntity>().OrderBy(row => row.Name).Select(row => row.Name).ToArray());
-            // 游戏业务默认种子整套：分类→物品→商品→区服→公告/横幅→邮件三件套→奖励模板两件套→兑换码
-            var classify = Assert.Single(database.Queryable<GameAreaClassifyEntity>().ToList());
-            Assert.Equal("default", classify.Name);
-            var catalogue = Assert.Single(database.Queryable<GameGoodsCatalogueEntity>().ToList());
-            var goods = Assert.Single(database.Queryable<GameGoodsEntity>().ToList());
-            Assert.Equal(catalogue.Id, goods.ClassifyId);
-            var commodity = Assert.Single(database.Queryable<GameCommodityEntity>().ToList());
-            Assert.Equal(catalogue.Id, commodity.CategoryId);
-            var area = Assert.Single(database.Queryable<GameAreaEntity>().ToList());
-            Assert.Equal(classify.Id, area.ClassifyId);
-            Assert.True(area.IsDefault);
-            Assert.True(area.IsEnabled);
-            var announcement = Assert.Single(database.Queryable<GameAnnouncementEntity>().ToList());
-            Assert.True(announcement.IsActive);
-            Assert.Equal("default", announcement.Language);
-            Assert.Single(database.Queryable<GameBannerAnnouncementEntity>().ToList());
-            var mailCategory = Assert.Single(database.Queryable<GameMailTemplateCategoryEntity>().ToList());
-            var mailTemplate = Assert.Single(database.Queryable<GameMailTemplateEntity>().ToList());
-            Assert.Equal(mailCategory.Id, mailTemplate.CategoryId);
-            var mail = Assert.Single(database.Queryable<GameMailEntity>().ToList());
-            Assert.Equal(GameMailStatus.Draft, mail.Status);
-            Assert.True(mail.IsAllPost);
-            var rewardGroup = Assert.Single(database.Queryable<GameRewardTemplateGroupEntity>().ToList());
-            var rewardTemplate = Assert.Single(database.Queryable<GameRewardTemplateEntity>().ToList());
-            Assert.Equal(rewardGroup.Id, rewardTemplate.GroupId);
-            var rewardItem = Assert.Single(JsonSerializer.Deserialize<List<GamePropItem>>(rewardTemplate.RewardItemsJson, EmbeddedJsonOptions.Instance));
-            Assert.Equal(GameBusinessSeedIds.GoodsId, rewardItem.Id);
-            Assert.Equal(GameBusinessSeedIds.GoodsConfigId, rewardItem.ItemId);
-            var redeemCode = Assert.Single(database.Queryable<GameRedeemCodeEntity>().ToList());
-            Assert.Equal("GFX-DEFAULT-0001", redeemCode.Code);
-            Assert.True(redeemCode.IsActive);
-            Assert.Contains(GameBusinessSeedIds.GoodsConfigId.ToString(), redeemCode.Contents);
-            // 配置型默认种子（2026-11-10 第二批）：容器镜像、功能开关、分包、网页商城、资源包版本
-            var dockerTag = Assert.Single(database.Queryable<GameDockerTagEntity>().ToList());
-            Assert.True(dockerTag.IsDefault);
-            Assert.Equal("1.0.0", dockerTag.ServerVersion);
-            var featureSwitch = Assert.Single(database.Queryable<GameAppFeatureSwitchEntity>().ToList());
-            Assert.Equal("maintenance", featureSwitch.SwitchKey);
-            Assert.Equal("{}", featureSwitch.ValueJson);
-            var appPackage = Assert.Single(database.Queryable<GameAppPackageEntity>().ToList());
-            Assert.True(appPackage.IsDefault);
-            Assert.Equal(channel.Id, appPackage.ChannelId);
-            var webShopItem = Assert.Single(JsonSerializer.Deserialize<List<GamePropItem>>(Assert.Single(database.Queryable<GameWebShopEntity>().ToList()).ItemJson, EmbeddedJsonOptions.Instance));
-            Assert.Equal(GameBusinessSeedIds.GoodsId, webShopItem.Id);
-            var assetPackageVersion = Assert.Single(database.Queryable<GameAppAssetPackageVersionEntity>().ToList());
-            Assert.Equal("DefaultPackage", assetPackageVersion.AssetPackageName);
-            // 远程配置检测地址指向公网 Client.Api 域名（2026-11-10 决策）
-            var remoteConfig = Assert.Single(database.Queryable<GameAppRemoteConfigEntity>().ToList());
-            Assert.Equal("https://gameframex.client.api.alianblank.com/api/GameAssetPackageVersion/GetInfo", remoteConfig.CheckResourceUrl);
-            Assert.Equal("https://gameframex.client.api.alianblank.com/api/GameAppVersion/GetInfo", remoteConfig.CheckAppVersionUrl);
-            Assert.Contains("\"clientApiBaseUrl\":\"https://gameframex.client.api.alianblank.com\"", remoteConfig.Content);
-            database.Updateable<ChannelDefinitionEntity>().SetColumns(row => new ChannelDefinitionEntity
-                { Name = "运维修改", IsEnabled = false, IsDeleted = true }).Where(row => row.Id == channel.Id).ExecuteCommand();
+            Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
+            Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationMemberEntity>().ToList());
+            foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
+                         && type.GetProperty("ApplicationId") != null))
+                Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
+            var menus = database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).ToList();
+            Assert.NotEmpty(menus);
+            var configs = database.Queryable<SystemConfigEntity>().OrderBy(row => row.Id).ToList();
+            Assert.Equal(new SystemConfigSeedData().HasData().Select(row => row.Id).Order(), configs.Select(row => row.Id));
+            var operatorConfig = configs.Single(row => row.Code == "sys_demo");
+            database.Updateable<SystemConfigEntity>().SetColumns(row => new SystemConfigEntity
+                { Name = "运维修改", Value = "operator-value", IsEnabled = false, IsDeleted = true })
+                .Where(row => row.Id == operatorConfig.Id).ExecuteCommand();
             SqlSugarSetup.InitDatabase(scope, config, types);
-            var actual = Assert.Single(database.Queryable<ChannelDefinitionEntity>().Filter(null, true).ToList());
+            Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
+            foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
+                         && type.GetProperty("ApplicationId") != null))
+                Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
+            Assert.Equal(menus.Select(row => row.Id), database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).Select(row => row.Id).ToList());
+            var actualConfigs = database.Queryable<SystemConfigEntity>().Filter(null, true).OrderBy(row => row.Id).ToList();
+            Assert.Equal(configs.Select(row => row.Id), actualConfigs.Select(row => row.Id));
+            var actual = actualConfigs.Single(row => row.Id == operatorConfig.Id);
             Assert.Equal("运维修改", actual.Name);
+            Assert.Equal("operator-value", actual.Value);
             Assert.False(actual.IsEnabled);
             Assert.True(actual.IsDeleted);
         }

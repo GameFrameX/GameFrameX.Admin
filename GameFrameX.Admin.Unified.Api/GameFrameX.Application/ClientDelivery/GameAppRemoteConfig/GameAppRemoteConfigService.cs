@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.ComponentModel;
 using GameFrameX.Application.ClientDelivery.AppScope;
 using GameFrameX.Application.ClientDelivery.GameAppRemoteConfig.Dto;
@@ -76,7 +77,8 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     /// </summary>
     protected override async Task OnAddingAsync(AddGameAppRemoteConfigRequest input)
     {
-        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable());
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfig/add");
+        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         ValidateDeliveryFields(input);
         ResolveContentFromMode(input);
     }
@@ -86,13 +88,14 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfig/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         }
 
-        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable());
+        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         ValidateDeliveryFields(input);
         ResolveContentFromMode(input);
     }
@@ -185,9 +188,10 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     [HttpPost("dispatchOnline")]
     [ApiDescriptionSettings(Name = "DispatchOnline")]
     [DisplayName("经Online统一下发")]
-    public Task<OnlineLiveOpsDispatchResponse> DispatchOnlineAsync(OnlineLiveOpsSourceDispatchRequest input)
+    public async Task<OnlineLiveOpsDispatchResponse> DispatchOnlineAsync(OnlineLiveOpsSourceDispatchRequest input)
     {
-        return _dispatchService.DispatchAsync(new OnlineLiveOpsDispatchRequest
+        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfig/dispatchOnline");
+        return await _dispatchService.DispatchAsync(new OnlineLiveOpsDispatchRequest
         {
             Source = LiveOpsSourceKind.RemoteConfig,
             BusinessKey = input.BusinessKey,

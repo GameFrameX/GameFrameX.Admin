@@ -22,11 +22,13 @@ public sealed class PublicCallbackSingleMainTests
         using (var database = new ClientApiTestDb())
         {
             database.InitBusinessTables(typeof(GamePaymentConfigEntity));
+            database.SeedPackage(7001, "outbound.payment");
             var configJson = channel == "alipay"
                 ? JsonSerializer.Serialize(new AliPayOptionSetting { AliPayNotifyUrl = "https://example.test", })
                 : JsonSerializer.Serialize(new WechatPayOptionSetting { WechatPayNotifyUrl = "https://example.test", });
             database.MainDb.Insertable(new GamePaymentConfigEntity
             {
+                ApplicationId = database.TestApplication.Id,
                 Id = 1900000005101,
                 PackageIdNormalized = 0,
                 PayChannel = channel,
@@ -36,6 +38,7 @@ public sealed class PublicCallbackSingleMainTests
             }).ExecuteCommand();
 
             var context = new DefaultHttpContext();
+            context.Items[PaymentOptionSettingProvider.PackageIdKey] = 7001L;
             context.Request.QueryString = new QueryString("?tenantId=123&appId=456"); // c406-keep
             var provider = new PaymentOptionSettingProvider(database.MainDb, new HttpContextAccessor { HttpContext = context });
 
@@ -43,7 +46,7 @@ public sealed class PublicCallbackSingleMainTests
             var notifyUrl = channel == "alipay"
                 ? provider.GetOptionSetting<AliPayOptionSetting>("alipay")?.AliPayNotifyUrl
                 : provider.GetOptionSetting<WechatPayOptionSetting>("wechat")?.WechatPayNotifyUrl;
-            Assert.Equal("https://example.test/" + expectedRoute, notifyUrl);
+            Assert.Equal("https://example.test/" + expectedRoute + "/7001", notifyUrl);
         }
     }
 
@@ -66,9 +69,9 @@ public sealed class PublicCallbackSingleMainTests
 
             await middleware.InvokeAsync(context, new PublicCallbackRouteResolver(database.MainDb));
 
-            // 旧段不构成包上下文：广告回调必须有 packageId 路由段，旧三段请求 400 短路且不写入任何上下文
+            // 旧路由段不能代替必填分包，也不产生任何可信上下文。
             Assert.False(invoked);
-            Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
+            Assert.Equal(StatusCodes.Status404NotFound, context.Response.StatusCode);
             Assert.False(context.Items.ContainsKey(PaymentOptionSettingProvider.PackageIdKey));
         }
     }

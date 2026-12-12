@@ -31,7 +31,7 @@ public sealed class ThreeHostApiRoutingContractTests
     [Theory]
     [InlineData(typeof(GlobalDictionaryTypeService), nameof(GlobalDictionaryTypeService.PageAsync), "api/globalDictionaryType/page", "POST")]
     [InlineData(typeof(GlobalDictionaryTypeService), nameof(GlobalDictionaryTypeService.GetListAsync), "api/globalDictionaryType/list", "GET")]
-    [InlineData(typeof(SystemCacheService), nameof(SystemCacheService.GetKeysByPrefixKey), "api/systemCache/keysByPrefixKey/{prefixKey}", "GET")]
+    [InlineData(typeof(SystemCacheService), nameof(SystemCacheService.GetKeysByPrefixKeyAsync), "api/systemCache/keysByPrefixKey/{prefixKey}", "GET")]
     [InlineData(typeof(GlobalDictionaryTypeService), nameof(GlobalDictionaryTypeService.AddDictionaryTypeAsync), "api/globalDictionaryType/add", "POST")]
     [InlineData(typeof(GamePenaltyService), nameof(GamePenaltyService.RevokeAsync), "api/gamePenalty/revoke", "POST")]
     public void AdminDynamicConvention_SampleEndpoints_MatchContractedRouteAndVerb(Type controllerType, string methodName, string expectedTemplate, string expectedVerb)

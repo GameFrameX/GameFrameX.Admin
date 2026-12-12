@@ -9,11 +9,15 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarTable(null, "游戏玩家存档")]
 [BusinessTable]
 [IncrementTable]
-[SugarIndex("ux_game_user_archive_user", nameof(UserId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_user_archive_user", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
 public class GameUserArchiveEntity : EntityBasicSelect
 {
+    /// <summary>存档所属应用，共享玩家身份不能单独确定归属。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
-    /// 玩家 id（全局唯一，一玩家一行）
+    /// 玩家 id（共享身份，每个应用各保留一份存档）。
     /// </summary>
     [SugarColumn(ColumnDescription = "玩家 id", DefaultValue = "0")]
     public long UserId { get; set; }

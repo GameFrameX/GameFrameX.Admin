@@ -1,5 +1,6 @@
 using GameFrameX.Core.Export;
 using GameFrameX.Entity.Base;
+using System.Linq.Expressions;
 
 namespace GameFrameX.Core.Service.Base;
 
@@ -34,12 +35,13 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     /// <summary>
     /// 分页查询
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     public virtual async Task<SqlSugarPagedList<TResponse>> PageAsync(TPageRequest input)
     {
         EnsureInputNotNull(input);
-        var query = BuildPageQuery(input);
+        var query = await BuildScopedPageQueryAsync(input, CrudActionRoutes.Page);
         query = ApplyOrdering(query, input);
         return await query.ToPagedListAsync(input.Page, input.PageSize);
     }
@@ -89,14 +91,35 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
                          .Select<TResponse>();
     }
 
+    /// <summary>通过实体主键子查询在分页和计数前限定范围；响应 DTO 无须携带应用标识。</summary>
+    private async Task<ISugarQueryable<TResponse>> BuildScopedPageQueryAsync(TPageRequest input, string action)
+    {
+        if (!GameFrameX.Core.Service.Application.ApplicationReadQuery.Supports(typeof(TEntity))) return BuildPageQuery(input);
+        var visible = await ReadQueryAsync(action);
+        // 子类可自由投影或联表；外层交集使用响应契约的主键，不依赖其是否暴露应用字段。
+        // 显式使用主键表达式和类型参数，避免字符串重载把子查询对象当作普通值参数。
+        // 派生表不一定含软删列；只关闭外层自动过滤，实体子查询继续强制归属及软删条件。
+        return BuildPageQuery(input).MergeTable().ClearFilter().In<long>(ResponseIdentity.Column, visible.Select(row => row.Id));
+    }
+
+    private static class ResponseIdentity
+    {
+        internal static readonly Expression<Func<TResponse, object>> Column = Build();
+
+        private static Expression<Func<TResponse, object>> Build()
+        {
+            var response = Expression.Parameter(typeof(TResponse), "response");
+            return Expression.Lambda<Func<TResponse, object>>(Expression.Convert(Expression.Property(response, "Id"), typeof(object)), response);
+        }
+    }
+
     /// <summary>
-    /// 通用导出核心实现：复用既有 <see cref="BuildPageQuery"/>（已含权限过滤）
-    /// 与 <see cref="ApplyOrdering"/>，按列白名单投影生成 Excel。
+    /// 通用导出核心实现：在独立导出动作授权后，将可见实体主键范围与 <see cref="BuildPageQuery"/> 取 SQL 交集，
+    /// 再通过 <see cref="ApplyOrdering"/> 排序，按列白名单投影生成 Excel。
     /// </summary>
     /// <remarks>
     /// 各业务 Service 通过显式 <c>Export</c> 端点 opt-in 调用本方法；禁止裸 SQL，
-    /// 禁止绕过 <see cref="BuildPageQuery"/> 的权限过滤。数据边界由各 Service
-    /// 的 <see cref="BuildPageQuery"/> override 强制叠加（参考 ChannelDefinitionManagementServiceBase）。
+    /// 基类在分页及全量导出前强制应用范围；子类的筛选、投影及清除过滤器不能移除该范围。
     /// </remarks>
     /// <param name="query">实体既有查询输入，复用各 Service 的筛选条件；分页参数仅在 <paramref name="range"/>=CurrentPage 时生效。</param>
     /// <param name="columns">前端可见列白名单；非白名单或标记 <see cref="ExportSensitiveAttribute"/> 的字段一律不输出。</param>
@@ -111,7 +134,7 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var exportQuery = ApplyOrdering(BuildPageQuery(query), query);
+        var exportQuery = ApplyOrdering(await BuildScopedPageQueryAsync(query, CrudActionRoutes.Export), query);
 
         List<TResponse> rows;
         if (range == ExportRangeEnum.CurrentPage)
@@ -135,10 +158,16 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     public virtual async Task<TResponse> AddAsync(TAddRequest input)
     {
         EnsureInputNotNull(input);
-        await OnAddingAsync(input);
-        var entity = await InnerAddAsync(input);
-        await OnAddedAsync(input, entity);
-        return entity.Adapt<TResponse>();
+        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add);
+        return await InMutationTransactionAsync(async () =>
+        {
+            if (HasParentApplicationOwnership && applicationId.HasValue)
+                await ParentApplicationMutation.ValidateAsync(Repository.Context, input.Adapt<TEntity>(), applicationId.Value);
+            await OnAddingAsync(input);
+            var entity = await InnerAddAsync(input);
+            await OnAddedAsync(input, entity);
+            return entity.Adapt<TResponse>();
+        });
     }
 
     protected virtual Task OnAddingAsync(TAddRequest input)
@@ -158,15 +187,22 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     public virtual async Task UpdateAsync(TUpdateRequest input)
     {
         EnsureInputNotNull(input);
-        await OnUpdatingAsync(input);
-        // 更新目标不存在时显式报记录不存在，与删除链路口径一致
-        var before = await Repository.GetFirstAsync(e => e.Id == input.Id)
-                      ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        // 客户端缺 rowVersion（动态 API 校验管线不跑 DataAnnotations）时回退到刚加载行的当前版本：
-        // 保持乐观锁保护的同时，避免无类型 NULL 参数与版本列比较触发数据库类型错误（如 PostgreSQL 42883）
-        input.RowVersion ??= before.RowVersion;
-        var updated = await InnerUpdateAsync(input);
-        await OnUpdatedAsync(input, before, updated);
+        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Update);
+        await InMutationTransactionAsync(async () =>
+        {
+            var before = await RequireMutationEntityAsync(input.Id, applicationId);
+            if (HasParentApplicationOwnership && applicationId.HasValue)
+            {
+                var candidate = before.Adapt<TEntity>();
+                input.Adapt(candidate);
+                await ParentApplicationMutation.ValidateAsync(Repository.Context, candidate, applicationId.Value);
+            }
+            await OnUpdatingAsync(input);
+            input.RowVersion ??= before.RowVersion;
+            var updated = await InnerUpdateAsync(input);
+            await OnUpdatedAsync(input, before, updated);
+            return true;
+        });
     }
 
     protected virtual Task OnUpdatingAsync(TUpdateRequest input)
@@ -182,6 +218,7 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     /// <summary>
     /// 详情
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpGet(CrudActionRoutes.Detail)]
     public virtual async Task<TResponse> GetAsync([FromQuery] BaseIdRequest input)
     {

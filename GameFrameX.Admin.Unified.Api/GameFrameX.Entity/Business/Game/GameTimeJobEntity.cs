@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameTimeJobEntity : EntityBasicSelect
 {
+    /// <summary>待调度业务所属应用，执行前仍须核对目标与授权。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     ///是否一次性任务

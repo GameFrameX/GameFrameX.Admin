@@ -11,6 +11,10 @@ namespace GameFrameX.Entity.Business.Game.App;
 [IncrementTable]
 public class GameAppPackageEntity : EntityBasicSelect
 {
+    /// <summary>分包所属应用，父包和业务渠道须属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     public GameAppPackageEntity()
     {
         IsEnabled = true;

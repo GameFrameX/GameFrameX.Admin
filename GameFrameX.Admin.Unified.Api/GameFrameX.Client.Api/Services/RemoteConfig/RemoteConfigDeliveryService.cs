@@ -26,14 +26,17 @@ public sealed class RemoteConfigDeliveryService
     }
 
     /// <summary>
-    /// 查询并选择当前请求最终命中的远程配置记录。
+    /// 先核验登记包名的唯一应用归属，再在该应用内选择配置；默认回退与灰度均不能跨应用。
     /// </summary>
     /// <param name="request">远程配置投放请求。</param>
     /// <returns>命中的远程配置记录；未命中时返回 null。</returns>
     public async Task<GameAppRemoteConfigEntity?> MatchAsync(RemoteConfigDeliveryRequest request)
     {
-        var packageNames = BuildPackageCandidates(request.PackageName);
+        var applicationId = _resolver.ResolveApplicationId(request.PackageName);
+        if (!applicationId.HasValue) return null;
+        var packageNames = BuildPackageCandidates(request.PackageName, applicationId.Value);
         var candidates = await _repository.AsQueryable()
+                                          .Where(x => x.ApplicationId == applicationId.Value)
                                           .Where(x => (x.Platform == request.Platform || x.Platform == GameDimensionConst.PlatformDefault)
                                                       && (packageNames.Contains(x.Package) || x.Package == GameDimensionConst.PackageNameDefault)
                                                       && (x.AppVersion == request.AppVersion || x.AppVersion == GameDimensionConst.AppVersionDefault)
@@ -45,10 +48,10 @@ public sealed class RemoteConfigDeliveryService
         return RemoteConfigRolloutMatcher.SelectWinner(scored, request.DeviceId);
     }
 
-    private string[] BuildPackageCandidates(string packageName)
+    private string[] BuildPackageCandidates(string packageName, long applicationId)
     {
         var values = new List<string> { packageName, };
-        var masterName = _resolver.Resolve(packageName);
+        var masterName = _resolver.Resolve(packageName, applicationId);
         if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal))
         {
             values.Add(masterName);

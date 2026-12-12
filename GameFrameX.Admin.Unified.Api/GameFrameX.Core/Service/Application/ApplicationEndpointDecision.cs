@@ -9,14 +9,6 @@ namespace GameFrameX.Core.Service.Application;
 public enum ApplicationEndpointDecision
 {
     /// <summary>
-    /// 尚未创建任何应用，系统仍按单应用运行，调用方回落到平台角色校验。
-    /// </summary>
-    /// <remarks>
-    /// No application exists yet and the system still runs as a single application; the caller falls back to the platform role check.
-    /// </remarks>
-    Legacy = 0,
-
-    /// <summary>
     /// 已具备目标应用的成员授权与动作权限。
     /// </summary>
     /// <remarks>

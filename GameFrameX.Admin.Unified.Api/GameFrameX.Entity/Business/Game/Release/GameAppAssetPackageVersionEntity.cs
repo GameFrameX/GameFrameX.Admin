@@ -7,6 +7,10 @@ namespace GameFrameX.Entity.Business.Game.Release;
 [IncrementTable]
 public sealed class GameAppAssetPackageVersionEntity : EntityBasic
 {
+    /// <summary>业务所属应用，默认版本仅在本应用内生效。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 渠道

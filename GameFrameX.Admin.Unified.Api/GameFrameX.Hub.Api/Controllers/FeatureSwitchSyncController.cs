@@ -33,7 +33,7 @@ public class FeatureSwitchSyncController : BaseController
     }
 
     /// <summary>
-    /// 同步功能开关投放结果。
+    /// 同步机器凭证所属应用的功能开关；候选与版本指纹均不包含其他应用。
     /// <para>请求可选携带上次 <c>Version</c>：与当前版本相同 → <c>Unchanged=true</c> 且 <c>Switches</c> 为空数组；
     /// 缺失或不同 → 全量返回命中开关（server|both）。版本号构造保证：候选行集合或任一业务字段变化必变，
     /// 活动时间窗进出自然变版本，消费方短轮询即可感知。</para>
@@ -44,8 +44,12 @@ public class FeatureSwitchSyncController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<FeatureSwitchSyncResponse>> Sync([FromBody] FeatureSwitchSyncRequest request)
     {
+        if (!HttpContext.Items.TryGetValue(GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem, out var owner)
+            || owner is not long applicationId || applicationId <= 0)
+            throw new BadHttpRequestException("缺少可信机器应用归属", StatusCodes.Status403Forbidden);
         var result = await _deliveryResolver.ResolveAsync(new FeatureSwitchDeliveryQuery
         {
+            ApplicationId = applicationId,
             Audience = FeatureSwitchAudience.Server,
             Platform = null,
             PackageCandidates = null,

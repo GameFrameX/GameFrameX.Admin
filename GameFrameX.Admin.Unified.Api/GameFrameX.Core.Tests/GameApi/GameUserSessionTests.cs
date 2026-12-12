@@ -1,3 +1,8 @@
+using GameFrameX.Client.Api.Services.Auth;
+using GameFrameX.Core.Middleware;
+using GameFrameX.Entity.Business;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using GameFrameX.Client.Api.GameUserSession.Models;
 using GameFrameX.Client.Api.GameUserSession;
 using System.Reflection;
@@ -28,7 +33,7 @@ public sealed class GameUserSessionTests
         {
             var repository = CreateRepository<GameUserArchiveEntity>(db);
             await repository.InsertAsync(MakeArchive(8001, "uuid-a", "iPhone13", 123456));
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8001);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8001))));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
@@ -53,7 +58,7 @@ public sealed class GameUserSessionTests
     {
         using (var db = new ClientApiTestDb())
         {
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8002);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8002))));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
@@ -74,7 +79,7 @@ public sealed class GameUserSessionTests
         {
             var repository = CreateRepository<GameUserArchiveEntity>(db);
             await repository.InsertAsync(MakeArchive(8003));
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8003);
 
             var first = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8003, "device-A"))));
             var second = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8003, "device-B"))));
@@ -96,7 +101,7 @@ public sealed class GameUserSessionTests
             await repository.InsertAsync(MakeOrder(8004, "pay_t1", (int)OrderStatusEnum.Shipped, 660));
             await repository.InsertAsync(MakeOrder(8004, "pay_t2", (int)OrderStatusEnum.Unpaid, 990));
             await repository.InsertAsync(MakeOrder(8005, "pay_t3", (int)OrderStatusEnum.Shipped, 500));
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8004);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8004))));
             // 已到账（Shipped 及以后）计入，未付款不计入；他人订单不串
@@ -111,7 +116,7 @@ public sealed class GameUserSessionTests
         {
             var repository = CreateRepository<GameUserEntity>(db);
             await repository.InsertAsync(MakeUser(8006, GameUserStatus.Deleted, 888));
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8006);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8006))));
             Assert.Equal(2, data.GetProperty("Rcode").GetInt64());
@@ -120,15 +125,13 @@ public sealed class GameUserSessionTests
     }
 
     [Fact]
-    public async Task Login_UserRowMissing_PassesThrough()
+    public async Task Login_UserRowMissing_RejectsWithoutCreatingProfile()
     {
         using (var db = new ClientApiTestDb())
         {
-            var controller = CreateController(db);
-
-            // 游客链路 Game.Api 不持有账号行：查无行 = 放行
-            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8007))));
-            Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
+            var controller = CreateController(db, 8007, seedIdentity: false);
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Login(MakeLogin(8007)));
+            Assert.Equal(0, db.MainDb.Queryable<GameAppPlayerProfileEntity>().Count());
         }
     }
 
@@ -140,7 +143,7 @@ public sealed class GameUserSessionTests
             var repository = CreateRepository<GameAppServerConfigEntity>(db);
             await repository.InsertAsync(MakeServerConfig(319200000000101, "frame", "[1,2,3]", Md5Frame));
             await repository.InsertAsync(MakeServerConfig(319200000000102, "badge", "[4,5]", Md5Badge));
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8008);
 
             var request = MakeLogin(8008);
             request.ConfigEntries = new List<GameUserSessionConfigEntry>
@@ -168,7 +171,7 @@ public sealed class GameUserSessionTests
             var repository = CreateRepository<GameAppServerConfigEntity>(db);
             await repository.InsertAsync(MakeServerConfig(319200000000101, "frame", "[1,2,3]", Md5Frame));
             await repository.InsertAsync(MakeServerConfig(319200000000102, "badge", "[4,5]", Md5Badge));
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8009);
 
             var request = MakeLogin(8009);
             request.ConfigEntries = new List<GameUserSessionConfigEntry>
@@ -195,7 +198,7 @@ public sealed class GameUserSessionTests
             await repository.InsertAsync(MakeServerConfig(319200000000101, "frame", "[1,2,3]", Md5Frame));
             await repository.InsertAsync(MakeServerConfig(319200000000102, "badge", "[4,5]", Md5Badge));
             await repository.InsertAsync(MakeServerConfig(319200000000103, "notify", "{}", Md5Badge, enabled: false));
-            var controller = CreateController(db);
+            var controller = CreateController(db, 8010);
 
             var request = MakeLogin(8010);
             request.ConfigEntries = new List<GameUserSessionConfigEntry>();
@@ -221,7 +224,7 @@ public sealed class GameUserSessionTests
             await repository.InsertAsync(MakeServerConfig(319200000000201, "frame", "[9]", Md5FrameApp));
 
             // 同键启用记录主键较大者生效，禁用键不下发。
-            var appView = await GameServerConfigProvider.LoadEffectiveAsync(repository);
+            var appView = await GameServerConfigProvider.LoadEffectiveAsync(repository, FixtureApplicationId);
             Assert.Equal(2, appView.Count);
             Assert.Equal(Md5FrameApp, appView["frame"].Md5);
             Assert.Equal("[9]", appView["frame"].Config);
@@ -252,18 +255,32 @@ public sealed class GameUserSessionTests
         Assert.NotNull(typeof(GameUserSessionController).GetMethod("Login")!.GetCustomAttribute<HttpPostAttribute>());
     }
 
-    private static GameUserSessionController CreateController(ClientApiTestDb db)
+    private const long FixtureApplicationId = 310001;
+
+    private static GameUserSessionController CreateController(ClientApiTestDb db, long userId, bool seedIdentity = true)
     {
-        return new GameUserSessionController(
-            CreateRepository<GameUserArchiveEntity>(db),
-            CreateRepository<GameUserEntity>(db),
-            CreateRepository<GameOrderEntity>(db),
-            CreateRepository<GameAppServerConfigEntity>(db));
+        var controller = new GameUserSessionController(
+            CreateRepository<GameUserArchiveEntity>(db), CreateRepository<GameUserEntity>(db),
+            CreateRepository<GameOrderEntity>(db), CreateRepository<GameAppServerConfigEntity>(db));
+        db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
+        var user = db.MainDb.Queryable<GameUserEntity>().InSingle(userId);
+        if (user == null && seedIdentity) user = db.SeedUser(userId, "session-player-" + userId);
+        var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("session-fixture-policy", 60));
+        var token = issuer.IssueAsync(user ?? MakeUser(userId, GameUserStatus.Active, 0), "Fixture", FixtureApplicationId).GetAwaiter().GetResult();
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Authorization = "Bearer " + token.Token;
+        ClientIdentityTestContext.ApplyCredential(db, context, FixtureApplicationId);
+        context.RequestServices = new ServiceCollection().AddSingleton(issuer).BuildServiceProvider();
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
+        return controller;
     }
 
     private static Repository<T> CreateRepository<T>(ClientApiTestDb db) where T : GameFrameX.Foundation.Orm.Entity.EntityBase, new()
     {
         db.InitBusinessTables(typeof(T));
+        db.InitBusinessTables(typeof(ApplicationEntity));
+        if (!db.MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == FixtureApplicationId))
+            db.SeedApplication(FixtureApplicationId, "session-fixture");
         var dbProvider = db.MainDb;
         return new Repository<T>(db.MainDb);
     }
@@ -293,6 +310,7 @@ public sealed class GameUserSessionTests
         return new GameAppServerConfigEntity
         {
             Id = id,
+            ApplicationId = FixtureApplicationId,
             Key = key,
             Config = config,
             Md5 = md5,
@@ -305,6 +323,7 @@ public sealed class GameUserSessionTests
         return new GameUserArchiveEntity
         {
             Name = "archive-" + userId,
+            ApplicationId = FixtureApplicationId,
             UserId = userId,
             SyncTime = syncTime,
             BranchesJson = "{}",
@@ -343,6 +362,7 @@ public sealed class GameUserSessionTests
     {
         return new GameOrderEntity
         {
+            ApplicationId = FixtureApplicationId,
             AccountId = userId.ToString(),
             RoleId = userId.ToString(),
             AreaId = 0,

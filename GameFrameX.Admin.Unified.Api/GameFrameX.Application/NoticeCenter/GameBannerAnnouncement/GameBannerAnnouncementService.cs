@@ -38,11 +38,12 @@ public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.
     /// <summary>
     /// 新增前初始化本地化字段。
     /// </summary>
-    protected override Task OnAddingAsync(AddGameBannerAnnouncementEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameBannerAnnouncementEntityRequest input)
     {
         // 实体列 NOT NULL 且前端无此字段：无本地化 key 语义 = 直接展示 Content，兜底空串
         input.ContentLocalizationKey ??= string.Empty;
-        return Task.CompletedTask;
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity>(), "api/gameBannerAnnouncement/add");
     }
 
     /// <summary>
@@ -50,6 +51,8 @@ public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameBannerAnnouncementEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity>(), "api/gameBannerAnnouncement/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {

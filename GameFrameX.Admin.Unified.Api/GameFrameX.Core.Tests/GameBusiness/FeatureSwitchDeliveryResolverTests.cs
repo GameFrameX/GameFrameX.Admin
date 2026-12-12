@@ -419,6 +419,7 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     {
         return new FeatureSwitchDeliveryQuery
         {
+            ApplicationId = 1,
             Audience = audience,
             Platform = platform,
             PackageCandidates = packageCandidates,
@@ -447,6 +448,7 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     {
         return new GameAppFeatureSwitchEntity
         {
+            ApplicationId = 1,
             Id = id,
             SwitchKey = switchKey,
             DisplayName = switchKey,

@@ -13,6 +13,10 @@ namespace GameFrameX.Entity.Business.Game.FeatureSwitch;
 [IncrementTable]
 public sealed class GameAppFeatureSwitchEntity : EntityBasic
 {
+    /// <summary>业务所属应用，默认配置仅在本应用内生效。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 开关键（同一应用作用域 + 相同作用域维度组合内唯一）

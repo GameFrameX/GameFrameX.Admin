@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.ComponentModel;
 using System.Security.Cryptography;
 using GameFrameX.Foundation.Logger;
@@ -11,7 +12,7 @@ namespace GameFrameX.Application.ClientDelivery.ClientApiPolicy;
 
 /// <summary>
 /// Client API 运行策略管理服务（四表合一：Token / 登录票据 / 区服输出 / 订单策略单页管理）。
-/// <para>主库保存唯一运行策略，所有请求读取同一行。</para>
+/// <para>后台写入按应用独立维护运行策略，成员关系和动作权限在写入前重新校验。</para>
 /// <para>敏感字段（SigningKey）承载 空值防护语义：新增空白自动生成 64-hex、更新空白与 <c>******</c> 同义保留原值；
 /// 输出恒为脱敏占位；该密钥纯服务端内部使用，任何响应均不回显明文。</para>
 /// <para>签名密钥以 <see cref="SecretCrypto"/> 密文落库：PreserveIfMasked 先换回库中原值（密文形态），
@@ -47,7 +48,9 @@ public class ClientApiPolicyService
     [DisplayName("轮换 Client API 策略签名密钥")]
     public async Task RotateAsync(BaseIdRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/rotate");
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
@@ -74,16 +77,18 @@ public class ClientApiPolicyService
     }
 
     /// <summary>
-    /// 新增主库唯一运行策略。SigningKey 空白时服务端生成 64 位十六进制密钥。
+    /// 新增当前授权应用的唯一运行策略。SigningKey 空白时服务端生成 64 位十六进制密钥。
     /// </summary>
     [DisplayName("新增 Client API 运行策略")]
     public override async Task<ClientApiPolicyResponse> AddAsync(AddClientApiPolicyRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/add");
         await CheckUniqueScopeAsync(null);
         ValidateTicketExpireTime(input.TicketExpireTime);
 
         var entity = input.Adapt<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity>();
         entity.SigningKey = ResolveSigningKeyForStorage(input.SigningKey, null);
+        entity.ApplicationId = applicationId;
         entity.IsEnabled = true;
         await Repository.InsertAsync(entity);
         var response = entity.Adapt<ClientApiPolicyResponse>();
@@ -98,7 +103,9 @@ public class ClientApiPolicyService
     [DisplayName("更新 Client API 运行策略")]
     public override async Task UpdateAsync(UpdateClientApiPolicyRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/update");
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             {
@@ -166,7 +173,7 @@ public class ClientApiPolicyService
         var entity = await InnerGetAsync(input);
         if (entity == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         entity.SigningKey = SensitiveFieldMask.MaskValue;
@@ -204,13 +211,15 @@ public class ClientApiPolicyService
     }
 
     /// <summary>
-    /// 校验主库运行策略唯一性。
+    /// 校验当前应用未软删运行策略唯一性，停用策略仍占有本应用的配置范围。
     /// </summary>
     private async Task CheckUniqueScopeAsync(long? excludeId)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/clientApiPolicy/update" : "api/clientApiPolicy/add");
         var exists = excludeId.HasValue
-                         ? await Repository.IsAnyAsync(x => x.Id != excludeId.Value)
-                         : await Repository.IsAnyAsync(x => true);
+                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Id != excludeId.Value)
+                         : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false);
         if (exists)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists, "Client API 运行策略已存在");

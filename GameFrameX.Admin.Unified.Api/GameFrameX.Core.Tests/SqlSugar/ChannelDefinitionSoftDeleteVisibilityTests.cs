@@ -2,7 +2,7 @@ using GameFrameX.Application.ClientDelivery.ChannelDefinition;
 using GameFrameX.Application.ClientDelivery.ChannelDefinition.Dto;
 using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.Service.User;
-using GameFrameX.Core.Tests.ClientApi;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
 using GameFrameX.Entity.Business;
@@ -15,12 +15,12 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 ///  / 回归测试：渠道定义管理查询不得显示软删行。
 /// 根因：ChannelDefinitionManagementServiceBase.BuildPageQuery 用 .Filter(null, true) 绕过全部全局过滤器
 /// （意图：管理列表显示禁用渠道 + 跨 scope 合并），连带禁用了 ISafeDeletedFilter，软删行穿透分页列表。
-/// 复刻生产主库连接装配（ClientApiTestDb 三组过滤器），Sqlite 单库做服务级 PageAsync/AvailableAsync 端到端验证；
+/// 使用专属 PostgreSQL 库、真实成员动作授权与生产过滤器验证 PageAsync/AvailableAsync；
 /// 修复契约（FixPattern 同构）：Filter(null, true) 后必须手动补 u.IsDeleted == false，且禁用行仍须可见（可重新启用）。
 /// </summary>
 public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
 {
-    private readonly ClientApiTestDb _db = new();
+    private readonly LegacyAdminTestDatabase _db = new("channelDefinition/available", "channelDefinition/page");
 
     public ChannelDefinitionSoftDeleteVisibilityTests()
     {
@@ -41,11 +41,12 @@ public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
         SeedChannel(9103, "GFX_919_SOFTDELETED", isEnabled: true, isDeleted: true);
 
         var service = CreateService();
-        var page = await service.PageAsync(new PageChannelDefinitionRequest
+        await _db.AssertDeniedAsync("channelDefinition/page", () => service.PageAsync(new PageChannelDefinitionRequest()));
+        var page = await _db.CallAsync("channelDefinition/page", () => service.PageAsync(new PageChannelDefinitionRequest
         {
             Page = 1,
             PageSize = 10,
-        });
+        }));
 
         var codes = page.Items.Select(u => u.Code).ToList();
         Assert.Contains("GFX_919_ACTIVE", codes);
@@ -62,7 +63,8 @@ public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
         SeedChannel(9112, "GFX_919_SOFTDELETED", isEnabled: true, isDeleted: true);
 
         var service = CreateService();
-        var channels = await service.AvailableAsync(new BaseSelectPageRequest());
+        await _db.AssertDeniedAsync("channelDefinition/available", () => service.AvailableAsync(new BaseSelectPageRequest()));
+        var channels = await _db.CallAsync("channelDefinition/available", () => service.AvailableAsync(new BaseSelectPageRequest()));
 
         var codes = channels.Select(u => u.Code).ToList();
         Assert.Contains("GFX_919_AVAILABLE", codes);
@@ -91,6 +93,7 @@ public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
         _db.MainDb.Insertable(new ChannelDefinitionEntity
         {
             Id = id,
+            ApplicationId = _db.ApplicationId,
             Code = code,
             Name = code.ToLowerInvariant(),
             Description = code.ToLowerInvariant(),

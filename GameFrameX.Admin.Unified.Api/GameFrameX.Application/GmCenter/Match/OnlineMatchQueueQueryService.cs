@@ -39,6 +39,7 @@ public class OnlineMatchQueueQueryService : IAdminApiController
     [HttpPost("overview")]
     [ApiDescriptionSettings(Name = "Overview")]
     [DisplayName("匹配队列总览查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchOverviewResponse> OverviewAsync(OnlineMatchOverviewRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "match-queue-overview");

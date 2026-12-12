@@ -108,7 +108,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             // async 过滤器管线以任务异常形态上抛时兜底采集；重抛保证异常过滤器（AdminResultFilter.OnExceptionAsync）照常渲染
             timeOperation.Stop();
             capture.ElapsedMilliseconds = timeOperation.ElapsedMilliseconds;
-            EnqueueMonitorLog(BuildLogMessage(capture, executedContext, exception, validation: null));
+            EnqueueMonitorLog(BuildLogMessage(capture, executedContext, exception, validation: null, actionMethod));
             throw;
         }
 
@@ -126,7 +126,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             };
         }
 
-        EnqueueMonitorLog(BuildLogMessage(capture, executedContext, executionException, validation));
+        EnqueueMonitorLog(BuildLogMessage(capture, executedContext, executionException, validation, actionMethod));
     }
 
     /// <summary>
@@ -135,10 +135,19 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
     private LogMessage BuildLogMessage(MonitorCaptureState capture,
         ActionExecutedContext? executedContext,
         Exception? executionException,
-        JsonObject? validation)
+        JsonObject? validation, MethodInfo method)
     {
         var settings = _runtimeState.GetSettings();
         var responseHttpContext = executedContext?.HttpContext ?? capture.HttpContext;
+        var minimalPlatformEvent = method.DeclaringType == typeof(GameFrameX.Core.Service.Application.ApplicationService);
+        // 公开登录与自行鉴权的会话动作由真实方法元数据确认，不能从 URL 或客户端目标推断。
+        var authenticationEvent = method.DeclaringType == typeof(GameFrameX.Core.Service.Auth.SystemAuthService)
+            && (method.Name is "LoginAsync" or "SwaggerCheckUrl" or "SwaggerSubmitUrlAsync"
+                || responseHttpContext.User.Identity?.IsAuthenticated == true
+                && method.Name is "GetUserInfoAsync" or "GetRefreshTokenAsync" or "Logout");
+        var platformEvent = responseHttpContext.Items["AuthorizedPlatformAction"] is true || authenticationEvent;
+        var loggedException = minimalPlatformEvent && executionException != null
+            ? new Exception(executionException.GetType().Name) : executionException;
         var bufferWriter = new ArrayBufferWriter<byte>(4096);
         using (var writer = new Utf8JsonWriter(bufferWriter))
         {
@@ -149,15 +158,27 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             writer.WriteString("actionTypeName", capture.ActionTypeName);
             writer.WriteString("displayTitle", capture.DisplayTitle);
             writer.WriteString("httpMethod", capture.HttpMethod);
-            writer.WriteString("requestUrl", capture.RequestUrl);
+            writer.WriteString("requestUrl", minimalPlatformEvent ? responseHttpContext.Request.Path.Value : capture.RequestUrl);
             writer.WriteString("userAgent", capture.UserAgent);
             writer.WriteString("remoteIPv4", capture.RemoteIpAddress);
             writer.WriteNumber("timeOperationElapsedMilliseconds", capture.ElapsedMilliseconds);
+            if (responseHttpContext.Items["AuthorizedApplicationId"] is long applicationId)
+            {
+                writer.WriteNumber("authorizedApplicationId", applicationId);
+                writer.WriteString("sourceModule", responseHttpContext.Items["AuthorizedSourceModule"] as string);
+            }
+            writer.WriteBoolean("authorizedPlatformAction", platformEvent);
 
             WriteAuthorizationClaims(writer, responseHttpContext.User);
-            WriteParameters(writer, capture.Parameters);
-            WriteReturnInformation(writer, executedContext?.Result, responseHttpContext, settings);
-            WriteException(writer, executionException);
+            if (minimalPlatformEvent)
+            {
+                writer.WritePropertyName("parameters");
+                writer.WriteStartArray();
+                writer.WriteEndArray();
+            }
+            else WriteParameters(writer, capture.Parameters);
+            WriteReturnInformation(writer, minimalPlatformEvent ? null : executedContext?.Result, responseHttpContext, settings);
+            WriteException(writer, loggedException);
             WriteValidation(writer, validation);
             writer.WriteEndObject();
         }
@@ -179,7 +200,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             LogLevel = logLevel,
             LogName = LogName,
             Message = monitorJson,
-            Exception = executionException,
+            Exception = loggedException,
             TraceId = Activity.Current?.Id ?? capture.HttpContext.TraceIdentifier,
         };
     }

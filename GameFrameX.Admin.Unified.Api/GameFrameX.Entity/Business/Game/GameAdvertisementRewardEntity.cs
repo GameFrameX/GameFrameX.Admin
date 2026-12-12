@@ -6,7 +6,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// <summary>
 /// 游戏广告奖励发放账本。
 /// <para>广告奖励发放权威事实源，覆盖 TopOn / GoogleAdMob / UnityAds 服务端回调。</para>
-/// <para>幂等：<see cref="IdempotencyKey"/> = <c>adreward:{NormalizedProvider}:{TransactionId}</c>，数据库唯一约束兜底，同一广告 transaction 重放不重复发奖。</para>
+/// <para>幂等键包含分包、Provider 与交易号，数据库唯一约束避免同一分包交易重放发奖；历史键仅在业务归属一致时复用。</para>
 /// </summary>
 [SugarTable(null, "游戏广告奖励发放账本")]
 [SugarIndex("ux_ad_reward_idempotency", nameof(IdempotencyKey), OrderByType.Asc, true)]

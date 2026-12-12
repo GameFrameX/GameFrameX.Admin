@@ -45,6 +45,7 @@ public class OnlineMatchTicketQueryService : IAdminApiController
     [HttpPost("failurePage")]
     [ApiDescriptionSettings(Name = "FailurePage")]
     [DisplayName("匹配失败原因分页查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchFailurePageResponse> FailurePageAsync(PageOnlineMatchFailureRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "match-failure-page");
@@ -83,6 +84,7 @@ public class OnlineMatchTicketQueryService : IAdminApiController
     [HttpPost("abnormalPage")]
     [ApiDescriptionSettings(Name = "AbnormalPage")]
     [DisplayName("异常Ticket分页查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchAbnormalTicketPageResponse> AbnormalPageAsync(PageOnlineMatchAbnormalTicketRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "match-abnormal-page");

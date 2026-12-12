@@ -14,6 +14,10 @@ namespace GameFrameX.Entity.Business.Game.Resource;
 [IncrementTable]
 public sealed class GameAppAssetPackageEntity : EntityBasic, ISelectFilter
 {
+    /// <summary>资源包定义所属应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 名称

@@ -20,7 +20,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
         }));
         var controller = CreateController(db, ClientApiRecordingHttpHandler.WithGameServerDefaults());
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -63,7 +63,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             expired ? DateTime.UtcNow.AddHours(-2) : DateTime.UtcNow.AddHours(-1),
             expired ? DateTime.UtcNow.AddMinutes(-1) : DateTime.UtcNow.AddHours(1));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -97,7 +97,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             PlayerId = 3001,
         }).ExecuteCommandAsync();
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -115,8 +115,11 @@ public sealed class ClientApiRedeemCodeEndpointTests
     public async Task GameRedeemCode_Consume_ValidatesCodeWithoutLegacyAppContext()
     {
         using var db = new ClientApiTestDb();
+        db.SeedAreaClassify(10);
+        db.SeedArea(2001, 10);
+        db.SeedRole(3001, 1001, 2001);
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -143,7 +146,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
         }));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -171,7 +174,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
         }), channelId: 5001);
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -214,7 +217,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             LastUseTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         }).ExecuteCommandAsync();
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -242,7 +245,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
         }), channelId: 5001);
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -288,7 +291,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             LastUseTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         }).ExecuteCommandAsync();
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -323,7 +326,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1, },
         }), channelId: 5002);
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var first = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -366,7 +369,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1, },
         }), channelId: 5001);
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var first = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
@@ -374,6 +377,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             Code = "C108-ROLE-A",
             RoleId = 3001,
         });
+        CommerceTestContext.Attach(controller, db, 1002);
         var second = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
             AreaId = 2001,
@@ -398,7 +402,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
         }), channelId: 5999);
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {

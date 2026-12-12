@@ -11,6 +11,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameAreaEntity : EntityBasicSelect
 {
+    /// <summary>区服唯一所属应用；区服标识保持不变。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
     /// 区服默认启用。启用标记复用基类 IsEnabled（归一，原独立列 is_enable 移除）：
     /// 全局 ISafeEnabledFilter 会隐藏 IsEnabled==false 的行，管理列表如需展示禁用区服须按 FixPattern 用 Filter(null, true) 绕过。

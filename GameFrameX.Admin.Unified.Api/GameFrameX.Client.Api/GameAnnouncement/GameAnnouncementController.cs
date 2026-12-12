@@ -29,19 +29,20 @@ public class GameAnnouncementController : Controller
     }
 
     /// <summary>
-    /// 获取游戏公告列表
+    /// 获取已验签应用内的全服公告；语言回退不能读取其他应用。
     /// </summary>
     /// <returns></returns>
     [HttpGet]
     [ProducesResponseType(200, Type = typeof(List<GameAnnouncementResponse>))]
     public async Task<HttpJsonResultData<List<GameAnnouncementResponse>>> List([FromQuery] GameAnnouncementListRequest input)
     {
-        var res = await GetActiveAnnouncements(null, NormalizeLanguage(input?.Language));
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_repository.AsSugarClient()).RequireAsync(HttpContext, areaId: input?.Id > 0 ? input.Id : null);
+        var res = await GetActiveAnnouncements(applicationId, null, NormalizeLanguage(input?.Language));
         return HttpJsonResultData<List<GameAnnouncementResponse>>.Success(res);
     }
 
     /// <summary>
-    /// 根据区服id获取公告列表数据
+    /// 先验证区服与签名应用一致，再合并本区服和本应用全服公告。
     /// </summary>
     /// <returns></returns>
     [HttpPost]
@@ -50,46 +51,49 @@ public class GameAnnouncementController : Controller
     {
         var language = NormalizeLanguage(input?.Language);
         var areaId = input?.Id > 0 ? input.Id : null;
-        var res = await GetActiveAnnouncements(areaId, language);
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_repository.AsSugarClient()).RequireAsync(HttpContext, areaId: areaId);
+        var res = await GetActiveAnnouncements(applicationId, areaId, language);
         return HttpJsonResultData<List<GameAnnouncementResponse>>.Success(res);
     }
 
-    private async Task<List<GameAnnouncementResponse>> GetActiveAnnouncements(long? areaId, string language)
+    private async Task<List<GameAnnouncementResponse>> GetActiveAnnouncements(long applicationId, long? areaId, string language)
     {
         var result = new List<GameAnnouncementResponse>();
         if (areaId.HasValue)
         {
-            result.AddRange(await GetAnnouncementBucket(areaId.Value, language));
+            result.AddRange(await GetAnnouncementBucket(applicationId, areaId.Value, language));
         }
 
-        result.AddRange(await GetAnnouncementBucket(null, language));
+        result.AddRange(await GetAnnouncementBucket(applicationId, null, language));
         return result.OrderBy(u => u.AreaId.HasValue ? 0 : 1)
                      .ThenBy(u => u.Priority)
                      .ThenByDescending(u => u.CreatedTime)
                      .ToList();
     }
 
-    private async Task<List<GameAnnouncementResponse>> GetAnnouncementBucket(long? areaId, string language)
+    private async Task<List<GameAnnouncementResponse>> GetAnnouncementBucket(long applicationId, long? areaId, string language)
     {
         if (!string.Equals(language, GameDimensionConst.LanguageDefault, StringComparison.OrdinalIgnoreCase))
         {
-            var localized = await QueryActiveAnnouncements(areaId, language, false);
+            var localized = await QueryActiveAnnouncements(applicationId, areaId, language, false);
             if (localized.Count > 0)
             {
                 return localized;
             }
         }
 
-        return await QueryActiveAnnouncements(areaId, GameDimensionConst.LanguageDefault, true);
+        return await QueryActiveAnnouncements(applicationId, areaId, GameDimensionConst.LanguageDefault, true);
     }
 
-    private Task<List<GameAnnouncementResponse>> QueryActiveAnnouncements(long? areaId, string language, bool includeEmptyLanguage)
+    private Task<List<GameAnnouncementResponse>> QueryActiveAnnouncements(long applicationId, long? areaId, string language, bool includeEmptyLanguage)
     {
         var now = TimerHelper.UnixTimeSeconds();
 #pragma warning disable CS8629 // WhereIF 条件守卫已确保 areaId.Value 仅在 HasValue=true 时进入表达式树
         var areaIdValue = areaId.GetValueOrDefault();
 #pragma warning restore CS8629
         return _repository.AsQueryable()
+                          // 全服公告仅表示本应用的全部区服，不能扩展为全库公告。
+                          .Where(u => u.ApplicationId == applicationId)
                           .Where(u => u.IsActive && u.EndTime > now && u.StartTime < now)
                           .WhereIF(areaId.HasValue, u => u.AreaId == areaIdValue)
                           .WhereIF(!areaId.HasValue, u => u.AreaId == null)

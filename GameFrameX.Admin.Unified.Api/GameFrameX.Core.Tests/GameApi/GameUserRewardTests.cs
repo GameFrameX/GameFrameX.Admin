@@ -17,7 +17,7 @@ public sealed class GameUserRewardTests
     public async Task Receive_CreatesRecordAndReturnsZero_WhenMissingWithCheckExistZero()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 3001);
 
         var result = await controller.ReceiveRewards(new ReceiveRewardsRequest
         {
@@ -41,7 +41,7 @@ public sealed class GameUserRewardTests
     public async Task Receive_TokenReplay_ReturnsSameZeroResult()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 3002);
 
         await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3002, Key = "mail_9", Token = "tok-replay", CheckExist = 0, });
         var replay = await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3002, Key = "mail_9", Token = "tok-replay", CheckExist = 0, });
@@ -54,7 +54,7 @@ public sealed class GameUserRewardTests
     public async Task Receive_DifferentTokenAfterReceived_ReturnsOne()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 3003);
 
         await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3003, Key = "op_cp_1_2", Token = "tok-first", CheckExist = 1, });
         var second = await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3003, Key = "op_cp_1_2", Token = "tok-second", CheckExist = 1, });
@@ -62,11 +62,29 @@ public sealed class GameUserRewardTests
         Assert.Equal(1, data.GetProperty("Rcode").GetInt64());
     }
 
-    private static GameUserRewardController CreateController(ClientApiTestDb db)
+    [Fact]
+    public async Task Receive_PrecreatedReward_ClaimsOnceWithoutOverwritingWinningToken()
+    {
+        using var db = new ClientApiTestDb();
+        var controller = CreateController(db, 3004);
+        await db.MainDb.Insertable(new GameUserRewardEntity
+        {
+            ApplicationId = db.TestApplication.Id, UserId = 3004, RewardKey = "pending", Status = 0,
+        }).ExecuteCommandAsync();
+        Assert.Equal(0, (await controller.ReceiveRewards(new() { UserId = 3004, Key = "pending", Token = "winner" })).Data.Rcode);
+        Assert.Equal(0, (await controller.ReceiveRewards(new() { UserId = 3004, Key = "pending", Token = "winner" })).Data.Rcode);
+        Assert.Equal(1, (await controller.ReceiveRewards(new() { UserId = 3004, Key = "pending", Token = "loser" })).Data.Rcode);
+        var saved = await db.MainDb.Queryable<GameUserRewardEntity>().SingleAsync();
+        Assert.Equal(1, saved.Status);
+        Assert.Equal("winner", saved.LastToken);
+        Assert.True(saved.ReceivedAt > 0);
+    }
+
+    private static GameUserRewardController CreateController(ClientApiTestDb db, long userId)
     {
         db.InitBusinessTables(typeof(GameUserRewardEntity));
         var dbProvider = db.MainDb;
         var repository = new Repository<GameUserRewardEntity>(db.MainDb);
-        return new GameUserRewardController(repository);
+        return PlayerBusinessTestContext.Attach(new GameUserRewardController(repository), db, userId);
     }
 }

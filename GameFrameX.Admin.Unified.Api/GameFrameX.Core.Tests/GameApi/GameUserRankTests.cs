@@ -77,6 +77,7 @@ public sealed class GameUserRankTests
             var controller = CreateController(db);
 
             var first = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.JoinRank(MakeJoin(5001, 100))));
+            PlayerBusinessTestContext.Attach(controller, db, 5002);
             var second = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.JoinRank(MakeJoin(5002, 100))));
             Assert.Equal(first.GetProperty("GroupId").GetString(), second.GetProperty("GroupId").GetString());
             // 同组第二人后不再补机器人（已到榜单规模）
@@ -85,6 +86,7 @@ public sealed class GameUserRankTests
             Assert.Equal(GameUserRankController.BoardSize + 1, sharedRows.Count);
 
             // token 变化（活动代币增长）= 新一轮次令牌 → 开新组
+            PlayerBusinessTestContext.Attach(controller, db, 5003);
             var third = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.JoinRank(MakeJoin(5003, 200))));
             var newGroupId = third.GetProperty("GroupId").GetString();
             Assert.NotEqual(sharedGroupId, newGroupId);
@@ -102,10 +104,10 @@ public sealed class GameUserRankTests
             var repository = CreateRankRepository(db);
             for (var i = 0; i < GameUserRankController.GroupCapacity; i++)
             {
-                await repository.InsertAsync(MakeEntity(2, "g_seed", "multi", 202, 90000 + i, 300));
+                await repository.InsertAsync(MakeEntity(db, 2, "g_seed", "multi", 202, 90000 + i, 300));
             }
 
-            var controller = CreateController(db);
+            var controller = CreateController(db, 5201);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.JoinRank(MakeJoin(5201, 300, 2, "multi", 202))));
             var groupId = data.GetProperty("GroupId").GetString();
@@ -123,10 +125,10 @@ public sealed class GameUserRankTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreateRankRepository(db);
-            await repository.InsertAsync(MakeEntity(3, "gq", "weekly1", 303, 7001, 100));
-            await repository.InsertAsync(MakeEntity(3, "gq", "weekly1", 303, 7002, 300));
-            await repository.InsertAsync(MakeEntity(3, "gq", "weekly1", 303, 7003, 200));
-            var controller = CreateController(db);
+            await repository.InsertAsync(MakeEntity(db, 3, "gq", "weekly1", 303, 7001, 100));
+            await repository.InsertAsync(MakeEntity(db, 3, "gq", "weekly1", 303, 7002, 300));
+            await repository.InsertAsync(MakeEntity(db, 3, "gq", "weekly1", 303, 7003, 200));
+            var controller = CreateController(db, 7001);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
                                                                                  new GameUserRankQueryRequest { RankType = 3, UserId = 7001, GroupId = "gq", })));
@@ -159,11 +161,11 @@ public sealed class GameUserRankTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreateRankRepository(db);
-            await repository.InsertAsync(MakeEntity(1, "gh1", "bakeout", 111, 8001, 100));
-            await repository.InsertAsync(MakeEntity(1, "gh1", "bakeout", 111, 99001, 50));
-            await repository.InsertAsync(MakeEntity(1, "gh1", "bakeout", 111, 99002, 150));
-            await repository.InsertAsync(MakeEntity(3, "gh3", "weekly1", 333, 8001, 10));
-            var controller = CreateController(db);
+            await repository.InsertAsync(MakeEntity(db, 1, "gh1", "bakeout", 111, 8001, 100));
+            await repository.InsertAsync(MakeEntity(db, 1, "gh1", "bakeout", 111, 99001, 50));
+            await repository.InsertAsync(MakeEntity(db, 1, "gh1", "bakeout", 111, 99002, 150));
+            await repository.InsertAsync(MakeEntity(db, 3, "gh3", "weekly1", 333, 8001, 10));
+            var controller = CreateController(db, 8001);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.HeartBeat(
                                                                                  new GameUserRankHeartBeatRequest
@@ -201,9 +203,9 @@ public sealed class GameUserRankTests
         Assert.NotNull(typeof(GameUserRankController).GetMethod("HeartBeat")!.GetCustomAttribute<HttpPostAttribute>());
     }
 
-    private static GameUserRankController CreateController(ClientApiTestDb db)
+    private static GameUserRankController CreateController(ClientApiTestDb db, long userId = 5001)
     {
-        return new GameUserRankController(CreateRankRepository(db), CreateArchiveRepository(db));
+        return PlayerBusinessTestContext.Attach(new GameUserRankController(CreateRankRepository(db), CreateArchiveRepository(db)), db, userId);
     }
 
     private static Repository<GameRankEntryEntity> CreateRankRepository(ClientApiTestDb db)
@@ -237,10 +239,11 @@ public sealed class GameUserRankTests
         };
     }
 
-    private static GameRankEntryEntity MakeEntity(int rankType, string groupId, string configKey, long configId, long userId, long score)
+    private static GameRankEntryEntity MakeEntity(ClientApiTestDb db, int rankType, string groupId, string configKey, long configId, long userId, long score)
     {
         return new GameRankEntryEntity
         {
+            ApplicationId = db.TestApplication.Id,
             RankType = rankType,
             GroupId = groupId,
             ConfigKey = configKey,

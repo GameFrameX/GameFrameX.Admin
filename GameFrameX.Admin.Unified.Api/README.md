@@ -84,7 +84,7 @@ Client API and Hub API are both "leaner": Client API only references Entity + Pa
 | Cache | Memory / Redis | In-process memory is enough; switch to Redis across multiple machines |
 | Scheduled jobs | In-house Scheduler | Jobs are stored in the database; multiple instances coordinate so nothing runs twice |
 | Logging | Database + ElasticSearch + Serilog | Operation logs go to the DB; high volumes go to ES |
-| Database | SQLite (local default) / PostgreSQL (production); also supports MySQL / Oracle and ten-plus others | See the See the [cheatsheet in the DB section](#tech-stack) for other connection strings |
+| Database | PostgreSQL by default; explicit SQLite for local development/tests; other databases through the project's SqlSugar providers | See the [cheatsheet in the DB section](#database-postgresql-by-default) for connection strings |
 | Containerization | Docker Compose | One command brings up all three hosts |
 
 ---
@@ -165,11 +165,11 @@ In day-to-day coding you'll spend 99% of your time inside `Application.*` and `E
 
 - .NET 10 SDK
 - Visual Studio 2022 / Rider / VS Code — pick whichever you like
-- No database to pre-install: running from source locally defaults to SQLite (the file lands in the repository root `db/` directory); install PostgreSQL only when you need it, or just use the Docker Compose below (PG included)
+- Reachable PostgreSQL; use a local installation or the existing Docker Compose stack (PG included)
 
-### Database: Zero-Config by Default, PostgreSQL for Production
+### Database: PostgreSQL by Default
 
-**Running from source locally (default SQLite)**: nothing to configure. The default connection lives in `GameFrameX.Application/Configuration/Database.json`; the three hosts share the same SQLite database file (WAL mode) in the repository root `db/` directory. The convention is to **run `dotnet run` from the repository root** (the connection string resolves relative to the process working directory).
+**Running from source (default PostgreSQL)**: the three hosts share `GameFrameX.Application/Configuration/Database.json`, defaulting to `Host=127.0.0.1;Port=5432;Database=gameframex_admin;`. Startup requires reachable PostgreSQL. Inject credentials through Npgsql's `PGUSER` / `PGPASSWORD` (the existing Compose default user is `gameframex`); no credentials are stored in this default. Explicit SQLite remains available via `--DbType Sqlite --ConnectionString "DataSource=./db/GameFrameX.Admin.db;"`; relative paths resolve from the process working directory, so run all three hosts from the same directory to share the file. Test fixtures keep their temporary SQLite databases.
 
 Note: SQLite is for local development/debugging only. SQLite is forbidden in live/production environments (weak concurrent writes, no standalone service process, insufficient backup/restore and ops monitoring) — use PostgreSQL.
 

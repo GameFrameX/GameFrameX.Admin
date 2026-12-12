@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN_ROOTS, SUPERADMIN_ROOTS, SUPERADMIN_GROUPS, SUPERADMIN_LEAVES, SYSTEM_LEAVES_ADMIN, SYSTEM_LEAVES_SUPERADMIN,
-  expectOverview, menuRoot, navigateByMenu, shot, superadminPage } from './helpers';
+  expectOverview, menuRoot, navigateApplicationAudit, shot, superadminPage } from './helpers';
 import { renderedMenuGroups } from './module-coverage';
 
 test.describe('单 shell 双向菜单边界', () => {
@@ -34,7 +34,7 @@ test.describe('单 shell 双向菜单边界', () => {
       }
       expect(groups.find(group => group.group === '系统')?.leaves.sort()).toEqual([...SYSTEM_LEAVES_SUPERADMIN].sort());
       // 超管可进业务运营页（审计域只读页，无需区服选择）。
-      await navigateByMenu(page, '访问日志', '审计');
+      await navigateApplicationAudit(page, '访问日志');
       await expect(page).not.toHaveURL(/#\/dashboard/);
       await shot(page, 'boundary-superadmin-business-page');
     } finally {

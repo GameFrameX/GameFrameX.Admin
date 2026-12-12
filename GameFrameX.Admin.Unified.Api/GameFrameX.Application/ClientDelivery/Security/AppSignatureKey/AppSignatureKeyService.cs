@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.Security.Cryptography;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Application.ClientDelivery.Security.AppSignatureKey.Dto;
@@ -24,11 +25,14 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// <summary>
     /// 分页查询签名密钥（元数据，密钥固定脱敏 ******，明文永不回显）。
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost("page")]
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<AppSignatureKeyResponse>> PageAsync(PageAppSignatureKeyRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/appSignatureKey/page");
         var page = await Repository.AsQueryable()
+                                   .Where(u => u.ApplicationId == applicationId)
                                    .Where(u => u.IsDeleted == false)
                                    .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
                                    .OrderBy(u => u.CreatedTime, OrderByType.Desc)
@@ -51,6 +55,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     [ApiDescriptionSettings(Name = "Add")]
     public async Task<AppSignatureKeyRevealResponse> AddAsync(AppSignatureKeyAddRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/add");
         var now = TimerHelper.UnixTimeSeconds();
         var notBefore = input.NotBeforeTime ?? now;
         ValidateLease(notBefore, input.ExpireTime, now);
@@ -58,6 +63,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
         var plainSecret = GenerateSecret();
         var entity = new AppSignatureKeyEntity
         {
+            ApplicationId = applicationId,
             Kid = GenerateKid(now),
             Secret = SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = notBefore,
@@ -80,6 +86,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     [ApiDescriptionSettings(Name = "Rotate")]
     public async Task<AppSignatureKeyRevealResponse> RotateAsync(AppSignatureKeyRotateRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/rotate");
         var now = TimerHelper.UnixTimeSeconds();
         if (input.OldKeyExpireTime.HasValue && input.OldKeyExpireTime.Value <= now)
         {
@@ -89,6 +96,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
         var plainSecret = GenerateSecret();
         var entity = new AppSignatureKeyEntity
         {
+            ApplicationId = applicationId,
             Kid = GenerateKid(now),
             Secret = SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = now,
@@ -98,7 +106,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
         };
         await Repository.InsertAsync(entity);
 
-        await MarkOldKeyRotatedAsync(entity.Id, now, input.OldKeyExpireTime);
+        await MarkOldKeyRotatedAsync(applicationId, entity.Id, now, input.OldKeyExpireTime);
         return ToRevealOutput(entity, plainSecret);
     }
 
@@ -130,13 +138,16 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     [ApiDescriptionSettings(Name = "Renew")]
     public async Task RenewAsync(AppSignatureKeyRenewRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/renew");
         var now = TimerHelper.UnixTimeSeconds();
         if (input.ExpireTime.HasValue && input.ExpireTime.Value <= now)
         {
             throw BusinessError.Oh("续租到期时间必须晚于当前时间");
         }
 
-        var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
+        var entity = await Repository.AsQueryable().ClearFilter()
+            .FirstAsync(e => e.Id == input.Id && e.ApplicationId == applicationId && e.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
@@ -152,6 +163,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// </summary>
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
+        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/delete");
         throw BusinessError.Oh("签名密钥不允许删除，请改用禁用或轮换");
     }
 
@@ -160,9 +172,10 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// <para>只挑「启用 + 未被轮换过」的最新一把（排除本轮刚插入的新 key —— CreatedTime 为秒级，
     /// 同秒内排序无法区分新旧），不动已禁用/已过期的历史 key。</para>
     /// </summary>
-    private async Task MarkOldKeyRotatedAsync(long newKeyId, long now, long? oldKeyExpireTime)
+    private async Task MarkOldKeyRotatedAsync(long applicationId, long newKeyId, long now, long? oldKeyExpireTime)
     {
         var oldKey = await Repository.AsQueryable()
+                                     .Where(e => e.ApplicationId == applicationId)
                                      .Where(e => e.Id != newKeyId && e.IsDeleted == false && e.IsEnabled == true && e.RotatedTime == null
                                                  && (e.ExpireTime == null || e.ExpireTime > now))
                                      .OrderByDescending(e => e.CreatedTime)
@@ -184,7 +197,11 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
 
     private async Task SetEnabledAsync(long id, bool enabled)
     {
-        var entity = await Repository.GetFirstAsync(e => e.Id == id);
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            enabled ? "api/appSignatureKey/enable" : "api/appSignatureKey/disable");
+        var entity = await Repository.AsQueryable().ClearFilter()
+            .FirstAsync(e => e.Id == id && e.ApplicationId == applicationId && e.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             throw BusinessError.Oh("签名密钥不存在");

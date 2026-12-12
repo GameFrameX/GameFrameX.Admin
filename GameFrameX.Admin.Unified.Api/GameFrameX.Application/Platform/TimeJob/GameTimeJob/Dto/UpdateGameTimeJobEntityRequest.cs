@@ -5,6 +5,9 @@ namespace GameFrameX.Application.Platform.TimeJob.GameTimeJob.Dto;
 /// </summary>
 public class UpdateGameTimeJobEntityRequest : BaseUpdateRequest
 {
+    /// <summary>待投递邮件；未提交时保留原关联，非零时必须与任务同属当前应用。</summary>
+    public long? MailId { get; set; }
+
 
     /// <summary>
     /// 名称。此前 UpdateRequest 缺此声明：编辑提交的 name 被绑定丢弃，Adapt 后实体 Name=null，

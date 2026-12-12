@@ -620,10 +620,10 @@ public abstract class AuthorizationPipelineTestSuite
         private readonly string _unavailableReason = string.Empty;
         private AuthorizationPipelineDatabase? _database;
 
-        protected PipelineFixture(bool usePostgres = false)
+        protected PipelineFixture(bool usePostgres = false, string databasePrefix = "gfx_test")
         {
             PostgresTestDatabase? postgres = null;
-            if (usePostgres && !PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason))
+            if (usePostgres && !PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason, databasePrefix))
             {
                 return;
             }
@@ -702,7 +702,7 @@ public abstract class AuthorizationPipelineTestSuite
             await database.SeedButtonAsync(AuthorizationPipelineDatabase.MailButton, "gameMail:page");
             await database.SeedButtonAsync(AuthorizationPipelineDatabase.ReaderButton, "gameOrder:page");
             await database.SeedButtonAsync(AuthorizationPipelineDatabase.PlatformButton, "authorizationProbe:platform");
-            await database.SeedButtonAsync(AuthorizationPipelineDatabase.CreateApplicationButton, "application:add");
+            // 创建应用用生产种子及正式端点绑定，避免伪造第二个同名按钮。
 
             var builder = WebApplication.CreateBuilder();
             builder.Logging.ClearProviders();
@@ -736,6 +736,7 @@ public abstract class AuthorizationPipelineTestSuite
             });
             builder.Services.AddAuthentication(options => { options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName; })
                            .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
+            ConfigureServices(builder.Services);
             App = builder.Build();
             App.UseRouting();
             App.UseAuthentication();
@@ -768,9 +769,10 @@ public abstract class AuthorizationPipelineTestSuite
             await database.BindEndpointAsync("POST", PageRoute, AuthorizationPipelineDatabase.MailButton, AuthorizationPipelineDatabase.ReaderButton);
             await database.BindEndpointAsync("POST", MailRoute, AuthorizationPipelineDatabase.MailButton);
             await database.BindEndpointAsync("POST", PlatformRoute, AuthorizationPipelineDatabase.PlatformButton);
-            await database.BindEndpointAsync("POST", "api/application/add", AuthorizationPipelineDatabase.CreateApplicationButton);
             await ReloadEndpointCatalogAsync();
         }
+
+        protected virtual void ConfigureServices(IServiceCollection services) { }
 
         public HttpClient CreateClient()
         {

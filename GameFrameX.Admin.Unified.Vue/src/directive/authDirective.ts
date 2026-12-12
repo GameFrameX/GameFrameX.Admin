@@ -3,10 +3,6 @@ import {useUserInfoStore} from '../stores/userInfo';
 
 function checkAuth(binding: DirectiveBinding): boolean {
     const stores = useUserInfoStore();
-    // 超管短路：accountType=999 拥有全部按钮权限（与后端 SuperAdmin 语义一致）
-    if (stores.isSuperAdmin) {
-        return true;
-    }
     const authBtnList: string[] = stores.userInfos.authBtnList ?? [];
     const value = binding.value;
 

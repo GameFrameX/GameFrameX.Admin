@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameUserEmailEntity : EntityBasic
 {
+    /// <summary>发起验证码的应用，校验时必须限定同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 邮件的接收者的电子邮件地址。

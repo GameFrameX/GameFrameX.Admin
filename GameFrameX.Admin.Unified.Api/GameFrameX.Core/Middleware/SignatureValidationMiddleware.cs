@@ -18,7 +18,7 @@ namespace GameFrameX.Core.Middleware;
 /// query 按 RFC 3986 canonical（key 字典序 + percent-encoding），前置代理改写参数顺序/编码不再破签，
 /// 密钥来自 主库密钥环（<see cref="ISignatureKeyResolver"/>，按 Kid 定位）。</para>
 /// <para>启用语义：<see cref="SignatureValidationOptions.IsEnabled"/> 降级为灰度总开关 ——
-/// false = 完全旁路（现网默认，与 行为一致）；true = 验签失败后按运行配置
+/// false = 不强制拒签，但仍验证已提供的凭证；true = 验签失败后按运行配置
 /// <see cref="RiskEnforcementModeEnum"/> 分流：FailClosed 拒绝（默认安全），AuditOnly/FailOpen 记录后放行。</para>
 /// <para>拒签信封码分级（HTTP 401 + camelCase 小写信封，与 同形态）：60101 签名不符（含缺头/格式/时间窗/重放）、
 /// 60102 keyId 未知、60103 key 禁用或租约到期。</para>
@@ -57,12 +57,6 @@ public sealed class SignatureValidationMiddleware
     public async Task InvokeAsync(HttpContext context, IOptions<SignatureValidationOptions> optionsAccessor, ICache cache, ISignatureKeyResolver keyResolver, ILogger<SignatureValidationMiddleware> logger)
     {
         var options = optionsAccessor.Value;
-        if (!options.IsEnabled)
-        {
-            await _next(context);
-            return;
-        }
-
         // 第三方 provider 回调（PublicCallbackResolutionMiddleware 已打标）没有我们的签名，豁免
         if (context.Items.ContainsKey(PublicCallbackRouteContext.ItemKey))
         {
@@ -70,19 +64,24 @@ public sealed class SignatureValidationMiddleware
             return;
         }
 
-        // 启动期公开只读端点（Tier 0）：远程配置 / 程序版本 / 资源版本等运营性公开数据端点打标豁免。
-        // 豁免必须先于 App 风险模式分流——这类端点是登录前第一波请求，客户端本就不在启动期做签名，
-        // 若进 FailClosed 分流会打断所有存量客户端启动流程。命中标记即完全跳过验签（含伪造签名头，不做
-        // "带错签名反而拒"语义）；安全边界为 RequireAppContext 上下文解析 + TLS，不改变其他中间件行为。
-        // GetEndpoint() 为 null（无路由匹配）时安全降级不豁免，交由后续链路按缺签名头处理。
-        if (context.GetEndpoint()?.Metadata.GetMetadata<PublicStartupEndpointAttribute>() != null)
+        // 公开启动端点保留独立映射及无签名例外；实际提供的凭证仍须验证才能建立归属。
+        var optional = !options.IsEnabled || context.GetEndpoint()?.Metadata.GetMetadata<PublicStartupEndpointAttribute>() != null;
+        if (optional && !context.Request.Headers.ContainsKey(ColaSignatureHeader))
         {
             await _next(context);
             return;
         }
 
+        context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
+        context.Items.Remove(ApplicationRuntimeResolver.VerifiedLegacySignatureItem);
         var rejection = await TryValidateAsync(context, options, cache, keyResolver);
         if (rejection == null)
+        {
+            await _next(context);
+            return;
+        }
+
+        if (optional)
         {
             await _next(context);
             return;
@@ -175,32 +174,32 @@ public sealed class SignatureValidationMiddleware
 
         if (keyId == null)
         {
-            // v1 过渡期： 全局常量优先回退（客户端未注入密钥环时行为与 完全一致），
-            // 再遍历 主库生效密钥环（无 keyId 寻址，只能逐把尝试）
+            // 无 keyId 的旧协议必须唯一匹配；歧义不得降级为全局凭证。
             var message = BuildSignatureMessage(method, path, query, ts, mid, bodyBytes);
-            if (VerifyHmac(Encoding.UTF8.GetBytes(options.Secret), message, provided))
-            {
-                return RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, SignatureRejectedCode);
-            }
 
             var activeKeys = await keyResolver.GetActiveKeysAsync();
-            foreach (var key in activeKeys)
+            var matches = activeKeys.Where(key => VerifyHmac(Encoding.UTF8.GetBytes(key.Secret), message, provided)).ToArray();
+            if (matches.Length == 1)
             {
-                if (VerifyHmac(Encoding.UTF8.GetBytes(key.Secret), message, provided))
-                {
-                    return RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, SignatureRejectedCode);
-                }
+                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, SignatureRejectedCode);
+                if (replay == null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(matches[0].KeyId, matches[0].ApplicationId, matches[0].Kid);
+                return replay;
             }
+            if (matches.Length > 1)
+                return new SignatureRejection(SignatureRejectedCode, "签名归属不唯一");
 
-            return new SignatureRejection(SignatureRejectedCode, "签名不匹配");
+            if (VerifyHmac(Encoding.UTF8.GetBytes(options.Secret), message, provided))
+            {
+                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, SignatureRejectedCode);
+                if (replay == null) context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true;
+                return replay;
+            }
+            return new SignatureRejection(SignatureRejectedCode, "签名不匹配或归属不唯一");
         }
 
-        // keyId 同时参与主库密钥选择与签名消息，防止签名挪用。
         var lookup = await keyResolver.ResolveAsync(keyId);
         if (lookup.Result == SignatureKeyLookupResult.NotFound)
-        {
             return new SignatureRejection(UnknownKeyIdRejectedCode, "签名 keyId 未知");
-        }
 
         if (lookup.Result != SignatureKeyLookupResult.Active || lookup.Secret == null)
         {
@@ -213,7 +212,9 @@ public sealed class SignatureValidationMiddleware
             return new SignatureRejection(SignatureRejectedCode, "签名不匹配");
         }
 
-        return RegisterReplayGuard(cache, "sig:mid:v2:" + keyId + ":" + mid.ToString(), options, SignatureRejectedCode);
+        var rejection = RegisterReplayGuard(cache, "sig:mid:v2:" + keyId + ":" + mid.ToString(), options, SignatureRejectedCode);
+        if (rejection == null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid);
+        return rejection;
     }
 
     /// <summary>
@@ -221,7 +222,7 @@ public sealed class SignatureValidationMiddleware
     /// <para>replay key 按版本 + keyId 分域：v2 的 message 串含 keyId，同 mid 不同 key 的两条签名本就是不同消息，
     /// 不能让一把 key 的记账误伤另一把 key 的合法请求。</para>
     /// <para>ponytail: ContainsKey+Set 非原子（微秒级竞态窗口）且为进程内缓存，多实例部署不共享；
-    /// 纵深防御由恒时 HMAC 比较兜底。升级路径：Redis SETNX + 分布式缓存。</para>
+    /// 纵深防御由恒时 HMAC 比较兜底。</para>
     /// </summary>
     private static SignatureRejection? RegisterReplayGuard(ICache cache, string replayKey, SignatureValidationOptions options, int rejectedCode)
     {

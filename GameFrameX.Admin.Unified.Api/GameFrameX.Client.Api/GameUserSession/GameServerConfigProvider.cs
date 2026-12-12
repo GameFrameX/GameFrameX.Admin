@@ -10,9 +10,10 @@ public static class GameServerConfigProvider
     /// <summary>
     /// 加载生效配置行（键 → 内容版本号与配置 JSON 原文）。
     /// </summary>
-    public static async Task<Dictionary<string, (string Md5, string Config)>> LoadEffectiveAsync(Repository<GameAppServerConfigEntity> repository)
+    public static async Task<Dictionary<string, (string Md5, string Config)>> LoadEffectiveAsync(Repository<GameAppServerConfigEntity> repository, long applicationId)
     {
-        var rows = await repository.GetListAsync(u => u.Enabled);
+        if (applicationId <= 0) throw new InvalidOperationException("登录配置缺少可信应用归属");
+        var rows = await repository.GetListAsync(u => u.ApplicationId == applicationId && u.Enabled);
         var effective = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
         foreach (var row in rows.OrderByDescending(u => u.Id))
         {

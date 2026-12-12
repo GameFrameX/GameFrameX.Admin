@@ -13,6 +13,10 @@ namespace GameFrameX.Entity.Business.Game.App;
 [IncrementTable]
 public class GameAppOpenAccessEntity : EntityBasic
 {
+    /// <summary>凭证所属应用，机器验签成功后以本列确定业务边界。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     public GameAppOpenAccessEntity()
     {
         IsEnabled = true;

@@ -46,6 +46,7 @@ public class OnlineOverviewQueryService : IAdminApiController
     [HttpPost("snapshot")]
     [ApiDescriptionSettings(Name = "Snapshot")]
     [DisplayName("在线总览快照查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineOverviewResponse> SnapshotAsync(OnlineOverviewRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "online-overview-snapshot");

@@ -36,6 +36,7 @@ public class OnlineReportCaseService : IAdminApiController
     private readonly OnlineScopeContextFactory _scopeContextFactory;
     private readonly GamePenaltyService _penaltyEntityService;
     private readonly OnlinePenaltyLinkCommandService _penaltyLinkCommandService;
+    private readonly ISqlSugarClient _database;
 
     /// <summary>
     /// Online 举报案件处置服务构造函数。
@@ -44,12 +45,13 @@ public class OnlineReportCaseService : IAdminApiController
         IOnlineServerClient onlineServerClient,
         OnlineScopeContextFactory scopeContextFactory,
         GamePenaltyService penaltyEntityService,
-        OnlinePenaltyLinkCommandService penaltyLinkCommandService)
+        OnlinePenaltyLinkCommandService penaltyLinkCommandService, ISqlSugarClient database)
     {
         _onlineServerClient = onlineServerClient;
         _scopeContextFactory = scopeContextFactory;
         _penaltyEntityService = penaltyEntityService;
         _penaltyLinkCommandService = penaltyLinkCommandService;
+        _database = database;
     }
 
     /// <summary>
@@ -60,6 +62,7 @@ public class OnlineReportCaseService : IAdminApiController
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("举报案件分页查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineReportCasePageResponse> PageAsync(PageOnlineReportCaseRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "report-case-page");
@@ -95,6 +98,8 @@ public class OnlineReportCaseService : IAdminApiController
     [DisplayName("处置举报案件")]
     public async Task<OnlineReportHandleResponse> HandleAsync(OnlineReportHandleRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineReportCase/handle");
+        await OperationsApplicationReferences.AreaAsync(_database, input.ServerId, applicationId);
         // 作用域前置校验：越界拒绝发生在任何写步骤之前（不产生半途事实）。
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, $"report-handle:{input.CaseId}");
         var handledAt = TimerHelper.UnixTimeSeconds();
@@ -103,7 +108,7 @@ public class OnlineReportCaseService : IAdminApiController
         long? penaltyId = null;
         if (input.Decision == OnlineReportDecisionKind.Mute || input.Decision == OnlineReportDecisionKind.Ban)
         {
-            penaltyId = (await WritePenaltyFactAsync(input, handledAt)).Id;
+            penaltyId = (await WritePenaltyFactAsync(input, handledAt, applicationId)).Id;
         }
 
         // 第二步（仅 Mute/Ban）：联动命令下发（Online 运行时生效）。失败不回滚事实源，明细进响应可重试。
@@ -170,7 +175,7 @@ public class OnlineReportCaseService : IAdminApiController
     /// 写处罚事实源（复用 GamePenaltyService.AddAsync 语义：服务端强制 Status=Active、OperatorId=当前操作人）。
     /// <para>SourceReportId 为 long? 而案件 Id 为 Online 侧字符串，类型不匹配不写入——案件回链经 Reason 摘要与审计日志保留。</para>
     /// </summary>
-    private async Task<GamePenaltyResponse> WritePenaltyFactAsync(OnlineReportHandleRequest input, long handledAt)
+    private async Task<GamePenaltyResponse> WritePenaltyFactAsync(OnlineReportHandleRequest input, long handledAt, long applicationId)
     {
         if (!input.DurationMinutes.HasValue)
         {
@@ -178,7 +183,7 @@ public class OnlineReportCaseService : IAdminApiController
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "DurationMinutes", });
         }
 
-        return await _penaltyEntityService.AddAsync(new AddGamePenaltyEntityRequest
+        return await _penaltyEntityService.AddForApplicationAsync(new AddGamePenaltyEntityRequest
         {
             AreaId = input.ServerId,
             TargetType = PenaltyTargetTypeEnum.Account,
@@ -187,7 +192,7 @@ public class OnlineReportCaseService : IAdminApiController
             Reason = $"[举报案件] {input.Reason}（案件 {input.CaseId}）",
             ExpireTime = handledAt + input.DurationMinutes.Value * 60L,
             SourceReportId = null,
-        });
+        }, applicationId);
     }
 
     /// <summary>

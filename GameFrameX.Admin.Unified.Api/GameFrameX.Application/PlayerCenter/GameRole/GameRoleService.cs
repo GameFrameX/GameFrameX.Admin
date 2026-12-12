@@ -51,7 +51,10 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     [ApiDescriptionSettings(Name = "Page")]
     public override async Task<SqlSugarPagedList<GameRoleResponse>> PageAsync(PageGameRoleEntityRequest input)
     {
-        var query = BuildPageQuery(input);
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRole/page");
+        var roleIds = GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Select(role => role.Id);
+        var query = BuildPageQuery(input).MergeTable().In<long>(row => row.Id, roleIds);
         query = ApplyOrdering(query, input);
         var result = await query.ToPagedListAsync(input.Page, input.PageSize);
         foreach (var item in result.Items)
@@ -71,21 +74,73 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     [ApiDescriptionSettings(Name = "Update")]
     public override async Task UpdateAsync(UpdateGameRoleEntityRequest input)
     {
-        if (string.IsNullOrEmpty(input.RoleId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        var existing = await Repository.GetFirstAsync(u => u.Id == long.Parse(input.RoleId));
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        var entity = input.Adapt<Entity.Business.Game.GameRoleEntity>();
-        entity.Id = long.Parse(input.RoleId);
-        await Repository.AsUpdateable(entity).IgnoreColumns(true).ExecuteCommandWithOptLockAsync(true);
+        if (!long.TryParse(input.RoleId, out var id))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        input.Id = id;
+        await base.UpdateAsync(input);
     }
+
+    /// <summary>父链已锁定后仍校验角色编辑所引用的可信应用玩家档案，保留原业务约束。</summary>
+    protected override async Task OnUpdatingAsync(UpdateGameRoleEntityRequest input)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameRole/update");
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameRoleEntity>(), applicationId);
+    }
+
+    /// <summary>新增角色必须引用本应用区服与可信玩家档案。</summary>
+    protected override async Task OnAddingAsync(AddGameRoleEntityRequest input)
+    {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameRoleEntity>(), "api/gameRole/add");
+    }
+
+
+    /// <summary>短事务内锁定角色和父区服，保存已授权请求；提交后才允许调用远端。</summary>
+    private async Task<(Entity.Business.Game.GameRoleEntity Role, string Address, Entity.Business.Game.OperationsParentMutationEntity Operation)>
+        RequireRoleAsync(UpdateGameRoleEntityRequest input, string route, string command, object request)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
+        if (!long.TryParse(input.RoleId, out var id))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (Repository.Context.Ado.Transaction != null)
+            throw new InvalidOperationException("Remote role operations require an independently committed claim.");
+        return await InMutationTransactionAsync(async () =>
+        {
+            var role = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameRoleEntity>(Repository.Context, id);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, role, applicationId);
+            if (request is PlayerSetSandBoxRequest sandbox) sandbox.PlayerId = role.Id;
+            else ((PlayerGetInfoRequest)request).PlayerId = role.Id;
+            if (input.RowVersion.HasValue && input.RowVersion != role.RowVersion)
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" });
+            var area = await Repository.Context.Queryable<Entity.Business.Game.GameAreaEntity>().InSingleAsync(role.AreaId);
+            var address = GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, command);
+            var operation = await GameFrameX.Application.GmCenter.OperationsParentMutation.ClaimAsync(Repository.Context,
+                applicationId, id, route, new { Role = role, Request = request });
+            return (role, address, operation);
+        });
+    }
+
+    /// <summary>远端明确成功后重新锁定原目标与父链；版本改变时保留待核对操作，禁止覆盖并发编辑。</summary>
+    private async Task CompleteRoleAsync(Entity.Business.Game.GameRoleEntity original,
+        Entity.Business.Game.OperationsParentMutationEntity operation, Action<Entity.Business.Game.GameRoleEntity> apply)
+    {
+        await InMutationTransactionAsync(async () =>
+        {
+            var role = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameRoleEntity>(Repository.Context, original.Id);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, role, operation.ApplicationId);
+            if (role.AreaId != original.AreaId || role.RowVersion != original.RowVersion)
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "远端结果待核对，原记录已变化" });
+            apply(role);
+            GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(role)
+                .Where(row => row.Id == original.Id && row.AreaId == original.AreaId && row.IsDeleted == false)
+                .IgnoreColumns(row => new { row.CreatedTime, row.CreatedId, row.CreatedName })
+                .IgnoreColumns(true).EnableDiffLogEvent().ExecuteCommandWithOptLockAsync(true));
+            await GameFrameX.Application.GmCenter.OperationsParentMutation.CompleteAsync(Repository.Context, operation);
+            return true;
+        });
+    }
+
 
     /// <summary>
     /// 更新游戏角色为沙盒用户
@@ -96,26 +151,14 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     [ApiDescriptionSettings(Name = "UpdateToSandBox")]
     public async Task UpdateToSandBoxAsync(UpdateGameRoleEntityRequest input)
     {
-        var gameRoleEntity = await Repository.GetFirstAsync(u => u.Id == long.Parse(input.RoleId));
-        var gameAreaEntity = await Repository.AsSugarClient().Queryable<Entity.Business.Game.GameAreaEntity>().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(m => m.Id == gameRoleEntity.AreaId);
-        if (gameAreaEntity == null)
-        {
-            throw new Exception("区服信息不存在");
-        }
-
-        var request = new PlayerSetSandBoxRequest
-        {
-            IsSandbox = true,
-            PlayerId = long.Parse(input.RoleId),
-        };
-        var areaAddress = GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "req_player_set_sand_box");
+        var request = new PlayerSetSandBoxRequest { IsSandbox = true };
+        var (gameRoleEntity, areaAddress, operation) = await RequireRoleAsync(input, "api/gameRole/updateToSandBox", "req_player_set_sand_box", request);
         var content = await _httpClient.PostJsonToStringAsync(areaAddress, request);
         var respPlayerSetSandBoxResponse = content.ToHttpJsonResult<PlayerSetSandBoxResponse>();
         // 设置成功
         if (respPlayerSetSandBoxResponse.IsSuccess)
         {
-            gameRoleEntity.IsSandbox = true;
-            await Repository.AsUpdateable(gameRoleEntity).IgnoreColumns(true).ExecuteCommandWithOptLockAsync(true);
+            await CompleteRoleAsync(gameRoleEntity, operation, role => role.IsSandbox = true);
             return;
         }
 
@@ -154,26 +197,14 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     [ApiDescriptionSettings(Name = "UpdateToUnSandBox")]
     public async Task UpdateToUnSandBoxAsync(UpdateGameRoleEntityRequest input)
     {
-        var gameRoleEntity = await Repository.GetFirstAsync(u => u.Id == long.Parse(input.RoleId));
-        var gameAreaEntity = await Repository.AsSugarClient().Queryable<Entity.Business.Game.GameAreaEntity>().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(m => m.Id == gameRoleEntity.AreaId);
-        if (gameAreaEntity == null)
-        {
-            throw new Exception("区服信息不存在");
-        }
-
-        var request = new PlayerSetSandBoxRequest
-        {
-            IsSandbox = false,
-            PlayerId = long.Parse(input.RoleId),
-        };
-        var areaAddress = GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "req_player_set_sand_box");
+        var request = new PlayerSetSandBoxRequest { IsSandbox = false };
+        var (gameRoleEntity, areaAddress, operation) = await RequireRoleAsync(input, "api/gameRole/updateToUnSandBox", "req_player_set_sand_box", request);
         var content = await _httpClient.PostJsonToStringAsync(areaAddress, request);
         var respPlayerSetSandBoxResponse = content.ToHttpJsonResult<PlayerSetSandBoxResponse>();
         // 设置成功
         if (respPlayerSetSandBoxResponse.IsSuccess)
         {
-            gameRoleEntity.IsSandbox = false;
-            await Repository.AsUpdateable(gameRoleEntity).IgnoreColumns(true).ExecuteCommandWithOptLockAsync(true);
+            await CompleteRoleAsync(gameRoleEntity, operation, role => role.IsSandbox = false);
             return;
         }
 
@@ -189,34 +220,23 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     [ApiDescriptionSettings(Name = "Sync")]
     public async Task SyncAsync(UpdateGameRoleEntityRequest input)
     {
-        var gameRoleEntity = await Repository.GetFirstAsync(u => u.Id == long.Parse(input.RoleId));
-        var gameAreaEntity = await Repository.AsSugarClient().Queryable<Entity.Business.Game.GameAreaEntity>().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(m => m.Id == gameRoleEntity.AreaId);
-        if (gameAreaEntity == null)
-        {
-            throw new Exception("区服信息不存在");
-        }
-
-
-        var request = new PlayerGetInfoRequest
-        {
-            PlayerId = long.Parse(input.RoleId),
-        };
-        var areaAddress = GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "req_player_get_info");
+        var request = new PlayerGetInfoRequest();
+        var (gameRoleEntity, areaAddress, operation) = await RequireRoleAsync(input, "api/gameRole/sync", "req_player_get_info", request);
         var content = await _httpClient.PostJsonToStringAsync(areaAddress, request);
         var respPlayerSetSandBoxResponse = content.ToHttpJsonResult<PlayerGetInfoResponse>();
         // 设置成功
         if (respPlayerSetSandBoxResponse.IsSuccess)
         {
-            gameRoleEntity.Level = (int)respPlayerSetSandBoxResponse.Data.PlayerInfo.Level;
-            gameRoleEntity.Avatar = respPlayerSetSandBoxResponse.Data.PlayerInfo.Avatar;
-            gameRoleEntity.State = respPlayerSetSandBoxResponse.Data.PlayerInfo.State;
-            gameRoleEntity.Gender = respPlayerSetSandBoxResponse.Data.PlayerInfo.Gender;
-            gameRoleEntity.AvatarFrame = respPlayerSetSandBoxResponse.Data.PlayerInfo.AvatarFrame;
-            gameRoleEntity.CurrentLevelConfigId = respPlayerSetSandBoxResponse.Data.PlayerInfo.CurrentLevelConfigId;
-            gameRoleEntity.CurrentExp = respPlayerSetSandBoxResponse.Data.PlayerInfo.CurrentExp;
-            //在线时长,转化为分钟
-            // gameRoleEntity.OnlineTime = respPlayerSetSandBoxResponse.Data.OnlineTime / 60;
-            await Repository.AsUpdateable(gameRoleEntity).IgnoreColumns(true).ExecuteCommandWithOptLockAsync(true);
+            await CompleteRoleAsync(gameRoleEntity, operation, role =>
+            {
+                role.Level = (int)respPlayerSetSandBoxResponse.Data.PlayerInfo.Level;
+                role.Avatar = respPlayerSetSandBoxResponse.Data.PlayerInfo.Avatar;
+                role.State = respPlayerSetSandBoxResponse.Data.PlayerInfo.State;
+                role.Gender = respPlayerSetSandBoxResponse.Data.PlayerInfo.Gender;
+                role.AvatarFrame = respPlayerSetSandBoxResponse.Data.PlayerInfo.AvatarFrame;
+                role.CurrentLevelConfigId = respPlayerSetSandBoxResponse.Data.PlayerInfo.CurrentLevelConfigId;
+                role.CurrentExp = respPlayerSetSandBoxResponse.Data.PlayerInfo.CurrentExp;
+            });
             return;
         }
 
@@ -232,7 +252,8 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     [ApiDescriptionSettings(Name = "Detail")]
     public override async Task<GameRoleResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        return entity == null ? default : entity.Adapt<GameRoleResponse>();
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRole/detail", "GET");
+        var entity = await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId).FirstAsync(u => u.Id == input.Id);
+        return entity == null ? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404) : entity.Adapt<GameRoleResponse>();
     }
 }

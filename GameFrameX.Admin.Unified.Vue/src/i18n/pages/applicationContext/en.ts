@@ -1,0 +1,1 @@
+export default { applicationContext: { select: 'Select application', empty: 'No authorized applications', prompt: 'Select an application to view operations data', selected: 'Choose an authorized feature from the menu', failed: 'Applications could not be loaded. Try again.', retry: 'Reload applications', count: 'Authorized applications: {count}' } };

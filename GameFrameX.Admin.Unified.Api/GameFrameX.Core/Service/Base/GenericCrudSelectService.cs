@@ -34,12 +34,13 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     /// <summary>
     /// 获取选择器列表
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Select)]
     public virtual async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
-        var query = await Repository.AsQueryable()
+        var query = await (await ReadQueryAsync(CrudActionRoutes.Select))
                                     .Where(u => u.IsDeleted == false)
                                     .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                                  (u.Name ?? string.Empty).Contains(searchKey))
@@ -53,12 +54,13 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     /// <summary>
     /// 获取选择器列表（字符串 ID）
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.SelectString)]
     public virtual async Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
-        var query = await Repository.AsQueryable()
+        var query = await (await ReadQueryAsync(CrudActionRoutes.SelectString))
                                     .Where(u => u.IsDeleted == false)
                                     .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                                  (u.Name ?? string.Empty).Contains(searchKey))
@@ -74,9 +76,12 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     /// </summary>
     protected async Task CheckNameUniqueAsync(string name, long? excludeId = null)
     {
+        var applicationId = await RequireMutationApplicationAsync(excludeId.HasValue ? CrudActionRoutes.Update : CrudActionRoutes.Add);
+        var query = Repository.AsQueryable();
+        if (HasDirectApplicationOwnership && applicationId.HasValue) query = query.Where(ApplicationCondition(applicationId.Value));
         var exists = excludeId.HasValue
-                         ? await Repository.IsAnyAsync(x => x.Name == name && x.Id != excludeId.Value)
-                         : await Repository.IsAnyAsync(x => x.Name == name);
+                         ? await query.AnyAsync(x => x.Name == name && x.Id != excludeId.Value)
+                         : await query.AnyAsync(x => x.Name == name);
         if (exists)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);

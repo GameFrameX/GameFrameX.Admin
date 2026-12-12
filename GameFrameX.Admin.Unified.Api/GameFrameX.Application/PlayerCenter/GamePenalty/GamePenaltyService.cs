@@ -37,6 +37,15 @@ public class GamePenaltyService
     /// </summary>
     public override async Task<GamePenaltyResponse> AddAsync(AddGamePenaltyEntityRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/add");
+        return await AddForApplicationAsync(input, applicationId);
+    }
+
+    /// <summary>已授权处置流复用处罚写入，不改用另一个 HTTP 动作的权限；关联仍全部重新校验。</summary>
+    internal async Task<GamePenaltyResponse> AddForApplicationAsync(AddGamePenaltyEntityRequest input, long applicationId)
+    {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GamePenaltyEntity>(), applicationId);
         if (string.IsNullOrWhiteSpace(input.TargetId))
         {
             throw BusinessError.Oh("对象标识不能为空");
@@ -48,10 +57,18 @@ public class GamePenaltyService
         }
 
         var entity = input.Adapt<Entity.Business.Game.GamePenaltyEntity>();
+        entity.ApplicationId = applicationId;
         entity.Status = PenaltyStatusEnum.Active;
         entity.OperatorId = _currentUserContext.UserId;
         await Repository.InsertWithDiffLogAsync(entity);
         return entity.Adapt<GamePenaltyResponse>();
+    }
+
+    /// <summary>编辑处罚前校验对象、区服和来源举报均属于本应用。</summary>
+    protected override async Task OnUpdatingAsync(UpdateGamePenaltyEntityRequest input)
+    {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GamePenaltyEntity>(), "api/gamePenalty/update");
     }
 
     /// <summary>
@@ -76,10 +93,11 @@ public class GamePenaltyService
     [ApiDescriptionSettings(Name = "Revoke")]
     public async Task RevokeAsync(RevokeGamePenaltyEntityRequest input)
     {
-        var entity = await Repository.GetFirstAsync(p => p.Id == input.Id);
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/revoke");
+        var entity = await Repository.GetFirstAsync(p => p.Id == input.Id && p.ApplicationId == applicationId && p.IsDeleted == false);
         if (entity == null)
         {
-            throw BusinessError.Oh("处罚不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         if (entity.Status != PenaltyStatusEnum.Active)
@@ -91,9 +109,10 @@ public class GamePenaltyService
         entity.RevokeOperatorId = _currentUserContext.UserId;
         entity.RevokeReason = input.Reason;
         entity.RevokeTime = TimerHelper.UnixTimeSeconds();
-        await Repository.Context.Updateable(entity)
+        GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                        .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId)
                         .UpdateColumns(p => new { p.Status, p.RevokeOperatorId, p.RevokeReason, p.RevokeTime, })
-                        .ExecuteCommandAsync();
+                        .ExecuteCommandAsync());
     }
 
     /// <summary>
@@ -107,6 +126,8 @@ public class GamePenaltyService
     [DisplayName("同步Online运行时")]
     public async Task<OnlinePenaltyLinkResponse> SyncOnlineRuntimeAsync(SyncOnlineRuntimeGamePenaltyRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/syncOnlineRuntime");
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.PenaltyAsync(Repository.Context, input.Id, applicationId);
         var command = await MapActionTypeToLinkCommand(input.Id);
         return await _penaltyLinkCommandService.ExecuteLinkAsync(input.Id, command);
     }

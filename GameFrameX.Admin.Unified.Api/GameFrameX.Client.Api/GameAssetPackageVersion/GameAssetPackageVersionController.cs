@@ -61,7 +61,7 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
     }
 
     /// <summary>
-    /// 显式注册设备（DeviceUniqueIdentifier 幂等：已存在直接返回既有设备 Id，不重复插入）
+    /// 显式注册设备；同一应用内按 DeviceUniqueIdentifier 幂等，不同应用分别保留设备行。
     /// <para>注册幂等，重复调用安全。</para>
     /// <para>登录前但有写副作用，不标记为公开启动端点，按主库风险策略执行签名校验。</para>
     /// </summary>
@@ -71,12 +71,14 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
     [HttpPost]
     public async Task<HttpJsonResultData<DeviceRegisterResponse>> RegisterDevice([FromBody] DeviceRegisterRequest request)
     {
+        // 设备标识全局可重复，只有验签后的应用内组合键用于幂等登记。
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext);
         if (request.DeviceUniqueIdentifier.IsNullOrEmpty())
         {
             return HttpJsonResultData<DeviceRegisterResponse>.ParamError("设备唯一标识不能为空");
         }
 
-        var hasExist = await _deviceUniqueIdentifier.GetAsync(m => m.DeviceUniqueIdentifier == request.DeviceUniqueIdentifier);
+        var hasExist = await _deviceUniqueIdentifier.GetAsync(m => m.ApplicationId == applicationId && m.DeviceUniqueIdentifier == request.DeviceUniqueIdentifier);
         if (!hasExist.IsNull())
         {
             return HttpJsonResultData<DeviceRegisterResponse>.Success(new DeviceRegisterResponse { DeviceId = hasExist.Id, });
@@ -84,6 +86,7 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
 
         var deviceUniqueIdentifier = new GameAppDeviceEntity
         {
+            ApplicationId = applicationId,
             Name = "",
             Description = "",
             DeviceUniqueIdentifier = request.DeviceUniqueIdentifier,

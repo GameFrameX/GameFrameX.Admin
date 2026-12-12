@@ -43,6 +43,7 @@ public class OnlinePlayerTimelineQueryService : IAdminApiController
     [HttpPost("query")]
     [ApiDescriptionSettings(Name = "Query")]
     [DisplayName("玩家时间线查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlinePlayerTimelineResponse> QueryAsync(OnlinePlayerTimelineRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, $"player-timeline:{input.PlayerId}");

@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game.Announcement;
 [IncrementTable]
 public class GameAnnouncementEntity : EntityBasic
 {
+    /// <summary>业务所属应用，全服仅表示本应用全部区服。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 语言。default 表示兜底公告。

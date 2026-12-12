@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using GameFrameX.Application.Platform.Job.Dto;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Core.Service.User;
 
 namespace GameFrameX.Application.Platform.Job;
 
@@ -15,20 +17,20 @@ public class SystemJobService : IAdminApiController
     private readonly SqlSugarRepository<SystemJobDetailEntity> _systemJobDetailRepository;
     private readonly SqlSugarRepository<SystemJobTriggerEntity> _systemJobTriggerRepository;
     private readonly SqlSugarRepository<SystemJobClusterEntity> _systemJobClusterRepository;
+    private static readonly string JobAssemblyName = typeof(GameTimeJobDispatchJob).Assembly.GetName().Name!;
+    private static readonly string TimeDispatcherTypeName = typeof(GameTimeJobDispatchJob).FullName!;
+    private static readonly string HomeSamplerTypeName = typeof(GameHomeOnlineSampleJob).FullName!;
     private readonly ISchedulerFactory _schedulerFactory;
-    private readonly DynamicJobCompiler _dynamicJobCompiler;
 
     public SystemJobService(SqlSugarRepository<SystemJobDetailEntity> systemJobDetailRepository,
         SqlSugarRepository<SystemJobTriggerEntity> systemJobTriggerRepository,
         SqlSugarRepository<SystemJobClusterEntity> systemJobClusterRepository,
-        ISchedulerFactory schedulerFactory,
-        DynamicJobCompiler dynamicJobCompiler)
+        ISchedulerFactory schedulerFactory)
     {
         _systemJobDetailRepository = systemJobDetailRepository;
         _systemJobTriggerRepository = systemJobTriggerRepository;
         _systemJobClusterRepository = systemJobClusterRepository;
         _schedulerFactory = schedulerFactory;
-        _dynamicJobCompiler = dynamicJobCompiler;
     }
 
     /// <summary>
@@ -38,16 +40,21 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "PageJobDetail")]
     public async Task<SqlSugarPagedList<JobResponse>> PageJobDetailAsync(PageJobRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(_systemJobDetailRepository.Context, "api/systemJob/pageJobDetail");
         var jobId = input.JobId?.Trim() ?? string.Empty;
         var description = input.Description?.Trim() ?? string.Empty;
         var jobDetails = await _systemJobDetailRepository.AsQueryable()
+                                                  .Where(job => job.JobScope == "Application" && job.ApplicationId == applicationId && job.IsDeleted == false)
                                                   .WhereIF(!string.IsNullOrWhiteSpace(jobId), u => u.JobId.Contains(jobId))
                                                   .WhereIF(!string.IsNullOrWhiteSpace(description), u => (u.Description ?? string.Empty).Contains(description))
                                                   .Select(d => new JobResponse
                                                   {
                                                       JobDetail = d,
                                                   }).ToPagedListAsync(input.Page, input.PageSize);
-        await _systemJobDetailRepository.AsSugarClient().ThenMapperAsync(jobDetails.Items, async u => { u.JobTriggers = await _systemJobTriggerRepository.GetListAsync(t => t.JobId == u.JobDetail.JobId); });
+        await _systemJobDetailRepository.AsSugarClient().ThenMapperAsync(jobDetails.Items, async u =>
+        {
+            u.JobTriggers = await VisibleTriggers(applicationId).Where(trigger => trigger.JobId == u.JobDetail.JobId).ToListAsync();
+        });
 
         // 提取中括号里面的参数值
         var rgx = new Regex(@"(?i)(?<=\[)(.*)(?=\])");
@@ -69,47 +76,22 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "AddJobDetail")]
     [HttpPost]
     [DisplayName("添加作业")]
+    [MixedScoped]
     public async Task AddJobDetailAsync(AddJobDetailRequest input)
     {
-        var isExist = await _systemJobDetailRepository.IsAnyAsync(u => u.JobId == input.JobId && u.Id != input.Id);
-        if (isExist)
-        {
+        RequirePlatformScheduler();
+        if (input.CreateType != JobCreateTypeEnum.BuiltIn || !string.IsNullOrWhiteSpace(input.ScriptCode))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var jobType = PlatformJobTypes.Resolve(input.JobType, input.AssemblyName)
+                      ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (await _systemJobDetailRepository.IsAnyAsync(u => u.JobId == input.JobId && u.Id != input.Id))
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
 
-        // 动态创建作业
-        Type jobType;
-        switch (input.CreateType)
-        {
-            case JobCreateTypeEnum.Script when string.IsNullOrEmpty(input.ScriptCode):
-                throw BusinessError.Oh(JobErrorCode.ScriptCodeEmpty);
-            case JobCreateTypeEnum.Script:
-            {
-                jobType = _dynamicJobCompiler.BuildJob(input.ScriptCode);
-
-                if (jobType.GetCustomAttributes(typeof(JobDetailAttribute)).FirstOrDefault() is not JobDetailAttribute jobDetailAttribute)
-                {
-                    throw BusinessError.Oh(JobErrorCode.JobDetailAttributeRequired);
-                }
-
-                if (jobDetailAttribute.JobId != input.JobId)
-                {
-                    throw BusinessError.Oh(JobErrorCode.JobIdMismatchWithScript);
-                }
-
-                break;
-            }
-            case JobCreateTypeEnum.Http:
-                jobType = typeof(HttpJob);
-                break;
-
-            default:
-                throw new NotSupportedException();
-        }
-
-        _schedulerFactory.AddJob(
-            JobBuilder.Create(jobType)
-                      .LoadFrom(input.Adapt<SystemJobDetailEntity>()).SetJobType(jobType));
+        var detail = input.Adapt<SystemJobDetailEntity>();
+        detail.JobScope = "Platform";
+        detail.ApplicationId = null;
+        await _systemJobDetailRepository.InsertAsync(detail);
+        _schedulerFactory.AddJob(JobBuilder.Create(jobType).LoadFrom(detail).SetJobType(jobType));
 
         // 延迟一下等待持久化写入，再执行其他字段的更新
         await Task.Delay(500);
@@ -125,64 +107,25 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "UpdateJobDetail")]
     [HttpPost]
     [DisplayName("更新作业")]
+    [MixedScoped]
     public async Task UpdateJobDetailAsync(UpdateJobDetailRequest input)
     {
-        var isExist = await _systemJobDetailRepository.IsAnyAsync(u => u.JobId == input.JobId && u.Id != input.Id);
-        if (isExist)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
-
-        var systemJobDetail = await _systemJobDetailRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (systemJobDetail.JobId != input.JobId)
-        {
-            throw BusinessError.Oh(JobErrorCode.JobIdChangeForbidden);
-        }
-
-        var scheduler = _schedulerFactory.GetJob(systemJobDetail.JobId);
-        var oldScriptCode = systemJobDetail.ScriptCode; //旧脚本代码
-        input.Adapt(systemJobDetail);
-
-        if (input.CreateType == JobCreateTypeEnum.Script)
-        {
-            if (string.IsNullOrEmpty(input.ScriptCode))
-            {
-                throw BusinessError.Oh(JobErrorCode.ScriptCodeEmpty);
-            }
-
-            if (input.ScriptCode != oldScriptCode)
-            {
-                // 动态创建作业
-                var jobType = _dynamicJobCompiler.BuildJob(input.ScriptCode);
-
-                if (jobType.GetCustomAttributes(typeof(JobDetailAttribute)).FirstOrDefault() is not JobDetailAttribute jobDetailAttribute)
-                {
-                    throw BusinessError.Oh(JobErrorCode.JobDetailAttributeRequired);
-                }
-
-                if (jobDetailAttribute.JobId != input.JobId)
-                {
-                    throw BusinessError.Oh(JobErrorCode.JobIdMismatchWithScript);
-                }
-
-                if (scheduler != null)
-                {
-                    await scheduler.UpdateDetailAsync(JobBuilder.Create(jobType).LoadFrom(systemJobDetail).SetJobType(jobType));
-                }
-            }
-        }
-        else
-        {
-            if (scheduler != null)
-            {
-                await scheduler.UpdateDetailAsync(scheduler.GetJobBuilder().LoadFrom(systemJobDetail));
-            }
-        }
-
-        // Tip: 假如这次更新有变更了 JobId，变更 JobId 后触发的持久化更新执行，会由于找不到 JobId 而更新不到数据
-        // 延迟一下等待持久化写入，再执行其他字段的更新
-        await Task.Delay(500);
-        await _systemJobDetailRepository.UpdateAsync(systemJobDetail);
+        var authorizedJob = await RequireJobMutationAsync(input.JobId, "updateJobDetail");
+        if (authorizedJob.Id != input.Id)
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (authorizedJob.JobScope == "Application")
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (input.CreateType != JobCreateTypeEnum.BuiltIn || !string.IsNullOrWhiteSpace(input.ScriptCode))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var jobType = PlatformJobTypes.Resolve(input.JobType, input.AssemblyName)
+                      ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var scheduler = _schedulerFactory.GetJob(authorizedJob.JobId);
+        input.Adapt(authorizedJob);
+        authorizedJob.JobScope = "Platform";
+        authorizedJob.ApplicationId = null;
+        if (scheduler != null)
+            await scheduler.UpdateDetailAsync(JobBuilder.Create(jobType).LoadFrom(authorizedJob).SetJobType(jobType));
+        await _systemJobDetailRepository.UpdateAsync(authorizedJob);
     }
 
     /// <summary>
@@ -192,8 +135,10 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "DeleteJobDetail")]
     [HttpPost]
     [DisplayName("删除作业")]
+    [MixedScoped]
     public async Task DeleteJobDetailAsync(DeleteJobDetailRequest input)
     {
+        await RequireJobMutationAsync(input.JobId, "deleteJobDetail");
         _schedulerFactory.RemoveJob(input.JobId);
 
         // 如果 _schedulerFactory 中不存在 JodId，则无法触发持久化，下面的代码确保作业和触发器能被删除
@@ -208,8 +153,9 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "GetJobTriggerList")]
     public async Task<List<SystemJobTriggerResponse>> GetJobTriggerListAsync([FromQuery] JobDetailRequest input)
     {
-        return await _systemJobTriggerRepository.AsQueryable()
-                                         .WhereIF(!string.IsNullOrWhiteSpace(input.JobId), u => u.JobId.Contains(input.JobId))
+        var applicationId = await ApplicationReadGuard.RequireAsync(_systemJobDetailRepository.Context, "api/systemJob/jobTriggerList", "GET");
+        return await VisibleTriggers(applicationId)
+                                         .WhereIF(!string.IsNullOrWhiteSpace(input.JobId), u => u.JobId == input.JobId)
                                          .Select<SystemJobTriggerResponse>()
                                          .ToListAsync();
     }
@@ -221,15 +167,18 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "AddJobTrigger")]
     [HttpPost]
     [DisplayName("添加触发器")]
+    [MixedScoped]
     public async Task AddJobTriggerAsync(AddJobTriggerRequest input)
     {
-        var isExist = await _systemJobTriggerRepository.IsAnyAsync(u => u.TriggerId == input.TriggerId && u.Id != input.Id);
+        await RequireJobMutationAsync(input.JobId, "addJobTrigger");
+        var isExist = await _systemJobTriggerRepository.IsAnyAsync(u => u.JobId == input.JobId && u.TriggerId == input.TriggerId);
         if (isExist)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
         }
 
         var jobTrigger = input.Adapt<SystemJobTriggerEntity>();
+        jobTrigger.Id = 0;
         jobTrigger.Args = "[" + jobTrigger.Args + "]";
 
         var scheduler = _schedulerFactory.GetJob(input.JobId);
@@ -246,9 +195,13 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "UpdateJobTrigger")]
     [HttpPost]
     [DisplayName("更新触发器")]
+    [MixedScoped]
     public async Task UpdateJobTriggerAsync(UpdateJobTriggerRequest input)
     {
-        var isExist = await _systemJobTriggerRepository.IsAnyAsync(u => u.TriggerId == input.TriggerId && u.Id != input.Id);
+        await RequireJobMutationAsync(input.JobId, "updateJobTrigger");
+        if (!await _systemJobTriggerRepository.IsAnyAsync(row => row.Id == input.Id && row.JobId == input.JobId && row.TriggerId == input.TriggerId))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var isExist = await _systemJobTriggerRepository.IsAnyAsync(u => u.JobId == input.JobId && u.TriggerId == input.TriggerId && u.Id != input.Id);
         if (isExist)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
@@ -271,8 +224,10 @@ public class SystemJobService : IAdminApiController
     [ApiDescriptionSettings(Name = "DeleteJobTrigger")]
     [HttpPost]
     [DisplayName("删除触发器")]
+    [MixedScoped]
     public async Task DeleteJobTriggerAsync(DeleteJobTriggerRequest input)
     {
+        await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "deleteJobTrigger");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
         if (scheduler != null)
         {
@@ -288,9 +243,11 @@ public class SystemJobService : IAdminApiController
     /// </summary>
     /// <returns></returns>
     [DisplayName("暂停所有作业")]
-    public void PauseAllJob()
+    [MixedScoped]
+    public async Task PauseAllJob()
     {
-        _schedulerFactory.PauseAll();
+        var jobs = await RequireScopedJobsAsync("pauseAllJob");
+        foreach (var job in jobs) _schedulerFactory.GetJob(job.JobId)?.Pause();
     }
 
     /// <summary>
@@ -298,17 +255,21 @@ public class SystemJobService : IAdminApiController
     /// </summary>
     /// <returns></returns>
     [DisplayName("启动所有作业")]
-    public void StartAllJob()
+    [MixedScoped]
+    public async Task StartAllJob()
     {
-        _schedulerFactory.StartAll();
+        var jobs = await RequireScopedJobsAsync("startAllJob");
+        foreach (var job in jobs) _schedulerFactory.GetJob(job.JobId)?.Start();
     }
 
     /// <summary>
     /// 暂停作业
     /// </summary>
     [DisplayName("暂停作业")]
-    public void PauseJob(JobDetailRequest input)
+    [MixedScoped]
+    public async Task PauseJob(JobDetailRequest input)
     {
+        await RequireJobMutationAsync(input.JobId, "pauseJob");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
         scheduler?.Pause();
     }
@@ -317,8 +278,10 @@ public class SystemJobService : IAdminApiController
     /// 启动作业
     /// </summary>
     [DisplayName("启动作业")]
-    public void StartJob(JobDetailRequest input)
+    [MixedScoped]
+    public async Task StartJob(JobDetailRequest input)
     {
+        await RequireJobMutationAsync(input.JobId, "startJob");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
         scheduler?.Start();
     }
@@ -329,8 +292,10 @@ public class SystemJobService : IAdminApiController
     /// <param name="input"></param>
     [DisplayName("执行作业")]
     [ApiDescriptionSettings(Name = "RunJob")]
+    [MixedScoped]
     public async Task RunJobAsync(JobDetailRequest input)
     {
+        await RequireJobMutationAsync(input.JobId, "runJob");
         if (await _schedulerFactory.TryRunJobAsync(input.JobId) != ScheduleResult.Succeed)
         {
             throw BusinessError.Oh(JobErrorCode.JobExecutionFailed);
@@ -341,8 +306,10 @@ public class SystemJobService : IAdminApiController
     /// 暂停触发器
     /// </summary>
     [DisplayName("暂停触发器")]
-    public void PauseTrigger(JobTriggerRequest input)
+    [MixedScoped]
+    public async Task PauseTrigger(JobTriggerRequest input)
     {
+        await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "pauseTrigger");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
         scheduler?.PauseTrigger(input.TriggerId);
     }
@@ -351,8 +318,10 @@ public class SystemJobService : IAdminApiController
     /// 启动触发器
     /// </summary>
     [DisplayName("启动触发器")]
-    public void StartTrigger(JobTriggerRequest input)
+    [MixedScoped]
+    public async Task StartTrigger(JobTriggerRequest input)
     {
+        await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "startTrigger");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
         scheduler?.StartTrigger(input.TriggerId);
     }
@@ -388,5 +357,88 @@ public class SystemJobService : IAdminApiController
         return await _systemJobClusterRepository.AsQueryable()
                                          .Select<SystemJobClusterResponse>()
                                          .ToListAsync();
+    }
+    /// <summary>任意代码与 HTTP 脚本属于平台管理，应用成员不能借调度器获得进程级能力。</summary>
+    private static void RequirePlatformScheduler()
+    {
+        var context = new HttpContextAccessor().HttpContext;
+        if (context == null || context.User.Identity?.IsAuthenticated != true
+            || !new CurrentUserContext(new HttpContextAccessor()).SuperAdmin)
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        context.Items["AuthorizedPlatformAction"] = true;
+        context.Items.Remove("AuthorizedApplicationId");
+        context.Items.Remove("AuthorizedSourceModule");
+    }
+
+    /// <summary>触发器通过 JobId 继承父作业的应用；同名父作业归属不一致时隐藏其触发器。</summary>
+    private ISugarQueryable<SystemJobTriggerEntity> VisibleTriggers(long applicationId)
+    {
+        return _systemJobTriggerRepository.AsQueryable().Where(trigger => trigger.IsDeleted == false
+            && SqlFunc.Subqueryable<SystemJobDetailEntity>().Where(job => job.JobId == trigger.JobId
+                && job.IsDeleted == false && job.JobScope == "Application" && job.ApplicationId == applicationId).Any()
+            && !SqlFunc.Subqueryable<SystemJobDetailEntity>().Where(job => job.JobId == trigger.JobId && job.IsDeleted == false
+                && (job.JobScope == null || job.JobScope != "Application" || job.ApplicationId == null || job.ApplicationId != applicationId)).Any());
+    }
+
+    /// <summary>触发器操作先验证作业权限，再核对持久化父子关系；外应用触发器不能作为本作业目标。</summary>
+    private async Task RequireTriggerMutationAsync(string jobId, string triggerId, string action)
+    {
+        await RequireJobMutationAsync(jobId, action);
+        if (!await _systemJobTriggerRepository.IsAnyAsync(row => row.JobId == jobId && row.TriggerId == triggerId))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+    }
+
+    /// <summary>按持久化 JobScope 判定平台或应用，不从选择头推断作业范围。</summary>
+    private async Task<SystemJobDetailEntity> RequireJobMutationAsync(string jobId, string action)
+    {
+        var job = await _systemJobDetailRepository.GetFirstAsync(row => row.JobId == jobId)
+                  ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var systemDispatcher = IsSystemDispatcher(job);
+        if (job.JobScope == "Platform" && job.ApplicationId == null || systemDispatcher)
+        {
+            if (systemDispatcher && job.ApplicationId != null)
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            RequirePlatformScheduler();
+            if (action is not ("pauseJob" or "pauseTrigger" or "deleteJobDetail" or "deleteJobTrigger")
+                && PlatformJobTypes.Resolve(job) == null)
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            return job;
+        }
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_systemJobDetailRepository.Context, $"api/systemJob/{action}");
+        ApplicationMutationGuard.RequireSameApplication(applicationId, job.ApplicationId);
+        if (job.JobScope != "Application")
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        return job;
+    }
+
+    /// <summary>扫描所有应用的内置作业属于系统基础设施；存量单应用标签不能授予跨应用启停权。</summary>
+    private static bool IsSystemDispatcher(SystemJobDetailEntity job)
+    {
+        return job.AssemblyName == JobAssemblyName
+            && (job.JobId == "job_gameTimeJobDispatch" && job.JobType == TimeDispatcherTypeName
+                || job.JobId == "job_homeOnlineSample" && job.JobType == HomeSamplerTypeName);
+    }
+
+    /// <summary>批量启停只操作当前已授权应用的作业，未选应用时仅平台管理员操作平台作业。</summary>
+    private async Task<List<SystemJobDetailEntity>> RequireScopedJobsAsync(string action)
+    {
+        var context = new HttpContextAccessor().HttpContext;
+        if (context != null && context.Request.Headers.ContainsKey(ApplicationAuthorizationService.ApplicationIdHeaderName))
+        {
+            var applicationId = await ApplicationMutationGuard.RequireAsync(_systemJobDetailRepository.Context, $"api/systemJob/{action}");
+            return await _systemJobDetailRepository.AsQueryable()
+                .Where(row => row.JobScope == "Application" && row.ApplicationId == applicationId
+                    && row.JobId != "job_gameTimeJobDispatch" && row.JobId != "job_homeOnlineSample").ToListAsync();
+        }
+        RequirePlatformScheduler();
+        var assembly = JobAssemblyName;
+        var dispatcher = TimeDispatcherTypeName;
+        var sampler = HomeSamplerTypeName;
+        var jobs = await _systemJobDetailRepository.AsQueryable()
+            .Where(row => row.ApplicationId == null && (row.JobScope == "Platform"
+                || row.AssemblyName == assembly && (row.JobId == "job_gameTimeJobDispatch" && row.JobType == dispatcher
+                    || row.JobId == "job_homeOnlineSample" && row.JobType == sampler))).ToListAsync();
+        if (action == "startAllJob") jobs.RemoveAll(job => PlatformJobTypes.Resolve(job) == null);
+        return jobs;
     }
 }

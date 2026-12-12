@@ -1,0 +1,203 @@
+"""独占本地业务验收栈；仅在新建临时目录写库，授权通过正式 API。"""
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+ROOT = Path(__file__).resolve().parents[2]
+
+def lower(value):
+    return {key[0].lower() + key[1:]: item for key, item in value.items()}
+
+def api(config, route, body, application=None):
+    headers = {'Content-Type': 'application/json'}
+    if config.get('token'):
+        headers['Authorization'] = 'Bearer ' + config['token']
+    if application:
+        headers['X-Application-Id'] = str(application)
+    request = urllib.request.Request(config['api'] + '/api/' + route, json.dumps(body).encode(), headers)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            result = lower(json.load(response))
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(route + ' HTTP ' + str(error.code)) from None
+    if result['code'] != 0:
+        raise RuntimeError(route + ' code=' + str(result['code']))
+    return result['data']
+
+def database(config):
+    return sqlite3.connect(config['database'], timeout=30)
+
+def snapshot(config):
+    with database(config) as db:
+        db.row_factory = sqlite3.Row
+        return {name: [dict(row) for row in db.execute(query)] for name, query in {
+            'mails': 'select id,application_id,status from game_mail_entity order by id',
+            'fulfillments': 'select application_id,order_id,status,operator_id,type from game_order_fulfillment_entity order by id',
+            'orders': 'select id,application_id,status from game_order_entity order by id',
+        }.items()} | {'deliveries': json.loads(Path(config['deliveries']).read_text())}
+
+def command():
+    config = json.loads(Path(os.environ['E2E_BUSINESS_PRIVATE']).read_text())
+    if sys.argv[1] == 'snapshot':
+        print(json.dumps(snapshot(config)))
+    else:
+        action, kind = sys.argv[1:3]
+        api(config, 'applicationMember/' + action, {'applicationId': config['applications']['B'], 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, config['applications']['B'])
+        print('Formal membership ' + action + ' completed')
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+def wait_port(process, number):
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError('Isolated process exited; inspect private logs')
+        try:
+            with socket.create_connection(('127.0.0.1', number), timeout=1):
+                return
+        except OSError:
+            time.sleep(.5)
+    raise RuntimeError('Isolated process startup timeout')
+
+def insert(db, table, values):
+    for _, name, kind, required, default, _ in db.execute('pragma table_info("' + table + '")'):
+        if name not in values and required and default is None:
+            values[name] = '' if any(t in kind.upper() for t in ('CHAR', 'TEXT', 'CLOB')) else 0
+    columns = ','.join('"' + key + '"' for key in values)
+    db.execute('insert into "' + table + '" (' + columns + ') values (' + ','.join('?' for _ in values) + ')', list(values.values()))
+
+def run():
+    work = Path(tempfile.mkdtemp(prefix='C415-business-'))
+    work.chmod(0o700)
+    password = secrets.token_hex(24) + 'aA1!'
+    api_port, ui_port = port(), port()
+    config = {'api': f'http://127.0.0.1:{api_port}', 'ui': f'http://127.0.0.1:{ui_port}', 'database': str(work / 'business.sqlite'), 'deliveries': str(work / 'deliveries.json')}
+    Path(config['deliveries']).write_text('[]')
+    private = work / 'private.json'
+    processes = []
+    receiver = None
+    try:
+        # 正常游戏服协议替身只接受两条能力路由及已准备的测试角色；不接触支付商或真实玩家。
+        records = []
+        class Receiver(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+            def do_POST(self):
+                if self.headers.get('Transfer-Encoding', '').lower() == 'chunked':
+                    chunks = []
+                    while True:
+                        size = int(self.rfile.readline().split(b';', 1)[0], 16)
+                        if size == 0:
+                            while self.rfile.readline().strip():
+                                pass
+                            break
+                        chunks.append(self.rfile.read(size))
+                        self.rfile.read(2)
+                    payload = b''.join(chunks)
+                else:
+                    payload = self.rfile.read(int(self.headers.get('Content-Length', '0')))
+                body = lower(json.loads(payload))
+                roles = body.get('roles', [body.get('playerId')])
+                allowed = {'/A/game/api/post_mail': [941500101], '/B/game/api/post_mail': [941500102], '/B/game/api/req_player_send_item': [941500102]}
+                valid = self.path in allowed and roles == allowed[self.path]
+                if valid:
+                    record = {'path': self.path, 'roles': roles}
+                    for key in ('title', 'productId', 'isSandbox'):
+                        if key in body:
+                            record[key] = body[key]
+                    records.append(record)
+                    Path(config['deliveries']).write_text(json.dumps(records))
+                self.send_response(200 if valid else 400)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({'code': 0 if valid else 400, 'message': '', 'data': json.dumps({'errorCode': 0})}).encode())
+        receiver = ThreadingHTTPServer(('127.0.0.1', 0), Receiver)
+        threading.Thread(target=receiver.serve_forever, daemon=True).start()
+        host = work / 'web'
+        shutil.copytree(ROOT.parent / 'GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/bin/Debug/net10.0', host)
+        config['binarySha256'] = hashlib.sha256((host / 'GameFrameX.Application.dll').read_bytes()).hexdigest()
+        env = dict(os.environ, GFX_SUPERADMIN_INITIAL_PASSWORD=password, GFX_DISABLE_SCHEDULE='1', ASPNETCORE_ENVIRONMENT='Development', DOTNET_PROCESSOR_COUNT='2', CORS_ORIGINS=config['ui'])
+        processes.append(subprocess.Popen(['dotnet', str(host / 'GameFrameX.Web.Api.dll'), '--DbType', 'Sqlite', '--ConnectionString', 'DataSource=' + config['database'], '--urls', config['api']], cwd=host, env=env, stdout=(work / 'Web.private.log').open('w'), stderr=subprocess.STDOUT))
+        wait_port(processes[-1], api_port)
+        config['token'] = lower(api(config, 'systemAuth/login', {'account': 'superadmin', 'password': password}))['accessToken']
+        config['applications'] = {}
+        for label in ('A', 'B'):
+            config['applications'][label] = str(lower(api(config, 'application/add', {'name': 'Business ' + label, 'code': 'BUSINESS_' + label}))['id'])
+        def role(name, keys):
+            with database(config) as db:
+                ids = [row[0] for row in db.execute('select id from global_menu_entity where is_enabled=1 and key in (' + ','.join('?' for _ in keys) + ')', keys)]
+            if len(ids) != len(keys):
+                raise RuntimeError('Missing formal menu keys for ' + name)
+            api(config, 'role/add', {'id': '0', 'name': name, 'code': name, 'usage': 1, 'isEnabled': True, 'menuIdList': ids})
+            with database(config) as db:
+                return db.execute('select id from role_entity where code=?', [name]).fetchone()[0]
+        config['roles'] = {
+            'mail': role('business_mail', ['gameMailEntity:page', 'gameMailEntity:detail', 'gameMailEntity:send']),
+            'order': role('business_order', ['gameOrderEntity:page', 'gameOrderEntity:detail']),
+            'export': role('business_export', ['gameOrderEntity:export']),
+            'send': role('business_send', ['gameOrderEntity:send']),
+        }
+        account = 'business_' + secrets.token_hex(5)
+        api(config, 'user/add', {'account': account, 'realName': 'Business acceptance', 'accountType': 888, 'roleIdList': []})
+        with database(config) as db:
+            config['user'] = str(db.execute('select id from user_entity where account=?', [account]).fetchone()[0])
+        account_password = lower(api(config, 'user/resetPwd', {'id': config['user']}))['newPassword']
+        for label, kind in [('A', 'mail'), ('B', 'order')]:
+            api(config, 'applicationMember/grant', {'applicationId': config['applications'][label], 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, config['applications'][label])
+        with database(config) as db:
+            for index, label in enumerate(('A', 'B')):
+                application = int(config['applications'][label])
+                area, player = 941500001 + index, 941500101 + index
+                insert(db, 'game_area_entity', {'id': area, 'application_id': application, 'name': 'Business area ' + label, 'is_enabled': 1, 'is_deleted': 0, 'http_manage_url': f'http://127.0.0.1:{receiver.server_port}/{label}', 'fulfillment_api_prefix': 'game/api'})
+                insert(db, 'game_role_entity', {'id': player, 'area_id': area, 'user_id': 941500201 + index, 'name': 'Business player ' + label, 'is_deleted': 0, 'is_sandbox': 1})
+                insert(db, 'game_mail_entity', {'id': 941500301 + index, 'application_id': application, 'area_id': area, 'title': 'Business mail ' + label, 'body': 'Isolated acceptance', 'status': 0, 'player_id_list_json': json.dumps([str(player)]), 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
+                insert(db, 'game_order_entity', {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'role_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), 'sku': 941500501 + index, 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())})
+            # A 的持久化草稿引用 B 角色，验证发送前归属检查及零副作用。
+            insert(db, 'game_mail_entity', {'id': 941500303, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business cross recipient', 'body': 'Must reject', 'status': 0, 'player_id_list_json': '["941500102"]', 'is_all_post': 0, 'is_deleted': 0, 'attachments_json': '[]'})
+        private.write_text(json.dumps(config))
+        private.chmod(0o600)
+        vue = work / 'vue'
+        shutil.copytree(ROOT, vue, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.git', '.e2e', 'dist', '.codegraph'))
+        (vue / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
+        env.update(VITE_API_URL=config['api'], VITE_OPEN='false', E2E_APP_URL=config['ui'], E2E_ADMIN_API_URL=config['api'], E2E_BUSINESS_PRIVATE=str(private), E2E_BUSINESS_ACCOUNT=account, E2E_BUSINESS_PASSWORD=account_password)
+        processes.append(subprocess.Popen(['pnpm', 'exec', 'vite', '--host', '127.0.0.1', '--strictPort', '--port', str(ui_port)], cwd=vue, env=env, stdout=(work / 'Vue.log').open('w'), stderr=subprocess.STDOUT))
+        wait_port(processes[-1], ui_port)
+        arguments = ['pnpm', 'exec', 'playwright', 'test', 'e2e/tests/application-business-acceptance.e2e.ts', '--project=admin', '--no-deps', '--output=' + str(work / 'results')]
+        if os.environ.get('E2E_BUSINESS_GREP'):
+            arguments.extend(['--grep', os.environ['E2E_BUSINESS_GREP']])
+        result = subprocess.run(arguments, cwd=vue, env=env, stdout=(work / 'Edge.log').open('w'), stderr=subprocess.STDOUT)
+        (work / 'snapshot.json').write_text(json.dumps(snapshot(config), indent=2))
+        (work / 'candidate.json').write_text(json.dumps({'applicationBinarySha256': config['binarySha256'], 'testSha256': hashlib.sha256((vue / 'e2e/tests/application-business-acceptance.e2e.ts').read_bytes()).hexdigest(), 'exitCode': result.returncode}, indent=2))
+        print('Evidence:', work, 'Edge exit:', result.returncode, flush=True)
+        return result.returncode
+    finally:
+        for process in reversed(processes):
+            process.terminate()
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        if receiver:
+            receiver.shutdown()
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1:
+        command()
+    else:
+        sys.exit(run())

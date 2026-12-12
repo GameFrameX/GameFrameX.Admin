@@ -286,7 +286,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
     private OnlineAssetGrantCommandService CreateService(IOnlineServerClient onlineServerClient)
     {
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
-        return new OnlineAssetGrantCommandService(onlineServerClient, factory);
+        return new OnlineAssetGrantCommandService(onlineServerClient, factory, _db);
     }
 
     public void Dispose()

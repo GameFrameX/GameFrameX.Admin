@@ -50,6 +50,7 @@ internal static class Program
 
         // 主库连接启动参数（--DbType/--ConnectionString 与 DBTYPE/CONNECTIONSTRING 环境变量，命令行优先）以最高优先级进入配置管线
         builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions);
+        if (GameFrameX.Application.OwnershipMigration.OwnershipMigrationCommand.TryRun(builder.Configuration)) return;
 
         if (builder.Environment.IsDevelopment())
         {
@@ -95,6 +96,8 @@ internal static class Program
         // 基类服务面：FeatureSwitchDeliveryResolver 等共享实现以 SqlSugarRepository<T> 为构造参数（冻结契约），
         // DI 不做基类向上匹配，须显式注册开放泛型基类 -> Repository<T> 实现（与上行为不同 descriptor，仓储无状态可各自实例化）
         builder.Services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
+        builder.Services.AddScoped<ApplicationRuntimeResolver>();
+        builder.Services.AddScoped<ApplicationPlayerProfileService>();
         builder.Services.AddCache(); // 注册 ICache（MemoryCacheService 实现）
         //  传输签名验证：SignatureValidation 节配置，默认关闭，与客户端同版本上线时打开
         builder.Services.Configure<SignatureValidationOptions>(builder.Configuration.GetSection("SignatureValidation"));

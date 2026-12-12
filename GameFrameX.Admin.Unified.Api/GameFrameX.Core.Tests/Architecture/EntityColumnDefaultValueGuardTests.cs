@@ -1,17 +1,40 @@
 using System.Reflection;
+using GameFrameX.Core.SqlSugar.OwnershipMigration;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Business.Game;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
 // 2026-09-11 列默认值守护测试（password_configured 23502 事故政策收口； / 起全量强制）。
-// 政策：实体非 nullable 值类型列必须带 SugarColumn.DefaultValue——PG 11+ 加带 DEFAULT 的 NOT NULL 列
+// 政策：通用 CodeFirst 演化的非 nullable 值类型列必须带 SugarColumn.DefaultValue；PG 11+ 原生加带默认值的 NOT NULL 列
 // 是零重写元数据操作，存量行直接读默认值，CodeFirst 演化不再触发 23502（两次事故：2026-07 global_menu
 // 四列 EnsureColumn 修补、2026-09-11 password_configured）。规范见
 // gfx-doc/decisions/2026-09-11-codefirst-column-default-policy.md。
 // 322 条存量违规已于 （2026-09-11）全量补 DefaultValue 清零，基线快照文件与只减不增豁免机制随之删除；
 // 本测试自此严格断言零违规。真正可选的业务列走 IsNullable = true + C# 可空类型（bool?/int?），不进本守护范围。
 // DDL 行为回归（存量库加列不炸、老行默认值、存量 NULL 回填）由 CodeFirstSchemaEvolutionPostgresTests 连真实 PG 锁定。
+// 必填归属标识由受控迁移先可空加列、可信回填、再 NOT NULL + 正值 CHECK；不得伪造默认应用。
+// 精确范围来自产品迁移清单；真实 PG/SQLite 的缺失/零值拒绝由 OwnershipMigrationSchemaTests 覆盖。
 public sealed class EntityColumnDefaultValueGuardTests
 {
+    [Fact]
+    public void ControlledOwnershipIdentifiers_HaveNoDefaultApplication()
+    {
+        foreach (var type in OwnershipMigrationSchema.DirectEntityTypes
+                     .Except(OwnershipMigrationSchema.AuditEntityTypes)
+                     .Concat(new[] { typeof(ApplicationMemberEntity), typeof(GameAppPlayerProfileEntity) }))
+        {
+            var property = type.GetProperty(nameof(GameAppPlayerProfileEntity.ApplicationId))!;
+            Assert.Equal(typeof(long), property.PropertyType);
+            var column = property.GetCustomAttribute<global::SqlSugar.SugarColumn>()!;
+            Assert.False(column.IsNullable);
+            Assert.True(string.IsNullOrEmpty(column.DefaultValue), type.FullName);
+        }
+        Assert.True(string.IsNullOrEmpty(typeof(GameAppPlayerProfileEntity)
+            .GetProperty(nameof(GameAppPlayerProfileEntity.UserId))!
+            .GetCustomAttribute<global::SqlSugar.SugarColumn>()!.DefaultValue));
+    }
+
     [Fact]
     public void NonNullableValueTypeColumns_CarryDefaultValue()
     {
@@ -103,6 +126,15 @@ public sealed class EntityColumnDefaultValueGuardTests
         }
 
         if (sugarColumn.IsPrimaryKey || sugarColumn.IsIdentity || sugarColumn.IsIgnore)
+        {
+            return false;
+        }
+        // 仅允许产品迁移明确负责的必填标识；其他字段与旧实体仍执行默认值政策。
+        if (property.PropertyType == typeof(long)
+            && (property.Name == nameof(GameAppPlayerProfileEntity.ApplicationId)
+                && (OwnershipMigrationSchema.DirectEntityTypes.Contains(entityType) && !OwnershipMigrationSchema.AuditEntityTypes.Contains(entityType)
+                    || entityType == typeof(ApplicationMemberEntity) || entityType == typeof(GameAppPlayerProfileEntity))
+                || entityType == typeof(GameAppPlayerProfileEntity) && property.Name == nameof(GameAppPlayerProfileEntity.UserId)))
         {
             return false;
         }

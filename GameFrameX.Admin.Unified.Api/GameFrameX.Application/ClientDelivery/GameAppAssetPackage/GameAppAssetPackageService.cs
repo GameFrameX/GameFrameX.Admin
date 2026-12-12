@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.GameAppAssetPackage.Dto;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackage;
@@ -29,9 +30,11 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
     [HttpPost(CrudActionRoutes.Select)]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackage/select");
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await Repository.AsQueryable()
+                                    .Where(u => u.ApplicationId == applicationId)
                                     .Where(u => u.IsDeleted == false)
                                     .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                                  (u.Name ?? string.Empty).Contains(searchKey))
@@ -42,7 +45,7 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
     }
 
     /// <summary>
-    /// 新增前校验主库内资源包名称唯一。
+    /// 新增前校验当前应用未软删资源包的名称唯一。
     /// </summary>
     protected override async Task OnAddingAsync(AddGameAppAssetPackageRequest input)
     {
@@ -50,7 +53,7 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
     }
 
     /// <summary>
-    /// 更新前校验记录存在并校验主库内名称唯一。
+    /// 更新前校验记录归属，并验证本应用未软删资源包的名称唯一。
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameAppAssetPackageRequest input)
     {
@@ -65,8 +68,10 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
 
     private async Task CheckPackageNameUniqueAsync(string name, long? excludeId = null)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/gameAppAssetPackage/update" : "api/gameAppAssetPackage/add");
         var normalized = name?.Trim() ?? string.Empty;
-        var query = Repository.AsQueryable().Where(u => u.Name == normalized);
+        var query = Repository.AsQueryable().ClearFilter().Where(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Name == normalized);
         if (excludeId.HasValue)
         {
             var id = excludeId.Value;

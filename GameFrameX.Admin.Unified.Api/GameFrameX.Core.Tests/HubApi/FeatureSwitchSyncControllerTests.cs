@@ -54,6 +54,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         mainDb = provider;
         var controller = new FeatureSwitchSyncController(new FeatureSwitchDeliveryResolver(repository));
         var context = new DefaultHttpContext();
+        if (includeContext) context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L;
         controller.ControllerContext = new ControllerContext { HttpContext = context, };
         return controller;
     }
@@ -68,6 +69,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
     {
         return new GameAppFeatureSwitchEntity
         {
+            ApplicationId = 110,
             Id = id,
             SwitchKey = switchKey,
             DisplayName = switchKey,
@@ -183,17 +185,15 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
     }
 
     /// <summary>
-    /// 不需要任何作用域上下文，机器身份由管线中的 HMAC 中间件验证。
+    /// 缺少已验签的机器应用上下文时拒绝同步。
     /// </summary>
     [Fact]
-    public async Task Sync_WithoutLegacyScopeContext_ReadsMainDatabase()
+    public async Task Sync_WithoutMachineContext_IsRejected()
     {
         var controller = CreateController(out _, includeContext: false);
 
-        var result = await controller.Sync(new FeatureSwitchSyncRequest());
-
-        var root = ClientApiResultReader.Read(result);
-        Assert.Equal(0, ClientApiResultReader.Code(root));
+        var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Sync(new FeatureSwitchSyncRequest()));
+        Assert.Equal(403, error.StatusCode);
     }
 
     /// <summary>

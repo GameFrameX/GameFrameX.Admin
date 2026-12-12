@@ -1,3 +1,4 @@
+using GameFrameX.Core.Export;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Entity.Enum;
@@ -11,6 +12,13 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder;
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrderEntity, AddGameOrderEntityRequest, UpdateGameOrderEntityRequest, GameOrderResponse, PageGameOrderEntityRequest>
 {
+    // 订单导出只提供运营页面展示的字段，支付回执与内部交易载荷不进入工作簿。
+    private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Id", "Status", "Amount", "AreaId", "RoleId", "AccountId", "Content", "PayChannel",
+        "Sku", "Channel", "IsSandbox", "AdventureSuffix", "OrderId", "SubChannel", "RoleRegisterTime", "CreatedTime",
+    };
+
     private readonly GameOrderShipService _shipService;
     private readonly CurrentUserContext _currentUserContext;
 
@@ -18,6 +26,16 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     {
         _shipService = shipService;
         _currentUserContext = currentUserContext;
+    }
+
+    /// <summary>按当前应用的订单导出权限和列表筛选条件生成 Excel。</summary>
+    [HttpPost(CrudActionRoutes.Export)]
+    [ApiDescriptionSettings(Name = "Export")]
+    [NonUnify]
+    [DisplayName("导出游戏订单")]
+    public Task<IActionResult> ExportAsync(DataExportRequest<PageGameOrderEntityRequest> input)
+    {
+        return ExportCoreAsync(input.Query, input.Columns.Where(column => ExportFields.Contains(column.Field)).ToList(), input.Range, "游戏订单");
     }
 
     /// <summary>
@@ -28,9 +46,35 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
         throw new Exception("游戏订单由客户端下单链路产生，不支持通过管理后台直接创建");
     }
 
+    /// <summary>订单编辑保留持久化应用，并校验更改后的区服与角色关联。</summary>
+    protected override async Task OnUpdatingAsync(UpdateGameOrderEntityRequest input)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOrder/update");
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false)
+                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        input.Adapt(entity);
+        entity.ApplicationId = applicationId;
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, entity, applicationId);
+    }
+
+    /// <summary>详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。</summary>
+    [HttpGet(CrudActionRoutes.Detail)]
+    [ApiDescriptionSettings(Name = "Detail")]
+    public override async Task<GameOrderResponse> GetAsync([FromQuery] BaseIdRequest input)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrder/detail", "GET");
+        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Where(order => order.Id == input.Id && SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                .Where(area => area.Id == order.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any())
+            .Select<GameOrderResponse>().FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+    }
+
     protected override ISugarQueryable<GameOrderResponse> BuildPageQuery(PageGameOrderEntityRequest input)
     {
         return Repository.AsQueryable()
+                         // 列表与报表使用同一有效父区服集合，损坏的跨应用关联不计入分页总数。
+                         .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                             .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
                          .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.RoleId), u => u.RoleId == input.RoleId)
                          .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
@@ -49,13 +93,19 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     }
 
     /// <summary>
-    /// 订单统计汇总
+    /// 独立校验统计动作后，仅汇总当前应用有效区服的订单；区服筛选不扩大应用范围。
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Summary")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<GameOrderSummaryResponse> SummaryAsync(PageGameOrderEntityRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrder/summary");
+        // 范围先于金额和数量聚合，全部区服也只包含当前应用的有效区服。
         var baseQuery = Repository.AsQueryable()
+                                  .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
+                                  .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+                                      .Where(area => area.Id == u.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any())
                                   .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.RoleId), u => u.RoleId == input.RoleId)
                                   .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
@@ -73,16 +123,16 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
 
         var paidStatuses = new[] { OrderStatusEnum.NotShipped, OrderStatusEnum.Shipped, OrderStatusEnum.InitiateRefund, OrderStatusEnum.RefundRefused, OrderStatusEnum.Completed, };
 
-        var totalStats = await baseQuery
+        var totalStats = await baseQuery.Clone()
                                .Select(u => new AggregateRow { Amount = SqlFunc.AggregateSum(u.Amount), Count = SqlFunc.AggregateCount(u.Id), })
                                .FirstAsync();
 
-        var paidQuery = baseQuery.Where(u => paidStatuses.Contains(u.Status));
+        var paidQuery = baseQuery.Clone().Where(u => paidStatuses.Contains(u.Status));
         var paidStats = await paidQuery
                               .Select(u => new AggregateRow { Amount = SqlFunc.AggregateSum(u.Amount), Count = SqlFunc.AggregateCount(u.Id), })
                               .FirstAsync();
 
-        var channelBreakdown = await baseQuery.GroupBy(u => u.PayChannel)
+        var channelBreakdown = await baseQuery.Clone().GroupBy(u => u.PayChannel)
                                               .Select(u => new GameOrderChannelBreakdownResponse
                                               {
                                                   PayChannel = u.PayChannel,
@@ -91,7 +141,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                                               })
                                               .ToListAsync();
 
-        var statusBreakdown = await baseQuery.GroupBy(u => u.Status)
+        var statusBreakdown = await baseQuery.Clone().GroupBy(u => u.Status)
                                              .Select(u => new GameOrderStatusBreakdownResponse
                                              {
                                                  Status = u.Status,
@@ -119,6 +169,11 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     [ApiDescriptionSettings(Name = "Send")]
     public async Task SendAsync(AddGameOrderEntityRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOrder/send");
+        var order = await Repository.GetFirstAsync(u => u.Id == input.Id && u.IsDeleted == false)
+                    ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
         await _shipService.CompensateAsync(input.Id, "人工补发", _currentUserContext.UserId);
     }
 

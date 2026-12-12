@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 using GameFrameX.Entity.Enum;
@@ -77,9 +78,11 @@ public class GameAppPackageService
     [ApiDescriptionSettings(Name = "Select")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppPackage/select");
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var packages = await Repository.AsQueryable()
+                                       .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
                                        .Where(u => u.IsEnabled != false)
                                        .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                                     u.Name.Contains(searchKey) ||
@@ -111,10 +114,12 @@ public class GameAppPackageService
     /// </summary>
     public override async Task<GameAppPackageResponse> AddAsync(AddGameAppPackageRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/add");
         await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind);
         var channel = await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId);
 
         var entity = input.Adapt<GameAppPackageEntity>();
+        entity.ApplicationId = applicationId;
         NormalizePackageKind(entity);
         FillChannel(entity, channel);
         await FillSnapshotsAsync(entity);
@@ -123,7 +128,7 @@ public class GameAppPackageService
 
         if (entity.IsDefault)
         {
-            await ClearOtherDefaultsAsync(entity.Id);
+            await ClearOtherDefaultsAsync(entity.Id, applicationId);
         }
 
         var output = entity.Adapt<GameAppPackageResponse>();
@@ -135,11 +140,15 @@ public class GameAppPackageService
     /// </summary>
     public override async Task UpdateAsync(UpdateGameAppPackageRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/update");
+        var existing = await Repository.AsQueryable().Filter(null, true).FirstAsync(u => u.Id == input.Id && u.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing?.ApplicationId);
         await ApplyImmutableFieldsAsync(input);
         await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind, input.Id);
         var channel = await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId, input.Id);
 
         var entity = input.Adapt<GameAppPackageEntity>();
+        entity.ApplicationId = applicationId;
         NormalizePackageKind(entity);
         FillChannel(entity, channel);
         await FillSnapshotsAsync(entity);
@@ -150,7 +159,7 @@ public class GameAppPackageService
 
         if (input.IsDefault)
         {
-            await ClearOtherDefaultsAsync(input.Id);
+            await ClearOtherDefaultsAsync(input.Id, applicationId);
         }
     }
 
@@ -178,7 +187,7 @@ public class GameAppPackageService
 
         if (entity.IsDefault)
         {
-            await ClearOtherDefaultsAsync(entity.Id);
+            await ClearOtherDefaultsAsync(entity.Id, entity.ApplicationId);
         }
     }
 
@@ -211,7 +220,7 @@ public class GameAppPackageService
 
         if (input.IsDefault)
         {
-            await ClearOtherDefaultsAsync(input.Id);
+            await ClearOtherDefaultsAsync(input.Id, entity.ApplicationId);
         }
     }
 
@@ -222,7 +231,9 @@ public class GameAppPackageService
     [ApiDescriptionSettings(Name = "List")]
     public async Task<List<GameAppPackageListResponse>> ListAsync()
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppPackage/list", "GET");
         return await Repository.AsQueryable()
+                               .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
                                .Where(u => u.IsEnabled != false)
                                .OrderByDescending(u => u.IsDefault)
                                .OrderBy(u => u.CreatedTime)
@@ -244,10 +255,12 @@ public class GameAppPackageService
     [ApiDescriptionSettings(Name = "SetStatus")]
     public async Task SetStatusAsync(SetGameAppPackageStatusRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/setStatus");
         var entity = await Repository.AsQueryable()
                                      .Filter(null, true)
                                      .Where(u => u.IsDeleted == false)
-                                     .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh("分包不存在");
+                                     .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         entity.IsEnabled = input.IsEnabled;
         if (!input.IsEnabled)
         {
@@ -264,13 +277,15 @@ public class GameAppPackageService
     [ApiDescriptionSettings(Name = "SetDefault")]
     public async Task SetDefaultAsync(BaseIdRequest input)
     {
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh("分包不存在");
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/setDefault");
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         if (entity.IsEnabled == false)
         {
             throw BusinessError.Oh("停用分包不能设为默认");
         }
 
-        await ClearOtherDefaultsAsync(entity.Id);
+        await ClearOtherDefaultsAsync(entity.Id, applicationId);
         entity.IsDefault = true;
         await Repository.AsUpdateable(entity).UpdateColumns(u => u.IsDefault).ExecuteCommandAsync();
     }
@@ -280,17 +295,22 @@ public class GameAppPackageService
     /// </summary>
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh("分包不存在");
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/delete");
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         entity.IsDefault = false;
         await Repository.AsUpdateable(entity).UpdateColumns(u => u.IsDefault).ExecuteCommandAsync();
         await Repository.FakeDeleteAsync(entity);
     }
 
+    /// <summary>包名在本应用未软删记录内唯一；停用不释放名称，业务渠道必须属于同一应用。</summary>
     private async Task<GameFrameX.Entity.System.ChannelDefinition> ValidatePackageAsync(string packageName, string platformCode, long channelId, long? excludeId = null)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/gameAppPackage/update" : "api/gameAppPackage/add");
         var exists = excludeId.HasValue
-                         ? await Repository.IsAnyAsync(u => u.PackageName == packageName && u.Id != excludeId.Value)
-                         : await Repository.IsAnyAsync(u => u.PackageName == packageName);
+                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.PackageName == packageName && u.Id != excludeId.Value)
+                         : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.PackageName == packageName);
         if (exists)
         {
             throw BusinessError.Oh("包名已存在");
@@ -302,12 +322,12 @@ public class GameAppPackageService
             throw BusinessError.Oh("平台不存在或已停用");
         }
 
-        return await ResolveAvailableChannelAsync(channelId);
+        return await ResolveAvailableChannelAsync(channelId, applicationId);
     }
 
     private async Task ApplyImmutableFieldsAsync(UpdateGameAppPackageRequest input)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh("分包不存在");
+        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         input.PackageName = existing.PackageName;
         input.PlatformCode = existing.PlatformCode;
         input.ChannelId = existing.ChannelId;
@@ -326,8 +346,11 @@ public class GameAppPackageService
         {
             throw BusinessError.Oh("子包不能继承自身");
         }
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            currentId.HasValue ? "api/gameAppPackage/update" : "api/gameAppPackage/add");
 
-        var parent = await Repository.GetFirstAsync(u => u.Id == parentPackageId.Value) ?? throw BusinessError.Oh("母包不存在");
+        var parent = await Repository.GetFirstAsync(u => u.Id == parentPackageId.Value) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, parent.ApplicationId);
         if (parent.ParentPackageId.HasValue)
         {
             throw BusinessError.Oh("子包最多只能继承一层母包");
@@ -365,7 +388,7 @@ public class GameAppPackageService
         entity.PlatformName = platform?.Name ?? entity.PlatformCode;
         if (entity.ChannelId > 0)
         {
-            var channel = await FindAvailableChannelByIdAsync(entity.ChannelId);
+            var channel = await FindAvailableChannelByIdAsync(entity.ChannelId, entity.ApplicationId);
             if (channel != null)
             {
                 FillChannel(entity, channel);
@@ -376,13 +399,13 @@ public class GameAppPackageService
         entity.ChannelName = entity.ChannelName ?? entity.ChannelCode;
     }
 
-    private async Task<GameFrameX.Entity.System.ChannelDefinition> ResolveAvailableChannelAsync(long channelId)
+    private async Task<GameFrameX.Entity.System.ChannelDefinition> ResolveAvailableChannelAsync(long channelId, long applicationId)
     {
-        var channel = channelId > 0 ? await FindAvailableChannelByIdAsync(channelId) : null;
-        return channel ?? throw BusinessError.Oh("渠道不存在或已停用");
+        var channel = channelId > 0 ? await FindAvailableChannelByIdAsync(channelId, applicationId) : null;
+        return channel ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
-    private async Task<GameFrameX.Entity.System.ChannelDefinition> FindAvailableChannelByIdAsync(long channelId)
+    private async Task<GameFrameX.Entity.System.ChannelDefinition> FindAvailableChannelByIdAsync(long channelId, long applicationId)
     {
         var globalChannel = await _globalChannelDefinitionRepository.AsQueryable()
                                                                     .Filter(null, true)
@@ -398,6 +421,7 @@ public class GameAppPackageService
         return await _channelDefinitionRepository.AsQueryable()
                                                        .Filter(null, true)
                                                        .Where(u => u.IsDeleted == false)
+                                                       .Where(u => u.ApplicationId == applicationId)
                                                        .Where(u => (u.IsEnabled == true || u.IsEnabled == null))
                                                        .FirstAsync(u => u.Id == channelId);
     }
@@ -416,11 +440,12 @@ public class GameAppPackageService
                    : $"{packageName} / {packageVersion}";
     }
 
-    private async Task ClearOtherDefaultsAsync(long currentPackageId)
+    private async Task ClearOtherDefaultsAsync(long currentPackageId, long applicationId)
     {
         await Repository.AsUpdateable()
                         .SetColumns(u => u.IsDefault == false)
                         .Where(u => u.Id != currentPackageId && u.IsDefault)
+                        .Where(u => u.ApplicationId == applicationId)
                         .ExecuteCommandAsync();
     }
 }

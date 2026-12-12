@@ -51,14 +51,34 @@ public class GameMailService
     /// </summary>
     protected override async Task OnAddingAsync(AddGameMailEntityRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/add");
+        await ValidateTargetsAsync(input, applicationId);
+    }
+
+    /// <summary>写入或发信前整批校验收件人与道具归属；未知或跨应用目标统一拒绝，不截取可发送子集。</summary>
+    private async Task ValidateTargetsAsync(GameMailBaseRequest input, long applicationId)
+    {
+        if (!long.TryParse(input.AreaId, out var areaId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+        var area = await _gameAreaEntityRepository.GetFirstAsync(u => u.Id == areaId && u.IsDeleted == false)
+                   ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (area.ApplicationId <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, area.ApplicationId);
 
         if (!input.IsAllPost)
         {
-            var playerIdList = JsonHelper.Deserialize<List<string>>(input.PlayerIdListJson);
-            var listAsync = await Repository.AsSugarClient().Queryable<Entity.Business.Game.GameRoleEntity>().Where(m => playerIdList.Contains(m.Id.ToString())).ToListAsync();
-            if (listAsync.Count != playerIdList.Count)
+            var playerIds = JsonHelper.Deserialize<List<string>>(input.PlayerIdListJson).Distinct().ToList();
+            var count = await Repository.AsSugarClient().Queryable<Entity.Business.Game.GameRoleEntity>()
+                .Where(role => role.AreaId == area.Id && role.IsDeleted == false && playerIds.Contains(role.Id.ToString()))
+                .CountAsync();
+            if (count != playerIds.Count)
             {
-                throw new Exception("有玩家的ID不存在");
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             }
         }
 
@@ -71,9 +91,13 @@ public class GameMailService
             var goodsIds = list.Select(p => p.Id).Distinct().ToList();
             var goodsDict = (await Repository.AsSugarClient()
                                              .Queryable<Entity.Business.Game.GameGoodsEntity>()
-                                             .Where(m => goodsIds.Contains(m.Id))
+                                             .Where(m => goodsIds.Contains(m.Id) && m.ApplicationId == area.ApplicationId && m.IsDeleted == false)
                                              .ToListAsync())
                 .ToDictionary(m => m.Id);
+            if (goodsDict.Count != goodsIds.Count)
+            {
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            }
 
             var newList = new List<GamePropItem>();
             foreach (var attachmentItem in list)
@@ -94,11 +118,16 @@ public class GameMailService
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameMailEntityRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         }
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
+        if (existing.Status != GameMailStatus.Draft)
+            throw BusinessError.Oh("仅草稿可编辑；发送中或结果未知的邮件须先核对游戏服记录。");
+        await ValidateTargetsAsync(input, applicationId);
     }
 
     /// <summary>
@@ -110,16 +139,18 @@ public class GameMailService
     [ApiDescriptionSettings(Name = "Send")]
     public async Task SendAsync(BaseIdRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/send");
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        if (entity.Status == GameMailStatus.Invalid)
-        {
-            throw new Exception("邮件已过期了,无法发送");
-        }
-
-        if (entity.Status == GameMailStatus.Sent)
-        {
-            throw new Exception("邮件已发送过了。不要重复发送");
-        }
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+        // 发送前重新校验持久化收件人与附件，历史草稿和编辑后的草稿同样受应用边界约束。
+        var gameAreaEntity = await _gameAreaEntityRepository.GetFirstAsync(u => u.Id == entity.AreaId && u.IsDeleted == false
+            && u.ApplicationId == entity.ApplicationId && u.ApplicationId > 0)
+            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var validation = entity.Adapt<AddGameMailEntityRequest>();
+        await ValidateTargetsAsync(validation, applicationId);
+        entity.AttachmentsJson = validation.AttachmentsJson;
+        if (entity.Status != GameMailStatus.Draft)
+            throw BusinessError.Oh("邮件已处理、正在发送或结果未知，禁止重复发送；请核对游戏服记录。");
 
         List<long> playerIdArray;
 
@@ -158,13 +189,13 @@ public class GameMailService
             }
         }
 
-        var gameAreaEntity = await _gameAreaEntityRepository.GetSingleAsync(u => u.Id == entity.AreaId);
+        if (!await GameMailDeliveryClaim.TryClaimAsync(Repository.Context, entity))
+            throw BusinessError.Oh("邮件已变化或发送权已被占用，禁止重复发送。");
         var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
         if (resultData.IsSuccess)
         {
-            entity.Status = GameMailStatus.Sent;
-            await Repository.AsSugarClient().Updateable(entity).ExecuteCommandAsync();
+            await GameMailDeliveryClaim.CompleteAsync(Repository.Context, entity);
             return;
         }
 

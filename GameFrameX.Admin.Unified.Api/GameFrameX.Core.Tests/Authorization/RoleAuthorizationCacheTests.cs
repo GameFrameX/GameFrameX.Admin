@@ -21,6 +21,7 @@ using Microsoft.Extensions.Options;
 namespace GameFrameX.Core.Tests.Authorization;
 
 /// <summary>预热缓存后修改授权，稳定菜单 Id 的授权结果必须立即更新。</summary>
+[Collection("MenuSeedCatalog")]
 public sealed class RoleAuthorizationCacheTests : IDisposable
 {
     private readonly ClientApiTestDb _database = new();
@@ -34,7 +35,19 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
     public RoleAuthorizationCacheTests()
     {
         MenuSeedCatalogTestData.LoadSampleMenus();
-        _database.InitBusinessTables(typeof(GlobalMenuEntity), typeof(RoleEntity), typeof(RoleMenuEntity), typeof(UserRoleEntity));
+        _database.InitBusinessTables(typeof(GlobalMenuEntity), typeof(RoleEntity), typeof(RoleMenuEntity), typeof(UserRoleEntity),
+            typeof(GlobalApiEndpointEntity), typeof(GlobalMenuEndpointEntity));
+        // 正式权限只接受显式端点动作绑定；此夹具的两个动作均为平台操作。
+        _database.MainDb.Insertable(new[]
+        {
+            new GlobalApiEndpointEntity { Id = 201, HttpMethod = "POST", RoutePath = "api/cacheTest/first", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false },
+            new GlobalApiEndpointEntity { Id = 202, HttpMethod = "POST", RoutePath = "api/cacheTest/second", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false },
+        }).ExecuteCommand();
+        _database.MainDb.Insertable(new[]
+        {
+            new GlobalMenuEndpointEntity { Id = 301, MenuId = 101, EndpointId = 201 },
+            new GlobalMenuEndpointEntity { Id = 302, MenuId = 102, EndpointId = 202 },
+        }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
             new GlobalMenuEntity { Id = 101, Key = "cache-test:first", Title = "First", Type = MenuTypeEnum.Button, IsEnabled = true, IsDeleted = false },

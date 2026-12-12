@@ -1,15 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { navigateByMenu } from './helpers';
+import { navigateByMenu, selectTestApplication, shot } from './helpers';
 
-//  / 集成第 2 轮：业务管理员账号与 sys_admin 角色的全部非超管菜单授权
-// 已由 Web.Api 首启种子引导（GAMEFRAMEX_ADMIN_INITIAL_ACCOUNT / _PASSWORD）创建，
-// 原 admin-menu-fixture 的 role/grantMenu 主动授权例外随之删除；本文件只保留：
-// 1. 隔离栈守卫（防止误打共享栈）；
-// 2. 信封字段读取工具（供向导用例解析响应）；
-// 3. 合服复核人账号的产品路径准备：由引导出来的 admin 在「账号管理」真实界面创建，
-//  并通过「重置密码」取得明文初始口令，写入 state 目录供合服用例读取（不入证据目录）。
+// 授权通过应用管理/成员页面完成；本文件不写角色或成员数据库，不代发权限请求。
 export function readField(value: unknown, name: string): unknown {
   if (!value || typeof value !== 'object') return undefined;
   const record = value as Record<string, unknown>;
@@ -31,8 +25,8 @@ export function isolatedAdminOrigin(): string {
 
 export const REVIEWER_CREDENTIALS_FILE = 'e2e/.e2e/state/reviewer-credentials.json';
 
-// 「账号管理」真实界面准备合服复核人：不存在则新增（绑定 sys_admin），随后重置密码取回明文口令。
-export async function ensureMergeReviewer(page: Page, account: string, realName: string): Promise<void> {
+// 通过账号管理页面创建平台账号并取回初始口令。应用成员关系由用例另行授予。
+export async function preparePlatformAccount(page: Page, account: string, realName: string): Promise<string> {
   await navigateByMenu(page, '账号管理', '系统');
   const table = page.locator('.p-datatable-tbody');
   await expect(table).toBeVisible({ timeout: 20_000 });
@@ -54,7 +48,7 @@ export async function ensureMergeReviewer(page: Page, account: string, realName:
     const birthday = dialog.getByRole('combobox', { name: '出生日期' });
     await birthday.fill('1990-01-01');
     await birthday.press('Enter');
-    // 角色集合：绑定种子引导出的 sys_admin（全部非超管菜单）
+    // sys_admin 只提供平台动作；业务授权随后经正式应用成员页独立授予。
     await dialog.locator('.p-multiselect').click();
     await page.getByRole('option', { name: /sys_admin|系统管理员/ }).first().click();
     await page.keyboard.press('Escape');
@@ -88,12 +82,17 @@ export async function ensureMergeReviewer(page: Page, account: string, realName:
   await expect(toast).toBeVisible({ timeout: 15_000 });
   const toastText = (await toast.innerText()).trim();
   const match = toastText.match(/[:：]\s*(\S+)\s*$/);
-  expect(match, `重置密码 toast 应包含明文口令：${toastText.slice(0, 40)}`).toBeTruthy();
+  expect(match, '重置密码响应应包含初始口令，内容不写入报告').toBeTruthy();
   const password = match![1];
 
-  // 口令可用性即刻验证：复核人真实表单登录（本页上下文先退出由调用方负责）
-  await mkdir(dirname(REVIEWER_CREDENTIALS_FILE), { recursive: true });
-  await writeFile(REVIEWER_CREDENTIALS_FILE, JSON.stringify({ account, password }, null, 2), 'utf-8');
+  await expect(toast).toBeHidden({ timeout: 15_000 });
+  return password;
+}
+
+export async function ensureMergeReviewer(page: Page, account: string, realName: string): Promise<void> {
+  const password = await preparePlatformAccount(page, account, realName);
+  await mkdir(dirname(REVIEWER_CREDENTIALS_FILE), { recursive: true, mode: 0o700 });
+  await writeFile(REVIEWER_CREDENTIALS_FILE, JSON.stringify({ account, password }, null, 2), { encoding: 'utf-8', mode: 0o600 });
 }
 
 // 合服用例读取复核人凭证：环境变量优先，回落到 setup 写入的 state 文件。
@@ -108,5 +107,68 @@ export async function readMergeReviewerCredentials(): Promise<{ account: string;
   expect(parsed.account, '复核人凭证文件缺少账号').toBeTruthy();
   expect(parsed.password, '复核人凭证文件缺少口令').toBeTruthy();
   return parsed;
+}
+
+export async function findAccountId(page: Page, account: string): Promise<string> {
+  await navigateByMenu(page, '账号管理', '系统');
+  await page.locator('label:has-text("账号")').locator('..').locator('input').fill(account);
+  const pending = page.waitForResponse(response => response.url().includes('/api/user/page') && response.request().method() === 'POST');
+  await page.getByRole('button', { name: '查询', exact: true }).click();
+  const response = await pending;
+  expect(response.ok()).toBe(true);
+  const envelope = await response.json();
+  expect(envelope.code).toBe(0);
+  const items = readField(envelope.data, 'items') as unknown[];
+  const user = items.find(item => readField(item, 'account') === account);
+  expect(user, '账号管理实际查询必须返回目标账号').toBeTruthy();
+  await expect(page.getByRole('row').filter({ hasText: account })).toBeVisible();
+  return String(readField(user, 'id'));
+}
+
+export async function grantTestApplicationAdministrator(page: Page, userId: string, account: string): Promise<void> {
+  await navigateByMenu(page, '应用成员', '系统');
+  const pendingRoles = page.waitForResponse(response => response.url().includes('/api/applicationMember/grantableRoles'));
+  await page.getByRole('button', { name: '授予角色', exact: true }).first().click();
+  const rolesResponse = await pendingRoles;
+  expect(rolesResponse.ok()).toBe(true);
+  const roles = (await rolesResponse.json()).data as unknown[];
+  const administrator = roles.find(role => /应用管理员/.test(String(readField(role, 'name'))));
+  expect(administrator, '显式授权使用正式应用管理员模板').toBeTruthy();
+  const dialog = page.getByRole('dialog', { name: '授予角色', exact: true });
+  await dialog.getByLabel('已有后台账号 ID', { exact: true }).fill(userId);
+  await dialog.locator('.p-multiselect').click();
+  await page.getByRole('option', { name: String(readField(administrator, 'name')), exact: true }).click();
+  await dialog.locator('.p-multiselect-dropdown').click();
+  await expect(page.locator('.p-multiselect-overlay:visible')).toHaveCount(0);
+  const pending = page.waitForResponse(response => response.url().includes('/api/applicationMember/grant'));
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  const response = await pending;
+  expect(response.ok()).toBe(true);
+  expect((await response.json()).code).toBe(0);
+  expect(response.request().postDataJSON().userId).toBe(userId);
+  await expect(dialog).toBeHidden();
+  await navigateByMenu(page, '应用成员', '系统');
+  await expect(page.getByRole('row').filter({ hasText: account })).toBeVisible();
+  await shot(page, 'explicit-application-member-grant');
+}
+
+export async function createTestApplication(page: Page): Promise<void> {
+  const name = process.env.E2E_APPLICATION_NAME;
+  if (!name) throw new Error('E2E_APPLICATION_NAME 必须指定本组独占应用');
+  await navigateByMenu(page, '应用管理', '系统');
+  const row = page.getByRole('row').filter({ hasText: name });
+  if (!(await row.count())) {
+    await page.getByRole('button', { name: '创建应用', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '创建应用', exact: true });
+    await dialog.getByLabel('应用名称', { exact: true }).fill(name);
+    await dialog.getByLabel('应用编码', { exact: true }).fill('C415_HARNESS_A');
+    const pending = page.waitForResponse(response => response.url().includes('/api/application/add'));
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    const response = await pending;
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).code).toBe(0);
+    await expect(dialog).toBeHidden();
+  }
+  await selectTestApplication(page, name);
 }
 

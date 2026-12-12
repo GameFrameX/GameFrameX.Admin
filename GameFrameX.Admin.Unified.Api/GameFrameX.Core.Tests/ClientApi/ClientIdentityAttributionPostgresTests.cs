@@ -1,0 +1,352 @@
+using GameFrameX.Client.Api.Services.Email;
+using GameFrameX.Client.Api.Services.GameLoginTicket;
+using GameFrameX.Entity.Business.Game.ServerConfig;
+using GameFrameX.Core.Extension.Cache;
+using GameFrameX.Core.Filter;
+using GameFrameX.Entity.Business.ClientApiConfig;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using GameFrameX.Application.PlayerCenter.GamePenalty;
+using GameFrameX.Application.PlayerCenter.GameUser;
+using GameFrameX.Client.Api.GameUser;
+using GameFrameX.Client.Api.Services.Auth;
+using GameFrameX.Client.Api.Services.ClientApiOptions;
+using GameFrameX.Core.Cache;
+using GameFrameX.Core.Middleware;
+using GameFrameX.Core.SignatureAuth;
+using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.SqlSugar;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.App;
+using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Orm.Entity;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using SqlSugar;
+
+namespace GameFrameX.Core.Tests.ClientApi;
+
+[Collection("MenuSeedCatalog")]
+public sealed class ClientIdentityAttributionPostgresTests
+{
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+    public ClientIdentityAttributionPostgresTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+
+    [SkippableFact]
+    public async Task RealHttp_SharedLegacyIdentity_ConcurrentProfiles_DisabledApplicationAndSelfBoundary()
+    {
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
+        using (postgres!)
+        {
+            var config = postgres!.BuildDbConfig("main", false);
+            config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
+            using var database = new SqlSugarScope(new List<ConnectionConfig> { config });
+            SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
+                typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
+                typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity), typeof(ClientApiPolicyEntity),
+                typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameLoginTicketKeyEntity) });
+            var a = new ApplicationEntity { Name = "identity-a", Code = "identity-a", IsEnabled = true };
+            var b = new ApplicationEntity { Name = "identity-b", Code = "identity-b", IsEnabled = true };
+            await database.Insertable(new[] { a, b }).ExecuteCommandAsync();
+            await database.Insertable(new[] {
+                Fill(new ClientApiPolicyEntity { ApplicationId = a.Id, SigningKey = "identity-token-a", LifetimeMinutes = 60, IsEnabled = true }),
+                Fill(new ClientApiPolicyEntity { ApplicationId = b.Id, SigningKey = "identity-token-b", LifetimeMinutes = 60, IsEnabled = true })
+            }).ExecuteCommandAsync();
+            var passwordService = new GameUserPasswordService();
+            var user = Fill(new GameUserEntity { UserName = "pre-migration-account", Name = "legacy",
+                Email = "legacy@example.test", EmailPassword = passwordService.Hash("test-password"),
+                Status = GameUserStatus.Active, Password = passwordService.Hash("test-password") });
+            await database.Insertable(user).ExecuteCommandAsync();
+            await database.Insertable(new[] {
+                Fill(new AppSignatureKeyEntity { ApplicationId = a.Id, Kid = "identity-a", Secret = "test-signature-a", IsEnabled = true }),
+                Fill(new AppSignatureKeyEntity { ApplicationId = b.Id, Kid = "identity-b", Secret = "test-signature-b", IsEnabled = true })
+            }).ExecuteCommandAsync();
+            var before = JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(user.Id));
+            var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unused-test-policy", 60), database);
+            using var host = await Host(database);
+            using var client = host.GetTestClient();
+            var payload = new { userName = user.UserName, password = "test-password" };
+            var loginA = await Send(client, "Login", payload, "a");
+            Assert.Equal(HttpStatusCode.OK, loginA.StatusCode);
+            var tokenA = await Token(loginA);
+            var identityA = await issuer.ValidateAsync(tokenA);
+            Assert.Equal(user.Id, identityA.UserId);
+            Assert.Equal(a.Id, identityA.ApplicationId);
+            var concurrent = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Send(client, "Login", payload, "b")));
+            foreach (var response in concurrent) Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var tokenB = await Token(concurrent[0]);
+            Assert.Equal(user.Id, (await issuer.ValidateAsync(tokenB)).UserId);
+            Assert.Equal(b.Id, (await issuer.ValidateAsync(tokenB)).ApplicationId);
+            foreach (var application in new[] { "a", "b" })
+            {
+                using var emailLogin = await Send(client, "EmailLogin", new { userName = user.Email, password = "test-password" }, application);
+                Assert.Equal(HttpStatusCode.OK, emailLogin.StatusCode);
+                var emailIdentity = await issuer.ValidateAsync(await Token(emailLogin));
+                Assert.Equal(user.Id, emailIdentity.UserId);
+                Assert.Equal(application == "a" ? a.Id : b.Id, emailIdentity.ApplicationId);
+            }
+            Assert.Equal(2, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync(x => x.UserId == user.Id));
+            Assert.Equal(1, await database.Queryable<GameUserEntity>().CountAsync());
+            await database.Insertable(new[] {
+                Fill(new GameUserArchiveEntity { ApplicationId = a.Id, UserId = user.Id, SyncTime = 111 }),
+                Fill(new GameUserArchiveEntity { ApplicationId = b.Id, UserId = user.Id, SyncTime = 222 })
+            }).ExecuteCommandAsync();
+            await database.Insertable(new[] {
+                Fill(new GameOrderEntity { ApplicationId = a.Id, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 500 }),
+                Fill(new GameOrderEntity { ApplicationId = b.Id, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 700 })
+            }).ExecuteCommandAsync();
+            await database.Insertable(new[] {
+                Fill(new GameAppServerConfigEntity { ApplicationId = a.Id, Key = "same-key", Config = "[1]", Md5 = "a", Enabled = true }),
+                Fill(new GameAppServerConfigEntity { ApplicationId = b.Id, Key = "same-key", Config = "[2]", Md5 = "b", Enabled = true })
+            }).ExecuteCommandAsync();
+            using var sessionA = await Send(client, "GameUserSession/Login", new { userId = user.Id }, "a", tokenA);
+            using var sessionB = await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b", tokenB);
+            Assert.Equal(HttpStatusCode.OK, sessionA.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, sessionB.StatusCode);
+            using var sessionJsonA = JsonDocument.Parse(await sessionA.Content.ReadAsStringAsync());
+            using var sessionJsonB = JsonDocument.Parse(await sessionB.Content.ReadAsStringAsync());
+            var dataA = Data(sessionJsonA);
+            var dataB = Data(sessionJsonB);
+            Assert.Equal(111, dataA.GetProperty("lastSyncTime").GetInt64());
+            Assert.Equal(222, dataB.GetProperty("lastSyncTime").GetInt64());
+            Assert.Equal(500, dataA.GetProperty("totalPay").GetInt64());
+            Assert.Equal(700, dataB.GetProperty("totalPay").GetInt64());
+            Assert.Contains("[1]", dataA.GetProperty("config").GetString());
+            Assert.Contains("[2]", dataB.GetProperty("config").GetString());
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b", tokenA)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b")).StatusCode);
+            var profile = await database.Queryable<GameAppPlayerProfileEntity>().FirstAsync(x => x.ApplicationId == a.Id && x.UserId == user.Id);
+            await database.Updateable<GameAppPlayerProfileEntity>().SetColumns(x => new GameAppPlayerProfileEntity {
+                IsDeleted = true, Status = (int)GameUserStatus.Banned, DeleteTime = 12345, DeletedId = 777, DeletedName = "operator"
+            }).Where(x => x.Id == profile.Id).ExecuteCommandAsync();
+            var stopped = JsonSerializer.Serialize(await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().InSingleAsync(profile.Id));
+            foreach (var response in await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Send(client, "Login", payload, "a"))))
+                Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Send(client, "Login", payload, "b")).StatusCode);
+            Assert.Equal(stopped, JsonSerializer.Serialize(await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().InSingleAsync(profile.Id)));
+            Assert.Equal(before, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(user.Id)));
+
+            var sessions = await database.Queryable<SessionKeyEntity>().CountAsync();
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "Login", payload, null)).StatusCode);
+            var unauthorized = await Send(client, "ReActive", new { id = user.Id }, "b");
+            Assert.Equal(HttpStatusCode.Forbidden, unauthorized.StatusCode);
+            var foreign = Fill(new GameUserEntity { UserName = "other", Email = "foreign@example.test", Name = "other", Status = GameUserStatus.Active });
+            await database.Insertable(foreign).ExecuteCommandAsync();
+            var foreignBefore = JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(foreign.Id));
+            var impersonation = new { id = foreign.Id, userId = foreign.Id, accessToken = tokenB,
+                userName = foreign.Email, password = "test-password", code = "123456", email = foreign.Email,
+                appleId = "foreign-apple", facebookId = "foreign-facebook", googleId = "foreign-google", qqId = "foreign-qq",
+                weChatId = "foreign-wechat", phone = "13800138000", type = "phone" };
+            foreach (var action in new[] { "BindAppleGameUser", "BindEmail", "BindFacebook", "BindGoogleGameUser", "BindPhone",
+                "BindQQ", "BindWeChat", "EmailReset", "Get", "LogOff", "ReActive", "Unbind", "UnbindAppleGameUser",
+                "UnbindFacebookGameUser", "UnbindGoogleGameUser", "UnbindQQGameUser", "UnbindWeChatGameUser" })
+            {
+                using var denied = await Send(client, action, impersonation, "b", tokenB);
+                Assert.True(denied.StatusCode == HttpStatusCode.Forbidden, action + ": " + await denied.Content.ReadAsStringAsync());
+            }
+            Assert.Equal(foreignBefore, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(foreign.Id)));
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "BindWeChat", new { userId = foreign.Id, weChatId = "attacker" }, "b", tokenB)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Send(client, "BindWeChat", new { userId = user.Id, weChatId = "same-global-account" }, "b", tokenA)).StatusCode);
+            Assert.Equal("same-global-account", (await database.Queryable<GameUserEntity>().InSingleAsync(user.Id)).WeChatId);
+            Assert.NotEqual("attacker", (await database.Queryable<GameUserEntity>().InSingleAsync(foreign.Id)).WeChatId);
+            Assert.Equal(sessions, await database.Queryable<SessionKeyEntity>().CountAsync());
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "WeChatLogin", new { weChatId = "same-global-account" }, "b")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Send(client, "WeChatLogin", new { weChatId = "same-global-account" }, "b", tokenB)).StatusCode);
+
+            var context = new DefaultHttpContext();
+            context.Request.Headers["ApplicationId"] = a.Id.ToString();
+            var resolver = new ApplicationRuntimeResolver(database);
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => resolver.RequireAsync(context));
+            var credential = await database.Queryable<AppSignatureKeyEntity>().FirstAsync(x => x.Kid == "identity-a");
+            context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(credential.Id, credential.ApplicationId, credential.Kid);
+            var package = Fill(new GameAppPackageEntity { ApplicationId = b.Id, Name = "foreign", PackageName = "identity.foreign", IsEnabled = true });
+            await database.Insertable(package).ExecuteCommandAsync();
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => resolver.RequireAsync(context, package.Id));
+            await database.Updateable<AppSignatureKeyEntity>().SetColumns(x => x.IsEnabled == false).Where(x => x.Kid == "identity-a").ExecuteCommandAsync();
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => resolver.RequireAsync(context));
+            _output.WriteLine(JsonSerializer.Serialize(new { provider = "PostgreSQL", userId = user.Id, applicationA = a.Id, applicationB = b.Id,
+                sameIdentityAcrossApplications = true, concurrentFirstLogins = 8, retainedProfiles = 2, stoppedAttempts = 4,
+                stoppedEvidenceUnchanged = true, globalSnapshotBeforeSelfMutationUnchanged = true, otherApplicationLogin = "OK",
+                forgedHeader = "403", missingAttribution = "403", foreignSelfMutation = "403", crossPackage = "404", revokedKey = "403" }));
+        }
+    }
+
+    [SkippableFact]
+    public async Task RealHttp_Register_RollBackFailedIssuance_ThenRetrySameIdentity()
+    {
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
+        using (postgres!)
+        {
+            var config = postgres!.BuildDbConfig("main", false);
+            config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
+            using var database = new SqlSugarScope(new List<ConnectionConfig> { config });
+            SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
+                typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
+                typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(ClientApiPolicyEntity),
+                typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity) });
+            var application = new ApplicationEntity { Name = "atomic-identity", Code = "atomic-identity", IsEnabled = true };
+            await database.Insertable(application).ExecuteCommandAsync();
+            await database.Insertable(Fill(new AppSignatureKeyEntity { ApplicationId = application.Id,
+                Kid = "identity-a", Secret = "test-signature-a", IsEnabled = true })).ExecuteCommandAsync();
+            using var host = await Host(database);
+            using var client = host.GetTestClient();
+            var register = new { userName = "retry-account", password = "retry-password" };
+            {
+                using var failed = await Send(client, "Register", register, "a");
+                Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+                Assert.Equal(0, await database.Queryable<GameUserEntity>().CountAsync());
+                Assert.Equal(0, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync());
+                Assert.Equal(0, await database.Queryable<SessionKeyEntity>().CountAsync());
+            }
+            await database.Insertable(Fill(new ClientApiPolicyEntity { ApplicationId = application.Id,
+                SigningKey = "atomic-token-key", LifetimeMinutes = 60, IsEnabled = true })).ExecuteCommandAsync();
+            // 用真实数据库约束令最后的会话写入失败，验证前面的账号和档案一起回滚。
+            var table = database.EntityMaintenance.GetTableName<SessionKeyEntity>();
+            await database.Ado.ExecuteCommandAsync($"ALTER TABLE \"{table}\" ADD CONSTRAINT reject_identity_session CHECK (false)");
+            {
+                using var failed = await Send(client, "Register", register, "a");
+                Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+                Assert.Equal(0, await database.Queryable<GameUserEntity>().CountAsync());
+                Assert.Equal(0, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync());
+                Assert.Equal(0, await database.Queryable<SessionKeyEntity>().CountAsync());
+            }
+            await database.Ado.ExecuteCommandAsync($"ALTER TABLE \"{table}\" DROP CONSTRAINT reject_identity_session");
+            using var registered = await Send(client, "Register", register, "a");
+            Assert.Equal(HttpStatusCode.OK, registered.StatusCode);
+            var token = await Token(registered);
+            var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unused", 60), database);
+            var identity = await issuer.ValidateAsync(token);
+            Assert.True(identity.IsValid);
+            Assert.Equal((await database.Queryable<GameUserEntity>().SingleAsync()).Id, identity.UserId);
+            Assert.Equal(application.Id, identity.ApplicationId);
+            Assert.Equal(1, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync());
+            Assert.Equal(1, await database.Queryable<SessionKeyEntity>().CountAsync());
+            var snapshot = JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().ToListAsync());
+            await database.Ado.ExecuteCommandAsync($"ALTER TABLE \"{table}\" ADD CONSTRAINT reject_identity_session CHECK (false) NOT VALID");
+            using var failedLogin = await Send(client, "Login", register, "a");
+            Assert.Equal(HttpStatusCode.InternalServerError, failedLogin.StatusCode);
+            Assert.Equal(snapshot, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().ToListAsync()));
+            Assert.Equal(1, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync());
+            Assert.Equal(1, await database.Queryable<SessionKeyEntity>().CountAsync());
+            await database.Ado.ExecuteCommandAsync($"ALTER TABLE \"{table}\" DROP CONSTRAINT reject_identity_session");
+            using var retriedLogin = await Send(client, "Login", register, "a");
+            Assert.Equal(HttpStatusCode.OK, retriedLogin.StatusCode);
+            // 模拟控制面后半段配置读取故障：前面的建档和存档会话更新必须一起撤销。
+            await database.Deleteable<GameAppPlayerProfileEntity>().Where(x => x.UserId == identity.UserId).ExecuteCommandAsync();
+            var archive = Fill(new GameUserArchiveEntity { ApplicationId = application.Id, UserId = identity.UserId,
+                SyncTime = 123, SessionId = 456, SessionDeviceModel = "before" });
+            await database.Insertable(archive).ExecuteCommandAsync();
+            var archiveBefore = JsonSerializer.Serialize(await database.Queryable<GameUserArchiveEntity>().InSingleAsync(archive.Id));
+            var configTable = database.EntityMaintenance.GetTableName<GameAppServerConfigEntity>();
+            await database.Ado.ExecuteCommandAsync($"ALTER TABLE \"{configTable}\" RENAME TO identity_config_fault");
+            using var failedSession = await Send(client, "GameUserSession/Login", new { userId = identity.UserId, version = "1.0.0", deviceModel = "after" }, "a", token);
+            Assert.Equal(HttpStatusCode.InternalServerError, failedSession.StatusCode);
+            Assert.Equal(0, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync());
+            Assert.Equal(archiveBefore, JsonSerializer.Serialize(await database.Queryable<GameUserArchiveEntity>().InSingleAsync(archive.Id)));
+            await database.Ado.ExecuteCommandAsync($"ALTER TABLE identity_config_fault RENAME TO \"{configTable}\"");
+            using var retriedSession = await Send(client, "GameUserSession/Login", new { userId = identity.UserId, version = "1.0.0", deviceModel = "after" }, "a", token);
+            Assert.Equal(HttpStatusCode.OK, retriedSession.StatusCode);
+            Assert.Equal(1, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync());
+            Assert.Equal("after", (await database.Queryable<GameUserArchiveEntity>().InSingleAsync(archive.Id)).SessionDeviceModel);
+            _output.WriteLine("PostgreSQL + real HMAC/MVC: missing policy and session INSERT failures leave no account/profile/key; same account retry succeeds with validated player token; existing identity survives failed login.");
+        }
+    }
+
+    private static async Task<IHost> Host(ISqlSugarClient database)
+    {
+        var host = new HostBuilder().ConfigureWebHost(web => web.UseTestServer().ConfigureServices(services =>
+        {
+            services.AddLogging();
+            services.AddSingleton(database);
+            services.AddScoped(typeof(Repository<>));
+            services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
+            services.AddHttpContextAccessor();
+            services.AddScoped<IClientApiOptionsProvider, ClientApiOptionsProvider>();
+            services.AddScoped<ClientApiTokenIssuer>();
+            services.AddScoped<ClientApiSessionKeyIssuer>();
+            services.AddScoped<GameUserPasswordService>();
+            services.AddScoped<IGamePenaltyEnforcementService, GamePenaltyEnforcementService>();
+            services.AddSingleton<ICache>(new MemoryCacheService());
+            services.AddSingleton<ISignatureKeyResolver, SignatureKeyResolver>();
+            services.AddSingleton<IGameAppRiskEnforcementModeResolver, ClosedMode>();
+            services.Configure<SignatureValidationOptions>(options => { options.IsEnabled = true; options.Secret = "test-legacy-unattributed"; });
+            services.AddControllers(options => {
+                options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+                options.Filters.Add<ApplicationRuntimeRejectionFilter>();
+            }).AddApplicationPart(typeof(GameUserController).Assembly);
+        }).Configure(app =>
+        {
+            app.UseExceptionHandler(error => error.Run(context =>
+            {
+                context.Response.StatusCode = 500;
+                return Task.CompletedTask;
+            }));
+            app.UseRouting();
+            app.UseMiddleware<SignatureValidationMiddleware>();
+            app.UseEndpoints(endpoints => endpoints.MapControllers());
+        })).Build();
+        await host.StartAsync();
+        return host;
+    }
+
+    private static long _nonce;
+
+    private static async Task<HttpResponseMessage> Send(HttpClient client, string action, object input, string? application, string? token = null)
+    {
+        var path = action.Contains('/') ? "/api/" + action : "/api/GameUser/" + action;
+        var body = JsonSerializer.SerializeToUtf8Bytes(input);
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var nonce = Interlocked.Increment(ref _nonce).ToString();
+        var kid = "identity-" + (application ?? "b");
+        var message = CanonicalRequestBuilder.BuildV2Message("POST", path, "", kid, ts, nonce, body);
+        var signature = CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes("test-signature-" + (application ?? "b")), message);
+        // 旧全局签名可以通过传输校验，但无法证明应用归属，业务入口仍须拒绝。
+        var header = $"v2;{kid};{ts};{nonce};{signature}";
+        if (application == null)
+        {
+            var legacy = SignatureValidationMiddleware.BuildSignatureMessage("POST", path, "", ts, ulong.Parse(nonce), body);
+            var mac = CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes("test-legacy-unattributed"), legacy);
+            header = $"v1;{ts};{nonce};{mac}";
+        }
+        request.Headers.Add("Signature", header);
+        if (application == null) request.Headers.Add("ApplicationId", "1");
+        if (token != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await client.SendAsync(request);
+    }
+
+    private static JsonElement Data(JsonDocument json) => json.RootElement.TryGetProperty("data", out var data) ? data : json.RootElement.GetProperty("Data");
+
+    private static async Task<string> Token(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var data = json.RootElement.TryGetProperty("data", out var camel) ? camel : json.RootElement.GetProperty("Data");
+        return data.TryGetProperty("AccessToken", out var pascal) ? pascal.GetString()! : data.GetProperty("accessToken").GetString()!;
+    }
+
+    private static T Fill<T>(T entity) where T : EntityBase
+    {
+        foreach (var property in typeof(T).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite))
+            if (property.GetValue(entity) == null) property.SetValue(entity, string.Empty);
+        foreach (var (name, initial) in new[] { ("IsDeleted", false), ("IsEnabled", true) })
+        {
+            var flag = typeof(T).GetProperty(name);
+            if (flag?.CanWrite == true && flag.GetValue(entity) == null)
+                flag.SetValue(entity, initial);
+        }
+        return entity;
+    }
+
+    private sealed class ClosedMode : IGameAppRiskEnforcementModeResolver
+    {
+        public RiskEnforcementModeEnum Resolve() => RiskEnforcementModeEnum.FailClosed;
+    }
+}

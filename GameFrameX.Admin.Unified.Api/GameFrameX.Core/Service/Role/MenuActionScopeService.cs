@@ -52,6 +52,13 @@ public class MenuActionScopeService
         }
     }
 
+    /// <summary>读取角色定义时剔除与用途冲突的历史授权；模板定义不代表任何账号已获应用权限。</summary>
+    public async Task<List<long>> FilterRoleMenuIdsAsync(RoleUsageEnum usage, List<long> menuIds)
+    {
+        var forbidden = await CollectScopeAsync(usage == RoleUsageEnum.Platform);
+        return menuIds.Where(id => !forbidden.Contains(id)).ToList();
+    }
+
     /// <summary>
     /// 推导菜单归属集合。按钮按其绑定端点的归属判定，页面与目录只要包含某归属的按钮即归入该归属。
     /// </summary>
@@ -68,7 +75,7 @@ public class MenuActionScopeService
                                     .Select(binding => new { binding.MenuId, binding.EndpointId, })
                                     .ToListAsync();
 
-        var menus = await _menus.AsQueryable().Select(menu => new { menu.Id, menu.Pid, }).ToListAsync();
+        var menus = await _menus.AsQueryable().Select(menu => new { menu.Id, menu.Pid, menu.Type, }).ToListAsync();
         var parentIdById = menus.ToDictionary(menu => menu.Id, menu => menu.Pid);
 
         // 关键逻辑：先归按钮，再沿父链上溯，保证“含应用按钮的页面/目录”不会混入平台角色。
@@ -82,6 +89,8 @@ public class MenuActionScopeService
                 AddWithParents(menuGroup.Key, parentIdById, scopedMenuIds);
             }
         }
+        // 导航目录可以容纳两种独立子页，本身不授予任一动作；禁止把共享父目录当成跨域动作。
+        scopedMenuIds.ExceptWith(menus.Where(menu => menu.Type == MenuTypeEnum.Dir).Select(menu => menu.Id));
 
         return scopedMenuIds;
     }

@@ -115,6 +115,11 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     [DisplayName("统一下发运营事件")]
     public async Task<OnlineLiveOpsDispatchResponse> DispatchAsync(OnlineLiveOpsDispatchRequest input)
     {
+        var applicationId = await RequireCurrentApplicationAsync();
+        await OperationsApplicationReferences.AreaAsync(_mailCampaignRepository.Context, input.ServerId, applicationId);
+        if (input.SegmentId is > 0 && !await _mailCampaignRepository.Context.Queryable<GameOnlinePlayerSegmentEntity>()
+            .AnyAsync(u => u.Id == input.SegmentId && u.ApplicationId == applicationId && u.IsDeleted == false))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         if (!Enum.IsDefined(typeof(LiveOpsSourceKind), input.Source))
         {
             // 枚举值越界（如伪造 99）：ASP.NET 绑定不拒绝未知数值，入口显式拦截，杜绝落到 default 分支被静默路由。
@@ -173,6 +178,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
                 channel = ChannelPublishMailCampaign;
                 var campaign = await _mailCampaignRepository.GetFirstAsync(u => u.Id == input.BusinessKey)
                                ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { input.BusinessKey, });
+                GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, campaign.ApplicationId);
 
                 if (campaign.PublishStatus != MailCampaignPublishStatus.Published)
                 {
@@ -219,6 +225,9 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     [NonAction]
     public async Task<OnlinePlayerSegmentSyncResponse> SyncSegmentToOnlineAsync(GameOnlinePlayerSegmentEntity segment, long serverId, string reason)
     {
+        var applicationId = await RequireCurrentApplicationAsync();
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, segment.ApplicationId);
+        await OperationsApplicationReferences.AreaAsync(_mailCampaignRepository.Context, serverId, applicationId);
         var scope = await _scopeFactory.CreateAsync(serverId, ActionSyncPlayerSegment + ":" + segment.Id);
         var ack = await _onlineServerClient.PostAsync<OnlineLiveOpsResponse>(ActionSyncPlayerSegment,
             new
@@ -244,6 +253,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     [NonAction]
     public async Task<OnlineConfigRolloutDispatchResponse> PublishRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
     {
+        await ValidateRolloutReferencesAsync(rollout);
         var scope = await _scopeFactory.CreateAsync(rollout.ServerId, ActionPublishConfigRollout + ":" + rollout.ConfigKey + ":v" + rollout.ConfigVersion);
         var ack = await _onlineServerClient.PostAsync<OnlineLiveOpsResponse>(ActionPublishConfigRollout,
             new
@@ -264,6 +274,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     [NonAction]
     public async Task<OnlineConfigRolloutDispatchResponse> RollbackRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
     {
+        await ValidateRolloutReferencesAsync(rollout);
         // 回滚 = 版本化新下发：以新 ConfigVersion 行下发 rollbackConfigRollout，TargetVersion 指向要恢复的历史版本（语义对照见 OnlineRolloutSemanticMap）。
         var scope = await _scopeFactory.CreateAsync(rollout.ServerId, ActionRollbackConfigRollout + ":" + rollout.ConfigKey + ":v" + rollout.ConfigVersion + "->" + rollout.TargetVersion);
         var ack = await _onlineServerClient.PostAsync<OnlineLiveOpsResponse>(ActionRollbackConfigRollout,
@@ -286,6 +297,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     [NonAction]
     public async Task EnsureSourceExistsAsync(LiveOpsSourceKind source, long businessKey)
     {
+        var applicationId = await RequireCurrentApplicationAsync();
         if (!Enum.IsDefined(typeof(LiveOpsSourceKind), source))
         {
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { source, });
@@ -297,6 +309,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             {
                 var entity = await _remoteConfigRepository.GetFirstAsync(u => u.Id == businessKey)
                              ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
 
@@ -304,6 +317,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             {
                 var entity = await _deviceGroupRepository.GetFirstAsync(u => u.Id == businessKey)
                              ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
 
@@ -311,6 +325,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             {
                 var entity = await _timeJobRepository.GetFirstAsync(u => u.Id == businessKey)
                              ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
 
@@ -318,6 +333,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             {
                 var entity = await _announcementRepository.GetFirstAsync(u => u.Id == businessKey)
                              ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
 
@@ -338,6 +354,25 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     {
         var scope = await _scopeFactory.CreateAsync(input.ServerId, action + ":" + input.BusinessKey);
         return await _onlineServerClient.PostAsync<OnlineLiveOpsResponse>(action, payload, scope);
+    }
+
+    /// <summary>内部编排复查原 HTTP 动作的实时权限，不把转调服务的方法名当成额外权限或授权来源。</summary>
+    private Task<long> RequireCurrentApplicationAsync()
+    {
+        var route = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext?.Request.Path.Value;
+        if (string.IsNullOrWhiteSpace(route))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        return GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_mailCampaignRepository.Context, route);
+    }
+
+    /// <summary>灰度下发重新检查来源、区服和分群，避免来源跨应用或失效后仍产生远程副作用。</summary>
+    private async Task ValidateRolloutReferencesAsync(GameOnlineConfigRolloutEntity rollout)
+    {
+        var applicationId = await RequireCurrentApplicationAsync();
+        await OperationsApplicationReferences.AreaAsync(_mailCampaignRepository.Context, rollout.ServerId, applicationId);
+        if (!await _mailCampaignRepository.Context.Queryable<GameOnlinePlayerSegmentEntity>()
+            .AnyAsync(u => u.Id == rollout.SegmentId && u.ApplicationId == applicationId && u.IsDeleted == false))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
     /// <summary>

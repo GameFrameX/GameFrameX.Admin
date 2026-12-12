@@ -11,6 +11,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameMailTemplateEntity : EntityBasicSelect
 {
+    /// <summary>运营邮件模板所属应用，分类须属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 分类Id

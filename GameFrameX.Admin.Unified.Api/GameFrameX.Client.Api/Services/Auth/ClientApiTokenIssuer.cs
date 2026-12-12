@@ -19,19 +19,21 @@ public sealed class ClientApiTokenIssuer
     public const string ClientApiTokenAudience = "client-api";
 
     private readonly IClientApiOptionsProvider _optionsProvider;
+    private readonly SqlSugar.ISqlSugarClient? _database;
     private readonly JsonWebTokenHandler _handler = new();
 
     /// <summary>
     /// </summary>
-    public ClientApiTokenIssuer(IClientApiOptionsProvider optionsProvider)
+    public ClientApiTokenIssuer(IClientApiOptionsProvider optionsProvider, SqlSugar.ISqlSugarClient? database = null)
     {
         _optionsProvider = optionsProvider;
+        _database = database;
     }
 
     /// <summary>
     /// 为登录后的游戏账号签发 Client API 访问令牌。
     /// </summary>
-    public async Task<ClientApiTokenResponse> IssueAsync(GameUserEntity user, string provider)
+    public async Task<ClientApiTokenResponse> IssueAsync(GameUserEntity user, string provider, long applicationId = 0)
     {
         var policy = await _optionsProvider.GetTokenPolicyAsync();
         var signingKey = policy.SigningKey
@@ -51,6 +53,7 @@ public sealed class ClientApiTokenIssuer
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(UserIdClaim, user.Id.ToString()),
                 new Claim(TokenUseClaim, ClientApiAccessTokenUse),
+                new Claim("applicationId", applicationId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 new Claim("status", user.Status.ToString()),
                 new Claim("provider", provider ?? string.Empty),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
@@ -71,8 +74,37 @@ public sealed class ClientApiTokenIssuer
             return ClientApiTokenValidationResponse.Fail;
         }
 
-        var policy = await _optionsProvider.GetTokenPolicyAsync();
-        if (policy.SigningKey == null)
+        string? signingKey;
+        if (_database == null)
+        {
+            signingKey = (await _optionsProvider.GetTokenPolicyAsync()).SigningKey;
+        }
+        else
+        {
+            long candidateApplication;
+            try
+            {
+                var candidate = new JsonWebToken(token);
+                long.TryParse(candidate.Claims.FirstOrDefault(c => c.Type == "applicationId")?.Value, out candidateApplication);
+            }
+            catch (Exception exception) when (exception is ArgumentException or SecurityTokenException or FormatException)
+            {
+                return ClientApiTokenValidationResponse.Fail;
+            }
+            // 未验证的声明只用于选择验签材料，绝不作为已认证归属；旧令牌仅在策略唯一时兼容。
+            var query = _database.Queryable<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity>()
+                .Where(x => x.IsEnabled == true && x.IsDeleted == false);
+            GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity? row;
+            if (candidateApplication > 0)
+                row = await query.Where(x => x.ApplicationId == candidateApplication).OrderByDescending(x => x.Id).FirstAsync();
+            else
+            {
+                var rows = await query.Take(2).ToListAsync();
+                row = rows.Count == 1 ? rows[0] : null;
+            }
+            signingKey = GameFrameX.Core.Service.Business.SecretCrypto.DecryptCached(row?.SigningKey);
+        }
+        if (string.IsNullOrWhiteSpace(signingKey))
         {
             // 当前策略行未配置签名密钥，无法校验任何令牌
             return ClientApiTokenValidationResponse.Fail;
@@ -86,7 +118,7 @@ public sealed class ClientApiTokenIssuer
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = CreateSecurityKey(policy.SigningKey),
+            IssuerSigningKey = CreateSecurityKey(signingKey),
             ClockSkew = TimeSpan.FromSeconds(10),
         });
 
@@ -99,8 +131,9 @@ public sealed class ClientApiTokenIssuer
         var tokenUse = claims.FirstOrDefault(c => c.Type == TokenUseClaim)?.Value;
         var userIdText = claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value ??
                          claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Sub)?.Value;
+        long.TryParse(claims.FirstOrDefault(c => c.Type == "applicationId")?.Value, out var applicationId);
         return tokenUse == ClientApiAccessTokenUse && long.TryParse(userIdText, out var userId)
-                   ? new ClientApiTokenValidationResponse(true, userId)
+                   ? new ClientApiTokenValidationResponse(true, userId, applicationId)
                    : ClientApiTokenValidationResponse.Fail;
     }
 

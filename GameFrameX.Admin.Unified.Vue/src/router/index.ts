@@ -13,7 +13,7 @@ import {initBackEndControlRoutes} from './backEnd';
 import {clearTokens} from '../utils/http/shared';
 import {showWarning} from '../utils/message';
 import {t} from '../i18n/index';
-import {useServerStore} from '../stores/server';
+import {useApplicationStore} from '../stores/application';
 
 /**
  * 1、前端控制路由时：isRequestRoutes 为 false，需要写 roles，需要走 setFilterRoute 方法。
@@ -107,7 +107,7 @@ router.beforeEach(async (to, from) => {
     NProgress.configure({showSpinner: false});
     if (to.meta.title) NProgress.start();
     const token = session.get('token');
-    if (!token) useServerStore(pinia).resetServers();
+    if (!token) useApplicationStore(pinia).reset();
     if (to.path === '/login' && !token) {
         NProgress.done();
         return true;
@@ -119,8 +119,10 @@ router.beforeEach(async (to, from) => {
     }
     if (to.path === '/login') {
         NProgress.done();
-        return '/dashboard/home';
+        return '/application-context';
     }
+    // 上下文重建期间不允许旧菜单或浏览器返回重新挂载业务页面。
+    if (useApplicationStore(pinia).loading && to.path !== '/application-context') return false;
     const storesRoutesList = useRoutesListStore(pinia);
     const {routesList} = storeToRefs(storesRoutesList);
     if (routesList.value.length === 0) {
@@ -135,6 +137,9 @@ router.beforeEach(async (to, from) => {
         }
         await initFrontEndControlRoutes();
         return {path: to.path, query: to.query};
+    }
+    if (to.path.startsWith('/audit/log')) {
+        return router.hasRoute('applicationAudit') ? '/audit/application' : '/401';
     }
     return true;
 });

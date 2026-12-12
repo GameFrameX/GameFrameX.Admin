@@ -8,6 +8,18 @@ namespace GameFrameX.Entity.Log;
 /// </summary>
 public class LogAuditFields : EntityBasic
 {
+    /// <summary>已确认的事件所属应用；未知历史行保留空值并隔离。</summary>
+    [SugarColumn(ColumnDescription = "应用Id", IsNullable = true)]
+    public long? ApplicationId { get; set; }
+
+    /// <summary>事件来源业务模块，应用审计的敏感载荷按此模块二次授权。</summary>
+    [SugarColumn(ColumnDescription = "来源模块", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? SourceModule { get; set; }
+
+    /// <summary>事件归属：Unknown、Global 或 Application；未知历史绝不能自动进入全局审计。</summary>
+    [SugarColumn(ColumnDescription = "事件范围", Length = OwnershipStringLength.Scope, IsNullable = true)]
+    public string? EventScope { get; set; } = "Unknown";
+
     /// <summary>
     /// 表名
     /// </summary>

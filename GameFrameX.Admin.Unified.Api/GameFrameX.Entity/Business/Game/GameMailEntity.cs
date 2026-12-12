@@ -11,6 +11,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameMailEntity : EntityBasic
 {
+    /// <summary>运营邮件所属应用，全服仅表示本应用全部区服。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 区服ID

@@ -29,10 +29,15 @@ public class GamePenaltyAppealService
     }
 
     /// <summary>
-    /// 提交申诉：校验处罚生效中、同一处罚无待审申诉；Status 服务端强制为 Pending。
+    /// 提交申诉：在已授权应用的处罚父链锁内校验生效状态和待审重复；Status 服务端强制为 Pending。
     /// </summary>
     public override async Task<GamePenaltyAppealResponse> AddAsync(AddGamePenaltyAppealEntityRequest input)
     {
+        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add);
+        return await InMutationTransactionAsync(async () =>
+        {
+        await ParentApplicationMutation.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GamePenaltyAppealEntity>(), applicationId!.Value);
         var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == input.PenaltyId);
         if (penalty == null)
         {
@@ -59,9 +64,12 @@ public class GamePenaltyAppealService
 
         var entity = input.Adapt<Entity.Business.Game.GamePenaltyAppealEntity>();
         entity.Status = AppealStatusEnum.Pending;
+        entity.RowVersion ??= 0;
         await Repository.InsertWithDiffLogAsync(entity);
         return entity.Adapt<GamePenaltyAppealResponse>();
+        });
     }
+
 
     /// <summary>
     /// 分页查询：按 PenaltyId / Status 过滤。
@@ -76,50 +84,60 @@ public class GamePenaltyAppealService
     }
 
     /// <summary>
-    /// 审核申诉。仅 Pending 可审核。通过→撤销关联处罚并写 SourceAppealId 审计；驳回→Rejected。审核人/备注/时间服务端写。
+    /// 同事务锁定原申诉与已授权应用的处罚父链后审核；仅 Pending 可审核。通过时同步撤销关联处罚并写 SourceAppealId，驳回时写 Rejected；审核人和时间取服务端。
     /// </summary>
     /// <param name="input"></param>
     [HttpPost("review")]
     [ApiDescriptionSettings(Name = "Review")]
     public async Task ReviewAsync(ReviewGamePenaltyAppealEntityRequest input)
     {
-        var appeal = await Repository.GetFirstAsync(a => a.Id == input.Id);
-        if (appeal == null)
-        {
-            throw BusinessError.Oh("申诉不存在");
-        }
-
-        if (appeal.Status != AppealStatusEnum.Pending)
-        {
-            throw BusinessError.Oh("申诉已审核，不可重复审核");
-        }
-
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenaltyAppeal/review");
         var reviewerId = _currentUserContext.UserId;
         var reviewTime = TimerHelper.UnixTimeSeconds();
         var approvedStatus = input.Approve ? AppealStatusEnum.Approved : AppealStatusEnum.Rejected;
 
-        appeal.Status = approvedStatus;
-        appeal.ReviewerId = reviewerId;
-        appeal.ReviewRemark = input.Remark;
-        appeal.ReviewTime = reviewTime;
-        await Repository.Context.Updateable(appeal)
-                        .UpdateColumns(a => new { a.Status, a.ReviewerId, a.ReviewRemark, a.ReviewTime, })
-                        .ExecuteCommandAsync();
-
-        if (input.Approve)
+        await Repository.Context.Ado.BeginTranAsync();
+        try
         {
-            var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == appeal.PenaltyId);
-            if (penalty != null && penalty.Status == PenaltyStatusEnum.Active)
+            var appeal = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GamePenaltyAppealEntity>(Repository.Context, input.Id);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, appeal, applicationId);
+            if (appeal.Status != AppealStatusEnum.Pending)
+                throw BusinessError.Oh("申诉已审核，不可重复审核");
+            appeal.Status = approvedStatus;
+            appeal.ReviewerId = reviewerId;
+            appeal.ReviewRemark = input.Remark;
+            appeal.ReviewTime = reviewTime;
+            GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(appeal)
+                .Where(a => a.Id == input.Id && a.PenaltyId == appeal.PenaltyId && a.IsDeleted == false
+                    && a.Status == AppealStatusEnum.Pending
+                    && SqlFunc.Subqueryable<Entity.Business.Game.GamePenaltyEntity>()
+                        .Where(p => p.Id == a.PenaltyId && p.ApplicationId == applicationId && p.IsDeleted == false).Any())
+                .UpdateColumns(a => new { a.Status, a.ReviewerId, a.ReviewRemark, a.ReviewTime, })
+                .ExecuteCommandAsync());
+            if (input.Approve)
             {
-                penalty.Status = PenaltyStatusEnum.Revoked;
-                penalty.RevokeOperatorId = reviewerId;
-                penalty.RevokeReason = "申诉通过";
-                penalty.RevokeTime = reviewTime;
-                penalty.SourceAppealId = appeal.Id;
-                await _penaltyRepository.Context.Updateable(penalty)
-                                        .UpdateColumns(p => new { p.Status, p.RevokeOperatorId, p.RevokeReason, p.RevokeTime, p.SourceAppealId, })
-                                        .ExecuteCommandAsync();
+                var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == appeal.PenaltyId && p.ApplicationId == applicationId && p.IsDeleted == false)
+                              ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                if (penalty.Status == PenaltyStatusEnum.Active)
+                {
+                    penalty.Status = PenaltyStatusEnum.Revoked;
+                    penalty.RevokeOperatorId = reviewerId;
+                    penalty.RevokeReason = "申诉通过";
+                    penalty.RevokeTime = reviewTime;
+                    penalty.SourceAppealId = appeal.Id;
+                    GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(penalty)
+                        .Where(p => p.Id == appeal.PenaltyId && p.ApplicationId == applicationId && p.IsDeleted == false
+                            && p.Status == PenaltyStatusEnum.Active)
+                        .UpdateColumns(p => new { p.Status, p.RevokeOperatorId, p.RevokeReason, p.RevokeTime, p.SourceAppealId, })
+                        .ExecuteCommandAsync());
+                }
             }
+            await Repository.Context.Ado.CommitTranAsync();
+        }
+        catch
+        {
+            await Repository.Context.Ado.RollbackTranAsync();
+            throw;
         }
     }
 }

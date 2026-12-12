@@ -79,13 +79,19 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 导出当前过滤条件下的账本列表（上限 1000 行；文件化由前端处理）。
+    /// 按当前应用的实时查看及导出权限读取账本（上限 1000 行；文件化由前端处理）。
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Export")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<List<GameOrderFulfillmentResponse>> ExportAsync(PageGameOrderFulfillmentEntityRequest input)
     {
-        return await BuildPageQuery(input).Take(1000).ToListAsync();
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/export");
+        if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrderFulfillment/page"))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        // 导出权限不隐含查看权限，且范围在取数上限前进入 SQL。
+        return await BuildPageQuery(input).Where(row => SqlFunc.Subqueryable<Entity.Business.Game.GameOrderFulfillmentEntity>()
+            .Where(item => item.Id == row.Id && item.ApplicationId == applicationId && item.IsDeleted == false).Any()).Take(1000).ToListAsync();
     }
 
     /// <summary>
@@ -100,7 +106,7 @@ public class GameOrderFulfillmentService
     public async Task<FulfillmentActionResponse> RefundAsync(FulfillmentActionRequest input)
     {
         // ：Unpaid 未收款无需渠道退款，直接本地作废；其余状态先渠道退款成功再扣本地账本
-        var order = await GetOrderForChannelRefundAsync(input.Id);
+        var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/refund");
         if (order.Status != OrderStatusEnum.Unpaid)
         {
             await _channelRefundService.RefundByOrderAsync(order, input.Reason);
@@ -119,8 +125,9 @@ public class GameOrderFulfillmentService
     [ApiDescriptionSettings(Name = "Compensate")]
     public async Task<FulfillmentActionResponse> CompensateAsync(FulfillmentActionRequest input)
     {
+        var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/compensate");
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "人工补偿" : input.Reason;
-        var result = await _shipService.CompensateAsync(input.Id, reason, _currentUserContext.UserId);
+        var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
         EnsureActionSucceeded(result);
         return new FulfillmentActionResponse { OrderId = input.Id, Type = FulfillmentTypeEnum.Compensate, };
     }
@@ -133,8 +140,9 @@ public class GameOrderFulfillmentService
     [ApiDescriptionSettings(Name = "Resend")]
     public async Task<FulfillmentActionResponse> ResendAsync(FulfillmentActionRequest input)
     {
+        var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/resend");
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "重新发货" : input.Reason;
-        var result = await _shipService.CompensateAsync(input.Id, reason, _currentUserContext.UserId);
+        var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
         EnsureActionSucceeded(result);
         return new FulfillmentActionResponse { OrderId = input.Id, Type = FulfillmentTypeEnum.Compensate, };
     }
@@ -159,6 +167,21 @@ public class GameOrderFulfillmentService
 
         order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId);
         return order ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+    }
+
+    /// <summary>人工履约先核对订单或账本的实际应用，再解析最终订单；跨应用关联不触发退款或发货。</summary>
+    private async Task<Entity.Business.Game.GameOrderEntity> RequireOrderAsync(long inputId, string route)
+    {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
+        var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId && u.IsDeleted == false);
+        if (fulfillment != null)
+        {
+            GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
+        }
+        var order = await GetOrderForChannelRefundAsync(inputId);
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
+        return order;
     }
 
     /// <summary>

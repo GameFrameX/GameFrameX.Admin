@@ -10,6 +10,7 @@ using GameFrameX.Entity.Log;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.Online;
 using SqlSugar;
+using GameFrameX.Core.Tests.Application;
 
 // / 断链修复点
 namespace GameFrameX.Core.Tests.Online.Console;
@@ -29,18 +30,19 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"audit_search_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
+    private readonly ReadServiceTestAuthorization _authorization;
 
     public OnlineAuditSearchServiceTests()
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "online-audit-search",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-audit-search");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _db.CodeFirst.InitTables(
 
@@ -49,6 +51,8 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
             typeof(SystemLogOperationEntity),
             typeof(GamePenaltyEntity),
             typeof(GameOnlineConfigRolloutEntity));
+        _db.CodeFirst.InitTables<GameOnlinePlayerSegmentEntity>();
+        _authorization = new ReadServiceTestAuthorization(_db, "api/onlineAuditSearch/page", "api/gameMail/page", "api/gamePenalty/page", "api/gameOnlineConfigRollout/page");
     }
 
     /// <summary>
@@ -240,10 +244,13 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
     private async Task SeedAllSourcesAsync()
     {
         await OnlineAssetTestSupport.SeedScopeAsync(_db);
+        await _db.Updateable<GameAreaEntity>().SetColumns(area => area.ApplicationId == ReadServiceTestAuthorization.ApplicationId).ExecuteCommandAsync();
+        ReadServiceTestAuthorization.Insert(_db, new GameOnlinePlayerSegmentEntity { Id = 11, ApplicationId = ReadServiceTestAuthorization.ApplicationId, Name = "audit-segment", IsDeleted = false });
 
-        await _db.Insertable(new SystemLogOperationEntity
+        await _db.Insertable(new LogOperationEntity
         {
             Id = 1,
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId, EventScope = "Application", SourceModule = "gameMail", IsDeleted = false,
             HttpMethod = "POST",
             RequestUrl = "/api/onlinePenaltyLinkCommand/execute",
             RequestParam = $"{{\"input\":{{\"serverId\":{OnlineAssetTestSupport.Area1001},\"playerId\":\"player-9\",\"ticketId\":\"t-77\"}}}}",
@@ -261,6 +268,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
         await _db.Insertable(new LogOperationEntity
         {
             Id = 2,
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId, EventScope = "Application", SourceModule = "gameMail", IsDeleted = false,
             HttpMethod = "POST",
             RequestUrl = "/api/gameApp/update",
             RequestParam = "{\"id\":7,\"name\":\"x\"}",
@@ -275,6 +283,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
 
         await _db.Insertable(new GamePenaltyEntity
         {
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             AreaId = OnlineAssetTestSupport.Area1001,
             TargetType = PenaltyTargetTypeEnum.Account,
             TargetId = "player-9",
@@ -303,6 +312,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
 
     private OnlineAuditSearchService CreateService(IOnlineServerClient onlineServerClient)
     {
+        _authorization.Enter("api/onlineAuditSearch/page");
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
         return new OnlineAuditSearchService(
             new SqlSugarRepository<SystemLogOperationEntity> { Context = _db, },
@@ -314,6 +324,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
 
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

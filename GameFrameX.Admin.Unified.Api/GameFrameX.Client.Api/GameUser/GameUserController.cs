@@ -1,5 +1,6 @@
+using GameFrameX.Core.Middleware;
+using Microsoft.AspNetCore.Mvc.Filters;
 using GameFrameX.Client.Api.Services.Auth;
-using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Client.Api.Filter;
@@ -24,7 +25,6 @@ public class GameUserController : BaseController<GameUserEntity>
     private readonly ClientApiTokenIssuer _clientApiTokenIssuer;
     private readonly ClientApiSessionKeyIssuer _clientApiSessionKeyIssuer;
     private readonly Repository<GameUserEmailEntity> _gameUserEmailService;
-    private readonly IGamePenaltyEnforcementService _gamePenaltyEnforcementService;
     private readonly GameUserPasswordService _gameUserPasswordService;
 
     /*private readonly GoogleOAuth2Service _googleOAuth2Service;*/
@@ -36,13 +36,11 @@ public class GameUserController : BaseController<GameUserEntity>
     /// <param name="clientApiTokenIssuer"></param>
     /// <param name="clientApiSessionKeyIssuer">登录期 per-session 会话密钥签发服务</param>
     /// <param name="gameUserEmailService"></param>
-    /// <param name="gamePenaltyEnforcementService"></param>
     /// <param name="gameUserPasswordService">玩家账号密码哈希服务（PBKDF2， /）</param>
     /*/// <param name="googleOAuth2Service"></param>*/
     public GameUserController(SqlSugarRepository<GameUserEntity> service, ClientApiTokenIssuer clientApiTokenIssuer,
         ClientApiSessionKeyIssuer clientApiSessionKeyIssuer,
         Repository<GameUserEmailEntity> gameUserEmailService,
-        IGamePenaltyEnforcementService gamePenaltyEnforcementService,
         GameUserPasswordService gameUserPasswordService
         /*, GoogleOAuth2Service googleOAuth2Service*/
     ) : base(service)
@@ -50,9 +48,77 @@ public class GameUserController : BaseController<GameUserEntity>
         _clientApiTokenIssuer = clientApiTokenIssuer;
         _clientApiSessionKeyIssuer = clientApiSessionKeyIssuer;
         _gameUserEmailService = gameUserEmailService;
-        _gamePenaltyEnforcementService = gamePenaltyEnforcementService;
         _gameUserPasswordService = gameUserPasswordService;
+
         /*_googleOAuth2Service = googleOAuth2Service;*/
+    }
+    /// <summary>登录先证明应用，身份自助先证明本人，均在任何数据库改写之前执行。</summary>
+    public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        var action = context.ActionDescriptor.RouteValues["action"] ?? string.Empty;
+        if (action is "Register" or "Login" or "EmailLogin" or "DeviceLogin" or "WeChatLogin" or "QQLogin"
+            or "FacebookLogin" or "GoogleLogin" or "AppleLogin")
+        {
+            await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
+            var loginInput = context.ActionArguments.Values.FirstOrDefault();
+            if (loginInput is LoginWeChatRequest or LoginQQRequest or LoginFacebookRequest or LoginGoogleRequest or AppleLoginRequest)
+            {
+                // 旧协议只有公开的外部标识，不能把它当作玩家凭证；已登录身份只可重登自己的绑定。
+                var user = loginInput switch
+                {
+                    LoginWeChatRequest value when !string.IsNullOrWhiteSpace(value.WeChatId) => await PRepository.GetFirstAsync(x => x.WeChatId == value.WeChatId),
+                    LoginQQRequest value when !string.IsNullOrWhiteSpace(value.QQId) => await PRepository.GetFirstAsync(x => x.QqId == value.QQId),
+                    LoginFacebookRequest value when !string.IsNullOrWhiteSpace(value.FacebookId) => await PRepository.GetFirstAsync(x => x.FacebookId == value.FacebookId),
+                    LoginGoogleRequest value when !string.IsNullOrWhiteSpace(value.GoogleId) => await PRepository.GetFirstAsync(x => x.GoogleId == value.GoogleId),
+                    AppleLoginRequest value when !string.IsNullOrWhiteSpace(value.AppleId) => await PRepository.GetFirstAsync(x => x.AppleId == value.AppleId),
+                    _ => null,
+                };
+                if (user != null) await RequireSelfAsync(user.Id);
+                else
+                    throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            }
+        }
+        else
+        {
+            var input = context.ActionArguments.Values.FirstOrDefault()
+                ?? throw new BadHttpRequestException("缺少身份参数", 403);
+            var (userId, token) = input switch
+            {
+                BindWeChatGameUserRequest value => (value.UserId, (string?)null),
+                UnbindWeChatGameUserRequest value => (value.UserId, (string?)null),
+                BindQQGameUserRequest value => (value.UserId, (string?)null),
+                UnbindQQGameUserRequest value => (value.UserId, (string?)null),
+                BindFacebookGameUserRequest value => (value.UserId, (string?)null),
+                UnbindFacebookGameUserRequest value => (value.UserId, (string?)null),
+                BindGoogleGameUserRequest value => (value.UserId, (string?)null),
+                UnbindGoogleGameUserRequest value => (value.UserId, (string?)null),
+                BindAppleGameUserRequest value => (value.UserId, (string?)null),
+                UnbindAppleGameUserRequest value => (value.UserId, (string?)null),
+                BindEmailGameUserRequest value => (value.UserId, (string?)null),
+                BindPhoneGameUserRequest value => (value.UserId, value.AccessToken),
+                QueryByIdGameUserEntityRequest value => (value.Id, value.AccessToken),
+                GameUserLogOffRequest value => (value.Id, value.AccessToken),
+                GameUserUnbindRequest value => (value.Id, value.AccessToken),
+                GameUserReActiveRequest value => (value.Id, (string?)null),
+                GameUserResetEntityRequest value => ((await PRepository.GetFirstAsync(x => x.Email == value.UserName))?.Id ?? 0, (string?)null),
+                _ => (0L, (string?)null),
+            };
+            if (userId <= 0) throw new BadHttpRequestException("身份不可判定", 403);
+            await RequireSelfAsync(userId, token);
+        }
+        await next();
+    }
+
+    private async Task RequireSelfAsync(long userId, string? token = null)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            var authorization = Request.Headers.Authorization.ToString();
+            token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? authorization[7..] : string.Empty;
+        }
+        var identity = await _clientApiTokenIssuer.ValidateAsync(token);
+        if (!identity.IsValid || identity.UserId != userId)
+            throw new BadHttpRequestException("授权无效", 403);
     }
 
     #region WeChat
@@ -469,7 +535,9 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.AccountNotFound, "账号不存在");
         }
 
-        var gameUserEmailEntity = await _gameUserEmailService.GetFirstAsync(u => u.Email == input.UserName && u.Code == input.Code && u.ExpirationTime > TimerHelper.UnixTimeSeconds());
+        await RequireSelfAsync(gameUserEntity.Id);
+        var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
+        var gameUserEmailEntity = await _gameUserEmailService.GetFirstAsync(u => u.ApplicationId == applicationId && u.Email == input.UserName && u.Code == input.Code && u.ExpirationTime > TimerHelper.UnixTimeSeconds());
 
         if (gameUserEmailEntity == null)
         {
@@ -549,7 +617,8 @@ public class GameUserController : BaseController<GameUserEntity>
         }
 
         // 验证邮箱验证码
-        var gameUserEmailEntity = await _gameUserEmailService.GetFirstAsync(u => u.Email == input.Email && u.Code == input.Code && u.ExpirationTime > TimerHelper.UnixTimeSeconds());
+        var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
+        var gameUserEmailEntity = await _gameUserEmailService.GetFirstAsync(u => u.ApplicationId == applicationId && u.Email == input.Email && u.Code == input.Code && u.ExpirationTime > TimerHelper.UnixTimeSeconds());
         if (gameUserEmailEntity == null)
         {
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.EmailCodeNotFoundOrExpired, "验证码错误或已过期，请重新获取验证码。");
@@ -639,14 +708,8 @@ public class GameUserController : BaseController<GameUserEntity>
         entity.Status = GameUserStatus.Active;
         entity.Password = _gameUserPasswordService.Hash(input.Password);
         EnsureUserStringDefaults(entity);
-        var insertAsync = await PRepository.InsertAsync(entity);
-        if (insertAsync)
-        {
-            var output = await CreateLoginOutputAsync(entity, "Guest");
-            return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
-        }
-
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        var output = await CreateLoginOutputAsync(entity, "Guest", createAccount: true);
+        return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
     /// <summary>
@@ -686,9 +749,8 @@ public class GameUserController : BaseController<GameUserEntity>
     }
 
     /// <summary>
-    /// 匿名设备登录（A1：承接旧 SSO Lookup 语义——按设备标识找号或建号，
-    /// 无密码，设备标识即凭证）。VendorId/InstallId/Channel/Platform/ClientVersion
-    /// 为记录性字段，当前不落库。
+    /// 使用有效本人会话重登既有设备绑定；设备标识不能作为身份凭证，也不能用于匿名建号。
+    /// VendorId/InstallId/Channel/Platform/ClientVersion 为记录性字段，当前不落库。
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
@@ -696,42 +758,25 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> DeviceLogin([FromBody] LoginDeviceRequest input)
     {
+        if (string.IsNullOrWhiteSpace(input.DeviceId))
+            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
         var entity = await PRepository.GetFirstAsync(m => m.DeviceId == input.DeviceId);
-        var isNewRegister = false;
         if (entity == null)
-        {
-            entity = new GameUserEntity
-            {
-                UserName = "device:" + input.DeviceId,
-                Name = "device:" + input.DeviceId,
-                DeviceId = input.DeviceId,
-                Status = GameUserStatus.Active,
-                Password = _gameUserPasswordService.Hash(Guid.NewGuid().ToString("N"))
-            };
-            EnsureUserStringDefaults(entity);
-            // ponytail: DeviceId 无唯一索引，并发首登可能建重号；客户端按 Token 归属使用
-            // 不受影响，如需严格唯一，升级点在 entity 加唯一索引 + 此处捕获重复键后重查
-            if (!await PRepository.InsertAsync(entity))
-            {
-                return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
-            }
-            isNewRegister = true;
-        }
-        else
-        {
-            if (entity.Status == GameUserStatus.Deleted)
-            {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDeleting, "账号处于注销状态");
-            }
+            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+        await RequireSelfAsync(entity.Id);
 
-            if (entity.Status != GameUserStatus.Active)
-            {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
-            }
+        if (entity.Status == GameUserStatus.Deleted)
+        {
+            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDeleting, "账号处于注销状态");
+        }
+
+        if (entity.Status != GameUserStatus.Active)
+        {
+            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
         var deviceLoginOutput = await CreateLoginOutputAsync(entity, "Device");
-        deviceLoginOutput.IsNewRegister = isNewRegister;
+        deviceLoginOutput.IsNewRegister = false;
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(deviceLoginOutput);
     }
 
@@ -1193,26 +1238,37 @@ public class GameUserController : BaseController<GameUserEntity>
         entity.Password ??= string.Empty;
     }
 
-    private async Task<GetGameUserEntityResponse> CreateLoginOutputAsync(GameUserEntity entity, string provider)
+    /// <summary>原子提交首次账号、应用档案和会话密钥；签发失败不占用注册身份。</summary>
+    private async Task<GetGameUserEntityResponse> CreateLoginOutputAsync(GameUserEntity entity, string provider, bool createAccount = false)
     {
-        // 处罚事实源登录阻断漏斗：账号级封禁/限制登录命中即拦截 Token 签发
-        var blocking = await _gamePenaltyEnforcementService.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, entity.Id.ToString());
-        if (blocking != null)
+        var database = PRepository.Context;
+        var applicationId = await new ApplicationRuntimeResolver(database).RequireAsync(HttpContext);
+        await database.Ado.BeginTranAsync();
+        try
         {
-            throw new PenaltyLoginBlockedException((int)AccountErrorCode.AccountBanned, $"账号已被封禁：{blocking.Reason}");
+            if (createAccount && !await PRepository.InsertAsync(entity))
+                throw new InvalidOperationException("账号创建失败");
+            var token = await _clientApiTokenIssuer.IssueAsync(entity, provider, applicationId);
+            // 同一账号的首次建档串行，避免 PostgreSQL 唯一冲突使整个登录事务失效。
+            if (database.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
+                await database.Queryable<GameUserEntity>().Where(x => x.Id == entity.Id)
+                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync();
+            await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
+            var sessionKey = await _clientApiSessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId);
+            var output = CreateAccountOutput(entity);
+            output.AccessToken = token.Token;
+            output.ExpireTime = token.ExpireTime;
+            output.Provider = provider;
+            output.SessionKeyId = sessionKey.Kid;
+            output.SessionKeySecret = sessionKey.Secret;
+            await database.Ado.CommitTranAsync();
+            return output;
         }
-
-        var output = CreateAccountOutput(entity);
-        var token = await _clientApiTokenIssuer.IssueAsync(entity, provider);
-        output.AccessToken = token.Token;
-        output.ExpireTime = token.ExpireTime;
-        output.Provider = provider;
-
-        // : token 签发后签发 per-session 会话密钥（AES-256-GCM 信封 kid/secret），到期与 AccessToken 对齐
-        var sessionKey = await _clientApiSessionKeyIssuer.IssueAsync(token.ExpireTime);
-        output.SessionKeyId = sessionKey.Kid;
-        output.SessionKeySecret = sessionKey.Secret;
-        return output;
+        catch
+        {
+            await database.Ado.RollbackTranAsync();
+            throw;
+        }
     }
 
     private GetGameUserEntityResponse CreateAccountOutput(GameUserEntity entity)
@@ -1275,6 +1331,7 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(BaseOperationAckResponse))]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> ReActive([FromBody] GameUserReActiveRequest input)
     {
+        await RequireSelfAsync(input.Id);
         var entity = await PRepository.GetFirstAsync(m => m.Id == input.Id);
         if (entity == null)
         {

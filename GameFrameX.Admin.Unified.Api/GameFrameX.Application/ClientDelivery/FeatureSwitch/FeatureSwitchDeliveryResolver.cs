@@ -54,8 +54,9 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>投放版本号与生效开关集合。</returns>
     public async Task<FeatureSwitchDeliveryResult> ResolveAsync(FeatureSwitchDeliveryQuery query)
     {
-        // 版本指纹包含当前通道全部有效行，具体投放维度留给行匹配，防止维度变化时误报未变更。
-        var candidates = await _repository.AsQueryable().ToListAsync();
+        // 应用过滤同时约束配置与版本指纹，其他应用的更新不会污染本应用轮询结果。
+        var candidates = await _repository.AsQueryable()
+            .Where(row => query.ApplicationId > 0 && row.ApplicationId == query.ApplicationId).ToListAsync();
         return Resolve(candidates, query);
     }
 
@@ -67,7 +68,7 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>投放版本号与生效开关集合。</returns>
     public static FeatureSwitchDeliveryResult Resolve(IReadOnlyList<GameAppFeatureSwitchEntity> candidates, FeatureSwitchDeliveryQuery query)
     {
-        var effective = candidates.Where(row => IsEffective(row, query)).ToList();
+        var effective = candidates.Where(row => query.ApplicationId > 0 && row.ApplicationId == query.ApplicationId && IsEffective(row, query)).ToList();
         var switches = effective.Where(row => IsScopeMatch(row, query))
                                 .Where(row => IsRolloutHit(row, query))
                                 .GroupBy(row => row.SwitchKey, StringComparer.Ordinal)

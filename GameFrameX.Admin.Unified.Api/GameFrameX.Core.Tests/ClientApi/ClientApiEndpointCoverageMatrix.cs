@@ -40,7 +40,7 @@ internal static class ClientApiEndpointCoverageMatrix
         Endpoint("GameRole.Get", "POST", "api/GameRole/Get", "role", true, true, false, false, "gets role by filter", "role-not-found", "cross-app-filter"),
         Endpoint("GameRole.GetById", "POST", "api/GameRole/GetById", "role", true, true, false, false, "gets role by id", "role-not-found", "cross-user-role"),
 
-        Endpoint("GameUser.DeviceLogin", "POST", "api/GameUser/DeviceLogin", "account", true, true, false, false, "logs in or registers device account and returns AccessToken", "account-deleting", "account-disabled", "pascal-case"),
+        Endpoint("GameUser.DeviceLogin", "POST", "api/GameUser/DeviceLogin", "account", true, true, false, false, "relogs existing device binding with valid self session and returns AccessToken", "missing-session", "unknown-binding", "foreign-session", "account-deleting", "account-disabled", "pascal-case"),
         Endpoint("GameUser.WeChatLogin", "POST", "api/GameUser/WeChatLogin", "account", true, true, false, false, "logs in WeChat account and returns AccessToken", "account-deleting", "account-disabled", "third-party-invalid", "pascal-case"),
         Endpoint("GameUser.BindWeChat", "POST", "api/GameUser/BindWeChat", "account", true, true, false, false, "binds WeChat account", "account-not-found", "already-bound-other-user"),
         Endpoint("GameUser.UnbindWeChatGameUser", "POST", "api/GameUser/UnbindWeChatGameUser", "account", true, true, false, false, "unbinds WeChat account", "account-not-found", "not-bound", "password-error"),

@@ -26,19 +26,22 @@ public sealed class ClientApiSessionKeyIssuer
     /// 签发一把 per-session 会话密钥并落库，同时懒清理主库已过期密钥。
     /// </summary>
     /// <param name="expireAtUnixSeconds">到期时间（Unix 秒），与 AccessToken ExpireTime 对齐。</param>
-    public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds)
+    /// <param name="applicationId">服务端确认的应用归属；不得使用零值或请求头猜测。</param>
+    public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds, long applicationId)
     {
+        if (applicationId <= 0) throw new BadHttpRequestException("缺少可信应用上下文", 403);
         var now = TimerHelper.UnixTimeSeconds();
 
         // ponytail: 每次登录插一行，过期行（ExpireTime < now）靠下一次登录签发顺带硬删；
         // 若登录频次高到清理追不上堆积，需升级为定时清理任务。硬删不触碰禁用/已软删行（连接级查询过滤器自动叠加）。
         await _repository.AsDeleteable()
-                         .Where(e => e.ExpireTime != null && e.ExpireTime < now)
+                         .Where(e => e.ApplicationId == applicationId && e.ExpireTime != null && e.ExpireTime < now)
                          .ExecuteCommandAsync();
 
         var plainSecret = SessionKeyService.GenerateSecret();
         var entity = new SessionKeyEntity
         {
+            ApplicationId = applicationId,
             Kid = Guid.NewGuid().ToString("N"),
             Secret = GameFrameX.Core.Service.Business.SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = now,
@@ -46,7 +49,8 @@ public sealed class ClientApiSessionKeyIssuer
             IsEnabled = true,
             Remark = "C7 auto-issue on login",
         };
-        await _repository.InsertAsync(entity);
+        if (!await _repository.InsertAsync(entity))
+            throw new InvalidOperationException("会话密钥写入失败");
 
         // 登录响应一次性回显明文（库内密文，响应明文，与 Admin Add/Rotate 同构）
         return new ClientApiSessionKeyIssueResponse(entity.Kid, plainSecret, expireAtUnixSeconds);

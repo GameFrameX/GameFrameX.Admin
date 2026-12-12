@@ -17,7 +17,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
         {
             var plan = await context.CreateAsync();
 
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.Service.CancelAsync(new() { Id = plan.Id, Reason = reason }));
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("cancel").CancelAsync(new() { Id = plan.Id, Reason = reason }));
 
             Assert.Equal((int)AreaMergeErrorCode.ReviewRequired, exception.Code);
         }
@@ -35,13 +35,13 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             var plan = await context.CreateAsync();
             if (state == GameAreaMergePlanStatus.DryRunCompleted)
             {
-                plan = await context.Service.DryRunAsync(new() { Id = plan.Id });
+                plan = await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
             }
             else if (state == GameAreaMergePlanStatus.Approved)
             {
-                await context.Service.DryRunAsync(new() { Id = plan.Id });
+                await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
                 context.Login(12);
-                plan = await context.Service.ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核" });
+                plan = await context.For("approve").ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核" });
             }
             else if (state == GameAreaMergePlanStatus.Failed)
             {
@@ -55,7 +55,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
                     .ExecuteCommandAsync();
             }
 
-            var cancelled = await context.Service.CancelAsync(new() { Id = plan.Id, Reason = "取消错误的区服范围" });
+            var cancelled = await context.For("cancel").CancelAsync(new() { Id = plan.Id, Reason = "取消错误的区服范围" });
 
             Assert.Equal(GameAreaMergePlanStatus.Cancelled, cancelled.Status);
             Assert.Equal(state == GameAreaMergePlanStatus.Approved ? 12 : 11, cancelled.CancelledByOperatorId);
@@ -83,7 +83,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
                 .Where(item => item.Id == plan.Id)
                 .ExecuteCommandAsync();
 
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.Service.CancelAsync(new() { Id = plan.Id, Reason = "取消" }));
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("cancel").CancelAsync(new() { Id = plan.Id, Reason = "取消" }));
 
             Assert.Equal((int)AreaMergeErrorCode.CancellationNotAllowed, exception.Code);
         }
@@ -95,11 +95,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
         using (var context = new GameAreaMergeTestContext())
         {
             var plan = await context.CreateAsync();
-            await context.Service.CancelAsync(new() { Id = plan.Id, Reason = "重新选择区服" });
-            // 测试进程的 SqlSugar fallback generator 在同一 SQLite 连接上会复用 ID；删除已核验的取消行只为释放该测试 ID。
-            await context.Database.Deleteable<GameAreaMergePlanEntity>()
-                .Where(item => item.Id == plan.Id)
-                .ExecuteCommandAsync();
+            await context.For("cancel").CancelAsync(new() { Id = plan.Id, Reason = "重新选择区服" });
 
             var replacement = await context.CreateAsync();
 
@@ -120,7 +116,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             var results = await Task.WhenAll(cancelTask, executeTask);
 
             Assert.Single(results, result => result);
-            var stored = await context.Service.DetailAsync(new() { Id = plan.Id });
+            var stored = await context.For("detail").DetailAsync(new() { Id = plan.Id });
             Assert.Contains(stored.Status, new[] { GameAreaMergePlanStatus.Cancelled, GameAreaMergePlanStatus.Completed });
         }
     }
@@ -133,7 +129,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             var plan = await context.ApproveAsync();
             await SetExecutionStateAsync(context, plan.Id, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.Service.ExecuteAsync(new()
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("execute").ExecuteAsync(new()
             {
                 Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup-current",
             }));
@@ -152,7 +148,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             await SetExecutionStateAsync(context, plan.Id, 1);
             context.Handler.AlreadyExecuted = true;
 
-            var completed = await context.Service.ExecuteAsync(new()
+            var completed = await context.For("execute").ExecuteAsync(new()
             {
                 Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup-replay",
             });
@@ -187,7 +183,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
 
                 Assert.Contains(true, results);
                 Assert.Single(context.Handler.Actions, action => action == "execute_server_merge");
-                Assert.Equal(GameAreaMergePlanStatus.Completed, (await context.Service.DetailAsync(new() { Id = plan.Id })).Status);
+                Assert.Equal(GameAreaMergePlanStatus.Completed, (await context.For("detail").DetailAsync(new() { Id = plan.Id })).Status);
             }
         }
     }
@@ -214,7 +210,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
                 .Where(item => item.Id == plan.Id)
                 .ExecuteCommandAsync();
 
-            var response = await context.Service.DetailAsync(new() { Id = plan.Id });
+            var response = await context.For("detail").DetailAsync(new() { Id = plan.Id });
 
             Assert.Equal(cancellable, response.Cancellable);
             Assert.Equal(executionReclaimable, response.ExecutionReclaimable);
@@ -229,7 +225,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             var plan = await context.CreateAsync();
             await SetExecutionStateAsync(context, plan.Id, 1);
 
-            var response = await context.Service.DetailAsync(new() { Id = plan.Id });
+            var response = await context.For("detail").DetailAsync(new() { Id = plan.Id });
 
             Assert.False(response.Cancellable);
             Assert.True(response.ExecutionReclaimable);
@@ -252,7 +248,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
     {
         try
         {
-            await context.Service.CancelAsync(new() { Id = identifier, Reason = "并发取消" });
+            await context.For("cancel").CancelAsync(new() { Id = identifier, Reason = "并发取消" });
             return true;
         }
         catch (BusinessException)
@@ -265,7 +261,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
     {
         try
         {
-            await context.Service.ExecuteAsync(new()
+            await context.For("execute").ExecuteAsync(new()
             {
                 Id = identifier, BackupConfirmed = true, BackupIdentifier = "backup-concurrent",
             });

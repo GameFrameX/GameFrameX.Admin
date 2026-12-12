@@ -13,6 +13,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class AppSignatureKeyEntity : EntityBasic
 {
+    /// <summary>业务所属应用，必须由可信应用上下文写入。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// Key ID（如 sk-app-1001-20260817120000-a1b2），进入 v2 签名头与 message 串。

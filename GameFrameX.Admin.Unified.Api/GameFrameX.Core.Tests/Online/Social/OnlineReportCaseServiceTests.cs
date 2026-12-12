@@ -275,7 +275,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             Repository<GamePenaltyEntity>(),
             userContext,
             linkService);
-        return new OnlineReportCaseService(onlineServerClient, factory, penaltyService, linkService);
+        return new OnlineReportCaseService(onlineServerClient, factory, penaltyService, linkService, _db);
     }
 
     private async Task SeedScopeAsync()

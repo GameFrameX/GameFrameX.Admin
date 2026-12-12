@@ -44,6 +44,7 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     {
         return new GameAppFeatureSwitchEntity
         {
+            ApplicationId = 110,
             Id = id,
             SwitchKey = switchKey,
             DisplayName = switchKey,
@@ -68,18 +69,32 @@ public sealed class ClientApiFeatureSwitchEndpointTests
         return new GameFeatureSwitchController(resolver, packageResolver);
     }
 
+    private static ClientApiTestDb NewDb()
+    {
+        var db = new ClientApiTestDb();
+        db.SeedApplication(110, "switch-test");
+        db.SeedPackage(111, PackageName, 110);
+        return db;
+    }
+
+    private static void Attach(ClientApiTestDb db, GameFeatureSwitchController controller)
+    {
+        db.AttachContext(controller);
+        controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L;
+    }
+
     /// <summary>
     /// 首拉（无 Version）返回全量命中开关：版本号为 32 位小写 hex、列表按开关键排序、ServerTime 下发、PascalCase wire。
     /// </summary>
     [Fact]
     public async Task GetInfo_FirstPull_ReturnsFullSwitchesWithVersion()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         db.SeedFeatureSwitch(Row(1, "activity.summer", "{\"enabled\":true}", audience: FeatureSwitchAudienceValues.Client));
         db.SeedFeatureSwitch(Row(2, "login.banner", "{\"v\":1}", audience: FeatureSwitchAudienceValues.Both));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         var result = await controller.GetInfo(Request());
 
@@ -105,11 +120,11 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     [Fact]
     public async Task GetInfo_SameVersion_ReturnsUnchangedWithEmptySwitches()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         db.SeedFeatureSwitch(Row(1, "login.banner", "{\"v\":1}"));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         var first = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request())));
         var version = first.GetProperty("Version").GetString();
@@ -127,11 +142,11 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     [Fact]
     public async Task GetInfo_AfterConfigChange_VersionChangesAndReturnsFullList()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         var row = db.SeedFeatureSwitch(Row(1, "login.banner", "{\"v\":1}"));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         var first = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request())));
         var oldVersion = first.GetProperty("Version").GetString();
@@ -154,14 +169,14 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     [Fact]
     public async Task GetInfo_OutOfTimeWindow_NotDelivered()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         var now = DateTimeOffset.UtcNow;
         db.SeedFeatureSwitch(Row(1, "activity.ended", endTime: now.AddSeconds(-10).ToUnixTimeSeconds()));
         db.SeedFeatureSwitch(Row(2, "activity.future", startTime: now.AddSeconds(3600).ToUnixTimeSeconds()));
         db.SeedFeatureSwitch(Row(3, "activity.live", startTime: now.AddSeconds(-3600).ToUnixTimeSeconds(), endTime: now.AddSeconds(3600).ToUnixTimeSeconds()));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request())));
 
@@ -179,12 +194,12 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     [Fact]
     public async Task GetInfo_AudienceServerRow_NotDeliveredOnClientChannel()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         db.SeedFeatureSwitch(Row(1, "economy.drop_rate", "{\"rate\":2}", audience: FeatureSwitchAudienceValues.Server));
         db.SeedFeatureSwitch(Row(2, "login.banner", "{\"v\":1}", audience: FeatureSwitchAudienceValues.Both));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request())));
 
@@ -199,12 +214,12 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     [Fact]
     public async Task GetInfo_RolloutZero_HiddenUnlessWhitelisted()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         db.SeedFeatureSwitch(Row(1, "activity.gray", "{\"v\":1}", rolloutPercent: 0));
         db.SeedFeatureSwitch(Row(2, "activity.whitelist", "{\"v\":2}", rolloutPercent: 0, deviceWhitelistJson: "[\"Device-Alpha\"]"));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request(deviceId: "Device-Alpha"))));
 
@@ -219,12 +234,12 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     [Fact]
     public async Task GetInfo_MissingDeviceId_OnlyFullRolloutRowsDelivered()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         db.SeedFeatureSwitch(Row(1, "activity.full", "{\"v\":1}", rolloutPercent: 100));
         db.SeedFeatureSwitch(Row(2, "activity.partial", "{\"v\":2}", rolloutPercent: 50));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request())));
 
@@ -237,12 +252,12 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     /// 无作用域上下文仍从主库读取有效开关。
     /// </summary>
     [Fact]
-    public async Task GetInfo_WithoutRequestContext_ReadsMainDatabase()
+    public async Task GetInfo_VerifiedApplication_ReadsMainDatabase()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         var controller = CreateController(db);
-        db.AttachContext(controller);
+        Attach(db, controller);
 
         db.SeedFeatureSwitch(Row(1, "activity.main"));
         var result = ClientApiResultReader.Read(await controller.GetInfo(Request()));
@@ -251,19 +266,18 @@ public sealed class ClientApiFeatureSwitchEndpointTests
     }
 
     /// <summary>
-    /// 无应用上下文仍从主库读取有效开关。
+    /// 缺少验签应用上下文时拒绝下发。
     /// </summary>
     [Fact]
-    public async Task GetInfo_WithoutApplicationContext_ReadsMainDatabase()
+    public async Task GetInfo_WithoutApplicationContext_IsRejected()
     {
-        using var db = new ClientApiTestDb();
+        using var db = NewDb();
         db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
         var controller = CreateController(db);
         db.AttachContext(controller);
 
         db.SeedFeatureSwitch(Row(1, "activity.main"));
-        var result = ClientApiResultReader.Read(await controller.GetInfo(Request()));
-        Assert.Equal(0, ClientApiResultReader.Code(result));
-        Assert.Equal("activity.main", ClientApiResultReader.Data(result).GetProperty("Switches")[0].GetProperty("SwitchKey").GetString());
+        var error = await Assert.ThrowsAsync<Microsoft.AspNetCore.Http.BadHttpRequestException>(() => controller.GetInfo(Request()));
+        Assert.Equal(403, error.StatusCode);
     }
 }

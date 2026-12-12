@@ -1,8 +1,9 @@
+using System.Collections.Concurrent;
 using GameFrameX.Core.Job;
-using GameFrameX.Core.Service.Cache;
 using GameFrameX.Core.SqlSugar;
 using Microsoft.Extensions.Logging;
 using NCrontab;
+using GameFrameX.Core.Service.Application;
 
 namespace GameFrameX.Application.Platform.Job;
 
@@ -16,7 +17,7 @@ namespace GameFrameX.Application.Platform.Job;
 /// <item>行的 Cron/IsOnce/MailId/Name 变更（指纹比对）后重置 NextRun——增删改在一个扫描周期内生效
 /// （旧引擎需重启，此为任务要求的增强）。</item>
 /// <item><c>Name</c> 解析不到 <see cref="IScheduleJob"/> 实现时告警并推进 NextRun（旧引擎会因此空转刷日志，此处修正）。</item>
-/// <item><c>MailId</c> 仍经 <see cref="SystemCacheService"/> 的 <see cref="MailIdCacheKey"/> 键传给任务实现（与旧引擎同一通道）。</item>
+/// <item>每次执行使用独立的异步应用上下文传递邮件，执行前实时复查持久化发起账号的应用权限。</item>
 /// </list>
 /// </summary>
 [JobDetail("job_gameTimeJobDispatch", Description = "业务定时任务扫描派发", GroupName = "default", Concurrent = false)]
@@ -28,12 +29,8 @@ public class GameTimeJobDispatchJob : IJob
     /// </summary>
     public const int ScanIntervalSeconds = 5;
 
-    /// <summary>
-    /// 派发侧与业务任务实现之间传递邮件 Id 的缓存键（旧引擎遗留通道，键值不可变）。
-    /// </summary>
-    public const string MailIdCacheKey = "MailId";
 
-    private static readonly Dictionary<long, TrackedBusinessTask> TrackedTasks = new();
+    private static readonly ConcurrentDictionary<long, TrackedBusinessTask> TrackedTasks = new();
     private static readonly SemaphoreSlim ExecuteLock = new(1, 1);
 
     private readonly IServiceScopeFactory _scopeFactory;
@@ -91,8 +88,13 @@ public class GameTimeJobDispatchJob : IJob
             return;
         }
 
-        // 与旧引擎一致：到期任务并行执行。
-        await Task.WhenAll(dueTasks.Select(task => ExecuteBusinessTaskAsync(task, cancellationToken)));
+        // 每个并行作业须获得独立的 SqlSugar 异步连接，避免继承扫描线程正在使用的 provider。
+        Task[] executions;
+        using (ExecutionContext.SuppressFlow())
+        {
+            executions = dueTasks.Select(task => Task.Run(() => ExecuteBusinessTaskAsync(task, cancellationToken), cancellationToken)).ToArray();
+        }
+        await Task.WhenAll(executions);
     }
 
     /// <summary>
@@ -134,7 +136,7 @@ public class GameTimeJobDispatchJob : IJob
         var staleRowIds = TrackedTasks.Keys.Where(rowId => !liveRowIds.Contains(rowId)).ToList();
         foreach (var staleRowId in staleRowIds)
         {
-            TrackedTasks.Remove(staleRowId);
+            TrackedTasks.TryRemove(staleRowId, out _);
         }
 
         return dueTasks;
@@ -151,6 +153,14 @@ public class GameTimeJobDispatchJob : IJob
 
             using (var scope = _scopeFactory.CreateScope())
             {
+                var database = scope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
+                var applicationId = await ApplicationMutationGuard.RequireAsync(database, "api/gameTimeJob/add", row.ApplicationId, row.CreatedId);
+                if (row.MailId > 0)
+                {
+                    var mail = await database.Queryable<GameMailEntity>().FirstAsync(item => item.Id == row.MailId);
+                    ApplicationMutationGuard.RequireSameApplication(applicationId, mail?.ApplicationId);
+                    await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", applicationId, row.CreatedId);
+                }
                 var jobType = BusinessJobTypeResolver(row.Name);
                 if (jobType == null || !typeof(IScheduleJob).IsAssignableFrom(jobType))
                 {
@@ -169,9 +179,8 @@ public class GameTimeJobDispatchJob : IJob
                     return;
                 }
 
-                var systemCacheService = scope.ServiceProvider.GetRequiredService<SystemCacheService>();
-                systemCacheService.Set(MailIdCacheKey, row.MailId > 0 ? row.MailId : 0);
 
+                using var execution = new ApplicationExecutionContext(applicationId, row.CreatedId ?? 0, row.MailId).Enter();
                 var innerTask = await job.ExecuteAsync(cancellationToken);
                 if (innerTask != null)
                 {
@@ -181,9 +190,15 @@ public class GameTimeJobDispatchJob : IJob
                 if (row.IsOnce && row.Id > 0)
                 {
                     var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameTimeJobEntity>>();
-                    await repository.DeleteByIdAsync(row.Id);
-                    TrackedTasks.Remove(row.Id);
-                    _logger.LogInformation("完成执行一次性定时任务并删除记录: {Description}", row.Description);
+                    var removed = await repository.Context.Deleteable<GameTimeJobEntity>()
+                        .Where(item => item.Id == row.Id && item.ApplicationId == applicationId
+                            && item.IsOnce && item.RowVersion == row.RowVersion && item.MailId == row.MailId)
+                        .ExecuteCommandAsync();
+                    if (removed == 1)
+                    {
+                        TrackedTasks.TryRemove(row.Id, out _);
+                        _logger.LogInformation("完成执行一次性定时任务并删除记录: {Description}", row.Description);
+                    }
                     return;
                 }
             }
@@ -218,7 +233,7 @@ public class GameTimeJobDispatchJob : IJob
 
     private static string BuildFingerprint(GameTimeJobEntity row)
     {
-        return $"{row.Name}|{row.Cron}|{row.IsOnce}|{row.MailId}";
+        return $"{row.ApplicationId}|{row.CreatedId}|{row.Name}|{row.Cron}|{row.IsOnce}|{row.MailId}";
     }
 
     private static DateTime DefaultClock()

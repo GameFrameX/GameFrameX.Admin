@@ -38,6 +38,7 @@ internal static class SharedAccountAuditRecorder
         var occurredAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var operation = new SystemLogOperationEntity
         {
+            EventScope = "Global",
             ControllerName = ControllerName,
             ActionName = ActionName,
             DisplayTitle = DisplayTitle,
@@ -67,6 +68,8 @@ internal static class SharedAccountAuditRecorder
         var operation = new LogOperationEntity
         {
             ApplicationId = applicationId,
+            SourceModule = "applicationMember",
+            EventScope = "Application",
             ControllerName = ControllerName,
             ActionName = ActionName,
             DisplayTitle = DisplayTitle,

@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameDockerTagEntity : EntityBasicSelect
 {
+    /// <summary>业务所属应用，必须由可信应用上下文写入。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 是否是默认

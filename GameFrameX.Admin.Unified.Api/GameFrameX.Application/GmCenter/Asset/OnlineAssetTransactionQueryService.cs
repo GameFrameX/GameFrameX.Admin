@@ -40,6 +40,7 @@ public class OnlineAssetTransactionQueryService : IAdminApiController
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
     [DisplayName("资产交易详情查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineAssetTransactionDetailResponse> DetailAsync([FromQuery] OnlineAssetTransactionDetailRequest input)
     {
         if (string.IsNullOrWhiteSpace(input.TransactionId))

@@ -1,145 +1,91 @@
+using System.Text.Json;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.GameUser;
 using GameFrameX.Client.Api.GameUser.Dto;
-using GameFrameX.Client.Api.Services;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Core.Enum;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
+using Microsoft.AspNetCore.Http;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
-/// <summary>
-/// GameUser.DeviceLogin 端点级行为测试：匿名设备登录按 DeviceId 找号或建号，
-/// 覆盖首登建号 IsNewRegister=true、二次登录找号 IsNewRegister=false、AccessToken PascalCase 契约、
-/// 账号删除/禁用态拒绝四场景。
-/// </summary>
+/// <summary>设备登录仅复用本人既有绑定；拒绝路径不得新增或改写账号、档案和会话。</summary>
 public sealed class ClientApiGameUserDeviceLoginEndpointTests
 {
-    [Fact]
-    public async Task GameUser_DeviceLogin_FirstLoginCreatesAccountWithIsNewRegister()
+    [Theory]
+    [InlineData("known-device")]
+    [InlineData("unknown-device")]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task GameUser_DeviceLogin_WithoutSessionRejectsWithoutWrites(string deviceId)
     {
-        using (var db = new ClientApiTestDb())
-        {
-            var controller = CreateController(db);
-            db.AttachContext(controller);
-
-            var result = await controller.DeviceLogin(new LoginDeviceRequest
-            {
-                DeviceId = "device-c320-a1",
-            });
-
-            var root = ClientApiResultReader.Read(result);
-            var data = ClientApiResultReader.Data(root);
-            var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.DeviceId == "device-c320-a1");
-            Assert.Equal(0, ClientApiResultReader.Code(root));
-            Assert.True(data.GetProperty("IsNewRegister").GetBoolean());
-            Assert.Equal("Device", data.GetProperty("Provider").GetString());
-            // 建号命名约定：UserName = "device:" + DeviceId，初始状态 Active
-            Assert.Equal("device:device-c320-a1", saved.UserName);
-            Assert.Equal(GameUserStatus.Active, saved.Status);
-        }
+        using var db = new ClientApiTestDb();
+        var controller = CreateController(db);
+        db.SeedUser(3001, "existing", deviceId: "known-device");
+        var before = await Snapshot(db);
+        var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.DeviceLogin(new LoginDeviceRequest { DeviceId = deviceId }));
+        Assert.Equal(403, error.StatusCode);
+        Assert.Equal(before, await Snapshot(db));
     }
 
     [Fact]
-    public async Task GameUser_DeviceLogin_SecondLoginFindsAccountWithoutReRegister()
+    public async Task GameUser_DeviceLogin_ExistingBindingReturnsPascalCaseTokenAndSessionKeyWithoutRegistering()
     {
-        using (var db = new ClientApiTestDb())
-        {
-            var controller = CreateController(db);
-            db.AttachContext(controller);
-
-            var first = await controller.DeviceLogin(new LoginDeviceRequest
-            {
-                DeviceId = "device-c320-a2",
-            });
-            var second = await controller.DeviceLogin(new LoginDeviceRequest
-            {
-                DeviceId = "device-c320-a2",
-            });
-
-            var firstRoot = ClientApiResultReader.Read(first);
-            var secondRoot = ClientApiResultReader.Read(second);
-            var firstData = ClientApiResultReader.Data(firstRoot);
-            var secondData = ClientApiResultReader.Data(secondRoot);
-            var count = await db.MainDb.Queryable<GameUserEntity>().CountAsync(u => u.DeviceId == "device-c320-a2");
-            Assert.Equal(0, ClientApiResultReader.Code(secondRoot));
-            // 二次登录找号复用既有账号：IsNewRegister=false 且不重复建号
-            Assert.True(firstData.GetProperty("IsNewRegister").GetBoolean());
-            Assert.False(secondData.GetProperty("IsNewRegister").GetBoolean());
-            Assert.Equal(1, count);
-            Assert.Equal(firstData.GetProperty("Id").GetInt64(), secondData.GetProperty("Id").GetInt64());
-        }
+        using var db = new ClientApiTestDb();
+        var controller = CreateController(db);
+        var user = db.SeedUser(3001, "existing", deviceId: "known-device");
+        var token = await CreateTokenIssuer().IssueAsync(user, "Test", db.TestApplication.Id);
+        controller.Request.Headers.Authorization = "Bearer " + token.Token;
+        var result = await controller.DeviceLogin(new LoginDeviceRequest { DeviceId = "known-device" });
+        var root = ClientApiResultReader.Read(result);
+        var data = ClientApiResultReader.Data(root);
+        Assert.Equal(0, ClientApiResultReader.Code(root));
+        Assert.Equal(user.Id, data.GetProperty("Id").GetInt64());
+        Assert.False(data.GetProperty("IsNewRegister").GetBoolean());
+        Assert.Equal("Device", data.GetProperty("Provider").GetString());
+        Assert.True(data.TryGetProperty("AccessToken", out var accessToken));
+        Assert.False(string.IsNullOrWhiteSpace(accessToken.GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("SessionKeyId").GetString()));
+        Assert.Matches("^[0-9a-f]{64}$", data.GetProperty("SessionKeySecret").GetString());
+        Assert.Equal(1, await db.MainDb.Queryable<GameUserEntity>().CountAsync());
+        Assert.Equal(1, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
+        Assert.Equal(1, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
     }
 
-    [Fact]
-    public async Task GameUser_DeviceLogin_ReturnsPascalCaseAccessTokenAndSessionKey()
+    [Theory]
+    [InlineData(GameUserStatus.Deleted, AccountErrorCode.AccountDeleting, "账号处于注销状态")]
+    [InlineData(GameUserStatus.Banned, AccountErrorCode.AccountDisabled, "账号已被禁用")]
+    public async Task GameUser_DeviceLogin_RejectsDeletedAndDisabledAccount(GameUserStatus status, AccountErrorCode code, string message)
     {
-        using (var db = new ClientApiTestDb())
-        {
-            var controller = CreateController(db);
-            db.AttachContext(controller);
-
-            var result = await controller.DeviceLogin(new LoginDeviceRequest
-            {
-                DeviceId = "device-c320-a3",
-            });
-
-            var root = ClientApiResultReader.Read(result);
-            var data = ClientApiResultReader.Data(root);
-            // 登录响应契约：AccessToken 以 PascalCase 命名输出且非空
-            Assert.True(data.TryGetProperty("AccessToken", out var accessToken), "AccessToken 字段必须是 PascalCase");
-            Assert.False(string.IsNullOrWhiteSpace(accessToken.GetString()));
-            // : 登录响应随 token 一起回传 per-session 会话密钥 kid/secret
-            Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("SessionKeyId").GetString()));
-            Assert.Matches("^[0-9a-f]{64}$", data.GetProperty("SessionKeySecret").GetString());
-        }
+        using var db = new ClientApiTestDb();
+        var controller = CreateController(db);
+        var user = db.SeedUser(3001, "existing", status: status, deviceId: "known-device");
+        var token = await CreateTokenIssuer().IssueAsync(user, "Test", db.TestApplication.Id);
+        controller.Request.Headers.Authorization = "Bearer " + token.Token;
+        var before = await Snapshot(db);
+        var root = ClientApiResultReader.Read(await controller.DeviceLogin(new LoginDeviceRequest { DeviceId = "known-device" }));
+        Assert.Equal((int)code, ClientApiResultReader.Code(root));
+        Assert.Equal(message, ClientApiResultReader.Message(root));
+        Assert.Equal(before, await Snapshot(db));
     }
 
-    [Fact]
-    public async Task GameUser_DeviceLogin_RejectsDeletedAndDisabledAccount()
+    internal static async Task<string> Snapshot(ClientApiTestDb db) => JsonSerializer.Serialize(new
     {
-        using (var db = new ClientApiTestDb())
-        {
-            var controller = CreateController(db);
-            db.AttachContext(controller);
-
-            // 已删除账号 -> 注销状态拒绝
-            db.SeedUser(3001, "device:device-c320-del", status: GameUserStatus.Deleted, deviceId: "device-c320-del");
-            var deleted = await controller.DeviceLogin(new LoginDeviceRequest
-            {
-                DeviceId = "device-c320-del",
-            });
-            var deletedRoot = ClientApiResultReader.Read(deleted);
-            Assert.Equal((int)AccountErrorCode.AccountDeleting, ClientApiResultReader.Code(deletedRoot));
-            Assert.Equal("账号处于注销状态", ClientApiResultReader.Message(deletedRoot));
-
-            // 非 Active 非 Deleted（Banned 封禁）-> 禁用拒绝
-            db.SeedUser(3002, "device:device-c320-ban", status: GameUserStatus.Banned, deviceId: "device-c320-ban");
-            var banned = await controller.DeviceLogin(new LoginDeviceRequest
-            {
-                DeviceId = "device-c320-ban",
-            });
-            var bannedRoot = ClientApiResultReader.Read(banned);
-            Assert.Equal((int)AccountErrorCode.AccountDisabled, ClientApiResultReader.Code(bannedRoot));
-            Assert.Equal("账号已被禁用", ClientApiResultReader.Message(bannedRoot));
-        }
-    }
+        Users = await db.MainDb.Queryable<GameUserEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync(),
+        Profiles = await db.MainDb.Queryable<GameAppPlayerProfileEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync(),
+        Sessions = await db.MainDb.Queryable<SessionKeyEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync()
+    });
 
     private static GameUserController CreateController(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserEntity), typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
-        return new GameUserController(
-            db.Repository<GameUserEntity>(),
-            CreateTokenIssuer(),
-            new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()),
-            db.Repository<GameUserEmailEntity>(),
-            new FakeGamePenaltyEnforcementService(),
-            new GameUserPasswordService());
+        var controller = new GameUserController(db.Repository<GameUserEntity>(), CreateTokenIssuer(),
+            new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), db.Repository<GameUserEmailEntity>(), new GameUserPasswordService());
+        ClientIdentityTestContext.Attach(db, controller);
+        return controller;
     }
 
-    private static ClientApiTokenIssuer CreateTokenIssuer()
-    {
-        return new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
-    }
+    private static ClientApiTokenIssuer CreateTokenIssuer() =>
+        new(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
 }

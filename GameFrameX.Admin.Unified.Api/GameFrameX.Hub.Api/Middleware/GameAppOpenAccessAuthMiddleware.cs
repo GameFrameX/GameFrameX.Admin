@@ -59,13 +59,14 @@ public class GameAppOpenAccessAuthMiddleware
             return;
         }
 
-        // 主库按访问标识查凭证。
-        var credential = await credentialRepo.AsQueryable().FirstAsync(c => c.AccessKey == accessKey);
-        if (credential == null)
+        // 访问标识必须唯一；重复登记时不能选择首条凭证推测应用归属。
+        var credentials = await credentialRepo.AsQueryable().Where(c => c.AccessKey == accessKey).Take(2).ToListAsync();
+        if (credentials.Count != 1)
         {
             await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "凭证无效");
             return;
         }
+        var credential = credentials[0];
 
         // ：开放访问凭证读取边界解密（起库内密文；无前缀明文直通兼容存量行）。
         // 实体为本次查询的请求本地实例，改写无副作用；进程级密文缓存兜底，避免每请求 PBKDF2 派生。
@@ -128,6 +129,14 @@ public class GameAppOpenAccessAuthMiddleware
             return;
         }
 
+        // 机器密钥只能代表其登记且有效的应用，不能回退为平台或默认应用。
+        if (credential.ApplicationId <= 0 || !await credentialRepo.AsSugarClient().Queryable<ApplicationEntity>()
+                .AnyAsync(a => a.Id == credential.ApplicationId && a.IsEnabled == true && a.IsDeleted == false))
+        {
+            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status403Forbidden, "凭证应用归属无效");
+            return;
+        }
+
         // 10. 查绑定用户（审计操作人）
         var user = await userRepo.AsQueryable().FirstAsync(u => u.Id == credential.BindUserId);
         if (user == null)
@@ -142,6 +151,7 @@ public class GameAppOpenAccessAuthMiddleware
         identity.AddClaim(new Claim(ClaimConst.Account, user.Account ?? string.Empty));
         identity.AddClaim(new Claim(ClaimConst.RealName, user.RealName ?? string.Empty));
         context.User = new ClaimsPrincipal(identity);
+        context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = credential.ApplicationId;
 
         await _next(context);
     }

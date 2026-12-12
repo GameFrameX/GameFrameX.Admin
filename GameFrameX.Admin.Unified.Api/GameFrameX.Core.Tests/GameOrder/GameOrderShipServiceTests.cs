@@ -18,13 +18,14 @@ public class GameOrderShipServiceTests : IDisposable
 
     public GameOrderShipServiceTests()
     {
-        _db = new SqlSugarScope(new ConnectionConfig
+        var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
-            InitKeyType = InitKeyType.Attribute,
-            IsAutoCloseConnection = true,
-        });
+        };
+        GameFrameX.Core.SqlSugar.SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+        _db = new SqlSugarScope(config);
+        _db.Aop.DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit;
         _db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity>();
         _service = new GameOrderShipService(_db, new TestHttpClientFactory(_handler));
     }

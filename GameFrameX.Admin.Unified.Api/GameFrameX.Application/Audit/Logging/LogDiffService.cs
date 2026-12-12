@@ -4,7 +4,7 @@ using GameFrameX.Entity.Log;
 namespace GameFrameX.Application.Audit.Logging;
 
 /// <summary>
-/// 系统差异日志服务。C156 起：SuperAdmin 查询主库 system_log_diff，管理员查询主库 log_diff。
+/// 应用差异日志服务，仅读取已授权应用且有来源读取权的事件。
 /// </summary>
 [ApiDescriptionSettings(Order = 330)]
 public class LogDiffService : BaseLogService<SystemLogDiffEntity, LogDiffEntity, LogDiffFields>

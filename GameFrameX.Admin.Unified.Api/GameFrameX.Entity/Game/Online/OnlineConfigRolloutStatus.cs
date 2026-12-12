@@ -27,4 +27,7 @@ public enum OnlineConfigRolloutStatus
     /// 已回退：被后续发布或回滚替代的历史版本，主体不可变、不可再作为发布基线（.12 审计追溯依据）。
     /// </summary>
     [Description("已回退")] RolledBack = 2,
+
+    /// <summary>下发已持久化，尚未完成成功回执与本地状态确认；结果待核对，禁止盲目重试。</summary>
+    [Description("下发中／待核对")] Dispatching = 3,
 }

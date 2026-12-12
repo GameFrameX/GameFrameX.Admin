@@ -1,19 +1,24 @@
 <template>
   <Toolbar class="layout-topbar">
     <template #end>
-      <ServerSelector v-if="!userStore.isSuperAdmin" class="global-server-selector"/>
+      <ApplicationSelector/>
+      <ServerSelector v-if="application.selectedApplicationId && !application.loading && canSelectServer" class="global-server-selector"/>
       <User/>
     </template>
   </Toolbar>
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumbIndex">
-import {defineAsyncComponent} from 'vue';
+import {computed, defineAsyncComponent} from 'vue';
 import Toolbar from 'primevue/toolbar';
 import ServerSelector from '/@/components/server-selector/ServerSelector.vue';
 import {useUserInfoStore} from '../../../stores/userInfo';
+import ApplicationSelector from '/@/components/application-selector/ApplicationSelector.vue';
+import {useApplicationStore} from '../../../stores/application';
 
 const userStore = useUserInfoStore();
+const application = useApplicationStore();
+const canSelectServer = computed(() => userStore.userInfos.authBtnList?.includes('gameAreaEntity:page'));
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
 const User = defineAsyncComponent(() => import('/@/layout/navigationBars/topBar/UserDropdown.vue'));

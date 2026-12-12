@@ -11,22 +11,12 @@ using Xunit;
 namespace GameFrameX.Core.Tests.SqlSugar;
 
 /// <summary>
-/// CodeFirst schema 演化回归（真实 PostgreSQL，2026-09-11 23502 事故守护）。
-/// <para>背景：SQLite provider 的 CodeFirst 对存量表静默不加列、<c>DefaultValue</c> 不进建表 DDL，
-/// SQLite 单测全部绿也无法证明生产 PG 可启动（password_configured 23502 与 global_menu 四列
-/// EnsureColumn 修补两次同根因爆发）。本测试必须连真实 PG（<see cref="PostgresTestDatabase"/>），
-/// PG 不可达时 Assert.Skip 黄跳过。</para>
-/// <para>场景构造方式：先 InitDatabase 建全表并插入老行，再 DROP COLUMN 模拟"实体演化前的存量库"，
-/// 二次 InitDatabase 触发 CodeFirst 加列——与生产升级（老库 + 新实体重启）完全同构。</para>
-/// <para>政策：非 nullable 值类型列必须带 <c>DefaultValue</c>（PG 11+ 零重写加列，存量行读默认值），
-/// 见 gfx-doc/decisions/2026-09-11-codefirst-column-default-policy.md。</para>
+/// 真实 PostgreSQL 旧平台菜单基线回归：维护只读报告缺列，实施回滚，普通启动不自动推断权限元数据。
 /// </summary>
 [Collection("MenuSeedCatalog")]
 public sealed class CodeFirstSchemaEvolutionPostgresTests
 {
     private const long LegacyMenuId = 990001;
-    private const long LegacySuperAdminId = 1300000000101;
-    private const long LegacyRegionId = 99990001;
 
     public CodeFirstSchemaEvolutionPostgresTests()
     {
@@ -34,38 +24,55 @@ public sealed class CodeFirstSchemaEvolutionPostgresTests
         SqlSugarCache.Configure(new FakeCache());
     }
 
-    /// <summary>
-    /// global_menu 四个种子元数据列（2026-07 C83 引入）对"缺列存量库"重放：加列成功且老行读到
-    /// 与原 EnsureColumn 回填一致的默认值（false/0/false/Business），不再依赖手工修补。
-    /// </summary>
-    [SkippableFact]
-    public void InitDatabase_OnLegacyGlobalMenuWithoutSeedColumns_AddsColumnsWithDefaults()
+    /// <summary>缺失菜单权限列必须逐列诊断，模拟、实施和校验均不能改动既有菜单或业务归属。</summary>
+    [SkippableTheory]
+    [InlineData("simulate", false)]
+    [InlineData("apply", false)]
+    [InlineData("verify", false)]
+    [InlineData("simulate", true)]
+    [InlineData("apply", true)]
+    [InlineData("verify", true)]
+    public void Maintenance_OnLegacyGlobalMenuWithoutSeedColumns_ReportsDifferencesWithoutMutation(string mode, bool completed)
     {
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var unavailableReason), unavailableReason);
-
         using (postgres)
         using (var scope = CreateScope(postgres, out var config))
         {
             var mainDatabase = scope.GetConnectionScope("main");
-
-            // 首次初始化：全表（含四列）+ 模拟存量行
-            SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), typeof(SystemUserEntity), });
+            SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), typeof(SystemUserEntity) });
             mainDatabase.Insertable(BuildLegacyMenu()).ExecuteCommand();
-
-            // 模拟 2026-07 之前的存量库：DROP 三个存活列（老行对应数据随列丢弃）
             mainDatabase.Ado.ExecuteCommand("ALTER TABLE global_menu_entity DROP COLUMN super_admin_only");
             mainDatabase.Ado.ExecuteCommand("ALTER TABLE global_menu_entity DROP COLUMN allow_admin_when_super_admin_only");
+            if (!completed)
+                mainDatabase.Ado.ExecuteCommand("DROP TABLE system_ownership_migration_entity");
+            var before = Snapshot();
 
-            // 二次初始化 = 生产升级重放：CodeFirst 检出缺列 → ALTER ADD COLUMN NOT NULL DEFAULT（零重写）
-            SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), typeof(SystemUserEntity), });
+            var startup = Assert.Throws<InvalidOperationException>(() =>
+                SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), typeof(SystemUserEntity) }));
+            Assert.Contains("维护入口", startup.Message);
+            using var maintenance = GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationDatabaseGate.Open(config);
+            var coordinator = new GameFrameX.Application.OwnershipMigration.OwnershipMigrationCoordinator(
+                new GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema(),
+                new GameFrameX.Application.OwnershipMigration.Data.OwnershipDataMigration(),
+                new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration());
+            var report = coordinator.Run(maintenance, mode, 71, mode == "apply", mode == "apply" ? "test-backup" : "");
+            Assert.False(report.CanSwitch);
+            Assert.False(report.Committed);
+            Assert.Equal(completed ? "fresh-completed" : "legacy", report.Classification);
+            Assert.Equal(new[] { "allow_admin_when_super_admin_only", "super_admin_only" },
+                report.Result.Differences.OrderBy(item => item.Key).Select(item => item.Key));
+            Assert.All(report.Result.Differences, item =>
+            {
+                Assert.True(item.Blocking);
+                Assert.Equal("global_menu_entity", item.Table);
+                Assert.Equal("PLATFORM_COLUMN_MISSING", item.Code);
+            });
+            Assert.Equal(before, Snapshot());
+            Assert.Equal(0, mainDatabase.Ado.GetInt("SELECT COUNT(*) FROM application_entity"));
+            Assert.Equal(completed, mainDatabase.DbMaintenance.IsAnyTable("system_ownership_migration_entity", false));
 
-            var legacyRow = mainDatabase.Ado.SqlQuery<dynamic>(
-                "SELECT super_admin_only, allow_admin_when_super_admin_only FROM global_menu_entity WHERE id = @id",
-                new SugarParameter("@id", LegacyMenuId)).Single();
-
-            // 老行读到实体 DefaultValue（与原 EnsureColumn 回填值一致：false/0/false/Business=0）
-            Assert.False((bool)legacyRow.super_admin_only);
-            Assert.False((bool)legacyRow.allow_admin_when_super_admin_only);
+            string Snapshot() => mainDatabase.Ado.GetString("SELECT row_to_json(menu)::text FROM global_menu_entity menu WHERE id=990001")
+                + string.Join(",", mainDatabase.Ado.SqlQuery<string>("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='global_menu_entity' ORDER BY ordinal_position"));
         }
     }
 
