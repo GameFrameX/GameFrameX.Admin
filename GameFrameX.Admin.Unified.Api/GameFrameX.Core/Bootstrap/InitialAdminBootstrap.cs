@@ -56,6 +56,7 @@ public static class InitialAdminBootstrap
         var roleId = await EnsureSysAdminRoleAsync(db);
         await GrantAdminMenusAsync(db, roleId);
         await EnsureInitialAccountAsync(db, roleId);
+        await EnsureApplicationAdministratorRoleAsync(db);
     }
 
     /// <summary>
@@ -83,6 +84,32 @@ public static class InitialAdminBootstrap
 
         Console.WriteLine($"[InitialAdmin] 已创建管理员角色 {CommonConst.SysAdminRole} 并授权全部非超管种子菜单。");
         return roleId;
+    }
+
+    /// <summary>
+    /// 确保内置应用管理员角色模板存在。创建应用时创建者自动获得该角色；幂等，重复启动不重建。
+    /// </summary>
+    private static async Task EnsureApplicationAdministratorRoleAsync(ISqlSugarClient db)
+    {
+        if (await db.Queryable<RoleEntity>().Where(u => u.Code == CommonConst.ApplicationAdministratorRole).AnyAsync())
+        {
+            return;
+        }
+
+        // 关键逻辑：管理员身份由模板标记表达，不绑定任何菜单，应用内动作对管理员全部放行。
+        await db.Insertable(new RoleEntity
+        {
+            Id = SnowFlakeIdHelper.Instance.NextId(),
+            Name = "应用管理员",
+            Code = CommonConst.ApplicationAdministratorRole,
+            OrderNo = 2,
+            Remark = "内置应用角色模板，可管理所属应用的成员并执行全部应用内动作",
+            Usage = RoleUsageEnum.ApplicationTemplate,
+            IsApplicationAdministrator = true,
+            IsEnabled = true,
+        }).ExecuteCommandAsync();
+
+        Console.WriteLine($"[InitialAdmin] 已创建应用管理员角色模板 {CommonConst.ApplicationAdministratorRole}。");
     }
 
     /// <summary>

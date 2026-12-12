@@ -1,6 +1,7 @@
 using GameFrameX.Core.Service.Cache;
 using GameFrameX.Core.Service.Role.Dto;
 using GameFrameX.Core.Service.User.Dto;
+using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Core.Service.User;
 
@@ -10,32 +11,49 @@ namespace GameFrameX.Core.Service.User;
 public class UserRoleService
 {
     private readonly SqlSugarRepository<UserRoleEntity> _systemUserRoleRepository;
+    private readonly SqlSugarRepository<RoleEntity> _roleRepository;
     private readonly SystemCacheService _systemCacheService;
     private readonly SqlSugarTransactionRunner _transactionRunner;
 
     public UserRoleService(SqlSugarRepository<UserRoleEntity> systemUserRoleRepository,
+        SqlSugarRepository<RoleEntity> roleRepository,
         SystemCacheService systemCacheService,
         SqlSugarTransactionRunner transactionRunner)
     {
         _systemUserRoleRepository = systemUserRoleRepository;
+        _roleRepository = roleRepository;
         _systemCacheService = systemCacheService;
         _transactionRunner = transactionRunner;
     }
 
     /// <summary>
-    /// 授权用户角色
+    /// 授权用户平台角色。应用角色模板只能经目标应用的成员关系生效，不得绑定为账号的平台角色；角色集合整批校验后才写入。
     /// </summary>
-    /// <param name="input"></param>
-    /// <returns></returns>
+    /// <param name="input">后台账号与平台角色集合 / Back-office account and platform role set</param>
+    /// <returns>异步任务 / Async task</returns>
+    /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">角色集合含应用角色模板或不存在的角色时抛出 / Thrown when the role set contains an application role template or a missing role</exception>
     public async Task GrantUserRoleAsync(UserRoleRequest input)
     {
+        var roleIdList = (input.RoleIdList ?? new List<long>()).Where(id => id > 0).Distinct().ToList();
+        if (roleIdList.Count > 0)
+        {
+            var platformRoleIds = await _roleRepository.AsQueryable()
+                                                   .Where(role => roleIdList.Contains(role.Id) && role.Usage == RoleUsageEnum.Platform)
+                                                   .Select(role => role.Id)
+                                                   .ToListAsync();
+            if (platformRoleIds.Count != roleIdList.Count)
+            {
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+            }
+        }
+
         await _transactionRunner.ExecuteAsync(async () =>
         {
             await _systemUserRoleRepository.DeleteAsync(u => u.UserId == input.UserId);
 
-            if (input.RoleIdList != null && input.RoleIdList.Count > 0)
+            if (roleIdList.Count > 0)
             {
-                var roles = input.RoleIdList.Select(u => new UserRoleEntity
+                var roles = roleIdList.Select(u => new UserRoleEntity
                 {
                     UserId = input.UserId,
                     RoleId = u,

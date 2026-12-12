@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Base;
 using GameFrameX.Core.Service.User.Dto;
 using GameFrameX.Entity.Enum;
@@ -9,12 +10,14 @@ namespace GameFrameX.Core.Service.User;
 /// <summary>
 /// 用户服务
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(Order = 490)]
 public class UserService : BaseSystemService
 {
     private readonly SqlSugarRepository<UserEntity> _userRepository;
     private readonly UserRoleService _userRoleService;
     private readonly SystemConfigService _systemConfigService;
+    private readonly SqlSugarTransactionRunner _transactionRunner;
 
     public UserService(
         CurrentUserContext currentUserContext,
@@ -26,6 +29,8 @@ public class UserService : BaseSystemService
         _userRepository = userRepository;
         _userRoleService = userRoleService;
         _systemConfigService = systemConfigService;
+        // 与账号仓储共用同一主库客户端：删除账号的显式事务与请求级事务执行器共用静态嵌套深度，内外层复用同一事务。
+        _transactionRunner = new SqlSugarTransactionRunner(userRepository.Context);
     }
 
     internal static void NormalizeNewUser(UserEntity user)
@@ -122,38 +127,79 @@ public class UserService : BaseSystemService
     }
 
     /// <summary>
-    /// 删除用户
+    /// 删除后台账号。账号本体、平台角色、该账号在全部应用的有效成员授权及分域留痕在同一事务内完成，任一步失败整体回滚，不存在部分撤权。
     /// </summary>
-    /// <param name="input"></param>
-    /// <returns></returns>
+    /// <remarks>
+    /// Deletes a back-office account. The account row, its platform roles, every active application membership of the account and the domain-separated audit trail are written in one transaction; any failure rolls everything back, so a partial revocation cannot remain.
+    /// <para>留痕分域：全局操作日志只记一条最小删除事件（不含应用名称与成员关系）；该账号曾有授权的每个应用各记一条仅含本应用被作废角色的撤权记录。</para>
+    /// </remarks>
+    /// <param name="input">目标账号 / Target account</param>
+    /// <returns>异步任务 / Async task</returns>
+    /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">账号不存在、目标是超管或本人时抛出 / Thrown when the account is missing or the target is the super administrator or the caller itself</exception>
     [SqlSugarTransaction]
     [ApiDescriptionSettings(Name = "Delete")]
     [HttpPost]
     [DisplayName("删除用户")]
     public async Task DeleteUserAsync(DeleteUserRequest input)
     {
-        var user = await _userRepository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-        if (user.AccountType == AccountTypeEnum.SuperAdmin)
+        await _transactionRunner.ExecuteAsync(async () =>
         {
-            throw BusinessError.Oh(SystemUserErrorCode.DeleteSuperAdminForbidden);
-        }
+            var database = _userRepository.Context;
 
-        if (user.Id == CurrentUserContext.UserId)
-        {
-            throw BusinessError.Oh(SystemUserErrorCode.DeleteSelfForbidden);
-        }
+            // 关键逻辑：先锁账号主行再读取，与并发成员授予串行化；授予方按约定同样先锁账号主行并复查账号存在，删除提交后其授予必然被拒绝。
+            var user = await IdentityRowLock.AcquireAsync<UserEntity>(database, input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+            if (user.IsDeleted == true)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+            }
 
-        await _userRepository.DeleteAsync(user);
+            if (user.AccountType == AccountTypeEnum.SuperAdmin)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.DeleteSuperAdminForbidden);
+            }
 
-        // 删除用户角色
-        await _userRoleService.DeleteUserRoleByUserIdAsync(input.Id);
+            if (user.Id == CurrentUserContext.UserId)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.DeleteSelfForbidden);
+            }
 
+            // 关键逻辑：删除前先取出全部有效成员授权（含已停用角色对应的行），逐应用留痕依赖这份快照。
+            var memberships = await database.Queryable<ApplicationMemberEntity>()
+                                            .Where(member => member.UserId == user.Id)
+                                            .Select(member => new { member.ApplicationId, member.RoleId, })
+                                            .ToListAsync();
+
+            // 显式软删身份主行，保留墓碑供等待中的授权事务复查，避免仓储 DeleteAsync 直接物理删除。
+            await database.Updateable<UserEntity>()
+                          .SetColumns(account => account.IsDeleted == true)
+                          .Where(account => account.Id == user.Id)
+                          .ExecuteCommandAsync();
+
+            // 删除用户角色
+            await _userRoleService.DeleteUserRoleByUserIdAsync(user.Id);
+
+            // 成员授权不做进程内缓存，物理删除后事务提交即生效：该账号既有会话的下一次请求即被拒绝。
+            await database.Deleteable<ApplicationMemberEntity>()
+                          .Where(member => member.UserId == user.Id)
+                          .ExecuteCommandAsync();
+
+            var operatorId = CurrentUserContext.UserId;
+            var operatorAccount = CurrentUserContext.Account;
+            var operatorRealName = CurrentUserContext.RealName;
+            await SharedAccountAuditRecorder.RecordAccountDeletedAsync(database, operatorId, operatorAccount, operatorRealName, user.Id, user.Account);
+
+            foreach (var applicationGroup in memberships.GroupBy(member => member.ApplicationId).OrderBy(group => group.Key))
+            {
+                await SharedAccountAuditRecorder.RecordMembershipRevokedAsync(database, operatorId, operatorAccount, operatorRealName, applicationGroup.Key, user.Id, user.Account, applicationGroup.Select(member => member.RoleId).ToList());
+            }
+        });
     }
 
     /// <summary>
-    /// 查看用户基本信息
+    /// 查看用户基本信息。仅作用于当前登录账号本人。
     /// </summary>
-    /// <returns></returns>
+    /// <returns>当前登录账号的基本信息，未找到时为 null / Basic information of the logged-in account, or null when not found</returns>
+    [AuthenticatedOnly]
     [DisplayName("查看用户基本信息")]
     [ApiDescriptionSettings(Name = "GetBaseInfo")]
     public async Task<UserResponse> GetBaseInfoAsync()
@@ -165,16 +211,26 @@ public class UserService : BaseSystemService
     }
 
     /// <summary>
-    /// 更新用户基本信息
+    /// 更新用户基本信息。仅允许修改当前登录账号本人的资料，目标账号、启用状态与凭证列不接受入参。
     /// </summary>
-    /// <returns></returns>
+    /// <param name="input">本人资料的可修改字段 / Editable profile fields of the current account</param>
+    /// <returns>受影响行数 / Number of affected rows</returns>
+    /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">当前登录账号不存在时抛出 / Thrown when the logged-in account does not exist</exception>
+    [AuthenticatedOnly]
     [ApiDescriptionSettings(Name = "BaseInfo")]
     [HttpPost]
     [DisplayName("更新用户基本信息")]
-    public async Task<int> UpdateBaseInfoAsync(UserEntity user)
+    public async Task<int> UpdateBaseInfoAsync(UpdateBaseInfoRequest input)
     {
+        // 关键逻辑：目标行只取登录态对应的账号，入参中的 Id 不生效，防止改写他人资料。
+        var user = await _userRepository.GetFirstAsync(u => u.Id == CurrentUserContext.UserId) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+        NormalizeNewUser(input);
+        input.Adapt(user);
+        user.Id = CurrentUserContext.UserId;
         return await _userRepository.AsUpdateable(user)
-                                   .IgnoreColumns(u => new { u.CreatedTime, u.Account, u.Password, u.AccountType, }).ExecuteCommandAsync();
+                                   // 关键逻辑：启用状态与删除标记属平台账号管理权限，本人资料接口不得改写。
+                                   .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.Account, u.Password, u.AccountType, u.IsEnabled, u.IsDeleted, u.RowVersion, })
+                                   .ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -219,6 +275,7 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
+    [AuthenticatedOnly]
     [DisplayName("修改用户密码")]
     [ApiDescriptionSettings(Name = "ChangePwd")]
     public async Task<int> ChangePwdAsync(ChangePwdRequest input)

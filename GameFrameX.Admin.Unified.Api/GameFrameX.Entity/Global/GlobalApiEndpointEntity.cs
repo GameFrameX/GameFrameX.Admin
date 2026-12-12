@@ -57,6 +57,13 @@ public class GlobalApiEndpointEntity : EntityBasic
     public bool IsAuthenticatedOnly { get; set; }
 
     /// <summary>
+    /// 是否为平台级操作端点（标注 <c>[PlatformScoped]</c> 特性）。平台级端点按平台角色授权；其余非公开、非仅需登录的端点一律按目标应用的成员授权与动作判定。
+    /// </summary>
+    [SugarColumn(ColumnDescription = "是否平台级操作", DefaultValue = "false")]
+    public bool IsPlatformScoped { get; set; }
+
+
+    /// <summary>
     /// 是否孤儿（DB 有行但本次扫描无活端点匹配）。孤儿自动 IsEnabled=false。
     /// </summary>
     [SugarColumn(ColumnDescription = "是否孤儿", DefaultValue = "false")]

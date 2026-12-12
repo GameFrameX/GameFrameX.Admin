@@ -121,6 +121,9 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             // 不再经由手写路由清单 → 中转表 → HashSet 三跳，routePath 由 ActionDescriptor 现算，登记侧与路由侧不可能漂移。
             var isAuthenticatedOnly = cad.EndpointMetadata.OfType<AuthenticatedOnlyAttribute>().Any()
                                       || cad.MethodInfo.GetCustomAttribute<AuthenticatedOnlyAttribute>() != null;
+            // 平台级操作按 [PlatformScoped] 特性登记；未登记的非公开、非仅需登录端点一律按目标应用的成员授权判定。
+            var isPlatformScoped = cad.EndpointMetadata.OfType<PlatformScopedAttribute>().Any()
+                                   || cad.MethodInfo.GetCustomAttribute<PlatformScopedAttribute>() != null;
             var httpMethods = AdminApiEndpointMetadata.GetHttpMethods(cad.EndpointMetadata);
 
             var display = TryGetApiDescriptionSettingsName(cad.MethodInfo) ?? cad.ActionName;
@@ -150,6 +153,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                     Action = cad.ActionName,
                     IsPublic = isPublic,
                     IsAuthenticatedOnly = isAuthenticatedOnly,
+                    IsPlatformScoped = isPlatformScoped,
                 };
             }
         }
@@ -213,6 +217,12 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                         dirty = true;
                     }
 
+                    if (row.IsPlatformScoped != live.IsPlatformScoped)
+                    {
+                        row.IsPlatformScoped = live.IsPlatformScoped;
+                        dirty = true;
+                    }
+
                     if (row.IsOrphan)
                     {
                         row.IsOrphan = false;
@@ -249,6 +259,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                         Action = live.Action,
                         IsPublic = live.IsPublic,
                         IsAuthenticatedOnly = live.IsAuthenticatedOnly,
+                        IsPlatformScoped = live.IsPlatformScoped,
                         IsOrphan = false,
                         IsEnabled = true,
                         FirstSeenTime = now,
@@ -329,6 +340,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
 
         var toInsert = new List<GlobalMenuEndpointEntity>();
         var orphanButtons = 0;
+        var orphanButtonIds = new List<long>();
         foreach (var btn in buttons)
         {
             var routePath = ApiEndpointIdentity.RouteNameToRoutePath(btn.Permission);
@@ -343,18 +355,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                                    .ToList();
             }
 
-            if (matchedEndpoints.Count == 0 && !string.IsNullOrEmpty(routePath))
-            {
-                // controller 改名兜底（等「加前缀」式改名后按钮 permission 前缀仍是旧名）：
-                // 直译路由未命中时，尝试「controller 以旧名为后缀 + action 相同」的端点，
-                // 如 gameAppOpenAccess:page → api/gameAppOpenAccess/page。
-                // 非后缀式改名（如 Dict→Dictionary）不在此列，保持孤立按钮不动。
-                matchedEndpoints = MatchRenamedControllerEndpoints(routePath, endpoints);
-            }
-
             if (matchedEndpoints.Count == 0)
             {
-                // Permission 指向已不存在的路由（孤立按钮），不阻断。
+                // Permission 指向已不存在的路由（孤立按钮）：其历史显式绑定已无意义，一并清理，防止旧键继续挂在其他端点上。
+                orphanButtonIds.Add(btn.Id);
                 orphanButtons++;
                 continue;
             }
@@ -377,32 +381,16 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             await bindingRepository.AsInsertable(toInsert).ExecuteCommandAsync();
         }
 
+        if (orphanButtonIds.Count > 0)
+        {
+            await bindingRepository.AsDeleteable()
+                                  .Where(binding => binding.IsAuto == false && orphanButtonIds.Contains(binding.MenuId))
+                                  .ExecuteCommandAsync();
+        }
+
         _logger.LogInformation("绑定迁移：按钮 {Button}，回填 {Filled}，孤立按钮 {Orphan}。", buttons.Count, toInsert.Count, orphanButtons);
     }
 
-    /// <summary>
-    /// 「加前缀改名」controller 的端点兜底匹配：期望 routePath 的 action 相同、且现 controller 以旧 controller 名为后缀（忽略大小写）。
-    /// </summary>
-    private static List<GlobalApiEndpointEntity> MatchRenamedControllerEndpoints(string routePath, List<GlobalApiEndpointEntity> endpoints)
-    {
-        var parts = routePath.Split('/');
-        if (parts.Length < 3)
-        {
-            return new List<GlobalApiEndpointEntity>();
-        }
-
-        var legacyController = parts[1];
-        var action = parts[2];
-        return endpoints
-               .Where(u =>
-               {
-                   var segments = u.RoutePath.Split('/');
-                   return segments.Length >= 3
-                          && string.Equals(segments[2], action, StringComparison.OrdinalIgnoreCase)
-                          && segments[1].EndsWith(legacyController, StringComparison.OrdinalIgnoreCase);
-               })
-               .ToList();
-    }
 
     /// <summary>
     /// 未绑定且非公开、非白名单的端点 → 自动挂隐藏按钮 + IsAuto 绑定。满足"每个接口至少一个按钮"。
@@ -643,6 +631,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 RoutePath = ep.RoutePath,
                 IsPublic = ep.IsPublic,
                 IsAuthenticatedOnly = ep.IsAuthenticatedOnly,
+                IsPlatformScoped = ep.IsPlatformScoped,
                 BoundMenuIds = bound ?? new HashSet<long>(),
             };
         }
@@ -718,6 +707,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         public string? Action { get; set; }
         public bool IsPublic { get; set; }
         public bool IsAuthenticatedOnly { get; set; }
+        public bool IsPlatformScoped { get; set; }
     }
 
     private sealed record AutoMenuSnapshot(long Id, string? Key, long Pid, bool IsDeleted);

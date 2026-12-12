@@ -21,6 +21,10 @@ public sealed class EndpointPermissionEntry
     /// <summary>是否仅需登录态（白名单）—— 请求期短路放行。</summary>
     public bool IsAuthenticatedOnly { get; set; }
 
+    /// <summary>是否为平台级操作端点（[PlatformScoped]）—— 按平台角色授权，不依赖应用成员授权。</summary>
+    public bool IsPlatformScoped { get; set; }
+
+
     /// <summary>该端点绑定的按钮 MenuId 集（global_menu_endpoint）。OR 语义。</summary>
     public HashSet<long> BoundMenuIds { get; set; } = new();
 }

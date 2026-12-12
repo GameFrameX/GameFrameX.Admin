@@ -65,6 +65,11 @@ public sealed class CommonConst
     public const string SysAdminRole = "sys_admin";
 
     /// <summary>
+    /// 内置应用管理员角色模板编码
+    /// </summary>
+    public const string ApplicationAdministratorRole = "application_administrator";
+
+    /// <summary>
     /// 仅超级管理员可见的菜单根节点
     /// </summary>
     public static IReadOnlyList<long> SuperAdminOnlyMenuRootIds

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using GameFrameX.Application.Platform.Job.Dto;
@@ -359,6 +360,7 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 强制唤醒作业调度器
     /// </summary>
+    [PlatformScoped]
     [DisplayName("强制唤醒作业调度器")]
     public void CancelSleep()
     {
@@ -369,6 +371,7 @@ public class SystemJobService : IAdminApiController
     /// 强制触发所有作业持久化
     /// </summary>
     [DisplayName("强制触发所有作业持久化")]
+    [PlatformScoped]
     public void PersistAll()
     {
         _schedulerFactory.PersistAll();
@@ -379,6 +382,7 @@ public class SystemJobService : IAdminApiController
     /// </summary>
     [DisplayName("获取集群列表")]
     [ApiDescriptionSettings(Name = "GetJobClusterList")]
+    [PlatformScoped]
     public async Task<List<SystemJobClusterResponse>> GetJobClusterListAsync()
     {
         return await _systemJobClusterRepository.AsQueryable()

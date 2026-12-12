@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Cache;
 using GameFrameX.Core.Service.Config.Dto;
 using GameFrameX.Core.Service.PlatformCaptcha;
@@ -12,6 +13,7 @@ namespace GameFrameX.Core.Service.Config;
 /// <summary>
 /// 系统参数配置服务
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(Order = 440)]
 public class SystemConfigService : IAdminApiController
 {

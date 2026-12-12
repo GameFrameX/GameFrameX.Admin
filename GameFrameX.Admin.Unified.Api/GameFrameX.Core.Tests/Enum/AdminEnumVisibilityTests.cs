@@ -46,6 +46,8 @@ public class AdminEnumVisibilityTests
     {
         "GameFrameX.Core.Middleware.SessionKeyLookupResult",
         "GameFrameX.Core.Middleware.SignatureKeyLookupResult",
+        // 应用授权服务与宿主之间的判定结果，不是管理面角色用途，不进入前端枚举下拉。
+        "GameFrameX.Core.Service.Application.ApplicationEndpointDecision",
         // ：统一错误码体系枚举是协议层内部契约（服务端出站 + 前端码表由本地化 JSON 导出），
         // 不应出现在 Admin 前端业务枚举下拉列表； 平移 Admin 域枚举时按同规则追加。
         "GameFrameX.Core.Enum.Errors.ErrorDomain",
@@ -122,6 +124,8 @@ public class AdminEnumVisibilityTests
         Assert.True(IsAdminEnumVisible(typeof(OrderStatusEnum)));
         Assert.True(IsAdminEnumVisible(typeof(GameLanguage)));
         Assert.False(IsAdminEnumVisible(typeof(UnmarkedTestEnum)));
+        Assert.True(IsAdminEnumVisible(typeof(RoleUsageEnum)));
+        Assert.False(IsAdminEnumVisible(typeof(GameFrameX.Core.Service.Application.ApplicationEndpointDecision)));
     }
 
     /// <summary>

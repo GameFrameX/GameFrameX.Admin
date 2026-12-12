@@ -58,7 +58,7 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
         var transaction = new SqlSugarTransactionRunner(_database.MainDb);
         var roleMenus = new RoleMenuService(new SqlSugarRepository<RoleMenuEntity> { Context = _database.MainDb },
             new SqlSugarRepository<GlobalMenuEntity> { Context = _database.MainDb }, _cache, transaction);
-        var userRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity> { Context = _database.MainDb }, _cache, transaction);
+        var userRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity> { Context = _database.MainDb }, new SqlSugarRepository<RoleEntity> { Context = _database.MainDb }, _cache, transaction);
         _services = new ServiceCollection()
             .AddSingleton(roleMenus)
             .AddSingleton(userRoles)

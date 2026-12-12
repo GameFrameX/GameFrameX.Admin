@@ -1,4 +1,5 @@
-﻿using GameFrameX.Core.Hub;
+﻿using GameFrameX.Core.Authorization;
+using GameFrameX.Core.Hub;
 using GameFrameX.Core.Service.Cache;
 using GameFrameX.Core.Service.Message.Dto;
 using Microsoft.AspNetCore.SignalR;
@@ -10,6 +11,7 @@ namespace GameFrameX.Core.Service.Message;
 /// <para>本服务所有邮件发送均走 <see cref="ISystemEmailSender"/>，从主库 <c>SystemEmailProviderEntity</c> 读取配置；不再依赖启动期静态邮件 JSON / <c>IFluentEmail</c>。</para>
 /// <para>缺平台系统邮件配置时 <see cref="SendEmailAsync"/> 返回 <c>false</c> 并写日志，禁止静默成功。</para>
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(Order = 370)]
 public class SystemMessageService : IAdminApiController
 {

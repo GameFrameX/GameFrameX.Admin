@@ -1,4 +1,7 @@
+using GameFrameX.Core.Filter;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Authorization;
+using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Service.Config;
@@ -10,6 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using SqlSugar;
 
 namespace GameFrameX.Web.Api.Handlers;
 
@@ -58,28 +62,32 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
 
     /// <summary>
     /// 权限校验核心逻辑（接口驱动版）。
-    /// <para>判定链：APP 模式放行 → 超管放行 → 端点 RoutePath 查权限目录 → 公开/白名单放行 →
+    /// <para>全部登录模式走同一条判定链，登录模式声明不改变授权结果：</para>
+    /// <para>已认证主体须仍有效（账号存在、未删除、未停用，每次请求直查账号表），否则按未登录拒绝；</para>
+    /// <para>SignalR Hub 连接按「仅登录」放行，hub 方法级授权由 Hub 内部治理；</para>
+    /// <para>平台级端点判定链：超管放行 → 端点 RoutePath 查权限目录 → 公开/仅需登录放行 →
     /// 空绑定拒绝 → 绑定按钮 MenuId 集 ∩ 用户已授权 MenuId 集 非空放行。</para>
+    /// <para>应用级端点（未登记为平台级操作）按目标应用判定：请求头声明目标应用，账号须是该应用成员并在应用内持有对应动作；
+    /// 超级管理员同样须有成员授权。无成员授权、应用不存在或缺目标应用时响应与目标不存在一致；系统尚未创建任何应用时回落到平台角色判定。</para>
     /// <para>授权令牌是按钮 MenuId（稳定），既非路径也非 routeName。详见 ApiEndpointCatalogSync。</para>
     /// </summary>
     /// <param name="httpContext"></param>
     /// <returns></returns>
     internal static async Task<bool> CheckAuthorizeAsync(DefaultHttpContext httpContext)
     {
-        // 登录模式判断PC、APP
-        if (httpContext.User.FindFirst(ClaimConst.LoginMode)?.Value == ((int)LoginModeEnum.APP).ToString())
+        // 关键逻辑：令牌只证明曾经登录。已认证主体每次请求都确认账号仍然有效，删除或停用账号后其既有会话的
+        // 下一次请求即被拒绝，仅需登录的端点与 Hub 入口同样适用。匿名协议（未认证请求）不在此列。
+        if (httpContext.User.Identity?.IsAuthenticated == true
+            && !await AuthenticatedSubjectValidator.IsActiveAsync(httpContext.RequestServices.GetRequiredService<ISqlSugarClient>(), httpContext.User))
         {
-            return true;
+            await PlatformJwtAuthenticationSetup.WriteUnauthorizedAsync(httpContext);
+            return false;
         }
 
-        // 排除超管
-        if (httpContext.User.FindFirst(ClaimConst.AccountType)?.Value == ((int)AccountTypeEnum.SuperAdmin).ToString())
-        {
-            return true;
-        }
+        var isSuperAdmin = httpContext.User.FindFirst(ClaimConst.AccountType)?.Value == ((int)AccountTypeEnum.SuperAdmin).ToString();
 
-        // SignalR Hub 连接（WebSocket 握手）不属于 MVC 端点目录，fail-closed 会一律 403；
-        // 连接建立按「仅登录」放行，hub 方法级授权由 Hub 内部治理。
+        // SignalR Hub 连接（WebSocket 握手）不属于 MVC 端点目录，下方的端点目录查询会一律 403；
+        // 连接建立按「仅登录」放行（主体有效性已在上方校验），hub 方法级授权由 Hub 内部治理。
         if (httpContext.Request.Path.StartsWithSegments("/hubs"))
         {
             return true;
@@ -95,7 +103,7 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
         var map = await systemMenuService.GetEndpointPermissionMapAsync();
         if (map == null || map.Count == 0 || !map.TryGetValue(endpointKey, out var entry))
         {
-            // 未知端点（未登记或目录未就绪）：fail closed。SuperAdmin/APP 已在上方放行。
+            // 未知端点（未登记或目录未就绪）：fail closed。超管仅在下方的平台级判定放行，未知端点对超管同样拒绝。
             return false;
         }
 
@@ -104,10 +112,47 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             return true;
         }
 
+        if (!entry.IsPlatformScoped)
+        {
+            // 关键逻辑：平台身份不传导到应用，超级管理员不走下方的超管放行，必须先过目标应用的成员授权。
+            var applicationAuthorization = httpContext.RequestServices.GetRequiredService<ApplicationAuthorizationService>();
+            long.TryParse(httpContext.User.FindFirst(ClaimConst.UserId)?.Value, out var userId);
+            var decision = await applicationAuthorization.AuthorizeEndpointAsync(userId, isSuperAdmin, entry, ApplicationAuthorizationService.ReadRequestedApplicationId(httpContext.Request));
+            switch (decision)
+            {
+                case ApplicationEndpointDecision.Allowed:
+                    return true;
+                case ApplicationEndpointDecision.ActionForbidden:
+                    return false;
+                case ApplicationEndpointDecision.ApplicationNotFound:
+                    // 关键逻辑：与目标不存在逐字一致，不泄露未授权应用是否存在。
+                    await WriteNotFoundAsync(httpContext);
+                    return false;
+            }
+        }
+
+        // 排除超管：只对平台级端点与尚未创建应用时的回落判定生效。
+        if (isSuperAdmin)
+        {
+            return true;
+        }
+
         // 空绑定 → 拒绝（"权限要进行接口绑定"的强制）。
         var ownMenuIds = await systemMenuService.GetOwnMenuIdListAsync();
         return EndpointAuthorize.HasAnyBoundMenu(entry.BoundMenuIds, ownMenuIds);
     }
+
+    /// <summary>
+    /// 以与业务层“没有找到”完全一致的状态码、业务码与消息写出响应；响应一旦开始写出，后续的禁止访问处理不再覆盖。
+    /// </summary>
+    private static async Task WriteNotFoundAsync(DefaultHttpContext httpContext)
+    {
+        httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+        // 与 MVC 业务异常使用同一 JSON 编码，避免无授权与目标不存在暴露不同的线缆表示。
+        var jsonOptions = httpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
+        await httpContext.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status404NotFound, "没有找到", (int)CommonErrorCode.NotFound), jsonOptions);
+    }
+
 
     private static string? GetEndpointRouteTemplate(DefaultHttpContext httpContext)
     {

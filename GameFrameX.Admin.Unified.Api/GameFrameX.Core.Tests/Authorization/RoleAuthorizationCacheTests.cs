@@ -54,14 +54,14 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
         var transaction = new SqlSugarTransactionRunner(_database.MainDb);
         var menuRepository = new SqlSugarRepository<GlobalMenuEntity> { Context = _database.MainDb };
         _roleMenus = new RoleMenuService(new SqlSugarRepository<RoleMenuEntity> { Context = _database.MainDb }, menuRepository, _cache, transaction);
-        _userRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity> { Context = _database.MainDb }, _cache, transaction);
+        _userRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity> { Context = _database.MainDb }, new SqlSugarRepository<RoleEntity> { Context = _database.MainDb }, _cache, transaction);
         var context = new CurrentUserContext(new HttpContextAccessor
         {
             HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, "1") }, "test")) },
         });
         _services = new ServiceCollection().AddSingleton(_roleMenus).AddSingleton(_userRoles).AddSingleton(_cache).BuildServiceProvider();
         _menus = new GlobalMenuService(context, menuRepository, _cache, _services, _database.MainDb);
-        _roles = new RoleService(context, new SqlSugarRepository<RoleEntity> { Context = _database.MainDb }, _roleMenus, _userRoles, _services);
+        _roles = new RoleService(context, new SqlSugarRepository<RoleEntity> { Context = _database.MainDb }, _roleMenus, _userRoles, _services, new MenuActionScopeService(_database.MainDb));
     }
 
     [Fact]

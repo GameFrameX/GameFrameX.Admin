@@ -1,9 +1,12 @@
+using GameFrameX.Core.Authorization;
+
 namespace GameFrameX.Application.Platform.GlobalPlatform;
 
 /// <summary>
 /// 平台定义选择器服务（仅保留下拉数据源端点，供保留页的平台选择器调用）
 /// </summary>
 [ApiDescriptionSettings(Order = 100)]
+[PlatformScoped]
 public class GlobalPlatformService : IAdminApiController
 {
     private readonly SqlSugarRepository<GameFrameX.Entity.Global.GlobalPlatformEntity> _repository;

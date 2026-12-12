@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Application.Platform.Email.Dto;
 using GameFrameX.Core.Service;
 using GameFrameX.Core.Service.Business;
@@ -14,6 +15,7 @@ namespace GameFrameX.Application.Platform.Email;
 /// <para>调用方必须显式传入 <c>SystemEmailPurpose</c>；缺配置时 <see cref="SendTestEmailAsync"/> 与 <c>SystemMessageService.SendEmailAsync</c> 均返回明确错误，禁止静默成功。</para>
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 105)]
+[PlatformScoped]
 public class SystemEmailProviderService
     : GenericCrudService<GameFrameX.Entity.System.SystemEmailProviderEntity,
         AddSystemEmailProviderRequest, UpdateSystemEmailProviderRequest,

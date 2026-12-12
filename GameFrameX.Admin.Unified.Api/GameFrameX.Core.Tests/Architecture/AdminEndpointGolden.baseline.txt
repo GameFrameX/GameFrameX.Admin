@@ -474,6 +474,12 @@ GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagService|api/gameD
 GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagService|api/gameDockerTag/selectString|POST
 GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagService|api/gameDockerTag/select|POST
 GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagService|api/gameDockerTag/update|POST
+GameFrameX.Core.Service.Application.ApplicationMemberService|api/applicationMember/grantableRoles|POST
+GameFrameX.Core.Service.Application.ApplicationMemberService|api/applicationMember/grant|POST
+GameFrameX.Core.Service.Application.ApplicationMemberService|api/applicationMember/page|POST
+GameFrameX.Core.Service.Application.ApplicationMemberService|api/applicationMember/revoke|POST
+GameFrameX.Core.Service.Application.ApplicationService|api/application/add|POST
+GameFrameX.Core.Service.Application.ApplicationService|api/application/myList|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|/swagger/checkUrl|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|/swagger/submitUrl|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/captcha|GET
