@@ -182,7 +182,7 @@ motion:
 | `900` | `#012139` | `--p-primary-900` | 极深墨 |
 | `950` | `#011524` | `--p-primary-950` | 暗部最深阶 |
 
-- **旧源码注释说明**：`GameFrameX.Admin.Unified.Vue/src/theme/brand.ts` 第 5 行注释、`GameFrameX.Admin.Unified.Vue/src/main.ts` 第 32 行注释（以及历史文档 `GameFrameX.Admin.Unified.Vue/DESIGN.md` 第 88/102 行、`GameFrameX.Admin.Unified.Vue/PRODUCT.md` 第 23 行）存在「10 阶 / 十阶」历史表述差异，实际导出对象共 **11 个色阶键（`50–950`，其中 `500 = #03538f` / `#03538F`）**；文档与自动化验收统一以源码实际导出的 11 阶为准（本次仅文档说明，不改主题源码）。
+- **旧源码注释说明**：`GameFrameX.Admin.Unified.Vue/src/theme/brand.ts` 第 5 行注释、`GameFrameX.Admin.Unified.Vue/src/main.ts` 第 32 行注释（以及本次范围外的历史文档 `GameFrameX.Admin.Unified.Vue/PRODUCT.md` 第 23 行与第 30 行两处，不在本次 6 文件修改范围内、保持原样）仍存在「10 阶 / 十阶」历史表述差异，实际导出对象共 **11 个色阶键（`50–950`，其中 `500 = #03538f` / `#03538F`）**；文档与自动化验收统一以源码实际导出的 11 阶为准（本次仅文档说明，不改主题源码）。
 - **单点修改原则**：后续如需调整品牌主色，只能修改 `GameFrameX.Admin.Unified.Vue/src/theme/brand.ts` 一处，严禁在页面或组件中写死 `#03538f` 等品牌 hex。
 
 ### 2.2 中性表面与文本令牌（只认 PrimeVue 4 `--p-*`）
@@ -642,7 +642,7 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 #### 已实现
 - **真实菜单与路由**：后端种子 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Player.cs`（L35–36、L82–92）与前端 i18n `GameFrameX.Admin.Unified.Vue/src/i18n/pages/menu/zh-cn.ts`（L59、L65）定义的菜单路径为 **「玩家 → 游戏用户」**（`Path: /playerCenter/gameUserEntity`，`Component: /playerCenter/gameUserEntity/index`）。
 - 列表页已复用 `SearchForm`（显式 `:defaultSearchKey="false"`，常用筛选 `id`/`userName`，高级筛选 `status`/`name`）+ `CrudDataTable`（声明式 `:columns`、`v-block-loading="loading"`、显式 `showGridlines stripedRows`、`authPrefix="gameUserEntity"`、`showIdColumn`）+ `useCrudTable` + `usePrimeTablePage`，分页调用 `POST /api/gameUser/page`（`GameFrameX.Admin.Unified.Vue/src/api/gameUser/index.ts` L149–156）。
-- **编辑弹窗挂载现状**：`index.vue` L32 已挂载 `<editDialog>`（对应 `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue`，复用 `BaseEditDialog`、`TextField`、`FormLabel`、`FormField`、`FieldHelp`、`Select filter`、`<Message severity="error">`），但**列表页当前未向 `CrudDataTable` 传入 `:actions="{ edit }"`（无触发编辑的界面入口）**，且 `EditDialog.vue` L2 当前将 `:addApi` 与 `:updateApi` 均指向 `gameUserUpdatePost`。
+- **编辑弹窗挂载现状**：`GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/index.vue` L32 已挂载 `<editDialog>`（对应 `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue`，复用 `BaseEditDialog`、`TextField`、`FormLabel`、`FormField`、`FieldHelp`、`Select filter`、`<Message severity="error">`），但**列表页当前未向 `CrudDataTable` 传入 `:actions="{ edit }"`（无触发编辑的界面入口）**，且 `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue` L2 当前将 `:addApi` 与 `:updateApi` 均指向 `gameUserUpdatePost`。
 - **现有权限种子现状**：`GlobalMenuSeedData.Player.cs`（L194–355）与 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt`（L253–259）当前仅包含 `gameUserEntity:{add,addByMail,ban,detail,page,selectString,unseal}`，**尚未登记 `gameUserEntity:update`**；封禁/解封行内动作已通过 `customActions` 绑定 `auth: 'ban'` / `'unseal'` 及行级状态 `visible` 门禁。
 
 #### 新增要求
@@ -650,7 +650,7 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
   1. **新增权限键**：按项目 `<entityName>:<operation>` 约定且编辑固定后缀 `:update`，新增权限键 **`gameUserEntity:update`**（禁止 `:edit`）；
   2. **后端按钮种子登记**：在 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Player.cs` 下 `Pid = StableSeedId.Menu("route:gameUserEntity")` 新增 `MenuTypeEnum.Button` 种子行，`Key = "gameUserEntity:update"`、`Permission = MenuSeedRouteName.Of<GameUserService>(nameof(GameUserService.UpdateAsync))`；
   3. **角色授权分配**：确保目标管理员角色（如默认 `sys_admin` 或自定义运营角色）获授 `gameUserEntity:update` 权限，并同步更新 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt` 通过 `pnpm run check:permissions`；
-  4. **前端接入编辑入口**：列表页通过 `CrudDataTable` `:actions="{ edit }"` 接入编辑动作，`EditDialog.vue` 区分新增（如走 `MailDialog` 或独立 `addApi`）与编辑（`updateApi: gameUserUpdatePost`，保留 `rowVersion` 乐观锁透传），`FieldHelp` 通过 `v-slot="{ descriptionId }"` 绑定控件 `:aria-describedby="descriptionId"`。
+  4. **前端接入编辑入口**：列表页通过 `CrudDataTable` `:actions="{ edit }"` 接入编辑动作，`GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue` 区分新增（如走 `MailDialog` 或独立 `addApi`）与编辑（`updateApi: gameUserUpdatePost`，保留 `rowVersion` 乐观锁透传），`FieldHelp` 通过 `v-slot="{ descriptionId }"` 绑定控件 `:aria-describedby="descriptionId"`。
 - **状态语义分级**：玩家状态列 `Tag` 必须按状态映射 `severity`（正常=`success`、封禁=`danger`、异常/冻结=`warn`），禁止所有状态同为默认主色蓝。
 - **危险封禁/解封升级为 L2 确认**：封禁按钮使用 `severity: 'danger'` 与 `fa-solid fa-lock` 图标（解封用 `fa-solid fa-lock-open` + `warn`）；`showConfirm` 必须传入 `{ type: 'danger', onAccept: () => ... }`，且确认文案必须带出目标玩家账号与 UID（如「确认封禁玩家【account / UID】？」），防止误封相邻行。
 - **数字/时间与移动端分级**：`createdTime` 启用 `.tabular-nums`；次要列（如创建时间、备注）标 `responsivePriority: 2`；枚举字典在 `onMounted` 加载一次，不随每次分页查询重复拉取。
@@ -666,9 +666,9 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 
 #### 已实现
 - **权限控制的两层真实实现（以 `GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` 为例，严禁混为一谈）**：
-  - **按钮层（DOM 隐藏）**：`index.vue` L16–17 对批量删除按钮同时使用 `v-if="state.selectlist.length > 0"`（选中数条件）和 `v-auth="'systemConfig:batchDelete'"` 指令；`v-auth`（`GameFrameX.Admin.Unified.Vue/src/directive/authDirective.ts` L26–48）在无权限时设置 **`el.style.display = 'none'`** 隐藏节点（SuperAdmin 短路返回 `true`）。
-  - **多选列层（条件挂载）**：`index.vue` L47、L92 使用计算属性 `canBatchDelete = computed(() => auth('systemConfig:batchDelete'))` 配合 `v-if="canBatchDelete"`；`auth()`（`GameFrameX.Admin.Unified.Vue/src/utils/authFunction.ts` L17–20）返回布尔值决定 `<Column selectionMode="multiple">` 是否挂载到 DOM。
-  - 搜索/重置/翻页时 `index.vue` L135/L147/L152/L198 已主动清空 `state.selectlist`；批删弹窗 L192 已传 `{ type: 'danger' }`。
+  - **按钮层（DOM 隐藏）**：`GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` L16–17 对批量删除按钮同时使用 `v-if="state.selectlist.length > 0"`（选中数条件）和 `v-auth="'systemConfig:batchDelete'"` 指令；`v-auth`（`GameFrameX.Admin.Unified.Vue/src/directive/authDirective.ts` L26–48）在无权限时设置 **`el.style.display = 'none'`** 隐藏节点（SuperAdmin 短路返回 `true`）。
+  - **多选列层（条件挂载）**：`GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` L47、L92 使用计算属性 `canBatchDelete = computed(() => auth('systemConfig:batchDelete'))` 配合 `v-if="canBatchDelete"`；`auth()`（`GameFrameX.Admin.Unified.Vue/src/utils/authFunction.ts` L17–20）返回布尔值决定 `<Column selectionMode="multiple">` 是否挂载到 DOM。
+  - 搜索/重置/翻页时 `GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` L135/L147/L152/L198 已主动清空 `state.selectlist`；批删弹窗 L192 已传 `{ type: 'danger' }`。
 - **批删权限的历史豁免与后端真实契约（平台全局配置）**：
   - `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Platform.cs`（L419–528）对 `route:systemConfig` 仅种入 `page/update/add/delete` 四个按钮（均 `SuperAdminOnly = true`），**并无 `systemConfig:batchDelete` 按钮种子**；该权限键目前登记于 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys-ignored.json` L18 与 `GameFrameX.Admin.Unified.Vue/scripts/frontend-standards-allowlist.json` `permissions["systemConfig:batchDelete"]` 历史豁免中——**历史豁免仅放行静态门禁，不证明普通角色具备批删授权**。
   - 后端 `GameFrameX.Admin.Unified.Api/GameFrameX.Core/Service/Config/SystemConfigService.cs`（L16 `[PlatformScoped]`，登记于 `GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/Architecture/PlatformScopedEndpoints.baseline.txt` L61）的 `BatchDeleteConfigAsync(List<long> ids)`（L153–173）**仅接收 ID 列表、返回 `Task`**（无逐条结果返回体；循环内遇不存在记录或 `SysFlag == YesNoEnum.Y` 会 `continue` 静默跳过，遇受保护配置码抛异常中断）。
