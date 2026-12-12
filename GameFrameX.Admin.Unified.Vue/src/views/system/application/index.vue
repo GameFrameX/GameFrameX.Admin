@@ -96,10 +96,10 @@ async function create() {
   try {
     const result = await getAPI(Application).applicationAddPost({ name: form.name.trim(), code: form.code.trim(), remark: form.remark.trim() });
     const id = result.data.data?.id;
-    creating.value = false;
-    showSuccess(t('application.created'));
     await store.refresh();
     if (id) await store.selectApplication(id);
+    creating.value = false;
+    showSuccess(t('application.created'));
   } catch { formError.value = t('application.saveFailed'); }
   finally { saving.value = false; }
 }

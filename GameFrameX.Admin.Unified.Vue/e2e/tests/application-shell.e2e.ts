@@ -1,5 +1,5 @@
 import {test, expect, type Page} from '@playwright/test';
-import {isolatedAdminOrigin, preparePlatformAccount} from './admin-stack';
+import {isolatedAdminOrigin, preparePlatformAccount, readField} from './admin-stack';
 import {navigateByMenu, shot, logoutByMenu} from './helpers';
 
 test.use({storageState: {cookies: [], origins: []}});
@@ -45,7 +45,7 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
         await page.getByRole('dialog').getByRole('button', {name: '保存', exact: true}).click();
         const envelope = await (await created).json();
         expect(envelope.code).toBe(0);
-        ids.push(String(envelope.data.id));
+        ids.push(String(readField(envelope.data, 'id')));
         await expect(page.getByRole('combobox', {name: '选择应用', exact: true})).toContainText(name);
     }
     await select(page, names[0]);
@@ -101,7 +101,8 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
     const empty = await emptyContext.newPage();
     const emptyList = empty.waitForResponse(r => r.url().endsWith('/api/application/myList'));
     await login(empty, emptyAccount, emptyPassword);
-    expect((await (await emptyList).json()).data).toMatchObject({items: [], total: 0});
+    const emptyData = (await (await emptyList).json()).data;
+    expect({items: readField(emptyData, 'items'), total: readField(emptyData, 'total')}).toEqual({items: [], total: 0});
     await expect(empty.getByText('暂无已授权应用', {exact: true})).toBeVisible();
     await expect(empty.locator('.p-panelmenu a').filter({hasText: '模板分类'})).toHaveCount(0);
     await expect(empty.locator('body')).not.toContainText(names[0]);

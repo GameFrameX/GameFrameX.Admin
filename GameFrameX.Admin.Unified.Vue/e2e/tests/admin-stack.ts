@@ -147,6 +147,7 @@ export async function grantTestApplicationAdministrator(page: Page, userId: stri
   expect((await response.json()).code).toBe(0);
   expect(response.request().postDataJSON().userId).toBe(userId);
   await expect(dialog).toBeHidden();
+  await selectTestApplication(page);
   await navigateByMenu(page, '应用成员', '系统');
   await expect(page.getByRole('row').filter({ hasText: account })).toBeVisible();
   await shot(page, 'explicit-application-member-grant');

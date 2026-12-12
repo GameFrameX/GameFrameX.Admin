@@ -1,13 +1,18 @@
 import { test, expect } from '@playwright/test';
 import { SUPERADMIN_ROOTS, SUPERADMIN_STATE, signIn, shot, selectTestApplication, expectOverview } from './helpers';
 import { renderedMenuGroups } from './module-coverage';
-import { createTestApplication, findAccountId, grantTestApplicationAdministrator, isolatedAdminOrigin } from './admin-stack';
+import { createTestApplication, findAccountId, grantTestApplicationAdministrator, isolatedAdminOrigin, readField } from './admin-stack';
 
 test('sign in as superadmin', async ({ page }) => {
   isolatedAdminOrigin();
+  const pendingApplications = page.waitForResponse(response => response.url().includes('/api/application/myList'));
   await signIn(page, process.env.E2E_SUPERADMIN_ACCOUNT ?? 'superadmin', process.env.E2E_SUPERADMIN_PASSWORD ?? '123456');
+  const initialApplications = await (await pendingApplications).json();
+  expect(initialApplications.code).toBe(0);
+  const initialItems = readField(initialApplications.data, 'items');
+  expect(Array.isArray(initialItems)).toBe(true);
   // 新装零成员时先证明无业务导航，再由创建者经正式页面建立回归应用。
-  if (await page.locator('.application-selector .p-select').isDisabled()) {
+  if ((initialItems as unknown[]).length === 0) {
     const roots = (await renderedMenuGroups(page)).map(group => group.group);
     for (const business of ['总览', '区服', '内容运营', '在线运维', '玩家', '商业化', 'C 端交付']) expect(roots).not.toContain(business);
     await shot(page, 'superadmin-without-application-grant');

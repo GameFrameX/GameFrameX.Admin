@@ -230,7 +230,7 @@ export async function signIn(page: Page, account: string, password: string): Pro
 // 仅通过正式顶栏选择；调用者明确要求业务入口，登录本身不产生应用授权。
 export async function selectTestApplication(page: Page, name = process.env.E2E_APPLICATION_NAME): Promise<void> {
   if (!name) throw new Error('E2E_APPLICATION_NAME 必须指定显式授权的回归应用');
-  const selector = page.locator('.application-selector .p-select');
+  const selector = page.locator('.application-selector').getByRole('combobox');
   await expect(selector).toBeEnabled({ timeout: 30_000 });
   if ((await selector.innerText()).trim() !== name) {
     await selector.click();
@@ -242,7 +242,7 @@ export async function selectTestApplication(page: Page, name = process.env.E2E_A
     expect((await response.json()).code).toBe(0);
   }
   await expect(selector).toHaveText(name);
-  await expect(selector).toBeEnabled();
+  await expect(selector).toBeEnabled({ timeout: 30_000 });
 }
 
 export async function navigateApplicationAudit(page: Page, kind: string): Promise<void> {

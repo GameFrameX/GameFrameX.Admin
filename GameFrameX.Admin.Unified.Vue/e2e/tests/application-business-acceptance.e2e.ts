@@ -105,8 +105,10 @@ test('邮件查看含详情：无删除权限仍应可通过真实行按钮打�
   await login(page, 'A');
   await mail(page);
   await shot(page, 'A-mail-detail-permission');
+  const detailResp = response(page, 'gameMail/detail');
   const row = page.getByRole('row').filter({ hasText: 'Business mail A' });
   await row.getByRole('button', { name: '详情', exact: true }).click();
+  await success(await detailResp);
   await expect(page.getByRole('dialog')).toContainText('Business mail A');
   await shot(page, 'A-mail-detail');
 });
@@ -124,12 +126,18 @@ test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不
   const delivered = snapshot();
   expect(delivered.deliveries.filter(row => row.path === '/A/game/api/post_mail')).toEqual([{ path: '/A/game/api/post_mail', roles: [941500101], title: 'Business mail A' }]);
   await shot(page, 'A-mail-sent');
+  const originalUrl = page.url();
+  const refreshed = response(page, 'globalMenu/ownButtonPermList');
   const refused = response(page, 'gameMail/send');
   await page.getByRole('row').filter({ hasText: 'Business cross recipient' }).getByRole('button', { name: '发送', exact: true }).click();
   await confirm(page);
   const denied = await refused;
   expect(denied.status()).toBe(404);
   expect((await denied.json()).code).toBe(20000001);
+  await success(await refreshed);
+  await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toBeEnabled();
+  expect(page.url()).toBe(originalUrl);
+  await expect(page.getByRole('row').filter({ hasText: 'Business cross recipient' }).getByRole('button', { name: '发送', exact: true })).toBeVisible();
   const after = snapshot();
   expect(after.deliveries).toEqual(delivered.deliveries);
   expect(after.mails.find(row => row.id === 941500303)).toEqual(before.mails.find(row => row.id === 941500303));
@@ -137,6 +145,13 @@ test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不
   expect(after.fulfillments).toEqual(before.fulfillments);
   await shot(page, 'A-cross-recipient-rejected');
   await test.info().attach('mail-queue-proof', { body: JSON.stringify(after), contentType: 'application/json' });
+  const followup = response(page, 'gameMail/send');
+  await page.getByRole('row').filter({ hasText: 'Business followup mail' }).getByRole('button', { name: '发送', exact: true }).click();
+  await confirm(page);
+  await success(await followup);
+  await expect.poll(() => snapshot().mails.find(row => row.id === 941500304)?.status).toBe(1);
+  expect(snapshot().deliveries.at(-1)).toEqual({ path: '/A/game/api/post_mail', roles: [941500101], title: 'Business followup mail' });
+  await shot(page, 'A-valid-send-after-rejection');
 });
 
 test('B 仅订单查看：表格与详情不依赖区服管理、渠道或平台动作', async ({ page }) => {
@@ -163,7 +178,7 @@ test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游
     await success(await pending);
     await expect.poll(() => snapshot().fulfillments.length).toBe(before.fulfillments.length + 1);
     const after = snapshot();
-    expect(after.fulfillments.at(-1)).toMatchObject({ order_id: 941500402, status: 2 });
+    expect(after.fulfillments.at(-1)).toMatchObject({ order_id: 941500402, application_id: before.orders.find(row => row.id === 941500402)!.application_id, status: 2 });
     expect(after.fulfillments.at(-1)!.operator_id).toBeGreaterThan(0);
     expect(after.orders).toEqual(before.orders);
     expect(after.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102], isSandbox: true });
@@ -182,21 +197,45 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     await orders(page);
     await shot(page, 'B-export-granted');
     const download = page.waitForEvent('download');
+    const exported = response(page, 'gameOrder/export');
     await page.getByRole('button', { name: '导出', exact: true }).click();
     const file = await download;
+    const exportResp = await exported;
+    expect(exportResp.status()).toBe(200);
+    const exportFileId = exportResp.headers()['x-export-file-id'];
+    const exportDownloadPath = exportResp.headers()['x-export-download-path'];
+    expect(exportFileId, '服务端必须持久化导出文件并返回 X-Export-File-Id').toMatch(/^\d+$/);
+    expect(exportDownloadPath, '服务端必须返回受控重取路径').toBe(`/api/file/exportDownload?id=${exportFileId}`);
+    const authHeader = exportResp.request().headers()['authorization'];
+    const appHeader = exportResp.request().headers()['x-application-id'];
+    const apiOrigin = new URL(exportResp.url()).origin;
+    // 撤权前：同一会话通过受控下载端点重取持久化导出文件成功，静态直链返回 404。
+    const reDownloadBefore = await page.request.get(`${apiOrigin}${exportDownloadPath}`, {
+      headers: { Authorization: authHeader, 'X-Application-Id': appHeader },
+    });
+    expect(reDownloadBefore.status()).toBe(200);
+    expect(reDownloadBefore.headers()['cache-control']).toBe('no-store');
+    const staticProbe = await page.request.get(`${apiOrigin}/Export/gameOrder/${exportFileId}.xlsx`);
+    expect(staticProbe.status()).toBe(404);
     await file.saveAs(test.info().outputPath('B-orders.xlsx'));
     const cells = execFileSync('python3', ['-c', 'import sys,zipfile,xml.etree.ElementTree as E; z=zipfile.ZipFile(sys.argv[1]); print("\\n".join("".join(E.fromstring(z.read(n)).itertext()) for n in z.namelist() if n.endswith(".xml") and (n.startswith("xl/worksheets/") or n=="xl/sharedStrings.xml")))', test.info().outputPath('B-orders.xlsx')], { encoding: 'utf8' });
     expect(cells).toContain('Business order B');
     expect(cells).not.toContain('Business order A');
-    expect.soft(file.url(), '当前导出仅得到本地 Blob；仍缺持久化下载对象撤权证据，不能据重复导出拒绝替代该验收项').toMatch(/^https?:\/\//);
     control('revoke', 'export');
+    // 撤权后：同一旧会话重取已生成的服务端导出文件必须立刻返回 403！
+    const reDownloadAfter = await page.request.get(`${apiOrigin}${exportDownloadPath}`, {
+      headers: { Authorization: authHeader, 'X-Application-Id': appHeader },
+    });
+    expect(reDownloadAfter.status()).toBe(403);
+    const originalUrl = page.url();
     const deniedExport = response(page, 'gameOrder/export');
     const refreshed = response(page, 'globalMenu/loginMenuTree');
     await page.getByRole('button', { name: '导出', exact: true }).click();
     expect((await deniedExport).status()).toBe(403);
     await success(await refreshed);
     await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toBeEnabled();
-    await orders(page);
+    expect(page.url()).toBe(originalUrl);
+    await expect(page.getByRole('row').filter({ hasText: 'Business order B' })).toBeVisible();
     await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
     const before = snapshot();
     const pending = response(page, 'gameOrder/send');
@@ -204,7 +243,7 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     await confirm(page);
     await success(await pending);
     expect(snapshot().fulfillments.length).toBe(before.fulfillments.length + 1);
-    expect(snapshot().fulfillments.at(-1)).toMatchObject({ order_id: 941500402, status: 2 });
+    expect(snapshot().fulfillments.at(-1)).toMatchObject({ order_id: 941500402, application_id: before.orders.find(row => row.id === 941500402)!.application_id, status: 2 });
     expect(snapshot().deliveries.length).toBe(before.deliveries.length + 1);
     await shot(page, 'B-export-revoked-shipment-retained');
   } finally {

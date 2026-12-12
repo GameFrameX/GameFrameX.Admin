@@ -371,6 +371,14 @@ public class GlobalMenuService : IAdminApiController
             .Where(binding => platformRoles.Contains(binding.RoleId)).Select(binding => binding.MenuId).ToListAsync();
         var platformGrantSet = platformGrants.ToHashSet();
         var effective = platformButtons.Where(id => _currentUserContext.SuperAdmin || platformGrantSet.Contains(id)).ToHashSet();
+        if (_currentUserContext.SuperAdmin)
+        {
+            // 超管专属的平台开发工具与文档外链页（无绑定按钮或自动按钮 Pid=0）仍归平台级可见，不涉及任何应用业务数据。
+            foreach (var key in new[] { "route:systemDatabase", "route:systemBackendGuide", "route:systemSqlSugar" })
+            {
+                effective.Add(StableSeedId.Menu(key));
+            }
+        }
 
         var request = _serviceProvider.GetService<IHttpContextAccessor>()?.HttpContext?.Request;
         var applicationId = request == null ? null : GameFrameX.Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(request);

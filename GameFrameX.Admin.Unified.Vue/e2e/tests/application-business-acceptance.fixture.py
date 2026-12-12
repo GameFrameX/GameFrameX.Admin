@@ -167,6 +167,7 @@ def run():
                 insert(db, 'game_role_entity', {'id': player, 'area_id': area, 'user_id': 941500201 + index, 'name': 'Business player ' + label, 'is_deleted': 0, 'is_sandbox': 1})
                 insert(db, 'game_mail_entity', {'id': 941500301 + index, 'application_id': application, 'area_id': area, 'title': 'Business mail ' + label, 'body': 'Isolated acceptance', 'status': 0, 'player_id_list_json': json.dumps([str(player)]), 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
                 insert(db, 'game_order_entity', {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'role_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), 'sku': 941500501 + index, 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())})
+            insert(db, 'game_mail_entity', {'id': 941500304, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business followup mail', 'body': 'Valid followup', 'status': 0, 'player_id_list_json': '["941500101"]', 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
             # A 的持久化草稿引用 B 角色，验证发送前归属检查及零副作用。
             insert(db, 'game_mail_entity', {'id': 941500303, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business cross recipient', 'body': 'Must reject', 'status': 0, 'player_id_list_json': '["941500102"]', 'is_all_post': 0, 'is_deleted': 0, 'attachments_json': '[]'})
         private.write_text(json.dumps(config))
@@ -175,9 +176,9 @@ def run():
         shutil.copytree(ROOT, vue, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.git', '.e2e', 'dist', '.codegraph'))
         (vue / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
         env.update(VITE_API_URL=config['api'], VITE_OPEN='false', E2E_APP_URL=config['ui'], E2E_ADMIN_API_URL=config['api'], E2E_BUSINESS_PRIVATE=str(private), E2E_BUSINESS_ACCOUNT=account, E2E_BUSINESS_PASSWORD=account_password)
-        processes.append(subprocess.Popen(['pnpm', 'exec', 'vite', '--host', '127.0.0.1', '--strictPort', '--port', str(ui_port)], cwd=vue, env=env, stdout=(work / 'Vue.log').open('w'), stderr=subprocess.STDOUT))
+        processes.append(subprocess.Popen(['node', str(ROOT / 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--strictPort', '--port', str(ui_port)], cwd=vue, env=env, stdout=(work / 'Vue.log').open('w'), stderr=subprocess.STDOUT))
         wait_port(processes[-1], ui_port)
-        arguments = ['pnpm', 'exec', 'playwright', 'test', 'e2e/tests/application-business-acceptance.e2e.ts', '--project=admin', '--no-deps', '--output=' + str(work / 'results')]
+        arguments = ['node', str(ROOT / 'node_modules/@playwright/test/cli.js'), 'test', 'e2e/tests/application-business-acceptance.e2e.ts', '--project=admin', '--no-deps', '--output=' + str(work / 'results')]
         if os.environ.get('E2E_BUSINESS_GREP'):
             arguments.extend(['--grep', os.environ['E2E_BUSINESS_GREP']])
         result = subprocess.run(arguments, cwd=vue, env=env, stdout=(work / 'Edge.log').open('w'), stderr=subprocess.STDOUT)
