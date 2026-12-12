@@ -7,6 +7,7 @@ namespace GameFrameX.Application.Platform.Dictionary;
 /// <summary>
 /// 系统字典类型服务
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(Order = 430)]
 public class GlobalDictionaryTypeService : IAdminApiController
 {
@@ -179,7 +180,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     [HttpGet("allDictionaryList")]
     [ApiDescriptionSettings(Name = "GetAllDictionaryList")]
     [AuthenticatedOnly]
-    [AllowAnonymous]
     [DisplayName("获取所有字典集合")]
     public async Task<List<GlobalDictionaryTypeResponse>> GetAllDictionaryListAsync()
     {

@@ -33,8 +33,6 @@ public sealed class AdminEndpointParameterShapeContractTests
         "FileService.UploadFileAsync",
         // 3 散参（message/title/isHtml，平台系统邮件发送）
         "SystemMessageService.SendEmailAsync",
-        // Entity 直传入参（UserEntity，与 已整改的 WechatUser 同性质越权攻击面）
-        "UserService.UpdateBaseInfoAsync",
     };
 
     [Fact]

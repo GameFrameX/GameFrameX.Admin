@@ -34,4 +34,28 @@ public enum RoleMenuErrorCode
     /// </summary>
     [ErrorText("路由名称重复", "Route name is duplicated")]
     RouteNameDuplicate = 30100005,
+
+    /// <summary>
+    /// 角色已被应用成员使用，不能删除
+    /// </summary>
+    [ErrorText("角色已被应用成员使用，请先撤销相关成员授权", "The role is held by application members; revoke those memberships first")]
+    RoleHeldByApplicationMember = 30100006,
+
+    /// <summary>
+    /// 角色已绑定账号或应用成员，不能变更用途
+    /// </summary>
+    [ErrorText("角色已绑定账号或应用成员，不能变更用途", "A role bound to accounts or application members cannot change its usage")]
+    RoleBoundUsageImmutable = 30100007,
+
+    /// <summary>
+    /// 禁止删除内置应用管理员角色模板
+    /// </summary>
+    [ErrorText("禁止删除内置应用管理员角色模板", "Deleting the built-in application administrator role template is forbidden")]
+    DeleteBuiltInApplicationAdministratorRoleForbidden = 30100008,
+
+    /// <summary>
+    /// 管理员模板仍承载应用成员，须先替换管理员并撤销旧模板成员后再降级或停用。
+    /// </summary>
+    [ErrorText("管理员模板仍被应用成员使用，请先为各应用授予替代管理员并撤销旧模板成员，再取消管理员标识或停用", "The administrator template is held by application members; grant replacement administrators in each application and revoke the old template memberships before downgrading or disabling it")]
+    ApplicationAdministratorTemplateHeld = 30100009,
 }

@@ -12,6 +12,24 @@ namespace GameFrameX.Entity.Business;
 public class RoleEntity : EntityBase
 {
     /// <summary>
+    /// 角色用途。平台角色只能绑定全局操作；应用角色模板只能绑定应用内动作，并经目标应用的成员关系生效。
+    /// </summary>
+    /// <remarks>
+    /// Role usage. A platform role can only bind global actions; an application role template can only bind in-application actions and takes effect through a membership of the target application.
+    /// </remarks>
+    [SugarColumn(ColumnDescription = "角色用途", DefaultValue = "0")]
+    public RoleUsageEnum Usage { get; set; } = RoleUsageEnum.Platform;
+
+    /// <summary>
+    /// 是否为应用管理员模板。持有该模板的成员可以在所属应用内管理成员并执行全部应用内动作。
+    /// </summary>
+    /// <remarks>
+    /// Whether this is an application administrator template. A member holding it can manage members and perform every in-application action of that application.
+    /// </remarks>
+    [SugarColumn(ColumnDescription = "是否应用管理员模板", DefaultValue = "false")]
+    public bool IsApplicationAdministrator { get; set; }
+
+    /// <summary>
     /// 名称
     /// </summary>
     [SugarColumn(ColumnDescription = "名称", Length = EntityStringLength.Length256)]

@@ -24,7 +24,6 @@ public class SystemConstService : IAdminApiController
     /// </summary>
     /// <returns></returns>
     [AuthenticatedOnly]
-    [AllowAnonymous]
     [DisplayName("获取所有常量列表")]
     [ApiDescriptionSettings(Name = "GetList")]
     public async Task<List<ConstResponse>> GetListAsync()

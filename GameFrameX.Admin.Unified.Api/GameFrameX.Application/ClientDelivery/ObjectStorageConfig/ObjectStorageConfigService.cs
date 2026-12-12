@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using System.ComponentModel;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Extension.Const;
@@ -14,6 +15,7 @@ namespace GameFrameX.Application.ClientDelivery.ObjectStorageConfig;
 /// 对象存储配置管理服务：CRUD + 提供商/Schema 查询 + 连通性测试。
 /// 业务规则：Provider 创建后不可变更；至多一条启用；ConfigJson 白名单规范化与脱敏。
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(GameConst.GroupName, Order = 111)]
 public class ObjectStorageConfigService
     : GenericCrudService<ObjectStorageConfigEntity,

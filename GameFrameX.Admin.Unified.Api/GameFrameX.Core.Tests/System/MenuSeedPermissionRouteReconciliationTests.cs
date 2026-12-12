@@ -33,7 +33,6 @@ public class MenuSeedPermissionRouteReconciliationTests
         "gameLoginTicketKey:update", // 动作被 rotate 取代
         "appSignatureKey:update", // 动作被 renew/rotate 取代
         "sessionKey:update", // 动作被 enable/disable 体系取代
-        "user:detail", // 端点下线
     };
 
     [Fact]

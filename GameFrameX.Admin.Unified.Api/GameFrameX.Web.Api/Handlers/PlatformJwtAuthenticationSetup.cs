@@ -68,15 +68,36 @@ public static class PlatformJwtAuthenticationSetup
                 OnChallenge = async context =>
                 {
                     context.HandleResponse();
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    await context.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status401Unauthorized, "401 登录已过期，请重新登录", (int)AuthErrorCode.TokenExpired));
+                    await WriteUnauthorizedAsync(context.HttpContext);
                 },
                 OnForbidden = async context =>
                 {
+                    // 应用授权拒绝已按“目标不存在”写出 404，主体失效已写出 401：响应已开始，不再覆盖为 403。
+                    if (context.Response.HasStarted)
+                    {
+                        return;
+                    }
+
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     await context.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status403Forbidden, "403 禁止访问，没有权限", (int)AuthErrorCode.Unauthorized));
                 },
             };
         });
+    }
+
+    /// <summary>
+    /// 写出未登录响应（401）。令牌校验失败与已认证主体失效共用同一响应体，对外不区分「令牌过期」与「账号被删除或停用」。
+    /// </summary>
+    /// <param name="httpContext">当前请求上下文 / The current HTTP context</param>
+    internal static async Task WriteUnauthorizedAsync(HttpContext httpContext)
+    {
+        // 过期令牌刷新后，授权处理器可能已按失效主体写出 401；后续 challenge 不得再次修改已开始的响应。
+        if (httpContext.Response.HasStarted)
+        {
+            return;
+        }
+
+        httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await httpContext.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status401Unauthorized, "401 登录已过期，请重新登录", (int)AuthErrorCode.TokenExpired));
     }
 }

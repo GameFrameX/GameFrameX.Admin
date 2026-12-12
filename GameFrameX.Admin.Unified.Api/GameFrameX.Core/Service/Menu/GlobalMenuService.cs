@@ -109,7 +109,7 @@ public class GlobalMenuService : IAdminApiController
     /// 获取菜单列表
     /// </summary>
     /// <returns></returns>
-    [AllowAnonymous]
+    [PlatformScoped]
     [DisplayName("获取菜单列表")]
     [ApiDescriptionSettings(Name = "GetList")]
     public async Task<List<GlobalMenuResponse>> GetListAsync([FromQuery] MenuRequest input)
@@ -143,6 +143,7 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
+    [PlatformScoped]
     [ApiDescriptionSettings(Name = "Add")]
     [HttpPost]
     [DisplayName("增加菜单")]
@@ -192,6 +193,7 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
+    [PlatformScoped]
     [ApiDescriptionSettings(Name = "Update")]
     [HttpPost]
     [DisplayName("更新菜单")]
@@ -225,6 +227,7 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
+    [PlatformScoped]
     [SqlSugarTransaction]
     [ApiDescriptionSettings(Name = "Delete")]
     [HttpPost]
@@ -382,6 +385,7 @@ public class GlobalMenuService : IAdminApiController
     /// 获取端点权限目录：(HttpMethod, RoutePath) → <see cref="EndpointPermissionEntry"/>。
     /// <para>由 <c>ApiEndpointCatalogSync</c> 启动时构建并预热；此处请求期按需返回缓存，缓存缺失则即时重建。</para>
     /// </summary>
+    [PlatformScoped]
     [DisplayName("获取端点权限目录")]
     public async Task<Dictionary<string, EndpointPermissionEntry>> GetEndpointPermissionMapAsync()
     {

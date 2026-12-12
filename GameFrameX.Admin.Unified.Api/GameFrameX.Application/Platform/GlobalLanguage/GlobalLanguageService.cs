@@ -1,9 +1,12 @@
+using GameFrameX.Core.Authorization;
+
 namespace GameFrameX.Application.Platform.GlobalLanguage;
 
 /// <summary>
 /// 语言定义选择器服务（仅保留下拉数据源端点，供保留页的语言选择器调用）
 /// </summary>
 [ApiDescriptionSettings(Order = 100)]
+[PlatformScoped]
 public class GlobalLanguageService : IAdminApiController
 {
     private readonly SqlSugarRepository<GameFrameX.Entity.Global.GlobalLanguageEntity> _repository;

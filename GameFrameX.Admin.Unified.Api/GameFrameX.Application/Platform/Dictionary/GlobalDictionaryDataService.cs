@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Application.Platform.Dictionary.Dto;
 using GameFrameX.Entity.Global;
 
@@ -6,6 +7,7 @@ namespace GameFrameX.Application.Platform.Dictionary;
 /// <summary>
 /// 系统字典值服务
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(Order = 420)]
 public class GlobalDictionaryDataService : IAdminApiController
 {

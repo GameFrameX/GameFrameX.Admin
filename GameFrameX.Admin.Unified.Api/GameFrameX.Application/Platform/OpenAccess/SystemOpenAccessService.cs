@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Application.Platform.OpenAccess.Dto;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Service.Cache;
@@ -9,6 +10,7 @@ namespace GameFrameX.Application.Platform.OpenAccess;
 /// <summary>
 /// 开放接口身份服务
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(Order = 244)]
 public class SystemOpenAccessService : IAdminApiController
 {

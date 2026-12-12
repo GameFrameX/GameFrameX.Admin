@@ -340,7 +340,8 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = "user:detail",
+                // 账号管理没有独立详情端点；旧值 "user:detail" 会经改名兜底误绑到玩家详情接口，按钮只保留前端权限码。
+                Permission = null,
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,

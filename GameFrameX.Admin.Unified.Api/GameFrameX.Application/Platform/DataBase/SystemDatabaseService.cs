@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Application.Platform.DataBase.Dto;
 using GameFrameX.Core.Extension.Const;
 using GameFrameX.Core.Option;
@@ -9,6 +10,7 @@ namespace GameFrameX.Application.Platform.DataBase;
 /// <summary>
 /// 系统数据库管理服务
 /// </summary>
+[PlatformScoped]
 [ApiDescriptionSettings(Order = 250)]
 public class SystemDatabaseService : IAdminApiController
 {
@@ -52,7 +54,6 @@ public class SystemDatabaseService : IAdminApiController
     /// </summary>
     /// <param name="input">查询条件（表名 + ConfigId）</param>
     /// <returns></returns>
-    [AllowAnonymous]
     [DisplayName("获取字段列表")]
     [HttpGet("columnList")]
     public List<DbColumnResponse> GetColumnList([FromQuery] GetColumnListRequest input)

@@ -107,6 +107,12 @@ public sealed class AdminEndpointGoldenSnapshotTests
                 continue;
             }
 
+            // 测试宿主显式注册的授权探针不属于生产宿主；快照仅冻结随产品交付的端点。
+            if (assembly == typeof(AdminEndpointGoldenSnapshotTests).Assembly)
+            {
+                continue;
+            }
+
             Type[] loadedTypes;
             try
             {
