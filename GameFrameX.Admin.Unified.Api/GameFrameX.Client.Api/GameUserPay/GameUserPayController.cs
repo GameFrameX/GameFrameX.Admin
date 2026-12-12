@@ -128,7 +128,8 @@ public class GameUserPayController : BaseController
             var conflict = await _payOrderRepository.GetFirstAsync(x => x.ProviderTransactionId == request.TransactionId && x.Id != order.Id);
             if (conflict != null)
             {
-                return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, $"Apple 交易已绑定其他订单，拒绝重复发货: transactionId={request.TransactionId}, boundOrderId={conflict.OrderId}");
+                // 全局交易冲突仍拒绝，但不能向当前应用披露另一订单的标识。
+                return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, "Apple 交易已绑定其他订单，拒绝重复发货");
             }
         }
 

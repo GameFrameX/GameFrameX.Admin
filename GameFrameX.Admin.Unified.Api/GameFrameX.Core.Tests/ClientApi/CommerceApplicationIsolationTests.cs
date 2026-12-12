@@ -67,6 +67,26 @@ public sealed class CommerceApplicationIsolationTests
     }
 
     [Fact]
+    public async Task Pay_AppleTransactionConflict_DoesNotDiscloseForeignOrder_OrVerifyReceipt()
+    {
+        using var db = Graph();
+        var verifier = new ReceiptVerifier();
+        var a = Pay(db, verifier, db.TestApplication.Id);
+        var b = Pay(db, verifier, OtherApplication);
+        var ownId = Data(await a.Create(CreateRequest())).GetProperty("OrderId").GetString()!;
+        var foreignId = Data(await b.Create(CreateRequest())).GetProperty("OrderId").GetString()!;
+        db.MainDb.Updateable<GameOrderEntity>()
+            .SetColumns(x => x.ProviderTransactionId == "foreign-apple-transaction")
+            .Where(x => x.OrderId == foreignId).ExecuteCommand();
+        var root = ClientApiResultReader.Read(await a.Verify(new() { UserId = User, OrderId = ownId, PayChannel = 100, TransactionId = "foreign-apple-transaction" }));
+        Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
+        Assert.DoesNotContain(foreignId, ClientApiResultReader.Message(root));
+        Assert.DoesNotContain("foreign-apple-transaction", ClientApiResultReader.Message(root));
+        Assert.Equal(0, verifier.Calls);
+        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == ownId).Status);
+    }
+
+    [Fact]
     public async Task LegacyPay_RequiresUniqueRealRole_AndAuthenticatedApplication()
     {
         using var db = Graph();

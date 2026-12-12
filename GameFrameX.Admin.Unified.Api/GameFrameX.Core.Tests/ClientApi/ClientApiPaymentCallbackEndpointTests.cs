@@ -1,3 +1,10 @@
+using GameFrameX.Client.Api.Middleware;
+using GameFrameX.Client.Api.Services.PublicCallback;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using GameFrameX.Client.Api.Services.PayVerification;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -45,6 +52,53 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         Assert.Equal(OrderStatusEnum.Shipped, order.Status);
         Assert.Equal(650, role.AllRecharge);
         Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+    }
+
+    [Fact]
+    public async Task AliPay_HttpSignedCallback_ReplaysOnce_AndForeignPackageCannotReplay()
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7001, "alipay");
+        db.SeedApplication(8_000_000_002, "http-payment-other");
+        db.SeedPackage(6002, "http.payment.other", 8_000_000_002);
+        using var rsa = RSA.Create(2048);
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        var controller = CreateController(db, handler, CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
+        using var host = await new HostBuilder().ConfigureWebHost(web =>
+        {
+            web.UseTestServer();
+            web.ConfigureServices(services =>
+            {
+                services.AddSingleton<global::SqlSugar.ISqlSugarClient>(db.MainDb);
+                services.AddSingleton<PublicCallbackRouteResolver>();
+                services.AddSingleton(controller);
+                services.AddControllers().AddApplicationPart(typeof(GameOrderController).Assembly).AddControllersAsServices();
+            });
+            web.Configure(app =>
+            {
+                app.UseRouting();
+                app.UseMiddleware<PublicCallbackResolutionMiddleware>();
+                app.UseEndpoints(endpoints => endpoints.MapControllers());
+            });
+        }).StartAsync();
+        using var client = host.GetTestClient();
+        var query = QueryString.Create(CreateAliPayNotify(7001, "6.50", rsa).Select(x => new KeyValuePair<string, string?>(x.Key, x.Value)));
+        async Task<int> Notify(long packageId)
+        {
+            using var response = await client.PostAsync("/api/GameOrder/NotifyAliPay/" + packageId + query, null);
+            Assert.Equal(200, (int)response.StatusCode);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return ClientApiResultReader.Code(document.RootElement);
+        }
+        Assert.NotEqual(0, await Notify(6002));
+        Assert.Empty(handler.RequestPaths);
+        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Equal(0, await Notify(6001));
+        Assert.Equal(0, await Notify(6001));
+        Assert.NotEqual(0, await Notify(6002));
+        Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+        Assert.Equal(OrderStatusEnum.Shipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single().AllRecharge);
     }
 
     [Fact]

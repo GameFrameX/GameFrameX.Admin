@@ -98,6 +98,11 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
     public async Task DuplicatePackageProvider_SaveIsRejected()
     {
         using var db = CreateDb();
+        using var authorization = new GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization(db.MainDb, "api/advertisementCallbackConfig/add");
+        db.MainDb.Updateable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
+            .SetColumns(x => x.ApplicationId == GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.ApplicationId)
+            .Where(x => x.Id == PackageA).ExecuteCommand();
+        authorization.Enter("api/advertisementCallbackConfig/add");
         var service = CreateConfigService(db);
 
         await service.AddAsync(BuildAddRequest(PackageA, "secret-alpha"));

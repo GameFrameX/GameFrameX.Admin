@@ -241,11 +241,11 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         }
 
         // ① 验签（强制）：以回传业务参数重建字典重算 MD5（key 复用 web_shop_params.Sign）。
-        // 签名不匹配一律拒绝回调且不发货（公开回调可被任意调用，伪造签名不得换货）；expected/received 落日志便于排障。
+        // 签名不匹配一律拒绝；日志不保存签名，避免公开回调凭证进入运行日志。
         var expectedSign = CreateMd5Sign(BuildNotifySignParameters(data), systemConfigParams.Sign);
         if (!FixedTimeEqualsIgnoreCase(expectedSign, data.Sign))
         {
-            LogHelper.Warning($"网页商城回调验签不匹配：out_trade_no={data.OutTradeNo} expected={expectedSign} received={data.Sign}");
+            LogHelper.Warning($"网页商城回调验签不匹配：packageId={package.Id}");
             await InsertFailedWebShopOrderAsync(data.OutTradeNo, 0, 0, 0, "验签失败");
             return GameApiResult.Error<BaseOperationAckResponse>(AuthErrorCode.SignatureVerifyFailed, "签名验证失败");
         }

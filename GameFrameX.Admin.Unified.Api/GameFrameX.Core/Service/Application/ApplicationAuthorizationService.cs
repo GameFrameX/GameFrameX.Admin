@@ -260,9 +260,9 @@ public class ApplicationAuthorizationService
             return false;
         }
 
-        var isReadOnly = string.Equals(entry.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) || IsDeclaredReadAction(entry);
         var candidateIds = ownMenuIds.Where(entry.BoundMenuIds.Contains).ToList();
         if (candidateIds.Count == 0) return false;
+        var isReadOnly = string.Equals(entry.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) || IsDeclaredReadAction(entry);
         var automaticMenuIds = await _menus.AsQueryable()
                                         .Where(menu => menu.Type == MenuTypeEnum.Button && menu.IsHide == true)
                                         .Where(menu => menu.Key != null && menu.Key.StartsWith(AutomaticButtonKeyPrefix))

@@ -28,7 +28,8 @@ internal static class PlayerBusinessTestContext
             .BuildServiceProvider();
         db.AttachContext(controller);
         controller.HttpContext.RequestServices = services;
-        controller.HttpContext.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = kid;
+        var signatureKey = db.MainDb.Queryable<AppSignatureKeyEntity>().Single(x => x.Kid == kid);
+        controller.HttpContext.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(signatureKey.Id, signatureKey.ApplicationId, signatureKey.Kid);
         controller.HttpContext.Request.Headers.Authorization = "Bearer " + token.Token;
         return controller;
     }

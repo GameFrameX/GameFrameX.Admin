@@ -17,14 +17,13 @@ public partial class GameOrderController
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyAliPay()
     {
         var data = GetAliPayNotifyParameters();
-        LogHelper.InfoConsole($"支付宝回调信息 - {JsonHelper.Serialize(data)}");
 
         var aliPayOptionSetting = _paymentChannelFactory.GetOptionSettings("alipay")
                                                         .OfType<AliPayOptionSetting>()
                                                         .FirstOrDefault(setting => VerifyAliPayCallbackSign(data, setting));
         if (aliPayOptionSetting == null)
         {
-            LogHelper.Warning($"支付宝支付配置未找到或回调签名验证失败 - {JsonHelper.Serialize(data)}");
+            LogHelper.Warning("支付宝支付配置未找到或回调签名验证失败");
             return GameApiResult.Error<BaseOperationAckResponse>(AuthErrorCode.SignatureVerifyFailed, "签名验证失败");
         }
 

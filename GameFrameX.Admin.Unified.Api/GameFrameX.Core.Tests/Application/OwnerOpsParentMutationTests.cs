@@ -231,6 +231,10 @@ public sealed class OwnerOpsParentMutationTests
             Assert.Equal(OnlineConfigRolloutStatus.Published, versions[2].Status);
             Assert.Equal(1, versions[2].TargetVersion); Assert.Equal(1, versions[2].Percent);
             Assert.Equal("confirmed", versions[2].OnlineConfirmVersion);
+            using var missingHistory = await fixture.SendAsync(client, "api/gameOnlineConfigRollout/rollback", AuthorizationPipelineDatabase.Member,
+                new { serverId = a.Area.Id, configKind = 1, configKey = source.Id.ToString(), targetVersion = 999, reason = "missing history version" }, applicationId: fixture.ApplicationA);
+            Assert.Equal(HttpStatusCode.NotFound, missingHistory.StatusCode); Assert.Equal(3, remote.Calls);
+            Assert.Equal(3, await db.Queryable<GameOnlineConfigRolloutEntity>().CountAsync());
             var anotherArea = await Insert(db, new GameAreaEntity { ApplicationId = fixture.ApplicationA, HttpManageUrl = remote.Url, ServerStatus = GameServerStatus.Online });
             using var anotherServer = await fixture.SendAsync(client, "api/gameOnlineConfigRollout/rollback", AuthorizationPipelineDatabase.Member,
                 new { serverId = anotherArea.Id, configKind = 1, configKey = source.Id.ToString(), targetVersion = 1, reason = "restore history to another owned server" },

@@ -19,9 +19,32 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
     private readonly Fixture _fixture;
     public GenericApplicationReadTests(Fixture fixture) => _fixture = fixture;
 
+    private sealed class QueryTraceFilter : Microsoft.AspNetCore.Mvc.Filters.IAsyncActionFilter
+    {
+        private readonly global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)> _statements;
+        public QueryTraceFilter(global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)> statements) => _statements = statements;
+
+        public async Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
+        {
+            var database = context.HttpContext.RequestServices.GetRequiredService<GameFrameX.Core.SqlSugar.SqlSugarRepository<GameMailTemplateCategoryEntity>>().Context;
+            database.Aop.OnLogExecuting = (sql, parameters) =>
+            {
+                if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && sql.Contains("game_mail_template_category_entity"))
+                    _statements.Enqueue((sql, parameters));
+            };
+            try { await next(); }
+            finally { database.Aop.OnLogExecuting = null; }
+        }
+    }
+
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture, IAsyncLifetime
     {
         public Fixture() : base(usePostgres: true, databasePrefix: "c412_query") { }
+        public global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)> Statements { get; } = new();
+
+        protected override void ConfigureServices(IServiceCollection services)
+            => services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options => options.Filters.Add(new QueryTraceFilter(Statements)));
+
         public new async Task InitializeAsync()
         {
             await base.InitializeAsync();
@@ -38,7 +61,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             foreach (var item in new[] { (ApplicationA, "A-one"), (ApplicationA, "A-two"), (ApplicationB, "B-secret") })
             {
                 await Database.Db.Insertable(new GameMailTemplateCategoryEntity { ApplicationId = item.Item1, Name = item.Item2, Description = "read-test", Icon = "mail", IsEnabled = true }).ExecuteCommandAsync();
-                await Database.Db.Insertable(new ChannelDefinitionEntity { ApplicationId = item.Item1, Name = item.Item2, Code = item.Item2, Scope = ChannelScopeEnum.Business, PlatformCode = "test", IsEnabled = true }).ExecuteCommandAsync();
+                await Database.Db.Insertable(new ChannelDefinitionEntity { ApplicationId = item.Item1, Name = item.Item2, Description = "read-test", Code = item.Item2, Scope = ChannelScopeEnum.Business, PlatformCode = "test", IsEnabled = true }).ExecuteCommandAsync();
             }
             var evidenceDirectory = Environment.GetEnvironmentVariable("GFX_C412_QUERY_EVIDENCE_DIR");
             if (!string.IsNullOrEmpty(evidenceDirectory))
@@ -74,24 +97,16 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
     {
         using var client = _fixture.CreateClient();
         var names = new List<string>();
-        var statements = new global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)>();
-        _fixture.Database.Db.Aop.OnLogExecuting = (sql, parameters) =>
+        var statements = _fixture.Statements;
+        statements.Clear();
+        for (var page = 1; page <= 2; page++)
         {
-            if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && sql.Contains("game_mail_template_category_entity"))
-                statements.Enqueue((sql, parameters));
-        };
-        try
-        {
-            for (var page = 1; page <= 2; page++)
-            {
-                using var response = await _fixture.SendAsync(client, Category + "page", AuthorizationPipelineDatabase.Member,
-                    new { Page = page, PageSize = 1, OrderBy = "Name", IsDescending = false }, applicationId: _fixture.ApplicationA);
-                var data = await Data(response);
-                Assert.Equal(2, data.GetProperty("total").GetInt32());
-                names.Add(Assert.Single(data.GetProperty("items").EnumerateArray()).GetProperty("name").GetString()!);
-            }
+            using var response = await _fixture.SendAsync(client, Category + "page", AuthorizationPipelineDatabase.Member,
+                new { Page = page, PageSize = 1, OrderBy = "Name", IsDescending = false }, applicationId: _fixture.ApplicationA);
+            var data = await Data(response);
+            Assert.Equal(2, data.GetProperty("total").GetInt32());
+            names.Add(Assert.Single(data.GetProperty("items").EnumerateArray()).GetProperty("name").GetString()!);
         }
-        finally { _fixture.Database.Db.Aop.OnLogExecuting = null; }
         Assert.Equal(new[] { "A-one", "A-two" }, names);
         var evidenceDirectory = Environment.GetEnvironmentVariable("GFX_C412_QUERY_EVIDENCE_DIR");
         if (!string.IsNullOrEmpty(evidenceDirectory))

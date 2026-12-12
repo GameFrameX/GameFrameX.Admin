@@ -90,7 +90,8 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         _database.MainDb.Insertable(new AppSignatureKeyEntity { Kid = "payment-test", Secret = "test-key", ApplicationId = _database.TestApplication.Id, IsEnabled = true, IsDeleted = false }).ExecuteCommand();
         Seed(1, false, 0, "application-a");
         var context = _database.CreateHttpContext();
-        context.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = "payment-test";
+        var key = _database.MainDb.Queryable<AppSignatureKeyEntity>().Single(x => x.Kid == "payment-test");
+        context.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new GameFrameX.Core.Middleware.VerifiedSignatureKey(key.Id, key.ApplicationId, key.Kid);
         Assert.Single(Provider(context).GetOptionSettings("apple"));
         context.Request.Headers[PaymentOptionSettingProvider.PackageIdHeader] = "30";
         Assert.Empty(Provider(context).GetOptionSettings("apple"));

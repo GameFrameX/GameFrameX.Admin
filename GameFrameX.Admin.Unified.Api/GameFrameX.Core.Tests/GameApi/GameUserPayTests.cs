@@ -55,7 +55,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var policyRepository = CreatePolicyRepository(db);
-            await policyRepository.InsertAsync(MakePolicy(true));
+            await policyRepository.InsertAsync(MakePolicy(db.TestApplication.Id, true));
             var verifier = new FakePayReceiptVerifier();
             var controller = CreateController(db, verifier, userId: 7002);
 
@@ -86,7 +86,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var policyRepository = CreatePolicyRepository(db);
-            await policyRepository.InsertAsync(MakePolicy(false));
+            await policyRepository.InsertAsync(MakePolicy(db.TestApplication.Id, false));
             var controller = CreateController(db, new FakePayReceiptVerifier(), true, 7003);
 
             // 主库策略关闭沙箱直发。
@@ -122,7 +122,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7101, "pay_seed_v1", status: (int)OrderStatusEnum.Unpaid));
+            await repository.InsertAsync(MakeOrder(db, 7101, "pay_seed_v1", status: (int)OrderStatusEnum.Unpaid));
             var verifier = new FakePayReceiptVerifier
             {
                 Result = GamePayVerifyResponse.Succeeded("txn_apple_1", "sku.gold", "{\"status\":0}"),
@@ -149,7 +149,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7102, "pay_seed_v2", status: (int)OrderStatusEnum.Shipped));
+            await repository.InsertAsync(MakeOrder(db, 7102, "pay_seed_v2", status: (int)OrderStatusEnum.Shipped));
             var verifier = new FakePayReceiptVerifier
             {
                 Result = GamePayVerifyResponse.Pending("不应被调用"),
@@ -169,7 +169,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7103, "pay_seed_v3", status: (int)OrderStatusEnum.Unpaid));
+            await repository.InsertAsync(MakeOrder(db, 7103, "pay_seed_v3", status: (int)OrderStatusEnum.Unpaid));
             var verifier = new FakePayReceiptVerifier
             {
                 Result = GamePayVerifyResponse.Pending("收据验证失败"),
@@ -206,7 +206,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7105, "pay_seed_v4", status: (int)OrderStatusEnum.Unpaid));
+            await repository.InsertAsync(MakeOrder(db, 7105, "pay_seed_v4", status: (int)OrderStatusEnum.Unpaid));
             var verifier = new FakePayReceiptVerifier
             {
                 Result = GamePayVerifyResponse.Rejected("支付渠道配置未加载: amazon"),
@@ -231,11 +231,11 @@ public sealed class GameUserPayTests
         {
             var repository = CreatePayRepository(db);
             // 订单 A 已用 t-dup 发货并回填 ProviderTransactionId（verifyReceipt / Server API 任一路径的到账形态）
-            var shipped = MakeOrder(7106, "pay_dup_a", status: (int)OrderStatusEnum.Shipped);
+            var shipped = MakeOrder(db, 7106, "pay_dup_a", status: (int)OrderStatusEnum.Shipped);
             shipped.ProviderTransactionId = "t-dup";
             await repository.InsertAsync(shipped);
             // 订单 B 未到账，用同一渠道交易号重复验真
-            await repository.InsertAsync(MakeOrder(7106, "pay_dup_b", status: (int)OrderStatusEnum.Unpaid));
+            await repository.InsertAsync(MakeOrder(db, 7106, "pay_dup_b", status: (int)OrderStatusEnum.Unpaid));
             var verifier = new FakePayReceiptVerifier
             {
                 Result = GamePayVerifyResponse.Succeeded("t-dup", "sku.gold", "{\"status\":0}"),
@@ -260,8 +260,8 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7201, "pay_q1", "sku.gold", amount: 660));
-            await repository.InsertAsync(MakeOrder(7201, "pay_q2", "sku.gem", amount: 1200));
+            await repository.InsertAsync(MakeOrder(db, 7201, "pay_q1", "sku.gold", amount: 660));
+            await repository.InsertAsync(MakeOrder(db, 7201, "pay_q2", "sku.gem", amount: 1200));
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7201);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
@@ -280,10 +280,10 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7202, "pay_p1", "sku.gold", id: 3001));
-            await repository.InsertAsync(MakeOrder(7202, "pay_p2", "sku.gold", id: 3002));
+            await repository.InsertAsync(MakeOrder(db, 7202, "pay_p1", "sku.gold", id: 3001));
+            await repository.InsertAsync(MakeOrder(db, 7202, "pay_p2", "sku.gold", id: 3002));
             // 其他用户的同商品订单不串
-            await repository.InsertAsync(MakeOrder(7203, "pay_p3", "sku.gold", id: 3003));
+            await repository.InsertAsync(MakeOrder(db, 7203, "pay_p3", "sku.gold", id: 3003));
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7202);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
@@ -318,8 +318,8 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7205, "pay_s1", status: (int)OrderStatusEnum.Unpaid));
-            await repository.InsertAsync(MakeOrder(7205, "pay_s2", status: (int)OrderStatusEnum.Shipped));
+            await repository.InsertAsync(MakeOrder(db, 7205, "pay_s1", status: (int)OrderStatusEnum.Unpaid));
+            await repository.InsertAsync(MakeOrder(db, 7205, "pay_s2", status: (int)OrderStatusEnum.Shipped));
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7205);
 
             var unpaid = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
@@ -338,7 +338,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7301, "pay_r1", "sku.gold", payChannel: 100, status: (int)OrderStatusEnum.Unpaid));
+            await repository.InsertAsync(MakeOrder(db, 7301, "pay_r1", "sku.gold", payChannel: 100, status: (int)OrderStatusEnum.Unpaid));
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7301);
 
             var root = ClientApiResultReader.Read(await controller.Report(
@@ -386,7 +386,7 @@ public sealed class GameUserPayTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreatePayRepository(db);
-            await repository.InsertAsync(MakeOrder(7303, "pay_r2", "sku.gold"));
+            await repository.InsertAsync(MakeOrder(db, 7303, "pay_r2", "sku.gold"));
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7303);
 
             await controller.Report(MakeReport(7303, "pay_r2", 990));
@@ -412,7 +412,8 @@ public sealed class GameUserPayTests
     private static GameUserPayController CreateController(ClientApiTestDb db, FakePayReceiptVerifier verifier, bool withAppContext = false, long userId = 7001)
     {
         db.InitBusinessTables(typeof(GameOrderEntity), typeof(ClientApiPolicyEntity));
-        var controller = new GameUserPayController(CreatePayRepository(db), CreateOptionsProvider(db, withAppContext), verifier);
+        var accessor = new HttpContextAccessor();
+        var controller = new GameUserPayController(CreatePayRepository(db), new ClientApiOptionsProvider(db.MainDb, accessor), verifier);
         db.InitBusinessTables(typeof(GameRoleEntity), typeof(GameAreaEntity));
         if (!db.MainDb.Queryable<GameAreaEntity>().Any(x => x.Id == 2001))
         {
@@ -422,19 +423,11 @@ public sealed class GameUserPayTests
         if (!db.MainDb.Queryable<GameRoleEntity>().Any(x => x.Id == userId + 10000))
             db.SeedRole(userId + 10000, userId, 2001);
         PlayerBusinessTestContext.Attach(controller, db, userId);
+        accessor.HttpContext = controller.HttpContext;
 
         return controller;
     }
 
-    /// <summary>
-    /// 真 Provider（起沙箱判定经 IClientApiOptionsProvider 读策略合并表，不再直连仓储）
-    /// </summary>
-    private static IClientApiOptionsProvider CreateOptionsProvider(ClientApiTestDb db, bool withAppContext)
-    {
-        var dbProvider = db.MainDb;
-        var accessor = new HttpContextAccessor { HttpContext = db.CreateHttpContext(), };
-        return new ClientApiOptionsProvider(dbProvider, accessor);
-    }
 
     private static Repository<GameOrderEntity> CreatePayRepository(ClientApiTestDb db)
     {
@@ -481,13 +474,13 @@ public sealed class GameUserPayTests
         };
     }
 
-    private static GameOrderEntity MakeOrder(long userId, string orderId, string sku = "sku.gold",
+    private static GameOrderEntity MakeOrder(ClientApiTestDb db, long userId, string orderId, string sku = "sku.gold",
         int status = (int)OrderStatusEnum.Unpaid, long? amount = 990, int payChannel = 100, long id = 0)
     {
         return new GameOrderEntity
         {
             Id = id,
-            ApplicationId = 8_000_000_001,
+            ApplicationId = db.TestApplication.Id,
             AccountId = userId.ToString(),
             RoleId = (userId + 10000).ToString(),
             AreaId = 2001,
@@ -506,10 +499,11 @@ public sealed class GameUserPayTests
         };
     }
 
-    private static ClientApiPolicyEntity MakePolicy(bool enableSandbox)
+    private static ClientApiPolicyEntity MakePolicy(long applicationId, bool enableSandbox)
     {
         return new ClientApiPolicyEntity
         {
+            ApplicationId = applicationId,
             EnableSandBoxRecharge = enableSandbox,
             IsEnabled = true,
         };

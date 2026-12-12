@@ -34,7 +34,6 @@ public partial class GameOrderController
             callbackJson = await reader.ReadToEndAsync();
         }
 
-        LogHelper.InfoConsole($"微信支付回调信息 - {callbackJson}");
 
         var timestamp = Request.Headers["Wechatpay-Timestamp"].FirstOrDefault();
         var nonce = Request.Headers["Wechatpay-Nonce"].FirstOrDefault();

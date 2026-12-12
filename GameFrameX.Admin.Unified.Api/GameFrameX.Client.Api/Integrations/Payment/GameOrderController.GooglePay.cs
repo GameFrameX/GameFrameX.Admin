@@ -26,7 +26,6 @@ public partial class GameOrderController
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
         {
             var body = await reader.ReadToEndAsync();
-            LogHelper.InfoConsole(body);
             try
             {
                 var googlePaymentOptionSettings = _paymentChannelFactory.GetOptionSettings("google")
@@ -109,7 +108,6 @@ public partial class GameOrderController
 
                     if (productPurchase != null)
                     {
-                        LogHelper.Info(" productPurchase :" + JsonHelper.Serialize(productPurchase));
                         var orderId = Convert.ToInt64(productPurchase.ObfuscatedExternalAccountId);
 
                         var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
@@ -166,7 +164,7 @@ public partial class GameOrderController
 
                             // 不是沙盒用户
                             Response.StatusCode = 400;
-                            LogHelper.InfoConsole($"不是沙盒用户 -{productPurchase}");
+                            LogHelper.InfoConsole($"不是沙盒用户 - orderId:{gameOrderEntity.Id}");
                             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                         }
 

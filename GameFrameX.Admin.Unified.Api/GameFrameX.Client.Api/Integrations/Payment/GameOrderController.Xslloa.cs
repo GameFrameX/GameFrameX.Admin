@@ -25,7 +25,6 @@ public partial class GameOrderController
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
         {
             var body = await reader.ReadToEndAsync();
-            LogHelper.Info("收到Xsolla 支付通知-->" + body);
             var authorization = Request.Headers.Authorization;
             if (authorization.Count <= 0)
             {

@@ -54,22 +54,29 @@ public static class AdvertisementCallbackProviderRegistry
         return provider?.Trim() ?? string.Empty;
     }
 
+    /// <summary>
+    /// 先加载当前宿主声明依赖的广告程序集，再冻结绑定表，避免首次访问顺序遗漏尚未使用的 Provider。
+    /// 仅加载程序集元数据中的显式依赖，不扫描目录或接收请求指定的程序集名称。
+    /// </summary>
     private static IReadOnlyDictionary<string, ProviderBinding> Build()
     {
         var result = new Dictionary<string, ProviderBinding>(StringComparer.Ordinal);
+        var candidates = new Dictionary<string, Assembly>(StringComparer.Ordinal);
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly == null)
+            if (assembly.IsDynamic) continue;
+            var name = assembly.GetName();
+            if (name.Name?.StartsWith(AssemblyPrefix, StringComparison.Ordinal) == true)
+                candidates.TryAdd(name.FullName, assembly);
+            foreach (var reference in assembly.GetReferencedAssemblies())
             {
-                continue;
+                if (reference.Name?.StartsWith(AssemblyPrefix, StringComparison.Ordinal) == true
+                    && !candidates.ContainsKey(reference.FullName))
+                    candidates.Add(reference.FullName, Assembly.Load(reference));
             }
-
-            var name = assembly.GetName().Name;
-            if (string.IsNullOrEmpty(name) || !name.StartsWith(AssemblyPrefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
+        }
+        foreach (var assembly in candidates.Values)
+        {
             Type[] types;
             try
             {

@@ -5,6 +5,7 @@ using GameFrameX.Application.ClientDelivery.GameAppServerConfig;
 using GameFrameX.Application.ClientDelivery.GameAppServerConfig.Dto;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Extension;
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Entity.Business.Game.ServerConfig;
 using SqlSugar;

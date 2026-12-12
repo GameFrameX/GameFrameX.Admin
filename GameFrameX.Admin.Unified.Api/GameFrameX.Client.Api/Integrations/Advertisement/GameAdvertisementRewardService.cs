@@ -219,19 +219,19 @@ public sealed class GameAdvertisementRewardService
         }
 
         var resolvedFailureReason = Truncate(failureReason ?? "发放失败", 1024);
-        await WriteFailureReasonAsync(idempotencyKey, resolvedFailureReason);
+        await WriteFailureReasonAsync(package.Id, idempotencyKey, resolvedFailureReason);
         await coordinator.FailAsync(new IdempotencyFailureRequest(identifier, 0));
         return new AdvertisementRewardReceiveResult(false, CodeGeneral, resolvedFailureReason, idempotencyKey, AdvertisementRewardStatusEnum.Failed);
     }
 
     /// <summary>
-    /// 写入账本失败原因（业务事实，服务侧职责；状态列翻转由 Store 落定）。
+    /// 按已验证分包与幂等键写入失败原因，保持业务事实更新与账本状态更新的归属边界一致。
     /// </summary>
-    private async Task WriteFailureReasonAsync(string idempotencyKey, string failureReason)
+    private async Task WriteFailureReasonAsync(long packageId, string idempotencyKey, string failureReason)
     {
         await _rewardRepository.AsUpdateable()
                                .SetColumns(u => u.FailureReason == failureReason)
-                               .Where(u => u.IdempotencyKey == idempotencyKey)
+                               .Where(u => u.PackageId == packageId && u.IdempotencyKey == idempotencyKey)
                                .ExecuteCommandAsync();
     }
 

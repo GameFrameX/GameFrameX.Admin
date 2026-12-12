@@ -52,7 +52,6 @@ public partial class GameOrderController
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
         {
             var body = await reader.ReadToEndAsync();
-            LogHelper.InfoConsole(body);
             try
             {
                 if (string.IsNullOrWhiteSpace(body))
@@ -105,7 +104,6 @@ public partial class GameOrderController
                     return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                 }
 
-                LogHelper.Info("applePayNotificationPayload: " + JsonHelper.Serialize(applePayNotificationPayload));
 
                 var transactionInfo = JsonHelper.Deserialize<JWSTransactionDecodedPayload>(transactionPayloadJson);
                 if (transactionInfo == null)
@@ -114,7 +112,6 @@ public partial class GameOrderController
                     return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                 }
 
-                LogHelper.Info("Transaction Info: " + JsonHelper.Serialize(transactionInfo));
                 if (applePayNotificationPayload.NotificationType == NotificationTypeV2.ONE_TIME_CHARGE)
                 {
                     var httpJsonResult = HttpJsonResultData<BaseOperationAckResponse>.Success();

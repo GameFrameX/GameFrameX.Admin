@@ -141,7 +141,7 @@ public sealed class GameAdvertisementRewardServiceTests
 
         var result = await service.ReceiveAdMobAsync();
 
-        Assert.True(result.IsValid);
+        Assert.True(result.IsValid, result.Message);
         Assert.Equal(AdvertisementRewardStatusEnum.Success, result.Status);
         Assert.Equal("adreward:6001:admob:AD-5005", result.IdempotencyKey);
         Assert.Equal(1, handler.Count(DispatchPath));
@@ -192,7 +192,7 @@ public sealed class GameAdvertisementRewardServiceTests
 
         var result = await service.ReceiveUnityAdsAsync();
 
-        Assert.True(result.IsValid);
+        Assert.True(result.IsValid, result.Message);
         Assert.Equal(AdvertisementRewardStatusEnum.Success, result.Status);
         Assert.Equal("adreward:6001:unityads:OID-7007", result.IdempotencyKey);
         Assert.Equal(1, handler.Count(DispatchPath));
@@ -335,7 +335,7 @@ public sealed class GameAdvertisementRewardServiceTests
         using var db = CreateDb();
         db.InitBusinessTables(typeof(GameRoleAdvertisementEntity));
         var key = Encoding.UTF8.GetBytes("isolated-admob-signing-material");
-        var option = new GoogleAdMobAdvertisementCallbackOption();
+        var option = new GoogleAdMobAdvertisementCallbackOption { verificationKeys = "test-key=" + Convert.ToBase64String(key) };
         var options = BuildAdvertisementOptions("GoogleAdMob", option, new Dictionary<string, string> { ["test-key"] = Convert.ToBase64String(key) });
         var customData = BuildAdMobCustomData(RoleId, UserId);
         var query = BuildAdMobQuery(option, "ADMOB-FACT-TX", customData, "test-key");
@@ -345,7 +345,8 @@ public sealed class GameAdvertisementRewardServiceTests
         var factory = new AdvertisementCallbackFactory(new IAdvertisementCallbackHandler[] { new AdMobAdvertisementCallbackHandler(db.Repository<GameRoleEntity>()) });
         var controller = CreateAdvertisementController(db, options, query, handler, factory);
         var input = new AdMobCallbackRequest { CustomData = customData, TransactionId = "ADMOB-FACT-TX" };
-        Assert.True(ClientApiResultReader.Read(await controller.AdMobNotify(input)).GetProperty("isValid").GetBoolean());
+        var first = ClientApiResultReader.Read(await controller.AdMobNotify(input));
+        Assert.True(first.GetProperty("isValid").GetBoolean(), first.ToString());
         Assert.True(ClientApiResultReader.Read(await controller.AdMobNotify(input)).GetProperty("isValid").GetBoolean());
         var fact = Assert.Single(db.MainDb.Queryable<GameRoleAdvertisementEntity>().ToList());
         Assert.Equal(6001, fact.PackageId);
