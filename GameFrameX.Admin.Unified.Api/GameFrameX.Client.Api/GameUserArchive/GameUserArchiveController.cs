@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameRole.Services;
 using System.Text.Json;
 using GameFrameX.Client.Api.GameUserArchive.Models;
 using GameFrameX.Client.Api.GameUserArchive.Dto;
@@ -11,6 +12,7 @@ namespace GameFrameX.Client.Api.GameUserArchive;
 /// <para>存储为透传模型：22 张 String[] 分表以原始行字符串（客户端 DBTable 逗号拼接格式）存
 /// BranchesJson，服务端不解析行内容——round-trip 逐元素字节等价的前提。</para>
 /// </summary>
+/// <remarks>读写均限定验签凭证所属应用；共享账号在不同应用拥有独立存档及版本戳。</remarks>
 public class GameUserArchiveController : BaseController
 {
     private readonly Repository<GameUserArchiveEntity> _archiveRepository;
@@ -37,7 +39,8 @@ public class GameUserArchiveController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserArchiveUploadResponse>> Upload([FromBody] GameUserArchiveUploadRequest request)
     {
-        var entity = await _archiveRepository.GetFirstAsync(x => x.UserId == request.UserId);
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
+        var entity = await _archiveRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId);
         if (entity != null && entity.SyncTime != request.SyncTime)
         {
             // 冲突走 body Rcode=3 而非信封错误码：客户端 HandleResponse 对一切信封 code≠0
@@ -162,7 +165,7 @@ public class GameUserArchiveController : BaseController
         var newSyncTime = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), (entity?.SyncTime ?? 0) + 1);
         if (entity == null)
         {
-            entity = new GameUserArchiveEntity { UserId = request.UserId, };
+            entity = new GameUserArchiveEntity { ApplicationId = applicationId, UserId = request.UserId, };
             ApplyUploadState(entity, request, branches, newSyncTime);
             await _archiveRepository.InsertAsync(entity);
         }
@@ -187,7 +190,8 @@ public class GameUserArchiveController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserArchiveDownloadResponse>> Download([FromBody] GameUserArchiveDownloadRequest request)
     {
-        var entity = await _archiveRepository.GetFirstAsync(x => x.UserId == request.UserId);
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
+        var entity = await _archiveRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId);
         if (entity == null)
         {
             return HttpJsonResultData<GameUserArchiveDownloadResponse>.Success(new GameUserArchiveDownloadResponse { Rcode = 1, });
@@ -259,7 +263,8 @@ public class GameUserArchiveController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserArchiveOtherProgressResponse>> GetOtherProgress([FromBody] GameUserArchiveOtherProgressRequest request)
     {
-        var entity = await _archiveRepository.GetFirstAsync(x => x.UserId == request.OtherId);
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, null);
+        var entity = await _archiveRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.OtherId);
         if (entity == null)
         {
             return HttpJsonResultData<GameUserArchiveOtherProgressResponse>.Success(new GameUserArchiveOtherProgressResponse { Rcode = 1, });

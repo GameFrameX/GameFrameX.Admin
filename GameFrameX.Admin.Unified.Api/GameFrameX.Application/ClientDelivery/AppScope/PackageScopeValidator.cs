@@ -22,7 +22,7 @@ public static class PackageScopeValidator
                            .AnyAsync();
         if (!exists)
         {
-            throw BusinessError.Oh($"包名 {normalized} 不存在或未启用");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
     }
 }

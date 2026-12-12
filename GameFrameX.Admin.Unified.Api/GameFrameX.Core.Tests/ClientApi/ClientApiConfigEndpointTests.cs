@@ -30,6 +30,7 @@ public sealed class ClientApiConfigEndpointTests
     public async Task GameAppVersion_GetInfo_UsesMainDatabaseAndReturnsPascalCasePayload()
     {
         using var db = new ClientApiTestDb();
+        db.SeedPackage(10, "com.gameframex.c108");
         db.SeedAppVersion(1, "com.gameframex.c108");
         var resolver = new GameAppPackageResolver(db.MainDb);
         var matcher = new AppVersionFallbackMatcher(db.Repository<GameAppReleaseVersionEntity>(), resolver);
@@ -57,6 +58,7 @@ public sealed class ClientApiConfigEndpointTests
     public async Task GameAssetPackageVersion_GetInfo_BuildsPascalCaseAssetPathWithoutSideEffect()
     {
         using var db = new ClientApiTestDb();
+        db.SeedPackage(10, "com.gameframex.c108");
         db.SeedAssetPackageVersion(1, "com.gameframex.c108");
         var resolver = new GameAppPackageResolver(db.MainDb);
         var matcher = new AssetPackageVersionFallbackMatcher(db.Repository<GameAppAssetPackageVersionEntity>(), resolver);
@@ -91,6 +93,7 @@ public sealed class ClientApiConfigEndpointTests
     public async Task GameAssetPackageVersion_RegisterDevice_IdempotentByIdentifier()
     {
         using var db = new ClientApiTestDb();
+        db.SeedPackage(10, "com.gameframex.c108");
         db.SeedAssetPackageVersion(1, "com.gameframex.c108");
         var resolver = new GameAppPackageResolver(db.MainDb);
         var matcher = new AssetPackageVersionFallbackMatcher(db.Repository<GameAppAssetPackageVersionEntity>(), resolver);
@@ -99,6 +102,7 @@ public sealed class ClientApiConfigEndpointTests
             db.Repository<GameAppDeviceEntity>(),
             matcher);
         db.AttachContext(controller);
+        controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = db.TestApplication.Id;
 
         var first = await controller.RegisterDevice(new DeviceRegisterRequest
         {
@@ -127,6 +131,7 @@ public sealed class ClientApiConfigEndpointTests
     {
         using var db = new ClientApiTestDb();
         db.InitBusinessTables(typeof(GameAppPackageEntity));
+        db.SeedPackage(10, "com.gameframex.c108");
         db.SeedRemoteConfig(1, "com.gameframex.c108", "{\"feature\":\"on\"}");
         var resolver = new GameAppPackageResolver(db.MainDb);
         var delivery = new RemoteConfigDeliveryService(db.Repository<GameAppRemoteConfigEntity>(), resolver);
@@ -160,6 +165,7 @@ public sealed class ClientApiConfigEndpointTests
         db.SeedArea(101, 10, false);
         var controller = new GameAreaController(db.Repository<GameAreaEntity>(), FakeOptionsProvider.WithAreaPolicy(false));
         db.AttachContext(controller);
+        controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = db.TestApplication.Id;
 
         var result = await controller.GetAreaList(new GameAreaGetAreaListRequest());
 
@@ -175,11 +181,14 @@ public sealed class ClientApiConfigEndpointTests
     public async Task Announcement_ListByAreaId_FallsBackToDefaultLanguageAndSkipsInactiveRows()
     {
         using var db = new ClientApiTestDb();
+        db.SeedAreaClassify(10);
+        db.SeedArea(100, 10);
         db.SeedAnnouncement(1, 100, "default", "Area default");
         db.SeedAnnouncement(2, 100, "fr-FR", "Inactive localized", false);
         db.SeedAnnouncement(3, null, "default", "Global default");
         var controller = new GameAnnouncementController(db.Repository<GameAnnouncementEntity>());
         db.AttachContext(controller);
+        controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = db.TestApplication.Id;
 
         var result = await controller.ListByAreaId(new GameAnnouncementListRequest { Id = 100, Language = "fr-FR", });
 
@@ -231,7 +240,7 @@ public sealed class ClientApiConfigEndpointTests
     {
         using var db = new ClientApiTestDb();
         db.InitBusinessTables(typeof(GameLoginTicketKeyEntity));
-        var resolver = new GameLoginTicketKeyResolver(db.MainDb, FakeOptionsProvider.WithTicketPolicy(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60));
+        var resolver = new GameLoginTicketKeyResolver(db.MainDb, FakeOptionsProvider.WithTicketPolicy(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60), ClientIdentityTestContext.Accessor(db));
 
         var publicKeys = await resolver.GetPublicKeysAsync();
 

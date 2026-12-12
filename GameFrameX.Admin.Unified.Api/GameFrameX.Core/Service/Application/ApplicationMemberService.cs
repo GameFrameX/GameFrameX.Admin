@@ -66,6 +66,7 @@ public class ApplicationMemberService : BaseSystemService
             var application = await LockApplicationAsync(input.ApplicationId);
             // 取得应用锁后复查操作者：其管理员身份可能已被并发撤销。
             RequireAdministrator(await _applicationAuthorization.RequireMemberRolesAsync(CurrentUserContext.UserId, application.Id));
+            BindAuditScope(application.Id);
             if (roleIds.Count == 0)
             {
                 return;
@@ -125,6 +126,7 @@ public class ApplicationMemberService : BaseSystemService
         {
             var application = await LockApplicationAsync(input.ApplicationId);
             RequireAdministrator(await _applicationAuthorization.RequireMemberRolesAsync(CurrentUserContext.UserId, application.Id));
+            BindAuditScope(application.Id);
             var targetRoleIds = await _members.AsQueryable()
                                                .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId)
                                                .Select(member => member.RoleId)
@@ -260,6 +262,17 @@ public class ApplicationMemberService : BaseSystemService
     private async Task RequireAdministratorRolesAsync(long applicationId)
     {
         RequireAdministrator(await _applicationAuthorization.RequireMemberRolesAsync(CurrentUserContext.UserId, applicationId));
+        BindAuditScope(applicationId);
+    }
+
+    /// <summary>仅在目标应用管理员校验成功后绑定审计归属，不读取请求头。</summary>
+    private static void BindAuditScope(long applicationId)
+    {
+        var context = new HttpContextAccessor().HttpContext;
+        if (context == null) return;
+        context.Items["AuthorizedApplicationId"] = applicationId;
+        context.Items["AuthorizedSourceModule"] = "applicationMember";
+        context.Items.Remove("AuthorizedPlatformAction");
     }
 
     private static void RequireAdministrator(List<ApplicationMemberRole> operatorRoles)

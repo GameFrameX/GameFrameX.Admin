@@ -6,9 +6,9 @@ namespace GameFrameX.Core.Middleware;
 public sealed class SignatureValidationOptions
 {
     /// <summary>
-    /// 灰度总开关（起语义降级）。默认关闭 = 中间件完全旁路，现网零行为变化；
-    /// 打开后验签失败按 App 级 RiskEnforcementMode 分流（FailClosed 拒绝 / AuditOnly、FailOpen 记录放行），
-    /// v2 密钥环验签同时可用。
+    /// 灰度强制开关，默认关闭；仍验证请求实际提供的凭证以建立可信应用归属。
+    /// 打开后验签失败按 App 级 RiskEnforcementMode 分流（FailClosed 拒绝 / AuditOnly、FailOpen 记录放行）。
+    /// 关闭、公开启动豁免或风险放行都不能使失败凭证成为可信归属。
     /// </summary>
     public bool IsEnabled { get; set; }
 

@@ -30,7 +30,7 @@ public class GameRewardTemplateService
                          .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
                          .WhereIF(input.GroupId.HasValue, u => u.GroupId == input.GroupId.Value)
                          .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
-                         .LeftJoin<Entity.Business.Game.GameRewardTemplateGroupEntity>((t, g) => t.GroupId == g.Id)
+                         .LeftJoin<Entity.Business.Game.GameRewardTemplateGroupEntity>((t, g) => t.GroupId == g.Id && g.ApplicationId == t.ApplicationId && g.IsDeleted == false)
                          .Select((t, g) => new GameRewardTemplateResponse
                          {
                              Id = t.Id,
@@ -57,9 +57,11 @@ public class GameRewardTemplateService
     [ApiDescriptionSettings(Name = "Select")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRewardTemplate/select");
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var rows = await Repository.AsQueryable()
+                                   .Where(u => u.ApplicationId == applicationId)
                                    .Where(u => u.IsDeleted == false)
                                    .Where(u => u.IsEnabled != false)
                                    .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => u.Name.Contains(searchKey))
@@ -78,11 +80,13 @@ public class GameRewardTemplateService
     [ApiDescriptionSettings(Name = "CopySnapshot")]
     public async Task<GameRewardTemplateSnapshotResponse> CopySnapshotAsync(GameRewardTemplateSnapshotRequest input)
     {
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.IsDeleted == false);
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameRewardTemplate/copySnapshot");
+        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
         if (entity == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context, entity, applicationId);
 
         if (entity.IsEnabled == false)
         {
@@ -102,6 +106,8 @@ public class GameRewardTemplateService
 
     protected override async Task OnAddingAsync(AddGameRewardTemplateEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameRewardTemplateEntity>(), "api/gameRewardTemplate/add");
         await ValidateGroupAsync(input.GroupId);
         ValidateRewardItemsJson(input.RewardItemsJson);
         input.SnapshotSchemaVersion = 1;
@@ -109,6 +115,8 @@ public class GameRewardTemplateService
 
     protected override async Task OnUpdatingAsync(UpdateGameRewardTemplateEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameRewardTemplateEntity>(), "api/gameRewardTemplate/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {

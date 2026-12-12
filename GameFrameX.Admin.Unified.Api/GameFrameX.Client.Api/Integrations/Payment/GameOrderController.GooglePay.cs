@@ -82,6 +82,8 @@ public partial class GameOrderController
                     var orderId = voidedPurchase.OrderId;
 
                     var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == orderId);
+                    if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+                        return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                     if (gameOrderEntity != null)
                     {
                         return await _shipService.RefundAsync(gameOrderEntity.Id, $"Google Play refund: reason={voidedPurchase.VoidedReason}, source={voidedPurchase.VoidedSource}");
@@ -107,7 +109,7 @@ public partial class GameOrderController
                         var orderId = Convert.ToInt64(productPurchase.ObfuscatedExternalAccountId);
 
                         var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-                        if (gameOrderEntity == null)
+                        if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
                         {
                             // 订单信息找不到
                             // Response.StatusCode = 400;

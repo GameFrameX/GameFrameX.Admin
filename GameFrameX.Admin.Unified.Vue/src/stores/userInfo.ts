@@ -8,7 +8,7 @@ import {SystemAuth} from '../api/systemAuth';
 import {SystemConst} from '../api/systemConst';
 import {GlobalDictionaryType} from '../api/globalDictionaryType';
 import {resolveBackendFileUrl} from '../utils/fileUrl';
-import {useServerStore} from './server';
+import {useApplicationStore} from './application';
 
 /**
  * 用户信息
@@ -36,14 +36,7 @@ export const useUserInfoStore = defineStore('userInfo', {
         async setUserInfos() {
             // persistedstate auto-hydrates constList/dictList from sessionStorage
             this.userInfos = <UserInfos>await this.getApiUserInfo();
-            const serverStore = useServerStore();
-            if (this.isSuperAdmin) {
-                serverStore.resetServers();
-            } else if (this.userInfos.id) {
-                await serverStore.loadServers().catch(() => {
-                    // 失败状态由区服选择器/健康卡显示，不阻断登录与菜单初始化。
-                });
-            }
+            if (this.userInfos.id) await useApplicationStore().initialize(String(this.userInfos.id));
         },
         async setConstList() {
             if (this.constList && this.constList.length > 0) return;

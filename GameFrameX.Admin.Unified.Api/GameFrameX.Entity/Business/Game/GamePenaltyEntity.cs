@@ -14,6 +14,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GamePenaltyEntity : EntityBasic
 {
+    /// <summary>处罚生效应用，不影响共享玩家在其他应用的状态。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 区服作用域。null = 全区服生效。

@@ -19,6 +19,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameMailCampaignEntity : EntityBasic
 {
+    /// <summary>运营邮件所属应用，所有目标区服、模板及渠道须同属本应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 区服Id。用于解析目标游戏服 <c>GameAreaEntity.HttpManageUrl</c> 调用 Server 发布接口（与既有直发邮件同口径）。

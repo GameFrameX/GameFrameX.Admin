@@ -1,3 +1,7 @@
+using System.Linq.Expressions;
+using GameFrameX.Core.Api;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Base;
 
@@ -11,25 +15,122 @@ namespace GameFrameX.Core.Service.Base;
 public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
 {
     protected readonly SqlSugarRepository<T> Repository;
+    protected static readonly bool HasDirectApplicationOwnership = OwnershipMigrationSchema.DirectEntityTypes.Contains(typeof(T))
+        && !OwnershipMigrationSchema.AuditEntityTypes.Contains(typeof(T));
+    protected static readonly bool HasParentApplicationOwnership = ParentApplicationMutation.Supports(typeof(T));
+    private static readonly Func<T, long>? ReadApplicationId = HasDirectApplicationOwnership ? BuildApplicationReader() : null;
+    private static readonly Action<T, long>? WriteApplicationId = HasDirectApplicationOwnership ? BuildApplicationWriter() : null;
+
+    private static Func<T, long> BuildApplicationReader()
+    {
+        var entity = Expression.Parameter(typeof(T), "entity");
+        return Expression.Lambda<Func<T, long>>(Expression.Property(entity, "ApplicationId"), entity).Compile();
+    }
+
+    private static Action<T, long> BuildApplicationWriter()
+    {
+        var entity = Expression.Parameter(typeof(T), "entity");
+        var applicationId = Expression.Parameter(typeof(long), "applicationId");
+        return Expression.Lambda<Action<T, long>>(Expression.Assign(Expression.Property(entity, "ApplicationId"), applicationId), entity, applicationId).Compile();
+    }
+
+    /// <summary>按真实实体分类校验写动作；后台调用必须携带持久化的应用、发起账号与原始路由。</summary>
+    protected async Task<long?> RequireMutationApplicationAsync(string action, long? applicationId = null, long? userId = null, string? route = null)
+    {
+        if (!HasDirectApplicationOwnership && !HasParentApplicationOwnership) return null;
+        route ??= $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}";
+        var httpContext = new HttpContextAccessor().HttpContext;
+        if (httpContext != null)
+        {
+            var endpoint = httpContext.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
+            if (!HttpMethods.IsPost(httpContext.Request.Method) || endpoint?.RoutePattern.RawText == null
+                || !string.Equals(GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText),
+                    GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(route), StringComparison.OrdinalIgnoreCase))
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+        return await ApplicationMutationGuard.RequireAsync(Repository.Context, route, applicationId, userId);
+    }
+
+    /// <summary>写入条件保留真实归属，避免校验后的并发归属变更写到其他应用。</summary>
+    protected static Expression<Func<T, bool>> ApplicationCondition(long applicationId)
+    {
+        var entity = Expression.Parameter(typeof(T), "entity");
+        return Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(entity, "ApplicationId"), Expression.Constant(applicationId)), entity);
+    }
+
+    /// <summary>在任何业务 hook 或副作用前校验原行，软删除和跨应用行统一隐藏。</summary>
+    protected async Task<T> RequireMutationEntityAsync(long id, long? applicationId)
+    {
+        if (HasParentApplicationOwnership && applicationId.HasValue)
+        {
+            var locked = await ParentApplicationMutation.LockAsync<T>(Repository.Context, id);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, locked, applicationId.Value);
+            return locked;
+        }
+        var query = Repository.AsQueryable().Where(entity => entity.Id == id);
+        if (applicationId.HasValue) query = query.Where(ApplicationCondition(applicationId.Value)).Where(entity => entity.IsDeleted == false);
+        var entity = await query.FirstAsync();
+        if (entity == null)
+            throw applicationId.HasValue
+                ? BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404)
+                : BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (applicationId.HasValue) ApplicationMutationGuard.RequireSameApplication(applicationId.Value, ReadApplicationId!(entity));
+        return entity;
+    }
+
+    /// <summary>应用归属写入及其 hooks 共用事务；外层事务由调用者负责提交或回滚。</summary>
+    protected async Task<TResult> InMutationTransactionAsync<TResult>(Func<Task<TResult>> mutation)
+    {
+        var ownsTransaction = (HasDirectApplicationOwnership || HasParentApplicationOwnership) && Repository.Context.Ado.Transaction == null;
+        if (ownsTransaction) await Repository.Context.Ado.BeginTranAsync();
+        try
+        {
+            var result = await mutation();
+            if (ownsTransaction) await Repository.Context.Ado.CommitTranAsync();
+            return result;
+        }
+        catch
+        {
+            if (ownsTransaction) await Repository.Context.Ado.RollbackTranAsync();
+            throw;
+        }
+    }
 
     protected BaseService(SqlSugarRepository<T> repository)
     {
         Repository = repository;
     }
 
+    /// <summary>纯读动作每次重新校验实际路由，平台实体不从同名字段推断应用归属。</summary>
+    protected Task<long> RequireReadApplicationAsync(string action, string httpMethod = "POST")
+        => ApplicationReadGuard.RequireAsync(Repository.Context,
+            $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}", httpMethod);
+
+    /// <summary>范围条件在实体 SQL 上执行，供详情和选择器在投影前复用。</summary>
+    protected async Task<ISugarQueryable<T>> ReadQueryAsync(string action, string httpMethod = "POST")
+        => ApplicationReadQuery.Supports(typeof(T))
+            ? ApplicationReadQuery.Apply(Repository.AsQueryable(), await RequireReadApplicationAsync(action, httpMethod))
+            : Repository.AsQueryable();
+
     /// <summary>
     /// 增加
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    protected async Task<T> InnerAddAsync(BaseAddRequest input)
+    protected async Task<T> InnerAddAsync(BaseAddRequest input, long? applicationId = null, long? userId = null, string? route = null)
     {
-        var entity = input.Adapt<T>();
-        // AddRequest 若继承 BaseUpdateRequest（携带 RowVersion null），Adapt 会把实体默认 0 覆盖为 null，
-        // 插入后 row_version 为 NULL，首次乐观锁更新会以 null 参数比较（Postgres bigint = text）直接 500。兜底回 0。
-        entity.RowVersion ??= 0;
-        await Repository.InsertWithDiffLogAsync(entity);
-        return entity;
+        applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add, applicationId, userId, route);
+        return await InMutationTransactionAsync(async () =>
+        {
+            var entity = input.Adapt<T>();
+            if (HasDirectApplicationOwnership && applicationId.HasValue) WriteApplicationId!(entity, applicationId.Value);
+            if (HasParentApplicationOwnership && applicationId.HasValue)
+                await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value);
+            // DTO 的空版本不能覆盖实体插入版本，否则首次乐观锁更新无法匹配。
+            entity.RowVersion ??= 0;
+            await Repository.InsertWithDiffLogAsync(entity);
+            return entity;
+        });
     }
 
     /// <summary>
@@ -47,16 +148,25 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (entity == null)
+        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Delete);
+        await InMutationTransactionAsync(async () =>
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        // 客户端缺 rowVersion（动态 API 校验管线不跑）时回退到刚加载行的当前版本：
-        // 既保持读-改窗口内的乐观锁保护，又避免无类型 NULL 参数与版本列比较触发数据库类型错误（如 PostgreSQL 42883）
-        entity.RowVersion = input.RowVersion ?? entity.RowVersion;
-        await Repository.FakeDeleteAsync(entity);
+            var entity = await RequireMutationEntityAsync(input.Id, applicationId);
+            entity.RowVersion = input.RowVersion ?? entity.RowVersion;
+            if (!applicationId.HasValue)
+            {
+                await Repository.FakeDeleteAsync(entity);
+                return true;
+            }
+            var update = Repository.Context.Updateable(entity).AS().ReSetValue(row => { row.IsDeleted = true; })
+                .Where(row => row.Id == entity.Id && row.IsDeleted == false)
+                .IgnoreColumns(true).EnableDiffLogEvent()
+                .UpdateColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId, });
+            if (HasDirectApplicationOwnership) update = update.Where(ApplicationCondition(applicationId.Value));
+            var rows = await update.ExecuteCommandWithOptLockAsync(true);
+            if (rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            return true;
+        });
     }
 
     /// <summary>
@@ -67,19 +177,30 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    protected async Task<T> InnerUpdateAsync<TInput>(TInput input) where TInput : ICrudUpdateRequest
+    protected async Task<T> InnerUpdateAsync<TInput>(TInput input, long? applicationId = null, long? userId = null, string? route = null) where TInput : ICrudUpdateRequest
     {
-        var entity = await Repository.GetFirstAsync(e => e.Id == input.Id)
-                     ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        input.Adapt(entity);
-        entity.Id = input.Id;
-        ApplyUpdateAudit(entity);
-        await Repository.Context.Updateable(entity)
-                        .IgnoreColumns(m => new { m.CreatedTime, m.CreatedId, m.CreatedName, })
-                        .IgnoreColumns(true)
-                        .EnableDiffLogEvent()
-                        .ExecuteCommandWithOptLockAsync(true);
-        return entity;
+        applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Update, applicationId, userId, route);
+        return await InMutationTransactionAsync(async () =>
+        {
+            var entity = await RequireMutationEntityAsync(input.Id, applicationId);
+            input.Adapt(entity);
+            entity.Id = input.Id;
+            if (HasDirectApplicationOwnership && applicationId.HasValue) WriteApplicationId!(entity, applicationId.Value);
+            if (HasParentApplicationOwnership && applicationId.HasValue)
+                await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value);
+            ApplyUpdateAudit(entity);
+            var update = Repository.Context.Updateable(entity)
+                .IgnoreColumns(m => new { m.CreatedTime, m.CreatedId, m.CreatedName, })
+                .IgnoreColumns(true).EnableDiffLogEvent();
+            if (applicationId.HasValue)
+            {
+                update = update.Where(row => row.Id == entity.Id && row.IsDeleted == false);
+                if (HasDirectApplicationOwnership) update = update.Where(ApplicationCondition(applicationId.Value));
+            }
+            var rows = await update.ExecuteCommandWithOptLockAsync(true);
+            if (applicationId.HasValue && rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            return entity;
+        });
     }
 
     private static void ApplyUpdateAudit(T entity)
@@ -112,6 +233,9 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// <returns></returns>
     protected async Task<T> InnerGetAsync([FromQuery] BaseIdRequest input)
     {
-        return await Repository.GetFirstAsync(u => u.Id == input.Id);
+        var entity = await (await ReadQueryAsync(CrudActionRoutes.Detail, "GET")).Where(u => u.Id == input.Id).FirstAsync();
+        if (entity == null && ApplicationReadQuery.Supports(typeof(T)))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        return entity;
     }
 }

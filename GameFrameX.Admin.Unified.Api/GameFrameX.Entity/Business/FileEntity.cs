@@ -6,10 +6,27 @@ namespace GameFrameX.Entity.Business;
 /// 系统文件表
 /// </summary>
 [SugarTable(null, "文件表")]
+[SugarIndex("idx_file_scope_md5", nameof(StorageConfigId), OrderByType.Asc, nameof(FileScope), OrderByType.Asc, nameof(ApplicationId), OrderByType.Asc, nameof(FileMd5), OrderByType.Asc, nameof(SizeKb), OrderByType.Asc)]
 [BusinessTable]
 [IncrementTable]
 public class FileEntity : EntityBasic
 {
+    /// <summary>应用文件所属应用；平台或个人文件不借此授予应用访问权。</summary>
+    [SugarColumn(ColumnDescription = "应用Id", IsNullable = true)]
+    public long? ApplicationId { get; set; }
+
+    /// <summary>文件范围：Unknown、Platform、Self 或 Application，历史未知文件保留隔离。</summary>
+    [SugarColumn(ColumnDescription = "文件范围", Length = OwnershipStringLength.Scope, IsNullable = true)]
+    public string? FileScope { get; set; } = "Unknown";
+
+    /// <summary>文件来源模块，下载和导出须核对来源权限。</summary>
+    [SugarColumn(ColumnDescription = "来源模块", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? SourceModule { get; set; }
+
+    /// <summary>个人文件所属后台账号。</summary>
+    [SugarColumn(ColumnDescription = "所属账号", IsNullable = true)]
+    public long? OwnerUserId { get; set; }
+
     /// <summary>
     /// 提供者
     /// </summary>

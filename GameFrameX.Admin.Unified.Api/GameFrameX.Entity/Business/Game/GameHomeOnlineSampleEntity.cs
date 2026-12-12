@@ -8,11 +8,15 @@ namespace GameFrameX.Entity.Business.Game;
 /// 首页趋势接口按整点桶回读，缺桶返回 null（前端降级画 —）。</para>
 /// </summary>
 [SugarTable(null, "首页在线人数时序采样")]
-[SugarIndex("ux_home_online_sample_time", nameof(SampleTime), OrderByType.Asc, true)]
+[SugarIndex("ux_home_online_sample_time", nameof(ApplicationId), OrderByType.Asc, nameof(SampleTime), OrderByType.Asc, true)]
 [BusinessTable]
 [IncrementTable]
 public class GameHomeOnlineSampleEntity : EntityBasic
 {
+    /// <summary>采样所属应用，禁止跨应用汇总。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
     /// 采样桶时间（15 分钟桶起点，Unix 秒）
     /// </summary>

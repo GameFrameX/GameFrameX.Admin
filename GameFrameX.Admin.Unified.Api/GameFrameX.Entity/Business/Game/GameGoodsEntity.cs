@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameGoodsEntity : EntityBasicSelect
 {
+    /// <summary>业务所属应用，目录须属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 配置ID

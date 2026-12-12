@@ -94,7 +94,8 @@ public class GameOrderChannelRefundService
     {
         var isSandbox = order.IsSandbox ?? false;
         var configs = _db.Queryable<GamePaymentConfigEntity>()
-                         .Where(u => u.PayChannel == channel && u.IsEnabled == true)
+                         .Where(u => u.PayChannel == channel && u.IsEnabled == true && u.IsDeleted == false
+                                     && u.ApplicationId == order.ApplicationId && u.ApplicationId > 0)
                          .Where(u => u.PackageIdNormalized == 0)
                          .OrderByDescending(u => u.Id)
                          .ToList();

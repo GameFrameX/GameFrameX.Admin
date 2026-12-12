@@ -85,10 +85,13 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
     [NonAction]
     public async Task<OnlinePenaltyLinkResponse> ExecuteLinkAsync(long penaltyId, OnlinePenaltyCommandKind command)
     {
-        var penalty = await _penaltyRepository.GetFirstAsync(u => u.Id == penaltyId);
+        var route = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext?.Request.Path.Value
+                    ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_penaltyRepository.Context, route);
+        var penalty = await _penaltyRepository.GetFirstAsync(u => u.Id == penaltyId && u.ApplicationId == applicationId && u.IsDeleted == false);
         if (penalty == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { penaltyId, });
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         if (penalty.Status != PenaltyStatusEnum.Active)
@@ -103,9 +106,12 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
         }
 
         var serverIds = await ResolveLinkTargetServerIdsAsync(penalty);
+        foreach (var serverId in serverIds)
+            await OperationsApplicationReferences.AreaAsync(_penaltyRepository.Context, serverId, applicationId);
         var results = new List<OnlinePenaltyLinkResultResponse>();
         foreach (var serverId in serverIds)
         {
+            await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_penaltyRepository.Context, route, applicationId);
             results.Add(await ExecuteForServerAsync(penalty, command, serverId));
         }
 
@@ -129,6 +135,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
         }
 
         var serverIds = await _gameAreaRepository.AsQueryable()
+                          .Where(u => u.ApplicationId == penalty.ApplicationId && u.IsDeleted == false)
                           .Select(u => u.Id)
                           .ToListAsync();
         if (serverIds.Count == 0)

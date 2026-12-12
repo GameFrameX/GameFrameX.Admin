@@ -18,6 +18,12 @@ namespace GameFrameX.Core.Tests.FoundationIdempotency;
 public sealed class BusinessTableIdempotencyStoreTests : IDisposable
 {
     private readonly ClientApiTestDb _db = new();
+    private readonly long _packageId;
+
+    public BusinessTableIdempotencyStoreTests()
+    {
+        _packageId = _db.SeedPackage(6001, "test.reward").Id;
+    }
 
     [Fact]
     public async Task AntiCheatStore_RepeatedOccupation_ExactlyOneSucceeds()
@@ -178,10 +184,11 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
         return new IdempotencyRecord(scope, key, "digest-" + key, IdempotencyStatus.Processing, null, now, now + 86_400_000L, null);
     }
 
-    private static GameAntiCheatEventEntity BuildAntiCheatTemplate(string idempotencyKey)
+    private GameAntiCheatEventEntity BuildAntiCheatTemplate(string idempotencyKey)
     {
         return new GameAntiCheatEventEntity
         {
+            ApplicationId = _db.TestApplication.Id,
             Provider = AntiCheatProviderEnum.Custom,
             ProviderName = "test",
             ProviderEventId = "event-1",
@@ -199,10 +206,11 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
         };
     }
 
-    private static GameAdvertisementRewardEntity BuildAdvertisementRewardTemplate(string idempotencyKey)
+    private GameAdvertisementRewardEntity BuildAdvertisementRewardTemplate(string idempotencyKey)
     {
         return new GameAdvertisementRewardEntity
         {
+            PackageId = _packageId,
             Provider = "TopOn",
             TransactionId = "tx-" + idempotencyKey,
             AdvertisementUnit = "unit-1",
@@ -221,11 +229,12 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
         };
     }
 
-    private static GameOrderFulfillmentEntity BuildFulfillmentTemplate(string idempotencyKey)
+    private GameOrderFulfillmentEntity BuildFulfillmentTemplate(string idempotencyKey)
     {
         var now = TimerHelper.UnixTimeSeconds();
         return new GameOrderFulfillmentEntity
         {
+            ApplicationId = _db.TestApplication.Id,
             OrderId = 9001,
             PayChannel = "google",
             ProviderTransactionId = "provider-tx-1",

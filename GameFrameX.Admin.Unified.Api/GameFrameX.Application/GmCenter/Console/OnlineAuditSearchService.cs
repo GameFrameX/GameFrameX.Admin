@@ -72,14 +72,16 @@ public class OnlineAuditSearchService : IAdminApiController
     [HttpPost("page")]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("统一审计检索分页")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<PageOnlineAuditSearchResponse> PageAsync(PageOnlineAuditSearchRequest input)
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(_operationLogRepository.Context, "api/onlineAuditSearch/page");
         var cursorSeconds = ResolveCursor(input.Cursor);
 
         var candidates = new List<OnlineAuditSearchEntryResponse>();
-        candidates.AddRange(await QueryAdminOperationSourceAsync(input, cursorSeconds));
+        candidates.AddRange(await QueryAdminOperationSourceAsync(input, cursorSeconds, applicationId));
         candidates.AddRange(await QueryOnlineAuditEventSourceAsync(input, cursorSeconds));
-        candidates.AddRange(await QueryDomainCommandSourceAsync(input, cursorSeconds));
+        candidates.AddRange(await QueryDomainCommandSourceAsync(input, cursorSeconds, applicationId));
 
         var ordered = candidates
             // 统一 keyset 兜底：A/C 来源的 SQL 预筛与 B 来源的线缆 EndTime 下推都是优化，
@@ -119,12 +121,20 @@ public class OnlineAuditSearchService : IAdminApiController
     /// A 来源：Admin 操作日志。时间窗 / 操作者账号 / 目标值出现（RequestParam LIKE 预筛）SQL 下推，
     /// 目标标识精确值与作用域维度经 <see cref="OnlineAuditSourceMap"/> 提取后在内存过滤兜底。
     /// </summary>
-    private async Task<List<OnlineAuditSearchEntryResponse>> QueryAdminOperationSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds)
+    private async Task<List<OnlineAuditSearchEntryResponse>> QueryAdminOperationSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds, long applicationId)
     {
-        var current = await QueryOperationLogsAsync(_operationLogRepository.AsQueryable(), input, cursorSeconds);
-        var historical = await QueryOperationLogsAsync(_operationLogRepository.Context.Queryable<LogOperationEntity>(), input, cursorSeconds);
-        current.AddRange(historical);
-        return current;
+        // 平台事件与未知历史事件不进入应用检索；敏感载荷必须同时持有来源模块读取权。
+        var modules = new List<string>();
+        var routes = await _operationLogRepository.Context.Queryable<GameFrameX.Entity.Global.GlobalApiEndpointEntity>().ClearFilter()
+            .Where(endpoint => endpoint.HttpMethod == "POST" && endpoint.IsEnabled == true && endpoint.IsOrphan == false
+                && endpoint.IsPlatformScoped == false && endpoint.IsPublic == false && endpoint.RoutePath.EndsWith("/page"))
+            .Select(endpoint => endpoint.RoutePath).ToListAsync();
+        foreach (var route in routes)
+            if (await OperationsReadAuthorization.CanReadAsync(_operationLogRepository.Context, applicationId, route)) modules.Add(route.Split('/')[1].ToLowerInvariant());
+        var query = _operationLogRepository.Context.Queryable<LogOperationEntity>()
+            .Where(row => row.ApplicationId == applicationId && row.EventScope == "Application" && row.IsDeleted == false)
+            .Where(row => modules.Contains(row.SourceModule.ToLower()));
+        return await QueryOperationLogsAsync(query, input, cursorSeconds);
     }
 
     private static async Task<List<OnlineAuditSearchEntryResponse>> QueryOperationLogsAsync<T>(ISugarQueryable<T> query, PageOnlineAuditSearchRequest input, long? cursorSeconds)
@@ -202,9 +212,12 @@ public class OnlineAuditSearchService : IAdminApiController
     /// <summary>
     /// C 来源：各域命令事实源表（处罚落账 + 配置灰度发布记录），只读查询。作用域 / 时间 / 目标（处罚表可精确）SQL 下推。
     /// </summary>
-    private async Task<List<OnlineAuditSearchEntryResponse>> QueryDomainCommandSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds)
+    private async Task<List<OnlineAuditSearchEntryResponse>> QueryDomainCommandSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds, long applicationId)
     {
+        var canReadPenalties = await OperationsReadAuthorization.CanReadAsync(_penaltyRepository.Context, applicationId, "api/gamePenalty/page");
+        var canReadRollouts = await OperationsReadAuthorization.CanReadAsync(_rolloutRepository.Context, applicationId, "api/gameOnlineConfigRollout/page");
         var penalties = await _penaltyRepository.AsQueryable()
+                          .Where(u => canReadPenalties && u.ApplicationId == applicationId && u.IsDeleted == false)
                           .WhereIF(input.ServerId.HasValue, u => u.AreaId == input.ServerId.Value)
                           .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => u.TargetId == input.TargetPlayerId)
                           .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= input.StartTime.Value)
@@ -214,7 +227,8 @@ public class OnlineAuditSearchService : IAdminApiController
                           .Take(input.PageSize + 1)
                           .ToListAsync();
 
-        var rollouts = await _rolloutRepository.AsQueryable()
+        var rollouts = await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(_rolloutRepository.AsQueryable(), applicationId)
+                         .Where(u => canReadRollouts)
                          .WhereIF(input.ServerId.HasValue, u => u.ServerId == input.ServerId.Value)
                          .WhereIF(input.StartTime.HasValue, u => u.PublishedTime >= input.StartTime.Value)
                          .WhereIF(input.EndTime.HasValue, u => u.PublishedTime <= input.EndTime.Value)

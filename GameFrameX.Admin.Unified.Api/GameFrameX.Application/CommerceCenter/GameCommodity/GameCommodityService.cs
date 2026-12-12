@@ -17,11 +17,20 @@ public class GameCommodityService
     {
     }
 
+    /// <summary>商品分类必须属于当前已授权应用。</summary>
+    protected override async Task OnAddingAsync(AddGameCommodityEntityRequest input)
+    {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), "api/gameCommodity/add");
+    }
+
     /// <summary>
     /// 更新前校验记录存在。
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameCommodityEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), "api/gameCommodity/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {

@@ -1,9 +1,10 @@
+using SqlSugar;
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Application.ServerCenter;
 using GameFrameX.Client.Api.GameLoginTicketKey.Dto;
 using GameFrameX.Application.ClientDelivery.AppScope;
-using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Client.Api.GameRole.Dto;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services;
@@ -14,8 +15,9 @@ using GameFrameX.Foundation.Extensions;
 namespace GameFrameX.Client.Api.GameRole;
 
 /// <summary>
-/// 程序版本控制器
+/// 游戏角色控制器
 /// </summary>
+/// <remarks>角色经区服归属应用；读写前校验本人、应用与历史档案状态，禁止借更新迁移账号或区服。</remarks>
 public class GameRoleController : BaseController<GameRoleEntity>
 {
     private static readonly string[] IdentityOverrideFieldNames =
@@ -28,7 +30,6 @@ public class GameRoleController : BaseController<GameRoleEntity>
     private readonly ClientApiTokenIssuer _clientApiTokenIssuer;
     private readonly GameLoginTicketIssuer _gameLoginTicketIssuer;
     private readonly Repository<GameAreaEntity> _areaService;
-    private readonly IGamePenaltyEnforcementService _gamePenaltyEnforcementService;
 
     /// <summary>
     /// </summary>
@@ -37,19 +38,16 @@ public class GameRoleController : BaseController<GameRoleEntity>
     /// <param name="clientApiTokenIssuer"></param>
     /// <param name="gameLoginTicketIssuer"></param>
     /// <param name="areaService"></param>
-    /// <param name="gamePenaltyEnforcementService"></param>
     public GameRoleController(HttpClient httpClientFactory,
         SqlSugarRepository<GameRoleEntity> service,
         Repository<GameAreaEntity> areaService,
         ClientApiTokenIssuer clientApiTokenIssuer,
-        GameLoginTicketIssuer gameLoginTicketIssuer,
-        IGamePenaltyEnforcementService gamePenaltyEnforcementService) : base(service)
+        GameLoginTicketIssuer gameLoginTicketIssuer) : base(service)
     {
         _httpClientFactory = httpClientFactory;
         _clientApiTokenIssuer = clientApiTokenIssuer;
         _gameLoginTicketIssuer = gameLoginTicketIssuer;
         _areaService = areaService;
-        _gamePenaltyEnforcementService = gamePenaltyEnforcementService;
     }
 
     /// <summary>
@@ -71,6 +69,12 @@ public class GameRoleController : BaseController<GameRoleEntity>
         {
             return GameApiResult.Error<PlayerChangeNameResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在");
         }
+
+        if (gameRoleEntity.AreaId != input.AreaId)
+        {
+            return HttpJsonResultData<PlayerChangeNameResponse>.NotFound();
+        }
+        await PlayerBusinessScope.RequireAsync(this, gameRoleEntity.UserId, input.AreaId);
 
         var gameAreaEntity = await _areaService.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == input.AreaId);
         if (gameAreaEntity == null)
@@ -109,6 +113,7 @@ public class GameRoleController : BaseController<GameRoleEntity>
     [ProducesResponseType(200, Type = typeof(GameRoleResponse))]
     public async Task<HttpJsonResultData<GameRoleResponse>> Add([FromBody] AddGameRoleEntityRequest input)
     {
+        await PlayerBusinessScope.RequireAsync(this, input.UserId, input.AreaId);
         var user = await PRepository.AsSugarClient().Queryable<GameUserEntity>().Where(u => u.Id == input.UserId).FirstAsync();
         if (user == null)
         {
@@ -179,6 +184,8 @@ public class GameRoleController : BaseController<GameRoleEntity>
             return HttpJsonResultData<BaseOperationAckResponse>.NotFound();
         }
 
+        await PlayerBusinessScope.RequireAsync(this, entity.UserId, entity.AreaId);
+
         await PRepository.FakeDeleteAsync(entity); //假删除
         // ponytail: 删除成败原本序列化 bool 进 data（"true"/"false"），C227 起 data 恒 null 由 code==0 表达成功；若未来需要区分软删失败，升级为携带状态的 Output
         return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -193,8 +200,21 @@ public class GameRoleController : BaseController<GameRoleEntity>
     [ProducesResponseType(200, Type = typeof(GameRoleResponse))]
     public async Task<HttpJsonResultData<GameRoleResponse>> Update([FromBody] UpdateGameRoleEntityRequest input)
     {
-        var entity = input.Adapt<GameRoleEntity>();
-        var res = await PRepository.AsUpdateable(entity).IgnoreColumns(true).ExecuteCommandWithOptLockAsync(true);
+        var entity = await PRepository.GetFirstAsync(x => x.Id == input.Id);
+        if (entity == null)
+        {
+            return HttpJsonResultData<GameRoleResponse>.NotFound();
+        }
+
+        // 更新不能把已有角色迁移到另一个账号或区服。
+        if (entity.UserId != input.UserId || entity.AreaId != input.AreaId)
+        {
+            return HttpJsonResultData<GameRoleResponse>.NotFound();
+        }
+        await PlayerBusinessScope.RequireAsync(this, entity.UserId, entity.AreaId);
+
+        entity.Name = input.Name;
+        await PRepository.Context.UpdateWithOptimisticLockAsync(entity);
         var result = entity.Adapt<GameRoleResponse>();
         return HttpJsonResultData<GameRoleResponse>.Success(result);
     }
@@ -209,7 +229,10 @@ public class GameRoleController : BaseController<GameRoleEntity>
     [ProducesResponseType(200, Type = typeof(List<GameRoleResponse>))]
     public async Task<HttpJsonResultData<List<GameRoleResponse>>> GetList([FromBody] GetListGameRoleEntityRequest input)
     {
-        var gameRoleEntities = await PRepository.GetListAsync(a => a.UserId == input.UserId);
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, input.UserId);
+        var gameRoleEntities = await PRepository.GetListAsync(role => role.UserId == input.UserId &&
+            SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == role.AreaId &&
+                area.ApplicationId == applicationId && area.IsDeleted == false).Any());
         var result = new List<GameRoleResponse>(gameRoleEntities.Count);
         foreach (var entity in gameRoleEntities)
         {
@@ -220,7 +243,7 @@ public class GameRoleController : BaseController<GameRoleEntity>
     }
 
     /// <summary>
-    /// 登录账号
+    /// 登录当前应用及区服内的本人角色；应用档案或本应用处罚阻断时不签发票据。
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
@@ -258,13 +281,6 @@ public class GameRoleController : BaseController<GameRoleEntity>
             return GameApiResult.Error<GameLoginTicketResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        // 处罚事实源登录阻断漏斗：账号级封禁/限制登录命中即拦截
-        var accountBlocking = await _gamePenaltyEnforcementService.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, user.Id.ToString());
-        if (accountBlocking != null)
-        {
-            _gameLoginTicketIssuer.AuditRejected(user.Id, input.PlayerId, input.AreaId, "account_banned");
-            return GameApiResult.Error<GameLoginTicketResponse>(AccountErrorCode.AccountBanned, $"账号已被封禁：{accountBlocking.Reason}");
-        }
 
         //区服状态判断
         var gameAreaEntity = await PRepository.AsSugarClient().Queryable<GameAreaEntity>().Filter(null, true).Where(u => u.IsDeleted == false).Where(u => u.Id == input.AreaId).FirstAsync();
@@ -295,9 +311,17 @@ public class GameRoleController : BaseController<GameRoleEntity>
             _gameLoginTicketIssuer.AuditRejected(user.Id, input.PlayerId, input.AreaId, "role_not_owned");
             return GameApiResult.Error<GameLoginTicketResponse>(AuthErrorCode.AuthorizeInvalid, "授权无效");
         }
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, user.Id, input.AreaId, input.AccessToken, tokenValidation);
 
-        // 处罚事实源登录阻断漏斗：角色级封禁/限制登录命中即拦截（按区服作用域过滤）
-        var roleBlocking = await _gamePenaltyEnforcementService.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Role, entity.Id.ToString(), input.AreaId);
+        // 角色处罚同时限定应用和区服；遗留的错误归属处罚不能阻断其他应用。
+        var now = TimerHelper.UnixTimeSeconds();
+        var roleId = entity.Id.ToString();
+        var roleBlocking = await PRepository.AsSugarClient().Queryable<GamePenaltyEntity>()
+            .Where(p => p.ApplicationId == applicationId && p.TargetType == PenaltyTargetTypeEnum.Role && p.TargetId == roleId)
+            .Where(p => p.Status == PenaltyStatusEnum.Active && (p.ExpireTime == null || p.ExpireTime > now))
+            .Where(p => p.ActionType == PenaltyActionTypeEnum.Ban || p.ActionType == PenaltyActionTypeEnum.RestrictLogin)
+            .Where(p => p.AreaId == null || p.AreaId == input.AreaId)
+            .OrderBy(p => p.Id).FirstAsync();
         if (roleBlocking != null)
         {
             _gameLoginTicketIssuer.AuditRejected(user.Id, input.PlayerId, input.AreaId, "role_banned");
@@ -354,16 +378,6 @@ public class GameRoleController : BaseController<GameRoleEntity>
         }
     }
 
-    private bool TryGetContextLong(string key, out long value)
-    {
-        value = 0;
-        if (!HttpContext.Items.TryGetValue(key, out var item) || item == null)
-        {
-            return false;
-        }
-
-        return long.TryParse(item.ToString(), out value);
-    }
 
     private static bool HasForbiddenIdentityOverrideField(GamePlayerLoginRequest input)
     {
@@ -411,6 +425,7 @@ public class GameRoleController : BaseController<GameRoleEntity>
     [ProducesResponseType(200, Type = typeof(GameRoleResponse))]
     public async Task<HttpJsonResultData<GameRoleResponse>> Get([FromBody] GetGameRoleEntityRequest input)
     {
+        await PlayerBusinessScope.RequireAsync(this, input.UserId, input.AreaId);
         var entity = await PRepository.GetSingleAsync(a => a.UserId == input.UserId && a.AreaId == input.AreaId);
         var result = entity.Adapt<GameRoleResponse>();
         return HttpJsonResultData<GameRoleResponse>.Success(result);
@@ -428,6 +443,12 @@ public class GameRoleController : BaseController<GameRoleEntity>
         if (long.TryParse(input.Id, out var id))
         {
             var entity = await PRepository.GetFirstAsync(a => a.Id == id);
+            if (entity == null)
+            {
+                return HttpJsonResultData<GameRoleResponse>.NotFound();
+            }
+
+            await PlayerBusinessScope.RequireAsync(this, entity.UserId, entity.AreaId);
             var result = entity.Adapt<GameRoleResponse>();
             var gameAreaEntity = await _areaService.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(g => g.Id == entity.AreaId);
             if (gameAreaEntity.IsNotNull())

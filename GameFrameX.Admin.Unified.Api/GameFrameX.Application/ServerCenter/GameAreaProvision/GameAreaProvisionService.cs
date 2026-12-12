@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.Globalization;
 using System.Threading;
 using GameFrameX.Application.ServerCenter.GameArea;
@@ -32,7 +33,8 @@ public sealed class GameAreaProvisionService : IAdminApiController
     [DisplayName("开服模板")]
     public async Task<List<GameAreaProvisionTemplateResponse>> TemplatesAsync()
     {
-        return await _repository.AsQueryable().Filter(null, true).Where(area => area.IsDeleted == false)
+        var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameAreaProvision/templates", "GET");
+        return await ApplicationReadQuery.Apply(_repository.AsQueryable().Filter(null, true), applicationId)
             .OrderBy(area => area.Id).Select(area => new GameAreaProvisionTemplateResponse { Id = area.Id, Name = area.Name }).ToListAsync();
     }
 
@@ -42,7 +44,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
     public async Task<GameAreaProvisionPreviewResponse> PreviewAsync([FromQuery] BaseIdRequest input)
     {
         ValidateIdentifier(input);
-        var template = await FindAsync(input.Id) ?? throw BusinessError.Oh(AreaProvisionErrorCode.TemplateNotFound);
+        var template = await RequireReadAreaAsync(input.Id, "api/gameAreaProvision/preview");
         var clone = CloneConfiguration(template);
         var fields = typeof(GameAreaEntity).GetProperties()
             .Where(property => ClonedFieldNames.Contains(property.Name))
@@ -61,13 +63,18 @@ public sealed class GameAreaProvisionService : IAdminApiController
     [DisplayName("创建开服区服")]
     public async Task<GameAreaProvisionStatusResponse> CreateAsync(GameAreaProvisionCreateRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAreaProvision/create");
         ValidateCreate(input);
         await ExecutionGate.WaitAsync();
         try
         {
+            var template = await FindAsync(input.TemplateId);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, template?.ApplicationId);
+            await RequireReferencesAsync(template!);
             var existing = await _repository.AsQueryable().Filter(null, true).FirstAsync(area => area.Id == input.ServerId);
             if (existing != null)
             {
+                ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
                 if (existing.IsDeleted == true || !MatchesRequest(existing, input))
                 {
                     throw BusinessError.Oh(AreaProvisionErrorCode.ServerConflict);
@@ -76,8 +83,8 @@ public sealed class GameAreaProvisionService : IAdminApiController
                 return BuildStatus(existing);
             }
 
-            var template = await FindAsync(input.TemplateId) ?? throw BusinessError.Oh(AreaProvisionErrorCode.TemplateNotFound);
-            var area = CloneConfiguration(template);
+            var area = CloneConfiguration(template!);
+            area.ApplicationId = applicationId;
             area.Id = input.ServerId;
             area.Name = input.Name.Trim();
             area.HttpManageUrl = input.HttpManageUrl.Trim().TrimEnd('/');
@@ -125,11 +132,14 @@ public sealed class GameAreaProvisionService : IAdminApiController
     [DisplayName("执行开服")]
     public async Task<GameAreaProvisionStatusResponse> ExecuteAsync(BaseIdRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAreaProvision/execute");
         ValidateIdentifier(input);
         await ExecutionGate.WaitAsync();
         try
         {
-            var area = await RequireAreaAsync(input.Id);
+            var area = await FindAsync(input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, area.ApplicationId);
+            await RequireReferencesAsync(area);
             if (area.IsEnabled == true)
             {
                 return BuildStatus(area, await QueryCalendarAsync(area));
@@ -207,13 +217,27 @@ public sealed class GameAreaProvisionService : IAdminApiController
         }
     }
 
+    /// <summary>克隆与执行均重新校验区服所引用的分类和分包；失效或跨应用关联不产生外部副作用。</summary>
+    private async Task RequireReferencesAsync(GameAreaEntity area)
+    {
+        var classification = await _repository.Context.Queryable<GameAreaClassifyEntity>().ClearFilter()
+            .FirstAsync(item => item.Id == area.ClassifyId && item.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(area.ApplicationId, classification?.ApplicationId);
+        if (area.PackageId is > 0)
+        {
+            var package = await _repository.Context.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>().ClearFilter()
+                .FirstAsync(item => item.Id == area.PackageId && item.IsDeleted == false);
+            ApplicationMutationGuard.RequireSameApplication(area.ApplicationId, package?.ApplicationId);
+        }
+    }
+
     /// <summary>从区服记录和 Online 日历查询四个步骤的事实状态。</summary>
     [HttpGet("status")]
     [DisplayName("查询开服状态")]
     public async Task<GameAreaProvisionStatusResponse> StatusAsync([FromQuery] BaseIdRequest input)
     {
         ValidateIdentifier(input);
-        var area = await RequireAreaAsync(input.Id);
+        var area = await RequireReadAreaAsync(input.Id, "api/gameAreaProvision/status");
         return BuildStatus(area, string.IsNullOrWhiteSpace(area.ServerContainerId) ? null : await QueryCalendarAsync(area));
     }
 
@@ -236,6 +260,15 @@ public sealed class GameAreaProvisionService : IAdminApiController
         {
             throw BusinessError.Oh(AreaProvisionErrorCode.CalendarFailed, new { serverId = area.Id, reason = exception.Message });
         }
+    }
+
+    /// <summary>在读取配置或请求远端日历前，按当前入口动作与区服的真实应用归属限定目标。</summary>
+    private async Task<GameAreaEntity> RequireReadAreaAsync(long identifier, string route)
+    {
+        var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, route, "GET");
+        return await ApplicationReadQuery.Apply(_repository.AsQueryable().Filter(null, true), applicationId)
+            .FirstAsync(area => area.Id == identifier)
+            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
     private Task<GameAreaEntity> FindAsync(long identifier)

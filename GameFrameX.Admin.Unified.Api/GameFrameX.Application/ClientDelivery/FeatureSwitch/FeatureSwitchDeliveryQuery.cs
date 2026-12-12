@@ -8,6 +8,10 @@ namespace GameFrameX.Application.ClientDelivery.FeatureSwitch;
 /// </summary>
 public sealed record FeatureSwitchDeliveryQuery
 {
+    /// <summary>服务端核验的应用归属；无归属不下发任何配置。</summary>
+    /// <remarks>Verified application ownership; missing ownership delivers no configuration.</remarks>
+    public long ApplicationId { get; init; }
+
     /// <summary>
     /// 下发通道视角，决定消费方标记过滤方向
     /// </summary>

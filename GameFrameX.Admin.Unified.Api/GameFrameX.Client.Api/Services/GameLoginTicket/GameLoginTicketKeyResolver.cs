@@ -14,11 +14,13 @@ public sealed class GameLoginTicketKeyResolver : IGameLoginTicketKeyResolver
 {
     private readonly ISqlSugarClient _database;
     private readonly IClientApiOptionsProvider _optionsProvider;
+    private readonly IHttpContextAccessor? _httpContextAccessor;
 
-    public GameLoginTicketKeyResolver(ISqlSugarClient database, IClientApiOptionsProvider optionsProvider)
+    public GameLoginTicketKeyResolver(ISqlSugarClient database, IClientApiOptionsProvider optionsProvider, IHttpContextAccessor? httpContextAccessor = null)
     {
         _database = database;
         _optionsProvider = optionsProvider;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<GameLoginTicketSigningKey> ResolveSigningKeyAsync()
@@ -66,8 +68,10 @@ public sealed class GameLoginTicketKeyResolver : IGameLoginTicketKeyResolver
     private async Task<List<GameLoginTicketKeyEntity>> GetActiveKeyEntitiesAsync(long now)
     {
         var db = _database;
+        var context = _httpContextAccessor?.HttpContext ?? throw new BadHttpRequestException("缺少可信应用上下文", 403);
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(db).RequireAsync(context);
         return await db.Queryable<GameLoginTicketKeyEntity>()
-                       .Where(x => x.IsEnabled != false &&
+                       .Where(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.IsEnabled != false &&
                                    x.Algorithm == GameLoginTicketSigningKey.AlgorithmRs256 &&
                                    (x.NotBeforeTime == null || x.NotBeforeTime <= now) &&
                                    (x.ExpireTime == null || x.ExpireTime > now))
@@ -82,10 +86,13 @@ public sealed class GameLoginTicketKeyResolver : IGameLoginTicketKeyResolver
     private async Task CreateRsaKeyEntityAsync(long now)
     {
         var db = _database;
+        var context = _httpContextAccessor?.HttpContext ?? throw new BadHttpRequestException("缺少可信应用上下文", 403);
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(db).RequireAsync(context);
         using (var rsa = RSA.Create(2048))
         {
             var entity = new GameLoginTicketKeyEntity
             {
+                ApplicationId = applicationId,
                 Kid = Guid.NewGuid().ToString("N"),
                 Algorithm = GameLoginTicketSigningKey.AlgorithmRs256,
                 PrivateKeyPem = GameFrameX.Core.Service.Business.SecretCrypto.Encrypt(rsa.ExportPkcs8PrivateKeyPem()) ?? string.Empty,

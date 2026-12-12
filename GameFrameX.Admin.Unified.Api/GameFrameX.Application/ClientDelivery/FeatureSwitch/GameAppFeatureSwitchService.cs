@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.AppScope;
 using GameFrameX.Application.ClientDelivery.FeatureSwitch.Dto;
 using GameFrameX.Core.Const;
@@ -50,8 +51,9 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// <returns>异步任务。</returns>
     protected override async Task OnAddingAsync(AddGameAppFeatureSwitchRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppFeatureSwitch/add");
         NormalizeAndValidate(input);
-        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable());
+        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         await EnsureScopeUniqueAsync(input, null);
     }
 
@@ -62,6 +64,7 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// <returns>异步任务。</returns>
     protected override async Task OnUpdatingAsync(UpdateGameAppFeatureSwitchRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppFeatureSwitch/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {
@@ -69,7 +72,7 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
         }
 
         NormalizeAndValidate(input);
-        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable());
+        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         await EnsureScopeUniqueAsync(input, input.Id);
     }
 
@@ -192,7 +195,10 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// <returns>异步任务。</returns>
     private async Task EnsureScopeUniqueAsync(GameAppFeatureSwitchBaseRequest input, long? excludeId)
     {
-        var duplicated = await Repository.AsQueryable()
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/gameAppFeatureSwitch/update" : "api/gameAppFeatureSwitch/add");
+        var duplicated = await Repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false)
+                                         .Where(u => u.ApplicationId == applicationId)
 
 
                                          .Where(u => u.SwitchKey == input.SwitchKey

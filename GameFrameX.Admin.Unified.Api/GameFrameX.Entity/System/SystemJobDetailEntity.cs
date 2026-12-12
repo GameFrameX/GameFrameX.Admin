@@ -12,6 +12,14 @@ namespace GameFrameX.Entity.System;
 [IncrementTable]
 public class SystemJobDetailEntity : EntityBase
 {
+    /// <summary>应用作业所属应用，平台引擎作业保持空值。</summary>
+    [SugarColumn(ColumnDescription = "应用Id", IsNullable = true)]
+    public long? ApplicationId { get; set; }
+
+    /// <summary>作业范围：Unknown、Platform 或 Application；触发器经 JobId 继承。</summary>
+    [SugarColumn(ColumnDescription = "作业范围", Length = OwnershipStringLength.Scope, IsNullable = true)]
+    public string? JobScope { get; set; } = "Unknown";
+
     /// <summary>
     /// 作业Id
     /// </summary>

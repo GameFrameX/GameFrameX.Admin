@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { shot, navigateByMenu, expectOverview } from './helpers';
+import { shot, navigateApplicationAudit, expectOverview } from './helpers';
 
 // 搜索过滤链路（menu-contract 脚本搜索维度的回归化收敛）：
 // 操作日志页填入模糊搜索关键词 → 回车触发查询 →
@@ -17,7 +17,7 @@ test('操作日志搜索关键词随查询请求发出', async ({ page }) => {
 
   await page.goto('/');
   await expectOverview(page);
-  await navigateByMenu(page, '操作日志', '审计');
+  await navigateApplicationAudit(page, '操作日志');
   await expect(page).toHaveURL(/#\/audit\//);
   await expect(page.locator('.p-datatable-tbody')).toContainText('admin', { timeout: 20_000 });
 

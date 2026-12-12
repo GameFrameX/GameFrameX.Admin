@@ -6,6 +6,7 @@ using GameFrameX.Core.Extension.Cache;
 using GameFrameX.Core.Extension.Const;
 using GameFrameX.Core.Extension.Option;
 using GameFrameX.Core.Service.Business;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Base;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.System;
@@ -202,7 +203,7 @@ public static class SqlSugarSetup
     }
 
     /// <summary>
-    /// 开启主库差异日志，使用 SystemLogDiffEntity 保存。
+    /// 按授权时确认的范围写入差异日志；无法证明归属的事件保留为 Unknown。
     /// </summary>
     /// <param name="db">当前操作库连接（差异日志写入目标）</param>
     /// <param name="config">当前操作库配置（提供 DbType 用于 SQL 还原）</param>
@@ -236,9 +237,23 @@ public static class SqlSugarSetup
             }
             // DeleteAsync：保留 BeforeData 全字段，不加快照（无 AfterData）
 
-            var logDiff = new SystemLogDiffEntity();
+            var http = new HttpContextAccessor().HttpContext;
+            var applicationId = http?.Items[ApplicationMutationGuard.AuthorizedApplicationKey] as long?;
+            var sourceModule = http?.Items[ApplicationMutationGuard.SourceModuleKey] as string;
+            if (http == null && ApplicationExecutionContext.Current is { } execution)
+            {
+                applicationId = execution.ApplicationId;
+                sourceModule = execution.MailId > 0 ? "gameMail" : "gameTimeJob";
+            }
+
+            LogDiffFields logDiff = applicationId is > 0 && !string.IsNullOrWhiteSpace(sourceModule)
+                ? new LogDiffEntity { EventScope = "Application", ApplicationId = applicationId, SourceModule = sourceModule }
+                : new SystemLogDiffEntity { EventScope = http?.Items["AuthorizedPlatformAction"] is true ? "Global" : "Unknown" };
             FillDiffLogFields(logDiff, u, config, beforeList, afterList, snapshot);
-            db.Insertable(logDiff).ExecuteCommand();
+            if (logDiff is LogDiffEntity applicationLog)
+                db.Insertable(applicationLog).ExecuteCommand();
+            else
+                db.Insertable((SystemLogDiffEntity)logDiff).ExecuteCommand();
             var serialized = Json.Serialize(logDiff);
 
             Console.ForegroundColor = ConsoleColor.Red;
@@ -362,13 +377,17 @@ public static class SqlSugarSetup
     {
         var dbProvider = db.GetConnectionScope(config.ConfigId);
         dbProvider.CurrentConnectionConfig = config;
+        // 分类必须早于 WAL、CodeFirst 与种子写入；旧库不能由正常启动修补。
+        OwnershipMigration.OwnershipMigrationDatabaseGate.EnsureReady(config);
+        var platformBaseline = OwnershipMigration.OwnershipMigrationPlatformBaseline.Inspect(dbProvider);
+        if (platformBaseline.HasBlockingDifferences)
+            throw new InvalidOperationException("平台菜单结构不完整，请通过维护入口核对：" + string.Join(";",
+                platformBaseline.Differences.Select(item => item.Table + "/" + item.Key + "/" + item.Code)));
 
         // Journal Mode 连接串关键字为 Microsoft.Data.Sqlite 6.0+ 专属，低版本包环境启动即报不支持；
         // 统一改用 PRAGMA 开启 WAL（WAL 持久存于库文件头，此处执行一次即对四个 host 长期生效）
         if (config.DbType == DbType.Sqlite)
         {
-            // Microsoft.Data.Sqlite 打开连接建库文件时不会创建缺失的父目录，先按工作目录建好（如 ./db/）
-            EnsureSqliteDataDirectory(config.ConnectionString);
             dbProvider.Ado.ExecuteCommand("PRAGMA journal_mode=WAL;");
         }
 
@@ -384,35 +403,6 @@ public static class SqlSugarSetup
             }
         }
 
-        // 初始化表结构
-        if (config.TableSettings.EnableInitTable)
-        {
-            var entityTypes = effectiveTypes.Where(u => !u.IsInterface && !u.IsAbstract && u.IsClass && u.IsDefined(typeof(SugarTable), false))
-                                            .WhereIF(config.TableSettings.EnableIncreTable, u => u.IsDefined(typeof(IncrementTableAttribute), false)).ToList();
-
-            entityTypes = entityTypes.Where(SqlSugarEntityBoundary.IsMainDatabaseTable).ToList();
-
-            foreach (var entityType in entityTypes)
-            {
-                try
-                {
-                    if (entityType.GetCustomAttribute<SplitTableAttribute>() == null)
-                    {
-                        dbProvider.CodeFirst.InitTables(entityType);
-                    }
-                    else
-                    {
-                        dbProvider.CodeFirst.SplitTables().InitTables(entityType);
-                    }
-                }
-                catch (Exception e)
-                {
-                    Console.WriteLine($"[InitTables] 初始化表 {entityType.Name} 失败：{e.Message}");
-                    throw;
-                }
-            }
-
-        }
 
         // 初始化种子数据（默认 insert-only 只补缺；带 [IncreSeed] 特性的权威收敛种子保留覆盖更新，
         // 如 GlobalMenuSeedData——global_menu.path/component 以其 upsert 为唯一权威纠正源；
@@ -429,6 +419,11 @@ public static class SqlSugarSetup
             {
                 var entityType = seedType.GetInterfaces().First().GetGenericArguments().First();
                 _ = SqlSugarEntityBoundary.GetOwnership(entityType);
+                // 应用业务样例没有可信目标应用；普通启动只补平台种子，不制造零归属业务数据。
+                // 明确应用的数据只能经应用创建或维护入口建立。
+                if (entityType.GetProperty("ApplicationId") != null)
+                    continue;
+
 
                 var instance = Activator.CreateInstance(seedType);
                 var hasDataMethod = seedType.GetMethod("HasData");
@@ -527,41 +522,6 @@ public static class SqlSugarSetup
         }
     }
 
-    /// <summary>
-    /// 确保 SQLite 连接串中 DataSource 指向文件的父目录存在（相对路径按进程工作目录解析，与 Microsoft.Data.Sqlite 一致）。
-    /// </summary>
-    private static void EnsureSqliteDataDirectory(string connectionString)
-    {
-        foreach (var segment in connectionString.Split(';'))
-        {
-            var separatorIndex = segment.IndexOf('=');
-            if (separatorIndex <= 0)
-            {
-                continue;
-            }
-
-            var key = segment[..separatorIndex].Trim();
-            if (!string.Equals(key, "DataSource", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(key, "Data Source", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var dataSource = segment[(separatorIndex + 1)..].Trim();
-            if (dataSource.Contains(":memory:"))
-            {
-                return;
-            }
-
-            var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            return;
-        }
-    }
 
     private static string? GetCurrentUserDisplayName(IHttpContextAccessor httpContextAccessor)
     {

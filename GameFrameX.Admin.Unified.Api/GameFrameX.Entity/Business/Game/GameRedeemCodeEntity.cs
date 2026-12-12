@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameRedeemCodeEntity : EntityBasic
 {
+    /// <summary>兑换码所属应用，全服码仅在本应用生效。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 区服ID

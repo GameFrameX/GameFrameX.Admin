@@ -1,13 +1,14 @@
 using GameFrameX.Application.Platform.Job;
+using System.Collections.Concurrent;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Enum;
 using GameFrameX.Core.Job;
-using GameFrameX.Core.Option;
-using GameFrameX.Core.Service.Cache;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using SqlSugar;
 
 namespace GameFrameX.Core.Tests.Platform.Job;
@@ -21,21 +22,19 @@ namespace GameFrameX.Core.Tests.Platform.Job;
 public sealed class GameTimeJobDispatchJobTests : IDisposable
 {
     private readonly ClientApiTestDb _database = new();
-    private readonly RecordingCache _cache = new();
+    private readonly ConcurrentQueue<ApplicationExecutionContext> _executions = new();
     private readonly ServiceProvider _provider;
     private readonly GameTimeJobDispatchJob _dispatcher;
     private DateTime _fakeNow = new(2026, 11, 5, 10, 0, 0);
 
     public GameTimeJobDispatchJobTests()
     {
-        _database.InitBusinessTables(typeof(GameTimeJobEntity));
+        _database.InitBusinessTables(typeof(GameTimeJobEntity), typeof(GameMailEntity));
+        ApplicationJobTestIdentity.Seed(_database);
 
         var services = new ServiceCollection();
-        services.AddSingleton<ISqlSugarClient>(_database.MainDb);
-        services.AddScoped(_ => new SqlSugarRepository<GameTimeJobEntity> { Context = _database.MainDb, });
-        services.AddSingleton<GameFrameX.Core.Extension.Cache.ICache>(_cache);
-        services.AddSingleton<IOptions<CacheOptions>>(Options.Create(new CacheOptions()));
-        services.AddSingleton<SystemCacheService>();
+        ApplicationJobTestIdentity.RegisterDatabase(services, _database);
+        services.AddSingleton(_executions);
         services.AddTransient<ProbeScheduleJob>();
         _provider = services.BuildServiceProvider();
 
@@ -64,8 +63,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         // 首次扫描：初始化 NextRun（下一个整秒），不执行——与旧引擎"加载时从当下起算"语义一致。
         await DispatchAsync();
         Assert.Empty(ProbeScheduleJob.ReceivedMailIdentifiers);
-
-        // 时间越过下一秒：到期执行一次，MailId 经缓存通道传入。
+        // 时间越过下一秒：到期执行一次，MailId 经异步流局部上下文传入。
         _fakeNow = _fakeNow.AddSeconds(2);
         await DispatchAsync();
         Assert.Equal(new[] { 777L, }, ProbeScheduleJob.ReceivedMailIdentifiers);
@@ -162,16 +160,63 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         Assert.Empty(ProbeScheduleJob.ReceivedMailIdentifiers);
     }
 
+    [Fact]
+    public async Task ConcurrentApplications_KeepPersistedIdentityAndMailIndependent()
+    {
+        InsertRow(9010, "* * * * * *", false, 71);
+        InsertRow(9011, "* * * * * *", false, 72, applicationId: 102, userId: 202);
+        await DispatchAsync();
+        _fakeNow = _fakeNow.AddSeconds(2);
+        await DispatchAsync();
+        Assert.Equal(new[] { 71L, 72L }, ProbeScheduleJob.ReceivedMailIdentifiers.OrderBy(id => id));
+        Assert.Contains(new ApplicationExecutionContext(101, 201, 71), _executions);
+        Assert.Contains(new ApplicationExecutionContext(102, 202, 72), _executions);
+        Assert.Null(ApplicationExecutionContext.Current);
+        Assert.Equal(2, CountRows());
+    }
+
+    [Theory]
+    [InlineData("membership")]
+    [InlineData("send-action")]
+    [InlineData("schedule-action")]
+    [InlineData("disabled")]
+    [InlineData("deleted")]
+    [InlineData("missing-creator")]
+    [InlineData("mail")]
+    public async Task RevokedOrInvalidDueTask_DoesNotExecuteOrDeleteOneShot(string invalid)
+    {
+        InsertRow(9012, "* * * * * *", true, 73);
+        await DispatchAsync();
+        if (invalid == "membership") _database.MainDb.Deleteable<ApplicationMemberEntity>().Where(row => row.UserId == 201).ExecuteCommand();
+        if (invalid == "send-action") _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 401).ExecuteCommand();
+        if (invalid == "schedule-action") _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 402).ExecuteCommand();
+        if (invalid == "disabled") _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand();
+        if (invalid == "deleted") _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand();
+        if (invalid == "mail") _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 73).ExecuteCommand();
+        if (invalid == "missing-creator") _database.MainDb.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { CreatedId = null }).Where(row => row.Id == 9012).ExecuteCommand();
+        _fakeNow = _fakeNow.AddSeconds(2);
+        await DispatchAsync();
+        _fakeNow = _fakeNow.AddSeconds(2);
+        await DispatchAsync();
+        Assert.Empty(_executions);
+        Assert.Empty(ProbeScheduleJob.ReceivedMailIdentifiers);
+        Assert.Equal(1, CountRows());
+        Assert.Equal(GameMailStatus.Draft, _database.MainDb.Queryable<GameMailEntity>().Single(row => row.Id == 73).Status);
+    }
+
     private Task DispatchAsync()
     {
         return _dispatcher.ExecuteAsync(new JobExecutingContext(), CancellationToken.None);
     }
 
-    private void InsertRow(long rowId, string cron, bool isOnce, long mailId, string name = "probe")
+    private void InsertRow(long rowId, string cron, bool isOnce, long mailId, string name = "probe", long applicationId = 101, long userId = 201)
     {
+        _database.MainDb.Insertable(new GameMailEntity { Id = mailId, ApplicationId = applicationId, CreatedId = userId, Status = GameMailStatus.Draft, Title = "job-mail", SubTitle = "sub", Body = "body", PlayerIdListJson = "[]", AttachmentsJson = "[]", IsEnabled = true, IsDeleted = false }).ExecuteCommand();
         _database.MainDb.Insertable(new GameTimeJobEntity
         {
             Id = rowId,
+            ApplicationId = applicationId,
+            CreatedId = userId,
             Name = name,
             Description = $"业务定时任务 {rowId}",
             Cron = cron,
@@ -196,110 +241,24 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         return _database.MainDb.Queryable<GameTimeJobEntity>().Count();
     }
 
-    /// <summary>
-    /// 记录 MailId 的探针任务（模拟 GameMailDeliveryJob 从 SystemCacheService 取值的通道）。
-    /// </summary>
+    /// <summary>在异步交错点两侧记录完整执行上下文，不替代产品权限判定。</summary>
     private sealed class ProbeScheduleJob : IScheduleJob
     {
-        public static readonly List<long> ReceivedMailIdentifiers = new();
+        public static readonly ConcurrentQueue<long> ReceivedMailIdentifiers = new();
+        private readonly ConcurrentQueue<ApplicationExecutionContext> _executions;
 
-        private readonly SystemCacheService _systemCacheService;
+        public ProbeScheduleJob(ConcurrentQueue<ApplicationExecutionContext> executions) => _executions = executions;
 
-        public ProbeScheduleJob(SystemCacheService systemCacheService)
+        public async Task<Task> ExecuteAsync(CancellationToken cancellationToken)
         {
-            _systemCacheService = systemCacheService;
+            var execution = ApplicationExecutionContext.Current!;
+            await Task.Yield();
+            Assert.Equal(execution, ApplicationExecutionContext.Current);
+            _executions.Enqueue(execution);
+            ReceivedMailIdentifiers.Enqueue(execution.MailId);
+            return Task.CompletedTask;
         }
 
-        public Task<Task> ExecuteAsync(CancellationToken cancellationToken)
-        {
-            ReceivedMailIdentifiers.Add((long)_systemCacheService.GetValue(GameTimeJobDispatchJob.MailIdCacheKey)!);
-            return Task.FromResult(Task.CompletedTask);
-        }
-
-        public Task ExecuteAsync(JobExecutingContext context, CancellationToken stoppingToken)
-        {
-            return ExecuteAsync(stoppingToken);
-        }
-    }
-
-    /// <summary>
-    /// 可读回的缓存（FakeCache 不存值，无法验证 MailId 通道）。
-    /// </summary>
-    private sealed class RecordingCache : GameFrameX.Core.Extension.Cache.ICache
-    {
-        private readonly Dictionary<string, object> _values = new();
-
-        public ICollection<string> Keys
-        {
-            get { return _values.Keys.ToArray(); }
-        }
-
-        public T Get<T>(string key)
-        {
-            return _values.TryGetValue(key, out var value) ? (T)value : default!;
-        }
-
-        public bool Set(string key, object value)
-        {
-            _values[key] = value;
-            return true;
-        }
-
-        public bool Set(string key, object value, TimeSpan expire)
-        {
-            return Set(key, value);
-        }
-
-        public void Add(string key, object value)
-        {
-            _values[key] = value;
-        }
-
-        public int Remove(string key)
-        {
-            return _values.Remove(key) ? 1 : 0;
-        }
-
-        public int Remove(string[] keys)
-        {
-            return keys.Count(key => Remove(key) > 0);
-        }
-
-        public bool ContainsKey(string key)
-        {
-            return _values.ContainsKey(key);
-        }
-
-        public T GetOrAdd<T>(string key, Func<string, T> callback, int expire = -1)
-        {
-            if (_values.TryGetValue(key, out var value))
-            {
-                return (T)value;
-            }
-
-            var added = callback(key);
-            _values[key] = added!;
-            return added;
-        }
-
-        public bool SetExpire(string key, TimeSpan expire)
-        {
-            return true;
-        }
-
-        public IDisposable AcquireLock(string key, int msTimeout)
-        {
-            return null!;
-        }
-
-        public IDisposable AcquireLock(string key, int msTimeout, int msExpire, bool waitFor)
-        {
-            return null!;
-        }
-
-        public IEnumerable<string> Search(string pattern, int maxCount)
-        {
-            return Array.Empty<string>();
-        }
+        public Task ExecuteAsync(JobExecutingContext context, CancellationToken stoppingToken) => ExecuteAsync(stoppingToken);
     }
 }

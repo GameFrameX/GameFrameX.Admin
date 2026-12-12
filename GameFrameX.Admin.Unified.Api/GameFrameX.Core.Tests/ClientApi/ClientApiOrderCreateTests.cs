@@ -23,7 +23,7 @@ public sealed class ClientApiOrderCreateTests
         db.SeedRole(3001, 1001, 2001);
         var factory = new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay"));
         var controller = CreateController(db, factory);
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Create(new CreateGameOrderEntityRequest
         {
@@ -51,7 +51,7 @@ public sealed class ClientApiOrderCreateTests
     {
         using var db = new ClientApiTestDb();
         var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")));
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Create(new CreateGameOrderEntityRequest
         {
@@ -78,7 +78,7 @@ public sealed class ClientApiOrderCreateTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         var controller = CreateController(db, new TestPaymentChannelFactory());
-        db.AttachContext(controller);
+        CommerceTestContext.Attach(controller, db);
 
         var result = await controller.Create(new CreateGameOrderEntityRequest
         {
@@ -99,14 +99,38 @@ public sealed class ClientApiOrderCreateTests
         Assert.Equal(0, orderCount);
     }
 
-    private static GameOrderController CreateController(ClientApiTestDb db, IPaymentChannelFactory factory)
+    [Fact]
+    public async Task Create_RejectsForeignRoleAndPackageBeforeGameServerRequest()
+    {
+        using var db = new ClientApiTestDb();
+        db.SeedAreaClassify(10);
+        db.SeedArea(2001, 10);
+        db.SeedRole(3001, 1001, 2001);
+        db.SeedApplication(8_000_000_002, "order-other");
+        db.SeedAreaClassify(20, 8_000_000_002);
+        db.SeedArea(2002, 20);
+        db.SeedRole(3002, 1001, 2002);
+        db.SeedPackage(7002, "order.other", 8_000_000_002);
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")), handler);
+        CommerceTestContext.Attach(controller, db);
+        var request = new CreateGameOrderEntityRequest { AreaId = 2001, RoleId = 3002, PayChannel = "testpay", Sku = 9001 };
+        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request))));
+        request.RoleId = 3001;
+        controller.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = 7002L;
+        await Assert.ThrowsAsync<Microsoft.AspNetCore.Http.BadHttpRequestException>(() => controller.Create(request));
+        Assert.Empty(handler.RequestPaths);
+        Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
+    }
+
+    private static GameOrderController CreateController(ClientApiTestDb db, IPaymentChannelFactory factory, ClientApiRecordingHttpHandler? handler = null)
     {
         db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity));
         return new GameOrderController(
             db.Repository<GameOrderEntity>(),
             FakeOptionsProvider.WithAreaPolicy(false),
             db.Repository<GameRoleEntity>(),
-            new HttpClient(ClientApiRecordingHttpHandler.WithGameServerDefaults(), false),
+            new HttpClient(handler ?? ClientApiRecordingHttpHandler.WithGameServerDefaults(), false),
             new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(ClientApiRecordingHttpHandler.WithGameServerDefaults())),
             factory,
             new TestGooglePubSubPushAuthenticator(),

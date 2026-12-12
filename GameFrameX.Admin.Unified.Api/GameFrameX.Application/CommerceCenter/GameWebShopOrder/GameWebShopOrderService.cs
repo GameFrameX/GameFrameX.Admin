@@ -51,6 +51,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
         throw new Exception("商城订单由客户端商城下单链路产生，不支持通过管理后台直接创建");
     }
 
+
     /// <summary>
     /// 构建分页查询条件
     /// </summary>
@@ -65,18 +66,22 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     }
 
     /// <summary>
-    /// 重新发送订单
+    /// 补发仅依据事务内锁定的原订单及本应用父链构造请求；先提交操作占位，再请求远端，结果未知保留待核对且不自动重发。
     /// </summary>
     /// <param name="input"></param>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Redo")]
     public async Task RedoAsync(BaseUpdateRequest input)
     {
-        var entity = await Repository.GetByIdAsync(input.Id);
-        if (entity == null)
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameWebShopOrder/redo");
+        if (Repository.Context.Ado.Transaction != null)
+            throw new InvalidOperationException("Order delivery requires an independently committed claim.");
+        var prepared = await InMutationTransactionAsync(async () =>
         {
-            throw new Exception("该实例不存在");
-        }
+        var entity = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
+        await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
+        if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" });
 
         if (entity.OrderStatus)
         {
@@ -84,23 +89,38 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
         }
 
         //获取服务器信息
-        var gameAreaEntity = await _gameAreaService.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(u => u.Id == entity.AreaId);
+        var gameAreaEntity = await _gameAreaService.GetFirstAsync(u => u.Id == entity.AreaId && u.IsDeleted == false && u.ApplicationId == applicationId)
+                            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var role = await Repository.Context.Queryable<Entity.Business.Game.GameRoleEntity>()
+            .FirstAsync(u => u.Id == entity.RoleId && u.AreaId == entity.AreaId && u.IsDeleted == false)
+            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         if (gameAreaEntity.ServerStatus != GameServerStatus.Online)
         {
             throw new Exception("服务器不在线");
         }
 
         //查询商品
-        var shop = await _webShopService.GetByIdAsync(entity.GameShopId);
+        var shop = await _webShopService.GetFirstAsync(u => u.Id == entity.GameShopId && u.ApplicationId == applicationId && u.IsDeleted == false)
+                   ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var list = JsonHelper.Deserialize<List<GamePropItem>>(shop.ItemJson);
 
         // 批量预加载所有商品，避免 N+1 查询
         var goodsIds = list.Select(p => p.Id).Distinct().ToList();
         var goodsDict = (await Repository.AsSugarClient()
                                          .Queryable<Entity.Business.Game.GameGoodsEntity>()
-                                         .Where(m => goodsIds.Contains(m.Id))
+                                         .Where(m => goodsIds.Contains(m.Id) && m.ApplicationId == applicationId && m.IsDeleted == false)
                                          .ToListAsync())
             .ToDictionary(m => m.Id);
+        if (goodsDict.Count != goodsIds.Count)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+        foreach (var goodsId in goodsIds.OrderBy(id => id))
+        {
+            var good = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameGoodsEntity>(Repository.Context, goodsId);
+            GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, good.ApplicationId);
+            goodsDict[goodsId] = good;
+        }
 
         var newList = new List<GamePropItem>();
         foreach (var propertyItem in list)
@@ -127,16 +147,32 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
             Items = newList,
             IsTranslate = true,
         };
-        var content = await _httpClient.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest);
+        var address = GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail");
+        var operation = await GameFrameX.Application.GmCenter.OperationsParentMutation.ClaimAsync(Repository.Context,
+            applicationId, entity.Id, "api/gameWebShopOrder/redo", new { Order = entity, Request = reqPostMailRequest }, once: true);
+        return (Entity: entity, Address: address, Request: reqPostMailRequest, Operation: operation);
+        });
+        var content = await _httpClient.PostJsonToStringAsync(prepared.Address, prepared.Request);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
         if (resultData.IsSuccess)
         {
-            entity.OrderStatus = true;
-            await Repository.AsSugarClient().Updateable(entity).ExecuteCommandAsync();
+            await InMutationTransactionAsync(async () =>
+            {
+                var entity = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, prepared.Entity.Id);
+                await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
+                if (entity.AreaId != prepared.Entity.AreaId || entity.RowVersion != prepared.Entity.RowVersion)
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "发货结果待核对，原记录已变化" });
+                entity.OrderStatus = true;
+                GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                    .Where(row => row.Id == entity.Id && row.IsDeleted == false && row.OrderStatus == false)
+                    .UpdateColumns(row => new { row.OrderStatus }).ExecuteCommandWithOptLockAsync(true));
+                await GameFrameX.Application.GmCenter.OperationsParentMutation.CompleteAsync(Repository.Context, prepared.Operation);
+                return true;
+            });
         }
         else
         {
-            throw new Exception("邮件发送失败,重新尝试");
+            throw new Exception("邮件发送未获成功确认，结果待核对，禁止自动重试");
         }
     }
 }

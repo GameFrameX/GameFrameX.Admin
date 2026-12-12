@@ -5,7 +5,7 @@ using GameFrameX.Entity.Log;
 namespace GameFrameX.Application.Audit.Logging;
 
 /// <summary>
-/// 系统异常日志服务。统一查询主库新日志与历史日志。
+/// 应用异常日志服务，查询、导出和清空采用相同的事件范围。
 /// </summary>
 [ApiDescriptionSettings(Order = 350)]
 public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogExceptionEntity, LogOperationFields>

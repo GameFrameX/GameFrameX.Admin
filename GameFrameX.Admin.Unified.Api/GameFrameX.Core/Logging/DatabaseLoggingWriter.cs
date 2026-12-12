@@ -10,7 +10,8 @@ using IPTools.Core;
 namespace GameFrameX.Core.Logging;
 
 /// <summary>
-/// 主库日志写入器。访问、操作和异常分别写入 SystemLog 表，历史日志表继续供审计查询。
+/// 主库日志写入器。可靠应用授权写入 Log 表；已确认平台事件写入 SystemLog 表。
+/// 无可靠归属的事件保留为 Unknown，禁止因缺少应用标识而进入全局审计。
 /// </summary>
 public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
 {
@@ -123,14 +124,30 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
 
         var sqlSugarClient = _serviceScope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
         var db = sqlSugarClient.GetMainDatabaseScope();
+        var applicationId = loggingMonitor["authorizedApplicationId"]?.GetValue<long>();
+        var sourceModule = (string?)loggingMonitor["sourceModule"];
+        var applicationEvent = applicationId is > 0 && !string.IsNullOrWhiteSpace(sourceModule);
+        var eventScope = applicationEvent ? "Application"
+            : applicationId == null && loggingMonitor["authorizedPlatformAction"]?.GetValue<bool>() == true ? "Global" : "Unknown";
+        if (!applicationEvent)
+        {
+            applicationId = null;
+            sourceModule = null;
+        }
 
         // 异常日志优先记录，并继续发布错误邮件事件。
         if (logMsg.Exception != null || loggingMonitor["exception"] != null)
         {
-            var entity = new SystemLogExceptionEntity();
+            LogOperationFields entity = applicationId is > 0 ? new LogExceptionEntity() : new SystemLogExceptionEntity();
             FillOperationFields(entity, ctx);
+            entity.ApplicationId = applicationId;
+            entity.SourceModule = sourceModule;
+            entity.EventScope = eventScope;
             entity.Exception = loggingMonitor["exception"]?.ToJsonString();
-            await db.Insertable(entity).ExecuteCommandAsync();
+            if (entity is LogExceptionEntity applicationException)
+                await db.Insertable(applicationException).ExecuteCommandAsync();
+            else
+                await db.Insertable((SystemLogExceptionEntity)entity).ExecuteCommandAsync();
             try
             {
                 await _eventPublisher.PublishAsync("Send:ErrorMail", loggingMonitor["exception"]);
@@ -144,9 +161,15 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
 
         if ((string?)loggingMonitor["actionName"] == "userInfo" || (string?)loggingMonitor["actionName"] == "logout")
         {
-            var entity = new SystemLogVisitEntity();
+            LogVisitFields entity = applicationId is > 0 ? new LogVisitEntity() : new SystemLogVisitEntity();
             FillVisitFields(entity, ctx);
-            await db.Insertable(entity).ExecuteCommandAsync();
+            entity.ApplicationId = applicationId;
+            entity.SourceModule = sourceModule;
+            entity.EventScope = eventScope;
+            if (entity is LogVisitEntity applicationVisit)
+                await db.Insertable(applicationVisit).ExecuteCommandAsync();
+            else
+                await db.Insertable((SystemLogVisitEntity)entity).ExecuteCommandAsync();
             return;
         }
 
@@ -155,10 +178,16 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
             return;
         }
 
-        var operation = new SystemLogOperationEntity();
+        LogOperationFields operation = applicationId is > 0 ? new LogOperationEntity() : new SystemLogOperationEntity();
         FillOperationFields(operation, ctx);
+        operation.ApplicationId = applicationId;
+        operation.SourceModule = sourceModule;
+        operation.EventScope = eventScope;
         operation.Exception = loggingMonitor["exception"]?.ToJsonString();
-        await db.Insertable(operation).ExecuteCommandAsync();
+        if (operation is LogOperationEntity applicationOperation)
+            await db.Insertable(applicationOperation).ExecuteCommandAsync();
+        else
+            await db.Insertable((SystemLogOperationEntity)operation).ExecuteCommandAsync();
     }
 
     /// <summary>

@@ -68,7 +68,7 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
     /// <para>平台级端点判定链：超管放行 → 端点 RoutePath 查权限目录 → 公开/仅需登录放行 →
     /// 空绑定拒绝 → 绑定按钮 MenuId 集 ∩ 用户已授权 MenuId 集 非空放行。</para>
     /// <para>应用级端点（未登记为平台级操作）按目标应用判定：请求头声明目标应用，账号须是该应用成员并在应用内持有对应动作；
-    /// 超级管理员同样须有成员授权。无成员授权、应用不存在或缺目标应用时响应与目标不存在一致；系统尚未创建任何应用时回落到平台角色判定。</para>
+    /// 超级管理员同样须有成员授权。无成员授权、应用不存在或缺目标应用时响应与目标不存在一致。</para>
     /// <para>授权令牌是按钮 MenuId（稳定），既非路径也非 routeName。详见 ApiEndpointCatalogSync。</para>
     /// </summary>
     /// <param name="httpContext"></param>
@@ -107,6 +107,17 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             return false;
         }
 
+        if (!entry.IsPublic && httpContext.User.Identity?.IsAuthenticated != true)
+        {
+            return false;
+        }
+
+        // 混合资源仍保留应用动作绑定；真实对象加载后由服务在副作用前选择平台、应用或个人所有者校验。
+        if (httpContext.GetEndpoint()?.Metadata.GetMetadata<MixedScopedAttribute>() != null)
+        {
+            return true;
+        }
+
         if (entry.IsPublic || entry.IsAuthenticatedOnly)
         {
             return true;
@@ -121,6 +132,8 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             switch (decision)
             {
                 case ApplicationEndpointDecision.Allowed:
+                    httpContext.Items["AuthorizedApplicationId"] = ApplicationAuthorizationService.ReadRequestedApplicationId(httpContext.Request)!.Value;
+                    httpContext.Items["AuthorizedSourceModule"] = entry.RoutePath.Split('/')[1];
                     return true;
                 case ApplicationEndpointDecision.ActionForbidden:
                     return false;
@@ -129,17 +142,19 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
                     await WriteNotFoundAsync(httpContext);
                     return false;
             }
+            return false;
         }
 
-        // 排除超管：只对平台级端点与尚未创建应用时的回落判定生效。
-        if (isSuperAdmin)
+        // 平台身份只对显式平台端点生效。
+        if (!isSuperAdmin)
         {
-            return true;
+            var ownMenuIds = await systemMenuService.GetOwnMenuIdListAsync();
+            if (!EndpointAuthorize.HasAnyBoundMenu(entry.BoundMenuIds, ownMenuIds))
+                return false;
         }
 
-        // 空绑定 → 拒绝（"权限要进行接口绑定"的强制）。
-        var ownMenuIds = await systemMenuService.GetOwnMenuIdListAsync();
-        return EndpointAuthorize.HasAnyBoundMenu(entry.BoundMenuIds, ownMenuIds);
+        httpContext.Items["AuthorizedPlatformAction"] = true;
+        return true;
     }
 
     /// <summary>

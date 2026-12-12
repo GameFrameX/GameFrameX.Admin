@@ -1,0 +1,244 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
+using GameFrameX.Application.NoticeCenter.GameMail.Dto;
+using GameFrameX.Application.Platform.Job;
+using GameFrameX.Core.Authorization;
+using GameFrameX.Core.Exceptions;
+using GameFrameX.Core.Job;
+using GameFrameX.Core.Option;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Core.Service.Cache;
+using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.Application;
+using GameFrameX.Core.Tests.SqlSugar;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
+using GameFrameX.Entity.Global;
+using GameFrameX.Entity.System;
+using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Foundation.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using SqlSugar;
+
+namespace GameFrameX.Core.Tests.Platform.Job;
+
+/// <summary>真实 PostgreSQL 与生产数据库生命周期下的并行派发、投递和执行前撤权回归。</summary>
+[Collection(nameof(GameTimeJobDispatchJobTests))]
+public sealed class ApplicationJobsPostgresTests
+{
+    private const long UserA = ApplicationJobTestIdentity.UserA;
+    private const long UserB = ApplicationJobTestIdentity.UserB;
+    private const long SendButton = ApplicationJobTestIdentity.SendMenu;
+    private const long ScheduleButton = ApplicationJobTestIdentity.ScheduleMenu;
+
+    [SkippableTheory]
+    [InlineData("membership", 404)]
+    [InlineData("send", 403)]
+    [InlineData("schedule", 403)]
+    public async Task SingletonScope_ConcurrentDeliveryThenRevocation_KeepsApplicationsIndependent(string revocation, int expectedStatus)
+    {
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason, "c411_jobs_real"), reason);
+        using var database = new AuthorizationPipelineDatabase(postgres!);
+        var db = database.Db;
+        Assert.IsType<SqlSugarScope>(db);
+        Assert.Equal(DbType.PostgreSQL, db.CurrentConnectionConfig.DbType);
+        db.CodeFirst.InitTables(typeof(GameMailEntity), typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameTimeJobEntity));
+        await database.SeedBusinessUserAsync(UserA, "pg-job-a");
+        await database.SeedBusinessUserAsync(UserB, "pg-job-b");
+        var appA = await database.SeedApplicationAsync("pg-job-a");
+        var appB = await database.SeedApplicationAsync("pg-job-b");
+        await database.SeedButtonAsync(SendButton, "pg-job:send");
+        await database.SeedButtonAsync(ScheduleButton, "pg-job:schedule");
+        var roleA = await database.SeedRoleAsync("PG_JOB_A", RoleUsageEnum.ApplicationTemplate, false, SendButton, ScheduleButton);
+        var roleB = await database.SeedRoleAsync("PG_JOB_B", RoleUsageEnum.ApplicationTemplate, false, SendButton, ScheduleButton);
+        await database.SeedMembershipAsync(appA, UserA, roleA);
+        await database.SeedMembershipAsync(appB, UserB, roleB);
+        await BindAsync("api/gameMail/send", SendButton);
+        await BindAsync("api/gameTimeJob/add", ScheduleButton);
+        await InsertAsync(new GameAreaEntity { Id = 91, ApplicationId = appA, Name = "area-a", HttpManageUrl = "http://application-a.test:21991" });
+        await InsertAsync(new GameAreaEntity { Id = 92, ApplicationId = appB, Name = "area-b", HttpManageUrl = "http://application-b.test:21992" });
+        await InsertAsync(new GameRoleEntity { Id = 701, AreaId = 91, UserId = 801, Name = "recipient-a" });
+        await InsertAsync(new GameRoleEntity { Id = 702, AreaId = 92, UserId = 802, Name = "recipient-b" });
+        await SeedMailAndJobAsync(601, appA, UserA, 91, 701);
+        await SeedMailAndJobAsync(602, appB, UserB, 92, 702);
+
+        using var handler = new OverlappingMailHandler();
+        var logger = new ApplicationJobTestLogger<GameTimeJobDispatchJob>();
+        var services = new ServiceCollection();
+        // 与产品相同：同一 SqlSugarScope 单例，仓储随作业 scope 创建；不按 scope 新建数据库对象。
+        services.AddSingleton<ISqlSugarClient>(db);
+        services.AddScoped(typeof(SqlSugarRepository<>));
+        services.AddSingleton<GameFrameX.Core.Extension.Cache.ICache>(new TestRecordingCache());
+        services.AddSingleton<IOptions<CacheOptions>>(Options.Create(new CacheOptions()));
+        services.AddSingleton<SystemCacheService>();
+        services.AddHttpClient(Options.DefaultName).ConfigurePrimaryHttpMessageHandler(() => handler);
+        services.AddSingleton<ILogger<GameMailDeliveryJob>>(NullLogger<GameMailDeliveryJob>.Instance);
+        services.AddScoped<GameMailDeliveryJob>();
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using (var firstScope = provider.CreateScope())
+        using (var secondScope = provider.CreateScope())
+        {
+            Assert.Same(db, firstScope.ServiceProvider.GetRequiredService<ISqlSugarClient>());
+            Assert.Same(db, secondScope.ServiceProvider.GetRequiredService<ISqlSugarClient>());
+            Assert.NotSame(firstScope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameMailEntity>>(),
+                secondScope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameMailEntity>>());
+        }
+
+        var now = new DateTime(2026, 12, 12, 12, 0, 0);
+        GameTimeJobDispatchJob.ResetTrackingForTests();
+        GameTimeJobDispatchJob.Clock = () => now;
+        GameTimeJobDispatchJob.BusinessJobTypeResolver = name => name == nameof(GameMailDeliveryJob) ? typeof(GameMailDeliveryJob) : null;
+        try
+        {
+            var dispatcher = new GameTimeJobDispatchJob(provider.GetRequiredService<IServiceScopeFactory>(), logger);
+            await ScanAsync();
+            Assert.Empty(handler.Requests);
+            now = now.AddSeconds(2);
+            await ScanAsync();
+            Assert.True(logger.Errors.IsEmpty, string.Join(Environment.NewLine, logger.Errors));
+            Assert.Equal(2, handler.Requests.Count);
+            Assert.True(handler.FirstPairOverlapped);
+            await AssertMailAsync(601, appA, UserA, 91, GameMailStatus.Sent);
+            await AssertMailAsync(602, appB, UserB, 92, GameMailStatus.Sent);
+            Assert.Empty(await db.Queryable<GameTimeJobEntity>().ToListAsync());
+            AssertDelivery(601, appA, UserA, 701, "application-a.test");
+            AssertDelivery(602, appB, UserB, 702, "application-b.test");
+            now = now.AddSeconds(2);
+            await ScanAsync();
+            Assert.Equal(2, handler.Requests.Count);
+
+            // 新作业已被扫描，再撤权；消费者必须查实时权限，不能沿用首次扫描时的授权。
+            await SeedMailAndJobAsync(603, appA, UserA, 91, 701);
+            await SeedMailAndJobAsync(604, appB, UserB, 92, 702);
+            await ScanAsync();
+            if (revocation == "membership")
+                await database.RevokeMembershipAsync(appA, UserA);
+            else
+            {
+                var button = revocation == "send" ? SendButton : ScheduleButton;
+                await db.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == roleA && row.MenuId == button).ExecuteCommandAsync();
+            }
+            now = now.AddSeconds(2);
+            await ScanAsync();
+            var denied = Assert.IsType<BusinessException>(Assert.Single(logger.Errors));
+            Assert.Equal(expectedStatus, denied.HttpStatusCode);
+            Assert.Equal(3, handler.Requests.Count);
+            Assert.DoesNotContain(handler.Requests, request => request.Execution.MailId == 603);
+            AssertDelivery(604, appB, UserB, 702, "application-b.test");
+            await AssertMailAsync(603, appA, UserA, 91, GameMailStatus.Draft);
+            await AssertMailAsync(604, appB, UserB, 92, GameMailStatus.Sent);
+            var pending = Assert.Single(await db.Queryable<GameTimeJobEntity>().ToListAsync());
+            Assert.Equal(1603, pending.Id);
+            Assert.Equal(appA, pending.ApplicationId);
+            Assert.Equal(UserA, pending.CreatedId);
+            Assert.Equal(603, pending.MailId);
+            now = now.AddSeconds(2);
+            await ScanAsync();
+            Assert.Equal(3, handler.Requests.Count);
+            await AssertMailAsync(601, appA, UserA, 91, GameMailStatus.Sent);
+            await AssertMailAsync(602, appB, UserB, 92, GameMailStatus.Sent);
+            await AssertMailAsync(603, appA, UserA, 91, GameMailStatus.Draft);
+            Assert.True(await db.Queryable<GameTimeJobEntity>().AnyAsync(row => row.Id == 1603));
+
+            async Task ScanAsync()
+            {
+                await dispatcher.ExecuteAsync(new JobExecutingContext(), CancellationToken.None);
+                Assert.Null(ApplicationExecutionContext.Current);
+            }
+        }
+        finally
+        {
+            GameTimeJobDispatchJob.ResetRuntimeHooksForTests();
+            GameTimeJobDispatchJob.ResetTrackingForTests();
+        }
+
+        async Task BindAsync(string route, long button)
+        {
+            var normalized = ApiEndpointIdentity.NormalizeRoutePath(route);
+            var endpoint = await db.Queryable<GlobalApiEndpointEntity>().FirstAsync(row => row.HttpMethod == "POST" && row.RoutePath == normalized);
+            if (endpoint == null)
+                await InsertAsync(new GlobalApiEndpointEntity { Id = button + 10000, HttpMethod = "POST", RoutePath = normalized });
+            await database.BindEndpointAsync("POST", normalized, button);
+        }
+
+        async Task SeedMailAndJobAsync(long mailId, long applicationId, long userId, long areaId, long recipient)
+        {
+            await InsertAsync(new GameMailEntity
+            {
+                Id = mailId, ApplicationId = applicationId, CreatedId = userId, AreaId = areaId,
+                PlayerIdListJson = "[\"" + recipient + "\"]", Title = "mail-" + mailId, SubTitle = "subtitle", Body = "body-" + mailId,
+                AttachmentsJson = "[]", Status = GameMailStatus.Draft, MailType = GameMailType.SystemMail,
+                ExpirationTime = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeSeconds(),
+            });
+            await InsertAsync(new GameTimeJobEntity
+            {
+                Id = mailId + 1000, ApplicationId = applicationId, CreatedId = userId, MailId = mailId,
+                Name = nameof(GameMailDeliveryJob), Description = "mail-job-" + mailId, Source = "Manual", Cron = "* * * * * *", IsOnce = true,
+            });
+        }
+
+        async Task InsertAsync<T>(T entity) where T : GameFrameX.Entity.Base.EntityBasic, new()
+        {
+            foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
+                if (property.GetValue(entity) == null) property.SetValue(entity, string.Empty);
+            entity.IsEnabled = true;
+            entity.IsDeleted = false;
+            await db.Insertable(entity).ExecuteCommandAsync();
+        }
+
+        async Task AssertMailAsync(long mailId, long applicationId, long userId, long areaId, GameMailStatus status)
+        {
+            var mail = await db.Queryable<GameMailEntity>().SingleAsync(row => row.Id == mailId);
+            Assert.Equal(applicationId, mail.ApplicationId);
+            Assert.Equal(userId, mail.CreatedId);
+            Assert.Equal(areaId, mail.AreaId);
+            Assert.Equal(status, mail.Status);
+            Assert.Equal("mail-" + mailId, mail.Title);
+        }
+
+        void AssertDelivery(long mailId, long applicationId, long userId, long recipient, string host)
+        {
+            var request = Assert.Single(handler.Requests, item => item.Execution.MailId == mailId);
+            Assert.Equal(new ApplicationExecutionContext(applicationId, userId, mailId), request.Execution);
+            Assert.Equal(host, request.Uri.Host);
+            Assert.Equal("/game/api/post_mail", request.Uri.AbsolutePath);
+            var payload = JsonHelper.Deserialize<PostMailRequest>(request.Body);
+            Assert.Equal(new[] { recipient }, payload.Roles);
+            Assert.Equal("mail-" + mailId, payload.Title);
+            Assert.Equal("body-" + mailId, payload.Content);
+        }
+    }
+
+    /// <summary>只在内存返回成功信封；前两次请求相互等待，禁止串行执行也通过并发断言。</summary>
+    private sealed class OverlappingMailHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<bool> _firstPair = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _arrivals;
+        internal ConcurrentQueue<CapturedMail> Requests { get; } = new();
+        internal bool FirstPairOverlapped => _firstPair.Task.IsCompletedSuccessfully;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var execution = ApplicationExecutionContext.Current;
+            Assert.NotNull(execution);
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            Requests.Enqueue(new CapturedMail(request.RequestUri!, body, execution!));
+            var arrival = Interlocked.Increment(ref _arrivals);
+            if (arrival == 2) _firstPair.TrySetResult(true);
+            if (arrival <= 2) await _firstPair.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            Assert.Equal(execution, ApplicationExecutionContext.Current);
+            var envelope = HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PostMailResponse()));
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonHelper.Serialize(envelope), Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    private sealed record CapturedMail(Uri Uri, string Body, ApplicationExecutionContext Execution);
+}

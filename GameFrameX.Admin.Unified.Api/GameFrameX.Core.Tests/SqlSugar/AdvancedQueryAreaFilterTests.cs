@@ -1,3 +1,7 @@
+using GameFrameX.Application.ServerCenter.GameArea;
+using GameFrameX.Application.ServerCenter.GameArea.Dto;
+using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Core.Enum;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
@@ -10,21 +14,18 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 /// </summary>
 public sealed class AdvancedQueryAreaFilterTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"advq_area_{Guid.NewGuid():N}.db");
+    private readonly LegacyAdminTestDatabase _database = new("gameArea/page");
     private readonly SqlSugarScope _db;
+    private readonly HttpClient _client = new();
+    private readonly GameAreaService _service;
 
     public AdvancedQueryAreaFilterTests()
     {
-        // 使用与 GameOrderShipServiceTests 一致的"裸"配置（无 ConfigureBaseSettings/underline），
-        // 避免 SqlSugar 静态实体缓存（PascalCase 表名）跨测试污染导致 InitTables no-op。
-        _db = new SqlSugarScope(new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-            InitKeyType = InitKeyType.Attribute,
-            IsAutoCloseConnection = true,
-        });
+        _db = _database.MainDb;
+        _database.SeedAreaClassify(100);
         _db.CodeFirst.InitTables(typeof(GameAreaEntity));
+        _service = new GameAreaService(new SqlSugarRepository<GameAreaEntity> { Context = _db },
+            new SqlSugarRepository<GameAreaClassifyEntity> { Context = _db }, _client);
     }
 
     [Fact]
@@ -32,7 +33,7 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
     {
         await SeedAsync();
         // DTO 字段 IsEnabled → 实体基类列 IsEnabled（归一）。禁用过滤只返回 IsEnabled=false 的区服。
-        var disabled = await BuildQuery(isEnabled: false).ToListAsync();
+        var disabled = await QueryAsync(isEnabled: false);
         Assert.Single(disabled);
         Assert.True(disabled[0].IsEnabled == false);
     }
@@ -41,7 +42,7 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
     public async Task LanguageFilter_ReturnsOnlyMatchingLanguage()
     {
         await SeedAsync();
-        var chinese = await BuildQuery(language: GameLanguage.Chinese).ToListAsync();
+        var chinese = await QueryAsync(language: GameLanguage.Chinese);
         Assert.Single(chinese);
         Assert.Equal(GameLanguage.Chinese, chinese[0].Language);
     }
@@ -50,17 +51,19 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
     public async Task NoAdvancedFilter_ReturnsAll()
     {
         await SeedAsync();
-        var all = await BuildQuery(null, null, null, null).ToListAsync();
+        await _database.AssertDeniedAsync("gameArea/page", () => _service.PageAsync(new()));
+        var all = await QueryAsync(null, null, null, null);
         Assert.Equal(3, all.Count);
     }
 
-    private ISugarQueryable<GameAreaEntity> BuildQuery(bool? isDefault = null, bool? isRecommend = null, bool? isEnabled = null, GameLanguage? language = null)
+    private async Task<List<GameAreaResponse>> QueryAsync(bool? isDefault = null, bool? isRecommend = null, bool? isEnabled = null, GameLanguage? language = null)
     {
-        return _db.Queryable<GameAreaEntity>()
-                  .WhereIF(isDefault.HasValue, u => u.IsDefault == isDefault!.Value)
-                  .WhereIF(isRecommend.HasValue, u => u.IsRecommend == isRecommend!.Value)
-                  .WhereIF(isEnabled.HasValue, u => u.IsEnabled == isEnabled!.Value)
-                  .WhereIF(language.HasValue, u => u.Language == language!.Value);
+        var page = await _database.CallAsync("gameArea/page", () => _service.PageAsync(new PageGameAreaEntityRequest
+        {
+            IsDefault = isDefault, IsRecommend = isRecommend, IsEnabled = isEnabled, Language = language,
+        }));
+        Assert.Equal(page.Items.Count(), page.Total);
+        return page.Items.ToList();
     }
 
     private async Task SeedAsync()
@@ -71,13 +74,12 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
         await _db.Insertable(BuildArea(3, "a3", true, GameLanguage.Unspecified, now)).ExecuteCommandAsync();
     }
 
-    private static GameAreaEntity BuildArea(long id, string name, bool isEnable, GameLanguage language, long now)
+    private GameAreaEntity BuildArea(long id, string name, bool isEnable, GameLanguage language, long now)
     {
-        // 与 GameOrderShipServiceTests 一致的种子字段集（裸配置下所有列均 NOT NULL，需全量赋值）。
-        // 本测试只断言 IsEnabled（归一基类列）/Language 过滤形状，其余列给占位值。
+        // 区服挂在已授权应用及真实分类下，查询经过实际服务与读取 guard。
         return new GameAreaEntity
         {
-            Id = id, Name = name, Language = language,
+            Id = id, ApplicationId = _database.ApplicationId, ClassifyId = 100, Name = name, Language = language,
             CreatedId = 1, CreatedTime = now, CreatedName = "test",
             UpdateCount = 0, UpdateTime = now, UpdatedId = 1, UpdatedName = "test",
             IsDeleted = false, IsEnabled = isEnable, DeleteTime = 0, DeletedId = 0, DeletedName = string.Empty,
@@ -91,10 +93,7 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
 
     public void Dispose()
     {
-        _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _client.Dispose();
+        _database.Dispose();
     }
 }

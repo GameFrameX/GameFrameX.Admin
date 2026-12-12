@@ -171,8 +171,7 @@ export async function navigateByMenu(page: Page, leafTitle: string, rootGroup?: 
 
 
 export const ADMIN_ROOTS = ['总览', '区服', '内容运营', '在线运维', '玩家', '商业化', 'C 端交付', '审计', '系统'] as const;
-// 超管导航放开全部启用菜单（含游戏业务运营域）：根集合与普通管理员一致，
-// 超管另含平台专属分组（SUPERADMIN_GROUPS / SUPERADMIN_LEAVES）。
+// 九根只用于已明确授予本应用管理员模板及平台动作的回归身份；零成员身份另验不可见。
 export const SUPERADMIN_ROOTS = ADMIN_ROOTS;
 // 超管专属目录与叶子：普通管理员在整棵侧边栏 DOM 中都不应出现。
 export const SUPERADMIN_GROUPS = ['开发工具', '帮助文档', '全局配置'] as const;
@@ -181,7 +180,7 @@ export const SUPERADMIN_LEAVES = [
   '库表管理', '后台接口', 'SqlSugar', 'JWT配置', '限流配置', '日志配置', '密码策略配置', '全局渠道定义',
 ] as const;
 // 「系统」根下的叶子：普通管理员只见授权子集，超管两者都见。
-export const SYSTEM_LEAVES_ADMIN = ['账号管理', '角色管理', '个人中心', '文件管理', '定时任务', '对象存储配置'] as const;
+export const SYSTEM_LEAVES_ADMIN = ['账号管理', '角色管理', '个人中心', '文件管理', '定时任务', '对象存储配置', '应用管理', '应用成员'] as const;
 export const SYSTEM_LEAVES_SUPERADMIN = [...SYSTEM_LEAVES_ADMIN, ...SUPERADMIN_LEAVES] as const;
 
 export function menuRoot(page: Page, title: string) {
@@ -191,6 +190,7 @@ export function menuRoot(page: Page, title: string) {
 }
 
 export async function expectOverview(page: Page): Promise<void> {
+  if (!/#\/dashboard\/home(?:[/?]|$)/.test(page.url())) await navigateByMenu(page, '运营首页', '总览');
   await expect(page).toHaveURL(/#\/dashboard\/home(?:[/?]|$)/);
   await expect(page.getByRole('tab', {name: /^运营首页/})).toBeVisible();
   await expect(menuRoot(page, '总览')).toBeVisible();
@@ -223,6 +223,30 @@ export async function signIn(page: Page, account: string, password: string): Pro
   expect(envelope.code).toBe(0);
   const token: unknown = envelope.data?.accessToken ?? envelope.data?.AccessToken;
   expect(typeof token).toBe('string');
-  await expectOverview(page);
+  await expect(page.locator('.p-panelmenu')).toBeVisible({ timeout: 30_000 });
   return token as string;
+}
+
+// 仅通过正式顶栏选择；调用者明确要求业务入口，登录本身不产生应用授权。
+export async function selectTestApplication(page: Page, name = process.env.E2E_APPLICATION_NAME): Promise<void> {
+  if (!name) throw new Error('E2E_APPLICATION_NAME 必须指定显式授权的回归应用');
+  const selector = page.locator('.application-selector .p-select');
+  await expect(selector).toBeEnabled({ timeout: 30_000 });
+  if ((await selector.innerText()).trim() !== name) {
+    await selector.click();
+    const pending = page.waitForResponse(async response => response.url().includes('/api/globalMenu/loginMenuTree')
+      && !!(await response.request().headerValue('x-application-id')));
+    await page.getByRole('option', { name, exact: true }).click();
+    const response = await pending;
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).code).toBe(0);
+  }
+  await expect(selector).toHaveText(name);
+  await expect(selector).toBeEnabled();
+}
+
+export async function navigateApplicationAudit(page: Page, kind: string): Promise<void> {
+  await navigateByMenu(page, '应用审计', '审计');
+  await page.getByRole('group', { name: '日志类型', exact: true }).getByRole('button', { name: kind, exact: true }).click();
+  await expect(page).toHaveURL(/#\/audit\/application(?:[/?]|$)/);
 }

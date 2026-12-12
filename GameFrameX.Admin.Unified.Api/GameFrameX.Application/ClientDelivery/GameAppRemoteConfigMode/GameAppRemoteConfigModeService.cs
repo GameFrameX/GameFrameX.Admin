@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.GameAppRemoteConfigMode.Dto;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfigMode;
@@ -45,8 +46,10 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
     /// </summary>
     protected override async Task OnAddingAsync(AddGameAppRemoteConfigModeRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigMode/add");
         var modeCode = input.ModeCode?.Trim() ?? string.Empty;
-        var exists = await Repository.AsQueryable()
+        var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
+                                     .Where(x => x.ApplicationId == applicationId)
                                      .Where(x => x.ModeCode == modeCode)
                                      .AnyAsync();
         if (exists)
@@ -60,8 +63,10 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigModeRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigMode/update");
         var modeCode = input.ModeCode?.Trim() ?? string.Empty;
-        var exists = await Repository.AsQueryable()
+        var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
+                                     .Where(x => x.ApplicationId == applicationId)
                                      .Where(x => x.ModeCode == modeCode && x.Id != input.Id)
                                      .AnyAsync();
         if (exists)

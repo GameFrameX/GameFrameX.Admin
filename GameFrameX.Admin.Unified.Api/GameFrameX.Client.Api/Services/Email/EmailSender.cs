@@ -12,10 +12,12 @@ namespace GameFrameX.Client.Api.Services.Email;
 public sealed class EmailSender : IEmailSender
 {
     private readonly ISqlSugarClient _database;
+    private readonly IHttpContextAccessor? _httpContextAccessor;
 
-    public EmailSender(ISqlSugarClient database)
+    public EmailSender(ISqlSugarClient database, IHttpContextAccessor? httpContextAccessor = null)
     {
         _database = database;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     /// <inheritdoc />
@@ -61,7 +63,9 @@ public sealed class EmailSender : IEmailSender
     /// <inheritdoc />
     public async Task<EmailOptionsSnapshot?> GetSnapshotAsync(EmailPurpose purpose)
     {
-        var entity = await EmailConfigSelector.SelectAsync(_database, (int)purpose);
+        var context = _httpContextAccessor?.HttpContext ?? throw new BadHttpRequestException("缺少可信应用上下文", 403);
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context);
+        var entity = await EmailConfigSelector.SelectAsync(_database, (int)purpose, applicationId: applicationId);
         if (entity == null)
         {
             return null;

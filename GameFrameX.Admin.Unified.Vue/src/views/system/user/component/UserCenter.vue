@@ -38,7 +38,7 @@
               </p>
             </div>
             <div class="image-signature">
-              <img v-if="userInfos.signature" :src="userInfos.signature" alt="Signature" loading="lazy"
+              <img v-if="signatureUrl" :src="signatureUrl" alt="Signature" loading="lazy"
                    style="width: 100%; height: 100%; object-fit: contain" />
             </div>
             <Button @click="openSignDialog" v-auth="'systemFile:uploadSignature'">
@@ -192,7 +192,7 @@
 import { faArrowsRotate, faCircleCheck, faCloudArrowUp, faPenToSquare } from '../../../../utils/icons.ts';
 import NarrowScreenHint from '/@/components/narrow-screen-hint/index.vue';
 
-import {computed, onMounted, watch, reactive, ref} from 'vue';
+import {computed, onMounted, onBeforeUnmount, watch, reactive, ref} from 'vue';
 import {storeToRefs} from 'pinia';
 import Form from '@primevue/forms/form'
 import FormField from '@primevue/forms/formfield'
@@ -209,6 +209,7 @@ import VueGridLayout from 'vue-grid-layout';
 
 import {clearAccessTokens} from '../../../../utils/axiosUtils.ts';
 import {fileUploadAvatarPost, fileUploadSignaturePost} from '../../../../api/file';
+import {loadSelfSignature} from './selfSignature';
 import {userBaseInfoGet, userBaseInfoPost, userChangePwdPost} from '../../../../api/user';
 import {ChangePwdInput, UserEntity} from '../../../../api/_shared/data-contracts.ts';
 
@@ -232,6 +233,21 @@ import TabPanel from 'primevue/tabpanel';
 
 const stores = useUserInfoStore();
 const {userInfos} = storeToRefs(stores);
+const signatureUrl = ref('');
+let signatureLoad = 0;
+const refreshSignature = async () => {
+  const version = ++signatureLoad;
+  if (signatureUrl.value) URL.revokeObjectURL(signatureUrl.value);
+  signatureUrl.value = '';
+  if (!userInfos.value.signature) return;
+  const url = await loadSelfSignature();
+  if (version === signatureLoad) signatureUrl.value = url;
+  else URL.revokeObjectURL(url);
+};
+onBeforeUnmount(() => {
+  ++signatureLoad;
+  if (signatureUrl.value) URL.revokeObjectURL(signatureUrl.value);
+});
 
 // store 的 avatar 无头像时回退 /favicon.ico；个人中心把回退值仍渲染为首字而非站点图标
 const hasCustomAvatar = computed(() => !!userInfos.value.avatar && !userInfos.value.avatar.endsWith('/favicon.ico'));
@@ -289,6 +305,7 @@ onMounted(async () => {
   }
   state.ruleFormBase = base;
   state.loading = false;
+  await refreshSignature();
 });
 
 watch(state.signOptions, () => {
@@ -310,7 +327,8 @@ const saveUploadSign = async () => {
   if (isEmpty) return;
 
   var res = await fileUploadSignaturePost({file: base64ToFile(data, userInfos.value.account + '.png')});
-  userInfos.value.signature = resolveBackendFileUrl(res.data.data?.url || `${res.data.data?.filePath}/${res.data.data?.name}`);
+  userInfos.value.signature = res.data.data?.url || '/api/file/selfSignature';
+  await refreshSignature();
 
   clearSign();
   state.signDialogVisible = false;
@@ -328,7 +346,8 @@ const onSignFileSelect = async (event: any) => {
   const file = event.files?.[0]
   if (!file) return
   var res = await fileUploadSignaturePost({file: file});
-  userInfos.value.signature = resolveBackendFileUrl(res.data.data?.url);
+  userInfos.value.signature = res.data.data?.url || '/api/file/selfSignature';
+  await refreshSignature();
 };
 
 const onChangeSignFile = (_file: any, fileList: []) => {

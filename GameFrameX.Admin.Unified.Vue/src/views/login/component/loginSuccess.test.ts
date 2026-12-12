@@ -14,7 +14,7 @@ const {calls, resetServers, initializeRoutes, push, setLocal, setSession, clearT
     clearTokens: vi.fn(),
   };
 });
-vi.mock('../../../stores/server', () => ({useServerStore: () => ({resetServers})}));
+vi.mock('../../../stores/application', () => ({useApplicationStore: () => ({reset: resetServers})}));
 vi.mock('../../../utils/storage', () => ({local: {set: setLocal}, session: {set: setSession}}));
 vi.mock('../../../utils/axiosUtils', () => ({ACCESS_TOKEN_KEY: 'access-token', clearTokens}));
 vi.mock('../../../router/backEnd', () => ({initBackEndControlRoutes: initializeRoutes}));
@@ -29,12 +29,12 @@ beforeEach(() => {
   initializeRoutes.mockImplementation(async () => { calls.push('initialize'); return false; });
 });
 
-test('每次登录先废弃旧区服状态，再初始化菜单并固定落总览', async () => {
+test('登录后先验证授权，再落应用选择入口', async () => {
   await completeSignIn('new-token', {push} as unknown as Router);
   expect(resetServers).toHaveBeenCalledTimes(1);
   expect(calls).toEqual(['reset', 'token', 'initialize', 'navigate']);
   expect(initializeRoutes).toHaveBeenCalledTimes(1);
-  expect(push).toHaveBeenCalledWith('/dashboard/home');
+  expect(push).toHaveBeenCalledWith('/application-context');
 });
 
 test('无菜单权限时清凭据，不导航到总览', async () => {

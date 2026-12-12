@@ -33,6 +33,8 @@ public class GameReportService
     /// </summary>
     public override async Task<GameReportResponse> AddAsync(AddGameReportEntityRequest input)
     {
+        var applicationId = await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameReportEntity>(), "api/gameReport/add");
         if (string.IsNullOrWhiteSpace(input.TargetId))
         {
             throw BusinessError.Oh("被举报对象标识不能为空");
@@ -44,10 +46,18 @@ public class GameReportService
         }
 
         var entity = input.Adapt<Entity.Business.Game.GameReportEntity>();
+        entity.ApplicationId = applicationId;
         entity.Status = ReportStatusEnum.Pending;
         entity.HandlerId = null;
         await Repository.InsertWithDiffLogAsync(entity);
         return entity.Adapt<GameReportResponse>();
+    }
+
+    /// <summary>编辑举报前校验举报人、目标对象和处罚关联均在同一应用。</summary>
+    protected override async Task OnUpdatingAsync(UpdateGameReportEntityRequest input)
+    {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameReportEntity>(), "api/gameReport/update");
     }
 
     /// <summary>
@@ -72,10 +82,11 @@ public class GameReportService
     [ApiDescriptionSettings(Name = "LinkPenalty")]
     public async Task LinkPenaltyAsync(LinkPenaltyGameReportEntityRequest input)
     {
-        var report = await Repository.GetFirstAsync(r => r.Id == input.Id);
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameReport/linkPenalty");
+        var report = await Repository.GetFirstAsync(r => r.Id == input.Id && r.ApplicationId == applicationId && r.IsDeleted == false);
         if (report == null)
         {
-            throw BusinessError.Oh("举报不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         if (report.Status != ReportStatusEnum.Confirmed)
@@ -83,17 +94,18 @@ public class GameReportService
             throw BusinessError.Oh("举报不是已坐实状态，无法关联处罚");
         }
 
-        var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == input.PenaltyId);
+        var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == input.PenaltyId && p.ApplicationId == applicationId && p.IsDeleted == false);
         if (penalty == null)
         {
-            throw BusinessError.Oh("处罚不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         report.ResultPenaltyId = input.PenaltyId;
         report.HandlerId = _currentUserContext.UserId;
-        await Repository.Context.Updateable(report)
+        OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(report)
+                        .Where(r => r.Id == report.Id && r.ApplicationId == applicationId)
                         .UpdateColumns(r => new { r.ResultPenaltyId, r.HandlerId, })
-                        .ExecuteCommandAsync();
+                        .ExecuteCommandAsync());
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

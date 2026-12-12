@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Advertisement.Abstract;
 using GameFrameX.Application.ServerCenter;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
@@ -12,7 +13,7 @@ namespace GameFrameX.Client.Api.Integrations.Advertisement;
 /// <para> provider 模式：平台特定（验签 + 角色解析）下沉到 <see cref="IAdvertisementCallbackHandler"/> 各实现，本类只保留通用流程 + <see cref="IAdvertisementCallbackFactory"/> 路由。加平台 = 加 Handler + 一行 DI 注册，本类不动。</para>
 /// <para>fail closed：验签失败 / 配置缺失 / 角色缺失一律不写账本（验签失败）或不发奖。</para>
 /// <para>幂等判定统一走 Foundation 协调器 + 账本表即 Store（<see cref="AdvertisementRewardLedgerIdempotencyStore"/>）：
-/// IdempotencyKey = "adreward:" + NormalizedProvider + ":" + TransactionId，占位即 claim 一行 Pending，
+/// 新账本按分包、Provider 和交易号隔离；历史键仅在同分包、同角色、同用户、同区服校验通过后复用，
 /// 同交易号按行状态回放（Success 已发放 / Pending 处理中），Failed 可重试复用同一行；站点规则见 Store 类备注。</para>
 /// </summary>
 public sealed class GameAdvertisementRewardService
@@ -90,7 +91,7 @@ public sealed class GameAdvertisementRewardService
     }
 
     /// <summary>
-    /// 三 Provider 同构处理流程（fail closed，顺序严格按 change.md；幂等判定统一走 Foundation 接口）。
+    /// 三类 Provider 共用验签、应用归属核验和幂等发奖流程，拒绝路径不占位。
     /// </summary>
     private async Task<AdvertisementRewardReceiveResult> ReceiveAsyncCore(string providerCanonical,
         Func<AdvertisementCallbackOptions, IQueryCollection, OptionVerification> verify,
@@ -133,17 +134,34 @@ public sealed class GameAdvertisementRewardService
             return Fail(CodeSignatureFailed, "签名验证失败", null);
         }
 
-        // 4. 幂等判定（Foundation 协调器 + 账本表即 Store）：占位 → 执行 → 完成落定 / 失败落定
+        // 先验证角色与分包归属，再占位或回放，避免跨应用回调污染账本。
+        RoleResolution? resolution;
+        try { resolution = await resolveRole(verification.Option, query); }
+        catch { return Fail(CodeGeneral, "角色或区服不存在", null); }
+        var database = _rewardRepository.AsSugarClient();
+        var context = _httpContextAccessor.HttpContext!;
+        var package = await CommerceOwnership.CallbackPackageAsync(database, context);
+        if (package == null || package.Id != advertisementOptions.PackageId || resolution?.Role == null
+            || resolution.Role.UserId != resolution.UserId)
+            return Fail(CodeGeneral, "角色或区服不存在", null);
+        var area = await _areaRepository.AsQueryable().Filter(null, true).FirstAsync(x => x.Id == resolution.Role.AreaId && x.IsDeleted == false && x.ApplicationId == package.ApplicationId);
+        if (area == null) return Fail(CodeGeneral, "角色或区服不存在", null);
         var normalizedProvider = ClientApiOptionsProvider.NormalizeAdvertisementProvider(providerCanonical);
-        var idempotencyKey = "adreward:" + normalizedProvider + ":" + payload.TransactionId;
-        var ledgerTemplate = BuildLedger(providerCanonical, advertisementOptions.PackageId, idempotencyKey, payload, null, TimerHelper.UnixTimeSeconds());
+        var legacyKey = "adreward:" + normalizedProvider + ":" + payload.TransactionId;
+        var legacy = await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == legacyKey);
+        var idempotencyKey = legacy != null ? legacyKey
+            : "adreward:" + package.Id + ":" + normalizedProvider + ":" + payload.TransactionId;
+        var previous = legacy ?? await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == idempotencyKey);
+        if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.RoleId != resolution.Role.Id.ToString() || previous.UserId != resolution.UserId))
+            return Fail(CodeGeneral, "回调归属不一致", null);
+        var ledgerTemplate = BuildLedger(providerCanonical, package.Id, idempotencyKey, payload, resolution, TimerHelper.UnixTimeSeconds());
         var store = new AdvertisementRewardLedgerIdempotencyStore(_rewardRepository, ledgerTemplate);
         var coordinator = new IdempotencyCoordinator(store, SystemClock.Instance, AdvertisementRewardLedgerIdempotencyStore.CreateCoordinatorOptions());
         var identifier = new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, idempotencyKey);
         var decision = await coordinator.BeginAsync(new IdempotencyBeginRequest(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, idempotencyKey, AdvertisementRewardLedgerIdempotencyStore.RequestDigest));
         if (decision.DecisionKind == IdempotencyDecisionKind.Replay)
         {
-            // 同交易号已发放：回放首次结果，不再查角色、不写账本、不发奖
+            // 已核验本次归属与首次账本一致，只回放结果，不重复发奖。
             return new AdvertisementRewardReceiveResult(true, CodeGeneral, "奖励已发放", idempotencyKey, AdvertisementRewardStatusEnum.Success);
         }
 
@@ -153,47 +171,12 @@ public sealed class GameAdvertisementRewardService
             return new AdvertisementRewardReceiveResult(false, CodeGeneral, "奖励发放处理中", idempotencyKey, AdvertisementRewardStatusEnum.Pending);
         }
 
-        // 5. 解析角色（仅占位成功后执行）
-        RoleResolution? resolution = null;
-        string? roleFailureReason = null;
-        try
-        {
-            resolution = await resolveRole(verification.Option, query);
-            if (resolution?.Role == null)
-            {
-                roleFailureReason = "角色或区服不存在";
-            }
-        }
-        catch (Exception ex)
-        {
-            LogHelper.Error($"广告回调角色解析异常 provider={providerCanonical}: {ex.Message}", ex);
-            roleFailureReason = "角色或区服不存在";
-        }
-
-        // 6. 回读占位账本行，补写角色事实（占位已写入 / Failed 复用，业务事实归服务）
-        var ledger = await _rewardRepository.GetFirstAsync(x => x.IdempotencyKey == idempotencyKey);
-        if (resolution != null)
-        {
-            ledger.RoleId = resolution.Role.Id.ToString();
-            ledger.UserId = resolution.UserId;
-            ledger.AreaId = resolution.Role.AreaId;
-            await _rewardRepository.UpdateAsync(ledger);
-        }
-        else
-        {
-            // 角色缺失：写失败原因（业务事实）+ 幂等落定失败（Failed 可重试），不发奖
-            var missingRoleReason = roleFailureReason ?? "角色或区服不存在";
-            await WriteFailureReasonAsync(idempotencyKey, missingRoleReason);
-            await coordinator.FailAsync(new IdempotencyFailureRequest(identifier, 0));
-            return new AdvertisementRewardReceiveResult(false, CodeGeneral, missingRoleReason, idempotencyKey, AdvertisementRewardStatusEnum.Failed);
-        }
 
         // 7. 发放
         string? failureReason = null;
         var dispatchSuccess = false;
         try
         {
-            var area = await _areaRepository.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(x => x.Id == resolution.Role.AreaId);
             if (area == null || string.IsNullOrWhiteSpace(area.HttpManageUrl))
             {
                 failureReason = "区服不存在或管理地址缺失";

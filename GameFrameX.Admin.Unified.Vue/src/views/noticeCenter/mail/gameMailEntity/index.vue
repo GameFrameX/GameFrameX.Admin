@@ -67,6 +67,7 @@ import infoDrawer from '/@/views/noticeCenter/mail/gameMailEntity/component/Info
 import { gameMailPagePost, gameMailDeletePost, gameMailSendPost } from '../../../../api/gameMail'
 import {systemEnumEnumDataListGet} from '../../../../api/systemEnum';
 import commonFunction from '../../../../utils/commonFunction.ts'
+import { auth } from '../../../../utils/authFunction'
 import { gameAreaSelectStringPost } from '../../../../api/gameArea'
 import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
 
@@ -206,6 +207,6 @@ const columns = computed<CrudColumnConfig[]>(() => [
 // Reset dependent filter selections when current app changes
 
 onMounted(async () => {
-  await getAreaList()
+  if (auth('gameAreaEntity:SelectString')) await getAreaList()
 })
 </script>

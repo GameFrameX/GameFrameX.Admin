@@ -15,6 +15,7 @@ import {
     createRequestErrorHandler,
 } from './http/shared';
 import {local} from './storage';
+import {applyApplicationRequestContext, installApplicationResponseGuard} from './http/applicationContext';
 
 // 重导出共享常量和工具函数（保持消费者 import 兼容）
 export {
@@ -44,13 +45,14 @@ axiosInstance.interceptors.request.use(
             if (globalI18n) {
                 config.headers['Accept-Language'] = globalI18n;
             }
-            return config;
+            return applyApplicationRequestContext(config);
         },
     }),
     createRequestErrorHandler()
 );
 
 // 响应拦截器：401 / token 刷新 / 响应解包 / 时间戳转换
+installApplicationResponseGuard(axiosInstance);
 axiosInstance.interceptors.response.use(
     createResponseInterceptor(),
     createResponseErrorHandler()

@@ -9,12 +9,16 @@ namespace GameFrameX.Entity.Business.Game;
 /// <para>幂等：ux_fulfillment_idempotency 在数据库层保证 IdempotencyKey 全局唯一，重复回调/重发不重复入账。</para>
 /// </summary>
 [SugarTable(null, "权益发货账本")]
-[SugarIndex("ux_fulfillment_idempotency", nameof(IdempotencyKey), OrderByType.Asc, true)]
+[SugarIndex("ux_fulfillment_idempotency", nameof(ApplicationId), OrderByType.Asc, nameof(IdempotencyKey), OrderByType.Asc, true)]
 [SugarIndex("idx_fulfillment_order", nameof(OrderId), OrderByType.Asc)]
 [BusinessTable]
 [IncrementTable]
 public class GameOrderFulfillmentEntity : EntityBasic
 {
+    /// <summary>履约记录所属应用，订单及区服须属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 来源订单 Id（GameOrderEntity.Id）。

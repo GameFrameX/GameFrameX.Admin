@@ -51,7 +51,6 @@ import screenfull from 'screenfull';
 import {storeToRefs} from 'pinia';
 import {useUserInfoStore} from '../../../stores/userInfo';
 import {useThemeConfigStore} from '../../../stores/themeConfig';
-import {useServerStore} from '../../../stores/server';
 import other from '../../../utils/other';
 
 import {clearAccessTokens} from '../../../utils/axiosUtils';
@@ -141,9 +140,8 @@ const onHandleCommandClick = async (path: string) => {
       try {
         await systemAuthLogoutPost();
       } catch {
-        // 远端退出失败也必须清除本地凭据与区服上下文。
+        // 远端退出失败也必须清除本地凭据与应用上下文。
       } finally {
-        useServerStore().resetServers();
         clearAccessTokens();
       }
     }

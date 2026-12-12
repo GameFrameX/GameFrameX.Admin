@@ -46,13 +46,16 @@ public class GameUserEmailController : BaseController<GameUserEmailEntity>
     [HttpPost]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> SendRegister(GameUserMailRegisterEntityRequest input)
     {
-        var rateLimitError = CheckEmailRateLimit(input.Email);
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
+        var rateKey = $"{applicationId}:{input.Email}";
+        var rateLimitError = CheckEmailRateLimit(rateKey);
         if (rateLimitError != null)
         {
             return rateLimitError;
         }
 
         var entity = input.Adapt<GameUserEmailEntity>();
+        entity.ApplicationId = applicationId;
         entity.UserName = input.Email;
         entity.Code = Random.Shared.Next(100000, 1000000).ToString();
         entity.ExpirationTime = TimerHelper.UnixTimeSeconds() + 5 * 60; //设置过期时间为5分钟后
@@ -78,7 +81,7 @@ public class GameUserEmailController : BaseController<GameUserEmailEntity>
         if (result)
         {
             await PRepository.InsertAsync(entity);
-            RecordEmailSent(input.Email);
+            RecordEmailSent(rateKey);
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
@@ -93,7 +96,8 @@ public class GameUserEmailController : BaseController<GameUserEmailEntity>
     [HttpPost]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> VerifyCode(GameUserMailVerifyEntityRequest input)
     {
-        var gameUserEntity = await PRepository.GetAsync(m => m.UserName == input.Email && m.Code == input.Code && m.ExpirationTime > TimerHelper.UnixTimeSeconds());
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
+        var gameUserEntity = await PRepository.GetAsync(m => m.ApplicationId == applicationId && m.UserName == input.Email && m.Code == input.Code && m.ExpirationTime > TimerHelper.UnixTimeSeconds());
         if (gameUserEntity == null)
         {
             // 如果账号不存在，则直接返回错误
@@ -115,7 +119,9 @@ public class GameUserEmailController : BaseController<GameUserEmailEntity>
     [HttpPost]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> SendReset(GameUserMailResetEntityRequest input)
     {
-        var rateLimitError = CheckEmailRateLimit(input.Email);
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
+        var rateKey = $"{applicationId}:{input.Email}";
+        var rateLimitError = CheckEmailRateLimit(rateKey);
         if (rateLimitError != null)
         {
             return rateLimitError;
@@ -129,6 +135,7 @@ public class GameUserEmailController : BaseController<GameUserEmailEntity>
         }
 
         var entity = input.Adapt<GameUserEmailEntity>();
+        entity.ApplicationId = applicationId;
         entity.UserName = input.Email;
         entity.Code = Random.Shared.Next(100000, 1000000).ToString();
         entity.ExpirationTime = TimerHelper.UnixTimeSeconds() + 5 * 60; //设置过期时间为5分钟后
@@ -154,7 +161,7 @@ public class GameUserEmailController : BaseController<GameUserEmailEntity>
         if (result)
         {
             await PRepository.InsertAsync(entity);
-            RecordEmailSent(input.Email);
+            RecordEmailSent(rateKey);
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 

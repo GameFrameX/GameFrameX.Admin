@@ -126,6 +126,14 @@ public class ApplicationService : BaseSystemService
                                  .Where(item => applicationIds.Contains(item.Id))
                                  .OrderBy(item => new { item.CreatedTime, item.Id, })
                                  .ToListAsync();
+        // 多应用结果只形成最小平台事件，响应载荷由 Monitor 在入队前移除。
+        var context = new HttpContextAccessor().HttpContext;
+        if (context != null)
+        {
+            context.Items["AuthorizedPlatformAction"] = true;
+            context.Items.Remove("AuthorizedApplicationId");
+            context.Items.Remove("AuthorizedSourceModule");
+        }
 
         return new MyApplicationListResponse
         {

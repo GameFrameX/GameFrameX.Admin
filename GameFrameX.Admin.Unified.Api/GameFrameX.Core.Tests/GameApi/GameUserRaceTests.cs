@@ -148,12 +148,15 @@ public sealed class GameUserRaceTests
             var dbProvider = db.MainDb;
             var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
             var archiveController = new GameUserArchiveController(archiveRepository);
+            PlayerBusinessTestContext.Attach(archiveController, db, 9101);
             await archiveController.Upload(MakeUpload(9101, "real_a", "icon_a"));
+            PlayerBusinessTestContext.Attach(archiveController, db, 9102);
             await archiveController.Upload(MakeUpload(9102, "real_b", "icon_b"));
             var controller = CreateController(db);
 
             var request = MakeEntry(1, 2, "1");
             request.UserId = 9100;
+            PlayerBusinessTestContext.Attach(controller, db, 9100);
             request.ExcludeUserIds = new List<long> { 9101, };
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(request)));
             var robots = data.GetProperty("Robots");
@@ -185,7 +188,7 @@ public sealed class GameUserRaceTests
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
         var dbProvider = db.MainDb;
         var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
-        return new GameUserRaceController(archiveRepository);
+        return PlayerBusinessTestContext.Attach(new GameUserRaceController(archiveRepository), db, 6001);
     }
 
     private static GameUserRaceEntryRequest MakeEntry(int raceType, long robotCount, string groupType = "5",

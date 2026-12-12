@@ -21,33 +21,23 @@ public class GameAreaController : BaseController<GameAreaEntity>
     }
 
     /// <summary>
-    /// 按大区分类获取游戏区服
+    /// 按大区分类获取已验签应用的游戏区服；提供包名时必须与凭证归属一致。
     /// </summary>
     /// <returns></returns>
     [HttpPost]
     [ProducesResponseType(200, Type = typeof(List<GameAreaClassifyResponse>))]
     public async Task<HttpJsonResultData<List<GameAreaClassifyResponse>>> GetAreaList([FromBody] GameAreaGetAreaListRequest gameAreaGetAreaListRequest)
     {
-        var catList = await PRepository.AsSugarClient().Queryable<GameAreaClassifyEntity>().ToListAsync();
+        var applicationId = await new GameFrameX.Client.Api.Services.PackageVersion.GameAppPackageResolver(PRepository.AsSugarClient())
+            .RequireApplicationAsync(HttpContext, gameAreaGetAreaListRequest.PackageName);
+        var catList = await PRepository.AsSugarClient().Queryable<GameAreaClassifyEntity>()
+            .Where(c => c.ApplicationId == applicationId).ToListAsync();
         var gameAreaCatEntityList = new List<GameAreaClassifyResponse>(catList.Count);
-        var gameAreaEntities = await PRepository.GetListAsync(area => area.ServerStatus != GameFrameX.Entity.Enum.GameServerStatus.Merged);
+        var gameAreaEntities = await PRepository.GetListAsync(area => area.ApplicationId == applicationId && area.ServerStatus != GameFrameX.Entity.Enum.GameServerStatus.Merged);
         var areaPolicy = await _optionsProvider.GetAreaPolicyAsync();
         foreach (var gameAreaCatEntity in catList)
         {
             var gameAreaCatEntityDto = gameAreaCatEntity.Adapt<GameAreaClassifyResponse>();
-            // var gameAreaList = gameAreaEntities
-            //     .Where(m => m.ClassifyId == gameAreaCatEntity.Id && m.IsEnabled.GetValueOrDefault())
-            //     .WhereIf(!string.IsNullOrWhiteSpace(gameAreaGetAreaListRequest.PackageName),
-            //         x => x.PackageName == gameAreaGetAreaListRequest.PackageName)
-            //     .WhereIf(!string.IsNullOrWhiteSpace(gameAreaGetAreaListRequest.Platform),
-            //         x => x.Platform == gameAreaGetAreaListRequest.Platform)
-            //     .WhereIf(!string.IsNullOrWhiteSpace(gameAreaGetAreaListRequest.AppVersion),
-            //         x => x.AppVersion == gameAreaGetAreaListRequest.AppVersion)
-            //     .WhereIf(!string.IsNullOrWhiteSpace(gameAreaGetAreaListRequest.Channel),
-            //         x => x.Channel == gameAreaGetAreaListRequest.Channel)
-            //     .OrderByDescending(m => m.CreatedTime)
-            //     .ThenBy(m => m.IsRecommend)
-            //     .ToList();
             var gameAreaList = gameAreaEntities.Where(m => m.ClassifyId == gameAreaCatEntity.Id && m.IsEnabled.GetValueOrDefault()).OrderByDescending(m => m.CreatedTime).ThenBy(m => m.IsRecommend).ToList();
 
             gameAreaCatEntityDto.GameAreaList = new List<GameAreaResponse>(gameAreaList.Count);

@@ -62,7 +62,7 @@ Admin/
 
 - .NET 10 SDK
 - Node.js ≥ 20 (20 recommended) + pnpm ≥ 11.5.2 (`corepack enable`)
-- No database required — running from local source defaults to zero-config SQLite; production uses PostgreSQL / MySQL and 34 DbTypes in total
+- Reachable PostgreSQL (local source runs default to `127.0.0.1:5432/gameframex_admin`); alternatively, explicitly select SQLite for local development
 
 ### Steps
 
@@ -238,11 +238,11 @@ Not "recommendations" — hard constraints that **take effect by default**.
 
 ## Database
 
-**Zero-config by default**: running from local source defaults to SQLite (under `db/` at the repository root); production uses PostgreSQL (MySQL / Oracle and 34 DbTypes in total are also supported). `GameFrameX.Application/Configuration/Database.json` is the single source of connection strings (shared by the three hosts — change it once and all three pick it up).
+**PostgreSQL by default**: all three hosts use `127.0.0.1:5432/gameframex_admin` unless explicitly overridden. Startup requires reachable PostgreSQL; inject credentials through Npgsql's `PGUSER` / `PGPASSWORD` (the existing Compose default user is `gameframex`). The shared default is `GameFrameX.Admin.Unified.Api/GameFrameX.Application/Configuration/Database.json`; database compatibility remains provided by the project's SqlSugar providers. Explicit SQLite remains available for local development and tests.
 
 - Single main database: all three hosts share one main database; entity ownership is decided by boundary rules (see Identity and Scope above).
 - 2.0 assumes fresh deployments only: there is no legacy 1.x data, no old-database upgrade, no migration scripts, and no compatibility layer; only fresh initialization is supported.
-For connection-string syntax when switching databases (a 34-DbType cheat sheet, collapsed in the DB section) and paired environment variable overrides (`DBTYPE` + `CONNECTIONSTRING`), see [Backend README · Database](GameFrameX.Admin.Unified.Api/README.md#database-zero-config-by-default-postgresql-for-production).
+For connection-string syntax when switching databases (a 34-DbType cheat sheet, collapsed in the DB section) and paired environment variable overrides (`DBTYPE` + `CONNECTIONSTRING`), see [Backend README · Database](GameFrameX.Admin.Unified.Api/README.md#database-postgresql-by-default).
 
 > SQLite is for local development only. Forbidden in production — weak concurrent writes, no standalone service process, and insufficient backup/restore and ops monitoring capabilities.
 

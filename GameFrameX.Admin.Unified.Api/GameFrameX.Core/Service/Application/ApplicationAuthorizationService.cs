@@ -60,18 +60,6 @@ public class ApplicationAuthorizationService
     }
 
 
-    /// <summary>
-    /// 判定应用隔离是否已启用：只要存在应用即启用。每次直查数据库，任一节点创建应用后所有节点的下一次请求即生效。
-    /// </summary>
-    /// <remarks>
-    /// Determines whether application isolation is enabled: it is enabled once any application exists. The database is queried every time, so creating an application on any node takes effect on every node from the next request.
-    /// </remarks>
-    /// <returns>存在应用则为 <c>true</c> / <c>true</c> if an application exists</returns>
-    public async Task<bool> IsIsolationActiveAsync()
-    {
-        return await _applications.AsQueryable().AnyAsync();
-    }
-
 
     /// <summary>
     /// 查询账号已获授权的应用Id集合，按应用创建先后排序。零授权返回空集合。
@@ -125,10 +113,6 @@ public class ApplicationAuthorizationService
     {
         // 平台身份不参与应用内动作判定：保留入参只为让调用方显式表达“已不再按超管放行”。
         _ = superAdministrator;
-        if (!await IsIsolationActiveAsync())
-        {
-            return ApplicationEndpointDecision.Legacy;
-        }
 
         // 关键逻辑：缺目标应用、应用不存在或已停用、非成员三种情况统一返回“不存在”，不泄露应用是否存在。
         if (requestedApplicationId is not > 0 || !await ApplicationExistsAsync(requestedApplicationId.Value))
@@ -276,18 +260,30 @@ public class ApplicationAuthorizationService
             return false;
         }
 
-        var isReadOnly = string.Equals(entry.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase);
+        var isReadOnly = string.Equals(entry.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) || IsDeclaredReadAction(entry);
         var candidateIds = ownMenuIds.Where(entry.BoundMenuIds.Contains).ToList();
-        var automaticButtons = await _menus.AsQueryable()
+        if (candidateIds.Count == 0) return false;
+        var automaticMenuIds = await _menus.AsQueryable()
                                         .Where(menu => menu.Type == MenuTypeEnum.Button && menu.IsHide == true)
                                         .Where(menu => menu.Key != null && menu.Key.StartsWith(AutomaticButtonKeyPrefix))
-                                        .Where(menu => isReadOnly && ownMenuIds.Contains(menu.Pid) && entry.BoundMenuIds.Contains(menu.Id)
-                                                       || candidateIds.Contains(menu.Id))
-                                        .Select(menu => new { menu.Id, menu.Pid, })
+                                        .Where(menu => candidateIds.Contains(menu.Id))
+                                        .Select(menu => menu.Id)
                                         .ToListAsync();
-        var automaticIds = automaticButtons.Select(button => button.Id).ToHashSet();
+        var automaticIds = automaticMenuIds.ToHashSet();
 
-        // 写操作不继承自动按钮：拥有页面不等于拥有页面内的写入端点。
+        // 读取也不从父页面继承其他端点；自动读取按钮必须显式授予，原有自动写按钮拒绝规则保持独立。
         return candidateIds.Any(id => !automaticIds.Contains(id)) || (isReadOnly && automaticIds.Count > 0);
+    }
+
+    /// <summary>只接受当前真实端点的纯读声明，不能借用其他路由的元数据放宽动作判定。</summary>
+    private static bool IsDeclaredReadAction(EndpointPermissionEntry entry)
+    {
+        var context = new HttpContextAccessor().HttpContext;
+        var endpoint = context?.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
+        if (endpoint?.RoutePattern.RawText == null || !string.Equals(context!.Request.Method, entry.HttpMethod, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText), entry.RoutePath, StringComparison.OrdinalIgnoreCase))
+            return false;
+        return endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.MethodInfo
+            .IsDefined(typeof(ApplicationReadActionAttribute), true) == true;
     }
 }

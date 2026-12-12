@@ -75,6 +75,8 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 
         var context = _httpContextAccessor.HttpContext;
         var packageId = ResolveCurrentPackageId(context, _database);
+        // 无有效分包时不能退回全局配置；应用配置必须与分包归属一致。
+        if (!packageId.HasValue) return Array.Empty<IPaymentOptionSetting>();
         return GetPaymentConfigs(normalizedChannel, packageId)
                .Where(config => !string.IsNullOrWhiteSpace(config.ConfigJson))
                // ：支付配置读取边界字段级解密（起库内敏感字段密文；
@@ -124,8 +126,11 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var environments = GetRequestedEnvironments(context);
         var hasPackageId = packageId.HasValue;
         var packageIdValue = packageId.GetValueOrDefault();
+        var package = db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageIdValue && x.IsEnabled == true && x.IsDeleted == false);
+        if (package == null || package.ApplicationId <= 0) return new List<GamePaymentConfigEntity>();
+        var applicationId = package.ApplicationId;
         var query = db.Queryable<GamePaymentConfigEntity>()
-                      .Where(u => u.PayChannel == channelName && u.IsEnabled == true &&
+                      .Where(u => u.ApplicationId == applicationId && u.PayChannel == channelName && u.IsEnabled == true &&
                                   (u.PackageIdNormalized == 0 ||
                                    (hasPackageId && u.PackageIdNormalized == packageIdValue)));
         if (environments.Length == 1)
@@ -212,35 +217,35 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         return normalizedNotifyUrl;
     }
 
+    /// <summary>按已验证应用约束分包；旧协议缺分包时仅接受该应用唯一启用分包，绝不选首行或跨应用默认。</summary>
     private static long? ResolveCurrentPackageId(HttpContext? context, ISqlSugarClient db)
     {
-        if (context == null)
+        if (context == null) return null;
+        long? applicationId = null;
+        if (context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem)
+            || context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedLegacySignatureItem))
         {
-            return null;
+            try { applicationId = new ApplicationRuntimeResolver(db).RequireAsync(context).GetAwaiter().GetResult(); }
+            catch (BadHttpRequestException) { return null; }
         }
-
         var packageId = GetCurrentPackageId(context);
         if (packageId.HasValue)
         {
-            var package = db.Queryable<GameAppPackageEntity>()
-                            .First(u => u.Id == packageId.Value && u.IsEnabled == true);
-            return PackageMatchesScope(package) ? packageId : null;
+            var package = db.Queryable<GameAppPackageEntity>().First(u => u.Id == packageId.Value && u.IsEnabled == true);
+            return PackageMatchesScope(package) && (!applicationId.HasValue || package.ApplicationId == applicationId.Value) ? packageId : null;
         }
-
         var packageName = GetCurrentPackageName(context);
-        if (string.IsNullOrWhiteSpace(packageName))
-        {
-            return null;
-        }
-
-        var namedPackage = db.Queryable<GameAppPackageEntity>()
-                             .First(u => u.PackageName == packageName.Trim() && u.IsEnabled == true);
-        return PackageMatchesScope(namedPackage) ? namedPackage.Id : null;
+        var query = db.Queryable<GameAppPackageEntity>().Where(x => x.IsEnabled == true && x.IsDeleted == false && x.ApplicationId > 0);
+        if (applicationId.HasValue) query = query.Where(x => x.ApplicationId == applicationId.Value);
+        if (!string.IsNullOrWhiteSpace(packageName)) query = query.Where(x => x.PackageName == packageName.Trim());
+        else if (!applicationId.HasValue) return null;
+        var packages = query.Select(x => x.Id).Take(2).ToList();
+        return packages.Count == 1 ? packages[0] : null;
     }
 
     public static bool PackageMatchesScope(GameAppPackageEntity? package)
     {
-        return package != null && package.IsEnabled == true;
+        return package != null && package.IsEnabled == true && package.IsDeleted == false && package.ApplicationId > 0;
     }
 
     /// <summary>

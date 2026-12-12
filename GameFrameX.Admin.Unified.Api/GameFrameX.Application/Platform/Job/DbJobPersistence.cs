@@ -23,10 +23,13 @@ public class DbJobPersistence : IJobPersistence
         using var scope = _serviceScopeFactory.CreateScope();
         var jobDetailRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobDetailEntity>>();
         var jobTriggerRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobTriggerEntity>>();
-        var dynamicJobCompiler = scope.ServiceProvider.GetRequiredService<DynamicJobCompiler>();
 
-        // 获取所有定义的作业
-        var allJobs = ProjectTypeCatalog.EffectiveTypes.ScanToBuilders().ToList();
+        // 仅装载可核验的服务端平台实现。
+        var allJobs = ProjectTypeCatalog.EffectiveTypes.ScanToBuilders().Where(builder =>
+        {
+            var job = builder.GetJobBuilder();
+            return PlatformJobTypes.Contains(job.JobType);
+        }).ToList();
         // 若数据库不存在任何作业，则直接返回
         if (!await jobDetailRepository.IsAnyAsync(u => true, stoppingToken))
         {
@@ -34,8 +37,9 @@ public class DbJobPersistence : IJobPersistence
         }
 
         // 遍历所有定义的作业
-        foreach (var schedulerBuilder in allJobs)
+        for (var index = allJobs.Count - 1; index >= 0; index--)
         {
+            var schedulerBuilder = allJobs[index];
             // 获取作业信息构建器
             var jobBuilder = schedulerBuilder.GetJobBuilder();
 
@@ -43,6 +47,11 @@ public class DbJobPersistence : IJobPersistence
             var dbDetail = jobDetailRepository.GetFirst(u => u.JobId == jobBuilder.JobId);
             if (dbDetail == null)
             {
+                continue;
+            }
+            if (PlatformJobTypes.Resolve(dbDetail) == null)
+            {
+                allJobs.RemoveAt(index);
                 continue;
             }
 
@@ -90,28 +99,14 @@ public class DbJobPersistence : IJobPersistence
             schedulerBuilder.Updated();
         }
 
-        // 获取数据库所有通过脚本创建的作业
-        var allDbScriptJobs = jobDetailRepository.GetList(u => u.CreateType != JobCreateTypeEnum.BuiltIn);
-        foreach (var dbDetail in allDbScriptJobs)
+        // 已由服务端校验创建的静态平台作业副本；不编译脚本、不装载任意 HTTP 作业。
+        var registeredIds = allJobs.Select(builder => builder.GetJobBuilder().JobId).ToHashSet(StringComparer.Ordinal);
+        var storedJobs = jobDetailRepository.GetList(u => u.CreateType == JobCreateTypeEnum.BuiltIn && u.JobScope == "Platform" && u.ApplicationId == null);
+        foreach (var dbDetail in storedJobs)
         {
-            // 动态创建作业
-            Type jobType;
-            switch (dbDetail.CreateType)
-            {
-                case JobCreateTypeEnum.Script:
-                    jobType = dynamicJobCompiler.BuildJob(dbDetail.ScriptCode ?? throw new InvalidOperationException("脚本类型作业缺少 ScriptCode"));
-                    break;
-
-                case JobCreateTypeEnum.Http:
-                    jobType = typeof(HttpJob);
-                    break;
-
-                default:
-                    throw new NotSupportedException();
-            }
-
-            // 动态构建的 jobType 的程序集名称为随机名称，需重新设置
-            dbDetail.AssemblyName = jobType.Assembly.FullName!.Split(',')[0];
+            if (registeredIds.Contains(dbDetail.JobId)) continue;
+            var jobType = PlatformJobTypes.Resolve(dbDetail);
+            if (jobType == null) continue;
             var jobBuilder = LoadFromDb(
                 dbDetail,
                 JobBuilder.Create(jobType)
@@ -176,11 +171,15 @@ public class DbJobPersistence : IJobPersistence
         switch (context.Behavior)
         {
             case PersistenceBehavior.Appended:
-                jobDetailRepository.AsInsertable(jobDetail).ExecuteCommand();
+                if (!jobDetailRepository.IsAny(row => row.JobId == jobDetail.JobId))
+                {
+                    jobDetail.JobScope = BuiltInScope(jobDetail.JobId);
+                    jobDetailRepository.AsInsertable(jobDetail).ExecuteCommand();
+                }
                 break;
 
             case PersistenceBehavior.Updated:
-                jobDetailRepository.AsUpdateable(jobDetail).WhereColumns(u => new { u.JobId, }).IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, }).ExecuteCommand();
+                jobDetailRepository.AsUpdateable(jobDetail).WhereColumns(u => new { u.JobId, }).IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, u.ApplicationId, u.JobScope, }).ExecuteCommand();
                 break;
 
             case PersistenceBehavior.Removed:
@@ -268,7 +267,7 @@ public class DbJobPersistence : IJobPersistence
             {
                 await jobDetailRepository.AsUpdateable(detailEntity)
                                          .WhereColumns(u => new { u.JobId, })
-                                         .IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, })
+                                         .IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, u.ApplicationId, u.JobScope, })
                                          .ExecuteCommandAsync(stoppingToken);
             }
             else
@@ -294,12 +293,20 @@ public class DbJobPersistence : IJobPersistence
         }
     }
 
+    /// <summary>全局扫描器属于平台系统任务，不归任意应用成员控制；未知作业保留隔离。</summary>
+    private static string BuiltInScope(string? jobId) => jobId switch
+    {
+        "job_auditRetention" or "job_log" or "job_onlineUser" or "job_homeOnlineSample" or "job_gameTimeJobDispatch" => "Platform",
+        _ => "Unknown",
+    };
+
     private static SystemJobDetailEntity ToDetailEntity(JobDetail jobDetail)
     {
         // 项目强制规则：*Time 字段一律 UTC 秒级 long?；边界处只允许 ScheduleTimeBridge 显式编码。
         return new SystemJobDetailEntity
         {
             JobId = jobDetail.JobId ?? string.Empty,
+            JobScope = BuiltInScope(jobDetail.JobId),
             GroupName = jobDetail.GroupName,
             JobType = jobDetail.JobType,
             AssemblyName = jobDetail.AssemblyName,

@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GamePaymentConfigEntity : EntityBasic
 {
+    /// <summary>支付配置所属应用，空分包仅表示本应用默认配置。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
     /// 分包ID。空表示应用默认配置。
     /// </summary>

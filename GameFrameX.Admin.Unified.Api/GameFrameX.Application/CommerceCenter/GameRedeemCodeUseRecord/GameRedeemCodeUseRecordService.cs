@@ -30,6 +30,7 @@ public class GameRedeemCodeUseRecordService
         throw new Exception("兑换码使用记录由客户端兑换链路产生，不支持通过管理后台直接创建");
     }
 
+
     protected override ISugarQueryable<GameRedeemCodeUseRecordResponse> BuildPageQuery(PageGameRedeemCodeUseRecordEntityRequest input)
     {
         return Repository.AsQueryable()
@@ -39,8 +40,8 @@ public class GameRedeemCodeUseRecordService
                          //处理外键和TreeSelector相关字段的连接
                          .LeftJoin<Entity.Business.Game.GameAreaEntity>((u, areaid) => u.AreaId == areaid.Id)
                          //关联兑换码（Code+AreaId 复合，回避跨区同名兑换码歧义）取渠道ID，再关联渠道取名称
-                         .LeftJoin<Entity.Business.Game.GameRedeemCodeEntity>((u, areaid, code) => u.Code == code.Code && u.AreaId == code.AreaId)
-                         .LeftJoin<Entity.Business.Game.GameRedeemCodeChannelEntity>((u, areaid, code, channel) => code.ChannelId == channel.Id)
+                         .LeftJoin<Entity.Business.Game.GameRedeemCodeEntity>((u, areaid, code) => u.Code == code.Code && u.AreaId == code.AreaId && code.ApplicationId == areaid.ApplicationId && code.IsDeleted == false)
+                         .LeftJoin<Entity.Business.Game.GameRedeemCodeChannelEntity>((u, areaid, code, channel) => code.ChannelId == channel.Id && channel.ApplicationId == areaid.ApplicationId && channel.IsDeleted == false)
                          .WhereIF(input.ChannelId > 0, (u, areaid, code, channel) => code.ChannelId == input.ChannelId)
                          .Select((u, areaid, code, channel) => new GameRedeemCodeUseRecordResponse
                          {
@@ -81,7 +82,9 @@ public class GameRedeemCodeUseRecordService
     [ApiDescriptionSettings(Name = "GameAreaEntityAreaIdDropdown")]
     public async Task<List<BaseSelectPageResponse>> GameAreaEntityAreaIdDropdownAsync()
     {
+        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRedeemCodeUseRecord/gameAreaEntityAreaIdDropdown", "GET");
         var list = await _areaRepository.AsQueryable()
+                                        .Where(a => a.ApplicationId == applicationId && a.IsDeleted == false)
                                         .Select(a => new BaseSelectPageResponse { Id = a.Id, Value = a.Name, Label = a.Description, })
                                         .ToListAsync();
         return list;

@@ -7,10 +7,9 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏订单
 /// </summary>
 [SugarTable(null, "游戏订单")]
-[SugarIndex("ux_game_order_apple_transaction_id", nameof(AppleTransactionId), OrderByType.Asc, true)]
-// ProviderTransactionId 唯一约束保持不变：第三方支付渠道（AliPay trade_no / Xsolla order.id / Google OrderId / Apple AppleTransactionId）
-// 由渠道自身保证全局唯一；按渠道和交易号共同约束，避免重复处理。
-[SugarIndex("ux_game_order_provider_transaction", nameof(PayChannel), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_order_apple_transaction_id", nameof(ApplicationId), OrderByType.Asc, nameof(AppleTransactionId), OrderByType.Asc, true)]
+// 同一应用内按渠道与交易号防重复处理；不同应用使用各自支付凭证。
+[SugarIndex("ux_game_order_provider_transaction", nameof(ApplicationId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
 [SugarIndex("idx_game_order_apple_original_transaction_id", nameof(AppleOriginalTransactionId), OrderByType.Asc)]
 // 首页聚合「今日订单」按 CreatedTime 过滤计数走索引
 [SugarIndex("idx_game_order_created_time", nameof(CreatedTime), OrderByType.Asc)]
@@ -18,6 +17,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameOrderEntity : EntityBasic
 {
+    /// <summary>订单所属应用，区服和履约记录须属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 订单状态

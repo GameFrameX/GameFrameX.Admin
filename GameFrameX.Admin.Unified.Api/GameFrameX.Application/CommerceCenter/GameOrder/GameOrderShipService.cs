@@ -78,7 +78,7 @@ public class GameOrderShipService
                     return HttpJsonResultData<BaseOperationAckResponse>.Success();
                 }
 
-                await WriteFailureReasonAsync(idempotencyContext.IdempotencyKey, sendResult.Message);
+                await WriteFailureReasonAsync(idempotencyContext.IdempotencyKey, sendResult.Message, gameOrderEntity.ApplicationId);
                 await idempotencyContext.Coordinator.FailAsync(new IdempotencyFailureRequest(idempotencyContext.Identifier, 0));
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail($"发货失败: {sendResult.Message}");
             }
@@ -132,7 +132,7 @@ public class GameOrderShipService
                 {
                     await UpdateStatusAsync(gameOrderEntity.Id, OrderStatusEnum.Voided);
                     // 作废为业务终态（无实际扣除）：服务先行落 Voided，Complete 做存在性校验
-                    await SettleVoidedAsync(idempotencyContext.IdempotencyKey);
+                    await SettleVoidedAsync(idempotencyContext.IdempotencyKey, gameOrderEntity.ApplicationId);
                     await idempotencyContext.Coordinator.CompleteAsync(new IdempotencyCompletionRequest(idempotencyContext.Identifier, ReadOnlyMemory<byte>.Empty, 0));
                     return HttpJsonResultData<BaseOperationAckResponse>.Success();
                 }
@@ -171,7 +171,7 @@ public class GameOrderShipService
 
                 // 失败原因同时并入游戏服返回 message 与退款原因，便于审计
                 var failureReason = string.IsNullOrWhiteSpace(reason) ? respPlayerRefund.Message : $"{respPlayerRefund.Message} | reason={reason}";
-                await WriteFailureReasonAsync(idempotencyContext.IdempotencyKey, failureReason);
+                await WriteFailureReasonAsync(idempotencyContext.IdempotencyKey, failureReason, gameOrderEntity.ApplicationId);
                 await idempotencyContext.Coordinator.FailAsync(new IdempotencyFailureRequest(idempotencyContext.Identifier, 0));
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail($"退款扣除失败: {respPlayerRefund.Message}");
             }
@@ -208,6 +208,9 @@ public class GameOrderShipService
         try
         {
             var gameOrderEntity = await GetOrderAsync(orderId);
+            // 先验证所有发货关联，再占位账本，拒绝的订单不产生待执行记录。
+            _ = await GetGameAreaAsync(gameOrderEntity);
+            _ = await GetRoleIdAsync(gameOrderEntity);
 
             if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
             {
@@ -225,7 +228,7 @@ public class GameOrderShipService
             }
 
             var failureReason = string.IsNullOrWhiteSpace(reason) ? sendResult.Message : $"{sendResult.Message} | reason={reason}";
-            await WriteFailureReasonAsync(idempotencyContext.IdempotencyKey, failureReason);
+            await WriteFailureReasonAsync(idempotencyContext.IdempotencyKey, failureReason, gameOrderEntity.ApplicationId);
             await idempotencyContext.Coordinator.FailAsync(new IdempotencyFailureRequest(idempotencyContext.Identifier, 0));
             return HttpJsonResultData<BaseOperationAckResponse>.Fail($"人工补偿失败: {sendResult.Message}");
         }
@@ -263,6 +266,7 @@ public class GameOrderShipService
 
         return new GameOrderFulfillmentEntity
         {
+            ApplicationId = order.ApplicationId,
             OrderId = order.Id,
             PayChannel = order.PayChannel ?? string.Empty,
             ProviderTransactionId = order.ProviderTransactionId,
@@ -298,23 +302,23 @@ public class GameOrderShipService
     /// <summary>
     /// 写入账本失败原因（业务事实，服务侧职责；状态列翻转由 Store 落定）。
     /// </summary>
-    private async Task WriteFailureReasonAsync(string idempotencyKey, string failureReason)
+    private async Task WriteFailureReasonAsync(string idempotencyKey, string failureReason, long applicationId)
     {
         await _db.Updateable<Entity.Business.Game.GameOrderFulfillmentEntity>()
                  .SetColumns(u => u.FailureReason == failureReason)
-                 .Where(u => u.IdempotencyKey == idempotencyKey)
+                 .Where(u => u.IdempotencyKey == idempotencyKey && u.ApplicationId == applicationId)
                  .ExecuteCommandAsync();
     }
 
     /// <summary>
     /// 落定作废终态（未实际发货的退款：无实际权益发放或扣除）。
     /// </summary>
-    private async Task SettleVoidedAsync(string idempotencyKey)
+    private async Task SettleVoidedAsync(string idempotencyKey, long applicationId)
     {
         await _db.Updateable<Entity.Business.Game.GameOrderFulfillmentEntity>()
                  .SetColumns(u => u.Status == FulfillmentStatusEnum.Voided)
                  .SetColumns(u => u.FailureReason == null)
-                 .Where(u => u.IdempotencyKey == idempotencyKey)
+                 .Where(u => u.IdempotencyKey == idempotencyKey && u.ApplicationId == applicationId)
                  .ExecuteCommandAsync();
     }
 
@@ -396,8 +400,9 @@ public class GameOrderShipService
 
     private async Task<Entity.Business.Game.GameAreaEntity> GetGameAreaAsync(Entity.Business.Game.GameOrderEntity gameOrderEntity)
     {
-        return await _db.Queryable<Entity.Business.Game.GameAreaEntity>().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == gameOrderEntity.AreaId)
-               ?? throw new Exception("区服不存在");
+        return await _db.Queryable<Entity.Business.Game.GameAreaEntity>().FirstAsync(u => u.Id == gameOrderEntity.AreaId
+            && u.ApplicationId == gameOrderEntity.ApplicationId && u.ApplicationId > 0 && u.IsDeleted == false)
+               ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
     private async Task<long> GetRoleIdAsync(Entity.Business.Game.GameOrderEntity gameOrderEntity)
@@ -407,7 +412,8 @@ public class GameOrderShipService
             throw new Exception("角色ID无效");
         }
 
-        var gameRoleEntity = await _db.Queryable<Entity.Business.Game.GameRoleEntity>().FirstAsync(u => u.Id == roleId);
+        var gameRoleEntity = await _db.Queryable<Entity.Business.Game.GameRoleEntity>().FirstAsync(u => u.Id == roleId
+            && u.AreaId == gameOrderEntity.AreaId && u.IsDeleted == false);
         if (gameRoleEntity == null)
         {
             throw new Exception("角色不存在");

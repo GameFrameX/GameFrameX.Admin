@@ -27,7 +27,7 @@ public sealed class PublicCallbackResolutionMiddleware
         var result = routeResolver.Resolve(context);
         if (!result.IsSuccess)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status400BadRequest, result.ErrorMessage ?? string.Empty);
+            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status404NotFound, result.ErrorMessage ?? string.Empty);
             return;
         }
 

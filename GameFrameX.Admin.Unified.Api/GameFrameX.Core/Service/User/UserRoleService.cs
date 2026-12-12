@@ -106,7 +106,10 @@ public class UserRoleService
         var systemUserRoleList = await _systemUserRoleRepository.AsQueryable()
                                                          .Includes(u => u.RoleEntity)
                                                          .Where(u => u.UserId == userId).ToListAsync();
-        return systemUserRoleList.Where(u => u.RoleEntity != null).Select(u => u.RoleEntity.Adapt<RoleResponse>()).ToList();
+        // 账号的平台角色输出不能混入应用模板；模板只能通过当前应用成员关系生效。
+        return systemUserRoleList.Where(u => u.RoleEntity != null && u.RoleEntity.Usage == RoleUsageEnum.Platform
+            && u.RoleEntity.IsEnabled != false && u.RoleEntity.IsDeleted != true)
+            .Select(u => u.RoleEntity.Adapt<RoleResponse>()).ToList();
     }
 
     /// <summary>
@@ -119,7 +122,8 @@ public class UserRoleService
         return await _systemUserRoleRepository.AsQueryable()
                                        .InnerJoin<RoleEntity>((userRole, role) => userRole.RoleId == role.Id)
                                        .Where((userRole, role) => userRole.UserId == userId)
-                                       .Where((userRole, role) => (role.IsEnabled == null || role.IsEnabled == true)
+                                       .Where((userRole, role) => role.Usage == RoleUsageEnum.Platform
+                                           && (role.IsEnabled == null || role.IsEnabled == true)
                                            && (role.IsDeleted == null || role.IsDeleted == false))
                                        .Select((userRole, role) => userRole.RoleId).ToListAsync();
     }

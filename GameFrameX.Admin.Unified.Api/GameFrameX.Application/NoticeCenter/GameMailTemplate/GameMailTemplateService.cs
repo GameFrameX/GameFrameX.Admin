@@ -29,7 +29,8 @@ public class GameMailTemplateService
                          .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
                          .WhereIF(input.CategoryId.HasValue, u => u.CategoryId == input.CategoryId.Value)
                          .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
-                         .LeftJoin<Entity.Business.Game.GameMailTemplateCategoryEntity>((t, c) => t.CategoryId == c.Id)
+                         // 分类标题也属于应用内容，损坏的跨应用外键不能带出名称。
+                         .LeftJoin<Entity.Business.Game.GameMailTemplateCategoryEntity>((t, c) => t.CategoryId == c.Id && c.ApplicationId == t.ApplicationId && c.IsDeleted == false)
                          .Select((t, c) => new GameMailTemplateResponse
                          {
                              Id = t.Id,
@@ -58,8 +59,16 @@ public class GameMailTemplateService
     /// <summary>
     /// 更新前校验记录存在。
     /// </summary>
+    protected override async Task OnAddingAsync(AddGameMailTemplateEntityRequest input)
+    {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), "api/gameMailTemplate/add");
+    }
+
     protected override async Task OnUpdatingAsync(UpdateGameMailTemplateEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), "api/gameMailTemplate/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {

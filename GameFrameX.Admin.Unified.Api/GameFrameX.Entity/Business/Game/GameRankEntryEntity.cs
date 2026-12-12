@@ -11,9 +11,13 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarTable(null, "游戏排行榜条目")]
 [BusinessTable]
 [IncrementTable]
-[SugarIndex("ux_game_rank_entry", nameof(RankType), OrderByType.Asc, nameof(GroupId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_rank_entry", nameof(ApplicationId), OrderByType.Asc, nameof(RankType), OrderByType.Asc, nameof(GroupId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
 public class GameRankEntryEntity : EntityBasicSelect
 {
+    /// <summary>排行榜所属应用，共享玩家身份不能单独确定归属。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
     /// 榜单类型（1=BakeOut 烘焙 / 2=Multi 组队 / 3=Weekly1 周榜一 / 4=Weekly2 周榜二）
     /// </summary>

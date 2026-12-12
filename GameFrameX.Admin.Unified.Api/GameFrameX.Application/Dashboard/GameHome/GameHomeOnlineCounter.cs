@@ -4,7 +4,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Application.Dashboard.GameHome;
 
 /// <summary>
-/// 全服在线人数聚合器
+/// 指定应用的在线人数聚合器
 /// <para>「启用且配置管理地址的区服，按 Control 能力前缀调用 GetOnlinePlayer 求和」逻辑的唯一实现，
 /// 供 <c>GameHomeService</c>（实时读数）与 <c>GameHomeOnlineSampleJob</c>（采样落表）复用，
 /// 语义继承 ：区服不可达 / 未配置 ControlApiPrefix 时按 0 计。</para>
@@ -12,14 +12,18 @@ namespace GameFrameX.Application.Dashboard.GameHome;
 public static class GameHomeOnlineCounter
 {
     /// <summary>
-    /// 按指定主库连接聚合全服在线人数。无可用区服时返回 0。
+    /// 按指定应用的有效区服聚合在线人数。调用者负责在读取前完成应用和来源动作授权。
     /// </summary>
     /// <param name="mainDb">主库业务连接。</param>
     /// <param name="httpClientFactory">HTTP 客户端工厂。</param>
+    /// <param name="applicationId">已确认的目标应用 / Authorized target application</param>
     /// <returns>启用区服在线人数之和。</returns>
-    public static async Task<int> GetTotalOnlineAsync(ISqlSugarClient mainDb, IHttpClientFactory httpClientFactory)
+    public static async Task<int> GetTotalOnlineAsync(ISqlSugarClient mainDb, IHttpClientFactory httpClientFactory, long applicationId)
     {
         var areas = await mainDb.Queryable<Entity.Business.Game.GameAreaEntity>()
+                                  // 系统采样与实时读取都必须明确应用，不保留全库聚合入口。
+                                  .Where(u => u.ApplicationId == applicationId)
+                                  .Where(u => u.IsDeleted == false)
                                   .Where(u => u.IsEnabled == true && u.HttpManageUrl != null && u.HttpManageUrl != "")
                                   .ToListAsync();
 

@@ -47,14 +47,47 @@ public class GameAppPackageResolver
     }
 
     /// <summary>
-    /// 解析包名（纯内存查找，0 次 DB）。仅当子包启用且继承模式为 <see cref="InheritanceModeEnum.Inherit"/> 时返回母包名；否则原样返回子包名。
+    /// 根据服务端登记的唯一启用分包确定应用；缺失、重名或无效归属均不推测默认应用。
+    /// </summary>
+    /// <remarks>Resolve ownership from a unique enabled server-side package registration.</remarks>
+    public long? ResolveApplicationId(string? packageName)
+    {
+        if (string.IsNullOrWhiteSpace(packageName)) return null;
+        var owners = _database.Queryable<GameAppPackageEntity>()
+            .Where(p => p.PackageName == packageName && p.IsEnabled == true && p.IsDeleted == false)
+            .Select(p => p.ApplicationId).Distinct().Take(2).ToList();
+        if (owners.Count != 1 || owners[0] <= 0) return null;
+        var applicationId = owners[0];
+        return _database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>()
+            .Any(a => a.Id == applicationId && a.IsEnabled == true && a.IsDeleted == false) ? applicationId : null;
+    }
+
+    /// <summary>核验签名凭证及可选包名；已明确提供的包名不能改写凭证所属应用。</summary>
+    /// <remarks>Validate signed ownership and the optional registered package name.</remarks>
+    public async Task<long> RequireApplicationAsync(HttpContext context, string? packageName = null, long? areaId = null)
+    {
+        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context, areaId: areaId);
+        if (!string.IsNullOrWhiteSpace(packageName) && !await _database.Queryable<GameAppPackageEntity>()
+            .AnyAsync(p => p.ApplicationId == applicationId && p.PackageName == packageName && p.IsEnabled == true && p.IsDeleted == false))
+            throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
+        return applicationId;
+    }
+
+    /// <summary>
+    /// 按唯一分包归属解析母包，跨应用父子关系不参与回退。
     /// </summary>
     public string Resolve(string sourcePackageName)
     {
+        var applicationId = ResolveApplicationId(sourcePackageName);
+        return applicationId.HasValue ? Resolve(sourcePackageName, applicationId.Value) : sourcePackageName;
+    }
+
+    /// <summary>复用调用方已核验的应用归属查找母包，避免一次请求重复解析归属。</summary>
+    internal string Resolve(string sourcePackageName, long applicationId)
+    {
         var cache = RefreshCacheIfChanged().Packages;
-        return cache.TryGetValue(sourcePackageName, out var masterName)
-                   ? masterName
-                   : sourcePackageName;
+        return cache.TryGetValue((applicationId, sourcePackageName), out var masterName)
+            ? masterName : sourcePackageName;
     }
 
     /// <summary>
@@ -91,13 +124,13 @@ public class GameAppPackageResolver
                               .ToList()
                           : new List<GameAppPackageEntity>();
 
-        var cache = new ConcurrentDictionary<string, string>();
+        var cache = new ConcurrentDictionary<(long, string), string>();
         foreach (var pkg in children)
         {
-            var masterName = masters.FirstOrDefault(m => m.Id == pkg.ParentPackageId)?.PackageName;
+            var masterName = masters.FirstOrDefault(m => m.Id == pkg.ParentPackageId && m.ApplicationId == pkg.ApplicationId)?.PackageName;
             if (masterName != null)
             {
-                cache[pkg.PackageName] = masterName;
+                cache[(pkg.ApplicationId, pkg.PackageName)] = masterName;
             }
         }
 
@@ -158,7 +191,7 @@ public class GameAppPackageResolver
 
     private sealed class PackageCache
     {
-        public PackageCache(PackageCacheSignal signal, ConcurrentDictionary<string, string> packages)
+        public PackageCache(PackageCacheSignal signal, ConcurrentDictionary<(long, string), string> packages)
         {
             Signal = signal;
             Packages = packages;
@@ -166,6 +199,6 @@ public class GameAppPackageResolver
 
         public PackageCacheSignal Signal { get; }
 
-        public ConcurrentDictionary<string, string> Packages { get; }
+        public ConcurrentDictionary<(long, string), string> Packages { get; }
     }
 }

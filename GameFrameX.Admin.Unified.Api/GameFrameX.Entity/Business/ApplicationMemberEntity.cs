@@ -20,7 +20,7 @@ public class ApplicationMemberEntity : EntityBase
     /// <remarks>
     /// Application identifier.
     /// </remarks>
-    [SugarColumn(ColumnDescription = "应用Id", DefaultValue = "0")]
+    [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
     /// <summary>

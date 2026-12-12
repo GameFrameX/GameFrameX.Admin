@@ -11,12 +11,12 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Client.Api.GameUser.Dto;
 
 /// <summary>
-/// 匿名设备登录输入参数（A1：承接旧 SSO Lookup 语义——按设备标识找号或建号）
+/// 既有设备绑定的重登参数；必须携带有效本人会话，不支持仅凭设备标识匿名登录或建号。
 /// </summary>
 public sealed class LoginDeviceRequest
 {
     /// <summary>
-    /// 设备标识（主绑定键，对应客户端 DeviceInfo.GetDeviceID）
+    /// 设备绑定标识（对应客户端 DeviceInfo.GetDeviceID），仅用于查找本人既有绑定，不是身份凭证。
     /// </summary>
     [Required(ErrorMessage = "设备标识不能为空")]
     public string DeviceId { get; set; } = null!;

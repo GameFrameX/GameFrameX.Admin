@@ -62,7 +62,7 @@ Admin/
 
 - .NET 10 SDK
 - Node.js ≥ 20（推荐 20）+ pnpm ≥ 11.5.2（`corepack enable`）
-- 没有数据库也行——本地源码直跑默认 SQLite 零配置；生产用 PostgreSQL / MySQL 等 34 种 DbType
+- 可达的 PostgreSQL（本地源码默认连接 `127.0.0.1:5432/gameframex_admin`）；本地开发也可显式选择 SQLite
 
 ### 步骤
 
@@ -238,11 +238,11 @@ docker compose -f docker-compose.admin.yml up -d --build
 
 ## 数据库
 
-**默认零配置**：本地源码直跑默认 SQLite（仓库根 `db/` 下），生产用 PostgreSQL（也支持 MySQL / Oracle 等共 34 种 DbType）。`GameFrameX.Application/Configuration/Database.json` 是单一连接串来源（三 host 共享，改一处三处生效）。
+**默认 PostgreSQL**：未显式覆盖时，三个宿主连接 `127.0.0.1:5432/gameframex_admin`，启动需要可达的 PostgreSQL；凭据通过 Npgsql 的 `PGUSER` / `PGPASSWORD` 注入（现有 Compose 默认用户名为 `gameframex`）。共享默认配置在 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/Configuration/Database.json`；数据库兼容范围沿用项目的 SqlSugar provider，本地开发和测试仍可显式使用 SQLite。
 
 - 单主库模型：三个 host 共用一个主库，实体归属由边界规则决定（见上文「身份与作用域」）。
 - 2.0 仅面向全新部署：不存在旧版本历史数据，不提供旧库升级、迁移脚本或兼容层；只支持新库初始化。
-换库连接串写法（34 种 DbType 速查表，折叠于后端 README 数据库段）与环境变量成对覆盖（`DBTYPE` + `CONNECTIONSTRING`）等部署细节见 [后端 README · 数据库](GameFrameX.Admin.Unified.Api/README.zh-CN.md#数据库默认零配置生产用-postgresql)。
+换库连接串写法（34 种 DbType 速查表，折叠于后端 README 数据库段）与环境变量成对覆盖（`DBTYPE` + `CONNECTIONSTRING`）等部署细节见 [后端 README · 数据库](GameFrameX.Admin.Unified.Api/README.zh-CN.md#数据库默认-postgresql)。
 
 > SQLite 只面向本地开发。生产禁用——并发写入弱、无独立服务进程、备份恢复与运维监控能力不足。
 

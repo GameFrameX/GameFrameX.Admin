@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.GameAppVersionDefinition.Dto;
 using GameFrameX.Entity.Business.Game;
 
@@ -50,9 +51,11 @@ public class GameAppVersionDefinitionService
     [ApiDescriptionSettings(Name = "Select")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppVersionDefinition/select");
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await Repository.AsQueryable()
+                                    .Where(u => u.ApplicationId == applicationId)
                                     .Where(u => u.IsDeleted == false)
                                     .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
                                     .Take(pageSize)
@@ -64,9 +67,11 @@ public class GameAppVersionDefinitionService
 
     private async Task CheckNameUniqueAsync(string name, long? excludeId = null)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/gameAppVersionDefinition/update" : "api/gameAppVersionDefinition/add");
         var exists = excludeId.HasValue
-                         ? await Repository.IsAnyAsync(x => x.Name == name && x.Id != excludeId.Value)
-                         : await Repository.IsAnyAsync(x => x.Name == name);
+                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name && x.Id != excludeId.Value)
+                         : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name);
         if (exists)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);

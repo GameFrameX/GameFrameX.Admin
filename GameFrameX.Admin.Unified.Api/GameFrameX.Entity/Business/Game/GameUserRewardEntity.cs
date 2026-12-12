@@ -11,9 +11,13 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarTable(null, "游戏玩家奖励记录")]
 [BusinessTable]
 [IncrementTable]
-[SugarIndex("ux_game_user_reward_user_key", nameof(UserId), OrderByType.Asc, nameof(RewardKey), OrderByType.Asc, true)]
+[SugarIndex("ux_game_user_reward_user_key", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, nameof(RewardKey), OrderByType.Asc, true)]
 public class GameUserRewardEntity : EntityBasicSelect
 {
+    /// <summary>奖励所属应用，共享玩家身份不能单独确定归属。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
     /// <summary>
     /// 玩家 id
     /// </summary>

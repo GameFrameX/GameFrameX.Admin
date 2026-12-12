@@ -93,7 +93,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
         {
             // 并发同键由账本唯一索引仲裁：输家重读既有行按状态判定；重读无行 = 非冲突异常，原样上抛
             var existing = await _db.Queryable<GameOrderFulfillmentEntity>()
-                                     .FirstAsync(u => u.IdempotencyKey == newRecord.IdempotencyKey);
+                                     .FirstAsync(u => u.IdempotencyKey == newRecord.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId);
             if (existing == null)
             {
                 throw;
@@ -114,7 +114,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
                                 .SetColumns(u => u.UpdateTime == _ledgerTemplate.CreatedTime)
                                 .SetColumns(u => u.UpdatedId == _ledgerTemplate.OperatorId)
                                 .SetColumns(u => u.UpdatedName == _ledgerTemplate.CreatedName)
-                                .Where(u => u.IdempotencyKey == newRecord.IdempotencyKey && u.Status == FulfillmentStatusEnum.Failed)
+                                .Where(u => u.IdempotencyKey == newRecord.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId && u.Status == FulfillmentStatusEnum.Failed)
                                 .ExecuteCommandAsync();
             return rows == 1;
         }
@@ -132,7 +132,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
         var rows = await _db.Updateable<GameOrderFulfillmentEntity>()
                             .SetColumns(u => u.Status == FulfillmentStatusEnum.Success)
                             .SetColumns(u => u.FailureReason == null)
-                            .Where(u => u.IdempotencyKey == request.Identifier.IdempotencyKey && u.Status == FulfillmentStatusEnum.Pending)
+                            .Where(u => u.IdempotencyKey == request.Identifier.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId && u.Status == FulfillmentStatusEnum.Pending)
                             .ExecuteCommandAsync();
         if (rows == 0)
         {
@@ -151,7 +151,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
         // 落定失败：仅 Pending 可翻 Failed；失败原因（业务事实）由服务先行写入
         var rows = await _db.Updateable<GameOrderFulfillmentEntity>()
                             .SetColumns(u => u.Status == FulfillmentStatusEnum.Failed)
-                            .Where(u => u.IdempotencyKey == request.Identifier.IdempotencyKey && u.Status == FulfillmentStatusEnum.Pending)
+                            .Where(u => u.IdempotencyKey == request.Identifier.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId && u.Status == FulfillmentStatusEnum.Pending)
                             .ExecuteCommandAsync();
         if (rows == 0)
         {
@@ -168,7 +168,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
         }
 
         var entity = await _db.Queryable<GameOrderFulfillmentEntity>()
-                              .FirstAsync(u => u.IdempotencyKey == identifier.IdempotencyKey);
+                              .FirstAsync(u => u.IdempotencyKey == identifier.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId);
         if (entity == null)
         {
             return null;
@@ -195,7 +195,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
     private async Task EnsureRecordExistsAsync(IdempotencyRecordIdentifier identifier)
     {
         var exists = await _db.Queryable<GameOrderFulfillmentEntity>()
-                              .AnyAsync(u => u.IdempotencyKey == identifier.IdempotencyKey);
+                              .AnyAsync(u => u.IdempotencyKey == identifier.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId);
         if (!exists)
         {
             throw new InvalidOperationException($"幂等记录不存在，无法落定：scope={identifier.IdempotencyScope} key={identifier.IdempotencyKey}");

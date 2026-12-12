@@ -84,7 +84,7 @@ Client API 和 Hub API 都更"瘦"：Client API 只引用 Entity + Payment，不
 | 缓存 | Memory / Redis | 本机内存够用，多机就上 Redis |
 | 定时任务 | 项目自有 Scheduler | 任务存数据库，多实例能协调，不会重复跑 |
 | 日志 | 数据库 + ElasticSearch + Serilog | 操作日志进库，大数据量走 ES |
-| 数据库 | SQLite（本地默认）/ PostgreSQL（生产），也支持 MySQL / Oracle 等十余种 | 换库连接串写法见换库连接串写法见[数据库段速查表](#数据库默认零配置生产用-postgresql) |
+| 数据库 | 默认 PostgreSQL；本地开发/测试可显式使用 SQLite，其他数据库沿用项目 SqlSugar provider 的支持 | 连接串写法见[数据库段速查表](#数据库默认-postgresql) |
 | 容器化 | Docker Compose | 一条命令把三个主机都跑起来 |
 
 ---
@@ -165,11 +165,11 @@ GameFrameX.Admin.Unified.Api/
 
 - .NET 10 SDK
 - Visual Studio 2022 / Rider / VS Code，挑个你顺手的
-- 数据库不需要预装：本地源码直跑默认用 SQLite（文件落在仓库根 `db/` 目录）；要连 PostgreSQL 时再装，或直接用下面的 Docker Compose（内置 PG）
+- 可达的 PostgreSQL：可使用本地安装，或下面现有的 Docker Compose（内置 PG）
 
-### 数据库：默认零配置，生产用 PostgreSQL
+### 数据库：默认 PostgreSQL
 
-**本地源码直跑（默认 SQLite）**：什么都不用配。默认连接在 `GameFrameX.Application/Configuration/Database.json` 里，三个 host 共享仓库根 `db/` 目录下的同一份 SQLite 库文件（WAL 模式）。约定是**在仓库根目录执行 `dotnet run`**（连接串相对进程工作目录解析）。
+**源码直跑（默认 PostgreSQL）**：三个宿主共享 `GameFrameX.Application/Configuration/Database.json`，默认连接 `Host=127.0.0.1;Port=5432;Database=gameframex_admin;`，启动需要可达的 PostgreSQL。凭据通过 Npgsql 的 `PGUSER` / `PGPASSWORD` 注入（现有 Compose 默认用户名为 `gameframex`），默认配置不保存凭据。仍可通过 `--DbType Sqlite --ConnectionString "DataSource=./db/GameFrameX.Admin.db;"` 显式使用 SQLite；相对路径按进程工作目录解析，三个宿主需从同一目录启动才能共享文件。测试 fixture 继续使用各自的临时 SQLite。
 
 注意：SQLite 只面向本地开发/调试。线上/生产环境禁止使用 SQLite（并发写入弱、无独立服务进程、备份恢复与运维监控能力不足），请用 PostgreSQL。
 

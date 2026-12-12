@@ -196,6 +196,8 @@ const props = withDefaults(defineProps<{
   /** 是否显示导出按钮，默认 false（显式 opt-in——后端 Export 端点是逐服务显式提供的，
    *  未提供端点的页面显示按钮只会得到 404 死按钮；叠加 `${authPrefix}:export` 权限码） */
   showExport?: boolean
+  /** 仅当导出服务名与动作权限前缀不同时指定。 */
+  exportService?: string
   /** 导出时携带的查询条件，应与 pageApi 入参一致（命中数据范围） */
   exportQuery?: any
 }>(), {
@@ -297,7 +299,7 @@ async function onExport() {
       columns: exportColumns,
       query: props.exportQuery ?? {},
     }
-    const res = await service.post(`/api/${props.authPrefix}/export`, input, {
+    const res = await service.post(`/api/${props.exportService || props.authPrefix}/export`, input, {
       responseType: 'blob',
       headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
     })

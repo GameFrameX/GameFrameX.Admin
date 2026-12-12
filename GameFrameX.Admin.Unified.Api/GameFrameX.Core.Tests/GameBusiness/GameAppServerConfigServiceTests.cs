@@ -5,7 +5,7 @@ using GameFrameX.Application.ClientDelivery.GameAppServerConfig;
 using GameFrameX.Application.ClientDelivery.GameAppServerConfig.Dto;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Extension;
-using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Entity.Business.Game.ServerConfig;
 using SqlSugar;
 
@@ -18,20 +18,12 @@ namespace GameFrameX.Core.Tests.GameBusiness;
 /// </summary>
 public sealed class GameAppServerConfigServiceTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"game_server_config_{Guid.NewGuid():N}.db");
-    private readonly SqlSugarScope _db;
+    private readonly LegacyAdminTestDatabase _database = new("gameAppServerConfig/add", "gameAppServerConfig/update", "gameAppServerConfig/page");
+    private SqlSugarScope _db => _database.MainDb;
 
     public GameAppServerConfigServiceTests()
     {
-        var config = new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _db = new SqlSugarScope(config);
-        SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
-        _db.CodeFirst.InitTables(typeof(GameAppServerConfigEntity));
+        _database.InitBusinessTables(typeof(GameAppServerConfigEntity));
     }
 
     /// <summary>
@@ -41,13 +33,13 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
     public async Task Add_ComputesMd5FromNormalizedConfig_IgnoresClientInput()
     {
         var service = CreateService();
-        var row = await service.AddAsync(new AddGameAppServerConfigRequest
+        var row = await _database.CallAsync("gameAppServerConfig/add", () => service.AddAsync(new AddGameAppServerConfigRequest
         {
             Key = "frame",
             Config = "{ \"list\": [1, 2] }", // 带空白，归一化后应与紧凑形同 md5
             Md5 = "attacker-forged-md5",
             Enabled = true,
-        });
+        }));
 
         Assert.Equal(Md5Of("{\"list\":[1,2]}"), row.Md5);
         var stored = await _db.Queryable<GameAppServerConfigEntity>().FirstAsync(u => u.Id == row.Id);
@@ -62,11 +54,11 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
     public async Task Add_RejectsInvalidJson()
     {
         var service = CreateService();
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(new AddGameAppServerConfigRequest
+        await Assert.ThrowsAsync<BusinessException>(() => _database.CallAsync("gameAppServerConfig/add", () => service.AddAsync(new AddGameAppServerConfigRequest
         {
             Key = "badge",
             Config = "not-a-json{",
-        }));
+        })));
     }
 
     /// <summary>
@@ -77,11 +69,11 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
     {
         var service = CreateService();
         await InsertAsync("frame", "{}");
-        await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(new AddGameAppServerConfigRequest
+        await Assert.ThrowsAsync<BusinessException>(() => _database.CallAsync("gameAppServerConfig/add", () => service.AddAsync(new AddGameAppServerConfigRequest
         {
             Key = "frame",
             Config = "{}",
-        }));
+        })));
     }
 
     /// <summary>
@@ -93,7 +85,7 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
         await InsertAsync("frame", "{}");
         await InsertAsync("badge", "{}");
         var service = CreateService();
-        var page = await service.PageAsync(new PageGameAppServerConfigRequest { Key = "frame", Enabled = true });
+        var page = await _database.CallAsync("gameAppServerConfig/page", () => service.PageAsync(new PageGameAppServerConfigRequest { Key = "frame", Enabled = true }));
         Assert.Equal("frame", Assert.Single(page.Items).Key);
     }
 
@@ -104,20 +96,20 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
     public async Task Update_ChangedConfig_RecomputesMd5()
     {
         var service = CreateService();
-        var row = await service.AddAsync(new AddGameAppServerConfigRequest
+        var row = await _database.CallAsync("gameAppServerConfig/add", () => service.AddAsync(new AddGameAppServerConfigRequest
         {
             Key = "notify",
             Config = "{\"throttle\":1}",
-        });
+        }));
 
-        await service.UpdateAsync(new UpdateGameAppServerConfigRequest
+        await _database.CallAsync("gameAppServerConfig/update", () => service.UpdateAsync(new UpdateGameAppServerConfigRequest
         {
             Id = row.Id,
             RowVersion = row.RowVersion,
             Key = "notify",
             Config = "{\"throttle\":2}",
             Enabled = true,
-        });
+        }));
 
         var stored = await _db.Queryable<GameAppServerConfigEntity>().FirstAsync(u => u.Id == row.Id);
         Assert.NotEqual(row.Md5, stored.Md5);
@@ -131,20 +123,20 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
     public async Task Update_SameContent_KeepsMd5()
     {
         var service = CreateService();
-        var row = await service.AddAsync(new AddGameAppServerConfigRequest
+        var row = await _database.CallAsync("gameAppServerConfig/add", () => service.AddAsync(new AddGameAppServerConfigRequest
         {
             Key = "general_conf",
             Config = "{\"flag\":true}",
-        });
+        }));
 
-        await service.UpdateAsync(new UpdateGameAppServerConfigRequest
+        await _database.CallAsync("gameAppServerConfig/update", () => service.UpdateAsync(new UpdateGameAppServerConfigRequest
         {
             Id = row.Id,
             RowVersion = row.RowVersion,
             Key = "general_conf",
             Config = "{ \"flag\" : true }", // 语义相同，仅空白不同
             Enabled = true,
-        });
+        }));
 
         var stored = await _db.Queryable<GameAppServerConfigEntity>().FirstAsync(u => u.Id == row.Id);
         Assert.Equal(row.Md5, stored.Md5);
@@ -157,35 +149,37 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
     public async Task Update_TogglesEnabled()
     {
         var service = CreateService();
-        var row = await service.AddAsync(new AddGameAppServerConfigRequest
+        var row = await _database.CallAsync("gameAppServerConfig/add", () => service.AddAsync(new AddGameAppServerConfigRequest
         {
             Key = "bakeOut",
             Config = "{}",
             Enabled = true,
-        });
+        }));
 
-        await service.UpdateAsync(new UpdateGameAppServerConfigRequest
+        await _database.CallAsync("gameAppServerConfig/update", () => service.UpdateAsync(new UpdateGameAppServerConfigRequest
         {
             Id = row.Id,
             RowVersion = row.RowVersion,
             Key = "bakeOut",
             Config = "{}",
             Enabled = false,
-        });
+        }));
 
         var stored = await _db.Queryable<GameAppServerConfigEntity>().FirstAsync(u => u.Id == row.Id);
         Assert.False(stored.Enabled);
     }
 
     /// <summary>
-    /// 无旧应用上下文时可以读取主库所有配置。
+    /// 已授权应用可读取本应用的全部配置。
     /// </summary>
     [Fact]
-    public async Task Page_WithoutLegacyContext_ReturnsMainDatabaseRows()
+    public async Task Page_WithAuthorizedApplication_ReturnsApplicationRows()
     {
         await InsertAsync("frame", "{}");
         await InsertAsync("badge", "{}");
-        var page = await CreateService().PageAsync(new PageGameAppServerConfigRequest());
+        var service = CreateService();
+        await _database.AssertDeniedAsync("gameAppServerConfig/page", () => service.PageAsync(new PageGameAppServerConfigRequest()));
+        var page = await _database.CallAsync("gameAppServerConfig/page", () => service.PageAsync(new PageGameAppServerConfigRequest()));
         Assert.Equal(2, page.Items.Count());
     }
 
@@ -201,6 +195,7 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
         await _db.Insertable(new GameAppServerConfigEntity
         {
             Id = _nextSeedId++,
+            ApplicationId = _database.ApplicationId,
             Key = key,
             Config = config,
             Md5 = Md5Of(config),
@@ -218,12 +213,5 @@ public sealed class GameAppServerConfigServiceTests : IDisposable
         return Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(normalizedConfig))).ToLowerInvariant();
     }
 
-    public void Dispose()
-    {
-        _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
-    }
+    public void Dispose() => _database.Dispose();
 }

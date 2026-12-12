@@ -54,18 +54,20 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     /// <returns>匹配的实体，如果未找到则返回 null</returns>
     public async Task<TEntity?> MatchAsync(TRequest request)
     {
+        var applicationId = Resolver.ResolveApplicationId(request.PackageName);
+        if (!applicationId.HasValue) return null;
         // 第1轮：原始包名匹配
-        var result = await TryMatchWithFallbackAsync(request);
+        var result = await TryMatchWithFallbackAsync(request, applicationId.Value);
 
         // 第2轮：母包包名匹配
         if (result == null)
         {
-            var masterName = Resolver.Resolve(request.PackageName);
+            var masterName = Resolver.Resolve(request.PackageName, applicationId.Value);
             if (!string.IsNullOrEmpty(masterName) && masterName != request.PackageName)
             {
                 // 创建新的请求对象，使用母包包名
                 var masterRequest = CloneRequestWithPackage(request, masterName);
-                result = await TryMatchWithFallbackAsync(masterRequest);
+                result = await TryMatchWithFallbackAsync(masterRequest, applicationId.Value);
             }
         }
 
@@ -75,41 +77,50 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     /// <summary>
     /// 在主库顺序执行六级回退。
     /// </summary>
-    protected virtual async Task<TEntity?> TryMatchWithFallbackAsync(TRequest request)
+    protected virtual async Task<TEntity?> TryMatchWithFallbackAsync(TRequest request, long applicationId)
     {
         // 第1级: 完全匹配所有参数
-        var result = await Repository.GetFirstAsync(BuildExactPredicates(request));
+        var result = await FindAsync(BuildExactPredicates(request), applicationId);
         // 第2级: 默认语言
         if (result == null)
         {
-            result = await Repository.GetFirstAsync(BuildPredicatesWithDefaultLanguage(request));
+            result = await FindAsync(BuildPredicatesWithDefaultLanguage(request), applicationId);
         }
 
         // 第3级: 默认语言 + 默认渠道（或请求渠道）
         if (result == null)
         {
-            result = await Repository.GetFirstAsync(BuildPredicatesWithDefaultChannel(request));
+            result = await FindAsync(BuildPredicatesWithDefaultChannel(request), applicationId);
         }
 
         // 第4级: 默认版本
         if (result == null)
         {
-            result = await Repository.GetFirstAsync(BuildPredicatesWithDefaultVersion(request));
+            result = await FindAsync(BuildPredicatesWithDefaultVersion(request), applicationId);
         }
 
         // 第5级: 默认包名
         if (result == null)
         {
-            result = await Repository.GetFirstAsync(BuildPredicatesWithDefaultPackage(request));
+            result = await FindAsync(BuildPredicatesWithDefaultPackage(request), applicationId);
         }
 
         // 第6级: 默认平台
         if (result == null)
         {
-            result = await Repository.GetFirstAsync(BuildPredicatesWithDefaultPlatform(request));
+            result = await FindAsync(BuildPredicatesWithDefaultPlatform(request), applicationId);
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// 每一级回退均限定已验证的应用，默认配置不能跨应用命中。
+    /// </summary>
+    private Task<TEntity> FindAsync(Expression<Func<TEntity, bool>> predicate, long applicationId)
+    {
+        return Repository.AsQueryable().Where("application_id = @applicationId", new { applicationId })
+            .Where(predicate).FirstAsync();
     }
 
     /// <summary>

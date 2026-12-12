@@ -25,7 +25,7 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
         }
 
         var result = Judge(entity, TimerHelper.UnixTimeSeconds());
-        return new SignatureKeyLookup(result, kid, result == SignatureKeyLookupResult.Active ? RuntimeKeyMaterialCache.Decrypt(entity.Secret) : null);
+        return new SignatureKeyLookup(result, kid, result == SignatureKeyLookupResult.Active ? RuntimeKeyMaterialCache.Decrypt(entity.Secret) : null, entity.Id, entity.ApplicationId);
     }
 
     /// <inheritdoc />
@@ -39,7 +39,7 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
         return keys.Where(x => Judge(x, now) == SignatureKeyLookupResult.Active)
                    .OrderByDescending(x => x.CreatedTime)
                    .ThenByDescending(x => x.Id)
-                   .Select(x => new SignatureKeyMaterial(x.Kid, RuntimeKeyMaterialCache.Decrypt(x.Secret)))
+                   .Select(x => new SignatureKeyMaterial(x.Kid, RuntimeKeyMaterialCache.Decrypt(x.Secret), x.Id, x.ApplicationId))
                    .ToList();
     }
 
@@ -50,7 +50,7 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
     /// </summary>
     internal static SignatureKeyLookupResult Judge(AppSignatureKeyEntity key, long now)
     {
-        if (key.IsEnabled == false)
+        if (key.IsDeleted != false || key.IsEnabled != true)
         {
             return SignatureKeyLookupResult.Disabled;
         }
@@ -71,8 +71,9 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
     private async Task<AppSignatureKeyEntity?> GetKeyAsync(string kid)
     {
         // 元数据不缓存，跨宿主轮换、同秒撤销、删除与租约修改在下一请求立即生效。
-        return await _database.Queryable<AppSignatureKeyEntity>().ClearFilter()
-            .Where(key => key.Kid == kid && key.IsDeleted == false).FirstAsync();
+        var keys = await _database.Queryable<AppSignatureKeyEntity>().ClearFilter()
+            .Where(key => key.Kid == kid && key.IsDeleted == false).Take(2).ToListAsync();
+        return keys.Count == 1 ? keys[0] : null;
     }
 
 }

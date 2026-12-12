@@ -11,4 +11,8 @@ namespace GameFrameX.Entity.Business;
 [IncrementTable]
 public class ChannelDefinitionEntity : ChannelDefinition
 {
+    /// <summary>业务所属应用；平台公共渠道仍由独立全局表承载。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 }

@@ -48,10 +48,11 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
     /// <summary>
     /// 新增前标准化多语言字段。
     /// </summary>
-    protected override Task OnAddingAsync(AddGameAnnouncementEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameAnnouncementEntityRequest input)
     {
         NormalizeInput(input);
-        return Task.CompletedTask;
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), "api/gameAnnouncement/add");
     }
 
     /// <summary>
@@ -59,6 +60,8 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameAnnouncementEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), "api/gameAnnouncement/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {

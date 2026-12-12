@@ -1,5 +1,7 @@
 using System.Collections.Generic;
-using System.Security.Claims;
+using GameFrameX.Core.Tests.Application;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.RemoteConfig;
 using GameFrameX.Application.GmCenter.LiveOps.ConfigRollout;
 using GameFrameX.Application.GmCenter.LiveOps.ConfigRollout.Dto;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
@@ -26,29 +28,18 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
     private const long Area1001 = 2001;
     private const long SegmentSynced = 7001;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"online_rollout_{Guid.NewGuid():N}.db");
-    private readonly SqlSugarScope _scopeOwner;
-    private readonly SqlSugarScopeProvider _db;
+    private readonly LegacyAdminTestDatabase _database = new("gameOnlineConfigRollout/publish", "gameOnlineConfigRollout/rollback");
+    private readonly SqlSugarScope _db;
     private readonly FakeDispatchService _dispatch = new FakeDispatchService();
 
     public GameOnlineConfigRolloutServiceTests()
     {
-        var config = new ConnectionConfig
-        {
-            ConfigId = "online-rollout",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-rollout");
-        // 基础审计 AOP（同 SqlSugarClientConfig.AddSqlSugarClientService）：雪花 Id / CreatedTime / UpdateTime。
-        // 版本行经 service.PublishAsync 多次插入，无 AOP 时主键恒 0 撞唯一约束。
-        _db.Aop.DataExecuting = (oldValue, entityInfo) => SqlSugarAopHelper.HandleBaseAudit(oldValue, entityInfo);
-        SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _db = _database.MainDb;
+        _database.SeedAreaClassify(100);
+        _database.SeedArea(Area1001, 100);
         _db.CodeFirst.InitTables(
             typeof(GameOnlineConfigRolloutEntity),
-            typeof(GameOnlinePlayerSegmentEntity));
+            typeof(GameOnlinePlayerSegmentEntity), typeof(GameAppRemoteConfigEntity), typeof(OperationsParentMutationEntity));
     }
 
     /// <summary>
@@ -212,8 +203,19 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         };
     }
 
+    [Fact]
+    public async Task PublishAsync_WithoutMembershipOrActionPermission_DoesNotWriteOrDispatch()
+    {
+        await SeedAsync();
+        var service = CreateService();
+        await _database.AssertDeniedAsync("gameOnlineConfigRollout/publish", () => service.PublishAsync(NewPublish(50)));
+        Assert.Equal(0, await _db.Queryable<GameOnlineConfigRolloutEntity>().CountAsync());
+        Assert.Equal(0, _dispatch.PublishCalls);
+    }
+
     private GameOnlineConfigRolloutService CreateService()
     {
+        _database.CallAsync("gameOnlineConfigRollout/publish", () => Task.CompletedTask).GetAwaiter().GetResult();
         return new GameOnlineConfigRolloutService(
             Repository<GameOnlineConfigRolloutEntity>(),
             Repository<GameOnlinePlayerSegmentEntity>(),
@@ -223,10 +225,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
 
     private static CurrentUserContext CreateUserContext()
     {
-        var identity = new ClaimsIdentity("TestAuth");
-        var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity), };
-        var accessor = new HttpContextAccessor { HttpContext = httpContext, };
-        return new CurrentUserContext(accessor);
+        return new CurrentUserContext(new HttpContextAccessor());
     }
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
@@ -234,25 +233,29 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         return new SqlSugarRepository<T> { Context = _db, };
     }
 
-    private async Task SeedAsync()
+    private Task SeedAsync()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await _db.Insertable(new GameOnlinePlayerSegmentEntity
+        _database.Insert(new GameAppRemoteConfigEntity { Id = 9001, ApplicationId = _database.ApplicationId, Content = "{}", Package = "default" });
+        _database.Insert(new GameOnlinePlayerSegmentEntity
         {
             Id = SegmentSynced,
+            ApplicationId = _database.ApplicationId,
             Name = "synced-segment",
             SyncStatus = OnlinePlayerSegmentSyncStatus.Synced,
             CreatedTime = now,
             IsDeleted = false,
-        }).ExecuteCommandAsync();
-        await _db.Insertable(new GameOnlinePlayerSegmentEntity
+        });
+        _database.Insert(new GameOnlinePlayerSegmentEntity
         {
             Id = 7002,
+            ApplicationId = _database.ApplicationId,
             Name = "unsynced-segment",
             SyncStatus = OnlinePlayerSegmentSyncStatus.NotSynced,
             CreatedTime = now,
             IsDeleted = false,
-        }).ExecuteCommandAsync();
+        });
+        return Task.CompletedTask;
     }
 
     private sealed class FakeDispatchService : IOnlineLiveOpsDispatchService
@@ -308,10 +311,6 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
 
     public void Dispose()
     {
-        _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _database.Dispose();
     }
 }

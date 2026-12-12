@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.Security.Cryptography;
 using System.Text;
 using GameFrameX.Application.ClientDelivery.GameAppServerConfig.Dto;
@@ -55,13 +56,15 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
     }
 
     /// <summary>
-    /// 主库配置键唯一性校验，更新时排除自身。
+    /// 当前应用未软删配置键唯一性校验，停用不释放配置键，更新时排除自身。
     /// </summary>
     private async Task EnsureKeyUniqueAsync(string key, long? excludeId)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/gameAppServerConfig/update" : "api/gameAppServerConfig/add");
         var duplicated = excludeId == null
-            ? await Repository.GetFirstAsync(u => u.Key == key)
-            : await Repository.GetFirstAsync(u => u.Key == key && u.Id != excludeId);
+            ? await Repository.AsQueryable().ClearFilter().FirstAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Key == key)
+            : await Repository.AsQueryable().ClearFilter().FirstAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Key == key && u.Id != excludeId);
         if (duplicated != null)
         {
             throw BusinessError.Oh("配置键已存在：" + key);

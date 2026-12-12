@@ -8,6 +8,7 @@ using GameFrameX.Core.Option;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
 using SqlSugar;
+using GameFrameX.Core.Tests.Application;
 
 namespace GameFrameX.Core.Tests.System;
 
@@ -16,11 +17,12 @@ namespace GameFrameX.Core.Tests.System;
 // 用 Sqlite 双库 SqlSugarScope 种子数据，伪造 HttpMessageHandler 验证聚合、降级、计数与趋势桶行为。
 public class GameHomeServiceTests : IDisposable
 {
-    private const string ConfigId = "1001";
+    private const string ConfigId = "main";
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"game_home_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _db;
     private readonly FakeDbConnectionProvider _dbProvider;
+    private readonly ReadServiceTestAuthorization _authorization;
 
     public GameHomeServiceTests()
     {
@@ -45,11 +47,14 @@ public class GameHomeServiceTests : IDisposable
         mainScope.CodeFirst.InitTables<GameOrderEntity>();
         mainScope.CodeFirst.InitTables<GameUserEntity>();
         mainScope.CodeFirst.InitTables<GameHomeOnlineSampleEntity>();
+        mainScope.CodeFirst.InitTables<GameAppPlayerProfileEntity>();
+        _authorization = new ReadServiceTestAuthorization(mainScope, "api/gameHome/getOnline", "api/gameHome/overview", "api/gameHome/onlineTrend", "api/gameOrder/page", "api/gameUser/page", "api/gameArea/page");
         _dbProvider = new FakeDbConnectionProvider(_db, ConfigId);
     }
 
-    private GameHomeService CreateService(HttpClient? httpClient = null)
+    private GameHomeService CreateService(HttpClient? httpClient = null, string route = "api/gameHome/getOnline")
     {
+        _authorization.Enter(route);
         var client = httpClient ?? new HttpClient(new StubHandler(_ => throw new InvalidOperationException("should not call")));
         return new GameHomeService(new StubHttpClientFactory(client), _dbProvider.Database);
     }
@@ -149,7 +154,7 @@ public class GameHomeServiceTests : IDisposable
         await SeedAreaAsync(10001L, "", "", GameServerStatus.Online);
         await SeedAreaAsync(10002L, "", "", GameServerStatus.Maintenance);
         await SeedAreaAsync(10003L, "", "", GameServerStatus.Offline);
-        var service = CreateService();
+        var service = CreateService(route: "api/gameHome/overview");
 
         var result = await service.OverviewAsync();
 
@@ -170,7 +175,7 @@ public class GameHomeServiceTests : IDisposable
     [Fact]
     public async Task Overview_QueriesMainDatabaseDirectly()
     {
-        var service = CreateService();
+        var service = CreateService(route: "api/gameHome/overview");
 
         var result = await service.OverviewAsync();
         Assert.NotNull(result.Data);
@@ -186,7 +191,7 @@ public class GameHomeServiceTests : IDisposable
         await SeedSampleAsync(currentHour + 1800, 15);
         // 3 小时前的整点桶：正常回读
         await SeedSampleAsync(currentHour - 3 * 3600 + 900, 9);
-        var service = CreateService();
+        var service = CreateService(route: "api/gameHome/onlineTrend");
 
         var result = await service.OnlineTrendAsync();
 
@@ -208,7 +213,7 @@ public class GameHomeServiceTests : IDisposable
     [Fact]
     public async Task OnlineTrend_QueriesMainDatabaseDirectly()
     {
-        var service = CreateService();
+        var service = CreateService(route: "api/gameHome/onlineTrend");
 
         var result = await service.OnlineTrendAsync();
         Assert.NotNull(result.Data.Points);
@@ -220,6 +225,7 @@ public class GameHomeServiceTests : IDisposable
         await _db.GetConnectionScope(ConfigId).Insertable(new GameAreaEntity
         {
             Id = id,
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             CreatedId = 1,
             CreatedTime = now,
             CreatedName = "test",
@@ -260,6 +266,7 @@ public class GameHomeServiceTests : IDisposable
         await _db.GetConnectionScope(ConfigId).Insertable(new GameOrderEntity
         {
             Id = id,
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             CreatedId = 1,
             CreatedTime = createdTime,
             CreatedName = "test",
@@ -277,7 +284,7 @@ public class GameHomeServiceTests : IDisposable
             RoleId = "role-" + id,
             Amount = 100,
             Content = "test",
-            AreaId = 1,
+            AreaId = 10001,
             OrderId = "order-" + id,
             Sku = 1,
             ProductId = "sku-" + id,
@@ -332,6 +339,11 @@ public class GameHomeServiceTests : IDisposable
             WeChatId = string.Empty,
             DeviceId = string.Empty,
         }).ExecuteCommandAsync();
+        await _db.GetConnectionScope(ConfigId).Insertable(new GameAppPlayerProfileEntity
+        {
+            Id = id + 100000, ApplicationId = ReadServiceTestAuthorization.ApplicationId, UserId = id,
+            CreatedTime = createdTime, IsDeleted = false, CreatedName = "test", UpdatedName = "test", DeletedName = string.Empty,
+        }).ExecuteCommandAsync();
     }
 
     private async Task SeedSampleAsync(long sampleTime, int onlineCount)
@@ -339,6 +351,7 @@ public class GameHomeServiceTests : IDisposable
         await _db.GetConnectionScope(ConfigId).Insertable(new GameHomeOnlineSampleEntity
         {
             Id = 40000L + sampleTime % 100000,
+            ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             CreatedId = 0,
             CreatedTime = sampleTime,
             CreatedName = string.Empty,
@@ -359,6 +372,7 @@ public class GameHomeServiceTests : IDisposable
 
     public void Dispose()
     {
+        _authorization.Dispose();
         _db.Dispose();
         if (File.Exists(_dbPath))
         {

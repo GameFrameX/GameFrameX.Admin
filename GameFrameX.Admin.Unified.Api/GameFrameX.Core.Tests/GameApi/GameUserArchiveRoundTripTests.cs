@@ -20,7 +20,7 @@ public sealed class GameUserArchiveRoundTripTests
     public async Task UploadThenDownload_RoundTripsEveryBranchByteEquivalent()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 2001);
 
         var upload = await controller.Upload(CreateFullUpload(2001, 0));
         var uploadRoot = ClientApiResultReader.Read(upload);
@@ -60,7 +60,7 @@ public sealed class GameUserArchiveRoundTripTests
     public async Task Upload_PartialSyncList_DoesNotClearUntouchedBranches()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 2002);
 
         var first = await controller.Upload(CreateFullUpload(2002, 0));
         var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(first)).GetProperty("NewSyncTime").GetInt64();
@@ -91,7 +91,7 @@ public sealed class GameUserArchiveRoundTripTests
     public async Task Upload_SyncListWithEmptyArray_ClearsBranch()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 2003);
 
         var first = await controller.Upload(CreateFullUpload(2003, 0));
         var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(first)).GetProperty("NewSyncTime").GetInt64();
@@ -117,7 +117,7 @@ public sealed class GameUserArchiveRoundTripTests
     public async Task Upload_SyncTimeMismatch_ReturnsBodyRcode3_KeepsServerArchive()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 2004);
 
         var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
                                                        await controller.Upload(CreateFullUpload(2004, 0)))).GetProperty("NewSyncTime").GetInt64();
@@ -142,7 +142,7 @@ public sealed class GameUserArchiveRoundTripTests
     public async Task Upload_SuccessiveUploads_AdvanceNewSyncTime()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 2005);
 
         var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
                                                        await controller.Upload(CreateFullUpload(2005, 0)))).GetProperty("NewSyncTime").GetInt64();
@@ -156,7 +156,7 @@ public sealed class GameUserArchiveRoundTripTests
     public async Task Upload_SyncListNull_DoesNotThrow()
     {
         using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        var controller = CreateController(db, 2006);
 
         // 客户端发 "syncList": null 会覆盖 property initializer = new()，InSyncList 必须 null 兜底
         // 否则 22 个 InSyncList 调用首个就 NRE（线上崩溃复现）
@@ -174,12 +174,12 @@ public sealed class GameUserArchiveRoundTripTests
         Assert.Equal(0, data.GetProperty("Energy").GetArrayLength());
     }
 
-    private static GameUserArchiveController CreateController(ClientApiTestDb db)
+    private static GameUserArchiveController CreateController(ClientApiTestDb db, long userId)
     {
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
         var dbProvider = db.MainDb;
         var repository = new Repository<GameUserArchiveEntity>(db.MainDb);
-        return new GameUserArchiveController(repository);
+        return PlayerBusinessTestContext.Attach(new GameUserArchiveController(repository), db, userId);
     }
 
     private static GameUserArchiveUserBranch CreateUserBranch()

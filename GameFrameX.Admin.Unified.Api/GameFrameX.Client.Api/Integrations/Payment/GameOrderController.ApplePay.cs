@@ -139,7 +139,7 @@ public partial class GameOrderController
                     var orderId = GuidToLong(uuid);
 
                     var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-                    if (gameOrderEntity == null)
+                    if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
                     {
                         // 订单信息找不到
                         // Response.StatusCode = 400;
@@ -247,6 +247,8 @@ public partial class GameOrderController
                 if (applePayNotificationPayload.NotificationType == NotificationTypeV2.REFUND)
                 {
                     var gameOrderEntity = await FindAppleOrderAsync(transactionInfo);
+                    if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+                        return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                     if (gameOrderEntity == null)
                     {
                         LogHelper.Warning($"Apple退款通知未找到订单 - transactionId:{transactionInfo.TransactionId}, originalTransactionId:{transactionInfo.OriginalTransactionId}");

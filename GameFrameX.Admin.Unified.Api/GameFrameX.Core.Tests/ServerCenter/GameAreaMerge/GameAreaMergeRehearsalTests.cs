@@ -17,7 +17,7 @@ public sealed class GameAreaMergeRehearsalTests
         using (var httpClient = new HttpClient())
         {
             var plan = await context.ApproveAsync();
-            await context.Service.ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "rehearsal-backup" });
+            await context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "rehearsal-backup" });
             var client = new GameAreaController(context.Repository<GameAreaEntity>(), FakeOptionsProvider.WithAreaPolicy(false));
             var result = await client.GetAreaList(new GameAreaGetAreaListRequest());
             var areas = ClientApiResultReader.Data(ClientApiResultReader.Read(result))[0].GetProperty("GameAreaList");
@@ -26,6 +26,7 @@ public sealed class GameAreaMergeRehearsalTests
             Assert.DoesNotContain(102, identifiers);
             Assert.DoesNotContain(103, identifiers);
             var management = new GameAreaService(context.Repository<GameAreaEntity>(), context.Repository<GameAreaClassifyEntity>(), httpClient);
+            context.For("page", "gameArea");
             var page = await management.PageAsync(new PageGameAreaEntityRequest());
             foreach (var identifier in new long[] { 102, 103 })
             {

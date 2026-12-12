@@ -1,3 +1,5 @@
+using GameFrameX.Client.Api.Integrations.Payment;
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.Services.PayVerification;
 using System.Globalization;
 using GameFrameX.Entity.Business.ClientApiConfig;
@@ -13,6 +15,7 @@ namespace GameFrameX.Client.Api.GameUserPay;
 /// 游戏玩家支付控制器（支付域：Create/Verify/Query/Report 四 op 自建）
 /// <para>路由：POST /api/GameUserPay/{Action}（继承 BaseController 基类路由）。</para>
 /// <para>由签名中间件验证请求，订单写入主库。</para>
+/// <para>先验证玩家本人及应用档案；旧协议缺角色时仅接受当前应用中唯一角色，查单和回放均校验订单的真实区服关联。</para>
 /// </summary>
 public class GameUserPayController : BaseController
 {
@@ -51,12 +54,15 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserPayCreateResponse>> Create([FromBody] GameUserPayCreateRequest request)
     {
+        var applicationId = await RequireScopeAsync(request.UserId);
+        var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
         var enableSandbox = await IsSandboxRechargeEnabledAsync();
         var entity = new GameOrderEntity
         {
+            ApplicationId = applicationId,
             AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
-            RoleId = request.UserId.ToString(CultureInfo.InvariantCulture),
-            AreaId = 0,
+            RoleId = role.Id.ToString(CultureInfo.InvariantCulture),
+            AreaId = role.AreaId,
             Sku = 0,
             ProductId = request.Sku,
             PayChannel = request.PayChannel.ToString(CultureInfo.InvariantCulture),
@@ -91,9 +97,10 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserPayVerifyResponse>> Verify([FromBody] GameUserPayVerifyRequest request)
     {
+        var applicationId = await RequireScopeAsync(request.UserId);
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
-        var order = await _payOrderRepository.GetFirstAsync(x => x.OrderId == request.OrderId && x.AccountId == accountId);
-        if (order == null)
+        var order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.OrderId == request.OrderId && x.AccountId == accountId);
+        if (!await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
         {
             return HttpJsonResultData<GameUserPayVerifyResponse>.Success(new GameUserPayVerifyResponse
             {
@@ -161,19 +168,21 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserPayQueryResponse>> Query([FromBody] GameUserPayQueryRequest request)
     {
+        var applicationId = await RequireScopeAsync(request.UserId);
         GameOrderEntity? order = null;
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
         if (!string.IsNullOrEmpty(request.OrderId))
         {
-            order = await _payOrderRepository.GetFirstAsync(x => x.OrderId == request.OrderId && x.AccountId == accountId);
+            order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.OrderId == request.OrderId && x.AccountId == accountId);
         }
         else if (!string.IsNullOrEmpty(request.ProductId))
         {
-            var rows = await _payOrderRepository.GetListAsync(x => x.AccountId == accountId && x.ProductId == request.ProductId);
-            order = rows.OrderByDescending(x => x.Id).FirstOrDefault();
+            order = await _payOrderRepository.AsQueryable()
+                .Where(x => x.ApplicationId == applicationId && x.AccountId == accountId && x.ProductId == request.ProductId)
+                .OrderByDescending(x => x.Id).FirstAsync();
         }
 
-        if (order == null)
+        if (!await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
         {
             return HttpJsonResultData<GameUserPayQueryResponse>.Success(new GameUserPayQueryResponse());
         }
@@ -197,15 +206,20 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<object>> Report([FromBody] GameUserPayReportRequest request)
     {
+        var applicationId = await RequireScopeAsync(request.UserId);
         var order = await _payOrderRepository.GetFirstAsync(x => x.OrderId == request.OrderId);
+        if (order != null && (order.ApplicationId != applicationId || order.AccountId != request.UserId.ToString(CultureInfo.InvariantCulture)
+            || !await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order)))
+            return GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
         if (order == null)
         {
-            LogHelper.Warning($"GameUserPay.Report 订单不存在，按流水记账 - OrderId:{request.OrderId}, UserId:{request.UserId}");
+            var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
             order = new GameOrderEntity
             {
+                ApplicationId = applicationId,
                 AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
-                RoleId = request.UserId.ToString(CultureInfo.InvariantCulture),
-                AreaId = 0,
+                RoleId = role.Id.ToString(CultureInfo.InvariantCulture),
+                AreaId = role.AreaId,
                 Sku = 0,
                 ProductId = request.ProductId,
                 PayChannel = request.PayChannel.ToString(CultureInfo.InvariantCulture),
@@ -229,6 +243,28 @@ public class GameUserPayController : BaseController
         }
 
         return HttpJsonResultData<object>.Success(null!);
+    }
+
+    /// <summary>请求携带分包时必须先与验签应用交叉核验，再允许玩家档案建立或订单读写。</summary>
+    private async Task<long> RequireScopeAsync(long userId)
+    {
+        var packageId = PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext);
+        if (packageId.HasValue)
+            await new ApplicationRuntimeResolver(_payOrderRepository.AsSugarClient()).RequireAsync(HttpContext, packageId);
+        return await PlayerBusinessScope.RequireAsync(this, userId);
+    }
+
+    /// <summary>旧支付协议不携带角色时，只允许映射到当前应用中唯一且区服归属一致的角色。</summary>
+    private async Task<GameRoleEntity> RequireUniqueRoleAsync(long applicationId, long userId)
+    {
+        var database = _payOrderRepository.AsSugarClient();
+        var roles = await database.Queryable<GameRoleEntity>()
+            .InnerJoin<GameAreaEntity>((role, area) => role.AreaId == area.Id)
+            .Where((role, area) => area.ApplicationId == applicationId && area.IsDeleted == false && area.IsEnabled == true && role.UserId == userId && role.IsDeleted == false)
+            .Select((role, area) => role).Take(2).ToListAsync();
+        if (roles.Count != 1)
+            throw new BadHttpRequestException("支付角色归属不可判定", StatusCodes.Status403Forbidden);
+        return roles[0];
     }
 
     /// <summary>

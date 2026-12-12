@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
+[Collection("MenuSeedCatalog")]
 public sealed class GameLoginTicketSingleMainTests : IDisposable
 {
     private readonly string? _originalKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
@@ -29,7 +30,7 @@ public sealed class GameLoginTicketSingleMainTests : IDisposable
         {
             database.InitBusinessTables(typeof(GameLoginTicketKeyEntity));
             var options = FakeOptionsProvider.WithTicketPolicy(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 120);
-            var resolver = new GameLoginTicketKeyResolver(database.MainDb, options);
+            var resolver = new GameLoginTicketKeyResolver(database.MainDb, options, ClientIdentityTestContext.Accessor(database));
             var issuer = new GameLoginTicketIssuer(resolver, options);
             var ticket = await issuer.IssueAsync(new GameLoginTicketIssueContext(1, 2, 3, "wss://game.example.test"));
             var publishedKey = Assert.Single(await resolver.GetPublicKeysAsync());
@@ -70,13 +71,14 @@ public sealed class GameLoginTicketSingleMainTests : IDisposable
             };
             foreach (var entity in entities)
             {
+                entity.ApplicationId = database.TestApplication.Id;
                 entity.Algorithm = entity.Id == 5 ? "HS256" : GameLoginTicketSigningKey.AlgorithmRs256;
                 entity.PrivateKeyPem = rsa.ExportPkcs8PrivateKeyPem();
                 entity.PublicKeyPem = rsa.ExportSubjectPublicKeyInfoPem();
             }
 
             await database.MainDb.Insertable(entities).ExecuteCommandAsync();
-            var resolver = new GameLoginTicketKeyResolver(database.MainDb, FakeOptionsProvider.WithTicketPolicy(now + 60));
+            var resolver = new GameLoginTicketKeyResolver(database.MainDb, FakeOptionsProvider.WithTicketPolicy(now + 60), ClientIdentityTestContext.Accessor(database));
             var signing = await resolver.ResolveSigningKeyAsync();
             var published = Assert.Single(await resolver.GetPublicKeysAsync());
             Assert.Equal("10-app-20-existing", signing.Kid);

@@ -42,11 +42,13 @@ public class GameFeatureSwitchController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<FeatureSwitchResponse>> GetInfo([FromBody] FeatureSwitchRequest request)
     {
+        var applicationId = await _packageResolver.RequireApplicationAsync(HttpContext, request.PackageName);
         var result = await _deliveryResolver.ResolveAsync(new FeatureSwitchDeliveryQuery
         {
+            ApplicationId = applicationId,
             Audience = FeatureSwitchAudience.Client,
             Platform = request.Platform,
-            PackageCandidates = BuildPackageCandidates(request.PackageName),
+            PackageCandidates = BuildPackageCandidates(request.PackageName, applicationId),
             Language = request.Language,
             Channel = request.Channel,
             DeviceId = request.DeviceId,
@@ -82,11 +84,12 @@ public class GameFeatureSwitchController : BaseController
     /// 构建包名候选集合：请求包名 + 母包名（继承模式子包参与母包回退，与远程配置投放同语义）。
     /// </summary>
     /// <param name="packageName">请求包名。</param>
+    /// <param name="applicationId">已核验的应用归属。</param>
     /// <returns>包名候选（至少含请求包名自身）。</returns>
-    private string[] BuildPackageCandidates(string packageName)
+    private string[] BuildPackageCandidates(string packageName, long applicationId)
     {
         var values = new List<string> { packageName, };
-        var masterName = _packageResolver.Resolve(packageName);
+        var masterName = _packageResolver.Resolve(packageName, applicationId);
         if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal))
         {
             values.Add(masterName);

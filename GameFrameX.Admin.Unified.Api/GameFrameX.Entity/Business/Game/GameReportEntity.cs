@@ -13,6 +13,14 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameReportEntity : EntityBasic
 {
+    /// <summary>举报所属应用，关联处罚须属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
+    /// <summary>可选区服，填写时须与举报属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "区服Id", IsNullable = true)]
+    public long? AreaId { get; set; }
+
 
     /// <summary>
     /// 举报人 UserId。

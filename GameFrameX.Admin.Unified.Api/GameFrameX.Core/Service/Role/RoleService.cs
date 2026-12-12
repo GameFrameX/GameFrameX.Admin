@@ -275,7 +275,10 @@ public class RoleService : BaseSystemService
     [ApiDescriptionSettings(Name = "GetOwnMenuList")]
     public async Task<List<long>> GetOwnMenuListAsync([FromQuery] RoleRequest input)
     {
-        return await _systemRoleMenuService.GetRoleMenuIdListAsync(new List<long> { input.Id, });
+        var role = await _systemRoleRepository.AsQueryable().FirstAsync(item => item.Id == input.Id)
+            ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        var menuIds = await _systemRoleMenuService.GetRoleMenuIdListAsync(new List<long> { input.Id });
+        return await _menuActionScopeService.FilterRoleMenuIdsAsync(role.Usage, menuIds);
     }
 
     /// <summary>

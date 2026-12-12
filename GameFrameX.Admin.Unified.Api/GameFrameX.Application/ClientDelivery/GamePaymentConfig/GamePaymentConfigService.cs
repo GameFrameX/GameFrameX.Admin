@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Application.ClientDelivery.GamePaymentConfig.Dto;
 using GameFrameX.Payment.Abstract;
@@ -48,13 +49,15 @@ public class GamePaymentConfigService
     /// </summary>
     public override async Task<GamePaymentConfigResponse> AddAsync(AddGamePaymentConfigRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/add");
         ValidateConfigJson(input.ConfigJson);
         var payChannel = NormalizeChannel(input.PayChannel);
         var scope = BuildScope(input.PackageId);
-        await ValidateScopeAsync(scope.PackageId);
+        await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox);
 
         var entity = input.Adapt<Entity.Business.Game.GamePaymentConfigEntity>();
+        entity.ApplicationId = applicationId;
         entity.PayChannel = payChannel;
         ApplyScope(entity, scope);
         entity.IsEnabled = true;
@@ -69,7 +72,9 @@ public class GamePaymentConfigService
     /// </summary>
     public override async Task UpdateAsync(UpdateGamePaymentConfigRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/update");
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             throw BusinessError.Oh("支付配置不存在");
@@ -77,7 +82,7 @@ public class GamePaymentConfigService
 
         var payChannel = NormalizeChannel(input.PayChannel);
         var scope = BuildScope(input.PackageId);
-        await ValidateScopeAsync(scope.PackageId);
+        await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox, input.Id);
 
         ApplyScope(entity, scope);
@@ -127,26 +132,28 @@ public class GamePaymentConfigService
     public override async Task<GamePaymentConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);
-        return entity == null ? default : entity.Adapt<GamePaymentConfigResponse>();
+        return entity == null ? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404) : entity.Adapt<GamePaymentConfigResponse>();
     }
 
     /// <summary>
-    /// 获取指定支付渠道的字段 schema
+    /// 取得支付渠道字段描述，返回元数据前实时验证当前应用和本入口动作权限。
     /// </summary>
     [HttpGet]
     [ApiDescriptionSettings(Name = "Schema")]
-    public PaymentConfigSchema GetSchema([FromQuery] string payChannel)
+    public async Task<PaymentConfigSchema> GetSchemaAsync([FromQuery] string payChannel)
     {
+        await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/schema", "GET");
         return _schemaProvider.GetSchema(NormalizeChannel(payChannel));
     }
 
     /// <summary>
-    /// 获取所有支持渠道的清单
+    /// 取得支持的支付渠道；渠道清单使用独立应用动作授权。
     /// </summary>
     [HttpGet]
     [ApiDescriptionSettings(Name = "Channels")]
-    public List<PaymentConfigChannel> GetChannels()
+    public async Task<List<PaymentConfigChannel>> GetChannelsAsync()
     {
+        await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/channels", "GET");
         return _schemaProvider.GetChannels();
     }
 
@@ -168,8 +175,11 @@ public class GamePaymentConfigService
 
     private async Task CheckUniqueAsync(long? packageId, string payChannel, bool isSandbox, long? excludeId = null)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            excludeId.HasValue ? "api/gamePaymentConfig/update" : "api/gamePaymentConfig/add");
         var packageIdNormalized = BuildScope(packageId).PackageIdNormalized;
-        var exists = await Repository.AsQueryable()
+        var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
+                                     .Where(x => x.ApplicationId == applicationId)
                                      .Where(x => x.PackageIdNormalized == packageIdNormalized &&
                                                  x.PayChannel == payChannel && x.IsSandbox == isSandbox)
                                      .WhereIF(excludeId.HasValue, x => x.Id != excludeId.Value)
@@ -180,11 +190,11 @@ public class GamePaymentConfigService
         }
     }
 
-    private async Task ValidateScopeAsync(long? packageId)
+    private async Task ValidateScopeAsync(long? packageId, long applicationId)
     {
-        if (packageId.HasValue && !await _packageRepository.IsAnyAsync(u => u.Id == packageId.Value && u.IsEnabled == true))
+        if (packageId.HasValue && !await _packageRepository.IsAnyAsync(u => u.Id == packageId.Value && u.ApplicationId == applicationId && u.IsEnabled == true))
         {
-            throw BusinessError.Oh("分包不存在或已禁用");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
     }
 

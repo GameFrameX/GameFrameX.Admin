@@ -31,4 +31,10 @@ public enum MailCampaignPublishStatus
     /// 发布失败：Server 拒绝（参数非法 / 已存在等），停留草稿态可修正后重试。<c>LastServerCode</c>/<c>LastServerMessage</c> 记录原因。
     /// </summary>
     Failed = 3,
+
+    /// <summary>发布权已持久化占用；调用中或结果未知，核对远端记录前不可重试、编辑或删除。</summary>
+    Publishing = 4,
+
+    /// <summary>撤回权已持久化占用；调用中或结果未知，核对远端记录前不可重复撤回。</summary>
+    Revoking = 5,
 }

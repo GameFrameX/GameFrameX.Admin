@@ -21,7 +21,7 @@ public static class AssetPackageScopeValidator
                            .AnyAsync();
         if (!exists)
         {
-            throw BusinessError.Oh("资源包不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
     }
 }

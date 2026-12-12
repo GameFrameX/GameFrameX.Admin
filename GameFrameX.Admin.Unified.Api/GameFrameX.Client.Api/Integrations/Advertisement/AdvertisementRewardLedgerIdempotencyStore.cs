@@ -79,7 +79,7 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
         catch (Exception)
         {
             // 并发同键由唯一索引仲裁：输家重读既有行按状态判定；重读无行 = 非冲突异常，原样上抛
-            var existing = await _repository.GetFirstAsync(u => u.IdempotencyKey == newRecord.IdempotencyKey);
+            var existing = await _repository.GetFirstAsync(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == newRecord.IdempotencyKey);
             if (existing == null)
             {
                 throw;
@@ -101,7 +101,7 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
                                         .SetColumns(u => u.RewardItem == _ledgerTemplate.RewardItem)
                                         .SetColumns(u => u.RewardAmount == _ledgerTemplate.RewardAmount)
                                         .SetColumns(u => u.IsSandbox == _ledgerTemplate.IsSandbox)
-                                        .Where(u => u.IdempotencyKey == newRecord.IdempotencyKey && u.Status == AdvertisementRewardStatusEnum.Failed)
+                                        .Where(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == newRecord.IdempotencyKey && u.Status == AdvertisementRewardStatusEnum.Failed)
                                         .ExecuteCommandAsync();
             return rows == 1;
         }
@@ -119,7 +119,7 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
         var rows = await _repository.AsUpdateable()
                                     .SetColumns(u => u.Status == AdvertisementRewardStatusEnum.Success)
                                     .SetColumns(u => u.FailureReason == null)
-                                    .Where(u => u.IdempotencyKey == request.Identifier.IdempotencyKey)
+                                    .Where(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == request.Identifier.IdempotencyKey)
                                     .ExecuteCommandAsync();
         if (rows == 0)
         {
@@ -138,7 +138,7 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
         // 落定失败：只翻状态列；失败原因（业务事实）由服务先行写入账本行
         var rows = await _repository.AsUpdateable()
                                     .SetColumns(u => u.Status == AdvertisementRewardStatusEnum.Failed)
-                                    .Where(u => u.IdempotencyKey == request.Identifier.IdempotencyKey)
+                                    .Where(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == request.Identifier.IdempotencyKey)
                                     .ExecuteCommandAsync();
         if (rows == 0)
         {
@@ -154,7 +154,7 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
             throw new ArgumentNullException(nameof(identifier));
         }
 
-        var entity = await _repository.GetFirstAsync(u => u.IdempotencyKey == identifier.IdempotencyKey);
+        var entity = await _repository.GetFirstAsync(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == identifier.IdempotencyKey);
         if (entity == null)
         {
             return null;

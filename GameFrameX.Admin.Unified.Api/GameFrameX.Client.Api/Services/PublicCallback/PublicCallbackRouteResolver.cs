@@ -1,3 +1,4 @@
+using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game.App;
 using SqlSugar;
 
@@ -45,11 +46,22 @@ public sealed class PublicCallbackRouteResolver
             packageId = parsedPackageId;
         }
 
-        // 纵深防御：广告回调路由已改为必填 {packageId:long}，缺段请求在路由层即 404；
-        // 此分支保证不变量在解析层同样成立——未来若再出现可选 packageId 的广告端点或测试直调本解析器，仍 fail-closed 拒绝
-        if (!packageId.HasValue && string.Equals(endpoint.CallbackKind, "ad", StringComparison.OrdinalIgnoreCase))
+        // 旧支付路径只在主库确实只有一个应用及一个启用分包时兼容，随后仍须通过 Provider 验签。
+        // 多应用或多分包不能从任意首行推断归属；广告回调始终要求显式分包。
+        if (!packageId.HasValue && string.Equals(endpoint.CallbackKind, "payment", StringComparison.OrdinalIgnoreCase))
         {
-            return PublicCallbackRouteResolveResponse.Fail("广告回调必须包含 packageId");
+            var applications = _db.Queryable<ApplicationEntity>().ClearFilter().Take(2).ToList();
+            if (applications.Count == 1 && applications[0].IsDeleted == false)
+            {
+                var applicationId = applications[0].Id;
+                var packages = _db.Queryable<GameAppPackageEntity>().Where(x => x.ApplicationId == applicationId && x.IsEnabled == true && x.IsDeleted == false).Select(x => x.Id).Take(2).ToList();
+                if (packages.Count == 1) packageId = packages[0];
+            }
+        }
+        // 未能建立唯一可信关联时，在任何配置读取或业务处理前拒绝。
+        if (!packageId.HasValue)
+        {
+            return PublicCallbackRouteResolveResponse.Fail("回调必须包含 packageId");
         }
 
         if (packageId.HasValue && !PackageMatches(packageId.Value))
@@ -66,7 +78,7 @@ public sealed class PublicCallbackRouteResolver
     private bool PackageMatches(long packageId)
     {
         return _db.Queryable<GameAppPackageEntity>()
-                  .Any(package => package.Id == packageId && package.IsEnabled == true);
+                  .Any(package => package.Id == packageId && package.IsEnabled == true && package.IsDeleted == false && package.ApplicationId > 0);
     }
 
     private static bool TryReadPositiveLong(HttpContext context, string name, out long value)

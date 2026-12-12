@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using System.Security.Cryptography;
 using GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto;
 using GameFrameX.Core.Service.Base;
@@ -24,11 +25,14 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// <summary>
     /// 分页查询会话密钥（元数据，密钥固定脱敏 ******，明文永不回显）。
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<SessionKeyResponse>> PageAsync(PageSessionKeyRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/sessionKey/page");
         var page = await Repository.AsQueryable()
+                                   .Where(u => u.ApplicationId == applicationId)
                                    .Where(u => u.IsDeleted == false)
                                    .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
                                    .OrderBy(u => u.CreatedTime, OrderByType.Desc)
@@ -51,6 +55,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     [ApiDescriptionSettings(Name = "Add")]
     public async Task<SessionKeyRevealResponse> AddAsync(SessionKeyAddRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/add");
         var now = TimerHelper.UnixTimeSeconds();
         var notBefore = input.NotBeforeTime ?? now;
         ValidateLease(notBefore, input.ExpireTime, now);
@@ -58,6 +63,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
         var plainSecret = GenerateSecret();
         var entity = new SessionKeyEntity
         {
+            ApplicationId = applicationId,
             Kid = GenerateKid(now),
             Secret = SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = notBefore,
@@ -77,13 +83,15 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     [ApiDescriptionSettings(Name = "Detail")]
     public async Task<SessionKeyResponse> DetailAsync(BaseIdRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/sessionKey/detail", "GET");
         var item = await Repository.AsQueryable()
+                                   .Where(u => u.ApplicationId == applicationId)
                                    .Where(u => u.IsDeleted == false && u.Id == input.Id)
                                    .Select<SessionKeyResponse>()
                                    .FirstAsync();
         if (item == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         // SqlSugar 按列名投影会把实体明文带出，此处强制重置为脱敏占位
@@ -101,6 +109,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     [ApiDescriptionSettings(Name = "Rotate")]
     public async Task<SessionKeyRevealResponse> RotateAsync(SessionKeyRotateRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/rotate");
         var now = TimerHelper.UnixTimeSeconds();
         if (input.OldKeyExpireTime.HasValue && input.OldKeyExpireTime.Value <= now)
         {
@@ -110,6 +119,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
         var plainSecret = GenerateSecret();
         var entity = new SessionKeyEntity
         {
+            ApplicationId = applicationId,
             Kid = GenerateKid(now),
             Secret = SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = now,
@@ -119,7 +129,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
         };
         await Repository.InsertAsync(entity);
 
-        await MarkOldKeyRotatedAsync(entity.Id, now, input.OldKeyExpireTime);
+        await MarkOldKeyRotatedAsync(applicationId, entity.Id, now, input.OldKeyExpireTime);
         return ToRevealOutput(entity, plainSecret);
     }
 
@@ -151,13 +161,16 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     [ApiDescriptionSettings(Name = "Renew")]
     public async Task RenewAsync(SessionKeyRenewRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/renew");
         var now = TimerHelper.UnixTimeSeconds();
         if (input.ExpireTime.HasValue && input.ExpireTime.Value <= now)
         {
             throw BusinessError.Oh("续租到期时间必须晚于当前时间");
         }
 
-        var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
+        var entity = await Repository.AsQueryable().ClearFilter()
+            .FirstAsync(e => e.Id == input.Id && e.ApplicationId == applicationId && e.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
@@ -173,6 +186,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// </summary>
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
+        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/delete");
         throw BusinessError.Oh("会话密钥不允许删除，请改用禁用或轮换");
     }
 
@@ -181,9 +195,10 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// <para>只挑「启用 + 未被轮换过」的最新一把（排除本轮刚插入的新 key —— CreatedTime 为秒级，
     /// 同秒内排序无法区分新旧），不动已禁用/已过期的历史 key。</para>
     /// </summary>
-    private async Task MarkOldKeyRotatedAsync(long newKeyId, long now, long? oldKeyExpireTime)
+    private async Task MarkOldKeyRotatedAsync(long applicationId, long newKeyId, long now, long? oldKeyExpireTime)
     {
         var oldKey = await Repository.AsQueryable()
+                                     .Where(e => e.ApplicationId == applicationId)
                                      .Where(e => e.Id != newKeyId && e.IsDeleted == false && e.IsEnabled == true && e.RotatedTime == null
                                                  && (e.ExpireTime == null || e.ExpireTime > now))
                                      .OrderByDescending(e => e.CreatedTime)
@@ -205,7 +220,11 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
 
     private async Task SetEnabledAsync(long id, bool enabled)
     {
-        var entity = await Repository.GetFirstAsync(e => e.Id == id);
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
+            enabled ? "api/sessionKey/enable" : "api/sessionKey/disable");
+        var entity = await Repository.AsQueryable().ClearFilter()
+            .FirstAsync(e => e.Id == id && e.ApplicationId == applicationId && e.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
             throw BusinessError.Oh("会话密钥不存在");

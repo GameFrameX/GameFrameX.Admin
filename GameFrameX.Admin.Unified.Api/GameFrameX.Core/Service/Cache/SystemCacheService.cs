@@ -1,3 +1,5 @@
+using GameFrameX.Core.Service.Cache.Dto;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Extension.Cache;
 
 namespace GameFrameX.Core.Service.Cache;
@@ -22,9 +24,12 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <returns></returns>
     [DisplayName("获取缓存键名集合")]
-    public List<string> GetKeyList()
+    [ApiDescriptionSettings(Name = "KeyList")]
+    [HttpGet]
+    public async Task<List<string>> GetKeyListAsync()
     {
-        return _cache.Keys.Where(u => u.StartsWith(_cacheOptions.Prefix)).Select(u => u[_cacheOptions.Prefix.Length..]).OrderBy(u => u).ToList();
+        var prefix = await RequireCacheScopeAsync("keyList", "GET");
+        return await VisibleKeysAsync(prefix);
     }
 
     /// <summary>
@@ -79,9 +84,7 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <param name="key"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除缓存")]
+    [NonAction]
     public int Remove(string key)
     {
         return _cache.Remove($"{_cacheOptions.Prefix}{key}");
@@ -103,9 +106,7 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <param name="prefixKey">键名前缀</param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "DeleteByPreKey")]
-    [HttpPost]
-    [DisplayName("根据键名前缀删除缓存")]
+    [NonAction]
     public int RemoveByPrefixKey(string prefixKey)
     {
         var delKeys = _cache.Keys.Where(u => u.StartsWith($"{_cacheOptions.Prefix}{prefixKey}")).ToArray();
@@ -119,9 +120,13 @@ public class SystemCacheService : IAdminApiController
     /// <param name="prefixKey">键名前缀</param>
     /// <returns></returns>
     [DisplayName("根据键名前缀获取键名集合")]
-    public List<string> GetKeysByPrefixKey(string prefixKey)
+    [ApiDescriptionSettings(Name = "KeysByPrefixKey")]
+    [HttpGet("keysByPrefixKey/{prefixKey}")]
+    public async Task<List<string>> GetKeysByPrefixKeyAsync([FromRoute] string prefixKey)
     {
-        return _cache.Keys.Where(u => u.StartsWith($"{_cacheOptions.Prefix}{prefixKey}")).Select(u => u[_cacheOptions.Prefix.Length..]).ToList();
+        var prefix = await RequireCacheScopeAsync("keysByPrefixKey/{prefixKey}", "GET");
+        RequirePrefix(prefix, prefixKey);
+        return await VisibleKeysAsync(prefixKey);
     }
 
     /// <summary>
@@ -130,9 +135,14 @@ public class SystemCacheService : IAdminApiController
     /// <param name="key"></param>
     /// <returns></returns>
     [DisplayName("获取缓存值")]
-    public object GetValue(string key)
+    [ApiDescriptionSettings(Name = "Value")]
+    [HttpGet("value/{key}")]
+    public async Task<CacheEntryResponse> GetValueAsync([FromRoute] string key)
     {
-        return _cache.Get<object>($"{_cacheOptions.Prefix}{key}");
+        var prefix = await RequireCacheScopeAsync("value/{key}", "GET");
+        RequirePrefix(prefix, key);
+        await RequireCacheSourceAsync(prefix, key);
+        return new CacheEntryResponse { Key = key, Value = JsonSerializer.SerializeToElement(_cache.Get<object>($"{_cacheOptions.Prefix}{key}")) };
     }
 
     /// <summary>
@@ -154,5 +164,65 @@ public class SystemCacheService : IAdminApiController
         }
 
         return _cache.GetOrAdd($"{_cacheOptions.Prefix}{key}", callback, expire);
+    }
+
+    /// <summary>管理端只允许显式应用及来源模块命名空间，不暴露会话、授权和未知历史缓存。</summary>
+    [DisplayName("删除应用缓存")]
+    [ApiDescriptionSettings(Name = "Delete")]
+    [HttpPost]
+    public async Task<int> DeleteAsync(string key)
+    {
+        var prefix = await RequireCacheScopeAsync("delete", "POST");
+        RequirePrefix(prefix, key);
+        await RequireCacheSourceAsync(prefix, key);
+        return Remove(key);
+    }
+
+    /// <summary>前缀清理仅删除当前应用仍有来源读权的缓存，不能越过应用边界。</summary>
+    [DisplayName("按前缀删除应用缓存")]
+    [ApiDescriptionSettings(Name = "DeleteByPreKey")]
+    [HttpPost]
+    public async Task<int> DeleteByPrefixAsync(string prefixKey)
+    {
+        var prefix = await RequireCacheScopeAsync("deleteByPreKey", "POST");
+        RequirePrefix(prefix, prefixKey);
+        var keys = await VisibleKeysAsync(prefixKey);
+        return _cache.Remove(keys.Select(key => $"{_cacheOptions.Prefix}{key}").ToArray());
+    }
+
+    private static ISqlSugarClient Database => new HttpContextAccessor().HttpContext!.RequestServices.GetRequiredService<ISqlSugarClient>();
+
+    private static async Task<string> RequireCacheScopeAsync(string action, string method)
+    {
+        var context = new HttpContextAccessor().HttpContext;
+        // 参数路由按 MVC 已匹配的模板授权，禁止把任意键片段当作动作。
+        var route = context?.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.AttributeRouteInfo?.Template
+            ?? $"api/systemCache/{action}";
+        var applicationId = await ApplicationReadGuard.RequireAsync(Database, route, method);
+        return $"cache:app:{applicationId}:";
+    }
+
+    private static void RequirePrefix(string prefix, string key)
+    {
+        if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, StringComparison.Ordinal))
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+    }
+
+    private static async Task RequireCacheSourceAsync(string prefix, string key)
+    {
+        var source = key[prefix.Length..].Split(':')[0];
+        var applicationId = long.Parse(prefix.Split(':')[2]);
+        await MixedScopeReadGuard.RequireSourceAsync(Database, applicationId, source, false);
+    }
+
+    private async Task<List<string>> VisibleKeysAsync(string prefix)
+    {
+        var keys = _cache.Keys.Where(key => key.StartsWith($"{_cacheOptions.Prefix}{prefix}", StringComparison.Ordinal))
+            .Select(key => key[_cacheOptions.Prefix.Length..]).ToList();
+        var applicationId = ApplicationAuthorizationService.ReadRequestedApplicationId(new HttpContextAccessor().HttpContext!.Request)!.Value;
+        var scope = $"cache:app:{applicationId}:";
+        var sources = keys.Select(key => key[scope.Length..].Split(':')[0]);
+        var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(Database, applicationId, sources);
+        return keys.Where(key => allowed.Contains(key[scope.Length..].Split(':')[0])).OrderBy(key => key, StringComparer.Ordinal).ToList();
     }
 }

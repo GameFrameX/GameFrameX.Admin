@@ -1,6 +1,6 @@
 import { createHmac, createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN_ROOTS, expectOverview, navigateByMenu, shot, signIn, logoutByMenu } from './helpers';
+import { ADMIN_ROOTS, ADMIN_STATE, expectOverview, navigateByMenu, navigateApplicationAudit, shot, signIn, logoutByMenu, selectTestApplication } from './helpers';
 import { renderedMenuGroups } from './module-coverage';
 
 //  / 集成轮专项断言（第 1 轮 a–g + 第 2 轮 h/i/j）。
@@ -9,9 +9,9 @@ import { renderedMenuGroups } from './module-coverage';
 const HUB_API = process.env.E2E_HUB_API_URL;
 const CLIENT_API = process.env.E2E_CLIENT_API_URL;
 
-// 第 2 轮 (i)/(j) 的分包夹具（evidence-integration-2 环境准备 SQL 预置，is_enabled=true）
-const FIXTURE_PACKAGE_A = { id: 9200000000101, label: 'com.e2e.pkg.alpha' };
-const FIXTURE_PACKAGE_B = { id: 9200000000102, label: 'com.e2e.pkg.beta' };
+// 独占库通过正式产品接口准备分包，ID 来自该库实际记录，不依赖旧库固定主键。
+const FIXTURE_PACKAGE_A = { id: Number(process.env.E2E_PACKAGE_A_ID), label: 'com.e2e.pkg.alpha' };
+const FIXTURE_PACKAGE_B = { id: Number(process.env.E2E_PACKAGE_B_ID), label: 'com.e2e.pkg.beta' };
 
 // —— (a) 登录页没有租户字段，admin 与超管都能通过表单登录 ——
 test('a 登录表单无租户字段且双身份表单登录', async ({ browser }) => {
@@ -27,6 +27,7 @@ test('a 登录表单无租户字段且双身份表单登录', async ({ browser }
 
   // admin 表单登录（种子默认密码经 e2e 环境注入）
   await signIn(page, process.env.E2E_ACCOUNT ?? 'admin', process.env.E2E_PASSWORD ?? '123456');
+  await selectTestApplication(page);
   await expectOverview(page);
   await shot(page, 'c406-a-admin-landed');
   await logoutByMenu(page);
@@ -34,6 +35,7 @@ test('a 登录表单无租户字段且双身份表单登录', async ({ browser }
   // 超管表单登录（首装密码经 GFX_SUPERADMIN_INITIAL_PASSWORD 注入）
   await signIn(page, process.env.E2E_SUPERADMIN_ACCOUNT ?? 'superadmin',
     process.env.E2E_SUPERADMIN_PASSWORD ?? '123456');
+  await selectTestApplication(page);
   await expectOverview(page);
   await shot(page, 'c406-a-superadmin-landed');
   await context.close();
@@ -113,7 +115,7 @@ const WALK_LEAVES: Array<{ leaf: string; root?: string }> = [
   { leaf: '订单', root: '商业化' },
   { leaf: '支付配置', root: 'C 端交付' },
   ...RENAMED_PAGES.map(item => ({ leaf: item.leaf, root: item.root })),
-  { leaf: '操作日志', root: '审计' },
+  { leaf: '应用审计', root: '审计' },
 ];
 
 test('d 全页面请求不含旧作用域字段且区服请求携带 serverId', async ({ page }) => {
@@ -169,7 +171,7 @@ test('e 日志审计页无 TenantId 列且有数据行', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
   for (const leaf of LOG_PAGES) {
-    await navigateByMenu(page, leaf, '审计');
+    await navigateApplicationAudit(page, leaf);
     await expect(page).toHaveURL(/#\/audit\//);
     await expect(page.locator('.p-datatable')).toBeVisible();
     const headers = await page.locator('.p-datatable-thead th').allTextContents();
@@ -177,11 +179,11 @@ test('e 日志审计页无 TenantId 列且有数据行', async ({ page }) => {
     await shot(page, `c406-e-${leaf}`);
   }
   // 数据行：套件此前的真实操作必然产生操作/访问日志（workers=1 顺序执行）
-  await navigateByMenu(page, '操作日志', '审计');
+  await navigateApplicationAudit(page, '操作日志');
   await expect(page.locator('.p-datatable-tbody tr').first()).toBeVisible({ timeout: 20_000 });
   const rowCount = await page.locator('.p-datatable-tbody tr').count();
   expect(rowCount, '操作日志应有数据行').toBeGreaterThan(0);
-  await navigateByMenu(page, '访问日志', '审计');
+  await navigateApplicationAudit(page, '访问日志');
   await expect(page.locator('.p-datatable-tbody tr').first()).toBeVisible({ timeout: 20_000 });
   await shot(page, 'c406-e-visit-rows');
 });
@@ -323,16 +325,17 @@ test('g Hub 机器通道 HMAC 鉴权与旧租户头被忽略', async ({ page }) 
   expect(withLegacy.code, '附带旧租户/应用头不得改变业务码').toBe(accepted.code);
 });
 
-// —— (h) 新装首启后，引导出来的业务管理员第一次表单登录即成功，菜单九根 ——
-test('h 引导业务管理员首启表单登录成功且九根齐全', async ({ browser }) => {
+// 引导仅建立平台身份，业务根集合须经正式成员授权和显式选择验证。
+test('h 显式授权业务管理员选择应用后九根齐全', async ({ browser }) => {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
-  // 账号由 Web.Api 首启种子引导创建（GAMEFRAMEX_ADMIN_INITIAL_ACCOUNT/_PASSWORD 与 E2E_* 同值），
-  // 不经任何写库；第一次表单登录必须直接落地运营首页。
+  // setup 通过应用成员页面显式授予本应用管理员模板，不依赖 seed 默认应用。
   await signIn(page, process.env.E2E_ACCOUNT ?? 'admin', process.env.E2E_PASSWORD ?? '123456');
+  await selectTestApplication(page);
   await expectOverview(page);
   expect((await renderedMenuGroups(page)).map(group => group.group)).toEqual([...ADMIN_ROOTS]);
   await shot(page, 'c406-h-bootstrap-admin-first-login-nine-roots');
+  await context.storageState({ path: ADMIN_STATE });
   await context.close();
 });
 

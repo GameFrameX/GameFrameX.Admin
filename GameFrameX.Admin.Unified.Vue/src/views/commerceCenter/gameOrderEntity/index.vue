@@ -13,7 +13,7 @@
         />
       </template>
     </Card>
-    <Card style="margin-top: 8px">
+    <Card v-if="auth('gameOrderEntity:summary')" style="margin-top: 8px">
       <template #header>
         <div class="flex justify-content-between align-items-center w-full">
           <span>{{ t('message.gameBusiness.order.orderSummary') }}</span>
@@ -71,6 +71,7 @@
                        authPrefix="gameOrderEntity"
                        :customActions="customActions"
                        :columns="columns"
+                       showExport exportService="gameOrder"
                        :exportQuery="queryParams"
                        @page="onPage" showIdColumn :idColumnHeader="t('message.gameBusiness.order.orderId')" idColumnWidth="160px">
           <template #body-status="{ data }">
@@ -105,6 +106,7 @@
 <script lang="ts" setup="" name="gameOrderEntity">
 import {ref, computed, onMounted} from 'vue'
 import Button from 'primevue/button'
+import { auth } from '../../../utils/authFunction'
 import { showConfirm, showSuccess } from '../../../utils/message.ts'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 import type { CrudAction } from '../../../components/crud-data-table/types.ts'
@@ -189,6 +191,7 @@ const summaryData = ref<any>({
 })
 
 const fetchSummary = async () => {
+  if (!auth('gameOrderEntity:summary')) return
   try {
     const params = Object.assign({}, queryParams.value, tableParams.value)
     const res = await gameOrderSummaryPost(params)
@@ -211,10 +214,6 @@ const parseContentRewards = (content: unknown) => {
 
 const onQuery = async () => {
   await doQuery()
-  for (const valueKey in tableData.value) {
-    const item = tableData.value[valueKey]
-    item.content = JSON.parse(item.content)
-  }
   getEnumStatusData_Index.value = (await systemEnumEnumDataListGet({ enumName: 'OrderStatusEnum' })).data.data ?? []
   fetchSummary()
 }
@@ -291,9 +290,13 @@ const onResetAndSummary = () => {
 // Reset dependent filter selections when current app changes (also reload dropdowns by app)
 
 onMounted(async () => {
-  await loadAreaList()
-  getEnumChannelData.value = mapAvailableChannelDefinitions((await channelDefinitionAvailableGet({pageSize: MAX_SELECT_SIZE})).data.data || [], 'code')
-  getEnumPlatformData.value = (await globalPlatformSelectPost({pageSize: MAX_SELECT_SIZE})).data.data ?? []
-  onQuery()
+  await onQuery()
+  if (auth('gameAreaEntity:SelectString')) await loadAreaList()
+  if (auth('channelDefinition:available')) {
+    getEnumChannelData.value = mapAvailableChannelDefinitions((await channelDefinitionAvailableGet({pageSize: MAX_SELECT_SIZE})).data.data || [], 'code')
+  }
+  if (auth('globalPlatform:Select')) {
+    getEnumPlatformData.value = (await globalPlatformSelectPost({pageSize: MAX_SELECT_SIZE})).data.data ?? []
+  }
 })
 </script>

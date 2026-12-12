@@ -19,6 +19,10 @@ namespace GameFrameX.Entity.Business.Game.Online;
 [IncrementTable]
 public class GameOnlinePlayerSegmentEntity : EntityBasic
 {
+    /// <summary>分群所属应用，同步区服须属于同一应用。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 分群名称（Admin 侧识别用；同应用内唯一性由 Service 校验）。

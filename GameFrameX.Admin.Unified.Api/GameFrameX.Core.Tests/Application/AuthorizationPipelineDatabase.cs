@@ -41,7 +41,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     public const long MailButton = 81101;
     public const long ReaderButton = 81102;
     public const long PlatformButton = 81103;
-    public const long CreateApplicationButton = 81104;
+    public static readonly long CreateApplicationButton = global::GameFrameX.Core.Const.MenuSeed.StableSeedId.Menu("application:add");
 
     private static readonly Type[] EntityTypes =
     {
@@ -280,7 +280,14 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
                                     .Where(item => item.HttpMethod == method && item.RoutePath == routePath)
                                     .FirstAsync();
         Assert.NotNull(endpoint);
-        await _client.Insertable(menuIds.Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id, }).ToList()).ExecuteCommandAsync();
+        // 部分动作来自真实菜单种子，测试只补充缺少的绑定。
+        var existing = await _client.Queryable<GlobalMenuEndpointEntity>()
+                                    .Where(binding => binding.EndpointId == endpoint.Id)
+                                    .Select(binding => binding.MenuId).ToListAsync();
+        var missing = menuIds.Except(existing)
+                             .Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id })
+                             .ToList();
+        if (missing.Count > 0) await _client.Insertable(missing).ExecuteCommandAsync();
     }
 
     public void Dispose()

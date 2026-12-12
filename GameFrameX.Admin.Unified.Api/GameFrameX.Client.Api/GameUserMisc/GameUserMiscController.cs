@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.GameUserMisc.Dto;
 using GameFrameX.Client.Api.GameUserMisc.Models;
 using GameFrameX.Core.Service;
@@ -8,6 +9,7 @@ namespace GameFrameX.Client.Api.GameUserMisc;
 /// 游戏杂项控制器（BLMarkLogout / BLRandomRobots 自建）
 /// <para>路由：POST /api/GameUserMisc/{Action}（继承 BaseController 基类路由）。</para>
 /// </summary>
+/// <remarks>登出统计及机器人候选池均限定已验证的当前应用，不能按共享账号跨应用抽样。</remarks>
 public class GameUserMiscController : BaseController
 {
     private readonly Repository<GameUserLogoutRecordEntity> _logoutRepository;
@@ -33,9 +35,11 @@ public class GameUserMiscController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<MarkLogoutResponse>> MarkLogout([FromBody] MarkLogoutRequest request)
     {
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         // 仅删号成功后上报（在线统计用）；响应 rcode 客户端不消费，落库即成功
         await _logoutRepository.InsertAsync(new GameUserLogoutRecordEntity
         {
+            ApplicationId = applicationId,
             UserId = request.UserId,
             ClientVersion = request.Version,
             LogoutTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
@@ -52,12 +56,13 @@ public class GameUserMiscController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<RandomRobotsResponse>> RandomRobots([FromBody] RandomRobotsRequest request)
     {
+        var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var count = (int)request.RobotCount;
         var exclude = new HashSet<long>(request.ExcludeUserIds) { request.UserId, };
         // ponytail: 真实档候选全量取回内存随机（候选=昵称与头像齐全的档，机器人展示需要头像；
         // 空头像的档由合成兜底补位）；玩家量上来后改 SQL 随机抽样（跨 DbType 随机函数有差异），
         // 或引入独立机器人池配置
-        var candidates = await _archiveRepository.GetListAsync(x => x.NickName != string.Empty && x.Icon != string.Empty);
+        var candidates = await _archiveRepository.GetListAsync(x => x.ApplicationId == applicationId && x.NickName != string.Empty && x.Icon != string.Empty);
         var pool = candidates.Where(x => !exclude.Contains(x.UserId)).ToList();
         Shuffle(pool);
         var robots = new List<GameUserRobotInfo>();

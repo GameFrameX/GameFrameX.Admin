@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.AppScope;
 using GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.Dto;
 using GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory.Dto;
@@ -55,34 +56,61 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     /// </summary>
     protected override async Task OnAddingAsync(AddGameAppAssetPackageVersionRequest input)
     {
-        await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable());
-        await AssetPackageScopeValidator.ValidateAsync(input.AssetPackageName, _assetPackageRepository.AsQueryable());
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/add");
+        await ValidateReferencesAsync(applicationId, input.Package, input.AssetPackageName, input.DeviceGroupId);
         await CheckAssetPackageVersionUniqueAsync(input.Channel, input.Platform, input.AppVersion, input.Package, input.Language, input.AssetPackageName);
+    }
+
+    /// <summary>更新只接受本应用的分包、资源定义和设备分组，写入前完成全部关联校验。</summary>
+    protected override async Task OnUpdatingAsync(UpdateGameAppAssetPackageVersionRequest input)
+    {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/update");
+        var existing = await Repository.AsQueryable().ClearFilter()
+            .FirstAsync(item => item.Id == input.Id && item.IsDeleted == false);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, existing?.ApplicationId);
+        await ValidateReferencesAsync(applicationId, existing!.Package, existing.AssetPackageName, input.DeviceGroupId);
+    }
+
+    /// <summary>默认分包仅在已授权应用内兜底；非默认关联必须属于同一应用。</summary>
+    private async Task ValidateReferencesAsync(long applicationId, string? package, string? assetPackageName, long deviceGroupId)
+    {
+        await PackageScopeValidator.ValidateAsync(package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
+        await AssetPackageScopeValidator.ValidateAsync(assetPackageName, _assetPackageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
+        if (deviceGroupId > 0 && !await Repository.Context.Queryable<GameFrameX.Entity.Business.Device.GameAppDeviceGroupEntity>()
+            .AnyAsync(group => group.Id == deviceGroupId && group.ApplicationId == applicationId && group.IsDeleted == false))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 
     /// <summary>
     /// 获取当前分包下可选的资源版本列表。
     /// </summary>
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
     public async Task<List<BaseSelectPageResponse>> SelectAsync(PageGameAppAssetPackageVersionSelectRequest input)
     {
+        var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/select");
         if (input.AppPackageId is null or <= 0)
         {
             return new List<BaseSelectPageResponse>();
         }
 
         var package = await _packageRepository.AsQueryable()
+                                              .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
                                               .Where(u => u.Id == input.AppPackageId.Value)
                                               .Select(u => new { u.Id, u.PackageName, })
                                               .FirstAsync();
         if (package == null)
         {
-            throw BusinessError.Oh("分包不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var versions = await Repository.AsQueryable()
+                                       // 同名分包可属于不同应用，版本字典必须同时限定权威应用。
+                                       .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
                                        .Where(u => u.Package == package.PackageName)
                                        .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                                     (u.ResourceVersion ?? string.Empty).Contains(searchKey)
@@ -121,12 +149,14 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     private async Task CheckAssetPackageVersionUniqueAsync(string? channel, string? platform, string? appVersion, string? package, string? language, string? assetPackageName)
     {
         var normalizedChannel = channel?.Trim() ?? string.Empty;
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/add");
         var normalizedPlatform = platform?.Trim() ?? string.Empty;
         var normalizedAppVersion = appVersion?.Trim() ?? string.Empty;
         var normalizedPackage = package?.Trim() ?? string.Empty;
         var normalizedLanguage = language?.Trim() ?? string.Empty;
         var normalizedAssetPackageName = assetPackageName?.Trim() ?? string.Empty;
-        var exists = await Repository.AsQueryable()
+        var exists = await Repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false)
+                                     .Where(u => u.ApplicationId == applicationId)
                                      .Where(u => u.Channel == normalizedChannel
                                                  && u.Platform == normalizedPlatform
                                                  && u.AppVersion == normalizedAppVersion
@@ -188,7 +218,9 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     // 推导无法消歧；按语义（回退）改名，路由经 Name="Return" 保持 api/.../return 不变。
     public async Task ReturnAsync(GameAppAssetPackageVersionReturnByIdRequest input)
     {
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/return");
         var gameAppAssetPackageVersion = await Repository.GetByIdAsync(input.Id);
+        ApplicationMutationGuard.RequireSameApplication(applicationId, gameAppAssetPackageVersion?.ApplicationId);
         if (gameAppAssetPackageVersion == null)
         {
             return;
@@ -196,7 +228,11 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
 
         //查询资源包
         var repositoryAssetPackageVersionHistory = await RepositoryAssetPackageVersionHistory.GetByIdAsync(input.ResourceVersionHistoryId);
-        if (repositoryAssetPackageVersionHistory == null || string.IsNullOrWhiteSpace(repositoryAssetPackageVersionHistory.OldVersion))
+        if (repositoryAssetPackageVersionHistory == null || repositoryAssetPackageVersionHistory.VersionId != input.Id)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+        if (string.IsNullOrWhiteSpace(repositoryAssetPackageVersionHistory.OldVersion))
         {
             return;
         }

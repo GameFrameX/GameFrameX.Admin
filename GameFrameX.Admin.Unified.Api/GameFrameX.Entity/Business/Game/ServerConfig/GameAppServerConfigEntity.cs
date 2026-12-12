@@ -10,6 +10,10 @@ namespace GameFrameX.Entity.Business.Game.ServerConfig;
 [IncrementTable]
 public sealed class GameAppServerConfigEntity : EntityBasic
 {
+    /// <summary>业务所属应用，会话登录仅加载本应用配置。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 配置键

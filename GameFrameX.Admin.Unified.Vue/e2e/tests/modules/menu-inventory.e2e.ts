@@ -1,18 +1,20 @@
 import { test, expect } from '@playwright/test';
-import { ADMIN_ROOTS, SUPERADMIN_ROOTS, expectOverview, shot, superadminPage } from '../helpers';
+import { ADMIN_ROOTS, SUPERADMIN_ROOTS, expectOverview, shot, superadminPage, selectTestApplication } from '../helpers';
 import { renderedMenuGroups } from '../module-coverage';
 
-test('普通管理员单 shell 根组清单一致（九组）', async ({ page }) => {
+test('显式应用管理员授权后普通账号的单 shell 根组清单一致', async ({ page }) => {
   await page.goto('/');
+  await selectTestApplication(page);
   await expectOverview(page);
   expect((await renderedMenuGroups(page)).map(entry => entry.group)).toEqual([...ADMIN_ROOTS]);
   await shot(page, 'admin-nine-roots');
 });
 
-test('超管单 shell 根组清单一致（九组）', async ({ browser }) => {
+test('显式应用管理员授权后超管的单 shell 根组清单一致', async ({ browser }) => {
   const page = await superadminPage(browser);
   try {
     await page.goto('/');
+    await selectTestApplication(page);
     await expectOverview(page);
     expect((await renderedMenuGroups(page)).map(entry => entry.group)).toEqual([...SUPERADMIN_ROOTS]);
     await shot(page, 'superadmin-nine-roots');

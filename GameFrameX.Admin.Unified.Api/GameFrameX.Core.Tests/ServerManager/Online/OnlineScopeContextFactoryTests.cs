@@ -1,16 +1,10 @@
-using GameFrameX.Core.Extension;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Security.Claims;
 using GameFrameX.Application.ServerCenter.Online;
-using GameFrameX.Core.Const;
 using GameFrameX.Core.Exceptions;
-using GameFrameX.Core.Service.User;
 using GameFrameX.Core.SqlSugar;
-using GameFrameX.Entity.Log;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Orm.Entity;
-using Microsoft.AspNetCore.Http;
 using SqlSugar;
 
 // / 断链修复点
@@ -43,96 +37,25 @@ public sealed class OnlineScopeContextFactoryTests : IDisposable
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
         _db = _scopeOwner.GetConnectionScope("online-scope");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
-        _db.CodeFirst.InitTables(
-            typeof(GameAreaEntity),
-            typeof(LogOperationEntity));
+        _db.CodeFirst.InitTables(typeof(GameAreaEntity));
     }
 
+    /// <summary>没有可信 HTTP 动作时，区服存在性与启用状态均不可被服务内部调用探测。</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public async Task CreateAsync_RejectsMissingServer(long serverId)
-    {
-        var factory = new OnlineScopeContextFactory(Repository<GameAreaEntity>());
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => factory.CreateAsync(serverId));
-        Assert.Equal(32200005, exception.Code);
-    }
-
-    [Fact]
-    public async Task CreateAsync_RejectsNonexistentServer()
-    {
-        var factory = new OnlineScopeContextFactory(Repository<GameAreaEntity>());
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => factory.CreateAsync(9999));
-        Assert.Equal(32200001, exception.Code);
-    }
-
-    [Fact]
-    public async Task CreateAsync_ReturnsExistingServerWithoutUserContext()
+    [InlineData(9999)]
+    [InlineData(Area1001)]
+    public async Task WithoutTrustedHttpAction_AllTargetsAreIndistinguishable(long serverId)
     {
         await SeedAsync();
         var factory = new OnlineScopeContextFactory(Repository<GameAreaEntity>());
-        var scope = await factory.CreateAsync(Area1001, "unit-test");
-        Assert.Equal(Area1001, scope.ServerId);
-        Assert.Equal("unit-test", scope.RequestSummary);
-    }
-
-    /// <summary>
-    /// 审计承载断言：拒绝异常（镜像数字码 + 本地化文案 + errors JSON）可完整写入操作日志并查回往返
-    /// （MonitorLogging 在 action 层自动落库；此处锁定 LogOperationEntity 表对 322 段拒绝留痕的承载能力）。
-    /// </summary>
-    [Fact]
-    public async Task RejectedScope_IsAuditableInOperationLog()
-    {
-        await SeedAsync();
-
-        var factory = new OnlineScopeContextFactory(Repository<GameAreaEntity>());
-
-        // 本地化文案断言依赖请求语言，显式固定 zh-CN（与 ErrorCodeContractTests 的 BusinessException 行为测试同姿势）。
-        var originalCulture = CultureInfo.CurrentUICulture;
-        string persistedMessage;
-        try
-        {
-            CultureInfo.CurrentUICulture = new CultureInfo("zh-CN");
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => factory.CreateAsync(9999));
-            Assert.Equal(32200001, exception.Code);
-
-            var log = new LogOperationEntity
-            {
-                Message = exception.Message,
-                Exception = exception.ToString(),
-                RequestUrl = "/api/online/scope/test",
-                CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                IsDeleted = false,
-            };
-            await _db.Insertable(log).ExecuteCommandAsync();
-
-            var persisted = await _db.Queryable<LogOperationEntity>().FirstAsync(u => u.Message == exception.Message);
-            Assert.NotNull(persisted);
-            persistedMessage = persisted.Message;
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = originalCulture;
-        }
-
-        Assert.Contains("Online 作用域越界", persistedMessage); // ErrorLocalizer 本地化文案完整落库往返
-        Assert.Contains("9999", persistedMessage); // errors JSON 透出的越界 appId 可检索 // c406-keep
-    }
-
-    [Fact]
-    public async Task ProvisioningScope_AllowsDisabledButRejectsDeleted_OrdinaryScopeStaysClosed()
-    {
-        await SeedAsync();
-        SqlSugarUnifiedConfig.ConfigureClientFilters(_db);
-        await _db.Updateable<GameAreaEntity>().SetColumns(area => area.IsEnabled == false)
-            .Where(area => area.Id == Area1001).ExecuteCommandAsync();
-        var factory = new OnlineScopeContextFactory(Repository<GameAreaEntity>());
-        await Assert.ThrowsAsync<BusinessException>(() => factory.CreateAsync(Area1001));
-        Assert.Equal(Area1001, (await factory.CreateForProvisioningAsync(Area1001)).ServerId);
-        var deleted = await _db.Queryable<GameAreaEntity>().Filter(null, true).FirstAsync(area => area.Id == Area1001);
-        deleted.IsDeleted = true;
-        await _db.Updateable(deleted).AS().ExecuteCommandAsync();
-        await Assert.ThrowsAsync<BusinessException>(() => factory.CreateForProvisioningAsync(Area1001));
+        var ordinary = await Assert.ThrowsAsync<BusinessException>(() => factory.CreateAsync(serverId));
+        var provisioning = await Assert.ThrowsAsync<BusinessException>(() => factory.CreateForProvisioningAsync(serverId));
+        Assert.Equal(20000001, ordinary.Code);
+        Assert.Equal(ordinary.Code, provisioning.Code);
+        Assert.Equal(ordinary.Message, provisioning.Message);
+        Assert.DoesNotContain(serverId.ToString(CultureInfo.InvariantCulture), ordinary.Message);
     }
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()

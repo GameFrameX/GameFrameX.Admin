@@ -40,6 +40,7 @@ public class OnlineAssetAuditQueryService : IAdminApiController
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("资产审计分页查询")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     public async Task<OnlineAssetAuditPageResponse> PageAsync(PageOnlineAssetAuditRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "asset-audit-page");

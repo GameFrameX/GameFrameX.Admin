@@ -37,6 +37,8 @@ public class GameRedeemCodeService : GenericCrudService<Entity.Business.Game.Gam
     /// </summary>
     protected override async Task OnAddingAsync(AddGameRedeemCodeEntityRequest input)
     {
+        var applicationId = await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameRedeemCodeEntity>(), "api/gameRedeemCode/add");
 
         var gamePropItemEntities = JsonHelper.Deserialize<List<GamePropItem>>(input.Contents);
         input.Contents = string.Empty;
@@ -45,7 +47,7 @@ public class GameRedeemCodeService : GenericCrudService<Entity.Business.Game.Gam
         var goodsIds = gamePropItemEntities.Select(p => p.Id).Distinct().ToList();
         var goodsDict = (await Repository.AsSugarClient()
                                          .Queryable<Entity.Business.Game.GameGoodsEntity>()
-                                         .Where(m => goodsIds.Contains(m.Id))
+                                         .Where(m => goodsIds.Contains(m.Id) && m.ApplicationId == applicationId && m.IsDeleted == false)
                                          .ToListAsync())
             .ToDictionary(m => m.Id);
 
@@ -67,6 +69,8 @@ public class GameRedeemCodeService : GenericCrudService<Entity.Business.Game.Gam
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameRedeemCodeEntityRequest input)
     {
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameRedeemCodeEntity>(), "api/gameRedeemCode/update");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
         if (existing == null)
         {

@@ -13,6 +13,10 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class SessionKeyEntity : EntityBasic
 {
+    /// <summary>业务所属应用，禁止跨应用签发或解密会话密钥。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// Key ID（如 sess-app-1001-20260818120000-a1b2），进入信封 JSON 的 kid 字段。

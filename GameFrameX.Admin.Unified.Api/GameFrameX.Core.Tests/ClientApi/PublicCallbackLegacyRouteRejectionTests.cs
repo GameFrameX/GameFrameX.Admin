@@ -47,6 +47,50 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
         }
     }
 
+    [Theory]
+    [InlineData("POST", "/api/GameOrder/NotifyAliPay")]
+    [InlineData("POST", "/api/GameOrder/NotifyApple")]
+    [InlineData("POST", "/api/GameOrder/NotifyGoogle")]
+    [InlineData("POST", "/api/GameOrder/NotifyWeChatPay")]
+    [InlineData("POST", "/api/GameOrder/NotifyXsolla")]
+    [InlineData("GET", "/api/GameWebShop/NotifyWebShop")]
+    public async Task PaymentCallback_MultipleApplicationsRequirePackageRoute(string method, string path)
+    {
+        using var database = new ClientApiTestDb();
+        database.SeedPackage(6001, "callback.a");
+        database.SeedApplication(8_000_000_002, "callback-b");
+        database.SeedPackage(6002, "callback.b", 8_000_000_002);
+        using var host = await new HostBuilder().ConfigureWebHost(web =>
+        {
+            web.UseTestServer();
+            web.ConfigureServices(services =>
+            {
+                services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
+                services.AddSingleton<PublicCallbackRouteResolver>();
+                services.AddControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
+            });
+            web.Configure(app => { app.UseRouting(); app.UseMiddleware<PublicCallbackResolutionMiddleware>(); app.UseEndpoints(endpoints => endpoints.MapControllers()); });
+        }).StartAsync();
+        using var response = await host.GetTestClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+        Assert.Equal(404, (int)response.StatusCode);
+    }
+
+    [Fact]
+    public void LegacyPaymentRoute_RequiresExactlyOneApplicationAndPackage_IncludingHistory()
+    {
+        using var database = new ClientApiTestDb();
+        database.SeedPackage(6001, "legacy.payment");
+        var context = new DefaultHttpContext();
+        context.SetEndpoint(new Endpoint(_ => Task.CompletedTask,
+            new EndpointMetadataCollection(new PublicCallbackEndpointAttribute("alipay", "payment")), "callback"));
+        var resolver = new PublicCallbackRouteResolver(database.MainDb);
+        Assert.Equal(6001, resolver.Resolve(context).Context!.PackageId);
+        var historical = database.SeedApplication(8_000_000_002, "historical-app");
+        historical.IsDeleted = true;
+        database.MainDb.Updateable(historical).ExecuteCommand();
+        Assert.False(resolver.Resolve(context).IsSuccess);
+    }
+
     [Fact]
     public async Task Middleware_AdvertisementRouteWithoutPackageId_IsRejected_AndLegacyFieldsIgnored()
     {
@@ -67,10 +111,9 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
 
             await middleware.InvokeAsync(context, new PublicCallbackRouteResolver(database.MainDb));
 
-            // 广告回调缺 packageId：解析层 fail-closed（纵深防御），中间件 400 短路，不进入端点；
-            // 旧作用域字段不触发任何解析，Items 不含旧键
+            // 缺少可验证分包时在中间件拒绝，旧作用域字段不能补齐归属。
             Assert.False(invoked);
-            Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
+            Assert.Equal(StatusCodes.Status404NotFound, context.Response.StatusCode);
             Assert.False(context.Items.ContainsKey(PublicCallbackRouteContext.ItemKey));
             Assert.DoesNotContain(context.Items.Keys, key => string.Equals(key?.ToString(), "TenantId", StringComparison.OrdinalIgnoreCase)); // c406-keep
             Assert.DoesNotContain(context.Items.Keys, key => string.Equals(key?.ToString(), "AppId", StringComparison.OrdinalIgnoreCase)); // c406-keep

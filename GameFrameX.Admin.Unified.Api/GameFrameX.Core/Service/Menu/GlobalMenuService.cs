@@ -54,56 +54,15 @@ public class GlobalMenuService : IAdminApiController
     [ApiDescriptionSettings(Name = "GetLoginMenuTree")]
     public async Task<List<MenuResponse>> GetLoginMenuTreeAsync()
     {
-        if (_currentUserContext.SuperAdmin)
-        {
-            // 超管导航放开全部启用菜单（含游戏业务运营域）：超管在接口层已放行全部端点校验（JwtHandler），
-            // 导航若只露平台专属子树，业务运营页将对超管不可达。
-            // 显式排除软删行：超管身份会跳过全局软删过滤器（SqlSugarSetup），否则被删菜单会重新出现在导航里。
-            var menuList = await _systemMenuRepository.AsQueryable()
-                                               .Where(u => u.Type != MenuTypeEnum.Button && u.IsEnabled == true && u.IsDeleted == false)
-                                               .OrderBy(u => new { u.Type, u.OrderNo, u.Id, }).ToTreeAsync(u => u.Children, u => u.Pid, 0);
-            return menuList.Adapt<List<MenuResponse>>();
-        }
-        else
-        {
-            var menuIdList = await GetMenuIdListAsync();
-            // : 过滤整棵 SuperAdmin-only 子树（而非仅 Allow 子集）。
-            // 旧逻辑只剔除 AdminReadableSuperAdminOnlyMenuIds，当某菜单由"管理员可见"改为"超管专属"(SuperAdminOnly=true, Allow=false)后，
-            // 既有管理员的 role_menu 仍残留旧授权，且不在 Allow 集合内，导致菜单仍出现在管理员导航中（点击后端 403）。改为剔除整棵超管子树可防御性修复。
-            var menuTreeIds = menuIdList
-                              .Where(u => !MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains(u))
-                              .ToArray();
-            var menuTree = await _systemMenuRepository.AsQueryable()
-                                               .Where(u => u.IsEnabled == true)
-                                               .OrderBy(u => new { u.Type, u.OrderNo, u.Id, }).ToTreeAsync(u => u.Children, u => u.Pid, 0, menuTreeIds.Select(d => (object)d).ToArray());
-            DeleteButtonFromMenuTree(menuTree);
-            return menuTree.Adapt<List<MenuResponse>>();
-        }
+        var menuIds = await GetEffectiveMenuIdListAsync();
+        if (menuIds.Count == 0) return new List<MenuResponse>();
+        var menuTree = await _systemMenuRepository.AsQueryable()
+            .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false && menu.Type != MenuTypeEnum.Button && menuIds.Contains(menu.Id))
+            .OrderBy(menu => new { menu.Type, menu.OrderNo, menu.Id })
+            .ToTreeAsync(menu => menu.Children, menu => menu.Pid, 0);
+        return menuTree.Adapt<List<MenuResponse>>();
     }
 
-    /// <summary>
-    /// 删除登录菜单树里面的按钮
-    /// </summary>
-    private void DeleteButtonFromMenuTree(List<GlobalMenuEntity> menuList)
-    {
-        if (menuList == null)
-        {
-            return;
-        }
-
-        for (var i = menuList.Count - 1; i >= 0; i--)
-        {
-            var menu = menuList[i];
-            if (menu.Type == MenuTypeEnum.Button)
-            {
-                menuList.Remove(menu);
-            }
-            else if (menu.Children.Count > 0)
-            {
-                DeleteButtonFromMenuTree(menu.Children);
-            }
-        }
-    }
 
     /// <summary>
     /// 获取菜单列表
@@ -287,7 +246,7 @@ public class GlobalMenuService : IAdminApiController
     }
 
     /// <summary>
-    /// 获取用户拥有按钮权限集合（缓存）
+    /// 获取当前应用与平台的实时按钮集合，不跨应用复用账号缓存。
     /// </summary>
     /// <returns></returns>
     [AuthenticatedOnly]
@@ -295,91 +254,26 @@ public class GlobalMenuService : IAdminApiController
     [ApiDescriptionSettings(Name = "GetOwnButtonPermList")]
     public async Task<List<string>> GetOwnButtonPermListAsync()
     {
-        var userId = _currentUserContext.UserId;
-        var permissions = _systemCacheService.Get<List<string>>(CacheConst.KeyUserButton + userId);
-        if (permissions == null || permissions.Count == 0)
-        {
-            var menuIdList = _currentUserContext.SuperAdmin ? new List<long>() : await GetMenuIdListAsync();
-            permissions = await _systemMenuRepository.AsQueryable()
-                                              .Where(u => u.Type == MenuTypeEnum.Button)
-                                              .Where(u => u.IsEnabled == true)
-                                              .WhereIF(menuIdList.Count > 0, u => menuIdList.Contains(u.Id))
-                                              .Select(u => u.Key ?? string.Empty).ToListAsync();
-            _systemCacheService.Set(CacheConst.KeyUserButton + userId, permissions);
-        }
-
-        return permissions;
+        var menuIds = await GetEffectiveMenuIdListAsync();
+        return await _systemMenuRepository.AsQueryable()
+            .Where(menu => menu.Type == MenuTypeEnum.Button && menu.IsEnabled == true && menu.IsDeleted == false)
+            .Where(menu => menuIds.Contains(menu.Id))
+            .Select(menu => menu.Key ?? string.Empty).ToListAsync();
     }
 
     /// <summary>
-    /// 获取当前用户已授权的菜单Id集合（缓存，含目录/菜单/按钮，来自 RoleMenuEntity）。
-    /// <para>供基于稳定身份（Key）的鉴权使用：<see cref="GameFrameX.Core.Const.MenuSeed.StableSeedId.Menu(string)"/> 由 Key 派生的 Id 与本集合比对。</para>
+    /// 获取本人当前应用及平台的实时合法菜单Id集合；成员撤权在下一次请求生效。
     /// </summary>
-    /// <returns>非超管返回其角色已授权的 MenuId 集合；超管本不应被调用（JwtHandler 提前放行），此处仍返回空集以保证安全。</returns>
+    /// <returns>含目录、页面与显式动作的菜单Id。</returns>
+    [AuthenticatedOnly]
     [DisplayName("获取已授权菜单Id集合")]
     [ApiDescriptionSettings(Name = "GetOwnMenuIdList")]
     public async Task<List<long>> GetOwnMenuIdListAsync()
     {
-        var userId = _currentUserContext.UserId;
-        var menuIds = _systemCacheService.Get<List<long>>(CacheConst.KeyUserMenu + userId);
-        if (menuIds == null || menuIds.Count == 0)
-        {
-            menuIds = await GetMenuIdListAsync();
-            menuIds = await AppendAutoMenuIdsAsync(menuIds);
-            _systemCacheService.Set(CacheConst.KeyUserMenu + userId, menuIds);
-        }
-
-        return menuIds;
+        return await GetEffectiveMenuIdListAsync();
     }
 
-    /// <summary>
-    /// 按「跟随所属页面」并入隐藏自动权限按钮（ApiEndpointCatalogSync 为未显式绑定端点兜底创建）。
-    /// <para>这些按钮 IsHide 且 Key 为 permission:auto:* 前缀，角色授权树不展示、无法通过角色授予；
-    /// 用户已授权其所属页面（pid 命中 ownMenuIds）即视为拥有该页面的隐式端点（detail/list 等）。</para>
-    /// </summary>
-    private async Task<List<long>> AppendAutoMenuIdsAsync(List<long> menuIds)
-    {
-        if (menuIds.Count == 0)
-        {
-            return menuIds;
-        }
 
-        var ownIdSet = menuIds.ToHashSet();
-        var autoButtons = await _systemMenuRepository.AsQueryable()
-                                              .Where(u => u.Type == MenuTypeEnum.Button && u.IsHide == true && u.Pid > 0)
-                                              .Where(u => u.Key != null && u.Key.StartsWith("permission:auto:"))
-                                              .Select(u => new { u.Id, u.Pid })
-                                              .ToListAsync();
-        foreach (var button in autoButtons)
-        {
-            if (ownIdSet.Contains(button.Pid))
-            {
-                menuIds.Add(button.Id);
-            }
-        }
-
-        return menuIds;
-    }
-
-    /// <summary>
-    /// 获取系统所有按钮权限集合（缓存）
-    /// </summary>
-    /// <returns></returns>
-    [NonAction]
-    public async Task<List<string>> GetAllButtonPermListAsync()
-    {
-        var permissions = _systemCacheService.Get<List<string>>(CacheConst.KeyUserButton + 0);
-        if (permissions == null || permissions.Count == 0)
-        {
-            permissions = await _systemMenuRepository.AsQueryable()
-                                              .Where(u => u.Type == MenuTypeEnum.Button)
-                                              .Where(u => u.IsEnabled == true)
-                                              .Select(u => u.Key ?? string.Empty).ToListAsync();
-            _systemCacheService.Set(CacheConst.KeyUserButton + 0, permissions);
-        }
-
-        return permissions;
-    }
 
     /// <summary>
     /// 获取端点权限目录：(HttpMethod, RoutePath) → <see cref="EndpointPermissionEntry"/>。
@@ -429,6 +323,7 @@ public class GlobalMenuService : IAdminApiController
                 RoutePath = ep.RoutePath,
                 IsPublic = ep.IsPublic,
                 IsAuthenticatedOnly = ep.IsAuthenticatedOnly,
+                IsPlatformScoped = ep.IsPlatformScoped,
                 BoundMenuIds = bound ?? new HashSet<long>(),
             };
         }
@@ -443,6 +338,89 @@ public class GlobalMenuService : IAdminApiController
     {
         _systemCacheService.RemoveByPrefixKey(CacheConst.KeyUserMenu);
         _systemCacheService.RemoveByPrefixKey(CacheConst.KeyUserButton);
+    }
+
+    /// <summary>按正式端点绑定和当前有效角色计算权限，平台身份不传导至应用。</summary>
+    private async Task<List<long>> GetEffectiveMenuIdListAsync()
+    {
+        if (_currentUserContext.UserId <= 0) return new List<long>();
+        var menus = await _systemMenuRepository.AsQueryable()
+            .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false).ToListAsync();
+        var byId = menus.ToDictionary(menu => menu.Id);
+        var endpoints = await new SqlSugarRepository<GlobalApiEndpointEntity>(_sqlSugarClient).AsQueryable()
+            .Where(endpoint => endpoint.IsEnabled == true && endpoint.IsDeleted == false
+                && endpoint.IsPublic == false && endpoint.IsAuthenticatedOnly == false).ToListAsync();
+        var endpointById = endpoints.ToDictionary(endpoint => endpoint.Id);
+        var bindings = await new SqlSugarRepository<GlobalMenuEndpointEntity>(_sqlSugarClient).AsQueryable().ToListAsync();
+        var platformButtons = new HashSet<long>();
+        var applicationButtons = new HashSet<long>();
+        foreach (var group in bindings.Where(binding => endpointById.ContainsKey(binding.EndpointId)).GroupBy(binding => binding.MenuId))
+        {
+            // 混合绑定不推断成任何一侧的合法动作，避免平台按钮意外携带应用权。
+            var platform = endpointById[group.First().EndpointId].IsPlatformScoped;
+            if (group.All(binding => endpointById[binding.EndpointId].IsPlatformScoped == platform))
+                (platform ? platformButtons : applicationButtons).Add(group.Key);
+        }
+
+        var platformRoles = await new SqlSugarRepository<UserRoleEntity>(_sqlSugarClient).AsQueryable()
+            .InnerJoin<RoleEntity>((binding, role) => binding.RoleId == role.Id)
+            .Where((binding, role) => binding.UserId == _currentUserContext.UserId && role.Usage == RoleUsageEnum.Platform
+                && (role.IsEnabled == null || role.IsEnabled == true) && (role.IsDeleted == null || role.IsDeleted == false))
+            .Select((binding, role) => role.Id).ToListAsync();
+        var platformGrants = await new SqlSugarRepository<RoleMenuEntity>(_sqlSugarClient).AsQueryable()
+            .Where(binding => platformRoles.Contains(binding.RoleId)).Select(binding => binding.MenuId).ToListAsync();
+        var platformGrantSet = platformGrants.ToHashSet();
+        var effective = platformButtons.Where(id => _currentUserContext.SuperAdmin || platformGrantSet.Contains(id)).ToHashSet();
+
+        var request = _serviceProvider.GetService<IHttpContextAccessor>()?.HttpContext?.Request;
+        var applicationId = request == null ? null : GameFrameX.Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(request);
+        var authorization = new GameFrameX.Core.Service.Application.ApplicationAuthorizationService(_sqlSugarClient);
+        var accessible = applicationId.HasValue && await _sqlSugarClient.Queryable<ApplicationEntity>()
+            .AnyAsync(application => application.Id == applicationId.Value && application.IsEnabled == true && application.IsDeleted == false);
+        if (accessible)
+        {
+            var roles = await authorization.GetMemberRolesAsync(_currentUserContext.UserId, applicationId!.Value);
+            if (roles.Any(role => role.IsApplicationAdministrator))
+            {
+                effective.UnionWith(applicationButtons);
+                effective.Add(StableSeedId.Menu("route:applicationMembers"));
+                foreach (var action in new[] { "page", "grantableRoles", "grant", "revoke" })
+                    effective.Add(StableSeedId.Menu("applicationMember:" + action));
+            }
+            else
+            {
+                var roleIds = roles.Select(role => role.RoleId).ToList();
+                var grants = await new SqlSugarRepository<RoleMenuEntity>(_sqlSugarClient).AsQueryable()
+                    .Where(binding => roleIds.Contains(binding.RoleId)).Select(binding => binding.MenuId).ToListAsync();
+                effective.UnionWith(grants.Where(applicationButtons.Contains));
+            }
+        }
+
+        effective.Add(StableSeedId.Menu("route:systemUserCenter"));
+        effective.Add(StableSeedId.Menu("route:applicationManagement"));
+        // 只沿已授权动作向上补导航；绝不由页面向下继承其他按钮或端点。
+        foreach (var id in effective.ToArray())
+        {
+            var current = id;
+            while (byId.TryGetValue(current, out var menu) && menu.Pid != 0 && effective.Add(menu.Pid))
+            {
+                current = menu.Pid;
+            }
+        }
+        // 审计查看、导出、清空独立：只有实际查看权才显示入口。
+        foreach (var scope in new[] { "applicationAudit", "globalAudit" })
+        {
+            var prefixes = scope == "applicationAudit"
+                ? new[] { "systemLogOp", "systemLogEx", "systemLogVis", "systemLogDiff" }
+                : new[] { "globalLogOperation", "globalLogException", "globalLogVisit", "globalLogDiff" };
+            if (!prefixes.Any(prefix => effective.Contains(StableSeedId.Menu(prefix + ":page"))))
+                effective.Remove(StableSeedId.Menu("route:" + scope));
+        }
+        if (!effective.Contains(StableSeedId.Menu("route:applicationAudit")) && !effective.Contains(StableSeedId.Menu("route:globalAudit")))
+            effective.Remove(StableSeedId.Menu("route:audit"));
+        return effective.Where(id => byId.ContainsKey(id) && (_currentUserContext.SuperAdmin
+            || !MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains(id)
+            || (byId[id].Type == MenuTypeEnum.Button && MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds.Contains(id)))).ToList();
     }
 
     /// <summary>

@@ -41,7 +41,7 @@ public partial class GameOrderController
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var httpJsonResult = HttpJsonResultData<BaseOperationAckResponse>.Success();
             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-            if (gameOrderEntity == null)
+            if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
             {
                 LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();

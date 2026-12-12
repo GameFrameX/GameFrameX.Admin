@@ -11,6 +11,10 @@ namespace GameFrameX.Entity.Business.ClientApiConfig;
 [IncrementTable]
 public class EmailConfigEntity : EntityBasic
 {
+    /// <summary>业务所属应用，必须由可信应用上下文写入。</summary>
+    [SugarColumn(ColumnDescription = "应用Id")]
+    public long ApplicationId { get; set; }
+
 
     /// <summary>
     /// 业务邮件用途（<c>EmailPurpose</c>）。0 表示通配该应用下所有业务邮件。

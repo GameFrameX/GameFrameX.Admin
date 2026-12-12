@@ -314,6 +314,7 @@ public class Startup
         // 特定文件类型（文件后缀）处理
         var contentTypeProvider = new FileExtensionContentTypeProvider();
         // contentTypeProvider.Mappings[".文件后缀"] = "MIME 类型";
+        GameFrameX.Core.Service.File.ManagedFileStaticAccess.UseManagedFileStaticAccess(app);
         app.UseStaticFiles(new StaticFileOptions
         {
             ContentTypeProvider = contentTypeProvider,

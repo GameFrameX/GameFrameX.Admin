@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.Services.PayVerification;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Application.ServerCenter;
@@ -70,12 +71,15 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         {
             return GameApiResult.Error<AddGameOrderEntityResponse>(AreaErrorCode.AreaNotFound, "区服不存在");
         }
+        var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext,
+            PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext), input.AreaId);
 
         var gameRoleEntity = await PRepository.AsSugarClient().Queryable<GameRoleEntity>().Where(u => u.Id == input.RoleId).FirstAsync();
-        if (gameRoleEntity == null)
+        if (gameRoleEntity == null || gameRoleEntity.AreaId != input.AreaId)
         {
             return GameApiResult.Error<AddGameOrderEntityResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在");
         }
+        await PlayerBusinessScope.RequireAsync(this, gameRoleEntity.UserId, input.AreaId);
 
         // 调用游戏服务器验证商品ID相关
         var reqPlayerCreateOrderResult = await _httpClient.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.ClientDispatch, "req_player_create_order"), new { RoleId = input.RoleId, ProductId = input.Sku, });
@@ -102,6 +106,7 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
 
         var entity = input.Adapt<GameOrderEntity>();
         entity.Id = SnowFlakeIdHelper.Instance.NextId();
+        entity.ApplicationId = applicationId;
 
         entity.PayChannel = input.PayChannel;
         entity.Amount = resultData.Data.Amount;
