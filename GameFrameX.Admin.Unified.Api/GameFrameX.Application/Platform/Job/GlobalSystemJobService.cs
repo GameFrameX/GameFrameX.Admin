@@ -24,8 +24,12 @@ public sealed class GlobalSystemJobService : IAdminApiController
             .WhereIF(!string.IsNullOrWhiteSpace(input.JobId), job => job.JobId.Contains(input.JobId!))
             .WhereIF(!string.IsNullOrWhiteSpace(input.Description), job => job.Description!.Contains(input.Description!))
             .Select(job => new JobResponse { JobDetail = job }).ToPagedListAsync(input.Page, input.PageSize);
+        var ids = page.Items.Select(row => row.JobDetail.JobId).Distinct().ToArray();
+        if (ids.Length == 0) return page;
+        var triggers = await PlatformTriggers().Where(trigger => ids.Contains(trigger.JobId)).ToListAsync();
+        var byJob = triggers.ToLookup(trigger => trigger.JobId);
         foreach (var row in page.Items)
-            row.JobTriggers = await PlatformTriggers().Where(trigger => trigger.JobId == row.JobDetail.JobId).ToListAsync();
+            row.JobTriggers = byJob[row.JobDetail.JobId].ToList();
         return page;
     }
 
