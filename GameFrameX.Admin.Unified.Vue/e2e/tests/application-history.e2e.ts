@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Browser } from '@playwright/test';
+import { test, expect, type Page, type Browser, type Request } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 import { globalServerSelector, selectServerOption } from './server-selection';
@@ -20,21 +20,35 @@ interface MembershipProbe {
 }
 
 declare global {
-  interface Window { historyMembershipProbe?: MembershipProbe }
+  interface Window {
+    historyMembershipProbe?: MembershipProbe;
+    historyAccessFrames?: MembershipProbe[];
+    armHistoryFrames?: boolean;
+  }
 }
 
 // 直接在浏览器创建 XHR 时采样，排除“请求发出后 DOM 才消失”的假阳性。
 function observeMembershipRequest() {
+  const sample = () => ({
+    checking: !!document.querySelector('[data-testid="route-access"]'),
+    shell: !!document.querySelector('.layout-shell'),
+    dialog: !!document.querySelector('.p-dialog, .p-drawer'),
+    oldText: /operations-edge-A|Operations A2|operations-order-[01]/.test(document.body.innerText),
+  });
+  window.addEventListener('popstate', () => {
+    if (!window.armHistoryFrames) return;
+    const frames: MembershipProbe[] = [];
+    window.historyAccessFrames = frames;
+    const frame = () => {
+      if (!window.armHistoryFrames) return;
+      frames.push(sample());
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, true);
   XMLHttpRequest.prototype.open = new Proxy(XMLHttpRequest.prototype.open, {
     apply(open, xhr, args) {
-      if (new URL(String(args[1]), location.href).pathname === '/api/application/myList') {
-        window.historyMembershipProbe = {
-          checking: !!document.querySelector('[data-testid="route-access"]'),
-          shell: !!document.querySelector('.layout-shell'),
-          dialog: !!document.querySelector('.p-dialog, .p-drawer'),
-          oldText: /operations-edge-A|Operations A2|operations-order-[01]/.test(document.body.innerText),
-        };
-      }
+      if (new URL(String(args[1]), location.href).pathname === '/api/application/myList') window.historyMembershipProbe = sample();
       return Reflect.apply(open, xhr, args);
     },
   });
@@ -82,15 +96,21 @@ for (const scenario of scenarios) {
     const record = (tab: Page) => {
       tab.on('request', req => {
         const path = new URL(req.url()).pathname;
-        if (path.startsWith('/api/')) events.push({ event: 'request', path, time: Date.now() });
+        if (path.startsWith('/api/')) events.push({ tab: tab === page ? 'source' : 'newtab', event: 'request', path, time: Date.now() });
       });
+      const finish = (type: string, req: Request) => {
+        const path = new URL(req.url()).pathname;
+        if (path.includes('/api/gameOrder/summary')) events.push({ tab: tab === page ? 'source' : 'newtab', event: type, path, error: req.failure()?.errorText });
+      };
+      tab.on('requestfailed', req => finish('requestfailed', req));
+      tab.on('requestfinished', req => finish('requestfinished', req));
       tab.on('response', res => {
         const path = new URL(res.url()).pathname;
-        if (path.startsWith('/api/')) events.push({ event: 'response', path, status: res.status(), version: res.headers()['x-authorization-version'], time: Date.now() });
+        if (path.startsWith('/api/')) events.push({ tab: tab === page ? 'source' : 'newtab', event: 'response', path, status: res.status(), version: res.headers()['x-authorization-version'], time: Date.now() });
       });
     };
     const snapshot = async (tab: Page, phase: string) => {
-      snapshots.push({ phase, hash: new URL(tab.url()).hash, text: await tab.locator('body').innerText() });
+      snapshots.push({ tab: tab === page ? 'source' : 'newtab', phase, hash: new URL(tab.url()).hash, text: await tab.locator('body').innerText() });
       await shot(tab, phase);
     };
     await page.context().addInitScript(observeMembershipRequest);
@@ -108,7 +128,7 @@ for (const scenario of scenarios) {
       await expect(rows).toHaveCount(2);
       await expect(page.locator(orders + ' .surface-100').filter({ hasText: '总金额' }).locator('.text-2xl')).toHaveText('34');
       const saved = page.url();
-      if (scenario === 'back') {
+      if (scenario === 'back' || scenario === 'tab') {
         const queued = latch();
         await page.route('**/api/gameOrder/summary*', async route => {
           const response = await route.fetch();
@@ -136,6 +156,8 @@ for (const scenario of scenarios) {
         await trend;
         await page.waitForLoadState('networkidle');
         await expect(page.locator('.home-kpi').first()).toBeVisible();
+        await expect(page.locator(orders + ', .p-dialog, .p-drawer')).toHaveCount(0);
+        await snapshot(page, 'home-without-order-detail');
         if (scenario === 'forward') {
           // 首页伴随一次正式拒绝后的复核，等这批请求跨过宿主的一秒限流窗口。
           await new Promise(resolve => setTimeout(resolve, 1100));
@@ -154,6 +176,8 @@ for (const scenario of scenarios) {
         if (scenario === 'failure') await route.abort('failed');
         else await route.continue();
       }, { times: 1 });
+      const historyStep = ['back', 'forward', 'allowed', 'failure'].includes(scenario);
+      if (historyStep) await target.evaluate(() => { window.armHistoryFrames = true; });
       const navigation = scenario === 'tab' ? target.goto(saved) : scenario === 'reload' ? target.reload()
         : scenario === 'forward' ? target.goForward() : scenario === 'navigate'
           ? target.evaluate(() => { window.location.hash = '/dashboard/home'; }) : target.goBack();
@@ -164,6 +188,15 @@ for (const scenario of scenarios) {
         snapshots.push({ phase: 'xhr-open', ...atRequest });
         await checkHidden(target);
         await snapshot(target, 'membership-pending');
+        if (historyStep) {
+          await expect.poll(() => target.evaluate(() => window.historyAccessFrames?.length ?? 0)).toBeGreaterThan(1);
+          const frames = await target.evaluate(() => {
+            window.armHistoryFrames = false;
+            return window.historyAccessFrames!;
+          });
+          expect(frames.every(f => f.checking && !f.shell && !f.dialog && !f.oldText)).toBe(true);
+          snapshots.push({ phase: 'before-membership-release', frames });
+        }
         const firstRequest = events.slice(phases).find(e => 'event' in e && e.event === 'request');
         if (scenario !== 'tab' && scenario !== 'reload') expect(firstRequest).toMatchObject({ path: '/api/application/myList' });
       } finally {
@@ -194,10 +227,11 @@ for (const scenario of scenarios) {
         await expect(target.locator(orders + ', .home-kpi, .p-dialog, .p-drawer')).toHaveCount(0);
         await expect(target.locator('.p-panelmenu a').filter({ hasText: '游戏订单' })).toHaveCount(0);
         await snapshot(target, 'revocation-settled');
-        delayed.release();
+        if (scenario === 'back') delayed.release();
         if (scenario === 'back') {
           await oldResponseSettled.promise;
           expect(events).toContainEqual(expect.objectContaining({ event: 'held-summary', status: 200 }));
+          expect(events).toContainEqual(expect.objectContaining({ event: 'requestfailed', path: '/api/gameOrder/summary' }));
           await expect(target.locator(orders + ', .p-dialog')).toHaveCount(0);
           await expect(target.locator('body')).not.toContainText(oldContent);
           await snapshot(target, 'old-response-released');
@@ -207,6 +241,22 @@ for (const scenario of scenarios) {
         await expect(target.getByRole('row').filter({ hasText: 'operations-order-hidden' })).toBeVisible();
         await expect(target.locator('body')).not.toContainText(oldContent);
         await selectServerOption(target, globalServerSelector(target), 'Operations B1');
+        if (scenario === 'tab') {
+          const finished = page.waitForEvent('requestfinished', { predicate: req => req.url().includes('/api/gameOrder/summary') });
+          delayed.release();
+          await finished;
+          await oldResponseSettled.promise;
+          await snapshot(page, 'original-tab-after-its-response');
+          await expect(target.getByRole('row').filter({ hasText: 'operations-order-hidden' })).toHaveCount(1);
+          await expect(target.locator('body')).not.toContainText(oldContent);
+          await snapshot(target, 'new-tab-after-original-response');
+          const recheck = page.waitForResponse(res => res.url().includes('/api/application/myList'));
+          await page.evaluate(() => { location.hash = '/dashboard/home'; });
+          expect((await recheck).ok()).toBe(true);
+          await expect(page).toHaveURL(/#\/application-context$/);
+          await expect(page.locator('body')).not.toContainText(oldContent);
+          await snapshot(page, 'original-tab-after-navigation');
+        }
       }
       await snapshot(target, 'final');
       if (scenario === 'back') {

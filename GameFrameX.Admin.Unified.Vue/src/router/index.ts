@@ -108,7 +108,12 @@ export const navigationAccess = ref<'checking' | 'failed' | 'ready'>('ready');
 let pendingRoute: RouteLocationNormalized | undefined;
 let retryPath = '';
 // 更新动态匹配器后 Vue Router 会重新进入守卫。只交接本次重定向的已核验记录。
-let verifiedRematch: {origin: RouteLocationNormalized; path: string; record: RouteLocationNormalized['matched'][number] | undefined; revision: number} | undefined;
+let verifiedRematch: {
+    origin: RouteLocationNormalized | NonNullable<RouteLocationNormalized['redirectedFrom']>;
+    path: string;
+    record: RouteLocationNormalized['matched'][number] | undefined;
+    revision: number;
+} | undefined;
 
 export function retryNavigation() {
     const {path, query, hash} = router.resolve(retryPath || router.currentRoute.value.fullPath);

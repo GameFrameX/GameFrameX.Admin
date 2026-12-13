@@ -168,7 +168,8 @@ export const useApplicationStore = defineStore('application', () => {
                     const id = visible.some(item => item.id === selectedApplicationId.value) ? selectedApplicationId.value : '';
                     if (selectedApplicationId.value !== id) {
                         invalidate();
-                        if (accountId) local.remove(`selectedApplication:${accountId}`);
+                        const key = `selectedApplication:${accountId}`;
+                        if (accountId && local.get(key) === previousId) local.remove(key);
                     }
                     const buttons = await getAPI(GlobalMenu).globalMenuOwnButtonPermListGet();
                     if (operation !== currentOperation) return;
