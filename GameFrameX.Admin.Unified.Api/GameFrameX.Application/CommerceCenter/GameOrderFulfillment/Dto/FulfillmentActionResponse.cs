@@ -14,7 +14,7 @@ public class FulfillmentActionResponse
     public long OrderId { get; set; }
 
     /// <summary>
-    /// 动作落账的发放类型：RefundAsync→RefundAsync，CompensateAsync/ResendAsync→CompensateAsync（三类：Purchase/RefundAsync/CompensateAsync）。
+    /// 动作落账的发放类型：退款为 Refund，人工补发为 Compensate，采购回执核对为 Purchase。
     /// </summary>
     public FulfillmentTypeEnum Type { get; set; }
 }

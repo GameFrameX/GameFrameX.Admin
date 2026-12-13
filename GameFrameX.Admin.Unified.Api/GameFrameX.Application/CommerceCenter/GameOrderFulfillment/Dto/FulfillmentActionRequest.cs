@@ -13,6 +13,9 @@ public class FulfillmentActionRequest : BaseAddRequest
     [Range(1, long.MaxValue, ErrorMessage = "账本Id必须大于0")]
     public long Id { get; set; }
 
+    /// <summary>显式选择只读核对采购回执，成功时仅补记本地事实。</summary>
+    public bool ReconcilePurchase { get; set; }
+
     /// <summary>
     /// 操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。
     /// </summary>

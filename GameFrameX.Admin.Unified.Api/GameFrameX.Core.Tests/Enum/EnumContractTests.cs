@@ -12,7 +12,7 @@ namespace GameFrameX.Core.Tests.Enum;
 public class EnumContractTests
 {
     private const string ExpectedContractSha256 =
-        "D98F14FDB0EC93DD1EC35970D70E7CBED92949DBD93CD564721F7EAD1E1C0B7A";
+        "2EB1FAB59451998198E5565D3CEDBB9C59A3AFC866F75AF75A6BD54E159E3368";
 
     private static readonly JsonSerializerOptions StringEnumOptions = new()
     {

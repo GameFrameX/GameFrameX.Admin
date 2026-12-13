@@ -22,6 +22,7 @@ public class GameOrderShipServiceTests : IDisposable
     {
         var config = new ConnectionConfig
         {
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
@@ -177,6 +178,29 @@ public class GameOrderShipServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ManualSend_BusinessRejectionRaisesAdminErrorAndKeepsFailedLedger()
+    {
+        const string route = "api/gameOrder/send";
+        using var authorization = new ReadServiceTestAuthorization(_db, route);
+        authorization.Enter(route);
+        var orderId = await SeedOrderAsync(OrderStatusEnum.NotShipped);
+        var service = new GameOrderService(new(_db), _service,
+            new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
+        _handler.EnqueueFail("/game/api/req_player_send_item");
+        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() => service.SendAsync(new() { Id = orderId }));
+        Assert.False(string.IsNullOrEmpty(error.Message));
+        var rejected = Assert.Single(await FulfillmentsAsync(orderId));
+        Assert.Equal(FulfillmentStatusEnum.Failed, rejected.Status);
+        Assert.True(rejected.OperatorId > 0);
+        Assert.False(string.IsNullOrWhiteSpace(rejected.FailureReason));
+        Assert.Equal(OrderStatusEnum.NotShipped, (await _db.Queryable<GameOrderEntity>().InSingleAsync(orderId)).Status);
+        Assert.Equal(1, _handler.Count("/game/api/req_player_send_item"));
+        await service.SendAsync(new() { Id = orderId });
+        Assert.Equal(2, _handler.Count("/game/api/req_player_send_item"));
+        Assert.Single((await FulfillmentsAsync(orderId)).Where(row => row.Status == FulfillmentStatusEnum.Success));
+    }
+
+    [Fact]
     public async Task CompensateAsync_WithoutOperator_RejectsAndWritesNothing()
     {
         var orderId = await SeedOrderAsync(OrderStatusEnum.Shipped);
@@ -196,14 +220,16 @@ public class GameOrderShipServiceTests : IDisposable
                         .ToListAsync();
     }
 
-    private async Task<long> SeedOrderAsync(OrderStatusEnum status)
+    private Task<long> SeedOrderAsync(OrderStatusEnum status) => SeedOrderAsync(_db, status, "https://game-server.test");
+
+    internal static async Task<long> SeedOrderAsync(ISqlSugarClient db, OrderStatusEnum status, string address)
     {
         const long areaId = 10001;
         const long roleId = 20001;
         var orderId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + (long)status;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
-        await _db.Insertable(new GameAreaEntity
+        await db.Insertable(new GameAreaEntity
         {
             ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = areaId,
@@ -222,7 +248,7 @@ public class GameOrderShipServiceTests : IDisposable
             RowVersion = 0,
             Name = "test-area",
             Description = "test-area",
-            HttpManageUrl = "https://game-server.test",
+            HttpManageUrl = address,
             TcpSocketUrl = "tcp://game-server.test",
             WebSocketUrl = "wss://game-server.test",
             CurrentLoad = 0,
@@ -239,7 +265,7 @@ public class GameOrderShipServiceTests : IDisposable
             AppVersion = "test",
         }).ExecuteCommandAsync();
 
-        await _db.Insertable(new GameRoleEntity
+        await db.Insertable(new GameRoleEntity
         {
             Id = roleId,
             CreatedId = 1,
@@ -272,7 +298,7 @@ public class GameOrderShipServiceTests : IDisposable
             OnlineTime = 0,
         }).ExecuteCommandAsync();
 
-        await _db.Insertable(new GameOrderEntity
+        await db.Insertable(new GameOrderEntity
         {
             ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = orderId,

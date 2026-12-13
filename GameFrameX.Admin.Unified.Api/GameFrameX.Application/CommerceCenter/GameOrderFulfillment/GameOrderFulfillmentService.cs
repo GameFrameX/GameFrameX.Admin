@@ -152,7 +152,7 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 重新发货（高风险）。收敛到 CompensateAsync（不新增发放类型枚举， 已锁定 Purchase/RefundAsync/CompensateAsync 三类）。
+    /// 重新发货（高风险）。显式核对采购时按原意图键取得可靠凭证并补记本地事实；普通补发保留独立人工补偿意图。
     /// <para>：Admin result 统一对象契约，同 CompensateAsync。</para>
     /// </summary>
     [HttpPost]
@@ -160,6 +160,11 @@ public class GameOrderFulfillmentService
     public async Task<FulfillmentActionResponse> ResendAsync(FulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/resend");
+        if (input.ReconcilePurchase)
+        {
+            EnsureActionSucceeded(await _shipService.ReconcilePurchaseAsync(order.Id));
+            return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Purchase };
+        }
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "重新发货" : input.Reason;
         var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
         EnsureActionSucceeded(result);

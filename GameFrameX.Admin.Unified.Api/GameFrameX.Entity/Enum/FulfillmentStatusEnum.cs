@@ -27,4 +27,10 @@ public enum FulfillmentStatusEnum
     /// 作废：订单未实际发货即退款/作废，无实际权益发放或扣除。
     /// </summary>
     [Description("已作废")] Voided = 4,
+
+    /// <summary>发货回执不明，等待游戏服按意图键核对。</summary>
+    [Description("待核对")] AwaitingConfirmation = 5,
+
+    /// <summary>远端已确认发放，本地订单、累充与账本等待原子提交。</summary>
+    [Description("已确认待入账")] GrantConfirmed = 6,
 }

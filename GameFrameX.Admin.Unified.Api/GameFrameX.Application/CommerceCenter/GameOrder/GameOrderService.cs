@@ -170,7 +170,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
 
     /// <summary>
     /// 游戏支付订单人工补发（高风险）。走 <see cref="GameOrderShipService.CompensateAsync"/> 审计路径：
-    /// 必须带操作人（当前登录 Admin），独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。
+    /// 游戏服拒绝补发时保留失败账本并返回业务错误。必须带操作人（当前登录 Admin），独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Send")]
@@ -181,7 +181,8 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
-        await _shipService.CompensateAsync(input.Id, "人工补发", _currentUserContext.UserId);
+        var result = await _shipService.CompensateAsync(input.Id, "人工补发", _currentUserContext.UserId);
+        if (!result.IsSuccess) throw BusinessError.Oh(result.Message ?? "人工补发失败");
     }
 
     private class AggregateRow

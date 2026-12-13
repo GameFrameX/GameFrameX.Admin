@@ -5,6 +5,12 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 /// </summary>
 public sealed class PlayerSendItemRequest
 {
+    /// <summary>发放意图唯一键。游戏服须按此键持久去重，并提供可核对的发放回执。</summary>
+    public string IdempotencyKey { get; set; } = string.Empty;
+
+    /// <summary>运营订单主键，供接收端核对同一发放意图。</summary>
+    public long OrderId { get; set; }
+
     /// <summary>
     /// 账号ID
     /// </summary>

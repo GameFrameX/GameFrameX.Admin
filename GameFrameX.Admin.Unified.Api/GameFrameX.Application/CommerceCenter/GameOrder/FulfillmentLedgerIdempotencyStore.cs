@@ -13,12 +13,12 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder;
 /// 站点规则（幂等选型决策 2026-09-13，写路径由"事后记账"重排为"占位先行"）：
 /// <list type="bullet">
 /// <item>业务表即存储：一行账本就是一条幂等记录，占位 = 先建一行 Pending（<see cref="FulfillmentStatusEnum.Pending"/>
-/// 为枚举预留的发放意图态），游戏服调用成功 / 失败后落定 Success / Failed；退款作废走服务侧 Voided 终态 + Complete 存在性校验。</item>
+/// 记录发放意图），采购明确拒绝入 Failed，回执不明待核对，已确认待本地事务完成入账。</item>
 /// <item>并发恰一由账本唯一索引仲裁：占位插入输家重读既有行按状态判定；Failed 法定覆盖（条件更新翻回 Pending，复用同一行）。
-/// 跨进程重复回调在占位处恰一，游戏服发货与角色累充递增由占位权保证仅执行一次。</item>
+/// 采购跨进程重复回调复用同一意图键；远端去重和可核对凭证由接收端提供。</item>
 /// <item>同键按状态回放：不做内容一致性判定（RequestDigest 为常量，Conflict 不可达）。</item>
 /// <item>保留期永久：账本行不过期（ExpiredTime 取 long.MaxValue），<see cref="RemoveExpiredRecordsAsync"/> 为声明式空实现；
-/// 崩溃中断遗留的 Pending 行由并发等待超时（Busy）与人工补偿（Compensate 独立键）承接。</item>
+/// 采购崩溃中断遗留的 Pending 行保留待核对，仅可靠回执可推进本地结算。</item>
 /// </list>
 /// 职责分工：本类只管判定生命周期（占位 / 状态落定 / 读取映射）；失败原因（业务事实）由服务先行写入账本行。
 /// </remarks>
@@ -182,7 +182,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
             null,
             entity.CreatedTime * 1000L,
             long.MaxValue,
-            entity.Status == FulfillmentStatusEnum.Pending ? null : entity.UpdateTime * 1000L);
+            MapStatus(entity.Status) == IdempotencyStatus.Processing ? null : entity.UpdateTime * 1000L);
     }
 
     /// <inheritdoc />
@@ -206,7 +206,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
     {
         return status switch
         {
-            FulfillmentStatusEnum.Pending => IdempotencyStatus.Processing,
+            FulfillmentStatusEnum.AwaitingConfirmation or FulfillmentStatusEnum.GrantConfirmed or FulfillmentStatusEnum.Pending => IdempotencyStatus.Processing,
             FulfillmentStatusEnum.Success => IdempotencyStatus.Completed,
             FulfillmentStatusEnum.Failed  => IdempotencyStatus.Failed,
             // 作废为业务终态（未实际发货的退款），映射已完成：同键回放
