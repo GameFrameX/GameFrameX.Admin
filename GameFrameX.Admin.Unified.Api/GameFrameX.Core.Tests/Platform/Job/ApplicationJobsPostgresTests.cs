@@ -3,6 +3,9 @@ using System.Net;
 using System.Text;
 using GameFrameX.Application.NoticeCenter.GameMail.Dto;
 using GameFrameX.Application.Platform.Job;
+using GameFrameX.Application.Platform.TimeJob.GameTimeJob;
+using GameFrameX.Application.Platform.TimeJob.GameTimeJob.Dto;
+using Microsoft.AspNetCore.Http;
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Job;
@@ -153,8 +156,20 @@ public sealed class ApplicationJobsPostgresTests
             var editorRole = await database.SeedRoleAsync("MAIL_EDITOR", RoleUsageEnum.ApplicationTemplate, false, ScheduleButton, SendButton);
             await database.SeedMembershipAsync(appA, editor, editorRole);
             await SeedMailAndJobAsync(605, appA, UserB, 91, 701);
-            await db.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { SubmittedBy = editor, InstructionVersion = 2 })
-                .Where(row => row.Id == 1605).ExecuteCommandAsync();
+            var contextAccessor = new HttpContextAccessor();
+            var previous = contextAccessor.HttpContext;
+            try
+            {
+                ReadServiceTestAuthorization.Enter("api/gameTimeJob/update", editor, appA);
+                var jobs = new GameTimeJobService(new SqlSugarRepository<GameTimeJobEntity>(db));
+                await jobs.UpdateAsync(new UpdateGameTimeJobEntityRequest { Id = 1605, MailId = 605,
+                    Name = nameof(GameMailDeliveryJob), Cron = "* * * * * *", IsOnce = true, RowVersion = 0 });
+            }
+            finally { contextAccessor.HttpContext = previous; }
+            var edited = await db.Queryable<GameTimeJobEntity>().InSingleAsync(1605);
+            Assert.Equal(UserB, edited.CreatedId);
+            Assert.Equal(editor, edited.SubmittedBy);
+            Assert.Equal(2, edited.InstructionVersion);
             async Task Deliver(long actor, long mail, long version)
             {
                 using var scope = provider.CreateScope();
@@ -206,7 +221,7 @@ public sealed class ApplicationJobsPostgresTests
             });
             await InsertAsync(new GameTimeJobEntity
             {
-                Id = mailId + 1000, ApplicationId = applicationId, CreatedId = userId, SubmittedBy = userId, InstructionVersion = 1, MailId = mailId,
+                Id = mailId + 1000, ApplicationId = applicationId, CreatedId = userId, SubmittedBy = userId, InstructionVersion = 1, RowVersion = 0, MailId = mailId,
                 Name = nameof(GameMailDeliveryJob), Description = "mail-job-" + mailId, Source = "Manual", Cron = "* * * * * *", IsOnce = true,
             });
         }
