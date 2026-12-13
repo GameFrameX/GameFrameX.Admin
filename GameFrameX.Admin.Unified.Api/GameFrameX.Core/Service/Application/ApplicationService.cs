@@ -36,7 +36,7 @@ public class ApplicationService : BaseSystemService
     }
 
     /// <summary>
-    /// 创建应用。创建者是后台级权限，当前操作者只取登录态；创建应用与授予创建者应用管理员角色在同一事务内完成。
+    /// 创建应用前锁定并复核有效的内置管理员模板。创建者是后台级权限，当前操作者只取登录态；创建应用与授予创建者应用管理员角色在同一事务内完成。
     /// </summary>
     /// <remarks>
     /// Creates an application. Creating is a platform-level permission and the operator is taken from the login state only; the application and the creator's administrator membership are written in one transaction.
@@ -64,7 +64,7 @@ public class ApplicationService : BaseSystemService
             await _transactionRunner.ExecuteAsync(async () =>
             {
                 // 关键逻辑：应用与管理员成员关系同事务写入，任一步失败整体回滚，不留孤立应用。
-                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || item.Name == name))
+                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false)))
                 {
                     throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
                 }
@@ -73,7 +73,12 @@ public class ApplicationService : BaseSystemService
                                                     .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
                                                     .Select(role => (long?)role.Id)
                                                     .FirstAsync();
-                if (administratorRoleId is not > 0)
+                var template = administratorRoleId is > 0
+                    ? await IdentityRowLock.AcquireAsync<RoleEntity>(_roles.Context, administratorRoleId.Value)
+                    : null;
+                if (template == null || template.Code != CommonConst.ApplicationAdministratorRole
+                    || template.IsEnabled != true || template.IsDeleted != false
+                    || template.Usage != GameFrameX.Entity.Enum.RoleUsageEnum.ApplicationTemplate || !template.IsApplicationAdministrator)
                 {
                     throw new InvalidOperationException("内置应用管理员角色模板缺失，无法创建应用。");
                 }
@@ -90,7 +95,7 @@ public class ApplicationService : BaseSystemService
                 {
                     ApplicationId = application.Id,
                     UserId = operatorId,
-                    RoleId = administratorRoleId.Value,
+                    RoleId = template.Id,
                 }).ExecuteCommandAsync();
 
                 input.Id = application.Id;

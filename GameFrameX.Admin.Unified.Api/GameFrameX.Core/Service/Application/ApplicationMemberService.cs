@@ -456,7 +456,9 @@ public class ApplicationMemberService : BaseSystemService
 
     private static List<long> NormalizeRoleIds(List<long>? roleIds)
     {
-        return (roleIds ?? new List<long>()).Where(id => id > 0).Distinct().ToList();
+        if (roleIds == null || roleIds.Any(id => id <= 0))
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        return roleIds.Distinct().ToList();
     }
 
     /// <summary>

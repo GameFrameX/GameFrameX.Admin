@@ -1,4 +1,6 @@
 using GameFrameX.Core.Authorization;
+using GameFrameX.Core.Service.Role.Dto;
+using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Option;
@@ -95,6 +97,113 @@ public sealed class ApplicationMembershipPostgreSqlTests
     {
         return RunOnPostgreSqlAsync(ApplicationMembershipConcurrencyScenarios.GrantWaitsForConcurrentTemplateDeletion_ThenRejects);
     }
+
+    [SkippableFact]
+    public Task ConcurrentApplicationNames_CommitOneUsableAdministratorPerRound() => RunOnPostgreSqlAsync(async host =>
+    {
+        new OwnershipMigrationSchema().Complete(host.Db);
+        using var left = host.CreateSession();
+        using var right = host.CreateSession();
+        left.SignIn(ApplicationTestHost.OperatorA);
+        right.SignIn(ApplicationTestHost.OperatorB);
+        for (var round = 1; round <= 4; round++)
+        {
+            var name = $"并发应用 {round}";
+            using var start = new Barrier(2);
+            Task<Exception?> Create(ApplicationTestSession session, string code) => Task.Run(async () =>
+            {
+                start.SignalAndWait(TimeSpan.FromSeconds(10));
+                var service = new ApplicationService(session.CurrentUserContext, session.Db, new(session.Db), session.Authorization);
+                return await Record.ExceptionAsync(() => service.AddAsync(new() { Name = name, Code = code }));
+            });
+            var results = await Task.WhenAll(Create(left, $"left-{round}"), Create(right, $"right-{round}"));
+            Assert.Single(results.Where(error => error == null));
+            Assert.IsType<BusinessException>(Assert.Single(results.Where(error => error != null)));
+            var application = Assert.Single(await host.Db.Queryable<ApplicationEntity>().Where(row => row.Name == name).ToListAsync());
+            var member = Assert.Single(await host.Db.Queryable<ApplicationMemberEntity>().Where(row => row.ApplicationId == application.Id).ToListAsync());
+            Assert.True(Assert.Single(await host.Authorization.RequireMemberRolesAsync(member.UserId, application.Id)).IsApplicationAdministrator);
+        }
+    });
+
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ApplicationCreation_RequiresEffectiveTemplateThroughoutCommit(bool concurrent) => RunOnPostgreSqlAsync(async host =>
+    {
+        var template = await host.Db.Queryable<RoleEntity>().SingleAsync(row => row.Code == CommonConst.ApplicationAdministratorRole);
+        using var creator = host.CreateSession();
+        creator.SignIn(ApplicationTestHost.OperatorA);
+        host.SignIn(ApplicationTestHost.SuperAdministrator, true);
+        var service = new ApplicationService(creator.CurrentUserContext, creator.Db, new(creator.Db), creator.Authorization);
+        Task<int> Disable() => host.Roles.SetStatusAsync(new RoleRequest { Id = template.Id, IsEnabled = false });
+        Task Create() => service.AddAsync(new() { Name = "模板竞争", Code = "template-race" });
+        Exception? creation;
+        if (concurrent)
+        {
+            using var start = new Barrier(2);
+            Task<Exception?> Compete(Func<Task> operation) => Task.Run(async () =>
+            {
+                Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(10)));
+                return await Record.ExceptionAsync(operation);
+            });
+            var result = await Task.WhenAll(Compete(Create), Compete(() => Disable()));
+            creation = result[0];
+            Assert.Single(result.Where(error => error == null));
+        }
+        else
+        {
+            Assert.Equal(1, await Disable());
+            creation = await Record.ExceptionAsync(Create);
+            Assert.NotNull(creation);
+        }
+        var rows = await host.Db.Queryable<ApplicationEntity>().Where(row => row.Code == "template-race").ToListAsync();
+        if (creation != null)
+        {
+            Assert.Empty(rows);
+            Assert.Empty(await host.Db.Queryable<ApplicationMemberEntity>().Where(row => row.RoleId == template.Id).ToListAsync());
+        }
+        else
+        {
+            var roles = await host.Authorization.RequireMemberRolesAsync(ApplicationTestHost.OperatorA, Assert.Single(rows).Id);
+            Assert.True(Assert.Single(roles).IsApplicationAdministrator);
+        }
+    });
+
+    [SkippableFact]
+    public Task RoleBatches_ValidateBeforeDeduplicationOrEmptyRevoke() => RunOnPostgreSqlAsync(async host =>
+    {
+        var a = await host.SeedApplicationAsync("roles-a");
+        var b = await host.SeedApplicationAsync("roles-b");
+        var role = await host.SeedTemplateRoleAsync("read-only");
+        await host.GrantFromSuperAdministratorAsync(b, ApplicationTestHost.Member, role);
+        ApplicationMemberChangeRequest Request(params long[] ids) => new() { ApplicationId = a, UserId = ApplicationTestHost.Member, RoleIds = ids.ToList() };
+        async Task Check(int expected)
+        {
+            var rows = await host.Db.Queryable<ApplicationMemberEntity>().Where(row => row.UserId == ApplicationTestHost.Member).ToListAsync();
+            Assert.Equal(expected, rows.Count(row => row.ApplicationId == a && row.RoleId == role));
+            Assert.Single(rows.Where(row => row.ApplicationId == b && row.RoleId == role));
+            Assert.Equal(expected + 1, rows.Count);
+        }
+        await host.Members.GrantAsync(Request());
+        await Check(0);
+        foreach (var ids in new[] { new long[] { 0 }, new long[] { -1 }, new[] { role, 0L } })
+        {
+            await Assert.ThrowsAsync<BusinessException>(() => host.Members.GrantAsync(Request(ids)));
+            await Check(0);
+        }
+        await host.Members.GrantAsync(Request(role, role));
+        await Check(1);
+        foreach (var ids in new[] { new long[] { 0 }, new long[] { -1 }, new[] { role, 0L } })
+        {
+            await Assert.ThrowsAsync<BusinessException>(() => host.Members.RevokeAsync(Request(ids)));
+            await Check(1);
+        }
+        await host.Members.RevokeAsync(Request(role, role));
+        await Check(0);
+        await host.Members.GrantAsync(Request(role));
+        await host.Members.RevokeAsync(Request());
+        await Check(0);
+    });
 
     private static async Task RunOnPostgreSqlAsync(Func<ApplicationTestHost, Task> scenario)
     {

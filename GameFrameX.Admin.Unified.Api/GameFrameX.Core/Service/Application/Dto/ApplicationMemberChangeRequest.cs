@@ -29,7 +29,7 @@ public class ApplicationMemberChangeRequest
     public long UserId { get; set; }
 
     /// <summary>
-    /// 应用角色模板Id集合。
+    /// 应用角色模板 Id 均须为正数，重复项按一个角色处理。显式空集合授予时无操作，撤销时撤销全部。
     /// </summary>
     /// <remarks>
     /// Application role template ids.
