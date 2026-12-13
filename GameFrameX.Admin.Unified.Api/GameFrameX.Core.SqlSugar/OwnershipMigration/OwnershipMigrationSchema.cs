@@ -159,7 +159,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         var differences = Verify(db).Differences;
         if (!differences.Any(item => item.Code == "schema_operational_index" || item.Code == "schema_column_missing"
             && new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key)
-            || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return false;
+            || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return QuarantineUnattributedMail(db) > 0;
         PrepareOperationalColumns(db);
         var table = Table(db, typeof(GameOrderEntity));
         if (Exists(db, table))
@@ -196,8 +196,21 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             AddColumn(db, typeof(GameTimeJobEntity), "submitted_by");
             AddColumn(db, typeof(GameTimeJobEntity), "instruction_version");
             if (HasColumns(db, schedules, "updated_id", "created_id", "update_count"))
-                db.Ado.ExecuteCommand($"UPDATE {Q(db, schedules)} SET submitted_by = CASE WHEN updated_id > 0 THEN updated_id WHEN COALESCE(update_count, 0) = 0 AND created_id > 0 THEN created_id END, instruction_version = CASE WHEN updated_id > 0 THEN 2 ELSE 1 END WHERE instruction_version IS NULL");
+                db.Ado.ExecuteCommand($"UPDATE {Q(db, schedules)} SET submitted_by = CASE WHEN updated_id > 0 THEN updated_id WHEN COALESCE(update_count, 0) = 0 AND COALESCE(update_time, 0) = 0 AND created_id > 0 THEN created_id END, instruction_version = CASE WHEN updated_id > 0 THEN 2 ELSE 1 END WHERE instruction_version IS NULL");
+            QuarantineUnattributedMail(db);
         }
+    }
+
+    /// <summary>历史系统邮件指令有编辑痕迹却无最后编辑人时，将版本置零并保留草稿。零版本供运营复核，重复升级不会改写。</summary>
+    private static int QuarantineUnattributedMail(ISqlSugarClient db)
+    {
+        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return 0;
+        var table = Table(db, typeof(GameTimeJobEntity));
+        if (!Exists(db, table) || !HasColumns(db, table, "source", "mail_id", "submitted_by", "instruction_version",
+            "update_count", "update_time", "updated_id")) return 0;
+        return db.Ado.ExecuteCommand($"UPDATE {Q(db, table)} SET instruction_version = 0 "
+            + "WHERE source = 'System' AND mail_id > 0 AND COALESCE(instruction_version, 1) <> 0 "
+            + "AND COALESCE(submitted_by, 0) = 0 AND (COALESCE(update_count, 0) > 0 OR COALESCE(update_time, 0) > 0 OR COALESCE(updated_id, 0) > 0)");
     }
 
     private sealed record ActiveIndex(Type Type, string Name, string Key, string Predicate);

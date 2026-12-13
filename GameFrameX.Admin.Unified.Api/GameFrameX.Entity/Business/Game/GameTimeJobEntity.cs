@@ -18,7 +18,7 @@ public class GameTimeJobEntity : EntityBasicSelect
     [SugarColumn(IsNullable = true, ColumnDescription = "最后指令提交者")]
     public long? SubmittedBy { get; set; }
 
-    /// <summary>首次人工提交为一，后续每次修改递增；后台执行及一次性删除均核对该版本。</summary>
+    /// <summary>零表示历史编辑归因不明，须重新提交。首次人工提交为一，后续每次修改递增；后台执行及一次性删除均核对该版本。</summary>
     [SugarColumn(IsNullable = true, ColumnDescription = "指令版本")]
     public long? InstructionVersion { get; set; }
 

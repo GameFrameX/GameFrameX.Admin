@@ -133,6 +133,14 @@ public sealed class OwnershipMigrationSchemaTests
         db.Ado.ExecuteCommand("DROP INDEX ux_game_app_package_active_default");
         db.Ado.ExecuteCommand("ALTER TABLE file_entity DROP COLUMN audit_sources");
         db.Ado.ExecuteCommand("ALTER TABLE game_order_entity DROP COLUMN report_key");
+        foreach (var id in new[] { 1701, 1702, 1703 })
+        {
+            GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new GameTimeJobEntity {
+                Id = id, ApplicationId = 71, MailId = id + 10, Source = "System", Name = "GameMailDeliveryJob",
+                Description = "合成旧任务", Cron = "* * * * * *", CreatedId = 0,
+                UpdatedId = id == 1703 ? 99 : 0, UpdateCount = id == 1701 ? 0 : 1,
+            });
+        }
         db.Ado.ExecuteCommand("ALTER TABLE game_time_job_entity DROP COLUMN submitted_by, DROP COLUMN instruction_version");
         GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = 71, Code = "old-1", Name = "旧应用" });
         GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = 72, Code = "old-2", Name = "旧应用" });
@@ -147,6 +155,11 @@ public sealed class OwnershipMigrationSchemaTests
         Assert.Equal(2, db.Queryable<ApplicationEntity>().Count(row => row.Name == "旧应用"));
         db.Updateable<ApplicationEntity>().SetColumns(row => row.Name == "修正重名").Where(row => row.Id == 72).ExecuteCommand();
         Upgrade();
+        var jobs = db.Queryable<GameTimeJobEntity>().OrderBy(row => row.Id).ToList();
+        Assert.Collection(jobs,
+            system => { Assert.Null(system.SubmittedBy); Assert.Equal(1, system.InstructionVersion); },
+            unknown => { Assert.Null(unknown.SubmittedBy); Assert.Equal(0, unknown.InstructionVersion); Assert.Equal(1712, unknown.MailId); },
+            edited => { Assert.Equal(99, edited.SubmittedBy); Assert.Equal(2, edited.InstructionVersion); });
         Assert.False(schema.UpgradeOperationalSchema(db));
         Assert.Empty(schema.Verify(db).Differences);
         Assert.Equal(2, db.Queryable<ApplicationEntity>().Count());

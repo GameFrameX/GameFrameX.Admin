@@ -240,6 +240,8 @@ public class GameTimeJobDispatchJob : IJob
             || (row.SubmittedBy ?? 0) != instruction.UserId || row.InstructionVersion is not > 0)
             throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
         var system = row.Source == "System" && row.SubmittedBy == null && !(row.CreatedId > 0);
+        if (system && row.MailId > 0 && (row.UpdateCount > 0 || row.UpdateTime > 0 || row.UpdatedId > 0))
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
         if (system)
         {
             if (!await database.Queryable<ApplicationEntity>().AnyAsync(app => app.Id == row.ApplicationId && app.IsEnabled == true && app.IsDeleted == false))

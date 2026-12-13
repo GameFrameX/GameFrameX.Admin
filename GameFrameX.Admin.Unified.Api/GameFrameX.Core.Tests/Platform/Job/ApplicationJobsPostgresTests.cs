@@ -189,6 +189,15 @@ public sealed class ApplicationJobsPostgresTests
             Assert.Equal(4, handler.Requests.Count);
             await AssertMailAsync(606, appA, 0, 91, GameMailStatus.Sent);
 
+            // 合成 V2 已升级行：来源仍是系统，实际编辑者未知。运行时守卫在迁移前同样拒绝认领。
+            await SeedMailAndJobAsync(607, appA, 0, 91, 701);
+            await db.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity
+                { SubmittedBy = null, CreatedId = 0, UpdatedId = 0, Source = "System", UpdateCount = 1 })
+                .Where(row => row.Id == 1607).ExecuteCommandAsync();
+            await Assert.ThrowsAsync<BusinessException>(() => Deliver(0, 607, 1));
+            await AssertMailAsync(607, appA, 0, 91, GameMailStatus.Draft);
+            Assert.Equal(4, handler.Requests.Count);
+
             async Task ScanAsync()
             {
                 await dispatcher.ExecuteAsync(new JobExecutingContext(), CancellationToken.None);

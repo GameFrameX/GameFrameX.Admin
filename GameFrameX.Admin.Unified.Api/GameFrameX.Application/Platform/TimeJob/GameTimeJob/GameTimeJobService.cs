@@ -52,7 +52,7 @@ public class GameTimeJobService
             await RequireMailAsync(applicationId, input.MailId.Value);
             await base.UpdateAsync(input);
             var submitter = new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).UserId;
-            var version = checked((existing.InstructionVersion ?? 1) + 1);
+            var version = checked(Math.Max(existing.InstructionVersion ?? 1, 1L) + 1);
             await Repository.AsUpdateable().SetColumns(row => new GameTimeJobEntity
                 { SubmittedBy = submitter, InstructionVersion = version, Source = "Manual" }).Where(row => row.Id == input.Id).ExecuteCommandAsync();
         });
