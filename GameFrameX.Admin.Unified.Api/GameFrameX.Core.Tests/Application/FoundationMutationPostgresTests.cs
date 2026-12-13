@@ -138,7 +138,19 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
         var type = service switch { "logDiff" => typeof(LogDiffEntity), "logException" => typeof(LogExceptionEntity), "logOperation" => typeof(LogOperationEntity), _ => typeof(LogVisitEntity) };
         var table = db.EntityMaintenance.GetTableName(type);
         await db.Ado.ExecuteCommandAsync($"INSERT INTO {table} (id, application_id, source_module, event_scope, is_deleted, created_time) VALUES (@a, @appA, 'gameMail', 'Application', false, 1), (@b, @appB, 'gameMail', 'Application', false, 1)", new { a = NextId(), b = NextId(), appA = _fixture.ApplicationA, appB = _fixture.ApplicationB });
-        var beforeB = await db.Ado.GetIntAsync($"SELECT count(*) FROM {table} WHERE application_id=@id", new { id = _fixture.ApplicationB });
+        var protectedId = NextId();
+        await db.Ado.ExecuteCommandAsync($"INSERT INTO {table} (id, application_id, source_module, event_scope, is_deleted, created_time, created_id) VALUES (@protectedId, @appA, 'gameMail', 'Application', false, 1, @actor)",
+            new { protectedId, appA = _fixture.ApplicationA, actor = SuperAdministrator });
+        // 普通运营的清空只影响可见记录。预先保存本应用内应保留的超管主键，含其他用例实际写入的审计。
+        var protectedRows = await db.Ado.SqlQueryAsync<long>($@"SELECT a.id FROM {table} a
+            WHERE a.application_id = @appA AND (
+                to_jsonb(a)->>'account' = 'superadmin'
+                OR EXISTS (SELECT 1 FROM system_user_entity u WHERE u.account_type = @superType
+                    AND (u.id = a.created_id OR u.account = to_jsonb(a)->>'account')))
+            ORDER BY a.id", new { appA = _fixture.ApplicationA, superType = (int)AccountTypeEnum.SuperAdmin });
+        Assert.Contains(protectedId, protectedRows);
+        var allApplicationRows = $"SELECT id FROM {table} WHERE application_id=@id ORDER BY id";
+        var beforeB = await db.Ado.SqlQueryAsync<long>(allApplicationRows, new { id = _fixture.ApplicationB });
         var platformType = service switch { "logDiff" => typeof(SystemLogDiffEntity), "logException" => typeof(SystemLogExceptionEntity), "logOperation" => typeof(SystemLogOperationEntity), _ => typeof(SystemLogVisitEntity) };
         var platformTable = db.EntityMaintenance.GetTableName(platformType);
         var platformId = NextId();
@@ -148,8 +160,8 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
         Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, route, SuperAdministrator, superAdministrator: true, applicationId: _fixture.ApplicationA)).StatusCode);
         var positive = await _fixture.SendAsync(client, route, OperatorA, applicationId: _fixture.ApplicationA);
         Assert.True(positive.StatusCode == HttpStatusCode.OK, await positive.Content.ReadAsStringAsync());
-        Assert.Equal(0, await db.Ado.GetIntAsync($"SELECT count(*) FROM {table} WHERE application_id=@id", new { id = _fixture.ApplicationA }));
-        Assert.Equal(beforeB, await db.Ado.GetIntAsync($"SELECT count(*) FROM {table} WHERE application_id=@id", new { id = _fixture.ApplicationB }));
+        Assert.Equal(protectedRows, await db.Ado.SqlQueryAsync<long>(allApplicationRows, new { id = _fixture.ApplicationA }));
+        Assert.Equal(beforeB, await db.Ado.SqlQueryAsync<long>(allApplicationRows, new { id = _fixture.ApplicationB }));
         Assert.Equal(1, await db.Ado.GetIntAsync($"SELECT count(*) FROM {platformTable} WHERE id=@id", new { id = platformId }));
     }
 
