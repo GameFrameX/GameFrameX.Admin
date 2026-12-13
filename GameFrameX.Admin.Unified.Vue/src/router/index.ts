@@ -208,6 +208,15 @@ router.beforeEach(async (to) => {
     return true;
 });
 
+// 懒加载页面也可能在核权完成后加载失败，保持整壳隐藏并开放重试。
+router.onError((_error, to) => {
+    if (pendingRoute === to && navigationAccess.value === 'checking') {
+        retryPath = to.fullPath;
+        navigationAccess.value = 'failed';
+    }
+    NProgress.done();
+});
+
 // 路由加载后
 router.afterEach((to, _from, failure) => {
     if (!failure && pendingRoute === to) {

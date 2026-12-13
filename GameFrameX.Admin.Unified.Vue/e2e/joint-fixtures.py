@@ -378,7 +378,12 @@ def run(args):
     try:
         # Freeze sources before compilation. Other owners may continue editing the shared tree.
         subprocess.run(['rsync', '-a', '--exclude=node_modules', '--exclude=.e2e', '--exclude=dist', str(REPO/'GameFrameX.Admin.Unified.Vue')+'/', str(work/'vue')+'/'], check=True)
-        (work/'vue/node_modules').symlink_to(REPO/'GameFrameX.Admin.Unified.Vue/node_modules', target_is_directory=True)
+        # 只共享已安装的依赖，Vite 的预构建与配置缓存须由本栈独占。
+        dependencies = work/'vue/node_modules'
+        dependencies.mkdir()
+        for package in (REPO/'GameFrameX.Admin.Unified.Vue/node_modules').iterdir():
+            if package.name not in {'.vite', '.vite-temp'}:
+                (dependencies/package.name).symlink_to(package, target_is_directory=package.is_dir())
         subprocess.run(['rsync', '-a', '--exclude=bin', '--exclude=obj', str(REPO/'GameFrameX.Admin.Unified.Api')+'/', str(work/'api')+'/'], check=True)
         hashes = {str(p.relative_to(work)): hashlib.sha256(p.read_bytes()).hexdigest() for folder in ['vue', 'api'] for p in (work/folder).rglob('*') if p.is_file() and 'node_modules' not in p.parts and '.codegraph' not in p.parts}
         save(work/'candidate.json', dict(files=hashes, capturedAt=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
