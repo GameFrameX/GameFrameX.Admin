@@ -7,8 +7,10 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 /// <summary>维护事务的可见行为：无应用表模拟、失败回滚、重试幂等与旧库启动拒绝。</summary>
 public sealed class OwnershipMigrationCoordinatorTests : IDisposable
 {
-    private readonly string _path = Path.Combine(Path.GetTempPath(), $"ownership-lead-{Guid.NewGuid():N}.db");
-    private ConnectionConfig Config => new() { ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"Data Source={_path}" };
+    private string? _sqlitePath;
+
+    private string SqlitePath => _sqlitePath ??= Path.Combine(Path.GetTempPath(), $"ownership-lead-{Guid.NewGuid():N}.db");
+    private ConnectionConfig Config => new() { ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"Data Source={SqlitePath}" };
     private SqlSugarClient Open() => OwnershipMigrationDatabaseGate.Open(Config);
 
     [Fact]
@@ -264,7 +266,8 @@ public sealed class OwnershipMigrationCoordinatorTests : IDisposable
 
     public void Dispose()
     {
+        if (_sqlitePath is null) return;
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        foreach (var suffix in new[] { "", "-wal", "-shm" }) File.Delete(_path + suffix);
+        foreach (var suffix in new[] { "", "-wal", "-shm" }) File.Delete(_sqlitePath + suffix);
     }
 }
