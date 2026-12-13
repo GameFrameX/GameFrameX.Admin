@@ -77,6 +77,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
 
     protected override async Task OnAddingAsync(AddChannelDefinitionRequest input)
     {
+        input.Description ??= string.Empty;
         input.Scope = ManagedScope;
         Normalize(input);
         EnsureScopePermission();

@@ -117,21 +117,19 @@ public class GameAppPackageService
     public override async Task<GameAppPackageResponse> AddAsync(AddGameAppPackageRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/add");
-        await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind);
-        var channel = await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId);
-
         var entity = input.Adapt<GameAppPackageEntity>();
         entity.ApplicationId = applicationId;
-        NormalizePackageKind(entity);
-        FillChannel(entity, channel);
-        await FillSnapshotsAsync(entity);
-        entity.IsEnabled = true;
-        await Repository.AsInsertable(entity).ExecuteCommandAsync();
-
-        if (entity.IsDefault)
+        await WritePackagesAsync(applicationId, async () =>
         {
-            await ClearOtherDefaultsAsync(entity.Id, applicationId);
-        }
+            await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind);
+            var channel = await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId);
+            NormalizePackageKind(entity);
+            FillChannel(entity, channel);
+            await FillSnapshotsAsync(entity);
+            entity.IsEnabled = true;
+            if (entity.IsDefault) await ClearOtherDefaultsAsync(entity.Id, applicationId);
+            await Repository.AsInsertable(entity).ExecuteCommandAsync();
+        });
 
         var output = entity.Adapt<GameAppPackageResponse>();
         return output;
@@ -144,87 +142,25 @@ public class GameAppPackageService
     public override async Task UpdateAsync(UpdateGameAppPackageRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/update");
-        var existing = await Repository.AsQueryable().Filter(null, true).FirstAsync(u => u.Id == input.Id && u.IsDeleted == false);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, existing?.ApplicationId);
-        await ApplyImmutableFieldsAsync(input);
-        await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind, input.Id);
-        var channel = await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId, input.Id);
-
-        var entity = input.Adapt<GameAppPackageEntity>();
-        entity.ApplicationId = applicationId;
-        NormalizePackageKind(entity);
-        FillChannel(entity, channel);
-        await FillSnapshotsAsync(entity);
-        await Repository.AsUpdateable(entity)
-                        .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName, })
-                        .IgnoreColumns(true)
-                        .ExecuteCommandWithOptLockAsync(true);
-
-        if (input.IsDefault)
+        await WritePackagesAsync(applicationId, async () =>
         {
-            await ClearOtherDefaultsAsync(input.Id, applicationId);
-        }
-    }
+            var existing = await Repository.AsQueryable().Filter(null, true).FirstAsync(u => u.Id == input.Id && u.IsDeleted == false);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, existing?.ApplicationId);
+            await ApplyImmutableFieldsAsync(input);
+            await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind, input.Id);
+            var channel = await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId, input.Id);
 
-    protected override async Task OnAddingAsync(AddGameAppPackageRequest input)
-    {
-        await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind);
-        await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId);
-    }
-
-    protected override async Task OnAddedAsync(AddGameAppPackageRequest input, GameAppPackageEntity entity)
-    {
-        await FillSnapshotsAsync(entity);
-        entity.IsEnabled = true;
-        await Repository.AsUpdateable(entity)
-                        .UpdateColumns(u => new
-                        {
-                            u.PlatformCode,
-                            u.PlatformName,
-                            u.ChannelId,
-                            u.ChannelCode,
-                            u.ChannelName,
-                            u.IsEnabled,
-                        })
-                        .ExecuteCommandAsync();
-
-        if (entity.IsDefault)
-        {
-            await ClearOtherDefaultsAsync(entity.Id, entity.ApplicationId);
-        }
-    }
-
-    protected override async Task OnUpdatingAsync(UpdateGameAppPackageRequest input)
-    {
-        await ApplyImmutableFieldsAsync(input);
-        await ValidateParentPackageAsync(input.ParentPackageId, input.PackageKind, input.Id);
-        await ValidatePackageAsync(input.PackageName, input.PlatformCode, input.ChannelId, input.Id);
-    }
-
-    protected override async Task OnUpdatedAsync(UpdateGameAppPackageRequest input, GameAppPackageEntity before, GameAppPackageEntity after)
-    {
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (entity == null)
-        {
-            return;
-        }
-
-        await FillSnapshotsAsync(entity);
-        await Repository.AsUpdateable(entity)
-                        .UpdateColumns(u => new
-                        {
-                            u.PlatformCode,
-                            u.PlatformName,
-                            u.ChannelId,
-                            u.ChannelCode,
-                            u.ChannelName,
-                        })
-                        .ExecuteCommandAsync();
-
-        if (input.IsDefault)
-        {
-            await ClearOtherDefaultsAsync(input.Id, entity.ApplicationId);
-        }
+            var entity = input.Adapt<GameAppPackageEntity>();
+            entity.ApplicationId = applicationId;
+            NormalizePackageKind(entity);
+            FillChannel(entity, channel);
+            await FillSnapshotsAsync(entity);
+            if (input.IsDefault) await ClearOtherDefaultsAsync(input.Id, applicationId);
+            await Repository.AsUpdateable(entity)
+                .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName, })
+                .IgnoreColumns(true)
+                .ExecuteCommandWithOptLockAsync(true);
+        });
     }
 
     /// <summary>
@@ -259,18 +195,21 @@ public class GameAppPackageService
     public async Task SetStatusAsync(SetGameAppPackageStatusRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/setStatus");
-        var entity = await Repository.AsQueryable()
-                                     .Filter(null, true)
-                                     .Where(u => u.IsDeleted == false)
-                                     .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
-        entity.IsEnabled = input.IsEnabled;
-        if (!input.IsEnabled)
+        await WritePackagesAsync(applicationId, async () =>
         {
-            entity.IsDefault = false;
-        }
+            var entity = await Repository.AsQueryable()
+                                         .Filter(null, true)
+                                         .Where(u => u.IsDeleted == false)
+                                         .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+            entity.IsEnabled = input.IsEnabled;
+            if (!input.IsEnabled)
+            {
+                entity.IsDefault = false;
+            }
 
-        await Repository.AsUpdateable(entity).UpdateColumns(u => new { u.IsEnabled, u.IsDefault, }).ExecuteCommandAsync();
+            await Repository.AsUpdateable(entity).UpdateColumns(u => new { u.IsEnabled, u.IsDefault, }).ExecuteCommandAsync();
+        });
     }
 
     /// <summary>
@@ -281,16 +220,19 @@ public class GameAppPackageService
     public async Task SetDefaultAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/setDefault");
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
-        if (entity.IsEnabled == false)
+        await WritePackagesAsync(applicationId, async () =>
         {
-            throw BusinessError.Oh("停用分包不能设为默认");
-        }
+            var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.IsDeleted == false) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+            if (entity.IsEnabled == false)
+            {
+                throw BusinessError.Oh("停用分包不能设为默认");
+            }
 
-        await ClearOtherDefaultsAsync(entity.Id, applicationId);
-        entity.IsDefault = true;
-        await Repository.AsUpdateable(entity).UpdateColumns(u => u.IsDefault).ExecuteCommandAsync();
+            await ClearOtherDefaultsAsync(entity.Id, applicationId);
+            entity.IsDefault = true;
+            await Repository.AsUpdateable(entity).UpdateColumns(u => u.IsDefault).ExecuteCommandAsync();
+        });
     }
 
     /// <summary>
@@ -300,11 +242,14 @@ public class GameAppPackageService
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/delete");
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
-        entity.IsDefault = false;
-        await Repository.AsUpdateable(entity).UpdateColumns(u => u.IsDefault).ExecuteCommandAsync();
-        await Repository.FakeDeleteAsync(entity);
+        await WritePackagesAsync(applicationId, async () =>
+        {
+            var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.IsDeleted == false) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+            entity.IsDefault = false;
+            await Repository.AsUpdateable(entity).UpdateColumns(u => u.IsDefault).ExecuteCommandAsync();
+            await Repository.FakeDeleteAsync(entity);
+        });
     }
 
     /// <summary>包名在本应用未软删记录内唯一；停用不释放名称，业务渠道必须属于同一应用。</summary>
@@ -331,7 +276,7 @@ public class GameAppPackageService
 
     private async Task ApplyImmutableFieldsAsync(UpdateGameAppPackageRequest input)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id && u.IsDeleted == false) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         input.PackageName = existing.PackageName;
         input.PlatformCode = existing.PlatformCode;
         input.ChannelId = existing.ChannelId;
@@ -442,6 +387,19 @@ public class GameAppPackageService
         return string.IsNullOrWhiteSpace(packageVersion)
                    ? packageName
                    : $"{packageName} / {packageVersion}";
+    }
+
+    /// <summary>先取得所属应用主行的事务写锁，再清旧默认和写入目标分包；任何写入失败均整体回滚。</summary>
+    private Task WritePackagesAsync(long applicationId, Func<Task> write)
+    {
+        var database = Repository.Context;
+        return new SqlSugarTransactionRunner(database).ExecuteAsync(async () =>
+        {
+            var application = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<ApplicationEntity>(database, applicationId);
+            if (application?.IsDeleted != false || application.IsEnabled != true)
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            await write();
+        });
     }
 
     private async Task ClearOtherDefaultsAsync(long currentPackageId, long applicationId)

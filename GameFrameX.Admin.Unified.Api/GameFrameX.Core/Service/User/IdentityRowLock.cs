@@ -12,7 +12,7 @@ namespace GameFrameX.Core.Service.User;
 /// <para>锁定约定（成员授予方须遵守）：授予成员前在同一事务内按 Id 升序依次锁定目标账号主行（<c>UserEntity</c> 或 <c>SystemUserEntity</c>）与全部角色模板主行（<c>RoleEntity</c>），锁后复查账号存在、模板存在且仍为应用角色模板，再写入成员关系。</para>
 /// <para>行锁由数据库提供：PostgreSQL 为 <c>SELECT ... FOR UPDATE</c>，作用于跨节点并发；不在事务内调用时不产生任何保护。</para>
 /// </remarks>
-internal static class IdentityRowLock
+public static class IdentityRowLock
 {
     /// <summary>
     /// 锁定并读取指定主行（含软删除行，便于调用方区分“不存在”与“已删除”）。必须在事务内调用。
