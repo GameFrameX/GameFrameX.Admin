@@ -37,9 +37,16 @@ public sealed class PurchaseSettlementPostgresTests
         using var seeded = await sender.PostAsJsonAsync(fixture.Url + "/game/api/req_player_send_item", new { OrderId = order.Id });
         seeded.EnsureSuccessStatusCode();
         await fixture.SeedLedgerAsync(FulfillmentStatusEnum.Failed, null);
+        // 旧存储键由渠道与交易流水组成；902c115e 发往接收器的请求没有携带这个本地键。
+        var oldTransaction = string.IsNullOrWhiteSpace(order.ProviderTransactionId) ? "order" + order.Id : order.ProviderTransactionId;
+        var oldKey = $"purchase:{order.PayChannel}:{oldTransaction}";
+        await db.Updateable<GameOrderFulfillmentEntity>().SetColumns(row => row.IdempotencyKey == oldKey)
+            .Where(row => row.OrderId == order.Id).ExecuteCommandAsync();
         if (shipped) db.Updateable<GameOrderEntity>().SetColumns(row => row.Status == OrderStatusEnum.Shipped).Where(row => row.Id == order.Id).ExecuteCommand();
         if (credited) db.Updateable<GameRoleEntity>().SetColumns(row => row.AllRecharge == 101).Where(row => row.Id == fixture.Role).ExecuteCommand();
         await Facts("reconstructed", FulfillmentStatusEnum.Failed, shipped, credited);
+        // 还原旧结构后执行正式升级；同一库先核验缺证冻结，再导入双签证据。
+        await db.Ado.ExecuteCommandAsync("ALTER TABLE game_order_fulfillment_entity DROP COLUMN dispatch_protocol, DROP COLUMN receiver_receipt, DROP COLUMN recharge_evidence, DROP COLUMN historical_credit, DROP COLUMN explicit_retry");
         var schema = new OwnershipMigrationSchema();
         schema.Prepare(db);
         schema.Prepare(db);
@@ -65,6 +72,7 @@ public sealed class PurchaseSettlementPostgresTests
         {
             var purchase = Assert.Single(await db.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
             Assert.Equal(status, purchase.Status);
+            Assert.Equal(oldKey, purchase.IdempotencyKey);
             Assert.Equal(delivered ? OrderStatusEnum.Shipped : OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().SingleAsync()).Status);
             Assert.Equal(localCredit ? 101 : 0, (await db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
             Assert.Equal(1, fixture.SendRequests);
