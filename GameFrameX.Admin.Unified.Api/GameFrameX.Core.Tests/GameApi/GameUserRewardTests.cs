@@ -69,7 +69,11 @@ public sealed class GameUserRewardTests
         var controller = CreateController(db, 3004);
         await db.MainDb.Insertable(new GameUserRewardEntity
         {
-            ApplicationId = db.TestApplication.Id, UserId = 3004, RewardKey = "pending", Status = 0,
+            ApplicationId = db.TestApplication.Id,
+            UserId = 3004,
+            RewardKey = "pending",
+            Name = "pending",
+            Status = 0,
         }).ExecuteCommandAsync();
         Assert.Equal(0, (await controller.ReceiveRewards(new() { UserId = 3004, Key = "pending", Token = "winner" })).Data.Rcode);
         Assert.Equal(0, (await controller.ReceiveRewards(new() { UserId = 3004, Key = "pending", Token = "winner" })).Data.Rcode);
