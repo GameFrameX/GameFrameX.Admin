@@ -24,12 +24,19 @@ const independentActions: Record<string, true | undefined> = {
 
 let applicationId = '';
 let generation = 0;
+let authorizationVersion = '';
+let authorizationChanged: (() => void) | undefined;
+
+export function onApplicationAuthorizationChanged(callback: () => void): void {
+    authorizationChanged = callback;
+}
 let controller = new AbortController();
 let denied: (() => void) | undefined;
 let resetSession: (() => void) | undefined;
 const requests = new WeakMap<InternalAxiosRequestConfig, number>();
 
 export function setApplicationRequestContext(id: string): void {
+    authorizationVersion = '';
     controller.abort();
     controller = new AbortController();
     applicationId = id;
@@ -91,6 +98,12 @@ function isObsolete(config?: InternalAxiosRequestConfig): boolean {
 export function installApplicationResponseGuard(instance: AxiosInstance): void {
     instance.interceptors.response.use((response: AxiosResponse) => {
         if (isObsolete(response.config)) throw new CanceledError('Application context changed');
+        const version = response.headers?.['x-authorization-version'];
+        if (requests.has(response.config) && typeof version === 'string') {
+            const changed = !!authorizationVersion && authorizationVersion !== version;
+            authorizationVersion = version;
+            if (changed) authorizationChanged?.();
+        }
         const code = response.data?.code ?? response.data?.Code;
         if (requests.has(response.config) && (code === 20000001 || code === 20100004)) denied?.();
         return response;

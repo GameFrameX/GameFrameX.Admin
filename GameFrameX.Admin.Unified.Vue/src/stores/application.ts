@@ -8,7 +8,7 @@ import { useServerStore } from './server';
 import { useUserInfoStore } from './userInfo';
 import { useKeepAliveNamesStore } from './keepAliveNames';
 import { useTagsViewRoutesStore } from './tagsViewRoutes';
-import { onApplicationAccessDenied, onApplicationSessionCleared, setApplicationRequestContext } from '../utils/http/applicationContext';
+import { onApplicationAuthorizationChanged, onApplicationAccessDenied, onApplicationSessionCleared, setApplicationRequestContext } from '../utils/http/applicationContext';
 import {refreshApplicationRoutes} from '../router/backEnd';
 import {useRoutesListStore} from './routesList';
 
@@ -140,7 +140,7 @@ export const useApplicationStore = defineStore('application', () => {
         invalidate();
     }
 
-    async function revalidateAccess(): Promise<void> {
+    async function revalidateAccess(force = false): Promise<void> {
         if (checkingAccess || loading.value || !accountId) return;
         checkingAccess = true;
         const currentOperation = operation;
@@ -162,14 +162,18 @@ export const useApplicationStore = defineStore('application', () => {
             const previous = new Set(useUserInfoStore().userInfos.authBtnList ?? []);
             const permissions = buttons.data.data ?? [];
             // 记录不存在或仅当前动作被拒绝，并不等于失去整个应用。
-            if (previous.size === permissions.length && permissions.every(permission => previous.has(permission))) return;
+            if (!force && previous.size === permissions.length && permissions.every(permission => previous.has(permission))) return;
             ready.value = false;
             revision.value += 1;
             setApplicationRequestContext(id);
             useKeepAliveNamesStore().$reset();
             useTagsViewRoutesStore().tagsViewList = [];
             useUserInfoStore().userInfos.authBtnList = permissions;
-            if (!permissions.includes('gameAreaEntity:page')) useServerStore().resetServers();
+            useServerStore().resetServers();
+            if (id && permissions.includes('gameAreaEntity:page')) {
+                useServerStore().setSelectionScope(accountId, id);
+                await useServerStore().loadServers();
+            }
             await refreshApplicationRoutes(true);
         } catch {
             if (operation === currentOperation) {
@@ -185,6 +189,7 @@ export const useApplicationStore = defineStore('application', () => {
         }
     }
 
+    onApplicationAuthorizationChanged(() => { void revalidateAccess(true); });
     onApplicationSessionCleared(reset);
     onApplicationAccessDenied(() => { void revalidateAccess(); });
 

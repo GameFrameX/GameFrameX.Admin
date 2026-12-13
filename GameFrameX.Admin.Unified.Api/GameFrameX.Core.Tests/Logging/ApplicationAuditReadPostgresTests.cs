@@ -23,6 +23,39 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
     private readonly Fixture _fixture;
     public ApplicationAuditReadPostgresTests(Fixture fixture) => _fixture = fixture;
 
+    [SkippableFact]
+    public async Task AuthenticatedSuccessHeader_ChangesAfterOnlyOneGrantIsRemoved()
+    {
+        using var scope = _fixture.App.Services.CreateScope();
+        var db = _fixture.Database.Db;
+        var route = "api/file/page";
+        var role = _fixture.MailAuditorRole;
+        var actor = Fixture.MailAuditor;
+        async Task<string> Version()
+        {
+            ReadServiceTestAuthorization.Enter(route, actor, _fixture.ApplicationA);
+            var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor();
+            var context = accessor.HttpContext!;
+            context.RequestServices = scope.ServiceProvider;
+            try
+            {
+                var middleware = new GameFrameX.Core.Service.Application.ApplicationAuthorizationVersionMiddleware(http => Task.CompletedTask);
+                await middleware.InvokeAsync(context);
+                Assert.Equal(200, context.Response.StatusCode);
+                return context.Response.Headers[GameFrameX.Core.Service.Application.ApplicationAuthorizationVersionMiddleware.HeaderName].Single()!;
+            }
+            finally { accessor.HttpContext = null; }
+        }
+        var initial = await Version();
+        Assert.Matches("^[A-F0-9]{64}$", initial);
+        Assert.Equal(initial, await Version());
+        var current = await db.Queryable<RoleMenuEntity>().SingleAsync(row => row.RoleId == role && row.MenuId == MailButton);
+        await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == current.Id).ExecuteCommandAsync();
+        try { Assert.NotEqual(initial, await Version()); }
+        finally { await db.Insertable(current).ExecuteCommandAsync(); }
+        Assert.Equal(initial, await Version());
+    }
+
     [SkippableTheory]
     [InlineData("logOperation")]
     [InlineData("logException")]
@@ -66,6 +99,90 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 await db.Deleteable<FileEntity>().Where(row => row.Id == persistedFileId).ExecuteCommandAsync();
             }
             Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, $"/api/{controller}/export", Fixture.AuditOnly, applicationId: _fixture.ApplicationA)).StatusCode);
+        }
+    }
+
+    [SkippableTheory]
+    [InlineData("logOperation", "log_operation_entity")]
+    [InlineData("logException", "log_exception_entity")]
+    public async Task StoredAuditWorkbook_RequiresOriginalActorAndEverySource(string module, string table)
+    {
+        using var client = _fixture.CreateClient();
+        var db = _fixture.Database.Db;
+        var app = _fixture.ApplicationA;
+        var root = Path.Combine(Path.GetTempPath(), "u15-audit-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        await using var storage = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = root }).Build();
+        GameFrameX.ObjectStorage.Local.LocalObjectStorageAdapter.Configure(storage.Environment);
+        db.CodeFirst.InitTables<GameFrameX.Entity.Business.ObjectStorage.ObjectStorageConfigEntity>();
+        long fileId = 0;
+        long originalId = 0;
+        var second = NextId();
+        var owner = Fixture.MailAuditor;
+        long? removedGrant = null;
+        try
+        {
+            var grant = await db.Queryable<RoleMenuEntity>().SingleAsync(row => row.RoleId == _fixture.MailAuditorRole && row.MenuId == MailButton);
+            await _fixture.Database.SeedBusinessUserAsync(second, "peer-" + second);
+            await _fixture.Database.SeedMembershipAsync(app, second, _fixture.MailAuditorRole);
+            await _fixture.Database.SeedMembershipAsync(app, SuperAdministrator, _fixture.MailAuditorRole);
+            await db.Ado.ExecuteCommandAsync($"INSERT INTO {table} (id,application_id,source_module,event_scope,created_time,is_deleted) VALUES (@id,@app,'gameMail','Application',1797100000,false),(@other,@app,'logOperation','Application',1797100000,false)",
+                new { id = NextId(), other = NextId(), app });
+            using var exported = await _fixture.SendAsync(client, $"/api/{module}/export", owner, applicationId: app);
+            Assert.Equal(HttpStatusCode.OK, exported.StatusCode);
+            fileId = long.Parse(exported.Headers.GetValues(GameFrameX.Core.Export.ExportFilePersistence.ExportFileIdHeader).Single());
+            originalId = fileId;
+            var bytes = await exported.Content.ReadAsByteArrayAsync();
+            var workbook = await db.Queryable<FileEntity>().InSingleAsync(fileId);
+            Assert.Equal(owner, workbook.OwnerUserId);
+            Assert.False(workbook.AuditSuperAdmin);
+            Assert.Contains("gameMail", workbook.AuditSources!.Split(','));
+            Assert.Contains("logOperation", workbook.AuditSources.Split(','));
+            async Task Verify(long actor, bool visible, bool super = false)
+            {
+                var page = await DataAsync(await _fixture.SendAsync(client, "/api/file/page", actor, new { page = 1, pageSize = 100, fileName = workbook.FileName }, super, app));
+                Assert.Equal(visible, page.GetProperty("items").EnumerateArray().Any(row => row.GetProperty("id").GetInt64() == fileId));
+                using var download = await _fixture.SendAsync(client, "/api/file/downloadFile", actor, new { id = fileId }, super, app);
+                using var exportDownload = await _fixture.SendAsync(client, HttpMethod.Get, $"/api/file/exportDownload?id={fileId}", actor, superAdministrator: super, applicationId: app);
+                foreach (var result in new[] { download, exportDownload })
+                {
+                    Assert.Equal(visible ? HttpStatusCode.OK : HttpStatusCode.Forbidden, result.StatusCode);
+                    var payload = await result.Content.ReadAsByteArrayAsync();
+                    if (visible) Assert.Equal(bytes, payload);
+                    else
+                    {
+                        Assert.Null(result.Content.Headers.ContentDisposition);
+                        Assert.False(payload.AsSpan().StartsWith(new byte[] { 0x50, 0x4b }));
+                    }
+                }
+            }
+            await Verify(owner, true);
+            await Verify(second, false);
+            await Verify(SuperAdministrator, false, true);
+            await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == grant.Id).ExecuteCommandAsync();
+            removedGrant = grant.Id;
+            await Verify(owner, false);
+            await db.Insertable(grant).ExecuteCommandAsync();
+            removedGrant = null;
+            await Verify(owner, true);
+            await db.Updateable<FileEntity>().SetColumns(row => row.AuditSources == null).Where(row => row.Id == fileId).ExecuteCommandAsync();
+            await Verify(owner, false);
+            using var privileged = await _fixture.SendAsync(client, $"/api/{module}/export", SuperAdministrator, superAdministrator: true, applicationId: app);
+            Assert.Equal(HttpStatusCode.OK, privileged.StatusCode);
+            fileId = long.Parse(privileged.Headers.GetValues(GameFrameX.Core.Export.ExportFilePersistence.ExportFileIdHeader).Single());
+            workbook = await db.Queryable<FileEntity>().InSingleAsync(fileId);
+            bytes = await privileged.Content.ReadAsByteArrayAsync();
+            Assert.True(workbook.AuditSuperAdmin);
+            await Verify(SuperAdministrator, true, true);
+            await Verify(owner, false);
+        }
+        finally
+        {
+            if (removedGrant.HasValue) await db.Insertable(new RoleMenuEntity { Id = removedGrant.Value, RoleId = _fixture.MailAuditorRole, MenuId = MailButton }).ExecuteCommandAsync();
+            await db.Deleteable<FileEntity>().Where(row => row.Id == fileId || row.Id == originalId).ExecuteCommandAsync();
+            await db.Deleteable<ApplicationMemberEntity>().Where(row => row.ApplicationId == app && row.RoleId == _fixture.MailAuditorRole
+                && (row.UserId == second || row.UserId == SuperAdministrator)).ExecuteCommandAsync();
+            Directory.Delete(root, true);
         }
     }
 
@@ -333,6 +450,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
         public Fixture() : base(true, "c412_audit_read") { }
         protected override void ConfigureServices(IServiceCollection services)
         {
+            services.AddSingleton<GameFrameX.ObjectStorage.Abstract.IObjectStorageAdapter, GameFrameX.ObjectStorage.Local.LocalObjectStorageAdapter>();
             services.AddSingleton<ISchedulerFactory, ProjectSchedulerFactory>();
             services.AddHttpClient();
             services.AddSingleton<GameFrameX.Core.Extension.Cache.ICache>(new GameFrameX.Core.Cache.MemoryCacheService());
