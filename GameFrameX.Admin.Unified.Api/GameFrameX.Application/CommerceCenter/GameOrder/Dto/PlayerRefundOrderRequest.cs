@@ -5,6 +5,9 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 /// </summary>
 public sealed class PlayerRefundOrderRequest
 {
+    /// <summary>同一订单退款的稳定意图键，接收端须按键去重。</summary>
+    public string IdempotencyKey { get; set; } = string.Empty;
+
     /// <summary>
     /// 账号ID
     /// </summary>

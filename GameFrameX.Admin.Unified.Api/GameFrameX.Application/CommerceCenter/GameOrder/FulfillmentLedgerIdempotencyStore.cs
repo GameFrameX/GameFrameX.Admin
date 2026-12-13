@@ -86,6 +86,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
         {
             _ledgerTemplate.IdempotencyKey = newRecord.IdempotencyKey;
             _ledgerTemplate.Status = FulfillmentStatusEnum.Pending;
+            if (_ledgerTemplate.Type == FulfillmentTypeEnum.Purchase) _ledgerTemplate.DispatchProtocol = "keyed";
             await _db.Insertable(_ledgerTemplate).ExecuteCommandAsync();
             return true;
         }
@@ -99,7 +100,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
                 throw;
             }
 
-            if (existing.Status != FulfillmentStatusEnum.Failed)
+            if (existing.Status != FulfillmentStatusEnum.Failed || existing.Type == FulfillmentTypeEnum.Purchase && existing.DispatchProtocol != "keyed")
             {
                 // Success / Pending / Voided（终态或执行中）：占用中，占位失败
                 return false;
@@ -109,12 +110,14 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
             var rows = await _db.Updateable<GameOrderFulfillmentEntity>()
                                 .SetColumns(u => u.Status == FulfillmentStatusEnum.Pending)
                                 .SetColumns(u => u.FailureReason == null)
+                                .SetColumns(u => u.ExplicitRetry == false)
                                 .SetColumns(u => u.ItemsJson == _ledgerTemplate.ItemsJson)
                                 .SetColumns(u => u.OperatorId == _ledgerTemplate.OperatorId)
                                 .SetColumns(u => u.UpdateTime == _ledgerTemplate.CreatedTime)
                                 .SetColumns(u => u.UpdatedId == _ledgerTemplate.OperatorId)
                                 .SetColumns(u => u.UpdatedName == _ledgerTemplate.CreatedName)
-                                .Where(u => u.IdempotencyKey == newRecord.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId && u.Status == FulfillmentStatusEnum.Failed)
+                                .Where(u => u.IdempotencyKey == newRecord.IdempotencyKey && u.ApplicationId == _ledgerTemplate.ApplicationId && u.Status == FulfillmentStatusEnum.Failed
+                                    && (u.Type != FulfillmentTypeEnum.Purchase || u.DispatchProtocol == "keyed"))
                                 .ExecuteCommandAsync();
             return rows == 1;
         }

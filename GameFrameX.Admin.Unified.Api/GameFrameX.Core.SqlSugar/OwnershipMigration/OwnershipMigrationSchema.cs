@@ -160,8 +160,8 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         var revisionInstalled = AuthorizationRevisionSchema.Install(db);
         var differences = Verify(db).Differences;
         if (!differences.Any(item => item.Code == "schema_operational_index" || item.Code == "schema_column_missing"
-            && new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key)
-            || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return QuarantineUnattributedMail(db) > 0 || revisionInstalled;
+            && (FulfillmentEvidenceColumns.Contains(item.Key) || new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key))
+            || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return QuarantineUnattributedMail(db) + QuarantineLegacyPurchases(db) > 0 || revisionInstalled;
         PrepareOperationalColumns(db);
         var table = Table(db, typeof(GameOrderEntity));
         if (Exists(db, table))
@@ -173,6 +173,8 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         EnsureOperationalIndexes(db);
         return true;
     }
+
+    private static readonly string[] FulfillmentEvidenceColumns = { "dispatch_protocol", "receiver_receipt", "recharge_evidence", "historical_credit", "explicit_retry" };
 
     private static void PrepareOperationalColumns(ISqlSugarClient db)
     {
@@ -188,10 +190,12 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             if (HasColumns(db, orders, "order_id", "real_money"))
                 db.Ado.ExecuteCommand($"UPDATE {Q(db, orders)} SET report_key = order_id WHERE report_key IS NULL AND real_money IS NOT NULL AND order_id <> ''");
         }
-        // 旧版采购把传输异常和结算异常也写为 Failed，只有明确拒绝才留下失败原因。
         var ledger = Table(db, typeof(GameOrderFulfillmentEntity));
-        if (Exists(db, ledger) && HasColumns(db, ledger, "type", "status", "failure_reason"))
-            db.Ado.ExecuteCommand($"UPDATE {Q(db, ledger)} SET status = 5 WHERE type = 1 AND status = 3 AND TRIM(COALESCE(failure_reason, '')) = ''");
+        if (Exists(db, ledger))
+        {
+            foreach (var column in FulfillmentEvidenceColumns) AddColumn(db, typeof(GameOrderFulfillmentEntity), column);
+            QuarantineLegacyPurchases(db);
+        }
         var schedules = Table(db, typeof(GameTimeJobEntity));
         if (Exists(db, schedules))
         {
@@ -201,6 +205,18 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
                 db.Ado.ExecuteCommand($"UPDATE {Q(db, schedules)} SET submitted_by = CASE WHEN updated_id > 0 THEN updated_id WHEN COALESCE(update_count, 0) = 0 AND COALESCE(update_time, 0) = 0 AND created_id > 0 THEN created_id END, instruction_version = CASE WHEN updated_id > 0 THEN 2 ELSE 1 END WHERE instruction_version IS NULL");
             QuarantineUnattributedMail(db);
         }
+    }
+
+    /// <summary>冻结缺少协议证明的旧采购失败行，以及订单已发而账本仍失败的矛盾行。保留原失败原因和账本身份。</summary>
+    private static int QuarantineLegacyPurchases(ISqlSugarClient db)
+    {
+        var table = Table(db, typeof(GameOrderFulfillmentEntity));
+        var orders = Table(db, typeof(GameOrderEntity));
+        if (!Exists(db, table) || !Exists(db, orders) || !HasColumns(db, table, "dispatch_protocol")) return 0;
+        return db.Ado.ExecuteCommand($"UPDATE {Q(db, table)} AS ledger SET status=5, dispatch_protocol=CASE WHEN dispatch_protocol='keyed' THEN 'keyed-review' WHEN status=2 THEN 'legacy-review' ELSE 'legacy' END "
+            + "WHERE type=1 AND ((dispatch_protocol IS NULL AND status IN (1,3,5)) "
+            + $"OR (status=3 AND EXISTS(SELECT 1 FROM {Q(db, orders)} o WHERE o.id=ledger.order_id AND o.application_id=ledger.application_id AND o.status=3)) "
+            + $"OR (status=2 AND EXISTS(SELECT 1 FROM {Q(db, orders)} o WHERE o.id=ledger.order_id AND o.application_id=ledger.application_id AND o.status=2)))");
     }
 
     /// <summary>历史系统邮件指令有编辑痕迹却无最后编辑人时，将版本置零并保留草稿。零版本供运营复核，重复升级不会改写。</summary>
@@ -248,6 +264,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             if (AuditEntityTypes.Contains(type)) expectedNames.AddRange(new[] { "source_module", "event_scope" });
             if (type == typeof(FileEntity)) expectedNames.AddRange(new[] { "file_scope", "source_module", "owner_user_id", "audit_super_admin", "audit_sources" });
             if (type == typeof(GameOrderEntity)) expectedNames.Add("report_key");
+            if (type == typeof(GameOrderFulfillmentEntity)) expectedNames.AddRange(FulfillmentEvidenceColumns);
             if (type == typeof(GameTimeJobEntity)) expectedNames.AddRange(new[] { "submitted_by", "instruction_version" });
             if (type == typeof(SystemJobDetailEntity)) expectedNames.Add("job_scope");
             foreach (var name in expectedNames)

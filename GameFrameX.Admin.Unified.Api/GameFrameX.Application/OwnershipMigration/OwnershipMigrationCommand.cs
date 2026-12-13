@@ -28,6 +28,13 @@ public static class OwnershipMigrationCommand
             ownsReport = true;
             var fileScopeMap = OwnershipFileScopeMap.Load(configuration["MigrationFileScopeMap"]);
             using var db = OwnershipMigrationDatabaseGate.Open(HostMainDbConnectionResolver.Resolve(configuration));
+            if (mode == "import-purchase-evidence")
+            {
+                PurchaseCreditEvidenceImport.Run(db, configuration["PurchaseEvidenceDirectory"], applicationId);
+                File.WriteAllText(reportPath, JsonSerializer.Serialize(new { mode, applicationId, verified = true }));
+                Environment.ExitCode = 0;
+                return true;
+            }
             var coordinator = new OwnershipMigrationCoordinator(new OwnershipMigrationSchema(), new OwnershipDataMigration(fileScopeMap), new OwnershipGrantMigration());
             var report = coordinator.Run(db, mode, applicationId,
                 bool.TryParse(configuration["MigrationWritesPaused"], out var paused) && paused,

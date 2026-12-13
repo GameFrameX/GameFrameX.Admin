@@ -126,12 +126,7 @@ public class GameOrderFulfillmentService
     {
         // ：Unpaid 未收款无需渠道退款，直接本地作废；其余状态先渠道退款成功再扣本地账本
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/refund");
-        if (order.Status != OrderStatusEnum.Unpaid)
-        {
-            await _channelRefundService.RefundByOrderAsync(order, input.Reason);
-        }
-
-        var result = await _shipService.RefundAsync(order.Id, input.Reason);
+        var result = await _shipService.RefundAsync(order.Id, input.Reason, current => _channelRefundService.RefundByOrderAsync(current, input.Reason));
         EnsureActionSucceeded(result);
         return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Refund, };
     }
