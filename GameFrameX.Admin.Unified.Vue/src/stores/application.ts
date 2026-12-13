@@ -29,8 +29,10 @@ export const useApplicationStore = defineStore('application', () => {
     let operation = 0;
     let pending: Promise<void> | undefined;
     let checkingAccess = false;
+    let versionNeedsCheck = false;
 
     function invalidate(): void {
+        versionNeedsCheck = false;
         revision.value += 1;
         selectedApplicationId.value = '';
         applications.value = [];
@@ -93,6 +95,7 @@ export const useApplicationStore = defineStore('application', () => {
                 if (operation === currentOperation) {
                     loading.value = false;
                     pending = undefined;
+                    resumeVersionCheck();
                 }
             }
         })();
@@ -125,7 +128,10 @@ export const useApplicationStore = defineStore('application', () => {
             }
             throw error;
         } finally {
-            if (operation === currentOperation) loading.value = false;
+            if (operation === currentOperation) {
+                loading.value = false;
+                resumeVersionCheck();
+            }
         }
     }
 
@@ -140,10 +146,7 @@ export const useApplicationStore = defineStore('application', () => {
         invalidate();
     }
 
-    async function revalidateAccess(force = false): Promise<void> {
-        if (checkingAccess || loading.value || !accountId) return;
-        checkingAccess = true;
-        const currentOperation = operation;
+    async function checkAccess(force: boolean, currentOperation: number): Promise<void> {
         const id = selectedApplicationId.value;
         try {
             const response = await getAPI(Application).applicationMyListPost();
@@ -165,7 +168,7 @@ export const useApplicationStore = defineStore('application', () => {
             if (!force && previous.size === permissions.length && permissions.every(permission => previous.has(permission))) return;
             ready.value = false;
             revision.value += 1;
-            setApplicationRequestContext(id);
+            setApplicationRequestContext(id, true);
             useKeepAliveNamesStore().$reset();
             useTagsViewRoutesStore().tagsViewList = [];
             useUserInfoStore().userInfos.authBtnList = permissions;
@@ -180,11 +183,33 @@ export const useApplicationStore = defineStore('application', () => {
                 invalidate();
                 loadFailed.value = true;
             }
+        }
+    }
+
+    function resumeVersionCheck(): void {
+        if (versionNeedsCheck && !checkingAccess && !loading.value) void revalidateAccess(true);
+    }
+
+    async function revalidateAccess(force = false): Promise<void> {
+        if (!accountId) return;
+        // 版本变化可能到达于按钮读取和菜单读取之间。每轮消耗一次标记，同轮收到的后继版本另行复验。
+        if (force) versionNeedsCheck = true;
+        if (checkingAccess || loading.value) return;
+        checkingAccess = true;
+        const currentOperation = operation;
+        try {
+            do {
+                const refreshAll = versionNeedsCheck;
+                versionNeedsCheck = false;
+                await checkAccess(refreshAll, currentOperation);
+            } while (operation === currentOperation && versionNeedsCheck && !loadFailed.value);
         } finally {
             checkingAccess = false;
             if (operation === currentOperation) {
                 loading.value = false;
                 if (!loadFailed.value) ready.value = true;
+            } else {
+                resumeVersionCheck();
             }
         }
     }

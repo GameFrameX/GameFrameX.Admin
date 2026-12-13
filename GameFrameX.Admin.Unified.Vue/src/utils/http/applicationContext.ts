@@ -35,8 +35,8 @@ let denied: (() => void) | undefined;
 let resetSession: (() => void) | undefined;
 const requests = new WeakMap<InternalAxiosRequestConfig, number>();
 
-export function setApplicationRequestContext(id: string): void {
-    authorizationVersion = '';
+export function setApplicationRequestContext(id: string, preserveObservedVersion = false): void {
+    if (!preserveObservedVersion || applicationId !== id) authorizationVersion = '';
     controller.abort();
     controller = new AbortController();
     applicationId = id;

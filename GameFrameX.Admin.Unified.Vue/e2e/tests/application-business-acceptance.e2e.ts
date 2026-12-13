@@ -83,7 +83,7 @@ async function orders(page: Page) {
   await expect(page.getByRole('row').filter({ hasText: 'Business order B' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Business order A' })).toHaveCount(0);
 }
-async function revokeInSecondSession(browser: import('@playwright/test').Browser, roleName: string) {
+async function withMembershipOwner(browser: import('@playwright/test').Browser, run: (revoke: (role: string) => Promise<void>) => Promise<void>) {
   const context = await browser.newContext({ baseURL: process.env.E2E_APP_URL, storageState: { cookies: [], origins: [] } });
   try {
     const owner = await context.newPage();
@@ -94,18 +94,27 @@ async function revokeInSecondSession(browser: import('@playwright/test').Browser
     await owner.locator('.login-submit').click();
     expect((await (await logged).json()).code).toBe(0);
     await select(owner, 'B');
-    await navigateByMenu(owner, '应用成员', '系统');
     const row = owner.getByRole('row').filter({ hasText: process.env.E2E_BUSINESS_ACCOUNT! });
-    await row.getByRole('button', { name: `撤销 ${roleName}`, exact: true }).click();
-    const revoked = response(owner, 'applicationMember/revoke');
-    await confirm(owner);
-    const result = await revoked;
-    expect(result.status()).toBe(200);
-    expect((await result.json()).code).toBe(0);
-    await shot(owner, 'member-role-revoked');
+    await run(async roleName => {
+      await navigateByMenu(owner, '应用成员', '系统');
+      await row.getByRole('button', { name: `撤销 ${roleName}`, exact: true }).click();
+      const revoked = response(owner, 'applicationMember/revoke');
+      const refreshed = response(owner, 'application/myList');
+      await confirm(owner);
+      const result = await revoked;
+      expect(result.status()).toBe(200);
+      expect((await result.json()).code).toBe(0);
+      expect((await refreshed).status()).toBe(200);
+      await expect(owner.getByRole('combobox', { name: '选择应用', exact: true })).toBeEnabled();
+      await shot(owner, 'member-role-revoked');
+    });
   } finally {
     await context.close();
   }
+}
+
+async function revokeInSecondSession(browser: import('@playwright/test').Browser, roleName: string) {
+  await withMembershipOwner(browser, revoke => revoke(roleName));
 }
 
 async function confirm(page: Page) {
@@ -403,6 +412,80 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     control('revoke', 'send');
   }
 });
+
+for (const first of ['business_order', 'business_export'] as const) {
+  test(`B 连续撤权：先撤 ${first}，按钮与菜单按第二次提交重新同步`, async ({ page, browser }) => {
+    control('grant', 'orderPage');
+    control('grant', 'send');
+    control('grant', 'export');
+    const events: { path: string; version: string; status: number }[] = [];
+    try {
+      await login(page, 'B');
+      await orders(page);
+      const row = page.getByRole('row').filter({ hasText: 'Business order B' });
+      await expect(page.getByRole('button', { name: '导出', exact: true })).toBeVisible();
+      const details = response(page, 'gameOrder/detail');
+      await row.getByRole('button', { name: '详情', exact: true }).click();
+      const detail = await details;
+      await success(detail);
+      await expect(page.getByRole('dialog')).toBeVisible();
+      page.on('response', res => {
+        const path = new URL(res.url()).pathname.toLowerCase();
+        if (path.startsWith('/api/')) events.push({ path, status: res.status(), version: res.headers()['x-authorization-version'] || '' });
+      });
+      await withMembershipOwner(browser, async revoke => {
+        await revoke(first);
+        // 只延后菜单请求的发起，按钮与菜单仍分别读取真实宿主返回的授权快照。
+        let menuRequested!: () => void;
+        const atMenu = new Promise<void>(done => { menuRequested = done; });
+        let resume!: () => void;
+        const secondCommitted = new Promise<void>(done => { resume = done; });
+        await page.route('**/api/globalMenu/loginMenuTree*', async route => {
+          menuRequested();
+          await secondCommitted;
+          await route.continue();
+        }, { times: 1 });
+        try {
+          const legal = response(page, 'gameOrder/page');
+          await page.getByRole('button', { name: '查询', exact: true, includeHidden: true }).evaluate(button => (button as HTMLButtonElement).click());
+          await success(await legal);
+          await atMenu;
+          await revoke(first === 'business_order' ? 'business_export' : 'business_order');
+        } finally {
+          resume();
+        }
+      });
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(row.getByRole('button', { name: '详情', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
+      await expect(row.getByRole('button', { name: '发货', exact: true })).toBeEnabled();
+      await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Business B');
+      const list = response(page, 'gameOrder/page');
+      await page.getByRole('button', { name: '查询', exact: true }).click();
+      await success(await list);
+      const versions = events.filter(event => event.path.endsWith('/ownbuttonpermlist')).map(event => event.version);
+      expect(versions.length).toBeGreaterThanOrEqual(2);
+      expect(versions[0]).toBeTruthy();
+      expect(versions.at(-1)).not.toBe(versions[0]);
+      expect(events.filter(event => event.path.endsWith('/loginmenutree')).at(-1)?.version).toBe(versions.at(-1));
+      const enums = events.filter(event => event.path.endsWith('/enumdatalist'));
+      expect(enums.length).toBeLessThanOrEqual(1);
+      expect(events.some(event => event.status === 429)).toBe(false);
+      const headers = sessionHeaders(detail);
+      const forbiddenDetail = await page.request.get(detail.url(), { headers });
+      expect(forbiddenDetail.status()).toBe(403);
+      expect((await forbiddenDetail.json()).data).toBeNull();
+      const deniedExport = await page.request.post(new URL('/api/gameOrder/export', detail.url()).href, { headers, data: {} });
+      expect(deniedExport.status()).toBe(403);
+      expect((await deniedExport.json()).data).toBeNull();
+      await shot(page, 'consecutive-revocations-settled');
+    } finally {
+      await test.info().attach('authorization-versions', { body: JSON.stringify(events), contentType: 'application/json' });
+      control('grant', 'order');
+      for (const role of ['export', 'send', 'orderPage']) control('revoke', role);
+    }
+  });
+}
 
 for (const closeFirst of [false, true]) {
   test(`B 详情撤权：${closeFirst ? '手动关闭详情后' : '详情仍打开时'}首个合法列表同步按钮、详情和选择器`, async ({ page, browser }) => {

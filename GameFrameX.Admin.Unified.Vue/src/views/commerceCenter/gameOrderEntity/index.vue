@@ -98,7 +98,7 @@
           <template #body-roleRegisterTime="{ data }">{{ formatUnix(data.roleRegisterTime) }}</template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
         </CrudDataTable>
-        <editDialog ref="editDialogRef" :title="editGameOrderEntityTitle" @reloadTable="onQuery" />
+        <editDialog ref="editDialogRef" :status-options="enumStatusOptions" :title="editGameOrderEntityTitle" @reloadTable="onQuery" />
         <detailDialog ref="detailDialogRef" :areaList="areaList" :statusOptions="getEnumStatusData_Index" />
       </template>
     </Card>
@@ -218,7 +218,6 @@ const parseContentRewards = (content: unknown) => {
 
 const onQuery = async () => {
   await doQuery()
-  getEnumStatusData_Index.value = (await systemEnumEnumDataListGet({ enumName: 'OrderStatusEnum' })).data.data ?? []
   fetchSummary()
 }
 
@@ -302,6 +301,7 @@ const onResetAndSummary = () => {
 // Reset dependent filter selections when current app changes (also reload dropdowns by app)
 
 onMounted(async () => {
+  getEnumStatusData_Index.value = (await systemEnumEnumDataListGet({ enumName: 'OrderStatusEnum' })).data.data ?? []
   await onQuery()
   if (auth('gameAreaEntity:SelectString')) await loadAreaList()
   if (auth('channelDefinition:available')) {

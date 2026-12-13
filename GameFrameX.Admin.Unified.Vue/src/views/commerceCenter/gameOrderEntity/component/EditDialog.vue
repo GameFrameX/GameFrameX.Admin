@@ -38,32 +38,24 @@
 
 <script lang="ts" setup>
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import {ref, computed, onMounted} from 'vue'
+import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../components/crud-form-fields'
 import { gameOrderAddPost, gameOrderUpdatePost } from '../../../../api/gameOrder'
-import {systemEnumEnumDataListGet} from '../../../../api/systemEnum';
+
 
 const props = defineProps({
+  statusOptions: { type: Array<{label: string; value: number}>, required: true },
   title: {type: String, default: ''},
 })
 const emit = defineEmits(['reloadTable'])
 const dialogRef = ref()
 
-const enumStatusData = ref<any>([])
-const statusOptions = computed(() =>
-  (enumStatusData.value || []).map((item: any) => ({label: `[${item.value}] ${item.describe}`, value: item.value}))
-)
-
 const rules = {
   status: [{required: true, message: t('message.gameBusiness.pleaseSelectOrderStatus'), trigger: 'blur'}],
 }
-
-onMounted(async () => {
-  enumStatusData.value = (await systemEnumEnumDataListGet({ EnumName: 'OrderStatusEnum' })).data.data ?? []
-})
 
 defineExpose({
   openDialog: (row: any) => dialogRef.value?.openDialog(row),
