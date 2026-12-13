@@ -43,6 +43,14 @@ internal sealed class ClientApiTestDb : IDisposable
         MainDbPath = _dbPaths[0];
     }
 
+    internal ClientApiTestDb(GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase database)
+    {
+        var config = database.BuildDbConfig("main", false);
+        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+        MainDb = SqlSugarClientConfig.AddSqlSugarClientService(config);
+        MainDbPath = string.Empty;
+    }
+
     public SqlSugarScope MainDb { get; }
 
     public string MainDbPath { get; }
