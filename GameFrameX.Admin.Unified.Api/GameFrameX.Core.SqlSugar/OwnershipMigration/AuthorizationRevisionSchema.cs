@@ -27,7 +27,7 @@ public static class AuthorizationRevisionSchema
         db.Ado.GetInt("SELECT COUNT(*) FROM pg_trigger WHERE tgrelid=to_regclass(@table) AND tgname=@trigger AND tgenabled IN ('O','A') AND tgfoid=to_regprocedure('advance_authorization_revision()')",
             new { table, trigger = Trigger }) == 1;
 
-    /// <summary>新装和已有 PostgreSQL 升级使用相同的触发器。只对已存在的授权表安装，重复调用保持代次不变。</summary>
+    /// <summary>新装和已有 PostgreSQL 升级使用相同的触发器。完整账号表只监听授权列；旧结构缺列时监听所有更新，保证后续补列也能触发复验。重复安装保持代次不变。</summary>
     public static bool Install(ISqlSugarClient db)
     {
         if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return false;
@@ -42,7 +42,13 @@ public static class AuthorizationRevisionSchema
         {
             if (!db.DbMaintenance.IsAnyTable(table, false)) continue;
             if (HasTrigger(db, table)) continue;
-            var update = table is "user_entity" or "system_user_entity" ? "UPDATE OF is_deleted, is_enabled, account_type" : "UPDATE";
+            var update = "UPDATE";
+            if (table is "user_entity" or "system_user_entity")
+            {
+                var columns = db.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToHashSet();
+                if (columns.IsSupersetOf(new[] { "is_deleted", "is_enabled", "account_type" }))
+                    update = "UPDATE OF is_deleted, is_enabled, account_type";
+            }
             db.Ado.ExecuteCommand($"CREATE OR REPLACE TRIGGER {Trigger} AFTER INSERT OR {update} OR DELETE OR TRUNCATE ON {table} FOR EACH STATEMENT EXECUTE FUNCTION advance_authorization_revision()");
             db.Ado.ExecuteCommand($"ALTER TABLE {table} ENABLE TRIGGER {Trigger}");
             changed = true;

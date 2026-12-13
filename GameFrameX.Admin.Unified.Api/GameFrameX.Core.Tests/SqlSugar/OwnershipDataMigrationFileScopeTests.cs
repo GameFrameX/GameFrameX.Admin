@@ -257,6 +257,18 @@ public sealed class OwnershipDataMigrationFileScopeTests
         Assert.False(repeated.Committed);
         Assert.False(repeated.Result.HasBlockingDifferences);
         Assert.Equal(afterApply, FileSnapshot(db));
+        if (postgres)
+        {
+            // 两张旧账号表起初没有账号类型列。后补该列后，授权写入仍须推进已安装的代次。
+            foreach (var table in new[] { "user_entity", "system_user_entity" })
+            {
+                var beforeRevision = db.Ado.GetLong(AuthorizationRevisionSchema.ReadSql);
+                db.Ado.ExecuteCommand($"ALTER TABLE {table} ADD COLUMN account_type integer");
+                db.Ado.ExecuteCommand($"UPDATE {table} SET account_type=1");
+                Assert.True(db.Ado.GetLong(AuthorizationRevisionSchema.ReadSql) > beforeRevision);
+            }
+        }
+
     }
 
     private static IConfiguration BuildCommandConfig(string dbPath, string mode, string reportPath, string? fileScopeMap = null)
