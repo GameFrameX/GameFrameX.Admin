@@ -47,7 +47,8 @@ const viteConfig = defineConfig((mode: ConfigEnv) => {
 	fs.writeFileSync('./public/config/config.js', `window.__env__ = ${JSON.stringify(env, null, 2)} `);
 	return {
 		plugins: [
-			CodeInspectorPlugin({
+			// Vitest 不启用编辑器定位服务，避免断言完成后仍持有 TCP 监听。
+			!process.env.VITEST && CodeInspectorPlugin({
 				bundler: 'vite',
 				hotKeys: ['shiftKey'],
 			}),
