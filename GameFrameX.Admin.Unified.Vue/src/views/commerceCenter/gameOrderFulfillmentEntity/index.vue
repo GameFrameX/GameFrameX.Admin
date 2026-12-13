@@ -62,6 +62,7 @@
 
 <script lang="ts" setup name="gameOrderFulfillmentEntity">
 import {ref, computed, onMounted} from 'vue'
+import { auth } from '../../../utils/authFunction'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Card from 'primevue/card'
@@ -268,7 +269,7 @@ const onExport = async () => {
 }
 
 onMounted(async () => {
-  await loadAreaList()
-  onQuery()
+  await onQuery()
+  if (auth('gameAreaEntity:SelectString')) await loadAreaList()
 })
 </script>
