@@ -213,7 +213,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         var table = Table(db, typeof(GameOrderFulfillmentEntity));
         var orders = Table(db, typeof(GameOrderEntity));
         if (!Exists(db, table) || !Exists(db, orders) || !HasColumns(db, table, "dispatch_protocol")) return 0;
-        return db.Ado.ExecuteCommand($"UPDATE {Q(db, table)} AS ledger SET status=5, dispatch_protocol=CASE WHEN dispatch_protocol='keyed' THEN 'keyed-review' WHEN status=2 THEN 'legacy-review' ELSE 'legacy' END "
+        return db.Ado.ExecuteCommand($"UPDATE {Q(db, table)} AS ledger SET status=5, dispatch_protocol=CASE WHEN dispatch_protocol='keyed' THEN 'keyed-review' WHEN status=3 THEN 'legacy' ELSE 'legacy-review' END "
             + "WHERE type=1 AND ((dispatch_protocol IS NULL AND status IN (1,3,5)) "
             + $"OR (status=3 AND EXISTS(SELECT 1 FROM {Q(db, orders)} o WHERE o.id=ledger.order_id AND o.application_id=ledger.application_id AND o.status=3)) "
             + $"OR (status=2 AND EXISTS(SELECT 1 FROM {Q(db, orders)} o WHERE o.id=ledger.order_id AND o.application_id=ledger.application_id AND o.status=2)))");
@@ -249,6 +249,9 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
     public OwnershipMigrationResult Verify(ISqlSugarClient db)
     {
         var result = new OwnershipMigrationResult();
+        if (IsPostgres(db))
+            foreach (var missing in AuthorizationRevisionSchema.Missing(db))
+                result.Differences.Add(new(missing, "authorization_revision", "schema_authorization_revision", "Authorization revision row or trigger is missing."));
         foreach (var type in DirectEntityTypes.Concat(AuditEntityTypes).Concat(MixedEntityTypes).Concat(DependencyEntityTypes).Distinct())
         {
             var table = Table(db, type);

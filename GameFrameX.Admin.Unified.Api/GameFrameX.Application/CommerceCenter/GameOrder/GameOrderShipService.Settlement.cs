@@ -71,9 +71,9 @@ public partial class GameOrderShipService
             || purchase.Status == FulfillmentStatusEnum.Failed && order.Status == OrderStatusEnum.Shipped;
         if (unproven || inconsistent)
         {
-            purchase.DispatchProtocol = purchase.Status == FulfillmentStatusEnum.Success || purchase.DispatchProtocol == "keyed"
-                ? purchase.DispatchProtocol == "keyed" ? "keyed-review" : "legacy-review"
-                : "legacy";
+            // 只有无协议的旧 Failed 符合已核实的 902c115e 中断写序；其余矛盾或无来源状态要求逐单本地证据。
+            if (purchase.DispatchProtocol == "keyed") purchase.DispatchProtocol = "keyed-review";
+            else purchase.DispatchProtocol = purchase.Status == FulfillmentStatusEnum.Failed ? "legacy" : "legacy-review";
             purchase.Status = FulfillmentStatusEnum.AwaitingConfirmation;
             await _db.Updateable(purchase).UpdateColumns(row => new { row.Status, row.DispatchProtocol }).ExecuteCommandAsync();
         }

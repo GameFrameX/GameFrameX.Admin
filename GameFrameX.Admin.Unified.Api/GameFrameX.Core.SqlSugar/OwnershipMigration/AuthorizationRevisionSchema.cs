@@ -12,6 +12,21 @@ public static class AuthorizationRevisionSchema
         "role_entity", "role_menu_entity", "global_menu_entity", "global_menu_endpoint_entity", "global_api_endpoint_entity"
     };
 
+    /// <summary>启动与验收只读核验代次行及所有已建授权表的触发器，缺失时交由维护升级修复。</summary>
+    internal static IEnumerable<string> Missing(ISqlSugarClient db)
+    {
+        if (!db.DbMaintenance.IsAnyTable("application_authorization_revision", false)
+            || db.Ado.GetInt("SELECT count(*) FROM application_authorization_revision WHERE id=1 AND revision>0") != 1)
+            yield return "application_authorization_revision";
+        foreach (var table in Tables)
+            if (db.DbMaintenance.IsAnyTable(table, false) && !HasTrigger(db, table))
+                yield return table;
+    }
+
+    private static bool HasTrigger(ISqlSugarClient db, string table) =>
+        db.Ado.GetInt("SELECT COUNT(*) FROM pg_trigger WHERE tgrelid=to_regclass(@table) AND tgname=@trigger AND tgenabled IN ('O','A') AND tgfoid=to_regprocedure('advance_authorization_revision()')",
+            new { table, trigger = Trigger }) == 1;
+
     /// <summary>新装和已有 PostgreSQL 升级使用相同的触发器。只对已存在的授权表安装，重复调用保持代次不变。</summary>
     public static bool Install(ISqlSugarClient db)
     {
@@ -26,10 +41,10 @@ public static class AuthorizationRevisionSchema
         foreach (var table in Tables)
         {
             if (!db.DbMaintenance.IsAnyTable(table, false)) continue;
-            if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_trigger WHERE tgrelid=to_regclass(@table) AND tgname=@trigger AND tgenabled IN ('O','A')",
-                    new { table, trigger = Trigger }) > 0) continue;
+            if (HasTrigger(db, table)) continue;
             var update = table is "user_entity" or "system_user_entity" ? "UPDATE OF is_deleted, is_enabled, account_type" : "UPDATE";
             db.Ado.ExecuteCommand($"CREATE OR REPLACE TRIGGER {Trigger} AFTER INSERT OR {update} OR DELETE OR TRUNCATE ON {table} FOR EACH STATEMENT EXECUTE FUNCTION advance_authorization_revision()");
+            db.Ado.ExecuteCommand($"ALTER TABLE {table} ENABLE TRIGGER {Trigger}");
             changed = true;
         }
         return changed;
