@@ -198,6 +198,28 @@ public sealed class ApplicationJobsPostgresTests
             await AssertMailAsync(607, appA, 0, 91, GameMailStatus.Draft);
             Assert.Equal(4, handler.Requests.Count);
 
+            // 在此独立 PG 库把新合成的三行还原为旧表结构，再用生产迁移与到期扫描逐单核验。
+            foreach (var id in new long[] { 608, 609, 610 }) await SeedMailAndJobAsync(id, appA, 0, 91, 701);
+            await db.Ado.ExecuteCommandAsync("UPDATE game_time_job_entity SET source='System', updated_id=0, update_time=0, update_count=0 WHERE id BETWEEN 1608 AND 1610");
+            await db.Ado.ExecuteCommandAsync("UPDATE game_time_job_entity SET updated_id=@editor, update_count=1 WHERE id=1609", new { editor });
+            await db.Ado.ExecuteCommandAsync("UPDATE game_time_job_entity SET update_count=1 WHERE id=1610");
+            await db.Ado.ExecuteCommandAsync("ALTER TABLE game_time_job_entity DROP COLUMN submitted_by, DROP COLUMN instruction_version");
+            var upgrade = new GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema();
+            upgrade.Prepare(db);
+            upgrade.Prepare(db);
+            var reconstructed = await db.Queryable<GameTimeJobEntity>().Where(row => row.Id >= 1608 && row.Id <= 1610).OrderBy(row => row.Id).ToListAsync();
+            Assert.Equal(new long?[] { null, editor, null }, reconstructed.Select(row => row.SubmittedBy));
+            Assert.Equal(new long?[] { 1, 2, 0 }, reconstructed.Select(row => (long?)row.InstructionVersion));
+            await ScanAsync();
+            now = now.AddSeconds(2);
+            await ScanAsync();
+            await AssertMailAsync(608, appA, 0, 91, GameMailStatus.Sent);
+            await AssertMailAsync(609, appA, 0, 91, GameMailStatus.Draft);
+            await AssertMailAsync(610, appA, 0, 91, GameMailStatus.Draft);
+            Assert.Single(handler.Requests, req => req.Execution.MailId == 608);
+            Assert.DoesNotContain(handler.Requests, req => req.Execution.MailId == 609 || req.Execution.MailId == 610);
+            Assert.True(await db.Queryable<GameTimeJobEntity>().AnyAsync(row => row.Id == 1610 && row.InstructionVersion == 0));
+
             async Task ScanAsync()
             {
                 await dispatcher.ExecuteAsync(new JobExecutingContext(), CancellationToken.None);
