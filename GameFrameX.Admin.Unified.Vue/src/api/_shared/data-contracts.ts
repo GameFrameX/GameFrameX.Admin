@@ -91,6 +91,8 @@ export enum GameMailStatus {
   Expired = 5,
   /** 无效 */
   Invalid = 6,
+  /** 发送中/待核对 */
+  Sending = 7,
 }
 
 /** @format int32 */

@@ -7,6 +7,8 @@ export enum OnlineConfigRolloutStatus {
   Published = 1,
   /** 已回退 */
   RolledBack = 2,
+  /** 下发中／待核对 */
+  Dispatching = 3,
 }
 
 /** @format int32 */

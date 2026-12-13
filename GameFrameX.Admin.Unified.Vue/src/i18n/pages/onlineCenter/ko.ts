@@ -384,6 +384,7 @@ export default {
             percentHint: '1 = 최소 롤아웃, 100 = 세그먼트 내 전체. 버킷 전개 의미는 Online 측에 있습니다',
             status: '상태',
             statusPublished: '게시 중',
+            statusDispatching: '배포 중 / 확인 대기',
             statusRolledBack: '롤백됨',
             targetVersion: '롤백 대상 버전',
             currentVersion: '현재 버전',

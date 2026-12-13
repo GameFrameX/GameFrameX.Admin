@@ -384,6 +384,7 @@ export default {
             percentHint: '1 = minimum rollout, 100 = full coverage within the segment; bucket expansion semantics live on the Online side',
             status: 'Status',
             statusPublished: 'Published',
+            statusDispatching: 'Dispatching / awaiting confirmation',
             statusRolledBack: 'Rolled Back',
             targetVersion: 'Rollback Target Version',
             currentVersion: 'Current Version',

@@ -384,6 +384,7 @@ export default {
             percentHint: '1 = 最小灰度，100 = 分群內全量；桶展開語義在 Online 側',
             status: '狀態',
             statusPublished: '生效中',
+            statusDispatching: '下發中／待核對',
             statusRolledBack: '已回退',
             targetVersion: '回滾目標版本',
             currentVersion: '當前版本',

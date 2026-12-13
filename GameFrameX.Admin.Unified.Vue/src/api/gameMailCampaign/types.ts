@@ -33,6 +33,10 @@ export enum MailCampaignPublishStatus {
   Revoked = 2,
   /** Failed */
   Failed = 3,
+  /** Publishing */
+  Publishing = 4,
+  /** Revoking */
+  Revoking = 5,
 }
 
 /** @format int32 */

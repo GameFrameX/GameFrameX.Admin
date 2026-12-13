@@ -82413,7 +82413,8 @@
           3,
           4,
           5,
-          6
+          6,
+          7
         ],
         "type": "integer",
         "format": "int32",
@@ -82424,7 +82425,8 @@
           "AttachmentClaimed",
           "Deleted",
           "Expired",
-          "Invalid"
+          "Invalid",
+          "Sending"
         ],
         "x-enum-descriptions": [
           "草稿",
@@ -82433,7 +82435,8 @@
           "已领取附件",
           "已删除",
           "已过期",
-          "无效"
+          "无效",
+          "发送中/待核对"
         ]
       },
       "GameMailTemplateCategoryResponse": {
@@ -86594,7 +86597,9 @@
           0,
           1,
           2,
-          3
+          3,
+          4,
+          5
         ],
         "type": "integer",
         "format": "int32",
@@ -86602,13 +86607,17 @@
           "Draft",
           "Published",
           "Revoked",
-          "Failed"
+          "Failed",
+          "Publishing",
+          "Revoking"
         ],
         "x-enum-descriptions": [
           "Draft",
           "Published",
           "Revoked",
-          "Failed"
+          "Failed",
+          "Publishing",
+          "Revoking"
         ]
       },
       "MailCampaignServerCode": {
@@ -87462,17 +87471,20 @@
       "OnlineConfigRolloutStatus": {
         "enum": [
           1,
-          2
+          2,
+          3
         ],
         "type": "integer",
         "format": "int32",
         "x-enum-varnames": [
           "Published",
-          "RolledBack"
+          "RolledBack",
+          "Dispatching"
         ],
         "x-enum-descriptions": [
           "已发布",
-          "已回退"
+          "已回退",
+          "下发中／待核对"
         ]
       },
       "OnlineControlledCommandAckResponse": {

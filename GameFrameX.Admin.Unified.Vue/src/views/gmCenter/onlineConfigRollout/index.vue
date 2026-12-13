@@ -91,11 +91,13 @@ const configKindDesc = (v: number) => {
   return item ? t(item.labelKey) : v
 }
 
-const statusDesc = (v: number) => v === OnlineConfigRolloutStatus.Published
-  ? t('message.onlineCenter.configRollout.statusPublished')
-  : t('message.onlineCenter.configRollout.statusRolledBack')
+const statusDesc = (value: number) => buildStatusOptions().find(option => option.value === value)?.label ?? String(value)
 
-const statusSeverity = (v: number): 'success' | 'secondary' => v === OnlineConfigRolloutStatus.Published ? 'success' : 'secondary'
+const statusSeverity = (value: number) => {
+  if (value === OnlineConfigRolloutStatus.Published) return 'success'
+  if (value === OnlineConfigRolloutStatus.Dispatching) return 'warn'
+  return 'secondary'
+}
 
 const searchFields = computed(() => [
   { key: 'configKind', label: t('message.onlineCenter.configRollout.configKind'), type: 'select', options: buildKindOptions(), optionLabel: 'label', optionValue: 'value', placeholder: t('message.onlineCenter.configRollout.configKind') },
@@ -107,6 +109,7 @@ const buildKindOptions = () => ONLINE_CONFIG_ROLLOUT_KIND_OPTIONS.map((o) => ({ 
 
 const buildStatusOptions = () => ([
   { value: OnlineConfigRolloutStatus.Published, label: t('message.onlineCenter.configRollout.statusPublished') },
+  { value: OnlineConfigRolloutStatus.Dispatching, label: t('message.onlineCenter.configRollout.statusDispatching') },
   { value: OnlineConfigRolloutStatus.RolledBack, label: t('message.onlineCenter.configRollout.statusRolledBack') },
 ])
 

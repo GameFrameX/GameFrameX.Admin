@@ -1,3 +1,5 @@
+import { MailCampaignPublishStatus } from '../../../../api/gameMailCampaign/types';
+
 /**
  * 运营邮件 Campaign 枚举与契约类型（前端语义名，对齐后端 /）。
  * 生成 types.ts 的同 enum 是 ValueN（数字无名），这里保留语义名供业务可读；
@@ -19,12 +21,7 @@ export enum MailCampaignExpirePolicy {
 }
 
 // Admin 侧发布生命周期状态（对齐 MailCampaignPublishStatus）
-export enum MailCampaignPublishStatus {
-  Draft = 0,
-  Published = 1,
-  Revoked = 2,
-  Failed = 3,
-}
+export { MailCampaignPublishStatus };
 
 // 多语言内容（对齐 Server MailLocalizedContent：Language + Text）
 export interface MailLocalizedContent {
@@ -93,6 +90,8 @@ export const MAIL_CAMPAIGN_PUBLISH_STATUS_OPTIONS = [
   { value: MailCampaignPublishStatus.Published, labelKey: 'message.gameBusiness.mailCampaign.statusPublished' },
   { value: MailCampaignPublishStatus.Revoked, labelKey: 'message.gameBusiness.mailCampaign.statusRevoked' },
   { value: MailCampaignPublishStatus.Failed, labelKey: 'message.gameBusiness.mailCampaign.statusFailed' },
+  { value: MailCampaignPublishStatus.Publishing, labelKey: 'message.gameBusiness.mailCampaign.statusPublishing' },
+  { value: MailCampaignPublishStatus.Revoking, labelKey: 'message.gameBusiness.mailCampaign.statusRevoking' },
 ];
 
 // Tag severity map
@@ -101,6 +100,8 @@ export const MAIL_CAMPAIGN_PUBLISH_STATUS_SEVERITY: Record<number, 'info' | 'suc
   [MailCampaignPublishStatus.Published]: 'success',
   [MailCampaignPublishStatus.Revoked]: 'warn',
   [MailCampaignPublishStatus.Failed]: 'danger',
+  [MailCampaignPublishStatus.Publishing]: 'info',
+  [MailCampaignPublishStatus.Revoking]: 'warn',
 };
 
 // 多语言内容支持的语言（对齐 i18n 已支持语言）

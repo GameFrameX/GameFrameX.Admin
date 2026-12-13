@@ -384,6 +384,7 @@ export default {
             percentHint: '1 = 最小ロールアウト、100 = セグメント内全量。バケット展開の意味は Online 側にあります',
             status: '状態',
             statusPublished: '公開中',
+            statusDispatching: '配信中／確認待ち',
             statusRolledBack: 'ロールバック済み',
             targetVersion: 'ロールバック対象バージョン',
             currentVersion: '現在バージョン',
