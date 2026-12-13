@@ -13,6 +13,9 @@ namespace GameFrameX.Core.Tests.GameOrder;
 /// <summary>回环接收端分别记录发放请求与实际授予；PG 写入故障验证采购结算原子性。</summary>
 public sealed class PurchaseRecoveryPostgresTests
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+    public PurchaseRecoveryPostgresTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+
     [SkippableTheory]
     [InlineData("success")]
     [InlineData("reject")]
@@ -78,12 +81,17 @@ public sealed class PurchaseRecoveryPostgresTests
         }
         async Task Facts(FulfillmentStatusEnum status, bool shipped, int received, int granted)
         {
-            Assert.Equal(status, (await db.Queryable<GameOrderFulfillmentEntity>().SingleAsync()).Status);
-            Assert.Equal(shipped ? OrderStatusEnum.Shipped : OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().SingleAsync()).Status);
-            Assert.Equal(shipped ? 100 : 0, (await db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            var ledger = await db.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
+            var order = await db.Queryable<GameOrderEntity>().SingleAsync();
+            var role = await db.Queryable<GameRoleEntity>().SingleAsync();
+            var key = ledger.IdempotencyKey;
+            _output.WriteLine(JsonSerializer.Serialize(new { fault, requestCount = requests.Count, actualGrantCount = grants.Count,
+                ledgerStatus = ledger.Status.ToString(), orderStatus = order.Status.ToString(), recharge = role.AllRecharge, key }));
+            Assert.Equal(status, ledger.Status);
+            Assert.Equal(shipped ? OrderStatusEnum.Shipped : OrderStatusEnum.NotShipped, order.Status);
+            Assert.Equal(shipped ? 100 : 0, role.AllRecharge);
             Assert.Equal(received, requests.Count);
             Assert.Equal(granted, grants.Count);
-            var key = (await db.Queryable<GameOrderFulfillmentEntity>().SingleAsync()).IdempotencyKey;
             Assert.False(string.IsNullOrWhiteSpace(key));
             Assert.All(requests, sent => Assert.Equal(key, sent));
         }
