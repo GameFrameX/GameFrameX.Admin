@@ -57,6 +57,7 @@ public static class OnlineAuditSourceMap
         var probe = ExtractIdentifiersFromRequestJson(row.RequestParam);
         return new OnlineAuditSearchEntryResponse
         {
+            SortKey = "A" + row.Id.ToString("D20"),
             Source = OnlineAuditSourceKind.AdminOperation,
             OperatorIdentifier = FirstNonEmpty(row.Account, row.RealName),
             TargetPlayerIdentifier = probe.TargetIdentifier,
@@ -75,6 +76,7 @@ public static class OnlineAuditSourceMap
     {
         return new OnlineAuditSearchEntryResponse
         {
+            SortKey = "B" + entry.EventId,
             Source = OnlineAuditSourceKind.OnlineAuditEvent,
             OperatorIdentifier = entry.OperatorId,
             TargetPlayerIdentifier = entry.TargetPlayerId,
@@ -93,6 +95,7 @@ public static class OnlineAuditSourceMap
     {
         return new OnlineAuditSearchEntryResponse
         {
+            SortKey = "C" + penalty.Id.ToString("D20"),
             Source = OnlineAuditSourceKind.DomainCommandRecord,
             OperatorIdentifier = penalty.OperatorId.ToString(),
             TargetPlayerIdentifier = penalty.TargetId,
@@ -112,6 +115,7 @@ public static class OnlineAuditSourceMap
         return new OnlineAuditSearchEntryResponse
         {
             Source = OnlineAuditSourceKind.DomainCommandRecord,
+            SortKey = "D" + rollout.Id.ToString("D20"),
             OperatorIdentifier = rollout.DispatchOperator,
             TargetPlayerIdentifier = null,
             ServerId = rollout.ServerId,

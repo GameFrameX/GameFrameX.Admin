@@ -234,7 +234,7 @@ public class ApplicationAuthorizationService
     /// </remarks>
     /// <param name="applicationId">目标应用Id / Target application id</param>
     /// <returns>存在且启用为 <c>true</c> / <c>true</c> when it exists and is enabled</returns>
-    private async Task<bool> ApplicationExistsAsync(long applicationId)
+    internal async Task<bool> ApplicationExistsAsync(long applicationId)
     {
         return await _applications.AsQueryable()
                                   .AnyAsync(item => item.Id == applicationId && item.IsEnabled == true && item.IsDeleted == false);
@@ -276,7 +276,7 @@ public class ApplicationAuthorizationService
     }
 
     /// <summary>只接受当前真实端点的纯读声明，不能借用其他路由的元数据放宽动作判定。</summary>
-    private static bool IsDeclaredReadAction(EndpointPermissionEntry entry)
+    internal static bool IsDeclaredReadAction(EndpointPermissionEntry entry)
     {
         var context = new HttpContextAccessor().HttpContext;
         var endpoint = context?.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;

@@ -57,17 +57,7 @@ public class OnlineAuditSearchService : IAdminApiController
     }
 
     /// <summary>
-    /// 统一审计检索分页：三来源各取时间倒序 top（PageSize+1）→ 统一映射 → 五维内存过滤 → 跨源 OccurredAt 倒序归并取一页。
-    /// <para>
-    /// 分页语义（时间倒序 keyset）：NextCursor = 本页末行 OccurredAt Unix 秒，下一页各来源只取 OccurredAt 严格小于
-    /// cursor 的行。<b>同秒截断边界</b>：Unix 秒粒度下同一秒内多行被页边界截断时，下一页会跳过同秒的后续行——
-    /// 秒级时间戳无法区分同秒行序，属已知精度限制，非数据丢失（重放检索用时间窗过滤代替深翻页可达同区域）。
-    /// </para>
-    /// <para>
-    /// 深翻页近似边界：每来源只翻 top（PageSize+1）即参与归并——若某来源的命中行稀疏分散在时间深处（五维过滤
-    /// 命中率低），该来源可能在未翻尽时提前不再贡献行，HasMore 随之为 false。缓解：作用域/时间/对象维度尽量
-    /// SQL 预筛下推（见各来源查询），稀疏过滤请优先收窄时间窗与作用域，而非无限深翻页。
-    /// </para>
+    /// 各来源按时间和稳定行键扫描至获得足够匹配或耗尽。跨来源归并时，同秒边界保留来源与行键。
     /// </summary>
     /// <param name="input">五维过滤（操作者/对象/作用域/命令类型/时间窗）+ keyset 游标 + 页大小。</param>
     /// <returns>统一审计行（OccurredAt 倒序）+ 下一页游标；HasMore=false 即翻尽。</returns>
@@ -78,7 +68,8 @@ public class OnlineAuditSearchService : IAdminApiController
     public async Task<PageOnlineAuditSearchResponse> PageAsync(PageOnlineAuditSearchRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(_operationLogRepository.Context, "api/onlineAuditSearch/page");
-        var cursorSeconds = ResolveCursor(input.Cursor);
+        var cursor = ResolveCursor(input.Cursor);
+        var cursorSeconds = cursor?.Time;
 
         var candidates = new List<OnlineAuditSearchEntryResponse>();
         candidates.AddRange(await QueryAdminOperationSourceAsync(input, cursorSeconds, applicationId));
@@ -87,37 +78,36 @@ public class OnlineAuditSearchService : IAdminApiController
 
         var ordered = candidates
             // 统一 keyset 兜底：A/C 来源的 SQL 预筛与 B 来源的线缆 EndTime 下推都是优化，
-            // 「OccurredAt 严格小于 cursor」的正确性在归并处统一保证（线缆侧未按契约过滤时不重页）。
-            .Where(entry => (!cursorSeconds.HasValue || entry.OccurredAt < cursorSeconds.Value) && MatchesFilters(entry, input))
-            .OrderByDescending(entry => entry.OccurredAt)
+            // 归并处按时间、来源和稳定行键续读，同一秒内可连续翻页。
+            .Where(entry => IsAfter(entry, cursor) && MatchesFilters(entry, input))
+            .OrderByDescending(entry => entry.OccurredAt).ThenBy(entry => entry.SortKey, StringComparer.Ordinal)
             .ToList();
         var hasMore = ordered.Count > input.PageSize;
         var page = hasMore ? ordered.Take(input.PageSize).ToList() : ordered;
         return new PageOnlineAuditSearchResponse
         {
             Items = page,
-            NextCursor = hasMore && page.Count > 0 ? page[page.Count - 1].OccurredAt.ToString() : null,
+            NextCursor = hasMore && page.Count > 0 ? (page[^1].OccurredAt != ordered[page.Count].OccurredAt ? page[^1].OccurredAt.ToString() : $"{page[^1].OccurredAt}:{page[^1].SortKey}") : null,
             HasMore = hasMore,
         };
     }
 
     /// <summary>
-    /// 解析 keyset 游标为 Unix 秒；非空但非数字的游标按参数校验拒绝（脏游标静默当首页会翻页错乱）。
+    /// 复合游标携带秒值和同秒续读键，兼容历史纯秒游标。
     /// </summary>
-    private static long? ResolveCursor(string? cursor)
+    private sealed record SearchCursor(long Time, string? Key);
+    private static SearchCursor? ResolveCursor(string? cursor)
     {
-        if (string.IsNullOrWhiteSpace(cursor))
-        {
-            return null;
-        }
-
-        if (!long.TryParse(cursor, out var parsed))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "Cursor", });
-        }
-
-        return parsed;
+        if (string.IsNullOrWhiteSpace(cursor)) return null;
+        var parts = cursor.Split(':', 2);
+        if (!long.TryParse(parts[0], out var time) || parts.Length == 2 && parts[1].Length == 0)
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        return new SearchCursor(time, parts.Length == 2 ? parts[1] : null);
     }
+
+    private static bool IsAfter(OnlineAuditSearchEntryResponse entry, SearchCursor? cursor) =>
+        cursor == null || entry.OccurredAt < cursor.Time
+        || entry.OccurredAt == cursor.Time && cursor.Key != null && string.CompareOrdinal(entry.SortKey, cursor.Key) > 0;
 
     /// <summary>
     /// A 来源：Admin 操作日志。时间窗 / 操作者账号 / 目标值出现（RequestParam LIKE 预筛）SQL 下推，
@@ -126,40 +116,34 @@ public class OnlineAuditSearchService : IAdminApiController
     private async Task<List<OnlineAuditSearchEntryResponse>> QueryAdminOperationSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds, long applicationId)
     {
         // 平台事件与未知历史事件不进入应用检索；敏感载荷必须同时持有来源模块读取权。
-        var modules = new List<string>();
-        var routes = await _operationLogRepository.Context.Queryable<GameFrameX.Entity.Global.GlobalApiEndpointEntity>().ClearFilter()
-            .Where(endpoint => endpoint.HttpMethod == "POST" && endpoint.IsEnabled == true && endpoint.IsOrphan == false
-                && endpoint.IsPlatformScoped == false && endpoint.IsPublic == false && endpoint.RoutePath.EndsWith("/page"))
-            .Select(endpoint => endpoint.RoutePath).ToListAsync();
-        foreach (var route in routes)
-            if (await OperationsReadAuthorization.CanReadAsync(_operationLogRepository.Context, applicationId, route)) modules.Add(route.Split('/')[1].ToLowerInvariant());
+        var candidates = await _operationLogRepository.Context.Queryable<LogOperationEntity>()
+            .Where(row => row.ApplicationId == applicationId && row.EventScope == "Application" && row.IsDeleted == false)
+            .Select(row => row.SourceModule).Distinct().ToListAsync();
+        var modules = await GameFrameX.Core.Service.Application.MixedScopeReadGuard.ReadableSourcesAsync(_operationLogRepository.Context, applicationId, candidates);
         var query = _operationLogRepository.Context.Queryable<LogOperationEntity>()
             .Where(AuditActorVisibility.For<LogOperationEntity>(_operationLogRepository.Context, new CurrentUserContext(new HttpContextAccessor())))
             .Where(row => row.ApplicationId == applicationId && row.EventScope == "Application" && row.IsDeleted == false)
-            .Where(row => modules.Contains(row.SourceModule.ToLower()));
+            .Where(row => modules.Contains(row.SourceModule));
         return await QueryOperationLogsAsync(query, input, cursorSeconds);
     }
 
     private static async Task<List<OnlineAuditSearchEntryResponse>> QueryOperationLogsAsync<T>(ISugarQueryable<T> query, PageOnlineAuditSearchRequest input, long? cursorSeconds)
         where T : LogOperationFields, new()
     {
-        var rows = await query
-                         .WhereIF(input.StartTime.HasValue, u => (u.LogDateTime ?? 0) >= input.StartTime.Value)
-                         .WhereIF(input.EndTime.HasValue, u => (u.LogDateTime ?? 0) <= input.EndTime.Value)
-                         .WhereIF(cursorSeconds.HasValue, u => (u.LogDateTime ?? 0) < cursorSeconds.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Operator), u => (u.Account ?? string.Empty).Contains(input.Operator) || (u.RealName ?? string.Empty).Contains(input.Operator))
+        var filtered = query
+                         .WhereIF(input.StartTime.HasValue, u => (u.LogDateTime ?? u.CreatedTime) >= input.StartTime.Value)
+                         .WhereIF(input.EndTime.HasValue, u => (u.LogDateTime ?? u.CreatedTime) <= input.EndTime.Value)
+                         .WhereIF(cursorSeconds.HasValue, u => (u.LogDateTime ?? u.CreatedTime) <= cursorSeconds.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => (u.RequestParam ?? string.Empty).Contains(input.TargetPlayerId))
-                         .OrderByDescending(u => u.LogDateTime ?? 0)
-                         .Take(input.PageSize + 1)
-                         .ToListAsync();
-        return rows.Select(OnlineAuditSourceMap.FromAdminOperation).ToList();
+                         .OrderByDescending(u => u.LogDateTime ?? u.CreatedTime)
+                         .OrderBy(u => u.Id);
+        return await ScanAsync(filtered, OnlineAuditSourceMap.FromAdminOperation, input);
     }
 
     /// <summary>
     /// B 来源：Online 审计事件实时透传。仅 ServerId 提供（Online 调用硬前置）时参与，否则返回空集。
     /// <para>
-    /// 统一 keyset 下推方式：不启用 Online 原生游标，把 cursor 折进时间窗终点（整数秒下 EndTime = cursor - 1
-    /// 与严格小于 cursor 精确等价）；作用域回填：事件行的 ServerId 即本次查询锚定的作用域。
+    /// 以游标秒值为闭区间终点，沿 Online 原生游标读取候选，保证同秒记录完整。事件作用域取已验证的查询区服。
     /// </para>
     /// </summary>
     private async Task<List<OnlineAuditSearchEntryResponse>> QueryOnlineAuditEventSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds)
@@ -171,29 +155,40 @@ public class OnlineAuditSearchService : IAdminApiController
         }
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId.Value, "audit-search");
-        var data = await _onlineServerClient.PostAsync<OnlineAuditEventQueryResultResponse>(QueryOnlineAuditEventsAction, new OnlineAuditEventQueryRequest
+        var mapped = new List<OnlineAuditSearchEntryResponse>();
+        var visited = new HashSet<string>();
+        var cursor = ResolveCursor(input.Cursor);
+        string? remoteCursor = null;
+        do
         {
-            OperatorId = input.Operator,
-            TargetPlayerId = input.TargetPlayerId,
-            CommandKind = input.CommandKind,
-            StartTime = input.StartTime,
-            EndTime = ResolveOnlineWindowEnd(input.EndTime, cursorSeconds),
-            Cursor = null,
-            PageSize = input.PageSize + 1,
-        }, scope);
+            var data = await _onlineServerClient.PostAsync<OnlineAuditEventQueryResultResponse>(QueryOnlineAuditEventsAction, new OnlineAuditEventQueryRequest
+            {
+                OperatorId = input.Operator,
+                TargetPlayerId = input.TargetPlayerId,
+                CommandKind = input.CommandKind,
+                StartTime = input.StartTime,
+                EndTime = ResolveOnlineWindowEnd(input.EndTime, cursorSeconds),
+                Cursor = remoteCursor,
+                PageSize = input.PageSize + 1,
+            }, scope);
 
-        var mapped = data.Items.Select(OnlineAuditSourceMap.FromOnlineAuditEvent).ToList();
-        foreach (var entry in mapped)
-        {
-            // 回填查询锚定作用域：Online 事件线缆不重复携带作用域，归属即本次查询锚点。
-            entry.ServerId = input.ServerId;
-        }
-
+            foreach (var entry in data.Items.Select(OnlineAuditSourceMap.FromOnlineAuditEvent))
+            {
+                entry.ServerId = input.ServerId;
+                if (IsAfter(entry, cursor) && MatchesFilters(entry, input)) mapped.Add(entry);
+            }
+            mapped = mapped.OrderByDescending(entry => entry.OccurredAt).ThenBy(entry => entry.SortKey, StringComparer.Ordinal)
+                .DistinctBy(entry => entry.SortKey).Take(input.PageSize + 1).ToList();
+            if (!data.HasMore) break;
+            remoteCursor = data.NextCursor;
+            if (string.IsNullOrEmpty(remoteCursor) || !visited.Add(remoteCursor))
+                throw new InvalidDataException("在线审计来源返回无效游标");
+        } while (true);
         return mapped;
     }
 
     /// <summary>
-    /// Online 事件时间窗终点：cursor 折进窗口（cursor - 1 使闭区间 <= 与严格 < cursor 在整数秒下精确等价），
+    /// Online 事件查询包括游标所在秒，以稳定行键续读该秒内的其余记录，
     /// 与显式 EndTime 同时存在时取更早者。
     /// </summary>
     private static long? ResolveOnlineWindowEnd(long? endTime, long? cursorSeconds)
@@ -203,13 +198,13 @@ public class OnlineAuditSearchService : IAdminApiController
             return endTime;
         }
 
-        var cursorExclusive = cursorSeconds.Value - 1;
+        var cursorTime = cursorSeconds.Value;
         if (!endTime.HasValue)
         {
-            return cursorExclusive;
+            return cursorTime;
         }
 
-        return Math.Min(endTime.Value, cursorExclusive);
+        return Math.Min(endTime.Value, cursorTime);
     }
 
     /// <summary>
@@ -219,30 +214,43 @@ public class OnlineAuditSearchService : IAdminApiController
     {
         var canReadPenalties = await OperationsReadAuthorization.CanReadAsync(_penaltyRepository.Context, applicationId, "api/gamePenalty/page");
         var canReadRollouts = await OperationsReadAuthorization.CanReadAsync(_rolloutRepository.Context, applicationId, "api/gameOnlineConfigRollout/page");
-        var penalties = await _penaltyRepository.AsQueryable()
+        var penalties = _penaltyRepository.AsQueryable()
                           .Where(u => canReadPenalties && u.ApplicationId == applicationId && u.IsDeleted == false)
                           .WhereIF(input.ServerId.HasValue, u => u.AreaId == input.ServerId.Value)
                           .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => u.TargetId == input.TargetPlayerId)
                           .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= input.StartTime.Value)
                           .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= input.EndTime.Value)
-                          .WhereIF(cursorSeconds.HasValue, u => u.CreatedTime < cursorSeconds.Value)
+                          .WhereIF(cursorSeconds.HasValue, u => u.CreatedTime <= cursorSeconds.Value)
                           .OrderByDescending(u => u.CreatedTime)
-                          .Take(input.PageSize + 1)
-                          .ToListAsync();
+                          .OrderBy(u => u.Id);
 
-        var rollouts = await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(_rolloutRepository.AsQueryable(), applicationId)
+        var rollouts = GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(_rolloutRepository.AsQueryable(), applicationId)
                          .Where(u => canReadRollouts)
                          .WhereIF(input.ServerId.HasValue, u => u.ServerId == input.ServerId.Value)
                          .WhereIF(input.StartTime.HasValue, u => u.PublishedTime >= input.StartTime.Value)
                          .WhereIF(input.EndTime.HasValue, u => u.PublishedTime <= input.EndTime.Value)
-                         .WhereIF(cursorSeconds.HasValue, u => u.PublishedTime < cursorSeconds.Value)
+                         .WhereIF(cursorSeconds.HasValue, u => u.PublishedTime <= cursorSeconds.Value)
                          .OrderByDescending(u => u.PublishedTime)
-                         .Take(input.PageSize + 1)
-                         .ToListAsync();
+                         .OrderBy(u => u.Id);
 
-        var entries = penalties.Select(OnlineAuditSourceMap.FromPenaltyRecord).ToList();
-        entries.AddRange(rollouts.Select(OnlineAuditSourceMap.FromConfigRolloutRecord));
+        var entries = await ScanAsync(penalties, OnlineAuditSourceMap.FromPenaltyRecord, input);
+        entries.AddRange(await ScanAsync(rollouts, OnlineAuditSourceMap.FromConfigRolloutRecord, input));
         return entries;
+    }
+
+    private static async Task<List<OnlineAuditSearchEntryResponse>> ScanAsync<T>(ISugarQueryable<T> query,
+        Func<T, OnlineAuditSearchEntryResponse> map, PageOnlineAuditSearchRequest input)
+    {
+        var cursor = ResolveCursor(input.Cursor);
+        var matches = new List<OnlineAuditSearchEntryResponse>();
+        var size = Math.Max(64, input.PageSize + 1);
+        for (var offset = 0; matches.Count <= input.PageSize; offset += size)
+        {
+            var rows = await query.Clone().Skip(offset).Take(size).ToListAsync();
+            matches.AddRange(rows.Select(map).Where(entry => IsAfter(entry, cursor) && MatchesFilters(entry, input)));
+            if (rows.Count < size) break;
+        }
+        return matches;
     }
 
     /// <summary>

@@ -6,6 +6,9 @@ namespace GameFrameX.Application.GmCenter.Console.Dto;
 /// </summary>
 public class OnlineAuditSearchEntryResponse
 {
+    /// <summary>归并游标使用的来源与稳定行键。</summary>
+    internal string SortKey { get; set; } = string.Empty;
+
     /// <summary>
     /// 来源标识（AdminOperation / OnlineAuditEvent / DomainCommandRecord）。
     /// </summary>

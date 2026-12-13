@@ -40,32 +40,35 @@ public static class MixedScopeReadGuard
     {
         var userId = await RequireSubjectAsync(database);
         var authorization = new ApplicationAuthorizationService(database);
-        var result = new List<string>();
-        foreach (var source in candidates.Distinct(StringComparer.Ordinal))
+        var sources = candidates.Where(source => !string.IsNullOrWhiteSpace(source) && source.All(char.IsAsciiLetterOrDigit)).Distinct().ToArray();
+        if (sources.Length == 0 || !await authorization.ApplicationExistsAsync(applicationId)) return Array.Empty<string>();
+        var roles = await authorization.GetMemberRolesAsync(userId, applicationId);
+        if (roles.Count == 0) return Array.Empty<string>();
+        var paths = sources.Select(source => ApiEndpointIdentity.NormalizeRoutePath($"api/{source}/page")).ToArray();
+        var endpoints = await database.Queryable<GlobalApiEndpointEntity>()
+            .Where(row => paths.Contains(row.RoutePath) && row.IsEnabled == true && row.IsDeleted == false && row.IsOrphan == false
+                && row.IsPublic == false && row.IsAuthenticatedOnly == false && row.IsPlatformScoped == false)
+            .Select(row => new { row.Id, row.RoutePath, row.HttpMethod }).ToListAsync();
+        var administrator = roles.Any(role => role.IsApplicationAdministrator);
+        var readable = endpoints.Select(row => row.RoutePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!administrator)
         {
-            if (string.IsNullOrWhiteSpace(source) || source.Any(character => !char.IsAsciiLetterOrDigit(character))) continue;
-            // 成员目录属于服务内应用管理员门禁，不能把其仅登录声明当作普通来源读权。
-            if (source == "applicationMember")
-            {
-                if ((await authorization.GetMemberRolesAsync(userId, applicationId)).Any(role => role.IsApplicationAdministrator)) result.Add(source);
-                continue;
-            }
-            var path = ApiEndpointIdentity.NormalizeRoutePath($"api/{source}/page");
-            var endpoints = await database.Queryable<GlobalApiEndpointEntity>()
-                .Where(endpoint => endpoint.RoutePath == path && endpoint.IsEnabled == true && endpoint.IsDeleted == false
-                    && endpoint.IsOrphan == false && endpoint.IsPlatformScoped == false && endpoint.IsPublic == false && endpoint.IsAuthenticatedOnly == false)
-                .ToListAsync();
-            foreach (var endpoint in endpoints)
-            {
-                var entry = await EntryAsync(database, path, endpoint.HttpMethod, false);
-                if (await authorization.AuthorizeEndpointAsync(userId, false, entry, applicationId) == ApplicationEndpointDecision.Allowed)
-                {
-                    result.Add(source);
-                    break;
-                }
-            }
+            var roleIds = roles.Select(role => role.RoleId).ToArray();
+            var endpointIds = endpoints.Select(row => row.Id).ToArray();
+            var grants = await database.Queryable<GlobalMenuEndpointEntity>()
+                .InnerJoin<GlobalMenuEntity>((binding, menu) => binding.MenuId == menu.Id)
+                .InnerJoin<RoleMenuEntity>((binding, menu, grant) => menu.Id == grant.MenuId)
+                .Where((binding, menu, grant) => endpointIds.Contains(binding.EndpointId) && roleIds.Contains(grant.RoleId)
+                    && binding.IsDeleted == false && menu.IsDeleted == false && menu.IsEnabled == true)
+                .Select((binding, menu, grant) => new { binding.EndpointId, menu.Type, menu.IsHide, menu.Key }).ToListAsync();
+            var byEndpoint = grants.ToLookup(grant => grant.EndpointId);
+            readable = endpoints.Where(endpoint => byEndpoint[endpoint.Id].Any(menu =>
+                menu.Type != MenuTypeEnum.Button || menu.IsHide != true || menu.Key?.StartsWith("permission:auto:", StringComparison.Ordinal) != true
+                || endpoint.HttpMethod == "GET" || ApplicationAuthorizationService.IsDeclaredReadAction(new EndpointPermissionEntry
+                    { RoutePath = endpoint.RoutePath, HttpMethod = endpoint.HttpMethod })))
+                .Select(endpoint => endpoint.RoutePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
-        return result.ToArray();
+        return sources.Where(source => source == "applicationMember" ? administrator : readable.Contains(ApiEndpointIdentity.NormalizeRoutePath($"api/{source}/page"))).ToArray();
     }
 
     /// <summary>已生成文件在下载时再次验证来源读取权及导出权，撤权后不复用上传时的决定。</summary>

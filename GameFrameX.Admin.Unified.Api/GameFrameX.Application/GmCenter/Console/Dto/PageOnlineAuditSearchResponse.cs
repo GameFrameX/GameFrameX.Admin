@@ -11,7 +11,7 @@ public class PageOnlineAuditSearchResponse
     public List<OnlineAuditSearchEntryResponse> Items { get; set; } = new List<OnlineAuditSearchEntryResponse>();
 
     /// <summary>
-    /// 下一页游标（= 末行 OccurredAt Unix 秒的时间倒序 keyset；null = 没有更多）。
+    /// 下一页游标。同秒尚有记录时包含来源和稳定行键，跨秒边界兼容纯秒格式；空值表示已读尽。
     /// </summary>
     public string? NextCursor { get; set; }
 

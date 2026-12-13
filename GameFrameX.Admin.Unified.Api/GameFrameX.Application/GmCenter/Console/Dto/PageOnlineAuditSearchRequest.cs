@@ -46,7 +46,7 @@ public class PageOnlineAuditSearchRequest
     public long? EndTime { get; set; }
 
     /// <summary>
-    /// 游标（上一页返回的 NextCursor = 末行 OccurredAt Unix 秒的时间倒序 keyset；首页不传）。
+    /// 续读时原样传入上一页返回的 NextCursor，首页不传。服务支持纯秒或带同秒续读键的游标。
     /// </summary>
     [MaxLength(EntityStringLength.Length256)]
     public string? Cursor { get; set; }

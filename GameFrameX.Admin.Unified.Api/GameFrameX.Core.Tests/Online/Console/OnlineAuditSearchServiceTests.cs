@@ -219,6 +219,53 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
         Assert.Single(fake.Calls);
     }
 
+    [SkippableFact]
+    public async Task PostgresSearch_KeysetsCoverSameSecondAndDeepMatches()
+    {
+        Skip.IfNot(GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
+        using var database = pg!;
+        var config = database.BuildDbConfig("main", false);
+        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+        using var db = new SqlSugarScope(config);
+        db.CodeFirst.InitTables(typeof(LogOperationEntity), typeof(GamePenaltyEntity), typeof(GameOnlineConfigRolloutEntity),
+            typeof(GameAreaEntity), typeof(GameOnlinePlayerSegmentEntity), typeof(SystemLogOperationEntity));
+        const long app = ReadServiceTestAuthorization.ApplicationId;
+        const string route = "api/onlineAuditSearch/page";
+        using var authorization = new ReadServiceTestAuthorization(db, route, "api/gameMail/page", "api/gamePenalty/page");
+        authorization.Enter(route);
+        var service = new OnlineAuditSearchService(new(db), new(db), new(db), BuildOnlineEventFake(), new(new(db)));
+        for (var i = 1; i <= 75; i++)
+        {
+            ReadServiceTestAuthorization.Insert(db, new LogOperationEntity { Id = i, ApplicationId = app, EventScope = "Application", SourceModule = "gameMail",
+                Account = i == 74 ? "deep-match" : "batch", IsDeleted = false, LogDateTime = T4, CreatedTime = T4 });
+        }
+        ReadServiceTestAuthorization.Insert(db, new LogOperationEntity { Id = 76, ApplicationId = app, EventScope = "Application",
+            SourceModule = "gameOrder", LogDateTime = T4, CreatedTime = T4, Account = "deep-match" });
+        ReadServiceTestAuthorization.Insert(db, new LogOperationEntity { Id = 77, ApplicationId = app + 1, EventScope = "Application",
+            SourceModule = "gameMail", LogDateTime = T4, CreatedTime = T4, Account = "deep-match" });
+        for (var i = 1; i <= 3; i++)
+            ReadServiceTestAuthorization.Insert(db, new GamePenaltyEntity { Id = i, ApplicationId = app, OperatorId = i, CreatedTime = T4, TargetId = "synthetic" });
+        async Task Check(string? actor, IEnumerable<string> expected)
+        {
+            var seen = new List<string>();
+            var cursors = new HashSet<string>();
+            string? cursor = null;
+            do
+            {
+                var page = await service.PageAsync(new() { Cursor = cursor, PageSize = 7, Operator = actor });
+                seen.AddRange(page.Items.Select(row => row.SortKey));
+                Assert.Equal(page.HasMore, page.NextCursor != null);
+                if (page.HasMore) { Assert.Equal(7, page.Items.Count); Assert.True(cursors.Add(page.NextCursor!)); }
+                cursor = page.NextCursor;
+            } while (cursor != null);
+            Assert.Equal(expected, seen);
+        }
+        string Key(string source, int id) => source + id.ToString("D20");
+        await Check("batch", Enumerable.Range(1, 75).Where(id => id != 74).Select(id => Key("A", id)));
+        await Check(null, Enumerable.Range(1, 75).Select(id => Key("A", id)).Concat(Enumerable.Range(1, 3).Select(id => Key("C", id))));
+        await Check("deep-match", new[] { Key("A", 74) });
+    }
+
     private static OnlineAssetTestSupport.FakeOnlineServerClient BuildOnlineEventFake()
     {
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
