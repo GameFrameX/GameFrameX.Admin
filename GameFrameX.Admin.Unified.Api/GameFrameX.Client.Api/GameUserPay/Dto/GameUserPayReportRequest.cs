@@ -35,10 +35,23 @@ public class GameUserPayReportRequest
     /// </summary>
     public int? Level { get; set; }
 
+    private int _payChannel;
+
     /// <summary>
-    /// 支付渠道（旧协议渠道号：100=Apple / 7=Google / 66=Amazon）
+    /// 支付渠道（100=Apple、7=Google、66=Amazon）。旧客户端对既有订单可省略，沿用订单渠道；显式传零仍校验。
     /// </summary>
-    public int PayChannel { get; set; }
+    public int PayChannel
+    {
+        get => _payChannel;
+        set
+        {
+            _payChannel = value;
+            HasPayChannel = true;
+        }
+    }
+
+    /// <summary>记录线上请求是否实际提交了渠道，区分省略与显式零值。</summary>
+    internal bool HasPayChannel { get; private set; }
 
     /// <summary>
     /// 支付场景

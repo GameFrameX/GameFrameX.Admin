@@ -199,8 +199,8 @@ public class GameUserPayController : BaseController
     }
 
     /// <summary>
-    /// 支付流水上报（纯记账对账，不推进订单状态；订单不存在仍记录（LogWarning 容错）；
-    /// 同 OrderId 重复上报幂等覆盖流水字段——最新数据胜）。响应 data 为 null。
+    /// 支付流水上报只回写对账字段。首次上报可建立未支付订单；已有订单核对应用、玩家、角色归属与渠道。
+    /// 旧客户端省略渠道时沿用订单已绑定的渠道，显式渠道须完全一致。响应 data 为 null。
     /// </summary>
     /// <param name="request"></param>
     /// <returns></returns>
@@ -280,7 +280,7 @@ public class GameUserPayController : BaseController
     /// <summary>并发输家及重复上报均重新核对渠道、应用与玩家，仅允许改写流水事实。</summary>
     private async Task<HttpJsonResultData<object>> UpdateReportAsync(GameOrderEntity order, long applicationId, GameUserPayReportRequest request)
     {
-        var channel = request.PayChannel.ToString(CultureInfo.InvariantCulture);
+        var channel = request.HasPayChannel ? request.PayChannel.ToString(CultureInfo.InvariantCulture) : order.PayChannel;
         var account = request.UserId.ToString(CultureInfo.InvariantCulture);
         if (order.ApplicationId != applicationId || order.AccountId != account || order.PayChannel != channel
             || !await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))

@@ -442,6 +442,7 @@ public sealed class GameUserPayTests
         Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(404, "same", 200), 41)).IsSuccess);
         Assert.False((await Controller(right).ReportForApplicationAsync(MakeReport(403, "same", 300), 42)).IsSuccess);
         Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 8), 41)).IsSuccess);
+        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 0), 41)).IsSuccess);
         var final = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
         Assert.Equal(JsonSerializer.Serialize(original), JsonSerializer.Serialize(final));
     }
