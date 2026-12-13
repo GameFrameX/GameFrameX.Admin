@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { navigateByMenu, shot } from './helpers';
+import { readField } from './admin-stack';
 
 // 仅供新建的独立验收栈运行；真实表单登录，夹具通过正式业务 API 创建，菜单与页面不打桩。
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -65,4 +66,50 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
   await expect(table.locator('tr')).toHaveCount(2);
   await shot(page, 'application-query-two-visible-rows');
   test.info().annotations.push({ type: 'scope-proof', description: '实际页面 POST、目标应用头、分页 total=2、两个 A 标记在 DOM，B 标记不在 DOM' });
+
+  const channel = async (name: string, application: number, enabled: boolean) => post('channelDefinition/add', {
+    name, code: name, description: '渠道可见性验收', platformCode: 'all', isEnabled: enabled,
+  }, application);
+  await channel(expected[0], ownId, true);
+  await channel(expected[1], ownId, false);
+  await channel(secret, otherId, false);
+  const removed = await channel('removed-' + suffix, ownId, true);
+  await post('channelDefinition/delete', { id: readField(removed, 'id'), rowVersion: readField(removed, 'rowVersion') }, ownId);
+  const channelReply = (action: string) => page.waitForResponse(r =>
+    new URL(r.url()).pathname === '/api/channelDefinition/' + action && r.request().method() === 'POST');
+  const readChannels = async (reply: ReturnType<typeof channelReply>) => {
+    const response = await reply;
+    expect(response.status()).toBe(200);
+    expect(response.request().headers()['x-application-id']).toBe(String(ownId));
+    const envelope = await response.json();
+    expect(envelope.code).toBe(0);
+    expect(readField(envelope.data, 'total')).toBe(2);
+    const rows = readField(envelope.data, 'items') as unknown[];
+    expect(rows.map(r => readField(r, 'name')).sort()).toEqual(expected);
+    return rows.find(r => readField(r, 'name') === expected[1]);
+  };
+  const initial = channelReply('page');
+  await navigateByMenu(page, '渠道定义', 'C 端交付');
+  expect(readField(await readChannels(initial), 'isEnabled')).toBe(false);
+  const disabled = table.getByRole('row').filter({ hasText: expected[1] });
+  await expect(disabled).toBeVisible();
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table).not.toContainText(secret);
+  await expect(table).not.toContainText('removed-' + suffix);
+  await shot(page, 'disabled-channel-visible');
+  await disabled.getByRole('button', { name: '编辑', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const toggle = dialog.locator('.p-toggleswitch').last();
+  await expect(toggle.locator('input')).not.toBeChecked();
+  await toggle.click();
+  const update = channelReply('update');
+  const refresh = channelReply('page');
+  await dialog.getByRole('button', { name: '确定', exact: true }).click();
+  const updated = await update;
+  expect(updated.status()).toBe(200);
+  expect(updated.request().headers()['x-application-id']).toBe(String(ownId));
+  expect((await updated.json()).code).toBe(0);
+  expect(readField(await readChannels(refresh), 'isEnabled')).toBe(true);
+  await expect(disabled.getByText('是', { exact: true })).toBeVisible();
+  await shot(page, 'reenabled-channel');
 });

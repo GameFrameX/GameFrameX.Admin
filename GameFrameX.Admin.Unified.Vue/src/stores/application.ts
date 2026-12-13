@@ -60,6 +60,7 @@ export const useApplicationStore = defineStore('application', () => {
         ready.value = true;
         // 选择器是独立动作；仅有邮件权限的成员不发区服列表请求。
         if (id && useUserInfoStore().userInfos.authBtnList?.includes('gameAreaEntity:page')) {
+            useServerStore().setSelectionScope(accountId, id);
             await useServerStore().loadServers().catch(() => undefined);
         }
     }

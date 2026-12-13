@@ -214,14 +214,15 @@ class Fixture:
                 self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], role_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         return dict(E2E_ACCOUNT='operations_read', E2E_PASSWORD=password, E2E_OPERATIONS_APPLICATION_ID=str(apps['A']), E2E_OPERATIONS_VISIBLE_MARKER='operations-A-marker', E2E_OPERATIONS_HIDDEN_MARKER='operations-B-marker')
 
-    def normal(self, app, provision_port, merge_port):
+    def normal(self, app, provision_port, merge_port, online_port):
         # Parameterized existing harness-data preparation; all writes use formal APIs.
         template = 'E2E 开服模板'
         self.api('gameAreaClassify/add', dict(name=template, description='Isolated regression fixture', httpManagerUrl=f'http://127.0.0.1:{provision_port}', dockerRegister='localhost', imageName='joint-test', containerNetName='joint-isolated'), app)
         classify = self.rows('SELECT id FROM game_area_classify_entity WHERE application_id='+str(app)+' AND name='+quote(template))[0]['id']
-        names = ['E2E-区服一', 'E2E-区服二', 'Harness Target', 'Harness Source 1', 'Harness Source 2']
+        names = ['E2E-区服一', 'E2E-区服二', 'Harness Target', 'Harness Source 1', 'Harness Source 2', template]
         for name in names:
-            self.api('gameArea/add', dict(id='0', name=name, description='Isolated regression fixture', classifyId=str(classify), httpManageUrl=f'http://127.0.0.1:{merge_port}', tcpSocketUrl='tcp://127.0.0.1:9', webSocketUrl='ws://127.0.0.1:9', capacity=100, creationTime=1797000000, lastMaintenanceTime=1797000000, serverVersion='1.0', serverType='Game', isEnabled=True, serverStatus=1, language=0, onlineAdminApiPrefix='online/admin', serverParams='{}', allowedPlayerProfile='[]', serverEvents='[]', accessControls='[]'), app)
+            management_port = merge_port if name.startswith('Harness ') else online_port
+            self.api('gameArea/add', dict(id='0', name=name, description='Isolated regression fixture', classifyId=str(classify), httpManageUrl=f'http://127.0.0.1:{management_port}', tcpSocketUrl='tcp://127.0.0.1:9', webSocketUrl='ws://127.0.0.1:9', capacity=100, creationTime=1797000000, lastMaintenanceTime=1797000000, serverVersion='1.0', serverType='Game', isEnabled=True, serverStatus=1, language=0, onlineAdminApiPrefix='online/admin', serverParams='{}', allowedPlayerProfile='[]', serverEvents='[]', accessControls='[]'), app)
         self.api('channelDefinition/add', dict(name='Harness official', code='harness_official', description='Isolated regression fixture', platformCode='all', isEnabled=True), app)
         channel = self.rows('SELECT id FROM channel_definition_entity WHERE application_id='+str(app)+" AND code='harness_official'")[0]['id']
         packages = []
@@ -232,8 +233,11 @@ class Fixture:
         category = self.rows('SELECT id FROM game_goods_catalogue_entity WHERE application_id='+str(app)+" AND name='Regression goods category'")[0]['id']
         self.api('gameGoods/add', dict(id='0', configId=10001, classifyId=str(category), name='Regression persistent goods', description='Isolated regression fixture'), app)
         self.api('gameRewardTemplateGroup/add', dict(name='Regression rewards', description='Isolated regression fixture', sort=1, isEnabled=True), app)
-        self.insert('log_visit_entity', dict(id=9417000000001, application_id=app, source_module='gameHome', event_scope='Application', account=self.c['env']['E2E_ACCOUNT'], real_name='Isolated regression admin', controller_name='gameHome', action_name='overview', display_title='Regression app visit', log_date_time=int(time.time()), created_time=int(time.time()), is_deleted=False))
-        return dict(E2E_PACKAGE_A_ID=str(packages[0]), E2E_PACKAGE_B_ID=str(packages[1]), E2E_MERGE_TARGET_NAME='Harness Target', E2E_MERGE_SOURCE_NAMES=json.dumps(['Harness Source 1', 'Harness Source 2']), E2E_PROVISION_TEMPLATE_NAME=template, E2E_PROVISION_STUB_PORT=str(provision_port), E2E_CRUD_APPLICATION_ID=str(app))
+        self.insert('log_visit_entity', dict(id=9417000000001, application_id=app, source_module='gameArea', event_scope='Application', account=self.c['env']['E2E_ACCOUNT'], real_name='Isolated regression admin', controller_name='gameArea', action_name='page', display_title='Regression app visit', log_date_time=int(time.time()), created_time=int(time.time()), is_deleted=False))
+        archived_time = int(time.time()) - 400 * 86400
+        for index, table in enumerate(['system_log_visit_entity', 'system_log_operation_entity']):
+            self.insert(table, dict(id=9417000000020+index, event_scope='Global', source_module='systemAuth', account=self.c['env']['E2E_ACCOUNT'], controller_name='systemAuth', action_name='gfx1216-archive-probe', display_title='gfx1216-archive-probe', log_date_time=archived_time, created_time=archived_time, is_deleted=False))
+        return dict(E2E_SERVER_NAME=names[0], E2E_PACKAGE_A_ID=str(packages[0]), E2E_PACKAGE_B_ID=str(packages[1]), E2E_MERGE_TARGET_NAME='Harness Target', E2E_MERGE_SOURCE_NAMES=json.dumps(['Harness Source 1', 'Harness Source 2']), E2E_PROVISION_TEMPLATE_NAME=template, E2E_PROVISION_STUB_PORT=str(provision_port), E2E_CRUD_APPLICATION_ID=str(app))
 
     def control(self, args):
         if args == ['zone-snapshot']:
@@ -464,7 +468,11 @@ def run(args):
                 fixture.login()
                 app = fixture.rows('SELECT id FROM application_entity WHERE name='+quote(env['E2E_APPLICATION_NAME']))[0]['id']
                 provision_port, merge_port = free_port(range(22200, 22300)), free_port()
-                env.update(fixture.normal(app, provision_port, merge_port))
+                online_port = free_port()
+                online = subprocess.Popen(['node', 'e2e/stubs/online-generic.mjs'], cwd=vue, env=dict(os.environ, ONLINE_GENERIC_STUB_PORT=str(online_port)), stdout=(work/'Online.log').open('w'), stderr=subprocess.STDOUT)
+                processes.append(online)
+                wait_http(online, f'http://127.0.0.1:{online_port}')
+                env.update(fixture.normal(app, provision_port, merge_port, online_port))
                 merge = subprocess.Popen(['node', 'e2e/stubs/server-merge.mjs'], cwd=vue, env=dict(os.environ, MERGE_STUB_PORT=str(merge_port)), stdout=(work/'Merge.log').open('w'), stderr=subprocess.STDOUT)
                 processes.append(merge)
                 wait_http(merge, f'http://127.0.0.1:{merge_port}')

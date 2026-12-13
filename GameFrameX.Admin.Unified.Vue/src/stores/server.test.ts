@@ -21,6 +21,7 @@ beforeEach(() => {
         removeItem: (key: string) => stored.delete(key),
     })
     vi.resetAllMocks()
+    useServerStore().setSelectionScope('account', 'app')
 })
 
 test('逐页加载完整列表、字符串 Id 保真并合并并发请求', async () => {
@@ -37,27 +38,27 @@ test('逐页加载完整列表、字符串 Id 保真并合并并发请求', asyn
 })
 
 test('恢复有效持久化选择，切换后写回存储', async () => {
-    local.set('selectedServerId', '2')
+    local.set('selectedServerId:account:app', '2')
     pageRequest.mockResolvedValue(pageResponse([{ id: '1' }, { id: '2' }]))
     const store = useServerStore()
     await store.loadServers()
     expect(store.selectedServerId).toBe('2')
     store.selectServer('1')
-    expect(local.get('selectedServerId')).toBe('1')
+    expect(local.get('selectedServerId:account:app')).toBe('1')
 })
 
 test('失效 Id 和非法选择被清空，不自动切换到其他区服', async () => {
-    local.set('selectedServerId', 'deleted')
+    local.set('selectedServerId:account:app', 'deleted')
     pageRequest.mockResolvedValue(pageResponse([{ id: '1' }]))
     const store = useServerStore()
     await store.loadServers()
     expect(store.selectedServerId).toBe('')
     store.selectServer('unknown')
-    expect(local.get('selectedServerId')).toBeNull()
+    expect(local.get('selectedServerId:account:app')).toBeNull()
 })
 
 test('空列表是成功空态，损坏缓存不影响加载', async () => {
-    localStorage.setItem(local.setKey('selectedServerId'), '{broken')
+    localStorage.setItem(local.setKey('selectedServerId:account:app'), '{broken')
     pageRequest.mockResolvedValue(pageResponse([]))
     const store = useServerStore()
     await store.loadServers()

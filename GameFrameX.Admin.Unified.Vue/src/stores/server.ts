@@ -10,9 +10,7 @@ export interface ServerOption {
     serverStatus: GameServerStatus
 }
 
-const selectionStorageKey = 'selectedServerId'
-
-function readSelection(): string {
+function readSelection(selectionStorageKey: string): string {
     try {
         const selected = local.get(selectionStorageKey)
         return typeof selected === 'string' ? selected : ''
@@ -23,7 +21,8 @@ function readSelection(): string {
 
 export const useServerStore = defineStore('server', () => {
     const servers = ref<ServerOption[]>([])
-    const selectedServerId = ref(readSelection())
+    let selectionStorageKey = ''
+    const selectedServerId = ref('')
     const loading = ref(false)
     const loaded = ref(false)
     const loadFailed = ref(false)
@@ -32,6 +31,7 @@ export const useServerStore = defineStore('server', () => {
 
     function saveSelection(serverId: string): void {
         selectedServerId.value = serverId
+        if (!selectionStorageKey) return
         try {
             if (serverId) local.set(selectionStorageKey, serverId)
             else local.remove(selectionStorageKey)
@@ -67,7 +67,7 @@ export const useServerStore = defineStore('server', () => {
                 }
                 servers.value = [...options.values()]
                 loaded.value = true
-                selectServer(selectedServerId.value)
+                selectServer(selectedServerId.value || (selectionStorageKey ? readSelection(selectionStorageKey) : ''))
                 return servers.value
             } catch (error) {
                 if (requestGeneration !== generation) return []
@@ -86,6 +86,10 @@ export const useServerStore = defineStore('server', () => {
         return pending
     }
 
+    function setSelectionScope(accountId: string, applicationId: string): void {
+        selectionStorageKey = `selectedServerId:${accountId}:${applicationId}`
+    }
+
     function resetServers(): void {
         generation += 1
         pending = undefined
@@ -94,7 +98,8 @@ export const useServerStore = defineStore('server', () => {
         loading.value = false
         loadFailed.value = false
         saveSelection('')
+        selectionStorageKey = ''
     }
 
-    return { servers, selectedServerId, loading, loaded, loadFailed, loadServers, selectServer, resetServers }
+    return { servers, selectedServerId, loading, loaded, loadFailed, loadServers, selectServer, setSelectionScope, resetServers }
 })

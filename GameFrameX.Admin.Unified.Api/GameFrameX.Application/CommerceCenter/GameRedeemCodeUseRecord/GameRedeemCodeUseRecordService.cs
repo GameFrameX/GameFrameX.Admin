@@ -61,20 +61,6 @@ public class GameRedeemCodeUseRecordService
                          });
     }
 
-    protected override ISugarQueryable<GameRedeemCodeUseRecordResponse> ApplyOrdering(ISugarQueryable<GameRedeemCodeUseRecordResponse> query, PageGameRedeemCodeUseRecordEntityRequest input)
-    {
-        if (!string.IsNullOrEmpty(input.OrderBy))
-        {
-            query = query.OrderByIF(true, $"u.{input.OrderBy} {(input.IsDescending ? "Desc" : "Asc")}");
-        }
-        else
-        {
-            query = query.OrderByIF(true, "u.created_time Desc");
-        }
-
-        return query;
-    }
-
     /// <summary>
     /// 获取区服下拉列表（AreaId 外键关联）
     /// </summary>

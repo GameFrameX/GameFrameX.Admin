@@ -18,5 +18,5 @@ export async function selectServerOption(page: Page, selector: Locator, name?: s
 }
 
 export async function selectGlobalServer(page: Page): Promise<string> {
-  return selectServerOption(page, globalServerSelector(page));
+  return selectServerOption(page, globalServerSelector(page), process.env.E2E_SERVER_NAME);
 }
