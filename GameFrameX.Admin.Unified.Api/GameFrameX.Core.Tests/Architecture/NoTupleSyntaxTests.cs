@@ -16,6 +16,7 @@ public sealed class NoTupleSyntaxTests
             foreach (var node in tree.GetRoot().DescendantNodes())
             {
                 if (node is TupleTypeSyntax or TupleExpressionSyntax
+                    || node is IdentifierNameSyntax { Identifier.ValueText: "ValueTuple" }
                     || node is GenericNameSyntax generic && generic.Identifier.ValueText is "Tuple" or "ValueTuple"
                     || node is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "Create"
                         && member.Expression.GetLastToken().ValueText is "Tuple" or "ValueTuple")
@@ -33,7 +34,9 @@ public sealed class NoTupleSyntaxTests
         foreach (var file in Directory.EnumerateFiles(directory, "*.cs")) yield return file;
         foreach (var child in Directory.EnumerateDirectories(directory))
         {
-            if (Path.GetFileName(child) is "bin" or "obj" or "gfx-doc") continue;
+            var name = Path.GetFileName(child);
+            if (name is "bin" or "obj") continue;
+            if (name == "gfx-doc" && new DirectoryInfo(child).LinkTarget != null) continue;
             foreach (var file in SourceFiles(child)) yield return file;
         }
     }
