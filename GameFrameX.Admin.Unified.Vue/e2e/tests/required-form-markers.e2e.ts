@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
-import { anonPage, navigateByMenu, shot, superadminPage } from './helpers';
+import { anonPage, navigateByMenu, openPlatformJobs, shot, superadminPage } from './helpers';
 import { selectGlobalServer } from './server-selection';
 import { readField } from './admin-stack';
 
@@ -149,7 +149,7 @@ test('新增任务触发器随类型显示间隔或 Cron 必填标记', async ({
   const page = await superadminPage(browser);
   try {
     await page.goto('/');
-    await navigateByMenu(page, '任务调度', '系统');
+    await openPlatformJobs(page);
     const job = page.locator('.p-datatable-tbody tr').filter({ hasText: 'job_auditRetention' });
     await job.locator('button:has(i.fa-circle-plus)').click();
     const dialog = formDialog(page);

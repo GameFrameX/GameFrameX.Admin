@@ -286,6 +286,8 @@ export default {
         },
         // ===== ジョブモジュール =====
         job: {
+            showPlatformJobs: 'プラットフォームのジョブを表示',
+            showApplicationJobs: 'アプリのジョブを表示',
             jobInfo: 'ジョブ情報',
             jobId: 'ジョブID',
             groupName: 'グループ名',

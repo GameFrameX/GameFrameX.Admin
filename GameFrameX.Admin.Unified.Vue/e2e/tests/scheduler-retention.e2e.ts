@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { navigateByMenu, shot, sleep, superadminPage } from './helpers';
+import { navigateByMenu, openPlatformJobs, shot, sleep, superadminPage } from './helpers';
 import { installApiRecorder, readApiRecords } from './module-coverage';
 
 //  集成轮专门断言（调度合一 + 审计留存）：
@@ -7,7 +7,7 @@ import { installApiRecorder, readApiRecords } from './module-coverage';
 //  （job_gameTimeJobDispatch）——内置作业此前从未落库，页面看不到；手动执行留存作业后，
 //  触发器运行态（触发次数）从数据库刷新可见（运行态写回）。
 // 2) 预置的超期访问 / 操作日志（环境准备 SQL，CreatedTime 早于热数据窗口）在留存作业执行前
-//  于「审计 › 访问日志 / 操作日志」（admin 视角，system_* 与业务日志联合查询）可见，
+//  于「审计 › 全局审计」的访问日志与操作日志中可见，
 //  手动执行后消失（归档表行数由编排脚本查库留证）。
 // 3) 普通 admin 在「系统 › 定时任务」完成增删改（crud-roundtrips 闭环之外的专门截图证据）。
 const RETENTION_JOB_ID = 'job_auditRetention';
@@ -62,12 +62,13 @@ test('超期访问与操作日志在留存作业执行后从热数据页消失',
   };
   await installApiRecorder(page);
   await page.goto('/');
-  await navigateByMenu(page, '访问日志', '审计');
+  await navigateByMenu(page, '全局审计', '审计');
+  await page.getByRole('group', {name: '日志类型'}).getByRole('button', {name: '访问日志', exact: true}).click();
   await searchByMarker();
   await expect(page.locator('.p-datatable-tbody tr', { hasText: ARCHIVE_PROBE_MARKER }).first()).toBeVisible();
   await shot(page, 'retention-visit-before');
 
-  await navigateByMenu(page, '操作日志', '审计');
+  await page.getByRole('group', {name: '日志类型'}).getByRole('button', {name: '操作日志', exact: true}).click();
   await searchByMarker();
   await expect(page.locator('.p-datatable-tbody tr', { hasText: ARCHIVE_PROBE_MARKER }).first()).toBeVisible();
   await shot(page, 'retention-operation-before');
@@ -76,7 +77,7 @@ test('超期访问与操作日志在留存作业执行后从热数据页消失',
   const supervisor = await superadminPage(browser);
   try {
     await supervisor.goto('/');
-    await navigateByMenu(supervisor, '任务调度', '系统');
+    await openPlatformJobs(supervisor);
     await runRetentionJob(supervisor);
     await shot(supervisor, 'retention-job-executed');
   } finally {
@@ -88,7 +89,8 @@ test('超期访问与操作日志在留存作业执行后从热数据页消失',
   await expect(page.locator('.p-datatable-tbody tr', { hasText: ARCHIVE_PROBE_MARKER })).toHaveCount(0);
   await shot(page, 'retention-operation-archived');
 
-  await navigateByMenu(page, '访问日志', '审计');
+  await navigateByMenu(page, '全局审计', '审计');
+  await page.getByRole('group', {name: '日志类型'}).getByRole('button', {name: '访问日志', exact: true}).click();
   await searchByMarker();
   await expect(page.locator('.p-datatable-tbody tr', { hasText: ARCHIVE_PROBE_MARKER })).toHaveCount(0);
   await shot(page, 'retention-visit-archived');
@@ -99,7 +101,7 @@ test('任务调度页可见内置作业且手动执行后运行态更新', async
   try {
     await installApiRecorder(page);
     await page.goto('/');
-    await navigateByMenu(page, '任务调度', '系统');
+    await openPlatformJobs(page);
 
     await expect(page.locator('.p-datatable-tbody tr', { hasText: RETENTION_JOB_ID }).first()).toBeVisible();
     await expect(page.locator('.p-datatable-tbody tr', { hasText: DISPATCH_JOB_ID }).first()).toBeVisible();

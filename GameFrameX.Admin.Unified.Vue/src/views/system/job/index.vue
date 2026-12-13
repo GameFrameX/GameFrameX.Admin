@@ -6,16 +6,20 @@
           v-model="state.queryParams"
           :fields="searchFields"
           :defaultSearchKey="false"
+          :queryAuth="platformJobs ? 'globalSystemJob:page' : 'systemJob:pageJobDetail'"
           @query="onQuery"
         >
           <template #buttons>
+            <Button v-if="canViewPlatform && canViewApplication" severity="secondary" @click="changeScope">
+              {{ t(platformJobs ? 'system.job.showApplicationJobs' : 'system.job.showPlatformJobs') }}
+            </Button>
             <Button @click="openAddJobDetail" v-auth="'systemJob:addJobDetail'" v-tooltip="t('system.job.addJobTip')">
               <i class="fa-solid fa-circle-plus"></i>
             </Button>
-            <Button @click="startAllJob" v-tooltip="t('system.job.startAllJobsTip')">
+            <Button v-if="!platformJobs" @click="startAllJob" v-tooltip="t('system.job.startAllJobsTip')">
               <i class="fa-solid fa-play"></i>
             </Button>
-            <Button @click="pauseAllJob" v-tooltip="t('system.job.pauseAllJobsTip')">
+            <Button v-if="!platformJobs" @click="pauseAllJob" v-tooltip="t('system.job.pauseAllJobsTip')">
               <i class="fa-solid fa-pause"></i>
             </Button>
             <Button @click="cancelSleep" v-tooltip="t('system.job.cancelSleepTip')">
@@ -240,6 +244,9 @@ import {
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../utils/message.ts';
 import {useRouter} from 'vue-router';
+import {auth} from '../../../utils/authFunction';
+import {axiosInstance} from '../../../utils/axiosUtils';
+import type {SystemJobPageJobDetailPostData} from '../../../api/systemJob/types';
 
 import EditJobDetail from '/@/views/system/job/component/EditJobDetail.vue';
 import EditJobTrigger from '/@/views/system/job/component/EditJobTrigger.vue';
@@ -266,6 +273,10 @@ import SearchForm from '/@/components/search-form/index.vue';
 import {formatUnix} from '../../../utils/formatTime.ts'
 import {usePrimeTablePage} from '../../../composables';
 
+const canViewPlatform = computed(() => auth('globalSystemJob:page'));
+const canViewApplication = computed(() => auth('systemJob:pageJobDetail'));
+const preferPlatform = ref(false);
+const platformJobs = computed(() => canViewPlatform.value && (!canViewApplication.value || preferPlatform.value));
 const router = useRouter();
 const editJobDetailRef = ref<InstanceType<typeof EditJobDetail>>();
 const editJobTriggerRef = ref<InstanceType<typeof EditJobTrigger>>();
@@ -293,13 +304,30 @@ onMounted(async () => {
   onQuery();
 });
 
+let querySequence = 0;
 const onQuery = async () => {
+  const sequence = ++querySequence;
   state.loading = true;
-  let params = Object.assign(state.queryParams, tableParams.value);
-  var res = await systemJobPageJobDetailPost(params);
-  state.jobData = res.data.data?.items ?? [];
-  tableParams.value.total = res.data.data?.total;
-  state.loading = false;
+  try {
+    const params = {...state.queryParams, ...tableParams.value};
+    const res = platformJobs.value
+      ? await axiosInstance.post<SystemJobPageJobDetailPostData>('/api/globalSystemJob/page', params)
+      : await systemJobPageJobDetailPost(params);
+    if (sequence !== querySequence) return;
+    state.jobData = res.data.data?.items ?? [];
+    tableParams.value.total = res.data.data?.total;
+  } finally {
+    if (sequence === querySequence) state.loading = false;
+  }
+};
+
+const changeScope = () => {
+  preferPlatform.value = !platformJobs.value;
+  expandedRows.value = [];
+  state.jobData = [];
+  tableParams.value.page = 1;
+  tableParams.value.total = 0;
+  void onQuery();
 };
 
 const searchFields = computed(() => [

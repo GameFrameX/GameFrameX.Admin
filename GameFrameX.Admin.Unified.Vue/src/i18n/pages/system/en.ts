@@ -286,6 +286,8 @@ export default {
         },
         // ===== Job module =====
         job: {
+            showPlatformJobs: 'View platform jobs',
+            showApplicationJobs: 'View application jobs',
             jobInfo: 'Job Info',
             jobId: 'Job ID',
             groupName: 'Group Name',

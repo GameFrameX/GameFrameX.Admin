@@ -286,6 +286,8 @@ export default {
         },
         // ===== 작업 모듈 =====
         job: {
+            showPlatformJobs: '플랫폼 작업 보기',
+            showApplicationJobs: '애플리케이션 작업 보기',
             jobInfo: '작업 정보',
             jobId: '작업 ID',
             groupName: '그룹 이름',

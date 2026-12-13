@@ -250,3 +250,13 @@ export async function navigateApplicationAudit(page: Page, kind: string): Promis
   await page.getByRole('group', { name: '日志类型', exact: true }).getByRole('button', { name: kind, exact: true }).click();
   await expect(page).toHaveURL(/#\/audit\/application(?:[/?]|$)/);
 }
+
+export async function openPlatformJobs(page: Page): Promise<void> {
+  await navigateByMenu(page, '任务调度', '系统');
+  const platform = page.getByRole('button', { name: '查看平台作业', exact: true });
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/globalSystemJob/page');
+  await platform.click();
+  const result = await response;
+  expect(result.status()).toBe(200);
+  expect((await result.json()).code).toBe(0);
+}

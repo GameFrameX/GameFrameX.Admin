@@ -286,6 +286,8 @@ export default {
         },
         // ===== Job module =====
         job: {
+            showPlatformJobs: '查看平台作業',
+            showApplicationJobs: '查看應用作業',
             jobInfo: '作業資訊',
             jobId: '作業編號',
             groupName: '組名稱',
