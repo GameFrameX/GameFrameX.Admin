@@ -158,6 +158,14 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             }
             await Verify(owner, true);
             await Verify(second, false);
+            // 只撤同应用另一操作者的邮件来源，保留日志导出和两个文件读取动作。
+            var peerGrants = await db.Queryable<RoleMenuEntity>()
+                .Where(row => row.RoleId == _fixture.MailAuditorRole && row.MenuId != MailButton)
+                .Select(row => row.MenuId).ToListAsync();
+            var peerRole = await _fixture.Database.SeedRoleAsync("AUDIT_PEER_" + second, RoleUsageEnum.ApplicationTemplate, false, peerGrants.ToArray());
+            await db.Updateable<ApplicationMemberEntity>().SetColumns(row => row.RoleId == peerRole)
+                .Where(row => row.ApplicationId == app && row.UserId == second).ExecuteCommandAsync();
+            await Verify(second, false);
             await Verify(SuperAdministrator, false, true);
             await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == grant.Id).ExecuteCommandAsync();
             removedGrant = grant.Id;
@@ -180,8 +188,8 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
         {
             if (removedGrant.HasValue) await db.Insertable(new RoleMenuEntity { Id = removedGrant.Value, RoleId = _fixture.MailAuditorRole, MenuId = MailButton }).ExecuteCommandAsync();
             await db.Deleteable<FileEntity>().Where(row => row.Id == fileId || row.Id == originalId).ExecuteCommandAsync();
-            await db.Deleteable<ApplicationMemberEntity>().Where(row => row.ApplicationId == app && row.RoleId == _fixture.MailAuditorRole
-                && (row.UserId == second || row.UserId == SuperAdministrator)).ExecuteCommandAsync();
+            await db.Deleteable<ApplicationMemberEntity>().Where(row => row.ApplicationId == app
+                && (row.UserId == second || row.UserId == SuperAdministrator && row.RoleId == _fixture.MailAuditorRole)).ExecuteCommandAsync();
             Directory.Delete(root, true);
         }
     }
