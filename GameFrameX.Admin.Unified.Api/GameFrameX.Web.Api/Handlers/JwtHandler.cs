@@ -2,6 +2,7 @@ using GameFrameX.Core.Filter;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Enum.Errors;
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Service.Config;
@@ -158,14 +159,14 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
     }
 
     /// <summary>
-    /// 以与业务层“没有找到”完全一致的状态码、业务码与消息写出响应；响应一旦开始写出，后续的禁止访问处理不再覆盖。
+    /// 按当前请求语言使用与业务层相同的错误码文案写出 404 响应；响应一旦开始写出，后续的禁止访问处理不再覆盖。
     /// </summary>
     private static async Task WriteNotFoundAsync(DefaultHttpContext httpContext)
     {
         httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
         // 与 MVC 业务异常使用同一 JSON 编码，避免无授权与目标不存在暴露不同的线缆表示。
         var jsonOptions = httpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
-        await httpContext.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status404NotFound, "没有找到", (int)CommonErrorCode.NotFound), jsonOptions);
+        await httpContext.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status404NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound), (int)CommonErrorCode.NotFound), jsonOptions);
     }
 
 

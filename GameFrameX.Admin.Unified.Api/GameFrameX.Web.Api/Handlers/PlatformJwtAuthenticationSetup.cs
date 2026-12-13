@@ -1,5 +1,6 @@
 using GameFrameX.Core.Service.PlatformJwt;
 using GameFrameX.Core.Enum.Errors;
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Filter;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -79,7 +80,7 @@ public static class PlatformJwtAuthenticationSetup
                     }
 
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status403Forbidden, "403 禁止访问，没有权限", (int)AuthErrorCode.Unauthorized));
+                    await context.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status403Forbidden, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized), (int)AuthErrorCode.Unauthorized));
                 },
             };
         });
