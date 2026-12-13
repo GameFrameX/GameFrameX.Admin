@@ -9,6 +9,21 @@ namespace GameFrameX.Core.Tests.ServerCenter.GameAreaMerge;
 
 public sealed class GameAreaMergeServiceTests
 {
+    [Fact]
+    public async Task OtherApplicationsMalformedActivePlan_DoesNotHideLocalConflict()
+    {
+        using var context = new GameAreaMergeTestContext();
+        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(context.Database, new GameAreaEntity {
+            Id = 901, ApplicationId = context.OtherApplicationId, Name = "foreign", IsEnabled = true });
+        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(context.Database, new GameAreaMergePlanEntity {
+            Id = 902, TargetServerId = 901, SourceServerIds = "damaged,102", Status = GameAreaMergePlanStatus.Draft });
+        var first = await context.CreateAsync();
+        Assert.True(first.Id > 0);
+        var conflict = await Assert.ThrowsAsync<BusinessException>(() => context.CreateAsync());
+        Assert.Equal((int)AreaMergeErrorCode.SourceReserved, Convert.ToInt32(conflict.ErrorCode));
+        Assert.Equal("damaged,102", (await context.Database.Queryable<GameAreaMergePlanEntity>().InSingleAsync(902)).SourceServerIds);
+    }
+
     [Theory]
     [InlineData("add", false)]
     [InlineData("dryRun", false)]
