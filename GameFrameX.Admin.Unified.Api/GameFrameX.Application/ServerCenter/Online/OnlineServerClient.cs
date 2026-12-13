@@ -1,4 +1,5 @@
 using System.Text.Json;
+using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 using GameFrameX.Foundation.Http.Extension;
 using GameFrameX.Foundation.Http.Normalization;
 
@@ -39,7 +40,7 @@ public sealed class OnlineServerClient : IOnlineServerClient
     public async Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
     {
         var url = await ResolveUrlAsync(action, scope);
-        var payload = MergeScopeIntoPayload(request, scope);
+        var payload = MergeScopeIntoPayload(action, request, scope);
 
         var content = await _httpClient.PostJsonToStringAsync(url, payload);
         return Unwrap<TResponse>(content, url);
@@ -108,17 +109,30 @@ public sealed class OnlineServerClient : IOnlineServerClient
         return response.Data;
     }
 
-    /// <summary>区服标识并入请求体，业务载荷不能覆盖已验证的区服；未知字段不出站。</summary>
-    private static Dictionary<string, object?> MergeScopeIntoPayload(object request, OnlineScopeContext scope)
+    /// <summary>
+    /// 四种直接派发命令只发送各自的业务主键和 Reason。调用方须先校验动作授权及来源记录归属，
+    /// ServerId 始终取自已验证的区服作用域。其余管理命令沿用业务字段白名单。
+    /// </summary>
+    private static Dictionary<string, object?> MergeScopeIntoPayload(string action, object request, OnlineScopeContext scope)
     {
         var merged = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var dispatchKey = action switch
+        {
+            OnlineLiveOpsDispatchService.ActionPublishRemoteConfig => "ConfigId",
+            OnlineLiveOpsDispatchService.ActionSyncDeviceGroup => "DeviceGroupId",
+            OnlineLiveOpsDispatchService.ActionSyncScheduledTask => "JobId",
+            OnlineLiveOpsDispatchService.ActionPushAnnouncement => "AnnouncementId",
+            _ => null,
+        };
         var payload = JsonSerializer.SerializeToElement(request);
         if (payload.ValueKind == JsonValueKind.Object)
         {
             foreach (var property in payload.EnumerateObject())
             {
-                if (!BusinessPayloadKeys.Contains(property.Name)
-                    || string.Equals(property.Name, "ServerId", StringComparison.OrdinalIgnoreCase))
+                var allowed = dispatchKey == null
+                    ? BusinessPayloadKeys.Contains(property.Name) && !property.Name.Equals("ServerId", StringComparison.OrdinalIgnoreCase)
+                    : property.NameEquals(dispatchKey) || property.NameEquals("Reason");
+                if (!allowed)
                 {
                     continue;
                 }
@@ -127,7 +141,6 @@ public sealed class OnlineServerClient : IOnlineServerClient
             }
         }
 
-        // / 断链修复点
         merged["ServerId"] = scope.ServerId;
         return merged;
     }

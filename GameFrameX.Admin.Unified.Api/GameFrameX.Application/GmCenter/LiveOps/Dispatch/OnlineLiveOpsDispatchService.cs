@@ -40,8 +40,9 @@ namespace GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 /// <item><term>MailCampaign</term><description>publish_mail_campaign（既有链路标识）</description><description>不重复下发：仅收 Published，同目标合并返回首次发布回执（方案C）</description><description>发布动作本身由既有 Campaign publish 链路完成且幂等，本入口只做合并回执</description></item>
 /// </list>
 /// </para>
-/// <para>入口校验序：越枚举拒绝（<see cref="Enum.IsDefined"/>）→ 来源记录存在性 →
-/// 目标区服（Factory：记录存在性）→ Online 调用（非 0 协议码由 Client 按八段镜像抛出）。</para>
+/// <para>先核验当前应用的动作授权、目标区服和可选分群归属，再核验来源类型、理由与业务记录归属。
+/// 四种直接派发分别以 ConfigId、DeviceGroupId、JobId、AnnouncementId 传递主键，附带 Reason
+/// 与经作用域校验的 ServerId。邮件仅核对已发布记录与目标区服，返回已有的 PublishVersion。</para>
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdminApiController

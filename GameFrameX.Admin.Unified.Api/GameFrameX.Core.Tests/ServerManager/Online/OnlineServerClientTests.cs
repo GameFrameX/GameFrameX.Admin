@@ -116,6 +116,27 @@ public sealed class OnlineServerClientTests : IDisposable
         Assert.Equal(3, Convert.ToInt32(body["Reason"]?.ToString()));
     }
 
+    [Theory]
+    [InlineData("publishRemoteConfig", "ConfigId")]
+    [InlineData("syncDeviceGroup", "DeviceGroupId")]
+    [InlineData("syncScheduledTask", "JobId")]
+    [InlineData("pushAnnouncement", "AnnouncementId")]
+    public async Task DirectDispatch_ForwardsOnlyItsOwnKeyReasonAndScopedServer(string action, string key)
+    {
+        await SeedAsync();
+        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1" }));
+        var client = CreateClient(handler);
+        await client.PostAsync<OnlineDemoData>(action, new
+        {
+            ConfigId = 11L, DeviceGroupId = 22L, JobId = 33L, AnnouncementId = 44L,
+            ServerId = 77L, Reason = "sync", RequestId = "outside-command", UnknownField = "drop"
+        }, await CreateScopeAsync());
+        var body = handler.LastRequestBodyJson;
+        Assert.Equal(new[] { key, "Reason", "ServerId" }.OrderBy(name => name), body.Keys.OrderBy(name => name));
+        Assert.Equal("sync", body["Reason"]?.ToString());
+        Assert.Equal(Area1001, Convert.ToInt64(body["ServerId"]?.ToString()));
+    }
+
     /// <summary>
     /// 成功路径：Code=0 → Foundation 信封解包 → 返回 Data 载荷（反序列化为业务类型）。
     /// </summary>
