@@ -184,7 +184,7 @@ class Fixture:
             'mail': ['gameMailEntity:page', 'gameMailEntity:detail', 'gameMailEntity:send'],
             'order': ['gameOrderEntity:page', 'gameOrderEntity:detail'],
             'mailPage': ['gameMailEntity:page', 'gameMailEntity:send'], 'orderPage': ['gameOrderEntity:page'],
-            'export': ['gameOrderEntity:export'], 'send': ['gameOrderEntity:send']}.items()}
+            'reconcile': ['gameOrderFulfillmentEntity:page','gameOrderFulfillmentEntity:resend'], 'export': ['gameOrderEntity:export'], 'send': ['gameOrderEntity:send']}.items()}
         user, password = self.account('business_acceptance')
         owner, owner_password = self.account('business_owner')
         template = self.rows("SELECT id FROM role_entity WHERE code='application_administrator'")[0]['id']
@@ -248,6 +248,18 @@ class Fixture:
                                   plans=self.rows('SELECT * FROM game_area_merge_plan_entity ORDER BY id'),
                                   tasks=self.rows('SELECT * FROM game_time_job_entity ORDER BY id'),
                                   dispatches=(self.work/'receiver-paths.log').read_text().splitlines())))
+        elif args == ['seed-reconciliation']:
+            app = self.c['business']['applications']['B']
+            order = 941500405
+            self.insert('game_order_entity', dict(id=order, application_id=app, area_id=941500002, role_id='941500102',
+                account_id='941500202', order_id='Business reconciliation', amount=101, status=2, content='{"RewardsItem":[]}',
+                sku=941500502, pay_channel='acceptance', provider_transaction_id='reconciliation', is_deleted=False))
+            key = f'purchase:{app}:{order}'
+            self.insert('game_order_fulfillment_entity', dict(id=941500905, order_id=order, application_id=app, role_id='941500102',
+                area_id=941500002, account_id='941500202', amount=101, type=1, status=5, idempotency_key=key, dispatch_protocol='keyed',
+                pay_channel='acceptance', items_json='[]', is_deleted=False))
+            save(self.work/'purchase-receipt.json', dict(orderId=order, idempotencyKey=key, granted=True))
+            print('Synthetic receipt installed')
         elif len(args) == 3 and args[0] == 'switch':
             _, label, kind = args
             b = self.c['business']
@@ -267,7 +279,7 @@ class Fixture:
             print(json.dumps(result))
         else:
             action, kind = args
-            if action not in ['grant', 'revoke'] or kind not in ['send', 'export', 'orderPage', 'order']:
+            if action not in ['grant', 'revoke'] or kind not in ['send', 'export', 'orderPage', 'order', 'reconcile']:
                 raise RuntimeError('Unsupported business fixture operation')
             b = self.c['business']
             # Dedicated machine fixture login; do not evict the browser owner's session.
@@ -310,6 +322,14 @@ def receiver(work):
             else:
                 payload = self.rfile.read(int(self.headers.get('Content-Length', '0')))
             body = lower(json.loads(payload))
+            if self.path == '/B/game/api/query_player_send_item':
+                receipt = json.loads((work/'purchase-receipt.json').read_text())
+                valid = body.get('orderId') == receipt['orderId'] and body.get('idempotencyKey') == receipt['idempotencyKey']
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({'code': 0 if valid else 1, 'data': json.dumps(receipt) if valid else None}).encode())
+                return
             roles = body.get('roles', [body.get('playerId')])
             allowed = {'/A/game/api/post_mail': [941500101], '/B/game/api/post_mail': [941500102], '/B/game/api/req_player_send_item': [941500102]}
             valid = self.path in allowed and roles == allowed[self.path]

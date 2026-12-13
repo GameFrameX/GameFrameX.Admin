@@ -189,6 +189,11 @@ const columns = computed<CrudColumnConfig[]>(() => [
 ])
 
 const customActions: CrudAction[] = [
+  createAction('resend', row => actionDialogRef.value?.openDialog('reconcile', row), {
+    label: t('message.gameBusiness.orderFulfillment.reconcile'),
+    icon: 'fa-solid fa-magnifying-glass',
+    visible: row => row.type === FULFILLMENT_TYPE_VALUES.Purchase && [FULFILLMENT_STATUS_VALUES.Pending, FULFILLMENT_STATUS_VALUES.AwaitingConfirmation, FULFILLMENT_STATUS_VALUES.GrantConfirmed].includes(row.status),
+  }),
   createAction('resend', onResend, {
     label: t('message.gameBusiness.orderFulfillment.resend'),
     icon: 'fa-solid fa-rotate',

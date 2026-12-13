@@ -32,7 +32,7 @@ import { gameOrderFulfillmentRefundPost, gameOrderFulfillmentCompensatePost, gam
 
 import { FULFILLMENT_TYPE_OPTIONS, FULFILLMENT_STATUS_OPTIONS } from '../constants'
 
-type ActionType = 'refund' | 'compensate' | 'resend'
+type ActionType = 'refund' | 'compensate' | 'resend' | 'reconcile'
 
 const visible = ref(false)
 const loading = ref(false)
@@ -47,6 +47,7 @@ const title = computed(() => {
   const map: Record<ActionType, string> = {
     refund: t('message.gameBusiness.orderFulfillment.refundTitle'),
     compensate: t('message.gameBusiness.orderFulfillment.compensateTitle'),
+    reconcile: t('message.gameBusiness.orderFulfillment.reconcile'),
     resend: t('message.gameBusiness.orderFulfillment.resendTitle'),
   }
   return map[action.value]
@@ -56,6 +57,7 @@ const confirmLabel = computed(() => {
   const map: Record<ActionType, string> = {
     refund: t('message.gameBusiness.orderFulfillment.refund'),
     compensate: t('message.gameBusiness.orderFulfillment.compensate'),
+    reconcile: t('message.gameBusiness.orderFulfillment.reconcile'),
     resend: t('message.gameBusiness.orderFulfillment.resend'),
   }
   return map[action.value]
@@ -74,6 +76,7 @@ const apiMap = {
   refund: gameOrderFulfillmentRefundPost,
   compensate: gameOrderFulfillmentCompensatePost,
   resend: gameOrderFulfillmentResendPost,
+  reconcile: gameOrderFulfillmentResendPost,
 }
 
 const close = () => {
@@ -95,7 +98,7 @@ const confirm = async () => {
   }
   loading.value = true
   try {
-    await apiMap[action.value]({ id: row.value.id, reason: trimmed })
+    await apiMap[action.value]({ id: row.value.id, reason: trimmed, reconcilePurchase: action.value === 'reconcile' })
     showSuccess(t('message.common.message.success'))
     emit('done')
     close()

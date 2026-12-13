@@ -65,6 +65,9 @@
     </Card>
     <Card style="margin-top: 8px">
       <template #content>
+        <RouterLink v-if="auth('gameOrderFulfillmentEntity:page')" class="inline-block mb-2" to="/commerceCenter/gameOrderFulfillmentEntity">
+          {{ t('message.gameBusiness.orderFulfillment.listTitle') }}
+        </RouterLink>
         <CrudDataTable :value="tableData" v-block-loading="loading" showGridlines stripedRows rowKey="id"
                        :totalRecords="tableParams.total" :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100, 200, 500]"

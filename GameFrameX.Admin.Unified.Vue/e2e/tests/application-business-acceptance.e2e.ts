@@ -524,3 +524,36 @@ for (const closeFirst of [false, true]) {
   }
 });
 }
+
+test('运营员从权益发货账本核对未知采购并保持零新发放', async ({ page }) => {
+  control('seed-reconciliation');
+  control('grant', 'reconcile');
+  try {
+    const before = snapshot();
+    await login(page, 'B');
+    await orders(page);
+    const listed = response(page, 'gameOrderFulfillment/page');
+    await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+    await success(await listed);
+    const row = page.getByRole('row').filter({ hasText: '941500405' });
+    await expect(row.getByRole('button', { name: '重发', exact: true })).toHaveCount(0);
+    await row.getByRole('button', { name: '核对状态', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '核对状态', exact: true });
+    await dialog.locator('textarea').fill('复核合成接收凭证');
+    const reconcile = response(page, 'gameOrderFulfillment/resend');
+    await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
+    const result = await reconcile;
+    expect(result.request().postDataJSON()).toMatchObject({ reconcilePurchase: true, reason: '复核合成接收凭证' });
+    await success(result);
+    await expect(dialog).toHaveCount(0);
+    await expect(row.getByRole('button', { name: '核对状态', exact: true })).toHaveCount(0);
+    await expect(row).toBeVisible();
+    const after = snapshot();
+    expect(after.fulfillments.find(item => item.order_id === 941500405)?.status).toBe(2);
+    expect(after.orders.find(item => item.id === 941500405)?.status).toBe(3);
+    expect(after.deliveries).toEqual(before.deliveries);
+    await shot(page, 'purchase-reconciled-without-dispatch');
+  } finally {
+    control('revoke', 'reconcile');
+  }
+});
