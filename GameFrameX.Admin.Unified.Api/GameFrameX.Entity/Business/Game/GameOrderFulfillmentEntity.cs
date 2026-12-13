@@ -102,7 +102,7 @@ public class GameOrderFulfillmentEntity : EntityBasic
     public string FailureReason { get; set; } = null!;
 
     /// <summary>本次意图的出站协议。缺失的失败凭据一律待核；legacy 表示原发送无法证明携带稳定键。</summary>
-    [SugarColumn(IsNullable = true, Length = 32, ColumnDescription = "出站协议")]
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "出站协议")]
     public string? DispatchProtocol { get; set; }
 
     /// <summary>与原订单绑定的只读接收凭证，保留终局未发或已发的原始核对结果。</summary>

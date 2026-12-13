@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using GameFrameX.Entity;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.ClientApiConfig;
 using GameFrameX.Entity.Business.Device;
@@ -159,7 +160,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
     {
         var revisionInstalled = AuthorizationRevisionSchema.Install(db);
         var differences = Verify(db).Differences;
-        if (!differences.Any(item => item.Code == "schema_operational_index" || item.Code == "schema_column_missing"
+        if (!differences.Any(item => item.Code is "schema_operational_index" or "schema_protocol_length" || item.Code == "schema_column_missing"
             && (FulfillmentEvidenceColumns.Contains(item.Key) || new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key))
             || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return QuarantineUnattributedMail(db) + QuarantineLegacyPurchases(db) > 0 || revisionInstalled;
         PrepareOperationalColumns(db);
@@ -173,6 +174,12 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         EnsureOperationalIndexes(db);
         return true;
     }
+
+    /// <summary>识别旧版 PG 中容量低于实体最小档的协议列。无长度上限或容量更大的列保留原类型。</summary>
+    private static bool HasShortDispatchProtocol(ISqlSugarClient db, string table) => IsPostgres(db) &&
+        db.Ado.GetInt("SELECT COUNT(*) FROM pg_attribute WHERE attrelid=to_regclass(@table) AND attname='dispatch_protocol' "
+            + "AND NOT attisdropped AND atttypid='varchar'::regtype AND atttypmod - 4 BETWEEN 1 AND @maximum",
+            new SugarParameter("@table", table), new SugarParameter("@maximum", EntityStringLength.Length256 - 1)) > 0;
 
     private static readonly string[] FulfillmentEvidenceColumns = { "dispatch_protocol", "receiver_receipt", "recharge_evidence", "historical_credit", "explicit_retry" };
 
@@ -194,6 +201,8 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         if (Exists(db, ledger))
         {
             foreach (var column in FulfillmentEvidenceColumns) AddColumn(db, typeof(GameOrderFulfillmentEntity), column);
+            if (HasShortDispatchProtocol(db, ledger))
+                db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, ledger)} ALTER COLUMN dispatch_protocol TYPE varchar({EntityStringLength.Length256})");
             QuarantineLegacyPurchases(db);
         }
         var schedules = Table(db, typeof(GameTimeJobEntity));
@@ -267,7 +276,12 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             if (AuditEntityTypes.Contains(type)) expectedNames.AddRange(new[] { "source_module", "event_scope" });
             if (type == typeof(FileEntity)) expectedNames.AddRange(new[] { "file_scope", "source_module", "owner_user_id", "audit_super_admin", "audit_sources" });
             if (type == typeof(GameOrderEntity)) expectedNames.Add("report_key");
-            if (type == typeof(GameOrderFulfillmentEntity)) expectedNames.AddRange(FulfillmentEvidenceColumns);
+            if (type == typeof(GameOrderFulfillmentEntity))
+            {
+                expectedNames.AddRange(FulfillmentEvidenceColumns);
+                if (HasShortDispatchProtocol(db, table))
+                    result.Differences.Add(new(table, "dispatch_protocol", "schema_protocol_length", "Dispatch protocol column is too narrow."));
+            }
             if (type == typeof(GameTimeJobEntity)) expectedNames.AddRange(new[] { "submitted_by", "instruction_version" });
             if (type == typeof(SystemJobDetailEntity)) expectedNames.Add("job_scope");
             foreach (var name in expectedNames)

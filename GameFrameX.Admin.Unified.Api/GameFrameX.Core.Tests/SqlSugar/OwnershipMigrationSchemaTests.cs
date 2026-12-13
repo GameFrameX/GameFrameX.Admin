@@ -162,6 +162,13 @@ public sealed class OwnershipMigrationSchemaTests
             edited => { Assert.Equal(99, edited.SubmittedBy); Assert.Equal(2, edited.InstructionVersion); });
         Assert.False(schema.UpgradeOperationalSchema(db));
         Assert.Empty(schema.Verify(db).Differences);
+        // 单独模拟 70885101 的窄列，检查只读门禁、升级与二次幂等。
+        db.Ado.ExecuteCommand("ALTER TABLE game_order_fulfillment_entity ALTER COLUMN dispatch_protocol TYPE varchar(32)");
+        Assert.Contains(schema.Verify(db).Differences, item => item.Code == "schema_protocol_length");
+        Upgrade();
+        Assert.Equal(GameFrameX.Entity.EntityStringLength.Length256, db.Ado.GetInt(
+            "SELECT character_maximum_length FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='game_order_fulfillment_entity' AND column_name='dispatch_protocol'"));
+        Assert.False(schema.UpgradeOperationalSchema(db));
         Assert.Equal(2, db.Queryable<ApplicationEntity>().Count());
         db.Ado.ExecuteCommand("DROP INDEX ux_application_active_name");
         db.Ado.ExecuteCommand("CREATE UNIQUE INDEX ux_application_active_name ON application_entity (code, name) WHERE is_deleted=false");
