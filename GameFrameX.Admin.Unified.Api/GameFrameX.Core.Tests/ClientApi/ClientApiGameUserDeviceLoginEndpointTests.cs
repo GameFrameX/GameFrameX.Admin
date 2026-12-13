@@ -35,7 +35,7 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         using var db = new ClientApiTestDb();
         var controller = CreateController(db);
         var user = db.SeedUser(3001, "existing", deviceId: "known-device");
-        var token = await CreateTokenIssuer().IssueAsync(user, "Test", db.TestApplication.Id);
+        var token = await IssueActiveSourceAsync(db, user);
         controller.Request.Headers.Authorization = "Bearer " + token.Token;
         var result = await controller.DeviceLogin(new LoginDeviceRequest { DeviceId = "known-device" });
         var root = ClientApiResultReader.Read(result);
@@ -50,7 +50,7 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         Assert.Matches("^[0-9a-f]{64}$", data.GetProperty("SessionKeySecret").GetString());
         Assert.Equal(1, await db.MainDb.Queryable<GameUserEntity>().CountAsync());
         Assert.Equal(1, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
-        Assert.Equal(1, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
+        Assert.Equal(2, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
     }
 
     [Theory]
@@ -61,7 +61,7 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         using var db = new ClientApiTestDb();
         var controller = CreateController(db);
         var user = db.SeedUser(3001, "existing", status: status, deviceId: "known-device");
-        var token = await CreateTokenIssuer().IssueAsync(user, "Test", db.TestApplication.Id);
+        var token = await IssueActiveSourceAsync(db, user);
         controller.Request.Headers.Authorization = "Bearer " + token.Token;
         var before = await Snapshot(db);
         var root = ClientApiResultReader.Read(await controller.DeviceLogin(new LoginDeviceRequest { DeviceId = "known-device" }));
@@ -84,6 +84,14 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
             new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), db.Repository<GameUserEmailEntity>(), new GameUserPasswordService());
         ClientIdentityTestContext.Attach(db, controller);
         return controller;
+    }
+
+    internal static async Task<ClientApiTokenResponse> IssueActiveSourceAsync(ClientApiTestDb db, GameUserEntity user)
+    {
+        var kid = Guid.NewGuid().ToString("N");
+        var token = await CreateTokenIssuer().IssueAsync(user, "Test", db.TestApplication.Id, kid);
+        await new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()).IssueAsync(token.ExpireTime, db.TestApplication.Id, kid);
+        return token;
     }
 
     private static ClientApiTokenIssuer CreateTokenIssuer() =>

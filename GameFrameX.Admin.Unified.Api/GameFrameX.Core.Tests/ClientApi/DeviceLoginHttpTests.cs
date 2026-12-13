@@ -41,15 +41,17 @@ public sealed class DeviceLoginHttpTests
     public async Task PublicIdentifier_RejectsWithoutWrites(string action, string field, string value, bool session)
     {
         using var db = new ClientApiTestDb();
-        using var server = CreateServer(db, out var bearer);
+        using var server = CreateServer(db);
         using (var client = server.CreateClient())
         {
             if (value.Length == 0)
                 await db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
                 { DeviceId = "", WeChatId = "", QqId = "", FacebookId = "", GoogleId = "", AppleId = "" })
                     .Where(x => x.Id == 3001).ExecuteCommandAsync();
+            var user = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
+            var bearer = session ? "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, user)).Token : "";
             var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
-            using var response = await Send(client, db.TestApplication.Id, action, field, value, session ? bearer : "");
+            using var response = await Send(client, db.TestApplication.Id, action, field, value, bearer);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
             Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db));
         }
@@ -59,12 +61,15 @@ public sealed class DeviceLoginHttpTests
     public async Task DeviceBinding_ValidSelfSessionRelogs_AndForeignOrInvalidSessionCannot()
     {
         using var db = new ClientApiTestDb();
-        using var server = CreateServer(db, out var bearer);
+        using var server = CreateServer(db);
         using (var client = server.CreateClient())
         {
             var foreign = db.SeedUser(3002, "foreign");
             var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
-            var foreignToken = await issuer.IssueAsync(foreign, "Test", db.TestApplication.Id);
+            var owner = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
+            var bearer = "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, owner)).Token;
+            var foreignToken = await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, foreign);
+            Assert.Equal(2, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
             var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
             foreach (var rejected in new[] { "Bearer " + foreignToken.Token, "Bearer invalid" })
             {
@@ -85,11 +90,11 @@ public sealed class DeviceLoginHttpTests
             Assert.Matches("^[0-9a-f]{64}$", data.GetProperty("SessionKeySecret").GetString());
             Assert.Equal(2, await db.MainDb.Queryable<GameUserEntity>().CountAsync());
             Assert.Equal(1, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
+            Assert.Equal(3, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
         }
     }
 
-    private static TestServer CreateServer(ClientApiTestDb db, out string bearer)
+    private static TestServer CreateServer(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
         db.SeedUser(3001, "existing", deviceId: "known");
@@ -100,7 +105,6 @@ public sealed class DeviceLoginHttpTests
         db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
         { WeChatId = "known", QqId = "known", FacebookId = "known", GoogleId = "known", AppleId = "known" })
             .Where(x => x.Id == 3001).ExecuteCommand();
-        bearer = controller.Request.Headers.Authorization.ToString();
         var cache = new MemoryCacheService();
         var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
