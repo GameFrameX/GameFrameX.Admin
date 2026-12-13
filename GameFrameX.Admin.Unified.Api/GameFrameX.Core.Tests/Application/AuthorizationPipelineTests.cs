@@ -179,6 +179,26 @@ public abstract class AuthorizationPipelineTestSuite
         Assert.Equal(Outsider, baseInfoDocument.GetProperty("data").GetProperty("id").GetInt64());
     }
 
+    [SkippableTheory]
+    [InlineData("en-US", "Not found")]
+    [InlineData("zh-CN", "没有找到")]
+    public async Task ApplicationDenials_MatchRequestedLanguage(string language, string message)
+    {
+        using var client = Fixture.CreateClient();
+        Fixture.EnsureAvailable();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+        foreach (var target in new long?[] { null, 123456789, Fixture.ApplicationB })
+        {
+            using var response = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.SuperAdministrator,
+                superAdministrator: true, applicationId: target);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(20000001, body.GetProperty("code").GetInt32());
+            Assert.Equal(message, body.GetProperty("message").GetString());
+            Assert.Equal(JsonValueKind.Null, body.GetProperty("data").ValueKind);
+        }
+    }
+
     [SkippableFact]
     public async Task ApplicationEndpoint_RequiresExplicitApplicationGrant_ForEveryAccountIncludingSuperAdministrator()
     {
@@ -798,6 +818,8 @@ public abstract class AuthorizationPipelineTestSuite
                            .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
             ConfigureServices(builder.Services);
             App = builder.Build();
+            App.UseWhen(ctx => ctx.Request.Headers.ContainsKey("Accept-Language"), branch =>
+                GameFrameX.Core.Bootstrap.HostBootstrapRequestLocalizationExtensions.UseHostRequestLocalization(branch));
             App.UseRouting();
             App.UseAuthentication();
             App.UseAuthorization();
