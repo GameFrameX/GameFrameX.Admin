@@ -439,12 +439,21 @@ public sealed class GameUserPayTests
         Assert.Equal("403", original.AccountId);
         Assert.Equal("402", original.RoleId);
         Assert.Equal("7", original.PayChannel);
+        // 渠道回调将外部订单号替换成渠道交易号，客户端仍持原始流水键。
+        await right.Updateable<GameOrderEntity>().SetColumns(row => row.OrderId == "provider-transaction")
+            .Where(row => row.Id == original.Id).ExecuteCommandAsync();
+        Assert.True((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 250), 41)).IsSuccess);
+        var replay = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
+        Assert.Equal(original.Id, replay.Id);
+        Assert.Equal("provider-transaction", replay.OrderId);
+        Assert.Equal("same", replay.ReportKey);
+        Assert.Equal(250, replay.RealMoney);
         Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(404, "same", 200), 41)).IsSuccess);
         Assert.False((await Controller(right).ReportForApplicationAsync(MakeReport(403, "same", 300), 42)).IsSuccess);
         Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 8), 41)).IsSuccess);
         Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 0), 41)).IsSuccess);
         var final = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
-        Assert.Equal(JsonSerializer.Serialize(original), JsonSerializer.Serialize(final));
+        Assert.Equal(JsonSerializer.Serialize(replay), JsonSerializer.Serialize(final));
     }
 
     private static GameUserPayController CreateController(ClientApiTestDb db, FakePayReceiptVerifier verifier, bool withAppContext = false, long userId = 7001)

@@ -211,7 +211,7 @@ public class GameUserPayController : BaseController
         return await ReportForApplicationAsync(request, applicationId);
     }
 
-    /// <summary>按已认证应用、玩家和支付渠道认领流水；首次并发上报只建一行，后续只回写对账字段。</summary>
+    /// <summary>按已认证应用、玩家和支付渠道认领稳定上报键。渠道回调更改订单号后仍可重放，只回写对账字段。</summary>
     internal async Task<HttpJsonResultData<object>> ReportForApplicationAsync(GameUserPayReportRequest request, long applicationId)
     {
         if (string.IsNullOrWhiteSpace(request.OrderId)) return HttpJsonResultData<object>.ValidationError();
@@ -229,7 +229,7 @@ public class GameUserPayController : BaseController
         catch (Exception exception) when (exception.GetBaseException() is Npgsql.PostgresException { SqlState: "23505" })
         {
             await db.Ado.RollbackTranAsync();
-            var winner = await _payOrderRepository.GetFirstAsync(row => row.OrderId == request.OrderId);
+            var winner = await FindReportedOrderAsync(request, applicationId);
             if (winner == null) throw;
             return await UpdateReportAsync(winner, applicationId, request);
         }
@@ -240,9 +240,23 @@ public class GameUserPayController : BaseController
         }
     }
 
+    /// <summary>优先读取本应用、渠道认领的上报键。找不到时检查全局碰撞及历史订单号，由归属守卫决定是否允许首次认领。</summary>
+    private async Task<GameOrderEntity?> FindReportedOrderAsync(GameUserPayReportRequest request, long applicationId)
+    {
+        var channel = request.PayChannel.ToString(CultureInfo.InvariantCulture);
+        var candidates = await _payOrderRepository.AsQueryable()
+            .Where(row => row.ApplicationId == applicationId && row.ReportKey == request.OrderId)
+            .WhereIF(request.HasPayChannel, row => row.PayChannel == channel)
+            .Take(2).ToListAsync();
+        if (candidates.Count > 1)
+            throw new BadHttpRequestException("上报渠道无法确定", StatusCodes.Status403Forbidden);
+        return candidates.FirstOrDefault() ?? await _payOrderRepository.GetFirstAsync(row =>
+            row.ReportKey == request.OrderId || row.OrderId == request.OrderId);
+    }
+
     private async Task<HttpJsonResultData<object>> RecordReportAsync(GameUserPayReportRequest request, long applicationId)
     {
-        var order = await _payOrderRepository.GetFirstAsync(x => x.OrderId == request.OrderId);
+        var order = await FindReportedOrderAsync(request, applicationId);
         if (order == null)
         {
             var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
@@ -283,13 +297,15 @@ public class GameUserPayController : BaseController
         var channel = request.HasPayChannel ? request.PayChannel.ToString(CultureInfo.InvariantCulture) : order.PayChannel;
         var account = request.UserId.ToString(CultureInfo.InvariantCulture);
         if (order.ApplicationId != applicationId || order.AccountId != account || order.PayChannel != channel
+            || (order.ReportKey != null && order.ReportKey != request.OrderId)
             || !await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
             return GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
         ApplyReport(order, request);
         order.ReportKey = request.OrderId;
         var changed = await _payOrderRepository.AsUpdateable(order)
             .UpdateColumns(row => new { row.RealMoney, row.Currency, row.Level, row.StrScene, row.ReportKey })
-            .Where(row => row.Id == order.Id && row.ApplicationId == applicationId && row.PayChannel == channel && row.AccountId == account && row.IsDeleted == false)
+            .Where(row => row.Id == order.Id && row.ApplicationId == applicationId && row.PayChannel == channel && row.AccountId == account && row.IsDeleted == false
+                && (row.ReportKey == request.OrderId || (row.ReportKey == null && row.OrderId == request.OrderId)))
             .ExecuteCommandAsync();
         return changed == 1 ? HttpJsonResultData<object>.Success(null!) : GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
     }
