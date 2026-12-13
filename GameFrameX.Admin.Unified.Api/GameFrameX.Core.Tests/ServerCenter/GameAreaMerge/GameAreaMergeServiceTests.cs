@@ -97,10 +97,11 @@ public sealed class GameAreaMergeServiceTests
             plan = await context.For("approve").ApproveAsync(new() { Id = plan.Id, Reason = "复核", ReviewerOperatorId = 12 });
             Assert.Equal(GameAreaMergePlanStatus.Approved, plan.Status);
             context.Accessor.HttpContext!.RequestAborted = disconnected.Token;
-            context.Handler.OnExecute = () =>
+            context.Handler.OnExecuteAsync = () =>
             {
                 disconnected.Cancel();
                 Assert.Equal(GameAreaMergePlanStatus.Executing, context.Database.Queryable<GameAreaMergePlanEntity>().InSingle(plan.Id).Status);
+                return Task.CompletedTask;
             };
             plan = await context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup-001" });
             Assert.Equal(GameAreaMergePlanStatus.Completed, plan.Status);

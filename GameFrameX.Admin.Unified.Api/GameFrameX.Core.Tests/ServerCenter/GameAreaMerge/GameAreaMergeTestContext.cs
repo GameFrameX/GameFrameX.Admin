@@ -156,7 +156,7 @@ internal sealed class GameAreaMergeTestContext : IDisposable
         public long GlobalRowsTouched { get; set; }
         public bool AlreadyExecuted { get; set; }
         public string? FailAction { get; set; }
-        public Action? OnExecute { get; set; }
+        public Func<Task>? OnExecuteAsync { get; set; }
         public List<string> Actions { get; } = new();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -176,7 +176,7 @@ internal sealed class GameAreaMergeTestContext : IDisposable
             }
             if (action == "execute_server_merge")
             {
-                OnExecute?.Invoke();
+                if (OnExecuteAsync != null) await OnExecuteAsync();
                 cancellationToken.ThrowIfCancellationRequested();
             }
             var report = new GameAreaMergeReportResponse

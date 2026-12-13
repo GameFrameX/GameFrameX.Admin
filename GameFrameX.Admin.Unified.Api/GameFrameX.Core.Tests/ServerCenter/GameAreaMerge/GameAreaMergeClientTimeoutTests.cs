@@ -62,13 +62,14 @@ public class GameAreaMergeClientTimeoutTests
                 await service.ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核超时演练" });
 
                 var executionObserved = false;
-                context.Handler.OnExecute = () =>
+                context.Handler.OnExecuteAsync = () =>
                 {
                     executionObserved = true;
                     Assert.NotNull(executionClient);
                     Assert.True(executionClient.Timeout >= TimeSpan.FromSeconds(expectedSeconds));
                     Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), executionClient.Timeout);
                     Assert.False(sharedClientResolved);
+                    return Task.CompletedTask;
                 };
                 context.For("execute");
                 var completed = await service.ExecuteAsync(new()

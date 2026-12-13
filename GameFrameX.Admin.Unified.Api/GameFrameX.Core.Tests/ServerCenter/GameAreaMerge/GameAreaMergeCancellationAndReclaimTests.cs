@@ -166,25 +166,35 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
         {
             var plan = await context.ApproveAsync();
             await SetExecutionStateAsync(context, plan.Id, 1);
-            using (var firstRequestEntered = new ManualResetEventSlim())
-            using (var releaseFirstRequest = new ManualResetEventSlim())
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.Handler.OnExecuteAsync = () =>
             {
-                context.Handler.OnExecute = () =>
+                entered.TrySetResult();
+                return release.Task;
+            };
+            var request = new ExecuteGameAreaMergePlanRequest
+            {
+                Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup-concurrent",
+            };
+            var first = context.ConcurrentRequestAsync("execute", service => service.ExecuteAsync(request));
+            try
+            {
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                var second = context.ConcurrentRequestAsync("execute", async service =>
                 {
-                    firstRequestEntered.Set();
-                    releaseFirstRequest.Wait(TimeSpan.FromSeconds(5));
-                };
-                var first = TryExecuteAsync(context, plan.Id);
-                Assert.True(firstRequestEntered.Wait(TimeSpan.FromSeconds(5)));
-                var second = TryExecuteAsync(context, plan.Id);
-                await Task.Delay(50);
-                releaseFirstRequest.Set();
-                var results = await Task.WhenAll(first, second);
-
-                Assert.Contains(true, results);
-                Assert.Single(context.Handler.Actions, action => action == "execute_server_merge");
-                Assert.Equal(GameAreaMergePlanStatus.Completed, (await context.For("detail").DetailAsync(new() { Id = plan.Id })).Status);
+                    var rejection = await Assert.ThrowsAsync<BusinessException>(() => service.ExecuteAsync(request));
+                    Assert.Equal((int)AreaMergeErrorCode.InvalidState, rejection.Code);
+                });
+                Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(30)));
             }
+            finally
+            {
+                release.TrySetResult();
+                Assert.True(await first.WaitAsync(TimeSpan.FromSeconds(30)));
+            }
+            Assert.Single(context.Handler.Actions, action => action == "execute_server_merge");
+            Assert.Equal(GameAreaMergePlanStatus.Completed, (await context.For("detail").DetailAsync(new() { Id = plan.Id })).Status);
         }
     }
 
@@ -242,21 +252,5 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             })
             .Where(item => item.Id == identifier)
             .ExecuteCommandAsync();
-    }
-
-    private static async Task<bool> TryExecuteAsync(GameAreaMergeTestContext context, long identifier)
-    {
-        try
-        {
-            await context.For("execute").ExecuteAsync(new()
-            {
-                Id = identifier, BackupConfirmed = true, BackupIdentifier = "backup-concurrent",
-            });
-            return true;
-        }
-        catch (BusinessException)
-        {
-            return false;
-        }
     }
 }
