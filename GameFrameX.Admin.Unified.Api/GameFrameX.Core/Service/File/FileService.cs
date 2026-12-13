@@ -65,12 +65,27 @@ public class FileService : IAdminApiController
             .Where(file => file.FileScope == "Application" && file.ApplicationId == applicationId && file.IsDeleted == false)
             .Select(file => file.SourceModule).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(_systemFileRepository.Context, applicationId, sources!);
+        var workbooks = await _systemFileRepository.AsQueryable()
+            .Where(file => file.ApplicationId == applicationId && file.FileScope == "Application" && file.IsDeleted == false
+                && (file.SourceModule!.ToLower() == "logoperation" || file.SourceModule.ToLower() == "logexception")
+                && file.OwnerUserId == _currentUserContext.UserId && file.AuditSuperAdmin == _currentUserContext.SuperAdmin && file.AuditSources != null)
+            .Select(file => new FileEntity { Id = file.Id, SourceModule = file.SourceModule, AuditSources = file.AuditSources }).ToListAsync();
+        var readable = await MixedScopeReadGuard.ReadableSourcesAsync(_systemFileRepository.Context, applicationId,
+            workbooks.SelectMany(file => Sources(file)));
+        var visible = new List<long>();
+        foreach (var group in workbooks.GroupBy(file => file.SourceModule))
+        {
+            try { await MixedScopeReadGuard.RequireSourceAsync(_systemFileRepository.Context, applicationId, group.Key, true); }
+            catch (GameFrameX.Core.Exceptions.BusinessException) { continue; }
+            visible.AddRange(group.Where(file => Sources(file).All(readable.Contains)).Select(file => file.Id));
+        }
         var startTimestamp = input.StartTime ?? 0;
         var endTimestamp = input.EndTime ?? long.MaxValue;
 
         var page = await _systemFileRepository.AsQueryable()
                                    .Where(file => file.FileScope == "Application" && file.ApplicationId == applicationId
-                                       && file.IsDeleted == false && allowed.Contains(file.SourceModule!))
+                                       && file.IsDeleted == false && allowed.Contains(file.SourceModule!)
+                                       && ((file.SourceModule!.ToLower() != "logoperation" && file.SourceModule.ToLower() != "logexception") || visible.Contains(file.Id)))
                                    .WhereIF(!string.IsNullOrWhiteSpace(input.FileName), u => (u.FileName ?? string.Empty).Contains((input.FileName ?? string.Empty).Trim()))
                                    .WhereIF(input.StartTime.HasValue && input.EndTime.HasValue,
                                             u => u.CreatedTime >= startTimestamp && u.CreatedTime <= endTimestamp)
@@ -201,6 +216,7 @@ public class FileService : IAdminApiController
             .WhereIF(input.Id > 0, row => row.Id == input.Id)
             .WhereIF(input.Id <= 0, row => row.Url == input.Url).FirstAsync()
             ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        await RequireAuditWorkbookAsync(file, applicationId);
         await MixedScopeReadGuard.RequireSourceAsync(_systemFileRepository.Context, applicationId, file.SourceModule, true);
 
         var resolved = await ResolveForExistingFileAsync(file);
@@ -564,6 +580,7 @@ public class FileService : IAdminApiController
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
+        await RequireAuditWorkbookAsync(file, requestedApplicationId.Value);
         await MixedScopeReadGuard.RequireSourceAsync(database, requestedApplicationId.Value, file.SourceModule, true);
 
         http.Items[ApplicationMutationGuard.AuthorizedApplicationKey] = requestedApplicationId.Value;
@@ -814,4 +831,18 @@ public class FileService : IAdminApiController
         stream.Position = 0;
         return Convert.ToBase64String(hash);
     }
+    private static string[] Sources(FileEntity file) => file.AuditSources == string.Empty ? Array.Empty<string>() : file.AuditSources!.Split(',');
+
+    /// <summary>复核工作簿生成者、行级可见性和全部来源权限；未能证明整簿可见时在打开对象流前拒绝。</summary>
+    private async Task RequireAuditWorkbookAsync(FileEntity file, long applicationId)
+    {
+        if (file.SourceModule?.ToLowerInvariant() is not ("logoperation" or "logexception")) return;
+        if (file.OwnerUserId != _currentUserContext.UserId || file.AuditSuperAdmin != _currentUserContext.SuperAdmin || file.AuditSources == null)
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        var sources = Sources(file);
+        var readable = await MixedScopeReadGuard.ReadableSourcesAsync(_systemFileRepository.Context, applicationId, sources);
+        if (!sources.All(readable.Contains))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+    }
+
 }

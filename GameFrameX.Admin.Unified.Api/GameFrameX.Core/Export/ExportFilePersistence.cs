@@ -28,7 +28,7 @@ public static class ExportFilePersistence
     /// <param name="sourceModule">来源业务路由段（如 gameOrder、channelDefinition、logOperation）。</param>
     /// <param name="payload">已生成的 Excel 二进制内容与文件名。</param>
     /// <returns>成功持久化时返回文件记录 Id；非应用上下文或精简测试环境未注册文件基础设施时返回 null。</returns>
-    public static async Task<long?> TryPersistAsync(ISqlSugarClient database, string sourceModule, ExportedExcelPayload payload)
+    public static async Task<long?> TryPersistAsync(ISqlSugarClient database, string sourceModule, ExportedExcelPayload payload, string?[]? auditSources = null)
     {
         var httpContext = new HttpContextAccessor().HttpContext;
         if (httpContext == null || string.IsNullOrWhiteSpace(sourceModule) || payload.Bytes.Length == 0)
@@ -82,6 +82,9 @@ public static class ExportFilePersistence
                 FileScope = "Application",
                 SourceModule = sourceModule,
                 OwnerUserId = ownerUserId > 0 ? ownerUserId : null,
+                AuditSuperAdmin = auditSources == null ? null : new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).SuperAdmin,
+                AuditSources = auditSources == null || auditSources.Any(source => string.IsNullOrWhiteSpace(source) || !source.All(char.IsAsciiLetterOrDigit))
+                    ? null : string.Join(",", auditSources.Order(StringComparer.Ordinal)),
                 Provider = target.Provider,
                 StorageConfigId = target.StorageConfigId,
                 BucketName = target.Context.Bucket ?? string.Empty,

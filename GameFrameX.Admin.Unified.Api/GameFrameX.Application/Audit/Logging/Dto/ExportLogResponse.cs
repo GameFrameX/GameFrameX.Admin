@@ -20,6 +20,9 @@ public class ExportLogResponse
 
     [ExcelColumn(Name = "当前状态值")] public string State { get; set; } = string.Empty;
 
+    /// <summary>生成审计簿时保存行的真实来源，用于下载时逐源复核。</summary>
+    [ExcelIgnore] public string? SourceModule { get; set; }
+
     [ExcelIgnore] public long? LogDateTime { get; set; }
 
     /// <summary>
@@ -45,7 +48,7 @@ public class ExportLogResponse
         var payload = new GameFrameX.Core.Export.ExportedExcelPayload(stream.ToArray(), DateTime.Now.ToString("yyyyMMddHHmm") + fileNameSuffix + ".xlsx");
         if (database != null && !string.IsNullOrWhiteSpace(sourceModule))
         {
-            await GameFrameX.Core.Export.ExportFilePersistence.TryPersistAsync(database, sourceModule, payload);
+            await GameFrameX.Core.Export.ExportFilePersistence.TryPersistAsync(database, sourceModule, payload, logList.Select(row => row.SourceModule).Distinct().ToArray());
         }
 
         return GameFrameX.Core.Export.DataExportHelper.BuildFileStreamResult(payload);
