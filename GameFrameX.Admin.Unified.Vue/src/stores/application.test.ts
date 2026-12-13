@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {createPinia, setActivePinia} from 'pinia';
+import {getBackEndControlRoutes} from '../router/backEnd';
 import {useApplicationStore} from './application';
 import {useServerStore} from './server';
 import {useTagsViewRoutesStore} from './tagsViewRoutes';
@@ -12,7 +13,7 @@ vi.mock('../api/application', () => ({Application: class Application {}}));
 vi.mock('../api/globalMenu', () => ({GlobalMenu: class GlobalMenu {}}));
 vi.mock('../utils/axiosUtils', () => ({getAPI: () => ({applicationMyListPost: myList, globalMenuOwnButtonPermListGet: buttons})}));
 vi.mock('./userInfo', () => ({useUserInfoStore: () => user}));
-vi.mock('../router/backEnd', () => ({refreshApplicationRoutes: vi.fn(async () => undefined)}));
+vi.mock('../router/backEnd', () => ({clearApplicationMenu: vi.fn(), refreshApplicationRoutes: vi.fn(), getBackEndControlRoutes: vi.fn(async () => []), installApplicationMenu: vi.fn()}));
 vi.mock('../api/gameArea', () => ({gameAreaPagePost: vi.fn(async () => ({data: {data: {items: []}}}))}));
 
 beforeEach(() => {
@@ -62,6 +63,36 @@ describe('application context', () => {
         expect(useServerStore().servers).toEqual([]);
         expect(useTagsViewRoutesStore().tagsViewList).toEqual([]);
         expect(user.userInfos.authBtnList).toEqual(['application:add']);
+    });
+
+    it('requires successful membership, buttons and menu before making a route ready', async () => {
+        local.set('selectedApplication:alice', '101');
+        const store = useApplicationStore();
+        await store.initialize('alice');
+        let release!: () => void;
+        const menu = new Promise<void>(resolve => { release = resolve; });
+        vi.mocked(getBackEndControlRoutes).mockImplementationOnce(async () => { await menu; return []; });
+        const check = store.verifyRoute();
+        expect(store.ready).toBe(false);
+        expect(store.loading).toBe(true);
+        await vi.waitFor(() => expect(getBackEndControlRoutes).toHaveBeenCalled());
+        expect(store.ready).toBe(false);
+        release();
+        await check;
+        expect(store.ready).toBe(true);
+        expect(store.selectedApplicationId).toBe('101');
+    });
+
+    it('discards the context when the route menu cannot be verified', async () => {
+        local.set('selectedApplication:alice', '101');
+        const store = useApplicationStore();
+        await store.initialize('alice');
+        vi.mocked(getBackEndControlRoutes).mockRejectedValueOnce(new Error('unavailable'));
+        await expect(store.verifyRoute()).rejects.toThrow('unavailable');
+        expect(store.loadFailed).toBe(true);
+        expect(store.ready).toBe(false);
+        expect(store.selectedApplicationId).toBe('');
+        expect(user.userInfos.authBtnList).toEqual([]);
     });
 
     it('rejects a stale selector option after its membership disappeared', async () => {

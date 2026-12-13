@@ -18,15 +18,34 @@ const applicationContextRoute: RouteRecordRaw = {
     meta: {title: 'message.menu.applicationManagement', isHide: true, isKeepAlive: false},
 };
 
-export async function refreshApplicationRoutes(preservePage = false): Promise<void> {
+export async function refreshApplicationRoutes(preservePage = false, isCurrent = () => true): Promise<void> {
     const current = router.currentRoute.value;
-    const routes = await getBackEndControlRoutes();
+    const menu = await getBackEndControlRoutes();
+    if (!isCurrent()) return;
+    await installApplicationMenu(menu);
+    if (!isCurrent() || (preservePage && current.name && router.hasRoute(current.name))) return;
+    await router.replace('/application-context');
+}
+
+let installedMenu = '';
+
+export function clearApplicationMenu(): void {
+    installedMenu = '';
+    for (const route of dynamicRoutes) if (route.name && router.hasRoute(route.name)) router.removeRoute(route.name);
+    dynamicRoutes[0].children = [];
+    for (const route of NOT_FOUND_AND_NO_POWER) if (!router.hasRoute(route.name)) router.addRoute(route);
+}
+
+/** 单独更新匹配器，允许路由守卫在提交目标导航之前核对最新菜单。 */
+export async function installApplicationMenu(routes: Awaited<ReturnType<typeof getBackEndControlRoutes>>, onlyIfChanged = false) {
+    const signature = JSON.stringify(routes);
+    if (onlyIfChanged && signature === installedMenu) return false;
+    installedMenu = signature;
     dynamicRoutes[0].children = [...backEndComponent(routes), applicationContextRoute];
-    // 移除旧的整棵动态路由，旧链接和浏览器返回都必须重新匹配当前权限。
     for (const route of dynamicRoutes) if (route.name && router.hasRoute(route.name)) router.removeRoute(route.name);
     await setAddRoute();
     await setFilterMenuAndCacheTagsViewRoutes();
-    await router.replace(preservePage && current.name && router.hasRoute(current.name) ? current.fullPath : '/application-context');
+    return true;
 }
 
 // 后端控制路由
@@ -59,11 +78,7 @@ export async function initBackEndControlRoutes() {
     await useUserInfoStore().setDictList();
     // 获取路由菜单数据
     const res = await getBackEndControlRoutes();
-    dynamicRoutes[0].children = [...backEndComponent(res), applicationContextRoute];
-    // 添加动态路由
-    await setAddRoute();
-    // 设置路由到 pinia routesList 中（已处理成多级嵌套路由）及缓存多级嵌套数组处理后的一维数组
-    setFilterMenuAndCacheTagsViewRoutes();
+    await installApplicationMenu(res);
 }
 
 /**

@@ -127,8 +127,8 @@ const initTagsView = async () => {
         storesKeepALiveNames.addCachedView(v);
       }
     });
-    await addTagsView(route.path, <RouteToFrom>route);
   }
+  await addTagsView(route.path, <RouteToFrom>route);
   // 初始化当前元素(li)的下标
   getTagsRefsIndex(state.routePath);
 };
@@ -231,20 +231,12 @@ const onTagsClick = (v: RouteItem, k: number) => {
   router.push(v);
 };
 // 页面加载前
-onBeforeMount(() => {
-  // 监听非本页面调用 0 刷新当前，1 关闭当前，2 关闭其它，3 关闭全部 4 当前页全屏
-  mittBus.on('onCurrentContextmenuClick', (data: RouteItem) => {
-    // 通过方法点击关闭 tagsView
-    data.isFnClick = true;
-    onCurrentContextmenuClick(data);
-  });
-});
-// 页面卸载时
-onUnmounted(() => {
-  // 取消非本页面调用监听
-  mittBus.off('onCurrentContextmenuClick', () => {
-  });
-});
+const clickContextMenu = (data: RouteItem) => {
+  data.isFnClick = true;
+  onCurrentContextmenuClick(data);
+};
+onBeforeMount(() => mittBus.on('onCurrentContextmenuClick', clickContextMenu));
+onUnmounted(() => mittBus.off('onCurrentContextmenuClick', clickContextMenu));
 // 页面加载时
 onMounted(() => {
   // 初始化 pinia 中的 tagsViewRoutes 列表

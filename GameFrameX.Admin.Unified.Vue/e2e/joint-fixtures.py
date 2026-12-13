@@ -215,7 +215,15 @@ class Fixture:
             areas = self.rows('SELECT id FROM game_area_entity WHERE application_id='+str(apps[label])+' ORDER BY id')
             for n in range(2 if label == 'A' else 1):
                 self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], role_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
-        return dict(E2E_ACCOUNT='operations_read', E2E_PASSWORD=password, E2E_OPERATIONS_APPLICATION_ID=str(apps['A']), E2E_OPERATIONS_VISIBLE_MARKER='operations-A-marker', E2E_OPERATIONS_HIDDEN_MARKER='operations-B-marker')
+        # 独立历史回归账号，沿用真实只读角色，避免影响原 operations_read 的单应用断言。
+        env = dict(E2E_ACCOUNT='operations_read', E2E_PASSWORD=password, E2E_OPERATIONS_APPLICATION_ID=str(apps['A']), E2E_OPERATIONS_VISIBLE_MARKER='operations-A-marker', E2E_OPERATIONS_HIDDEN_MARKER='operations-B-marker')
+        for scenario in ['back', 'forward', 'tab', 'reload', 'navigate', 'allowed', 'failure']:
+            uid, secret = self.account('history_' + scenario)
+            for app in apps.values():
+                self.grant(app, uid, [role])
+            env['E2E_HISTORY_' + scenario.upper() + '_ID'] = str(uid)
+            env['E2E_HISTORY_' + scenario.upper() + '_PASSWORD'] = secret
+        return env
 
     def normal(self, app, provision_port, merge_port, online_port):
         # Parameterized existing harness-data preparation; all writes use formal APIs.
@@ -474,7 +482,7 @@ def run(args):
             edge('business', ['e2e/tests/application-business-acceptance.e2e.ts'], business_env)
         if 'operations' in selected:
             fixture.login()
-            edge('operations', ['e2e/tests/application-operations-read.e2e.ts'], fixture.operations())
+            edge('operations', ['e2e/tests/application-operations-read.e2e.ts', 'e2e/tests/application-history.e2e.ts'], fixture.operations())
         if 'normal' in selected:
             fixture.login()
             fixture.app(env['E2E_APPLICATION_NAME'], 'C415_HARNESS_A')

@@ -114,15 +114,13 @@ export function useTagsViewScroll(deps: { tagsViewList: Ref<RouteItem[]>; state:
     // 拖动问题，https://gitee.com/lyt-top/vue-next-admin/issues/I3ZRRI
     window.addEventListener('resize', onSortableResize);
     // 监听布局配置界面开启/关闭拖拽
-    mittBus.on('openOrCloseSortable', () => {
-      initSortable();
-    });
+    mittBus.on('openOrCloseSortable', initSortable);
   });
   // 页面卸载时
   onUnmounted(() => {
     // 取消监听布局配置界面开启/关闭拖拽
-    mittBus.off('openOrCloseSortable', () => {
-    });
+    mittBus.off('openOrCloseSortable', initSortable);
+    if (state.sortable.el) state.sortable.destroy();
     // 取消窗口 resize 监听
     window.removeEventListener('resize', onSortableResize);
   });

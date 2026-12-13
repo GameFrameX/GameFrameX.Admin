@@ -1,4 +1,5 @@
-import {createRouter, createWebHashHistory} from 'vue-router';
+import {nextTick, ref} from 'vue';
+import {createRouter, createWebHashHistory, type RouteLocationNormalized} from 'vue-router';
 import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
 import pinia from '../stores/index';
@@ -102,10 +103,29 @@ export function formatTwoStageRoutes(arr: any) {
     return newArr;
 }
 
+// 核权期间整个壳（包括传送到 body 的对话框）离开 DOM。仅最新的已提交导航可以恢复它。
+export const navigationAccess = ref<'checking' | 'failed' | 'ready'>('ready');
+let pendingRoute: RouteLocationNormalized | undefined;
+let retryPath = '';
+
+export function retryNavigation() {
+    const {path, query, hash} = router.resolve(retryPath || router.currentRoute.value.fullPath);
+    return router.replace({path, query, hash, force: true});
+}
+
+// 浏览器整页往返缓存可绕过 SPA 守卫。冻结前卸载，恢复时重新走正常路由。
+window.addEventListener('pagehide', event => {
+    if (event.persisted && session.get('token')) navigationAccess.value = 'checking';
+});
+window.addEventListener('pageshow', event => {
+    if (event.persisted && session.get('token')) void retryNavigation();
+});
+
 // 路由加载前
-router.beforeEach(async (to, from) => {
+router.beforeEach(async (to) => {
     NProgress.configure({showSpinner: false});
     if (to.meta.title) NProgress.start();
+    pendingRoute = to;
     const token = session.get('token');
     if (!token) useApplicationStore(pinia).reset();
     if (to.path === '/login' && !token) {
@@ -121,22 +141,54 @@ router.beforeEach(async (to, from) => {
         NProgress.done();
         return '/application-context';
     }
-    // 上下文重建期间不允许旧菜单或浏览器返回重新挂载业务页面。
-    if (useApplicationStore(pinia).loading && to.path !== '/application-context') return false;
+    const application = useApplicationStore(pinia);
     const storesRoutesList = useRoutesListStore(pinia);
     const {routesList} = storeToRefs(storesRoutesList);
-    if (routesList.value.length === 0) {
-        if (useThemeConfigStore(pinia).themeConfig.isRequestRoutes) {
-            const noPower = await initBackEndControlRoutes();
-            if (noPower) {
-                clearTokens();
-                showWarning(t('message.login.account.noPermission'));
-                return '/login';
+    const requestRoutes = useThemeConfigStore(pinia).themeConfig.isRequestRoutes;
+    // 显式切换应用时，菜单重建本身会跳转至选择页。
+    if (application.loading && navigationAccess.value !== 'checking' && to.path !== '/application-context') return false;
+    const bootstrap = routesList.value.length === 0;
+    const contextPage = to.path === '/application-context';
+    const verifyContextPage = !!application.selectedApplicationId && !application.loading;
+    if (bootstrap || (requestRoutes && (!contextPage || verifyContextPage))) {
+        navigationAccess.value = 'checking';
+        retryPath = to.fullPath;
+        await nextTick();
+        if (pendingRoute !== to) return false;
+        // push 的目标尚未写入浏览器历史；pop/reload 的目标已是当前历史项。
+        const previousId = application.selectedApplicationId;
+        const entry = window.history.state;
+        const entryApplication = entry?.current === to.fullPath ? entry.applicationId : undefined;
+        try {
+            if (bootstrap) {
+                if (requestRoutes) {
+                    const noPower = await initBackEndControlRoutes();
+                    if (noPower) {
+                        clearTokens();
+                        showWarning(t('message.login.account.noPermission'));
+                        return '/login';
+                    }
+                } else {
+                    await initFrontEndControlRoutes();
+                }
+            } else {
+                await application.verifyRoute();
             }
-            return {path: to.path, query: to.query};
+            if (pendingRoute !== to) return false;
+            const expectedId = entryApplication || previousId;
+            if (!contextPage && expectedId && expectedId !== application.selectedApplicationId) {
+                return {path: '/application-context', replace: true, force: true};
+            }
+            const matched = router.resolve(to.fullPath);
+            if (matched.name === 'notFound' && !application.selectedApplicationId) return '/application-context';
+            if (to.matched.at(-1) !== matched.matched.at(-1)) {
+                if (!bootstrap && matched.name === 'notFound') return '/401';
+                return to.fullPath;
+            }
+        } catch {
+            if (pendingRoute === to) navigationAccess.value = 'failed';
+            return false;
         }
-        await initFrontEndControlRoutes();
-        return {path: to.path, query: to.query};
     }
     if (to.path.startsWith('/audit/log')) {
         return router.hasRoute('applicationAudit') ? '/audit/application' : '/401';
@@ -145,7 +197,12 @@ router.beforeEach(async (to, from) => {
 });
 
 // 路由加载后
-router.afterEach(() => {
+router.afterEach((to, _from, failure) => {
+    if (!failure && pendingRoute === to) {
+        navigationAccess.value = 'ready';
+        retryPath = '';
+        router.options.history.replace(to.fullPath, {applicationId: useApplicationStore(pinia).selectedApplicationId});
+    }
     NProgress.done();
 });
 

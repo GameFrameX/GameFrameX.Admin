@@ -80,16 +80,15 @@ watch(() => application.ready, ready => {
     getIframeListRoutes();
   }
 });
-onBeforeMount(() => {
-  mittBus.on('onTagsViewRefreshRouterView', (fullPath: string) => {
-    state.refreshRouterViewKey = '';
-    state.iframeRefreshKey = '';
-    nextTick(() => {
-      state.refreshRouterViewKey = fullPath;
-      state.iframeRefreshKey = fullPath;
-    });
+const refreshView = (fullPath: string) => {
+  state.refreshRouterViewKey = '';
+  state.iframeRefreshKey = '';
+  nextTick(() => {
+    state.refreshRouterViewKey = fullPath;
+    state.iframeRefreshKey = fullPath;
   });
-});
+};
+onBeforeMount(() => mittBus.on('onTagsViewRefreshRouterView', refreshView));
 // 页面加载时
 onMounted(() => {
   getIframeListRoutes();
@@ -105,8 +104,7 @@ onMounted(() => {
 });
 // 页面卸载时
 onUnmounted(() => {
-  mittBus.off('onTagsViewRefreshRouterView', () => {
-  });
+  mittBus.off('onTagsViewRefreshRouterView', refreshView);
 });
 // 监听路由变化，防止 tagsView 多标签时，切换动画消失
 // https://toscode.gitee.com/lyt-top/vue-next-admin/pulls/38/files

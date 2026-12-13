@@ -1,1 +1,1 @@
-export default { applicationContext: { select: '애플리케이션 선택', empty: '허용된 애플리케이션이 없습니다', prompt: '운영 데이터를 보려면 애플리케이션을 선택하세요', selected: '메뉴에서 허용된 기능을 선택하세요', failed: '애플리케이션을 불러오지 못했습니다. 다시 시도하세요', retry: '애플리케이션 다시 불러오기', count: '허용된 애플리케이션: {count}' } };
+export default { applicationContext: { checking: '애플리케이션 권한을 확인하고 있습니다…', select: '애플리케이션 선택', empty: '허용된 애플리케이션이 없습니다', prompt: '운영 데이터를 보려면 애플리케이션을 선택하세요', selected: '메뉴에서 허용된 기능을 선택하세요', failed: '애플리케이션을 불러오지 못했습니다. 다시 시도하세요', retry: '애플리케이션 다시 불러오기', count: '허용된 애플리케이션: {count}' } };

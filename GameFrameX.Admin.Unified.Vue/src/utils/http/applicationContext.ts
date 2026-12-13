@@ -22,6 +22,11 @@ const independentActions: Record<string, true | undefined> = {
     'file/uploadavatar': true, 'file/uploadsignature': true, 'file/selfsignature': true,
 };
 
+const navigationReads = new Set([
+    'application/mylist', 'systemauth/watermarkconfig', 'systemconst/list',
+    'globaldictionarytype/alldictlist', 'gamearea/page',
+]);
+
 let applicationId = '';
 let generation = 0;
 let authorizationVersion = '';
@@ -72,6 +77,8 @@ export function applyApplicationRequestContext(config: InternalAxiosRequestConfi
     if (apiIndex < 0) return config;
     const service = segments[apiIndex + 1] ?? '';
     const action = `${service}/${segments[apiIndex + 2] ?? ''}`;
+    // 进入路由依赖的读取须能退出等待，超时后由壳提供重试入口。
+    if (!config.timeout && (contextualSelf[action] || navigationReads.has(action))) config.timeout = 15000;
     const contextual = contextualSelf[action];
     if (!contextual && (independentServices[service] || independentActions[action])) return config;
     if (applicationId) config.headers.set('X-Application-Id', applicationId);

@@ -1,15 +1,25 @@
 <template>
   <div>
-    <router-view/>
+    <section v-if="navigationAccess !== 'ready' || (application.loadFailed && route.path !== '/login')" class="p-4" role="status" data-testid="route-access">
+      <template v-if="navigationAccess === 'failed' || application.loadFailed">
+        <p>{{ t('applicationContext.failed') }}</p>
+        <Button :label="t('applicationContext.retry')" @click="retryNavigation" />
+      </template>
+      <template v-else>{{ t('applicationContext.checking') }}</template>
+    </section>
+    <router-view v-else/>
     <CloseFull/>
     <Upgrade v-if="needUpdate"/>
   </div>
   <Toast position="top-right" />
-  <AppConfirmDialog />
+  <AppConfirmDialog v-if="navigationAccess === 'ready' && !application.loadFailed" />
 </template>
 
 <script setup lang="ts" name="app">
 import {defineAsyncComponent, ref, onMounted, onUnmounted, nextTick, watch} from 'vue';
+import Button from 'primevue/button';
+import {navigationAccess, retryNavigation} from './router';
+import {useApplicationStore} from './stores/application';
 import {useRoute} from 'vue-router';
 import {useI18n} from 'vue-i18n';
 import {storeToRefs} from 'pinia';
@@ -32,7 +42,8 @@ const CloseFull = defineAsyncComponent(() => import('/@/layout/navigationBars/to
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
 const Upgrade = defineAsyncComponent(() => import('/@/layout/upgrade/index.vue'));
 
-const {locale} = useI18n();
+const application = useApplicationStore();
+const {locale, t} = useI18n();
 const primeVue = usePrimeVue();
 const toast = useToast();
 const confirm = useConfirm();
