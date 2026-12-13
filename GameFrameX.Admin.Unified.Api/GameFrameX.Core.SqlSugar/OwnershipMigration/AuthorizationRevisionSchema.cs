@@ -1,0 +1,37 @@
+using SqlSugar;
+
+namespace GameFrameX.Core.SqlSugar.OwnershipMigration;
+
+/// <summary>PostgreSQL 授权代次。数据库触发器与授权写入同事务提交，回滚不推进代次。宿主仅需读取单例行。</summary>
+public static class AuthorizationRevisionSchema
+{
+    public const string ReadSql = "SELECT revision FROM application_authorization_revision WHERE id = 1";
+    private const string Trigger = "advance_authorization_revision";
+    private static readonly string[] Tables = {
+        "application_entity", "application_member_entity", "user_entity", "system_user_entity", "user_role_entity",
+        "role_entity", "role_menu_entity", "global_menu_entity", "global_menu_endpoint_entity", "global_api_endpoint_entity"
+    };
+
+    /// <summary>新装和已有 PostgreSQL 升级使用相同的触发器。只对已存在的授权表安装，重复调用保持代次不变。</summary>
+    public static bool Install(ISqlSugarClient db)
+    {
+        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return false;
+        var installed = db.Ado.GetInt("SELECT COUNT(*) FROM pg_class WHERE oid = to_regclass('application_authorization_revision')") == 1;
+        if (!installed)
+        {
+            db.Ado.ExecuteCommand("CREATE TABLE application_authorization_revision (id smallint PRIMARY KEY CHECK (id=1), revision bigint NOT NULL); INSERT INTO application_authorization_revision VALUES (1,1)");
+            db.Ado.ExecuteCommand("CREATE FUNCTION advance_authorization_revision() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN UPDATE application_authorization_revision SET revision=revision+1 WHERE id=1; RETURN NULL; END $$");
+        }
+        var changed = !installed;
+        foreach (var table in Tables)
+        {
+            if (!db.DbMaintenance.IsAnyTable(table, false)) continue;
+            if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_trigger WHERE tgrelid=to_regclass(@table) AND tgname=@trigger AND tgenabled IN ('O','A')",
+                    new { table, trigger = Trigger }) > 0) continue;
+            var update = table is "user_entity" or "system_user_entity" ? "UPDATE OF is_deleted, is_enabled, account_type" : "UPDATE";
+            db.Ado.ExecuteCommand($"CREATE OR REPLACE TRIGGER {Trigger} AFTER INSERT OR {update} OR DELETE OR TRUNCATE ON {table} FOR EACH STATEMENT EXECUTE FUNCTION advance_authorization_revision()");
+            changed = true;
+        }
+        return changed;
+    }
+}

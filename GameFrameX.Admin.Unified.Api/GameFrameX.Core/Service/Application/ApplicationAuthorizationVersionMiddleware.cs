@@ -1,11 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
 using GameFrameX.Core.Service.Menu;
+using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Service.User;
 
 namespace GameFrameX.Core.Service.Application;
 
-/// <summary>为已认证 Admin API 响应生成当前主体的授权版本，涵盖可选应用和当前应用的菜单动作。</summary>
+/// <summary>为已认证 Admin 请求返回授权变更指纹。PostgreSQL 从主库读取已提交的代次，权限变更回滚时保持原值。</summary>
 public sealed class ApplicationAuthorizationVersionMiddleware
 {
     public const string HeaderName = "X-Authorization-Version";
@@ -19,9 +20,19 @@ public sealed class ApplicationAuthorizationVersionMiddleware
         {
             var services = http.RequestServices;
             var user = services.GetRequiredService<CurrentUserContext>().UserId;
-            var menus = await services.GetRequiredService<GlobalMenuService>().GetOwnMenuIdListAsync();
-            var applications = await new ApplicationAuthorizationService(services.GetRequiredService<ISqlSugarClient>()).GetAccessibleApplicationIdsAsync(user);
-            var state = string.Join(",", applications.Order()) + "|" + string.Join(",", menus.Order());
+            var db = services.GetRequiredService<ISqlSugarClient>();
+            string state;
+            if (db.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL)
+            {
+                var revision = await db.Ado.GetLongAsync(AuthorizationRevisionSchema.ReadSql);
+                state = $"{user}|{revision}";
+            }
+            else
+            {
+                var menus = await services.GetRequiredService<GlobalMenuService>().GetOwnMenuIdListAsync();
+                var applications = await new ApplicationAuthorizationService(db).GetAccessibleApplicationIdsAsync(user);
+                state = string.Join(",", applications.Order()) + "|" + string.Join(",", menus.Order());
+            }
             http.Response.Headers[HeaderName] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)));
         }
         await _next(http);

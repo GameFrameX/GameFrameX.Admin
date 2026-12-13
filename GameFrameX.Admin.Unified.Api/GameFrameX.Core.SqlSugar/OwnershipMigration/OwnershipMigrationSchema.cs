@@ -151,15 +151,17 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         }
 
         EnsureOperationalIndexes(db);
+        AuthorizationRevisionSchema.Install(db);
     }
 
     /// <summary>为已完成归属迁移的数据库补齐运营约束。保持原归属、检查点及授权数据。</summary>
     public bool UpgradeOperationalSchema(ISqlSugarClient db)
     {
+        var revisionInstalled = AuthorizationRevisionSchema.Install(db);
         var differences = Verify(db).Differences;
         if (!differences.Any(item => item.Code == "schema_operational_index" || item.Code == "schema_column_missing"
             && new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key)
-            || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return QuarantineUnattributedMail(db) > 0;
+            || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return QuarantineUnattributedMail(db) > 0 || revisionInstalled;
         PrepareOperationalColumns(db);
         var table = Table(db, typeof(GameOrderEntity));
         if (Exists(db, table))

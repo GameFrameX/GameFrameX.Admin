@@ -28,6 +28,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
     {
         using var scope = _fixture.App.Services.CreateScope();
         var db = _fixture.Database.Db;
+        GameFrameX.Core.SqlSugar.OwnershipMigration.AuthorizationRevisionSchema.Install(db);
         var route = "api/file/page";
         var role = _fixture.MailAuditorRole;
         var actor = Fixture.MailAuditor;
@@ -51,9 +52,17 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
         Assert.Equal(initial, await Version());
         var current = await db.Queryable<RoleMenuEntity>().SingleAsync(row => row.RoleId == role && row.MenuId == MailButton);
         await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == current.Id).ExecuteCommandAsync();
-        try { Assert.NotEqual(initial, await Version()); }
+        string revoked;
+        try { revoked = await Version(); Assert.NotEqual(initial, revoked); }
         finally { await db.Insertable(current).ExecuteCommandAsync(); }
-        Assert.Equal(initial, await Version());
+        var restored = await Version();
+        Assert.NotEqual(revoked, restored);
+        Assert.NotEqual(initial, restored);
+        Assert.True(await db.Queryable<RoleMenuEntity>().AnyAsync(row => row.Id == current.Id));
+        await db.Ado.BeginTranAsync();
+        try { await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == current.Id).ExecuteCommandAsync(); }
+        finally { await db.Ado.RollbackTranAsync(); }
+        Assert.Equal(restored, await Version());
     }
 
     [SkippableTheory]
