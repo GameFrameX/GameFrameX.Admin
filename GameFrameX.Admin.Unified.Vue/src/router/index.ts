@@ -107,6 +107,8 @@ export function formatTwoStageRoutes(arr: any) {
 export const navigationAccess = ref<'checking' | 'failed' | 'ready'>('ready');
 let pendingRoute: RouteLocationNormalized | undefined;
 let retryPath = '';
+// 更新动态匹配器后 Vue Router 会重新进入守卫。只交接本次重定向的已核验记录。
+let verifiedRematch: {origin: RouteLocationNormalized; path: string; record: RouteLocationNormalized['matched'][number] | undefined; revision: number} | undefined;
 
 export function retryNavigation() {
     const {path, query, hash} = router.resolve(retryPath || router.currentRoute.value.fullPath);
@@ -125,6 +127,8 @@ window.addEventListener('pageshow', event => {
 router.beforeEach(async (to) => {
     NProgress.configure({showSpinner: false});
     if (to.meta.title) NProgress.start();
+    const rematch = verifiedRematch;
+    verifiedRematch = undefined;
     pendingRoute = to;
     const token = session.get('token');
     if (!token) useApplicationStore(pinia).reset();
@@ -147,10 +151,12 @@ router.beforeEach(async (to) => {
     const requestRoutes = useThemeConfigStore(pinia).themeConfig.isRequestRoutes;
     // 显式切换应用时，菜单重建本身会跳转至选择页。
     if (application.loading && navigationAccess.value !== 'checking' && to.path !== '/application-context') return false;
+    const alreadyVerified = rematch && to.redirectedFrom === rematch.origin && to.fullPath === rematch.path
+        && to.matched.at(-1) === rematch.record && application.revision === rematch.revision && application.ready && !application.loading;
     const bootstrap = routesList.value.length === 0;
     const contextPage = to.path === '/application-context';
     const verifyContextPage = !!application.selectedApplicationId && !application.loading;
-    if (bootstrap || (requestRoutes && (!contextPage || verifyContextPage))) {
+    if (!alreadyVerified && (bootstrap || (requestRoutes && (!contextPage || verifyContextPage)))) {
         navigationAccess.value = 'checking';
         retryPath = to.fullPath;
         await nextTick();
@@ -183,6 +189,7 @@ router.beforeEach(async (to) => {
             if (matched.name === 'notFound' && !application.selectedApplicationId) return '/application-context';
             if (to.matched.at(-1) !== matched.matched.at(-1)) {
                 if (!bootstrap && matched.name === 'notFound') return '/401';
+                verifiedRematch = {origin: to.redirectedFrom ?? to, path: to.fullPath, record: matched.matched.at(-1), revision: application.revision};
                 return to.fullPath;
             }
         } catch {
