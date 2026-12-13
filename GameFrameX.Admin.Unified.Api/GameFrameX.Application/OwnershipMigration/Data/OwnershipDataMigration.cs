@@ -17,6 +17,16 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
 {
     private const string ReviewTable = "system_ownership_review_entity";
     private const string ProfileTable = "game_app_player_profile_entity";
+    private readonly OwnershipFileScopeMap fileScopeMap;
+
+    /// <summary>默认不提供历史文件归类映射；任何未知归属的 <c>file_entity</c> 行均按默认阻断原则拒绝迁移。</summary>
+    public OwnershipDataMigration() : this(OwnershipFileScopeMap.Empty) { }
+
+    /// <summary>使用经运维显式确认的文件归类映射；未覆盖的历史文件行仍阻断迁移。</summary>
+    public OwnershipDataMigration(OwnershipFileScopeMap? fileScopeMap)
+    {
+        this.fileScopeMap = fileScopeMap ?? OwnershipFileScopeMap.Empty;
+    }
     private static readonly HashSet<string> Direct = Names(@"
         app_signature_key channel_definition client_api_policy email_config game_announcement
         game_anti_cheat_event game_app_asset_package game_app_asset_package_version game_app_device
@@ -49,14 +59,14 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     private static readonly HashSet<string> SharedOnly = Names("game_anti_cheat_event game_rank_entry game_report game_user_archive game_user_email game_user_logout_record game_user_reward");
     private static readonly HashSet<string> Audit = Names("log_audit log_diff log_exception log_operation log_visit system_log_audit system_log_diff system_log_exception system_log_operation system_log_visit system_log_operation_archive system_log_visit_archive");
 
-    private static readonly string[] MetadataColumns = { "id", "application_id", "area_id", "package_id", "parent_package_id", "channel_id", "classify_id", "category_id", "device_id", "device_group_id", "version_id", "penalty_id", "result_penalty_id", "template_id", "group_id", "mail_id", "game_shop_id", "user_id", "account_id", "role_id", "player_id", "order_id", "server_id", "target_server_id", "last_sync_server_id", "segment_id", "target_type", "target_id", "source_server_ids", "server_ids_json", "channel_ids_json", "player_id_list_json", "package", "package_name", "asset_package_name", "job_id", "job_scope", "file_scope", "event_scope", "source_module", "create_type", "job_type", "assembly_name", "script_code", "properties" };
+    private static readonly string[] MetadataColumns = { "id", "application_id", "area_id", "package_id", "parent_package_id", "channel_id", "classify_id", "category_id", "device_id", "device_group_id", "version_id", "penalty_id", "result_penalty_id", "template_id", "group_id", "mail_id", "game_shop_id", "user_id", "account_id", "role_id", "player_id", "order_id", "server_id", "target_server_id", "last_sync_server_id", "segment_id", "target_type", "target_id", "source_server_ids", "server_ids_json", "channel_ids_json", "player_id_list_json", "package", "package_name", "asset_package_name", "job_id", "job_scope", "file_scope", "event_scope", "source_module", "owner_user_id", "create_type", "job_type", "assembly_name", "script_code", "properties" };
     /// <summary>只读核对原始结构、数量、身份和所有可识别关联；不要求预先增列。</summary>
-    public OwnershipMigrationResult Inspect(ISqlSugarClient db, OwnershipMigrationContext context) => Analyze(db, context, false).Result;
+    public OwnershipMigrationResult Inspect(ISqlSugarClient db, OwnershipMigrationContext context) => Analyze(db, context, false, fileScopeMap).Result;
 
     /// <summary>仅回填已核对的记录，保留全部外部标识；可在同一事务中重复调用。</summary>
     public void Apply(ISqlSugarClient db, OwnershipMigrationContext context)
     {
-        var plan = Analyze(db, context, false);
+        var plan = Analyze(db, context, false, fileScopeMap);
         if (plan.Result.HasBlockingDifferences)
             throw new InvalidOperationException("Ownership data contains blocking differences; inspect the migration report.");
         db.Ado.ExecuteCommand($"CREATE TABLE IF NOT EXISTS {Q(ReviewTable)} (table_name varchar(128) NOT NULL, record_key varchar(128) NOT NULL, reason_code varchar(64) NOT NULL, PRIMARY KEY(table_name,record_key))");
@@ -87,9 +97,9 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     }
 
     /// <summary>只读复核已回填归属、可信档案集合及未知审计隔离登记。</summary>
-    public OwnershipMigrationResult Verify(ISqlSugarClient db, OwnershipMigrationContext context) => Analyze(db, context, true).Result;
+    public OwnershipMigrationResult Verify(ISqlSugarClient db, OwnershipMigrationContext context) => Analyze(db, context, true, fileScopeMap).Result;
 
-    private static Plan Analyze(ISqlSugarClient db, OwnershipMigrationContext context, bool verify)
+    private static Plan Analyze(ISqlSugarClient db, OwnershipMigrationContext context, bool verify, OwnershipFileScopeMap fileScopeMap)
     {
         var plan = new Plan();
         if (context.ApplicationId <= 0)
@@ -118,6 +128,15 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
             {
                 foreach (var group in rows.GroupBy(row => row.Key).Where(group => group.Count() > 1))
                     Add(plan, name, group.Key, "DuplicateIdentity", "Primary identity occurs more than once.");
+            }
+        }
+        if (fileScopeMap.Entries.Count > 0)
+        {
+            var existingFileIds = plan.Tables.GetValueOrDefault("file_entity")?.Rows.Select(row => row.Id).ToHashSet() ?? new HashSet<long>();
+            foreach (var entry in fileScopeMap.Entries.Values.OrderBy(item => item.FileId))
+            {
+                if (!existingFileIds.Contains(entry.FileId))
+                    Add(plan, "file_entity", entry.FileId.ToString(CultureInfo.InvariantCulture), "UnknownMappedFile", "Explicit file scope mapping references a non-existent file_entity record.");
             }
         }
         foreach (var table in plan.Tables.Values)
@@ -153,7 +172,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
                 }
                 if ((SharedOnly.Contains(table.Name) || table.Name == "game_penalty_entity") && row.Number("application_id") <= 0 && !TrustedEvent(plan, table, row))
                     Add(plan, table.Name, row.Key, "SharedIdentityOnly", "Shared account, email or target identity does not prove the application of this historical event.");
-                CheckReferences(plan, table, row);
+                CheckReferences(plan, table, row, context, verify, fileScopeMap);
                 if (verify && table.Name == "system_job_detail_entity")
                 {
                     var scope = JobScope(plan, row);
@@ -173,7 +192,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         return plan;
     }
 
-    private static void CheckReferences(Plan plan, Table table, Row row)
+    private static void CheckReferences(Plan plan, Table table, Row row, OwnershipMigrationContext context, bool verify, OwnershipFileScopeMap fileScopeMap)
     {
         var name = table.Name;
         if (Platform.Contains(name) || name == ProfileTable) return;
@@ -256,7 +275,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
             LinkValue(plan, table, row, "code", row.Text("code"), "game_redeem_code_entity", "code");
             Link(plan, table, row, "player_id", "game_role_entity", required: true);
         }
-        if (Mixed.Contains(name)) CheckMixed(plan, table, row);
+        if (Mixed.Contains(name)) CheckMixed(plan, table, row, context, verify, fileScopeMap);
     }
 
     private static bool TrustedEvent(Plan plan, Table table, Row row)
@@ -367,11 +386,11 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         catch (JsonException) { Add(plan, table.Name, row.Key, "InvalidReferenceArray", $"{column} must contain a numeric identity array; contents omitted."); }
     }
 
-    private static void CheckMixed(Plan plan, Table table, Row row)
+    private static void CheckMixed(Plan plan, Table table, Row row, OwnershipMigrationContext context, bool verify, OwnershipFileScopeMap fileScopeMap)
     {
         if (table.Name == "file_entity")
         {
-            if (row.Text("file_scope").Length == 0 || row.Text("file_scope") == "Unknown") Add(plan, table.Name, row.Key, "UnknownFileScope", "Storage connection or uploader does not establish file ownership.");
+            CheckFile(plan, table, row, context, verify, fileScopeMap);
             return;
         }
         var job = row.Text("job_id");
@@ -388,6 +407,152 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         if (table.Rows.Count(candidate => candidate.Text("job_id") == job) != 1)
             Add(plan, table.Name, row.Key, "DuplicateJobIdentity", "JobId must resolve exactly once before triggers inherit ownership.");
     }
+
+    /// <summary>
+    /// 核对历史与现存 <c>file_entity</c> 归属：未标明范围且无显式映射的行一律阻断；
+    /// 显式映射经完整性与所有者复核后写入非阻断审计记录，已有归属若与映射冲突则拒绝覆盖。
+    /// </summary>
+    private static void CheckFile(Plan plan, Table table, Row row, OwnershipMigrationContext context, bool verify, OwnershipFileScopeMap fileScopeMap)
+    {
+        var currentScope = row.Text("file_scope");
+        var currentSource = row.Text("source_module");
+        var currentApplicationText = row.Text("application_id");
+        var currentApplication = row.Number("application_id");
+        var currentOwnerText = row.Text("owner_user_id");
+        var currentOwner = row.Number("owner_user_id");
+        var hasCurrentScope = currentScope.Length > 0 && currentScope != "Unknown";
+        var hasMapping = fileScopeMap.TryGet(row.Id, out var mapped);
+
+        if (!hasCurrentScope)
+        {
+            if (!hasMapping)
+            {
+                Add(plan, table.Name, row.Key, "UnknownFileScope", "Storage connection or uploader does not establish file ownership.");
+                return;
+            }
+            if (verify)
+            {
+                Add(plan, table.Name, row.Key, "FileScopeNotApplied", "Explicit file scope assignment was not persisted to file_entity.");
+                return;
+            }
+            if (mapped!.ApplicationId.HasValue && mapped.ApplicationId.Value != context.ApplicationId)
+            {
+                Add(plan, table.Name, row.Key, "ConflictingApplication", "Explicit file scope mapping application differs from MigrationApplicationId.");
+                return;
+            }
+            if (mapped.FileScope != "Application" && currentApplication > 0)
+            {
+                Add(plan, table.Name, row.Key, "ConflictingFileScope", "Existing file application_id conflicts with explicit non-application file scope assignment.");
+                return;
+            }
+            if (mapped.FileScope == "Self" && !HasAdminIdentity(plan, mapped.OwnerUserId!.Value))
+            {
+                Add(plan, table.Name, row.Key, "DanglingFileOwner", "Explicit Self file owner_user_id does not exist in user_entity or system_user_entity.");
+                return;
+            }
+            plan.FileAssignments[row.Id] = mapped;
+            plan.Result.Differences.Add(new(table.Name, row.Key, "FileScopeClassified", FormatFileScopeAudit(mapped, context.ApplicationId), false));
+            return;
+        }
+
+        var valid = true;
+        switch (currentScope)
+        {
+            case "Application":
+                if (currentApplication <= 0)
+                {
+                    Add(plan, table.Name, row.Key, "InvalidFileScope", "Application file must have a positive application_id.");
+                    valid = false;
+                }
+                if (!OwnershipFileScopeMap.IsValidSourceModule(currentSource))
+                {
+                    Add(plan, table.Name, row.Key, "InvalidFileScope", "Application file must have a valid ASCII alphanumeric source_module.");
+                    valid = false;
+                }
+                if (currentOwnerText.Length != 0)
+                {
+                    Add(plan, table.Name, row.Key, "InvalidFileScope", "Application file must not carry owner_user_id.");
+                    valid = false;
+                }
+                break;
+            case "Platform":
+                if (currentApplicationText.Length != 0)
+                {
+                    Add(plan, table.Name, row.Key, "ConflictingFileScope", "Platform file must have NULL application_id.");
+                    valid = false;
+                }
+                if (currentSource != "file")
+                {
+                    Add(plan, table.Name, row.Key, "InvalidFileScope", "Platform file must have source_module='file'.");
+                    valid = false;
+                }
+                if (currentOwnerText.Length != 0)
+                {
+                    Add(plan, table.Name, row.Key, "InvalidFileScope", "Platform file must not carry owner_user_id.");
+                    valid = false;
+                }
+                break;
+            case "Self":
+                if (currentApplicationText.Length != 0)
+                {
+                    Add(plan, table.Name, row.Key, "ConflictingFileScope", "Self file must have NULL application_id.");
+                    valid = false;
+                }
+                if (currentSource is not ("avatar" or "signature"))
+                {
+                    Add(plan, table.Name, row.Key, "InvalidFileScope", "Self file must have source_module 'avatar' or 'signature'.");
+                    valid = false;
+                }
+                if (currentOwner <= 0 || !HasAdminIdentity(plan, currentOwner))
+                {
+                    Add(plan, table.Name, row.Key, "DanglingFileOwner", "Self file owner_user_id is missing or does not exist in user_entity or system_user_entity.");
+                    valid = false;
+                }
+                break;
+            default:
+                Add(plan, table.Name, row.Key, "InvalidFileScope", "Unsupported file_scope value.");
+                valid = false;
+                break;
+        }
+
+        if (!valid || !hasMapping) return;
+        if (mapped!.ApplicationId.HasValue && mapped.ApplicationId.Value != context.ApplicationId)
+        {
+            Add(plan, table.Name, row.Key, "ConflictingApplication", "Explicit file scope mapping application differs from MigrationApplicationId.");
+            return;
+        }
+        var matches = currentScope == mapped.FileScope
+            && currentSource == mapped.SourceModule
+            && (mapped.FileScope == "Application"
+                ? currentApplication == context.ApplicationId && currentOwnerText.Length == 0
+                : mapped.FileScope == "Platform"
+                    ? currentApplicationText.Length == 0 && currentOwnerText.Length == 0
+                    : currentApplicationText.Length == 0 && currentOwner == mapped.OwnerUserId!.Value);
+        if (!matches)
+        {
+            Add(plan, table.Name, row.Key, "ConflictingFileScope", "Existing file attribution conflicts with explicit file scope assignment and will not be overwritten.");
+            return;
+        }
+        plan.Result.Differences.Add(new(table.Name, row.Key, "FileScopeClassified", FormatFileScopeAudit(mapped, context.ApplicationId), false));
+    }
+
+    private static bool HasAdminIdentity(Plan plan, long userId)
+    {
+        if (userId <= 0) return false;
+        var hasUsers = plan.Tables.TryGetValue("user_entity", out var users);
+        var hasSuperUsers = plan.Tables.TryGetValue("system_user_entity", out var superUsers);
+        if (!hasUsers && !hasSuperUsers) return true;
+        return (users?.Rows.Any(candidate => candidate.Id == userId) == true)
+            || (superUsers?.Rows.Any(candidate => candidate.Id == userId) == true);
+    }
+
+    private static string FormatFileScopeAudit(OwnershipFileScopeMap.Entry entry, long targetApplicationId) => entry.FileScope switch
+    {
+        "Application" => $"Explicit file scope assignment: Application (application_id={targetApplicationId}, source_module={entry.SourceModule}).",
+        "Platform" => $"Explicit file scope assignment: Platform (source_module={entry.SourceModule}).",
+        "Self" => $"Explicit file scope assignment: Self (source_module={entry.SourceModule}, owner_user_id={entry.OwnerUserId!.Value}).",
+        _ => "Explicit file scope assignment.",
+    };
 
     private static readonly Dictionary<string, Type> PlatformJobs = new(StringComparer.Ordinal)
     {
@@ -428,6 +593,30 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
 
     private static void ApplyMixed(ISqlSugarClient db, Plan plan, Table table, OwnershipMigrationContext context)
     {
+        if (table.Name == "file_entity")
+        {
+            if (plan.FileAssignments.Count == 0) return;
+            foreach (var column in new[] { "file_scope", "application_id", "source_module", "owner_user_id" })
+            {
+                if (!table.Columns.Contains(column))
+                    throw new InvalidOperationException("Ownership schema must prepare file ownership columns before data apply.");
+            }
+            foreach (var row in table.Rows)
+            {
+                if (!plan.FileAssignments.TryGetValue(row.Id, out var assignment)) continue;
+                // 明确写 SQL NULL，避免数据库驱动将无类型空参数解释为文本或零值。
+                if (assignment.FileScope == "Application")
+                    db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Application',application_id=@application,source_module=@source,owner_user_id=NULL WHERE id=@id",
+                        new { application = context.ApplicationId, source = assignment.SourceModule, id = row.Id });
+                else if (assignment.FileScope == "Platform")
+                    db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Platform',application_id=NULL,source_module=@source,owner_user_id=NULL WHERE id=@id",
+                        new { source = assignment.SourceModule, id = row.Id });
+                else if (assignment.FileScope == "Self")
+                    db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Self',application_id=NULL,source_module=@source,owner_user_id=@owner WHERE id=@id",
+                        new { source = assignment.SourceModule, owner = assignment.OwnerUserId!.Value, id = row.Id });
+            }
+            return;
+        }
         if (table.Name != "system_job_detail_entity") return;
         foreach (var row in table.Rows)
         {
@@ -453,6 +642,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         public Dictionary<string, Table> Tables { get; } = new(StringComparer.Ordinal);
         public List<OwnershipMigrationDifference> Reviews { get; } = new();
         public HashSet<long> Players { get; } = new();
+        public Dictionary<long, OwnershipFileScopeMap.Entry> FileAssignments { get; } = new();
     }
     private sealed class Row
     {
