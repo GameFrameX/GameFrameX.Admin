@@ -217,15 +217,32 @@ for (const scenario of scenarios) {
           // 管理员核对成员、有权后退和下一次前进使用相同的回环 IP。
           await new Promise(resolve => setTimeout(resolve, 1100));
           const nextCheck = page.waitForResponse(r => r.url().includes('/api/application/myList'));
+          const trend = page.waitForResponse(res => res.url().includes('/api/gameHome/onlineTrend') && res.request().method() === 'POST');
           await page.goForward();
           expect((await nextCheck).ok()).toBe(true);
+          await trend;
           await expect(page.locator('.home-kpi').first()).toBeVisible();
           const activeTab = page.getByRole('tab', { name: /^运营首页/ });
           await expect(activeTab).toBeVisible();
+          // 首页趋势拒绝会另发后台成员复核。只在标签刷新守卫的请求被扣住时断言，避免采到下一个响应。
+          await new Promise(resolve => setTimeout(resolve, 1100));
+          const atRefresh = latch();
+          const resumeRefresh = latch();
+          await page.route(myList, async route => {
+            atRefresh.release();
+            await resumeRefresh.promise;
+            await route.continue();
+          }, { times: 1 });
           const refresh = page.waitForResponse(res => res.url().includes('/api/gameHome/overview') && res.request().method() === 'POST');
-          await activeTab.getByRole('button', { name: '刷新', exact: true }).click();
+          try {
+            await activeTab.getByRole('button', { name: '刷新', exact: true }).click();
+            await atRefresh.promise;
+            await checkHidden(page);
+            expect(await page.evaluate(() => window.historyMembershipProbe)).toEqual({ checking: true, shell: false, dialog: false, oldText: false });
+          } finally {
+            resumeRefresh.release();
+          }
           expect((await refresh).ok()).toBe(true);
-          expect(await page.evaluate(() => window.historyMembershipProbe)).toEqual({ checking: true, shell: false, dialog: false, oldText: false });
         }
       } else {
         await expect(application(target)).toBeEnabled();
