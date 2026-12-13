@@ -65,6 +65,11 @@ public sealed class PurchaseRecoveryPostgresTests
         });
         await receiver.StartAsync();
         orderId = await GameOrderShipServiceTests.SeedOrderAsync(db, OrderStatusEnum.NotShipped, receiver.Urls.Single());
+        Assert.Empty(await db.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+        Assert.Equal(OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().SingleAsync()).Status);
+        Assert.Equal(0, (await db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+        Assert.Empty(requests);
+        Assert.Empty(grants);
         var service = new GameOrderShipService(db, new LoopbackClientFactory());
         var table = fault switch
         {
@@ -109,6 +114,7 @@ public sealed class PurchaseRecoveryPostgresTests
             await Assert.ThrowsAnyAsync<Exception>(() => service.ShipAsync(orderId, true));
             await Facts(FulfillmentStatusEnum.AwaitingConfirmation, false, 1, 1);
             Assert.False((await service.ShipAsync(orderId, true)).IsSuccess);
+            await Facts(FulfillmentStatusEnum.AwaitingConfirmation, false, 1, 1);
             Assert.False((await service.CompensateAsync(orderId, "待核对", 42)).IsSuccess);
             await Facts(FulfillmentStatusEnum.AwaitingConfirmation, false, 1, 1);
             Assert.False((await service.ReconcilePurchaseAsync(orderId)).IsSuccess);
