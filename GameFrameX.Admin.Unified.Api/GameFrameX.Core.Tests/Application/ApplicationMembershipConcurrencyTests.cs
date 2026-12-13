@@ -102,23 +102,16 @@ public sealed class ApplicationMembershipPostgreSqlTests
     public Task ConcurrentApplicationNames_CommitOneUsableAdministratorPerRound() => RunOnPostgreSqlAsync(async host =>
     {
         new OwnershipMigrationSchema().Complete(host.Db);
-        using var left = host.CreateSession();
-        using var right = host.CreateSession();
-        left.SignIn(ApplicationTestHost.OperatorA);
-        right.SignIn(ApplicationTestHost.OperatorB);
         for (var round = 1; round <= 4; round++)
         {
             var name = $"并发应用 {round}";
             using var start = new Barrier(2);
-            Task<Exception?> Create(ApplicationTestSession session, string code) => Task.Run(async () =>
-            {
-                start.SignalAndWait(TimeSpan.FromSeconds(10));
-                var service = new ApplicationService(session.CurrentUserContext, session.Db, new(session.Db), session.Authorization);
-                return await Record.ExceptionAsync(() => service.AddAsync(new() { Name = name, Code = code }));
-            });
-            var results = await Task.WhenAll(Create(left, $"left-{round}"), Create(right, $"right-{round}"));
-            Assert.Single(results.Where(error => error == null));
-            Assert.IsType<BusinessException>(Assert.Single(results.Where(error => error != null)));
+            Task<RequestResult> Create(long actor, string code) => IndependentRequestAsync(host, actor, start,
+                session => Applications(session).AddAsync(new() { Name = name, Code = code }));
+            var results = await Task.WhenAll(Create(ApplicationTestHost.OperatorA, $"left-{round}"), Create(ApplicationTestHost.OperatorB, $"right-{round}"));
+            Assert.NotEqual(results[0].BackendPid, results[1].BackendPid);
+            Assert.Single(results, result => result.Error == null);
+            Assert.IsType<BusinessException>(Assert.Single(results, result => result.Error != null).Error);
             var application = Assert.Single(await host.Db.Queryable<ApplicationEntity>().Where(row => row.Name == name).ToListAsync());
             var member = Assert.Single(await host.Db.Queryable<ApplicationMemberEntity>().Where(row => row.ApplicationId == application.Id).ToListAsync());
             Assert.True(Assert.Single(await host.Authorization.RequireMemberRolesAsync(member.UserId, application.Id)).IsApplicationAdministrator);
@@ -131,31 +124,33 @@ public sealed class ApplicationMembershipPostgreSqlTests
     public Task ApplicationCreation_RequiresEffectiveTemplateThroughoutCommit(bool concurrent) => RunOnPostgreSqlAsync(async host =>
     {
         var template = await host.Db.Queryable<RoleEntity>().SingleAsync(row => row.Code == CommonConst.ApplicationAdministratorRole);
-        using var creator = host.CreateSession();
-        creator.SignIn(ApplicationTestHost.OperatorA);
-        host.SignIn(ApplicationTestHost.SuperAdministrator, true);
-        var service = new ApplicationService(creator.CurrentUserContext, creator.Db, new(creator.Db), creator.Authorization);
-        Task<int> Disable() => host.Roles.SetStatusAsync(new RoleRequest { Id = template.Id, IsEnabled = false });
-        Task Create() => service.AddAsync(new() { Name = "模板竞争", Code = "template-race" });
+        Task Create(IdentityLifecycleSession session) => Applications(session).AddAsync(new() { Name = "模板竞争", Code = "template-race" });
+        Task Disable(IdentityLifecycleSession session) => session.Roles.SetStatusAsync(new RoleRequest { Id = template.Id, IsEnabled = false });
         Exception? creation;
         if (concurrent)
         {
             using var start = new Barrier(2);
-            Task<Exception?> Compete(Func<Task> operation) => Task.Run(async () =>
+            var result = await Task.WhenAll(IndependentRequestAsync(host, ApplicationTestHost.OperatorA, start, Create),
+                IndependentRequestAsync(host, ApplicationTestHost.SuperAdministrator, start, Disable));
+            Assert.NotEqual(result[0].BackendPid, result[1].BackendPid);
+            creation = result[0].Error;
+            if (creation == null)
+                Assert.Equal((int)GameFrameX.Core.Enum.Errors.RoleMenuErrorCode.ApplicationAdministratorTemplateHeld,
+                    Assert.IsType<BusinessException>(result[1].Error).Code);
+            else
             {
-                Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(10)));
-                return await Record.ExceptionAsync(operation);
-            });
-            var result = await Task.WhenAll(Compete(Create), Compete(() => Disable()));
-            creation = result[0];
-            Assert.Single(result.Where(error => error == null));
+                Assert.IsType<InvalidOperationException>(creation);
+                Assert.Null(result[1].Error);
+            }
         }
         else
         {
-            Assert.Equal(1, await Disable());
-            creation = await Record.ExceptionAsync(Create);
-            Assert.NotNull(creation);
+            var disabled = await IndependentRequestAsync(host, ApplicationTestHost.SuperAdministrator, null, Disable);
+            Assert.Null(disabled.Error);
+            creation = (await IndependentRequestAsync(host, ApplicationTestHost.OperatorA, null, Create)).Error;
+            Assert.IsType<InvalidOperationException>(creation);
         }
+        Assert.Equal(creation == null, (await host.Db.Queryable<RoleEntity>().InSingleAsync(template.Id)).IsEnabled);
         var rows = await host.Db.Queryable<ApplicationEntity>().Where(row => row.Code == "template-race").ToListAsync();
         if (creation != null)
         {
@@ -168,6 +163,36 @@ public sealed class ApplicationMembershipPostgreSqlTests
             Assert.True(Assert.Single(roles).IsApplicationAdministrator);
         }
     });
+
+    private sealed record RequestResult(int BackendPid, Exception? Error);
+
+    private static ApplicationService Applications(IdentityLifecycleSession session) =>
+        new(session.CurrentUserContext, session.Db, new(session.Db), new(session.Db));
+
+    /// <summary>独立请求从空异步上下文建立自己的主库连接，保持连接直到竞争结束，记录真实 PostgreSQL 后端 PID。</summary>
+    private static Task<RequestResult> IndependentRequestAsync(ApplicationTestHost host, long actor, Barrier? barrier, Func<IdentityLifecycleSession, Task> operation)
+    {
+        var config = new DbConnectionConfig
+        {
+            ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = host.Db.CurrentConnectionConfig.ConnectionString,
+            AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit },
+        };
+        SqlSugarSetup.SetDbConfig(config);
+        config.IsAutoCloseConnection = false;
+        using (ExecutionContext.SuppressFlow())
+        {
+            return Task.Run(async () =>
+            {
+                using var session = new IdentityLifecycleSession(config);
+                session.SignIn(actor, $"operator-{actor}", actor == ApplicationTestHost.SuperAdministrator);
+                var pid = await session.Db.Ado.GetIntAsync("SELECT pg_backend_pid()");
+                if (barrier != null) Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(10)));
+                var error = await Record.ExceptionAsync(() => operation(session));
+                Assert.Equal(pid, await session.Db.Ado.GetIntAsync("SELECT pg_backend_pid()"));
+                return new RequestResult(pid, error);
+            });
+        }
+    }
 
     [SkippableFact]
     public Task RoleBatches_ValidateBeforeDeduplicationOrEmptyRevoke() => RunOnPostgreSqlAsync(async host =>
