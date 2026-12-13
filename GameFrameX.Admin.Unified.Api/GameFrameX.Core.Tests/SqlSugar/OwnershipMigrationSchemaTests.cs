@@ -122,6 +122,25 @@ public sealed class OwnershipMigrationSchemaTests
     }
 
     [SkippableFact]
+    public void PostgresMetadata_WarmingIndependentConfigIdPreservesProductNaming()
+    {
+        var configId = "ownership_schema_" + Guid.NewGuid().ToString("N");
+        using var database = CreateDatabase(true, configId);
+        using var raw = new SqlSugarClient(new ConnectionConfig {
+            ConfigId = configId + "_unconfigured",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = database.Db.CurrentConnectionConfig.ConnectionString,
+            InitKeyType = InitKeyType.Attribute,
+        });
+        var rawName = raw.EntityMaintenance.GetEntityInfo<GameFrameX.Entity.Business.ClientApiConfig.EmailConfigEntity>().DbTableName;
+        Assert.True(string.IsNullOrEmpty(rawName) || rawName == "EmailConfigEntity");
+        database.Db.CodeFirst.InitTables<GameFrameX.Entity.Business.ClientApiConfig.EmailConfigEntity>();
+        Assert.True(database.Db.DbMaintenance.IsAnyTable("email_config_entity", false));
+        new OwnershipMigrationSchema().Complete(database.Db);
+        AssertRequiredIdentifier(database.Db, typeof(GameFrameX.Entity.Business.ClientApiConfig.EmailConfigEntity), "application_id");
+    }
+
+    [SkippableFact]
     public void CompletedPostgres_OperationalUpgradeRejectsDuplicatesAndPreservesRows()
     {
         using var database = CreateDatabase(true);
