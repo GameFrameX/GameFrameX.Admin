@@ -31,23 +31,31 @@ public class GameTimeJobService
         entity.Source = "Manual";
         long.TryParse(new HttpContextAccessor().HttpContext?.User.FindFirst(ClaimConst.UserId)?.Value, out var userId);
         entity.CreatedId = userId;
+        entity.SubmittedBy = userId;
+        entity.InstructionVersion = 1;
         entity.RowVersion ??= 0;
         await Repository.InsertWithDiffLogAsync(entity);
         return entity.Adapt<GameTimeJobResponse>();
     }
 
-    /// <summary>修改仅限已授权应用，保留原始发起者供后台执行时实时复查。</summary>
+    /// <summary>修改仅限已授权应用，锁定当前指令，将实际编辑者和递增版本随新指令一起提交。</summary>
     [HttpPost(CrudActionRoutes.Update)]
     [DisplayName("更新定时任务")]
     public override async Task UpdateAsync(UpdateGameTimeJobEntityRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/update");
-        var existing = await Repository.GetFirstAsync(row => row.Id == input.Id)
-                       ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
-        input.MailId ??= existing.MailId;
-        await RequireMailAsync(applicationId, input.MailId.Value);
-        await base.UpdateAsync(input);
+        await new SqlSugarTransactionRunner(Repository.Context).ExecuteAsync(async () =>
+        {
+            var existing = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<GameTimeJobEntity>(Repository.Context, input.Id);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, existing?.ApplicationId);
+            input.MailId ??= existing!.MailId;
+            await RequireMailAsync(applicationId, input.MailId.Value);
+            await base.UpdateAsync(input);
+            var submitter = new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).UserId;
+            var version = checked((existing.InstructionVersion ?? 1) + 1);
+            await Repository.AsUpdateable().SetColumns(row => new GameTimeJobEntity
+                { SubmittedBy = submitter, InstructionVersion = version, Source = "Manual" }).Where(row => row.Id == input.Id).ExecuteCommandAsync();
+        });
     }
 
     /// <summary>删除前核对持久化归属，跨应用不会影响调度行。</summary>
@@ -68,6 +76,7 @@ public class GameTimeJobService
         if (mailId <= 0) return;
         var mail = await Repository.Context.Queryable<GameMailEntity>().FirstAsync(row => row.Id == mailId && row.IsDeleted == false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, mail?.ApplicationId);
+        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/send", applicationId);
     }
 
     protected override ISugarQueryable<GameTimeJobResponse> BuildPageQuery(PageGameTimeJobEntityRequest input)

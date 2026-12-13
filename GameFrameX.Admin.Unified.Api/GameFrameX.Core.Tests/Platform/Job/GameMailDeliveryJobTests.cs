@@ -115,7 +115,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
         foreach (var mailId in new[] { 607L, 608L })
             _database.MainDb.Insertable(new GameTimeJobEntity
             {
-                Id = mailId + 1000, ApplicationId = mailId == 607 ? 101 : 102, CreatedId = mailId == 607 ? 201 : 202,
+                Id = mailId + 1000, InstructionVersion = 1, SubmittedBy = mailId == 607 ? 201 : 202, ApplicationId = mailId == 607 ? 101 : 102, CreatedId = mailId == 607 ? 201 : 202,
                 Name = "mail", Description = "scheduled-mail", Cron = "* * * * * *", IsOnce = true,
                 MailId = mailId, Source = "Manual", IsEnabled = true, IsDeleted = false,
             }).ExecuteCommand();

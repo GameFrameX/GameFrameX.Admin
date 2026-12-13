@@ -145,6 +145,35 @@ public sealed class ApplicationJobsPostgresTests
             await AssertMailAsync(603, appA, UserA, 91, GameMailStatus.Draft);
             Assert.True(await db.Queryable<GameTimeJobEntity>().AnyAsync(row => row.Id == 1603));
 
+            // A 原创建者 UserB 仍持完整权限。编辑者单独授权，过期或撤权的指令均不得到达接收端。
+            await BindAsync("api/gameTimeJob/update", ScheduleButton);
+            await database.SeedMembershipAsync(appA, UserB, roleB);
+            const long editor = 7099;
+            await database.SeedBusinessUserAsync(editor, "mail-editor");
+            var editorRole = await database.SeedRoleAsync("MAIL_EDITOR", RoleUsageEnum.ApplicationTemplate, false, ScheduleButton, SendButton);
+            await database.SeedMembershipAsync(appA, editor, editorRole);
+            await SeedMailAndJobAsync(605, appA, UserB, 91, 701);
+            await db.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { SubmittedBy = editor, InstructionVersion = 2 })
+                .Where(row => row.Id == 1605).ExecuteCommandAsync();
+            async Task Deliver(long actor, long mail, long version)
+            {
+                using var scope = provider.CreateScope();
+                using var execution = new ApplicationExecutionContext(appA, actor, mail) { JobId = mail + 1000, InstructionVersion = version }.Enter();
+                await (await scope.ServiceProvider.GetRequiredService<GameMailDeliveryJob>().ExecuteAsync(CancellationToken.None));
+            }
+            await Assert.ThrowsAsync<BusinessException>(() => Deliver(UserB, 605, 1));
+            Assert.Equal(3, handler.Requests.Count);
+            await db.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == editorRole && row.MenuId == SendButton).ExecuteCommandAsync();
+            await Assert.ThrowsAsync<BusinessException>(() => Deliver(editor, 605, 2));
+            Assert.Equal(3, handler.Requests.Count);
+            await AssertMailAsync(605, appA, UserB, 91, GameMailStatus.Draft);
+            await SeedMailAndJobAsync(606, appA, 0, 91, 701);
+            await db.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { SubmittedBy = null, CreatedId = 0, Source = "System" })
+                .Where(row => row.Id == 1606).ExecuteCommandAsync();
+            await Deliver(0, 606, 1);
+            Assert.Equal(4, handler.Requests.Count);
+            await AssertMailAsync(606, appA, 0, 91, GameMailStatus.Sent);
+
             async Task ScanAsync()
             {
                 await dispatcher.ExecuteAsync(new JobExecutingContext(), CancellationToken.None);
@@ -162,7 +191,7 @@ public sealed class ApplicationJobsPostgresTests
             var normalized = ApiEndpointIdentity.NormalizeRoutePath(route);
             var endpoint = await db.Queryable<GlobalApiEndpointEntity>().FirstAsync(row => row.HttpMethod == "POST" && row.RoutePath == normalized);
             if (endpoint == null)
-                await InsertAsync(new GlobalApiEndpointEntity { Id = button + 10000, HttpMethod = "POST", RoutePath = normalized });
+                await InsertAsync(new GlobalApiEndpointEntity { Id = GameFrameX.Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), HttpMethod = "POST", RoutePath = normalized });
             await database.BindEndpointAsync("POST", normalized, button);
         }
 
@@ -177,7 +206,7 @@ public sealed class ApplicationJobsPostgresTests
             });
             await InsertAsync(new GameTimeJobEntity
             {
-                Id = mailId + 1000, ApplicationId = applicationId, CreatedId = userId, MailId = mailId,
+                Id = mailId + 1000, ApplicationId = applicationId, CreatedId = userId, SubmittedBy = userId, InstructionVersion = 1, MailId = mailId,
                 Name = nameof(GameMailDeliveryJob), Description = "mail-job-" + mailId, Source = "Manual", Cron = "* * * * * *", IsOnce = true,
             });
         }
@@ -204,7 +233,7 @@ public sealed class ApplicationJobsPostgresTests
         void AssertDelivery(long mailId, long applicationId, long userId, long recipient, string host)
         {
             var request = Assert.Single(handler.Requests, item => item.Execution.MailId == mailId);
-            Assert.Equal(new ApplicationExecutionContext(applicationId, userId, mailId), request.Execution);
+            Assert.Equal(new ApplicationExecutionContext(applicationId, userId, mailId) { JobId = mailId + 1000, InstructionVersion = 1 }, request.Execution);
             Assert.Equal(host, request.Uri.Host);
             Assert.Equal("/game/api/post_mail", request.Uri.AbsolutePath);
             var payload = JsonHelper.Deserialize<PostMailRequest>(request.Body);

@@ -8,10 +8,28 @@ namespace GameFrameX.Application.NoticeCenter.GameMail;
 public static class GameMailDeliveryClaim
 {
     /// <summary>仅持久化草稿且快照版本未变化时抢占；不得置于可回滚发送权的外层事务中调用。</summary>
-    public static async Task<bool> TryClaimAsync(ISqlSugarClient database, GameMailEntity mail)
+    public static async Task<bool> TryClaimAsync(ISqlSugarClient database, GameMailEntity mail, Func<Task>? validateInstruction = null)
     {
         if (database.Ado.Transaction != null)
             throw new InvalidOperationException("发送权必须在独立提交后才能调用游戏服。");
+        if (validateInstruction == null) return await ClaimDraftAsync(database, mail);
+        await database.Ado.BeginTranAsync();
+        try
+        {
+            await validateInstruction();
+            var claimed = await ClaimDraftAsync(database, mail);
+            await database.Ado.CommitTranAsync();
+            return claimed;
+        }
+        catch
+        {
+            await database.Ado.RollbackTranAsync();
+            throw;
+        }
+    }
+
+    private static async Task<bool> ClaimDraftAsync(ISqlSugarClient database, GameMailEntity mail)
+    {
         // 旧库空版本首次写入视为零；部分 provider 将读取到的 NULL 映射为实体初始值 0。
         var expected = mail.RowVersion.GetValueOrDefault();
         var claimedVersion = checked(expected + 1);

@@ -154,13 +154,10 @@ public class GameTimeJobDispatchJob : IJob
             using (var scope = _scopeFactory.CreateScope())
             {
                 var database = scope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
-                var applicationId = await ApplicationMutationGuard.RequireAsync(database, "api/gameTimeJob/add", row.ApplicationId, row.CreatedId);
-                if (row.MailId > 0)
-                {
-                    var mail = await database.Queryable<GameMailEntity>().FirstAsync(item => item.Id == row.MailId);
-                    ApplicationMutationGuard.RequireSameApplication(applicationId, mail?.ApplicationId);
-                    await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", applicationId, row.CreatedId);
-                }
+                var instruction = new ApplicationExecutionContext(row.ApplicationId, row.SubmittedBy ?? 0, row.MailId)
+                    { JobId = row.Id, InstructionVersion = row.InstructionVersion };
+                using var execution = instruction.Enter();
+                var applicationId = await RequireCurrentInstructionAsync(database, instruction);
                 var jobType = BusinessJobTypeResolver(row.Name);
                 if (jobType == null || !typeof(IScheduleJob).IsAssignableFrom(jobType))
                 {
@@ -179,8 +176,6 @@ public class GameTimeJobDispatchJob : IJob
                     return;
                 }
 
-
-                using var execution = new ApplicationExecutionContext(applicationId, row.CreatedId ?? 0, row.MailId).Enter();
                 var innerTask = await job.ExecuteAsync(cancellationToken);
                 if (innerTask != null)
                 {
@@ -192,7 +187,7 @@ public class GameTimeJobDispatchJob : IJob
                     var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameTimeJobEntity>>();
                     var removed = await repository.Context.Deleteable<GameTimeJobEntity>()
                         .Where(item => item.Id == row.Id && item.ApplicationId == applicationId
-                            && item.IsOnce && item.RowVersion == row.RowVersion && item.MailId == row.MailId)
+                            && item.InstructionVersion == row.InstructionVersion && item.IsOnce && item.RowVersion == row.RowVersion && item.MailId == row.MailId)
                         .ExecuteCommandAsync();
                     if (removed == 1)
                     {
@@ -233,7 +228,32 @@ public class GameTimeJobDispatchJob : IJob
 
     private static string BuildFingerprint(GameTimeJobEntity row)
     {
-        return $"{row.ApplicationId}|{row.CreatedId}|{row.Name}|{row.Cron}|{row.IsOnce}|{row.MailId}";
+        return $"{row.ApplicationId}|{row.SubmittedBy}|{row.InstructionVersion}|{row.Name}|{row.Cron}|{row.IsOnce}|{row.MailId}";
+    }
+
+    /// <summary>执行时重读同一应用的任务、版本和最后提交者，并按其实际提交动作与邮件投递权限实时授权。</summary>
+    internal static async Task<long> RequireCurrentInstructionAsync(ISqlSugarClient database, ApplicationExecutionContext instruction)
+    {
+        var row = await database.Queryable<GameTimeJobEntity>().ClearFilter().FirstAsync(item => item.Id == instruction.JobId
+            && item.ApplicationId == instruction.ApplicationId && item.IsDeleted == false && item.IsEnabled == true);
+        if (row == null || row.InstructionVersion != instruction.InstructionVersion || row.MailId != instruction.MailId
+            || (row.SubmittedBy ?? 0) != instruction.UserId || row.InstructionVersion is not > 0)
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+        var system = row.Source == "System" && row.SubmittedBy == null && !(row.CreatedId > 0);
+        if (system)
+        {
+            if (!await database.Queryable<ApplicationEntity>().AnyAsync(app => app.Id == row.ApplicationId && app.IsEnabled == true && app.IsDeleted == false))
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+        else
+            await ApplicationMutationGuard.RequireAsync(database, row.InstructionVersion == 1 ? "api/gameTimeJob/add" : "api/gameTimeJob/update", row.ApplicationId, instruction.UserId);
+        if (row.MailId > 0)
+        {
+            var mail = await database.Queryable<GameMailEntity>().FirstAsync(item => item.Id == row.MailId && item.IsDeleted == false);
+            ApplicationMutationGuard.RequireSameApplication(row.ApplicationId, mail?.ApplicationId);
+            if (!system) await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", row.ApplicationId, instruction.UserId);
+        }
+        return row.ApplicationId;
     }
 
     private static DateTime DefaultClock()

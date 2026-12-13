@@ -104,6 +104,11 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             Assert.Equal(mailA.Id, (await db.Queryable<GameTimeJobEntity>().FirstAsync(row => row.Id == job.Id)).MailId);
         }
         var validBody = action == "add" ? (object)new { Name = "GameMailDeliveryJob", Cron = "0 1 0 1 1 *", MailId = mailA.Id } : body;
+        if (action != "delete")
+        {
+            var sendRole = await _fixture.Database.SeedRoleAsync("SCHEDULE_SEND_" + action, RoleUsageEnum.ApplicationTemplate, false, MailButton);
+            await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, Member, sendRole);
+        }
         var positive = await _fixture.SendAsync(client, route, Member, validBody, applicationId: _fixture.ApplicationA);
         Assert.True(positive.StatusCode == HttpStatusCode.OK, await positive.Content.ReadAsStringAsync());
         if (action == "add")
@@ -124,6 +129,38 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             Assert.True(preserved.StatusCode == HttpStatusCode.OK, await preserved.Content.ReadAsStringAsync());
             Assert.Equal(mailA.Id, (await db.Queryable<GameTimeJobEntity>().FirstAsync(row => row.Id == job.Id)).MailId);
         }
+    }
+
+    [SkippableFact]
+    public async Task MailInstruction_EditRequiresEditorsSendGrant_AndPersistsActualActor()
+    {
+        using var client = _fixture.CreateClient();
+        var db = _fixture.Database.Db;
+        var app = _fixture.ApplicationA;
+        var oldMail = await _fixture.MailAsync(app);
+        var newMail = await _fixture.MailAsync(app);
+        var job = Fill(new GameTimeJobEntity { ApplicationId = app, CreatedId = Member, SubmittedBy = Member, InstructionVersion = 1,
+            Name = "GameMailDeliveryJob", Cron = "0 0 0 1 1 *", Source = "Manual", MailId = oldMail.Id });
+        await db.Insertable(job).ExecuteCommandAsync();
+        var editor = NextId();
+        await _fixture.Database.SeedBusinessUserAsync(editor, "editor-" + editor);
+        var role = await _fixture.Database.SeedRoleAsync("editor-" + editor, RoleUsageEnum.ApplicationTemplate, false, 89111);
+        await _fixture.Database.SeedMembershipAsync(app, editor, role);
+        var body = new { job.Id, job.Name, job.Cron, MailId = newMail.Id, RowVersion = 0 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/gameTimeJob/update", editor, body, applicationId: app)).StatusCode);
+        var retained = await db.Queryable<GameTimeJobEntity>().InSingleAsync(job.Id);
+        Assert.Equal(oldMail.Id, retained.MailId);
+        Assert.Equal(Member, retained.SubmittedBy);
+        Assert.Equal(1, retained.InstructionVersion);
+        await db.Insertable(new RoleMenuEntity { MenuId = MailButton, RoleId = role }).ExecuteCommandAsync();
+        using var edited = await _fixture.SendAsync(client, "/api/gameTimeJob/update", editor, body, applicationId: app);
+        Assert.True(edited.StatusCode == HttpStatusCode.OK, await edited.Content.ReadAsStringAsync());
+        var updated = await db.Queryable<GameTimeJobEntity>().InSingleAsync(job.Id);
+        Assert.Equal(Member, updated.CreatedId);
+        Assert.Equal(editor, updated.SubmittedBy);
+        Assert.Equal(2, updated.InstructionVersion);
+        Assert.Equal(newMail.Id, updated.MailId);
+        Assert.Equal(GameMailStatus.Draft, (await db.Queryable<GameMailEntity>().InSingleAsync(newMail.Id)).Status);
     }
 
     [SkippableTheory]
@@ -515,6 +552,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             foreach (var action in new[] { "uploadFile", "uploadFiles", "uploadFileFromBase64", "update", "delete" }) await Database.BindEndpointAsync("POST", ("api/file/" + action).ToLowerInvariant(), mutationButton);
             foreach (var action in new[] { "addJobDetail", "updateJobDetail", "deleteJobDetail", "addJobTrigger", "updateJobTrigger", "deleteJobTrigger", "pauseAllJob", "startAllJob", "pauseJob", "startJob", "runJob", "pauseTrigger", "startTrigger" })
                 await Database.BindEndpointAsync("POST", ("api/systemJob/" + action).ToLowerInvariant(), mutationButton);
+            await Database.BindEndpointAsync("POST", "api/gamemail/send", MailButton);
             await Database.BindEndpointAsync("POST", "api/gamemail/page", MailButton);
             await ReloadEndpointCatalogAsync();
         }

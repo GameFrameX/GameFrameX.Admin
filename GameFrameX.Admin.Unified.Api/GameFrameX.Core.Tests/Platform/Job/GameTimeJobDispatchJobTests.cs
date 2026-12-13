@@ -169,8 +169,8 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         _fakeNow = _fakeNow.AddSeconds(2);
         await DispatchAsync();
         Assert.Equal(new[] { 71L, 72L }, ProbeScheduleJob.ReceivedMailIdentifiers.OrderBy(id => id));
-        Assert.Contains(new ApplicationExecutionContext(101, 201, 71), _executions);
-        Assert.Contains(new ApplicationExecutionContext(102, 202, 72), _executions);
+        Assert.Contains(new ApplicationExecutionContext(101, 201, 71) { JobId = 9010, InstructionVersion = 1 }, _executions);
+        Assert.Contains(new ApplicationExecutionContext(102, 202, 72) { JobId = 9011, InstructionVersion = 1 }, _executions);
         Assert.Null(ApplicationExecutionContext.Current);
         Assert.Equal(2, CountRows());
     }
@@ -193,7 +193,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         if (invalid == "disabled") _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand();
         if (invalid == "deleted") _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand();
         if (invalid == "mail") _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 73).ExecuteCommand();
-        if (invalid == "missing-creator") _database.MainDb.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { CreatedId = null }).Where(row => row.Id == 9012).ExecuteCommand();
+        if (invalid == "missing-creator") _database.MainDb.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { CreatedId = null, SubmittedBy = null }).Where(row => row.Id == 9012).ExecuteCommand();
         _fakeNow = _fakeNow.AddSeconds(2);
         await DispatchAsync();
         _fakeNow = _fakeNow.AddSeconds(2);
@@ -216,7 +216,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         {
             Id = rowId,
             ApplicationId = applicationId,
-            CreatedId = userId,
+            CreatedId = userId, SubmittedBy = userId, InstructionVersion = 1,
             Name = name,
             Description = $"业务定时任务 {rowId}",
             Cron = cron,

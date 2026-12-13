@@ -48,7 +48,7 @@ public class GameMailDeliveryJob : IScheduleJob
     {
         var execution = ApplicationExecutionContext.Current
                         ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        var applicationId = await ApplicationMutationGuard.RequireAsync(_mailRepository.Context, "api/gameMail/send", execution.ApplicationId, execution.UserId);
+        var applicationId = await RequireDeliveryAsync(execution);
         var mailId = execution.MailId;
         if (mailId <= 0) return Task.CompletedTask;
         _logger.LogInformation("GameMailDeliveryJob 执行时间: {ExecutionTime}, MailId: {MailId}", DateTime.Now, mailId);
@@ -105,9 +105,7 @@ public class GameMailDeliveryJob : IScheduleJob
             }
         }
 
-        await ApplicationMutationGuard.RequireAsync(_mailRepository.Context, "api/gameMail/send", execution.ApplicationId, execution.UserId);
-        if (!await GameMailDeliveryClaim.TryClaimAsync(_mailRepository.Context, gameMailEntity))
-            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        await ClaimCurrentInstructionAsync(execution, gameMailEntity);
         var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest, cancellationToken);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
         if (resultData.IsSuccess)
@@ -122,6 +120,23 @@ public class GameMailDeliveryJob : IScheduleJob
 
         return Task.CompletedTask;
     }
+
+    /// <summary>在同一事务锁定调度指令、重验实际提交者并认领邮件；成功认领后才向区服提交。</summary>
+    private async Task ClaimCurrentInstructionAsync(ApplicationExecutionContext execution, GameMailEntity mail)
+    {
+        var db = _mailRepository.Context;
+        var claimed = await GameMailDeliveryClaim.TryClaimAsync(db, mail, async () =>
+        {
+            if (execution.JobId.HasValue)
+                await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<GameTimeJobEntity>(db, execution.JobId.Value);
+            await RequireDeliveryAsync(execution);
+        });
+        if (!claimed) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+    }
+
+    private Task<long> RequireDeliveryAsync(ApplicationExecutionContext execution) => execution.JobId.HasValue
+        ? GameTimeJobDispatchJob.RequireCurrentInstructionAsync(_mailRepository.Context, execution)
+        : ApplicationMutationGuard.RequireAsync(_mailRepository.Context, "api/gameMail/send", execution.ApplicationId, execution.UserId);
 
     /// <summary>具体处理逻辑</summary>
     /// <param name="context">作业执行前上下文</param>
