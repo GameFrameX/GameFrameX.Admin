@@ -76,6 +76,7 @@ public class GameAppPackageService
     /// </summary>
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
+    [DisplayName("查询应用包选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppPackage/select");
@@ -112,6 +113,7 @@ public class GameAppPackageService
     /// <summary>
     /// 新增分包
     /// </summary>
+    [DisplayName("新增应用包")]
     public override async Task<GameAppPackageResponse> AddAsync(AddGameAppPackageRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/add");
@@ -138,6 +140,7 @@ public class GameAppPackageService
     /// <summary>
     /// 更新分包
     /// </summary>
+    [DisplayName("更新应用包")]
     public override async Task UpdateAsync(UpdateGameAppPackageRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/update");
@@ -293,6 +296,7 @@ public class GameAppPackageService
     /// <summary>
     /// 删除分包
     /// </summary>
+    [DisplayName("删除应用包")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/delete");

@@ -46,8 +46,10 @@ public sealed class OwnershipMigrationSchemaTests
         Assert.Throws<InvalidOperationException>(() => schema.Complete(db));
         db.Ado.ExecuteCommand("UPDATE game_user_archive_entity SET application_id=101");
         db.Ado.ExecuteCommand("UPDATE game_area_entity SET application_id=101");
-        foreach (var (table, column) in new[] { ("role_entity", "usage"), ("role_entity", "is_application_administrator"), ("global_api_endpoint_entity", "is_platform_scoped") })
+        foreach (var entry in new[] { new { Table = "role_entity", Column = "usage" }, new { Table = "role_entity", Column = "is_application_administrator" }, new { Table = "global_api_endpoint_entity", Column = "is_platform_scoped" } })
         {
+            var table = entry.Table;
+            var column = entry.Column;
             Assert.True(db.DbMaintenance.GetColumnInfosByTableName(table, false).Single(item => item.DbColumnName == column).IsNullable);
             Assert.Equal(1, db.Ado.GetInt($"SELECT count(*) FROM {table} WHERE {column} IS NULL"));
         }

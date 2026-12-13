@@ -35,6 +35,7 @@ public class GamePenaltyService
     /// <summary>
     /// 新增处罚。审计字段服务端强制。
     /// </summary>
+    [DisplayName("新增玩家处罚")]
     public override async Task<GamePenaltyResponse> AddAsync(AddGamePenaltyEntityRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/add");
@@ -91,6 +92,7 @@ public class GamePenaltyService
     /// <param name="input"></param>
     [HttpPost("revoke")]
     [ApiDescriptionSettings(Name = "Revoke")]
+    [DisplayName("撤销玩家处罚")]
     public async Task RevokeAsync(RevokeGamePenaltyEntityRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/revoke");

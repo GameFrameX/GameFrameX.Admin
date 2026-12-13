@@ -1,3 +1,13 @@
+GameFrameX.Application.Audit.Logging.GlobalLogDiffService|api/globalLogDiff/clear|POST
+GameFrameX.Application.Audit.Logging.GlobalLogDiffService|api/globalLogDiff/page|POST
+GameFrameX.Application.Audit.Logging.GlobalLogExceptionService|api/globalLogException/clear|POST
+GameFrameX.Application.Audit.Logging.GlobalLogExceptionService|api/globalLogException/export|POST
+GameFrameX.Application.Audit.Logging.GlobalLogExceptionService|api/globalLogException/page|POST
+GameFrameX.Application.Audit.Logging.GlobalLogOperationService|api/globalLogOperation/clear|POST
+GameFrameX.Application.Audit.Logging.GlobalLogOperationService|api/globalLogOperation/export|POST
+GameFrameX.Application.Audit.Logging.GlobalLogOperationService|api/globalLogOperation/page|POST
+GameFrameX.Application.Audit.Logging.GlobalLogVisitService|api/globalLogVisit/clear|POST
+GameFrameX.Application.Audit.Logging.GlobalLogVisitService|api/globalLogVisit/page|POST
 GameFrameX.Application.Audit.Logging.LogDiffService|api/logDiff/clear|POST
 GameFrameX.Application.Audit.Logging.LogDiffService|api/logDiff/page|POST
 GameFrameX.Application.Audit.Logging.LogExceptionService|api/logException/clear|POST
@@ -367,6 +377,8 @@ GameFrameX.Application.Platform.GlobalLanguage.GlobalLanguageService|api/globalL
 GameFrameX.Application.Platform.GlobalLanguage.GlobalLanguageService|api/globalLanguage/select|POST
 GameFrameX.Application.Platform.GlobalPlatform.GlobalPlatformService|api/globalPlatform/selectString|POST
 GameFrameX.Application.Platform.GlobalPlatform.GlobalPlatformService|api/globalPlatform/select|POST
+GameFrameX.Application.Platform.Job.GlobalSystemJobService|api/globalSystemJob/jobTriggerList|GET
+GameFrameX.Application.Platform.Job.GlobalSystemJobService|api/globalSystemJob/page|POST
 GameFrameX.Application.Platform.Job.SystemJobService|api/systemJob/addJobDetail|POST
 GameFrameX.Application.Platform.Job.SystemJobService|api/systemJob/addJobTrigger|POST
 GameFrameX.Application.Platform.Job.SystemJobService|api/systemJob/cancelSleep|POST
@@ -491,6 +503,11 @@ GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/refreshToken/{acce
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/setupSuperAdminPassword|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/userInfo|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/watermarkConfig|GET
+GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/deleteByPreKey|POST
+GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/delete|POST
+GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/keyList|GET
+GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/keysByPrefixKey/{prefixKey}|GET
+GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/value/{key}|GET
 GameFrameX.Core.Service.Cache.SystemCacheService|api/systemCache/deleteByPreKey|POST
 GameFrameX.Core.Service.Cache.SystemCacheService|api/systemCache/delete|POST
 GameFrameX.Core.Service.Cache.SystemCacheService|api/systemCache/keyList|GET
@@ -506,7 +523,11 @@ GameFrameX.Core.Service.Config.SystemConfigService|api/systemConfig/page|POST
 GameFrameX.Core.Service.Config.SystemConfigService|api/systemConfig/update|POST
 GameFrameX.Core.Service.File.FileService|api/file/delete|POST
 GameFrameX.Core.Service.File.FileService|api/file/downloadFile|POST
+GameFrameX.Core.Service.File.FileService|api/file/exportDownload|GET
 GameFrameX.Core.Service.File.FileService|api/file/page|POST
+GameFrameX.Core.Service.File.FileService|api/file/platformDownload|POST
+GameFrameX.Core.Service.File.FileService|api/file/platformPage|POST
+GameFrameX.Core.Service.File.FileService|api/file/selfSignature|GET
 GameFrameX.Core.Service.File.FileService|api/file/update|POST
 GameFrameX.Core.Service.File.FileService|api/file/uploadAvatar|POST
 GameFrameX.Core.Service.File.FileService|api/file/uploadFileFromBase64|POST

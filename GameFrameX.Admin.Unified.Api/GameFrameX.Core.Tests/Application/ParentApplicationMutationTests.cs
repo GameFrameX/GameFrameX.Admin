@@ -103,10 +103,10 @@ public sealed class ParentApplicationMutationTests
             var a = await ParentsAsync(db, fixture.ApplicationA);
             var b = await ParentsAsync(db, fixture.ApplicationB);
             using var client = fixture.CreateClient();
-            foreach (var pair in new[] { (fixture.ApplicationA, a.Area.Id), (fixture.ApplicationB, b.Area.Id) })
+            foreach (var pair in new[] { new { ApplicationId = fixture.ApplicationA, a.Area.Id }, new { ApplicationId = fixture.ApplicationB, b.Area.Id } })
             {
                 using var response = await fixture.SendAsync(client, "api/gameRole/add", AuthorizationPipelineDatabase.OperatorA,
-                    new { AreaId = pair.Id, UserId = 77, Name = "created-role", Description = "created", RoleId = "77" }, applicationId: pair.Item1);
+                    new { AreaId = pair.Id, UserId = 77, Name = "created-role", Description = "created", RoleId = "77" }, applicationId: pair.ApplicationId);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                 var payload = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
                 var row = await RowAsync<GameRoleEntity>(db, payload.GetProperty("data").GetProperty("id").GetInt64());

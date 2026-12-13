@@ -9,7 +9,7 @@ GameFrameX Admin is handled as one integrated front-end/back-end project. This f
 
 ## Positioning (2.0)
 
-Single-game operations console (Admin / Client / Hub hosts + Vue console) — not a SaaS multi-tenant platform; `ServerId` is the only operational scope. Deployment entries: root `docker-compose.yml` (unified stack incl. the frontend) and `docker-compose.admin.yml` (Admin-independent stack: own PostgreSQL + three API hosts, no frontend container; healthcheck order `pg` → `admin-web` → `admin-client` / `admin-hub`; never `depends_on` the game-server compose and never shares its volumes).
+Single-game operations console (Admin / Client / Hub hosts + Vue console) — not a SaaS multi-tenant platform; Application membership and action grants control access to each `ApplicationId`. Server-scoped operations further restrict `ServerId` to that application. Deployment entries: root `docker-compose.yml` (unified stack incl. the frontend) and `docker-compose.admin.yml` (Admin-independent stack: own PostgreSQL + three API hosts, no frontend container; healthcheck order `pg` → `admin-web` → `admin-client` / `admin-hub`; never `depends_on` the game-server compose and never shares its volumes).
 
 ## Required Reading
 
@@ -27,7 +27,7 @@ Build / run / 前端脚本见 `gfx-doc/agent-handbook/INDEX.md` 的 Build & Run;
 - Root `gfx-doc/` is the only code-side document system.
 - Keep `AGENTS.md`, `CLAUDE.md`, and `gfx-doc` as root-level entry points only.
 - Use SqlSugar patterns in backend work; do not introduce Entity Framework.
-- `全局配置` is SuperAdmin-only; admin-facing business features belong under admin-visible business menus. `ServerId` is the only operational scope.
+- `全局配置` is SuperAdmin-only; admin-facing business features belong under admin-visible business menus. Platform actions require their own platform authorization.
 - Prefer existing local patterns and generated API clients before adding new abstractions.
 - Any change affecting user-visible behavior MUST be verified by real browser end-to-end (see **Verification Standard** below). Compile-only or API-only (curl/fetch) verification is NOT acceptable as the sole evidence for such changes.
 

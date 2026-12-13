@@ -57,6 +57,7 @@ public class ObjectStorageConfigService
     /// <summary>
     /// 新增配置。校验 Provider 已注册、规范化 ConfigJson；若启用则在事务内停用其它配置。
     /// </summary>
+    [DisplayName("新增对象存储配置")]
     public override async Task<ObjectStorageConfigResponse> AddAsync(AddObjectStorageConfigRequest input)
     {
         var provider = NormalizeProvider(input.Provider);
@@ -98,6 +99,7 @@ public class ObjectStorageConfigService
     /// <summary>
     /// 更新配置。Provider 必须与既有记录一致；ConfigJson 规范化（****** 沿用旧值）；启用时事务停用其它。
     /// </summary>
+    [DisplayName("更新对象存储配置")]
     public override async Task UpdateAsync(UpdateObjectStorageConfigRequest input)
     {
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
@@ -163,6 +165,7 @@ public class ObjectStorageConfigService
     /// </summary>
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
+    [DisplayName("分页查询对象存储配置")]
     public override async Task<SqlSugarPagedList<ObjectStorageConfigResponse>> PageAsync(PageObjectStorageConfigRequest input)
     {
         var result = await base.PageAsync(input);
@@ -179,6 +182,7 @@ public class ObjectStorageConfigService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [DisplayName("查看对象存储配置详情")]
     public override async Task<ObjectStorageConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);

@@ -328,8 +328,8 @@ public sealed class OwnerOpsParentMutationTests
         try
         {
             await fixture.Prepare(); var db = fixture.Database.Db;
-            foreach (var scope in new[] { (Application: fixture.ApplicationA, Actor: AuthorizationPipelineDatabase.Member),
-                         (Application: fixture.ApplicationB, Actor: AuthorizationPipelineDatabase.OperatorA) })
+            foreach (var scope in new[] { new { Application = fixture.ApplicationA, Actor = AuthorizationPipelineDatabase.Member },
+                         new { Application = fixture.ApplicationB, Actor = AuthorizationPipelineDatabase.OperatorA } })
             {
             var a = await Parents(db, scope.Application, "http://127.0.0.1:1");
             var shop = await Insert(db, new GameWebShopEntity { ApplicationId = scope.Application, ItemJson = "[]" });

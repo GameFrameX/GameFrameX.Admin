@@ -57,6 +57,7 @@ public class GameGoodsService
     /// </summary>
     [HttpPost(CrudActionRoutes.SelectString)]
     [ApiDescriptionSettings(Name = "SelectString")]
+    [DisplayName("查询商品选项")]
     public override async Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameGoods/selectString");

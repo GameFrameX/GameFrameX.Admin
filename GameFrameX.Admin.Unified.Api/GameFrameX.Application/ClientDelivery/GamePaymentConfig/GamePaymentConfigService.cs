@@ -47,6 +47,7 @@ public class GamePaymentConfigService
     /// <summary>
     /// 新增支付配置
     /// </summary>
+    [DisplayName("新增支付配置")]
     public override async Task<GamePaymentConfigResponse> AddAsync(AddGamePaymentConfigRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/add");
@@ -70,6 +71,7 @@ public class GamePaymentConfigService
     /// <summary>
     /// 更新支付配置
     /// </summary>
+    [DisplayName("更新支付配置")]
     public override async Task UpdateAsync(UpdateGamePaymentConfigRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/update");
@@ -113,6 +115,7 @@ public class GamePaymentConfigService
     /// </summary>
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
+    [DisplayName("分页查询支付配置")]
     public override async Task<SqlSugarPagedList<GamePaymentConfigResponse>> PageAsync(PageGamePaymentConfigRequest input)
     {
         var result = await base.PageAsync(input);
@@ -129,6 +132,7 @@ public class GamePaymentConfigService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [DisplayName("查看支付配置详情")]
     public override async Task<GamePaymentConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);

@@ -26,6 +26,7 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
+    [DisplayName("新增设备分组")]
     public override async Task<DeviceGroupResponse> AddAsync(AddDeviceGroupRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/deviceGroup/add");
@@ -143,6 +144,7 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// </summary>
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
+    [DisplayName("查询设备分组选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/deviceGroup/select");

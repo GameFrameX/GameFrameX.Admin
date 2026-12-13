@@ -28,6 +28,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost("page")]
     [ApiDescriptionSettings(Name = "Page")]
+    [DisplayName("分页查询应用签名密钥")]
     public async Task<SqlSugarPagedList<AppSignatureKeyResponse>> PageAsync(PageAppSignatureKeyRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/appSignatureKey/page");
@@ -53,6 +54,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// </summary>
     [HttpPost("add")]
     [ApiDescriptionSettings(Name = "Add")]
+    [DisplayName("新增应用签名密钥")]
     public async Task<AppSignatureKeyRevealResponse> AddAsync(AppSignatureKeyAddRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/add");
@@ -84,6 +86,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// </summary>
     [HttpPost("rotate")]
     [ApiDescriptionSettings(Name = "Rotate")]
+    [DisplayName("轮换应用签名密钥")]
     public async Task<AppSignatureKeyRevealResponse> RotateAsync(AppSignatureKeyRotateRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/rotate");
@@ -115,6 +118,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// </summary>
     [HttpPost("enable")]
     [ApiDescriptionSettings(Name = "Enable")]
+    [DisplayName("启用应用签名密钥")]
     public async Task EnableAsync(BaseIdRequest input)
     {
         await SetEnabledAsync(input.Id, true);
@@ -125,6 +129,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// </summary>
     [HttpPost("disable")]
     [ApiDescriptionSettings(Name = "Disable")]
+    [DisplayName("停用应用签名密钥")]
     public async Task DisableAsync(BaseIdRequest input)
     {
         await SetEnabledAsync(input.Id, false);
@@ -136,6 +141,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// </summary>
     [HttpPost("renew")]
     [ApiDescriptionSettings(Name = "Renew")]
+    [DisplayName("续期应用签名密钥")]
     public async Task RenewAsync(AppSignatureKeyRenewRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/renew");
@@ -161,6 +167,7 @@ public class AppSignatureKeyService : BaseService<AppSignatureKeyEntity>
     /// 禁止删除签名密钥：历史 key 是在途请求与未升级客户端的验签依据，删除会直接 60102 打断存量流量；
     /// 请改用禁用（立即拒签）或到期退场（租约自然排除）。
     /// </summary>
+    [DisplayName("删除应用签名密钥")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/appSignatureKey/delete");

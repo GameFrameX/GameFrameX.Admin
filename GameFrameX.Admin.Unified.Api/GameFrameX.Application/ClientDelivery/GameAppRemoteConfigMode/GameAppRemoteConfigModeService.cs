@@ -36,6 +36,7 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
     /// </summary>
     [HttpPost(CrudActionRoutes.Add)]
     [ApiDescriptionSettings(Name = "Add")]
+    [DisplayName("新增远程配置模式")]
     public override async Task<GameAppRemoteConfigModeResponse> AddAsync(AddGameAppRemoteConfigModeRequest input)
     {
         return await base.AddAsync(input);

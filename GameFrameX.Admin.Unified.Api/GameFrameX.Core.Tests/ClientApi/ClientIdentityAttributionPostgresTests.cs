@@ -338,8 +338,10 @@ public sealed class ClientIdentityAttributionPostgresTests
     {
         foreach (var property in typeof(T).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite))
             if (property.GetValue(entity) == null) property.SetValue(entity, string.Empty);
-        foreach (var (name, initial) in new[] { ("IsDeleted", false), ("IsEnabled", true) })
+        foreach (var entry in new[] { new { Name = "IsDeleted", Initial = false }, new { Name = "IsEnabled", Initial = true } })
         {
+            var name = entry.Name;
+            var initial = entry.Initial;
             var flag = typeof(T).GetProperty(name);
             if (flag?.CanWrite == true && flag.GetValue(entity) == null)
                 flag.SetValue(entity, initial);

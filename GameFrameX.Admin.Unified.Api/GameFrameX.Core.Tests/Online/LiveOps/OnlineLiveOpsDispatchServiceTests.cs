@@ -70,10 +70,10 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
 
         var cases = new[]
         {
-            (Source: LiveOpsSourceKind.RemoteConfig, Key: 9001L, Action: "publishRemoteConfig", PayloadKey: "ConfigId"),
-            (Source: LiveOpsSourceKind.DeviceGroup, Key: 9002L, Action: "syncDeviceGroup", PayloadKey: "DeviceGroupId"),
-            (Source: LiveOpsSourceKind.ScheduledTask, Key: 9003L, Action: "syncScheduledTask", PayloadKey: "JobId"),
-            (Source: LiveOpsSourceKind.Announcement, Key: 9004L, Action: "pushAnnouncement", PayloadKey: "AnnouncementId"),
+            new { Source = LiveOpsSourceKind.RemoteConfig, Key = 9001L, Action = "publishRemoteConfig", PayloadKey = "ConfigId" },
+            new { Source = LiveOpsSourceKind.DeviceGroup, Key = 9002L, Action = "syncDeviceGroup", PayloadKey = "DeviceGroupId" },
+            new { Source = LiveOpsSourceKind.ScheduledTask, Key = 9003L, Action = "syncScheduledTask", PayloadKey = "JobId" },
+            new { Source = LiveOpsSourceKind.Announcement, Key = 9004L, Action = "pushAnnouncement", PayloadKey = "AnnouncementId" },
         };
 
         foreach (var testCase in cases)

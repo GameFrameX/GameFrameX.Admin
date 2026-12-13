@@ -89,6 +89,7 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
+    [DisplayName("查询资源包版本选项")]
     public async Task<List<BaseSelectPageResponse>> SelectAsync(PageGameAppAssetPackageVersionSelectRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/select");

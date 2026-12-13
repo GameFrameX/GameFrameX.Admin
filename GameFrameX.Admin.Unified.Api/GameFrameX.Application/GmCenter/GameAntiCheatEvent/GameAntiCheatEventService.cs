@@ -38,6 +38,7 @@ public sealed class GameAntiCheatEventService
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [DisplayName("分页查询反作弊事件")]
     public async Task<SqlSugarPagedList<GameAntiCheatEventResponse>> PageAsync(
         PageGameAntiCheatEventRequest input)
     {
@@ -64,6 +65,7 @@ public sealed class GameAntiCheatEventService
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
     [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [DisplayName("查看反作弊事件详情")]
     public async Task<GameAntiCheatEventResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/detail", "GET");
@@ -81,6 +83,7 @@ public sealed class GameAntiCheatEventService
     /// </summary>
     [HttpPost("submit")]
     [ApiDescriptionSettings(Name = "Submit")]
+    [DisplayName("提交反作弊事件")]
     public async Task<GameAntiCheatEventResponse> SubmitAsync(AddGameAntiCheatEventRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/submit");
@@ -125,6 +128,7 @@ public sealed class GameAntiCheatEventService
     /// </summary>
     [HttpPost("review")]
     [ApiDescriptionSettings(Name = "Review")]
+    [DisplayName("审核反作弊事件")]
     public async Task ReviewAsync(UpdateGameAntiCheatEventReviewRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/review");

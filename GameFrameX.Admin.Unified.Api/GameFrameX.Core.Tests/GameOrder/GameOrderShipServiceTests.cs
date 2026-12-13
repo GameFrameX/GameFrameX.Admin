@@ -371,12 +371,12 @@ public class GameOrderShipServiceTests : IDisposable
             var path = request.RequestUri?.AbsolutePath ?? string.Empty;
             _requestPaths.Add(path);
             var forceFail = _forceFailQueue.Count > 0 && _forceFailQueue.Peek() == path && _forceFailQueue.Dequeue() == path;
-            var payload = (path, forceFail) switch
+            var payload = path switch
             {
-                ("/game/api/req_player_send_item", false)    => HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerSendItemResponse())).ToString(),
-                ("/game/api/req_player_send_item", true)     => HttpJsonResultData<string>.Fail("simulated send failure").ToString(),
-                ("/game/api/req_player_refund_order", false) => HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerRefundOrderResponse())).ToString(),
-                ("/game/api/req_player_refund_order", true)  => HttpJsonResultData<string>.Fail("simulated refund failure").ToString(),
+                "/game/api/req_player_send_item" when !forceFail    => HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerSendItemResponse())).ToString(),
+                "/game/api/req_player_send_item" when forceFail     => HttpJsonResultData<string>.Fail("simulated send failure").ToString(),
+                "/game/api/req_player_refund_order" when !forceFail => HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerRefundOrderResponse())).ToString(),
+                "/game/api/req_player_refund_order" when forceFail  => HttpJsonResultData<string>.Fail("simulated refund failure").ToString(),
                 _                                            => HttpJsonResultData<string>.NotFound().ToString(),
             };
 

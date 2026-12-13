@@ -28,6 +28,7 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
     /// 获取主库中的资源包选择器列表。
     /// </summary>
     [HttpPost(CrudActionRoutes.Select)]
+    [DisplayName("查询资源包选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackage/select");

@@ -31,6 +31,7 @@ public class GamePenaltyAppealService
     /// <summary>
     /// 提交申诉：在已授权应用的处罚父链锁内校验生效状态和待审重复；Status 服务端强制为 Pending。
     /// </summary>
+    [DisplayName("新增处罚申诉")]
     public override async Task<GamePenaltyAppealResponse> AddAsync(AddGamePenaltyAppealEntityRequest input)
     {
         var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add);
@@ -89,6 +90,7 @@ public class GamePenaltyAppealService
     /// <param name="input"></param>
     [HttpPost("review")]
     [ApiDescriptionSettings(Name = "Review")]
+    [DisplayName("审核处罚申诉")]
     public async Task ReviewAsync(ReviewGamePenaltyAppealEntityRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenaltyAppeal/review");

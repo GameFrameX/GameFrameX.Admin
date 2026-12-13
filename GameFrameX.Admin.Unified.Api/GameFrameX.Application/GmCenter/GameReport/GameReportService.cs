@@ -31,6 +31,7 @@ public class GameReportService
     /// <summary>
     /// 录入举报：Status/HandlerId 服务端强制。
     /// </summary>
+    [DisplayName("新增举报")]
     public override async Task<GameReportResponse> AddAsync(AddGameReportEntityRequest input)
     {
         var applicationId = await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
@@ -80,6 +81,7 @@ public class GameReportService
     /// <param name="input"></param>
     [HttpPost("linkPenalty")]
     [ApiDescriptionSettings(Name = "LinkPenalty")]
+    [DisplayName("关联举报处罚")]
     public async Task LinkPenaltyAsync(LinkPenaltyGameReportEntityRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameReport/linkPenalty");

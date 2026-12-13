@@ -128,6 +128,7 @@ public class GameMailCampaignService
     /// <summary>
     /// 删除：仅 Draft/Failed 可删除（Published/Revoked 主体不可删）。
     /// </summary>
+    [DisplayName("删除邮件活动")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/delete");

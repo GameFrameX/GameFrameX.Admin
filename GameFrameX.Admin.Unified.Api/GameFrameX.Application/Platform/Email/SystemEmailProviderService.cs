@@ -50,6 +50,7 @@ public class SystemEmailProviderService
     /// 新增平台系统邮件 Provider 配置。
     /// <para>缺 Provider / 发件人邮箱 / Provider 必填凭据会直接拒绝；同一 Purpose 可保留多条配置并交给 Priority 决定选择顺序。</para>
     /// </summary>
+    [DisplayName("新增系统邮件提供方")]
     public override async Task<SystemEmailProviderResponse> AddAsync(AddSystemEmailProviderRequest input)
     {
         ValidateProviderRequiredFields(input.Provider, input.DefaultFromEmail, input.Host, input.Port, input.SecretId, input.SecretKey, input.TemplateId);
@@ -68,6 +69,7 @@ public class SystemEmailProviderService
     /// 更新平台系统邮件 Provider 配置。
     /// <para>敏感字段回传 <c>******</c> 时保留数据库原值。</para>
     /// </summary>
+    [DisplayName("更新系统邮件提供方")]
     public override async Task UpdateAsync(UpdateSystemEmailProviderRequest input)
     {
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
@@ -133,6 +135,7 @@ public class SystemEmailProviderService
     /// </summary>
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
+    [DisplayName("分页查询系统邮件提供方")]
     public override async Task<SqlSugarPagedList<SystemEmailProviderResponse>> PageAsync(PageSystemEmailProviderRequest input)
     {
         var result = await base.PageAsync(input);
@@ -149,6 +152,7 @@ public class SystemEmailProviderService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [DisplayName("查看系统邮件提供方详情")]
     public override async Task<SystemEmailProviderResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);

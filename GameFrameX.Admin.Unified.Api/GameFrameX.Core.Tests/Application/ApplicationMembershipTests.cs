@@ -356,8 +356,10 @@ public sealed class ApplicationMembershipTests : IDisposable
         var mailRole = await TemplateAsync("MAIL");
         _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
 
-        foreach (var (userId, disable) in new[] { (ApplicationTestHost.Outsider, true), (ApplicationTestHost.OperatorB, false), })
+        foreach (var entry in new[] { new { UserId = ApplicationTestHost.Outsider, Disable = true }, new { UserId = ApplicationTestHost.OperatorB, Disable = false }, })
         {
+            var userId = entry.UserId;
+            var disable = entry.Disable;
             var user = await _host.Db.Queryable<UserEntity>().FirstAsync(item => item.Id == userId);
             if (disable)
             {

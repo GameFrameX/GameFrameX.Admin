@@ -7,17 +7,20 @@ namespace GameFrameX.Client.Api.GameUserSession;
 /// </summary>
 public static class GameServerConfigProvider
 {
+    /// <summary>登录配置下发使用的内容版本号及配置原文。</summary>
+    public sealed record EffectiveConfig(string Md5, string Config);
+
     /// <summary>
     /// 加载生效配置行（键 → 内容版本号与配置 JSON 原文）。
     /// </summary>
-    public static async Task<Dictionary<string, (string Md5, string Config)>> LoadEffectiveAsync(Repository<GameAppServerConfigEntity> repository, long applicationId)
+    public static async Task<Dictionary<string, EffectiveConfig>> LoadEffectiveAsync(Repository<GameAppServerConfigEntity> repository, long applicationId)
     {
         if (applicationId <= 0) throw new InvalidOperationException("登录配置缺少可信应用归属");
         var rows = await repository.GetListAsync(u => u.ApplicationId == applicationId && u.Enabled);
-        var effective = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
+        var effective = new Dictionary<string, EffectiveConfig>(StringComparer.Ordinal);
         foreach (var row in rows.OrderByDescending(u => u.Id))
         {
-            effective.TryAdd(row.Key, (row.Md5, row.Config));
+            effective.TryAdd(row.Key, new EffectiveConfig(row.Md5, row.Config));
         }
 
         return effective;

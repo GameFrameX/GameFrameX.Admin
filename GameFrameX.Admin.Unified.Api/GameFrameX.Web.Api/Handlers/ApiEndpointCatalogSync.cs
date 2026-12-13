@@ -336,7 +336,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                                                .Where(u => u.IsAuto == false)
                                                .Select(u => new { u.MenuId, u.EndpointId, })
                                                .ToListAsync();
-        var existing = existingBindings.Select(b => (b.MenuId, b.EndpointId)).ToHashSet();
+        var existing = existingBindings.Select(b => new BindingKey(b.MenuId, b.EndpointId)).ToHashSet();
 
         var toInsert = new List<GlobalMenuEndpointEntity>();
         var orphanButtons = 0;
@@ -365,7 +365,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
 
             foreach (var endpoint in matchedEndpoints)
             {
-                var key = (btn.Id, endpoint.Id);
+                var key = new BindingKey(btn.Id, endpoint.Id);
                 if (existing.Contains(key))
                 {
                     continue;
@@ -566,12 +566,12 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             bindingRepository.Context.QueryFilter.Restore();
         }
 
-        var existingAutoBindingByKey = existingAutoBindings.ToDictionary(b => (b.MenuId, b.EndpointId));
+        var existingAutoBindingByKey = existingAutoBindings.ToDictionary(b => new BindingKey(b.MenuId, b.EndpointId));
         var newBindings = new List<GlobalMenuEndpointEntity>();
         var bindingsToRestore = new List<GlobalMenuEndpointEntity>();
         foreach (var binding in bindingToInsert)
         {
-            if (!existingAutoBindingByKey.TryGetValue((binding.MenuId, binding.EndpointId), out var existingBinding))
+            if (!existingAutoBindingByKey.TryGetValue(new BindingKey(binding.MenuId, binding.EndpointId), out var existingBinding))
             {
                 newBindings.Add(binding);
                 continue;
@@ -711,6 +711,8 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     }
 
     private sealed record AutoMenuSnapshot(long Id, string? Key, long Pid, bool IsDeleted);
+
+    private sealed record BindingKey(long MenuId, long EndpointId);
 
     private sealed record AutoBindingSnapshot(long MenuId, long EndpointId, bool IsDeleted);
 }

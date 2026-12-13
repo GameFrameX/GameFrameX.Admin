@@ -54,9 +54,11 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
 
     private static readonly Type[] MixedEntityTypes = { typeof(FileEntity), typeof(SystemJobDetailEntity) };
 
-    private static readonly (Type Type, string[] Columns)[] CompatibilityColumns = {
-        (typeof(RoleEntity), new[] { "usage", "is_application_administrator" }),
-        (typeof(GlobalApiEndpointEntity), new[] { "is_platform_scoped" }),
+    private sealed record CompatibilityTable(Type Type, string[] Columns);
+
+    private static readonly CompatibilityTable[] CompatibilityColumns = {
+        new(typeof(RoleEntity), new[] { "usage", "is_application_administrator" }),
+        new(typeof(GlobalApiEndpointEntity), new[] { "is_platform_scoped" }),
     };
 
     /// <summary>只加可过渡列与缺失依赖表；已有业务表禁止用 CodeFirst 演化以免填零或丢列。</summary>
@@ -90,9 +92,9 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         }
         var jobs = Table(db, typeof(SystemJobDetailEntity));
         if (Exists(db, jobs)) AddColumn(db, typeof(SystemJobDetailEntity), "job_scope");
-        foreach (var (type, columns) in CompatibilityColumns)
-            if (Exists(db, Table(db, type)))
-                foreach (var column in columns) AddColumn(db, type, column);
+        foreach (var schema in CompatibilityColumns)
+            if (Exists(db, Table(db, schema.Type)))
+                foreach (var column in schema.Columns) AddColumn(db, schema.Type, column);
     }
 
     /// <summary>数据核对通过后收紧；历史未知审计允许空归属，应用事件必须具备正应用与来源模块。</summary>
@@ -122,11 +124,11 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
                 .AS(table).Where($"{Q(db, "event_scope")} IS NULL").ExecuteCommand();
             AddCheck(db, table, "ownership_scope", AuditCheckExpression(type));
         }
-        foreach (var (type, columns) in CompatibilityColumns)
+        foreach (var schema in CompatibilityColumns)
         {
-            var table = Table(db, type);
+            var table = Table(db, schema.Type);
             if (!Exists(db, table)) continue;
-            foreach (var column in columns)
+            foreach (var column in schema.Columns)
             {
                 var value = column == "usage" ? (object)0 : false;
                 db.Updateable<Dictionary<string, object>>(new Dictionary<string, object> { [column] = value })
@@ -187,12 +189,12 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             if (type == typeof(GameAppPlayerProfileEntity))
                 VerifyCheck(db, result, table, "profile_user", "user_id > 0");
         }
-        foreach (var (type, names) in CompatibilityColumns)
+        foreach (var schema in CompatibilityColumns)
         {
-            var table = Table(db, type);
+            var table = Table(db, schema.Type);
             if (!Exists(db, table)) continue;
             var columns = db.DbMaintenance.GetColumnInfosByTableName(table, false);
-            foreach (var name in names)
+            foreach (var name in schema.Columns)
             {
                 var column = columns.SingleOrDefault(column => column.DbColumnName == name);
                 if (column is null || column.IsNullable)

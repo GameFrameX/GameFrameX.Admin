@@ -67,6 +67,7 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
     /// </summary>
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
+    [DisplayName("查询应用设备选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppDevice/select");

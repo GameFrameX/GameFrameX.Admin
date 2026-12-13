@@ -19,10 +19,12 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
     private readonly Fixture _fixture;
     public GenericApplicationReadTests(Fixture fixture) => _fixture = fixture;
 
+    public sealed record QueryStatement(string Sql, SugarParameter[] Parameters);
+
     private sealed class QueryTraceFilter : Microsoft.AspNetCore.Mvc.Filters.IAsyncActionFilter
     {
-        private readonly global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)> _statements;
-        public QueryTraceFilter(global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)> statements) => _statements = statements;
+        private readonly global::System.Collections.Concurrent.ConcurrentQueue<QueryStatement> _statements;
+        public QueryTraceFilter(global::System.Collections.Concurrent.ConcurrentQueue<QueryStatement> statements) => _statements = statements;
 
         public async Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
         {
@@ -30,7 +32,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             database.Aop.OnLogExecuting = (sql, parameters) =>
             {
                 if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && sql.Contains("game_mail_template_category_entity"))
-                    _statements.Enqueue((sql, parameters));
+                    _statements.Enqueue(new QueryStatement(sql, parameters));
             };
             try { await next(); }
             finally { database.Aop.OnLogExecuting = null; }
@@ -40,7 +42,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture, IAsyncLifetime
     {
         public Fixture() : base(usePostgres: true, databasePrefix: "c412_query") { }
-        public global::System.Collections.Concurrent.ConcurrentQueue<(string Sql, SugarParameter[] Parameters)> Statements { get; } = new();
+        public global::System.Collections.Concurrent.ConcurrentQueue<QueryStatement> Statements { get; } = new();
 
         protected override void ConfigureServices(IServiceCollection services)
             => services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options => options.Filters.Add(new QueryTraceFilter(Statements)));
@@ -58,10 +60,10 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             }
             await Database.BindEndpointAsync("POST", (Channel + "export").ToLowerInvariant(), AuthorizationPipelineDatabase.ReaderButton);
             await ReloadEndpointCatalogAsync();
-            foreach (var item in new[] { (ApplicationA, "A-one"), (ApplicationA, "A-two"), (ApplicationB, "B-secret") })
+            foreach (var item in new[] { new { ApplicationId = ApplicationA, Name = "A-one" }, new { ApplicationId = ApplicationA, Name = "A-two" }, new { ApplicationId = ApplicationB, Name = "B-secret" } })
             {
-                await Database.Db.Insertable(new GameMailTemplateCategoryEntity { ApplicationId = item.Item1, Name = item.Item2, Description = "read-test", Icon = "mail", IsEnabled = true }).ExecuteCommandAsync();
-                await Database.Db.Insertable(new ChannelDefinitionEntity { ApplicationId = item.Item1, Name = item.Item2, Description = "read-test", Code = item.Item2, Scope = ChannelScopeEnum.Business, PlatformCode = "test", IsEnabled = true }).ExecuteCommandAsync();
+                await Database.Db.Insertable(new GameMailTemplateCategoryEntity { ApplicationId = item.ApplicationId, Name = item.Name, Description = "read-test", Icon = "mail", IsEnabled = true }).ExecuteCommandAsync();
+                await Database.Db.Insertable(new ChannelDefinitionEntity { ApplicationId = item.ApplicationId, Name = item.Name, Description = "read-test", Code = item.Name, Scope = ChannelScopeEnum.Business, PlatformCode = "test", IsEnabled = true }).ExecuteCommandAsync();
             }
             var evidenceDirectory = Environment.GetEnvironmentVariable("GFX_C412_QUERY_EVIDENCE_DIR");
             if (!string.IsNullOrEmpty(evidenceDirectory))

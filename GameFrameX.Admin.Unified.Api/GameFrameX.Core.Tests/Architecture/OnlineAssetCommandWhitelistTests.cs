@@ -29,11 +29,13 @@ public sealed class OnlineAssetCommandWhitelistTests
     private static readonly string[] CommandActionTokens = { "grant_asset", "revoke_asset", };
 
     /// <summary>查询 action → 唯一允许出现的源文件相对路径。</summary>
-    private static readonly (string Action, string RelativeFile)[] QueryActionWhitelist =
+    private sealed record AllowedAction(string Action, string RelativeFile);
+
+    private static readonly AllowedAction[] QueryActionWhitelist =
     {
-        ("query_wallet_ledger", "GameFrameX.Application/GmCenter/Asset/OnlineAssetLedgerQueryService.cs"),
-        ("query_transaction_detail", "GameFrameX.Application/GmCenter/Asset/OnlineAssetTransactionQueryService.cs"),
-        ("query_asset_audit", "GameFrameX.Application/GmCenter/Asset/OnlineAssetAuditQueryService.cs"),
+        new("query_wallet_ledger", "GameFrameX.Application/GmCenter/Asset/OnlineAssetLedgerQueryService.cs"),
+        new("query_transaction_detail", "GameFrameX.Application/GmCenter/Asset/OnlineAssetTransactionQueryService.cs"),
+        new("query_asset_audit", "GameFrameX.Application/GmCenter/Asset/OnlineAssetAuditQueryService.cs"),
     };
 
     [Fact]

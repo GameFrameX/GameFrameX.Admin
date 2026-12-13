@@ -49,6 +49,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// </summary>
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
+    [DisplayName("分页查询游戏角色")]
     public override async Task<SqlSugarPagedList<GameRoleResponse>> PageAsync(PageGameRoleEntityRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRole/page");
@@ -72,6 +73,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// <returns></returns>
     [HttpPost(CrudActionRoutes.Update)]
     [ApiDescriptionSettings(Name = "Update")]
+    [DisplayName("更新游戏角色")]
     public override async Task UpdateAsync(UpdateGameRoleEntityRequest input)
     {
         if (!long.TryParse(input.RoleId, out var id))
@@ -255,6 +257,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// <returns></returns>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [DisplayName("查看游戏角色详情")]
     public override async Task<GameRoleResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRole/detail", "GET");

@@ -9,20 +9,22 @@ public sealed class CredentialWritePathGuardTests
     /// <summary>
     /// 源文件相对路径 → 必须包含的收口标记（出现次数下限 = 写入点数）。
     /// </summary>
-    private static readonly (string File, string Marker, int MinOccurrences)[] GuardedWritePaths =
+    private sealed record CredentialPath(string File, string Marker, int MinOccurrences);
+
+    private static readonly CredentialPath[] GuardedWritePaths =
     {
         // 密钥环 / 凭证列直加密（Application.Platform）
-        ("GameFrameX.Application/ClientDelivery/Security/AppSignatureKey/AppSignatureKeyService.cs", "SecretCrypto.Encrypt", 2),
-        ("GameFrameX.Application/ClientDelivery/Security/SessionKey/SessionKeyService.cs", "SecretCrypto.Encrypt", 2),
-        ("GameFrameX.Application/ClientDelivery/LoginTicket/GameLoginTicketKey/GameLoginTicketKeyService.cs", "SecretCrypto.Encrypt", 1),
-        ("GameFrameX.Application/ClientDelivery/ClientApiPolicy/ClientApiPolicyService.cs", "SecretCrypto.Encrypt", 2),
-        ("GameFrameX.Application/Platform/OpenAccess/GameAppOpenAccess/GameAppOpenAccessService.cs", "SecretCrypto.Encrypt", 2),
-        ("GameFrameX.Application/ClientDelivery/AdvertisementCallbackConfig/AdvertisementCallbackConfigService.cs", "SecretCrypto.Encrypt", 4),
-        ("GameFrameX.Application/ClientDelivery/AdvertisementCallbackConfig/AdvertisementCallbackConfigService.cs", "AdvertisementCallbackConfigCrypto.EncryptConfigJson", 2),
-        ("GameFrameX.Application/ClientDelivery/GamePaymentConfig/GamePaymentConfigService.cs", "PaymentConfigCrypto.EncryptConfigJson", 2),
+        new("GameFrameX.Application/ClientDelivery/Security/AppSignatureKey/AppSignatureKeyService.cs", "SecretCrypto.Encrypt", 2),
+        new("GameFrameX.Application/ClientDelivery/Security/SessionKey/SessionKeyService.cs", "SecretCrypto.Encrypt", 2),
+        new("GameFrameX.Application/ClientDelivery/LoginTicket/GameLoginTicketKey/GameLoginTicketKeyService.cs", "SecretCrypto.Encrypt", 1),
+        new("GameFrameX.Application/ClientDelivery/ClientApiPolicy/ClientApiPolicyService.cs", "SecretCrypto.Encrypt", 2),
+        new("GameFrameX.Application/Platform/OpenAccess/GameAppOpenAccess/GameAppOpenAccessService.cs", "SecretCrypto.Encrypt", 2),
+        new("GameFrameX.Application/ClientDelivery/AdvertisementCallbackConfig/AdvertisementCallbackConfigService.cs", "SecretCrypto.Encrypt", 4),
+        new("GameFrameX.Application/ClientDelivery/AdvertisementCallbackConfig/AdvertisementCallbackConfigService.cs", "AdvertisementCallbackConfigCrypto.EncryptConfigJson", 2),
+        new("GameFrameX.Application/ClientDelivery/GamePaymentConfig/GamePaymentConfigService.cs", "PaymentConfigCrypto.EncryptConfigJson", 2),
         // 运行时签发路径（Client.Api）
-        ("GameFrameX.Client.Api/Services/Auth/ClientApiSessionKeyIssuer.cs", "SecretCrypto.Encrypt", 1),
-        ("GameFrameX.Client.Api/Services/GameLoginTicket/GameLoginTicketKeyResolver.cs", "SecretCrypto.Encrypt", 1),
+        new("GameFrameX.Client.Api/Services/Auth/ClientApiSessionKeyIssuer.cs", "SecretCrypto.Encrypt", 1),
+        new("GameFrameX.Client.Api/Services/GameLoginTicket/GameLoginTicketKeyResolver.cs", "SecretCrypto.Encrypt", 1),
     };
 
     [Fact]
@@ -30,8 +32,11 @@ public sealed class CredentialWritePathGuardTests
     {
         var repositoryRoot = GetRepositoryRoot();
         var violations = new List<string>();
-        foreach (var (relativePath, marker, minOccurrences) in GuardedWritePaths)
+        foreach (var entry in GuardedWritePaths)
         {
+            var relativePath = entry.File;
+            var marker = entry.Marker;
+            var minOccurrences = entry.MinOccurrences;
             var fullPath = Path.Combine(repositoryRoot, relativePath);
             if (!File.Exists(fullPath))
             {

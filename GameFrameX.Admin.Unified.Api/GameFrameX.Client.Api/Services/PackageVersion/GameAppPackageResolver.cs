@@ -20,6 +20,8 @@ namespace GameFrameX.Client.Api.Services.PackageVersion;
 /// </remarks>
 public class GameAppPackageResolver
 {
+    private sealed record PackageKey(long ApplicationId, string PackageName);
+
     private PackageCache? _cache;
     private readonly ISqlSugarClient _database;
 
@@ -86,7 +88,7 @@ public class GameAppPackageResolver
     internal string Resolve(string sourcePackageName, long applicationId)
     {
         var cache = RefreshCacheIfChanged().Packages;
-        return cache.TryGetValue((applicationId, sourcePackageName), out var masterName)
+        return cache.TryGetValue(new PackageKey(applicationId, sourcePackageName), out var masterName)
             ? masterName : sourcePackageName;
     }
 
@@ -124,13 +126,13 @@ public class GameAppPackageResolver
                               .ToList()
                           : new List<GameAppPackageEntity>();
 
-        var cache = new ConcurrentDictionary<(long, string), string>();
+        var cache = new ConcurrentDictionary<PackageKey, string>();
         foreach (var pkg in children)
         {
             var masterName = masters.FirstOrDefault(m => m.Id == pkg.ParentPackageId && m.ApplicationId == pkg.ApplicationId)?.PackageName;
             if (masterName != null)
             {
-                cache[(pkg.ApplicationId, pkg.PackageName)] = masterName;
+                cache[new PackageKey(pkg.ApplicationId, pkg.PackageName)] = masterName;
             }
         }
 
@@ -191,7 +193,7 @@ public class GameAppPackageResolver
 
     private sealed class PackageCache
     {
-        public PackageCache(PackageCacheSignal signal, ConcurrentDictionary<(long, string), string> packages)
+        public PackageCache(PackageCacheSignal signal, ConcurrentDictionary<PackageKey, string> packages)
         {
             Signal = signal;
             Packages = packages;
@@ -199,6 +201,6 @@ public class GameAppPackageResolver
 
         public PackageCacheSignal Signal { get; }
 
-        public ConcurrentDictionary<(long, string), string> Packages { get; }
+        public ConcurrentDictionary<PackageKey, string> Packages { get; }
     }
 }

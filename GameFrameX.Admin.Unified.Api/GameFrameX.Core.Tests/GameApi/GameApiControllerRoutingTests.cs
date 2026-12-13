@@ -43,6 +43,10 @@ public class GameApiControllerRoutingTests
             var actions = controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
             foreach (var action in actions)
             {
+                // MVC 的过滤器生命周期方法不参与 action 发现。
+                var definition = action.GetBaseDefinition();
+                if (definition.DeclaringType == typeof(Controller)
+                    && definition.Name == nameof(Controller.OnActionExecutionAsync)) continue;
                 var hasVerb = action.GetCustomAttribute<HttpPostAttribute>() != null
                               || action.GetCustomAttribute<HttpGetAttribute>() != null
                               || action.GetCustomAttribute<HttpPutAttribute>() != null;

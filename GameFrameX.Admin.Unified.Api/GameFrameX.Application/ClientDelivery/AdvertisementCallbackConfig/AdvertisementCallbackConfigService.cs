@@ -50,6 +50,7 @@ public class AdvertisementCallbackConfigService
     /// <summary>
     /// 新增广告回调配置（同一分组的 (PackageId, Provider) 唯一）。
     /// </summary>
+    [DisplayName("新增广告回调配置")]
     public override async Task<AdvertisementCallbackConfigResponse> AddAsync(AddAdvertisementCallbackConfigRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/add");
@@ -82,6 +83,7 @@ public class AdvertisementCallbackConfigService
     /// <summary>
     /// 更新广告回调配置。敏感字段回传 <c>******</c> 时保留原值。
     /// </summary>
+    [DisplayName("更新广告回调配置")]
     public override async Task UpdateAsync(UpdateAdvertisementCallbackConfigRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/update");
@@ -134,6 +136,7 @@ public class AdvertisementCallbackConfigService
     /// </summary>
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
+    [DisplayName("分页查询广告回调配置")]
     public override async Task<SqlSugarPagedList<AdvertisementCallbackConfigResponse>> PageAsync(PageAdvertisementCallbackConfigRequest input)
     {
         var result = await base.PageAsync(input);
@@ -150,6 +153,7 @@ public class AdvertisementCallbackConfigService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [DisplayName("查看广告回调配置详情")]
     public override async Task<AdvertisementCallbackConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);

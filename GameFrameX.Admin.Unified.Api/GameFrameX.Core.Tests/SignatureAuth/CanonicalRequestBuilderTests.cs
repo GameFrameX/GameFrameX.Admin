@@ -13,11 +13,13 @@ namespace GameFrameX.Core.Tests.SignatureAuth;
 /// </summary>
 public sealed class CanonicalRequestBuilderTests
 {
-    private static QueryCollection Query(params (string Key, string Value)[] pairs)
+    private static QueryCollection Query(params KeyValuePair<string, string>[] pairs)
     {
         var dict = new Dictionary<string, StringValues>(StringComparer.Ordinal);
-        foreach (var (key, value) in pairs)
+        foreach (var pair in pairs)
         {
+            var key = pair.Key;
+            var value = pair.Value;
             if (dict.TryGetValue(key, out var existing))
             {
                 var merged = existing.ToList();
@@ -49,7 +51,7 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_OrdersAlphabetically()
     {
         // 乱序传入 → 按 key Ordinal 字典序输出（解决前置代理改写参数顺序破签）
-        var query = Query(("userid", "10086"), ("op", "BLLogin"));
+        var query = Query(new("userid", "10086"), new("op", "BLLogin"));
         Assert.Equal("op=BLLogin&userid=10086", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
@@ -57,7 +59,7 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_PercentEncodesReservedChars()
     {
         // key / value 含保留字（如 + / 空格 / 中文）必须编码后拼接
-        var query = Query(("a+b", "x/y"), ("kw", "红色 战机"));
+        var query = Query(new("a+b", "x/y"), new("kw", "红色 战机"));
         Assert.Equal("a%2Bb=x%2Fy&kw=%E7%BA%A2%E8%89%B2%20%E6%88%98%E6%9C%BA", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
@@ -65,14 +67,14 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_StripsSignatureParam()
     {
         // Signature 参数不进待签串（防循环依赖）
-        var query = Query(("Signature", "v2;k;1;1;abc="), ("op", "BLLogin"));
+        var query = Query(new("Signature", "v2;k;1;1;abc="), new("op", "BLLogin"));
         Assert.Equal("op=BLLogin", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
     [Fact]
     public void CanonicalQuery_EmptyValueKeepsEquals()
     {
-        var query = Query(("op", ""), ("a", "1"));
+        var query = Query(new("op", ""), new("a", "1"));
         Assert.Equal("a=1&op=", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
@@ -80,7 +82,7 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_DuplicateKeysKeepValueOrder()
     {
         // 重复 key：key 排序、value 保留出现顺序（不二次排序打乱语义）
-        var query = Query(("tag", "beta"), ("tag", "alpha"), ("op", "x"));
+        var query = Query(new("tag", "beta"), new("tag", "alpha"), new("op", "x"));
         Assert.Equal("op=x&tag=beta&tag=alpha", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 

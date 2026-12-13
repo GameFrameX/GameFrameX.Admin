@@ -134,7 +134,7 @@ public sealed class DeliveryParentMutationTests
             var otherVersion = await Insert(db, new GameAppAssetPackageVersionEntity { ApplicationId = fixture.ApplicationB });
             var otherHistory = await Insert(db, new GameAppAssetPackageVersionHistoryEntity { VersionId = otherVersion.Id });
             using var client = fixture.CreateClient();
-            foreach (var target in new[] { (Route: "gameAdvertisementReward", Row: (EntityBase)ledger), (Route: "gameAppAssetPackageVersionHistory", Row: (EntityBase)history) })
+            foreach (var target in new[] { new { Route = "gameAdvertisementReward", Row = (EntityBase)ledger }, new { Route = "gameAppAssetPackageVersionHistory", Row = (EntityBase)history } })
             {
                 using var denied = await fixture.SendAsync(client, $"api/{target.Route}/delete", Member,
                     new { id = target.Route == "gameAdvertisementReward" ? otherLedger.Id : otherHistory.Id, rowVersion = 0 }, applicationId: fixture.ApplicationB);

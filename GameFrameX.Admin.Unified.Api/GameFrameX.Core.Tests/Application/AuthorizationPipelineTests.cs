@@ -325,8 +325,10 @@ public abstract class AuthorizationPipelineTestSuite
         await Fixture.Database.SeedMembershipAsync(Fixture.ApplicationA, SuperAdministrator, Fixture.ReaderRole);
         try
         {
-            foreach (var (userId, superAdministrator) in new[] { (Member, false), (SuperAdministrator, true) })
+            foreach (var entry in new[] { new { UserId = Member, SuperAdministrator = false }, new { UserId = SuperAdministrator, SuperAdministrator = true } })
             {
+                var userId = entry.UserId;
+                var superAdministrator = entry.SuperAdministrator;
                 using var response = await Fixture.SendAsync(client, route, userId,
                     new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { Fixture.ReaderRole }, page = 1, pageSize = 10 },
                     superAdministrator: superAdministrator);

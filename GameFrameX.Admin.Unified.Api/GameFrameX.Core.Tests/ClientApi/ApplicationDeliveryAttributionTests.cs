@@ -52,8 +52,10 @@ public sealed class ApplicationDeliveryAttributionTests
     public async Task Startup_DefaultFallbacksStayInRegisteredApplication_UnknownPackageFails()
     {
         using var db = Fixture();
-        foreach (var (owner, package) in new[] { (110L, "pkg-a"), (220L, "pkg-b") })
+        foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
         {
+            var owner = entry.Owner;
+            var package = entry.Package;
             db.SeedPackage(owner + 10, "default", owner);
             var release = db.SeedAppVersion(owner + 1, "default", owner);
             release.ApplicationId = owner;
@@ -77,8 +79,10 @@ public sealed class ApplicationDeliveryAttributionTests
         db.AttachContext(config);
         using var server = Client(db);
         using var client = server.CreateClient();
-        foreach (var (owner, package) in new[] { (110L, "pkg-a"), (220L, "pkg-b") })
+        foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
         {
+            var owner = entry.Owner;
+            var package = entry.Package;
             Assert.Equal($"https://example.test/{owner}", Data(await versions.GetInfo(new GameAppVersionRequest { PackageName = package, Platform = "ios" })).GetProperty("AppDownloadUrl").GetString());
             Assert.Equal(owner.ToString(), Data(await assets.GetInfo(new AssetPackageVersionRequest { PackageName = package, Platform = "ios", AssetPackageName = "main" })).GetProperty("Version").GetString());
             Assert.Equal(owner.ToString(), Data(await config.GetInfo(new RemoteConfigRequest { PackageName = package, Platform = "ios" })).GetProperty("Content").GetString());
@@ -130,8 +134,10 @@ public sealed class ApplicationDeliveryAttributionTests
         var devices = Assets(db, resolver);
         var switches = new GameFeatureSwitchController(new FeatureSwitchDeliveryResolver(db.Repository<GameAppFeatureSwitchEntity>()), resolver);
         long? firstDevice = null;
-        foreach (var (owner, package) in new[] { (110L, "pkg-a"), (220L, "pkg-b") })
+        foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
         {
+            var owner = entry.Owner;
+            var package = entry.Package;
             foreach (var controller in new Controller[] { announcements, areas, devices, switches }) Trusted(db, controller, owner);
             Assert.Equal(owner.ToString(), Data(await announcements.List(new GameAnnouncementListRequest()))[0].GetProperty("Title").GetString());
             var local = Data(await announcements.ListByAreaId(new GameAnnouncementListRequest { Id = owner + 2 }));
@@ -218,8 +224,11 @@ public sealed class ApplicationDeliveryAttributionTests
     {
         var db = new ClientApiTestDb();
         db.InitBusinessTables(typeof(ApplicationEntity), typeof(GameAppPackageEntity), typeof(GameAppAssetPackageVersionEntity), typeof(GameAppReleaseVersionEntity), typeof(GameAppDeviceEntity), typeof(GameAppOpenAccessEntity), typeof(UserEntity));
-        foreach (var (owner, id, package) in new[] { (110L, 11L, "pkg-a"), (220L, 22L, "pkg-b") })
+        foreach (var entry in new[] { new { Owner = 110L, Id = 11L, Package = "pkg-a" }, new { Owner = 220L, Id = 22L, Package = "pkg-b" } })
         {
+            var owner = entry.Owner;
+            var id = entry.Id;
+            var package = entry.Package;
             db.MainDb.Insertable(new ApplicationEntity { Id = owner, Code = package, Name = package, IsEnabled = true, IsDeleted = false }).ExecuteCommand();
             db.SeedPackage(id, package, owner);
         }

@@ -11,21 +11,23 @@ public sealed partial class RuntimeCredentialReadPathGuardTests
     /// <summary>
     /// 源文件相对路径 → 必须包含的解密收口标记（出现次数下限）。
     /// </summary>
-    private static readonly (string File, string Marker, int MinOccurrences)[] GuardedReadPaths =
+    private sealed record CredentialPath(string File, string Marker, int MinOccurrences);
+
+    private static readonly CredentialPath[] GuardedReadPaths =
     {
         // Client.Api 六链路
-        ("GameFrameX.Core/Middleware/SignatureKeyResolver.cs", "RuntimeKeyMaterialCache.Decrypt", 2),
-        ("GameFrameX.Core/Middleware/SessionKeyResolver.cs", "RuntimeKeyMaterialCache.Decrypt", 1),
-        ("GameFrameX.Core/Middleware/RuntimeKeyMaterialCache.cs", "SecretCrypto.Decrypt(storedSecret)", 1),
-        ("GameFrameX.Client.Api/Services/GameLoginTicket/GameLoginTicketKeyResolver.cs", "SecretCrypto.DecryptCached", 1),
-        ("GameFrameX.Client.Api/Services/ClientApiOptions/ClientApiOptionsProvider.cs", "SecretCrypto.DecryptCached", 3),
-        ("GameFrameX.Client.Api/Services/ClientApiOptions/ClientApiOptionsProvider.cs", "AdvertisementCallbackConfigCrypto.DecryptConfigJson", 1),
-        ("GameFrameX.Client.Api/Services/Email/EmailSender.cs", "SecretCrypto.DecryptCached", 2),
-        ("GameFrameX.Client.Api/Integrations/Payment/PaymentOptionSettingProvider.cs", "PaymentConfigCrypto.DecryptConfigJson", 1),
+        new("GameFrameX.Core/Middleware/SignatureKeyResolver.cs", "RuntimeKeyMaterialCache.Decrypt", 2),
+        new("GameFrameX.Core/Middleware/SessionKeyResolver.cs", "RuntimeKeyMaterialCache.Decrypt", 1),
+        new("GameFrameX.Core/Middleware/RuntimeKeyMaterialCache.cs", "SecretCrypto.Decrypt(storedSecret)", 1),
+        new("GameFrameX.Client.Api/Services/GameLoginTicket/GameLoginTicketKeyResolver.cs", "SecretCrypto.DecryptCached", 1),
+        new("GameFrameX.Client.Api/Services/ClientApiOptions/ClientApiOptionsProvider.cs", "SecretCrypto.DecryptCached", 3),
+        new("GameFrameX.Client.Api/Services/ClientApiOptions/ClientApiOptionsProvider.cs", "AdvertisementCallbackConfigCrypto.DecryptConfigJson", 1),
+        new("GameFrameX.Client.Api/Services/Email/EmailSender.cs", "SecretCrypto.DecryptCached", 2),
+        new("GameFrameX.Client.Api/Integrations/Payment/PaymentOptionSettingProvider.cs", "PaymentConfigCrypto.DecryptConfigJson", 1),
         // Hub.Api 链路
-        ("GameFrameX.Hub.Api/Middleware/GameAppOpenAccessAuthMiddleware.cs", "SecretCrypto.DecryptCached", 1),
+        new("GameFrameX.Hub.Api/Middleware/GameAppOpenAccessAuthMiddleware.cs", "SecretCrypto.DecryptCached", 1),
         //  已收口的主库域读取（防回退）
-        ("GameFrameX.Application/Platform/OpenAccess/SystemOpenAccessService.cs", "SecretCrypto.Decrypt", 1),
+        new("GameFrameX.Application/Platform/OpenAccess/SystemOpenAccessService.cs", "SecretCrypto.Decrypt", 1),
     };
 
     /// <summary>
@@ -47,8 +49,11 @@ public sealed partial class RuntimeCredentialReadPathGuardTests
     {
         var repositoryRoot = GetRepositoryRoot();
         var violations = new List<string>();
-        foreach (var (relativePath, marker, minOccurrences) in GuardedReadPaths)
+        foreach (var entry in GuardedReadPaths)
         {
+            var relativePath = entry.File;
+            var marker = entry.Marker;
+            var minOccurrences = entry.MinOccurrences;
             var fullPath = Path.Combine(repositoryRoot, relativePath);
             if (!File.Exists(fullPath))
             {
@@ -72,8 +77,9 @@ public sealed partial class RuntimeCredentialReadPathGuardTests
     {
         var repositoryRoot = GetRepositoryRoot();
         var violations = new List<string>();
-        foreach (var (relativePath, _, _) in GuardedReadPaths)
+        foreach (var entry in GuardedReadPaths)
         {
+            var relativePath = entry.File;
             var source = File.ReadAllText(Path.Combine(repositoryRoot, relativePath));
             foreach (Match statement in LogOrThrowStatementRegex().Matches(source))
             {

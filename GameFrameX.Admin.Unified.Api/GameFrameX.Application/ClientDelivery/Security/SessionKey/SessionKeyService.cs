@@ -28,6 +28,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     [GameFrameX.Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
+    [DisplayName("分页查询会话密钥")]
     public async Task<SqlSugarPagedList<SessionKeyResponse>> PageAsync(PageSessionKeyRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/sessionKey/page");
@@ -53,6 +54,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// </summary>
     [HttpPost(CrudActionRoutes.Add)]
     [ApiDescriptionSettings(Name = "Add")]
+    [DisplayName("新增会话密钥")]
     public async Task<SessionKeyRevealResponse> AddAsync(SessionKeyAddRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/add");
@@ -81,6 +83,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [DisplayName("查看会话密钥详情")]
     public async Task<SessionKeyResponse> DetailAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/sessionKey/detail", "GET");
@@ -107,6 +110,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// </summary>
     [HttpPost("rotate")]
     [ApiDescriptionSettings(Name = "Rotate")]
+    [DisplayName("轮换会话密钥")]
     public async Task<SessionKeyRevealResponse> RotateAsync(SessionKeyRotateRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/rotate");
@@ -138,6 +142,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// </summary>
     [HttpPost("enable")]
     [ApiDescriptionSettings(Name = "Enable")]
+    [DisplayName("启用会话密钥")]
     public async Task EnableAsync(BaseIdRequest input)
     {
         await SetEnabledAsync(input.Id, true);
@@ -148,6 +153,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// </summary>
     [HttpPost("disable")]
     [ApiDescriptionSettings(Name = "Disable")]
+    [DisplayName("停用会话密钥")]
     public async Task DisableAsync(BaseIdRequest input)
     {
         await SetEnabledAsync(input.Id, false);
@@ -159,6 +165,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// </summary>
     [HttpPost("renew")]
     [ApiDescriptionSettings(Name = "Renew")]
+    [DisplayName("续期会话密钥")]
     public async Task RenewAsync(SessionKeyRenewRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/renew");
@@ -184,6 +191,7 @@ public class SessionKeyService : BaseService<SessionKeyEntity>
     /// 禁止删除会话密钥：历史 key 是在途加密信封与未升级客户端的解密依据，删除会直接打断存量流量；
     /// 请改用禁用（立即拒用）或到期退场（租约自然排除）。
     /// </summary>
+    [DisplayName("删除会话密钥")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/sessionKey/delete");

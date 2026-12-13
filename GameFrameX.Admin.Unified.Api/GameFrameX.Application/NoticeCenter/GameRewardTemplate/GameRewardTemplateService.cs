@@ -55,6 +55,7 @@ public class GameRewardTemplateService
     /// </summary>
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
+    [DisplayName("查询奖励模板选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRewardTemplate/select");
@@ -78,6 +79,7 @@ public class GameRewardTemplateService
     /// </summary>
     [HttpPost("copySnapshot")]
     [ApiDescriptionSettings(Name = "CopySnapshot")]
+    [DisplayName("复制奖励模板快照")]
     public async Task<GameRewardTemplateSnapshotResponse> CopySnapshotAsync(GameRewardTemplateSnapshotRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameRewardTemplate/copySnapshot");

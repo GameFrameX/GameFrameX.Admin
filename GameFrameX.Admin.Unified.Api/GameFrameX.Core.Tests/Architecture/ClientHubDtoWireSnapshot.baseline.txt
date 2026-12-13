@@ -10,6 +10,7 @@ class|
 class|
 class|
 class|
+class|
 class|AccessToken,AppleId,Avatar,CreatedTime,DiscordId,Email,ExpireTime,ExternalProfile,FacebookId,GoogleId,Id,IsGuest,IsNewRegister,Name,Phone,Provider,SessionKeyId,SessionKeySecret,Status,TwitterId,UserName
 class|AccessToken,AreaId,ClientVersion,DeviceId,ExtraFields,Platform,PlayerId
 class|AccessToken,Id

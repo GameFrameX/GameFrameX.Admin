@@ -32,7 +32,7 @@ public sealed class PublicStartupEndpointGuardTests
         var marked = assemblies
                      .SelectMany(a => a.GetTypes())
                      .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-                     .Select(m => (Method: m, Attr: m.GetCustomAttribute<PublicStartupEndpointAttribute>(inherit: false)))
+                     .Select(m => new { Method = m, Attr = m.GetCustomAttribute<PublicStartupEndpointAttribute>(inherit: false) })
                      .Where(x => x.Attr != null)
                      .Select(x => x.Method.DeclaringType!.FullName + "." + x.Method.Name)
                      .OrderBy(x => x, StringComparer.Ordinal)

@@ -1,3 +1,13 @@
+GameFrameX.Application.Audit.Logging.GlobalLogDiffService|ClearAsync // api/globalLogDiff/clear
+GameFrameX.Application.Audit.Logging.GlobalLogDiffService|PageAsync // api/globalLogDiff/page
+GameFrameX.Application.Audit.Logging.GlobalLogExceptionService|ClearAsync // api/globalLogException/clear
+GameFrameX.Application.Audit.Logging.GlobalLogExceptionService|ExportLogExAsync // api/globalLogException/export
+GameFrameX.Application.Audit.Logging.GlobalLogExceptionService|PageAsync // api/globalLogException/page
+GameFrameX.Application.Audit.Logging.GlobalLogOperationService|ClearAsync // api/globalLogOperation/clear
+GameFrameX.Application.Audit.Logging.GlobalLogOperationService|ExportLogOpAsync // api/globalLogOperation/export
+GameFrameX.Application.Audit.Logging.GlobalLogOperationService|PageAsync // api/globalLogOperation/page
+GameFrameX.Application.Audit.Logging.GlobalLogVisitService|ClearAsync // api/globalLogVisit/clear
+GameFrameX.Application.Audit.Logging.GlobalLogVisitService|PageAsync // api/globalLogVisit/page
 GameFrameX.Application.ClientDelivery.ChannelDefinition.GlobalChannelDefinitionService|AddAsync // api/globalChannelDefinition/add
 GameFrameX.Application.ClientDelivery.ChannelDefinition.GlobalChannelDefinitionService|DeleteAsync // api/globalChannelDefinition/delete
 GameFrameX.Application.ClientDelivery.ChannelDefinition.GlobalChannelDefinitionService|GetAsync // api/globalChannelDefinition/detail
@@ -39,7 +49,6 @@ GameFrameX.Application.Platform.Dictionary.GlobalDictionaryTypeService|SetStatus
 GameFrameX.Application.Platform.Dictionary.GlobalDictionaryTypeService|UpdateDictionaryTypeAsync // api/globalDictionaryType/update
 GameFrameX.Application.Platform.Email.SystemEmailProviderService|AddAsync // api/systemEmailProvider/add
 GameFrameX.Application.Platform.Email.SystemEmailProviderService|DeleteAsync // api/systemEmailProvider/delete
-GameFrameX.Core.Service.Menu.GlobalMenuService|GetListAsync // api/globalMenu/list
 GameFrameX.Application.Platform.Email.SystemEmailProviderService|GetAsync // api/systemEmailProvider/detail
 GameFrameX.Application.Platform.Email.SystemEmailProviderService|PageAsync // api/systemEmailProvider/page
 GameFrameX.Application.Platform.Email.SystemEmailProviderService|SendTestEmailAsync // api/systemEmailProvider/sendTest
@@ -48,6 +57,8 @@ GameFrameX.Application.Platform.GlobalLanguage.GlobalLanguageService|SelectAsync
 GameFrameX.Application.Platform.GlobalLanguage.GlobalLanguageService|SelectStringAsync // api/globalLanguage/selectString
 GameFrameX.Application.Platform.GlobalPlatform.GlobalPlatformService|SelectAsync // api/globalPlatform/select
 GameFrameX.Application.Platform.GlobalPlatform.GlobalPlatformService|SelectStringAsync // api/globalPlatform/selectString
+GameFrameX.Application.Platform.Job.GlobalSystemJobService|JobTriggerListAsync // api/globalSystemJob/jobTriggerList
+GameFrameX.Application.Platform.Job.GlobalSystemJobService|PageAsync // api/globalSystemJob/page
 GameFrameX.Application.Platform.Job.SystemJobService|CancelSleep // api/systemJob/cancelSleep
 GameFrameX.Application.Platform.Job.SystemJobService|GetJobClusterListAsync // api/systemJob/jobClusterList
 GameFrameX.Application.Platform.Job.SystemJobService|PersistAll // api/systemJob/persistAll
@@ -57,6 +68,11 @@ GameFrameX.Application.Platform.OpenAccess.SystemOpenAccessService|DeleteOpenAcc
 GameFrameX.Application.Platform.OpenAccess.SystemOpenAccessService|PageAsync // api/systemOpenAccess/page
 GameFrameX.Application.Platform.OpenAccess.SystemOpenAccessService|UpdateOpenAccessAsync // api/systemOpenAccess/update
 GameFrameX.Core.Service.Application.ApplicationService|AddAsync // POST api/application/add
+GameFrameX.Core.Service.Cache.GlobalCacheService|DeleteAsync // api/globalCache/delete
+GameFrameX.Core.Service.Cache.GlobalCacheService|DeleteByPrefixAsync // api/globalCache/deleteByPreKey
+GameFrameX.Core.Service.Cache.GlobalCacheService|KeyListAsync // api/globalCache/keyList
+GameFrameX.Core.Service.Cache.GlobalCacheService|KeysByPrefixKeyAsync // api/globalCache/keysByPrefixKey/{prefixKey}
+GameFrameX.Core.Service.Cache.GlobalCacheService|ValueAsync // api/globalCache/value/{key}
 GameFrameX.Core.Service.Config.SystemConfigService|AddConfigAsync // api/systemConfig/add
 GameFrameX.Core.Service.Config.SystemConfigService|BatchDeleteConfigAsync // api/systemConfig/batchDelete
 GameFrameX.Core.Service.Config.SystemConfigService|DeleteConfigAsync // api/systemConfig/delete
@@ -65,9 +81,12 @@ GameFrameX.Core.Service.Config.SystemConfigService|GetGroupListAsync // api/syst
 GameFrameX.Core.Service.Config.SystemConfigService|GetListAsync // api/systemConfig/list
 GameFrameX.Core.Service.Config.SystemConfigService|PageAsync // api/systemConfig/page
 GameFrameX.Core.Service.Config.SystemConfigService|UpdateConfigAsync // api/systemConfig/update
+GameFrameX.Core.Service.File.FileService|PlatformDownloadAsync // api/file/platformDownload
+GameFrameX.Core.Service.File.FileService|PlatformPageAsync // api/file/platformPage
 GameFrameX.Core.Service.Menu.GlobalMenuService|AddMenuAsync // api/globalMenu/add
 GameFrameX.Core.Service.Menu.GlobalMenuService|DeleteMenuAsync // api/globalMenu/delete
 GameFrameX.Core.Service.Menu.GlobalMenuService|GetEndpointPermissionMapAsync // api/globalMenu/endpointPermissionMapAsync
+GameFrameX.Core.Service.Menu.GlobalMenuService|GetListAsync // api/globalMenu/list
 GameFrameX.Core.Service.Menu.GlobalMenuService|UpdateMenuAsync // api/globalMenu/update
 GameFrameX.Core.Service.Message.SystemMessageService|SendAllUserAsync // api/systemMessage/sendAllUser
 GameFrameX.Core.Service.Message.SystemMessageService|SendEmailAsync // api/systemMessage/sendEmail
