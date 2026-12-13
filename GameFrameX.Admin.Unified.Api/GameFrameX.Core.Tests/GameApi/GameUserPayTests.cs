@@ -342,7 +342,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7301);
 
             var root = ClientApiResultReader.Read(await controller.Report(
-                                                      MakeReport(7301, "pay_r1", 990)));
+                                                      MakeReport(7301, "pay_r1", 990, 100)));
             Assert.Equal(0, ClientApiResultReader.Code(root));
             // 契约：Report 响应 data 为 null
             Assert.Equal(JsonValueKind.Null, ClientApiResultReader.Data(root).ValueKind);
@@ -389,8 +389,8 @@ public sealed class GameUserPayTests
             await repository.InsertAsync(MakeOrder(db, 7303, "pay_r2", "sku.gold"));
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7303);
 
-            await controller.Report(MakeReport(7303, "pay_r2", 990));
-            await controller.Report(MakeReport(7303, "pay_r2", 880));
+            await controller.Report(MakeReport(7303, "pay_r2", 990, 100));
+            await controller.Report(MakeReport(7303, "pay_r2", 880, 100));
 
             Assert.Equal(1, db.MainDb.Queryable<GameOrderEntity>().Count(x => x.OrderId == "pay_r2"));
             var row = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == "pay_r2");
@@ -407,6 +407,43 @@ public sealed class GameUserPayTests
         Assert.NotNull(typeof(GameUserPayController).GetMethod("Verify")!.GetCustomAttribute<HttpPostAttribute>());
         Assert.NotNull(typeof(GameUserPayController).GetMethod("Query")!.GetCustomAttribute<HttpPostAttribute>());
         Assert.NotNull(typeof(GameUserPayController).GetMethod("Report")!.GetCustomAttribute<HttpPostAttribute>());
+    }
+
+    [SkippableFact]
+    public async Task ConcurrentFirstReport_PostgresPreservesApplicationChannelAndPlayer()
+    {
+        Skip.IfNot(GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
+        using var database = pg!;
+        var config = database.BuildDbConfig("main", false);
+        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+        config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
+        using var left = new global::SqlSugar.SqlSugarClient(config);
+        using var right = new global::SqlSugar.SqlSugarClient(config);
+        left.CodeFirst.InitTables<GameOrderEntity, GameRoleEntity, GameAreaEntity>();
+        left.CodeFirst.InitTables<GameFrameX.Entity.Business.ApplicationEntity>();
+        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameFrameX.Entity.Business.ApplicationEntity { Id = 41, Name = "pay-a", Code = "pay-a", IsEnabled = true });
+        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameAreaEntity { Id = 401, ApplicationId = 41, IsEnabled = true });
+        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameRoleEntity { Id = 402, AreaId = 401, UserId = 403 });
+        var verifier = new FakePayReceiptVerifier();
+        GameUserPayController Controller(global::SqlSugar.ISqlSugarClient db) => new(new Repository<GameOrderEntity>(db), new ClientApiOptionsProvider(db, new HttpContextAccessor()), verifier);
+        using var start = new Barrier(2);
+        Task First(global::SqlSugar.ISqlSugarClient db) => Task.Run(async () =>
+        {
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(10)));
+            Assert.True((await Controller(db).ReportForApplicationAsync(MakeReport(403, "same", 100), 41)).IsSuccess);
+        });
+        await Task.WhenAll(First(left), First(right));
+        var original = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
+        Assert.Equal("same", original.ReportKey);
+        Assert.Equal(41, original.ApplicationId);
+        Assert.Equal("403", original.AccountId);
+        Assert.Equal("402", original.RoleId);
+        Assert.Equal("7", original.PayChannel);
+        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(404, "same", 200), 41)).IsSuccess);
+        Assert.False((await Controller(right).ReportForApplicationAsync(MakeReport(403, "same", 300), 42)).IsSuccess);
+        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 8), 41)).IsSuccess);
+        var final = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
+        Assert.Equal(JsonSerializer.Serialize(original), JsonSerializer.Serialize(final));
     }
 
     private static GameUserPayController CreateController(ClientApiTestDb db, FakePayReceiptVerifier verifier, bool withAppContext = false, long userId = 7001)
@@ -458,7 +495,7 @@ public sealed class GameUserPayTests
         };
     }
 
-    private static GameUserPayReportRequest MakeReport(long userId, string orderId, long realMoney)
+    private static GameUserPayReportRequest MakeReport(long userId, string orderId, long realMoney, int payChannel = 7)
     {
         return new GameUserPayReportRequest
         {
@@ -468,7 +505,7 @@ public sealed class GameUserPayTests
             Currency = "USD",
             ProductId = "sku.gem",
             Level = 12,
-            PayChannel = 7,
+            PayChannel = payChannel,
             StrScene = "shop",
             Channel = 2,
         };

@@ -208,10 +208,41 @@ public class GameUserPayController : BaseController
     public async Task<HttpJsonResultData<object>> Report([FromBody] GameUserPayReportRequest request)
     {
         var applicationId = await RequireScopeAsync(request.UserId);
+        return await ReportForApplicationAsync(request, applicationId);
+    }
+
+    /// <summary>按已认证应用、玩家和支付渠道认领流水；首次并发上报只建一行，后续只回写对账字段。</summary>
+    internal async Task<HttpJsonResultData<object>> ReportForApplicationAsync(GameUserPayReportRequest request, long applicationId)
+    {
+        if (string.IsNullOrWhiteSpace(request.OrderId)) return HttpJsonResultData<object>.ValidationError();
+        var db = _payOrderRepository.AsSugarClient();
+        await db.Ado.BeginTranAsync();
+        try
+        {
+            // 键锁跨应用串行首次上报，避免同一流水被两个应用同时认领；数据库唯一索引保护最终写入。
+            if (db.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
+                await db.Ado.ExecuteCommandAsync("SELECT pg_advisory_xact_lock(hashtextextended(@key, 413))", new SqlSugar.SugarParameter("@key", request.OrderId));
+            var result = await RecordReportAsync(request, applicationId);
+            await db.Ado.CommitTranAsync();
+            return result;
+        }
+        catch (Exception exception) when (exception.GetBaseException() is Npgsql.PostgresException { SqlState: "23505" })
+        {
+            await db.Ado.RollbackTranAsync();
+            var winner = await _payOrderRepository.GetFirstAsync(row => row.OrderId == request.OrderId);
+            if (winner == null) throw;
+            return await UpdateReportAsync(winner, applicationId, request);
+        }
+        catch
+        {
+            await db.Ado.RollbackTranAsync();
+            throw;
+        }
+    }
+
+    private async Task<HttpJsonResultData<object>> RecordReportAsync(GameUserPayReportRequest request, long applicationId)
+    {
         var order = await _payOrderRepository.GetFirstAsync(x => x.OrderId == request.OrderId);
-        if (order != null && (order.ApplicationId != applicationId || order.AccountId != request.UserId.ToString(CultureInfo.InvariantCulture)
-            || !await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order)))
-            return GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
         if (order == null)
         {
             var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
@@ -232,6 +263,7 @@ public class GameUserPayController : BaseController
                 Content = string.Empty,
                 AdventureSuffix = string.Empty,
                 Status = OrderStatusEnum.Unpaid,
+                ReportKey = request.OrderId,
                 OrderId = request.OrderId,
             };
             ApplyReport(order, request);
@@ -239,11 +271,27 @@ public class GameUserPayController : BaseController
         }
         else
         {
-            ApplyReport(order, request);
-            await _payOrderRepository.UpdateAsync(order);
+            return await UpdateReportAsync(order, applicationId, request);
         }
 
         return HttpJsonResultData<object>.Success(null!);
+    }
+
+    /// <summary>并发输家及重复上报均重新核对渠道、应用与玩家，仅允许改写流水事实。</summary>
+    private async Task<HttpJsonResultData<object>> UpdateReportAsync(GameOrderEntity order, long applicationId, GameUserPayReportRequest request)
+    {
+        var channel = request.PayChannel.ToString(CultureInfo.InvariantCulture);
+        var account = request.UserId.ToString(CultureInfo.InvariantCulture);
+        if (order.ApplicationId != applicationId || order.AccountId != account || order.PayChannel != channel
+            || !await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
+            return GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
+        ApplyReport(order, request);
+        order.ReportKey = request.OrderId;
+        var changed = await _payOrderRepository.AsUpdateable(order)
+            .UpdateColumns(row => new { row.RealMoney, row.Currency, row.Level, row.StrScene, row.ReportKey })
+            .Where(row => row.Id == order.Id && row.ApplicationId == applicationId && row.PayChannel == channel && row.AccountId == account && row.IsDeleted == false)
+            .ExecuteCommandAsync();
+        return changed == 1 ? HttpJsonResultData<object>.Success(null!) : GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
     }
 
     /// <summary>请求携带分包时必须先与验签应用交叉核验，再允许玩家档案建立或订单读写。</summary>
