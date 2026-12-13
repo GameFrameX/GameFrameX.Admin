@@ -81,6 +81,11 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         ValidateDeliveryFields(input);
         ResolveContentFromMode(input);
+        // 编辑页允许空描述，模式内容也可以推导 Content；仅拒绝最终无法写入非空列的 null。
+        if (input.Channel == null || input.Platform == null || input.AppVersion == null || input.Package == null
+            || input.Language == null || input.CheckResourceUrl == null || input.CheckAppVersionUrl == null
+            || input.Content == null || input.AotCodeList == null || input.Description == null)
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>
