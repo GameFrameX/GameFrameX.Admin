@@ -83,6 +83,31 @@ async function orders(page: Page) {
   await expect(page.getByRole('row').filter({ hasText: 'Business order B' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Business order A' })).toHaveCount(0);
 }
+async function revokeInSecondSession(browser: import('@playwright/test').Browser, roleName: string) {
+  const context = await browser.newContext({ baseURL: process.env.E2E_APP_URL, storageState: { cookies: [], origins: [] } });
+  try {
+    const owner = await context.newPage();
+    await owner.goto('/#/login');
+    await owner.locator('#login-account').fill(process.env.E2E_BUSINESS_OWNER!);
+    await owner.locator('#login-password').fill(process.env.E2E_BUSINESS_OWNER_PASSWORD!);
+    const logged = response(owner, 'systemAuth/login');
+    await owner.locator('.login-submit').click();
+    expect((await (await logged).json()).code).toBe(0);
+    await select(owner, 'B');
+    await navigateByMenu(owner, '应用成员', '系统');
+    const row = owner.getByRole('row').filter({ hasText: process.env.E2E_BUSINESS_ACCOUNT! });
+    await row.getByRole('button', { name: `撤销 ${roleName}`, exact: true }).click();
+    const revoked = response(owner, 'applicationMember/revoke');
+    await confirm(owner);
+    const result = await revoked;
+    expect(result.status()).toBe(200);
+    expect((await result.json()).code).toBe(0);
+    await shot(owner, 'member-role-revoked');
+  } finally {
+    await context.close();
+  }
+}
+
 async function confirm(page: Page) {
   await page.locator('.p-confirmdialog').getByRole('button', { name: /确定|确认|是/ }).click();
 }
@@ -251,11 +276,26 @@ test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游
     await login(page, 'B');
     await orders(page);
     await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
+    const initial = snapshot();
+    control('reject-next-shipment');
+    const failure = response(page, 'gameOrder/send');
+    await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '发货', exact: true }).click();
+    await confirm(page);
+    expect((await (await failure).json()).code).not.toBe(0);
+    await expect(page.locator('.p-toast-message').filter({ hasText: '隔离接收端明确拒绝' })).toBeVisible();
+    await expect(page.locator('.p-toast-message').filter({ hasText: '操作成功' })).toHaveCount(0);
+    const rejected = snapshot();
+    expect(rejected.fulfillments).toHaveLength(initial.fulfillments.length + 1);
+    expect(rejected.fulfillments.at(-1)).toMatchObject({ order_id: 941500402, status: 3 });
+    expect(rejected.orders).toEqual(initial.orders);
+    expect(rejected.deliveries).toEqual(initial.deliveries);
+    await shot(page, 'B-shipment-explicit-refusal');
     const before = snapshot();
     const pending = response(page, 'gameOrder/send');
     await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '发货', exact: true }).click();
     await confirm(page);
     await success(await pending);
+    await expect(page.locator('.p-toast-message').filter({ hasText: '操作成功' })).toBeVisible();
     await expect.poll(() => snapshot().fulfillments.length).toBe(before.fulfillments.length + 1);
     const after = snapshot();
     expect(after.fulfillments.at(-1)).toMatchObject({ order_id: 941500402, application_id: before.orders.find(row => row.id === 941500402)!.application_id, status: 2 });
@@ -269,7 +309,7 @@ test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游
   }
 });
 
-test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话发货仍成功', async ({ page }) => {
+test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话发货仍成功', async ({ page, browser }) => {
   control('grant', 'export');
   control('grant', 'send');
   try {
@@ -312,7 +352,7 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     expect(legacyBefore.status()).toBe(200);
     expect(await legacyBefore.text()).toBe('order\r\nHistorical Business order B\r\n');
     await rejectedFile(await page.request.get(new URL(`/Export/gameOrder/${exportFileId}.xlsx`, downloadUrl).href), 404);
-    control('revoke', 'export');
+    await revokeInSecondSession(browser, 'business_export');
     const rejected = [];
     for (const [url, status] of [[downloadUrl, 403], [legacyUrl, 403], [staticUrl, 404]] as const) {
       rejected.push(await rejectedFile(await page.request.get(url, { headers }), status));
@@ -320,10 +360,15 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     const legacyFileRoute = new URL('/api/file/downloadFile', exportResp.url()).href;
     rejected.push(await rejectedFile(await page.request.post(legacyFileRoute, { headers, data: { id: legacy.id } }), 403));
     const originalUrl = page.url();
-    const deniedExport = response(page, 'gameOrder/export');
     const refreshed = response(page, 'globalMenu/loginMenuTree');
-    await page.getByRole('button', { name: '导出', exact: true }).click();
-    const denied = await deniedExport;
+    const listed = response(page, 'gameOrder/page');
+    await page.getByRole('button', { name: '查询', exact: true }).click();
+    const legal = await listed;
+    await success(legal);
+    expect(legal.headers()['x-authorization-version']).toBeTruthy();
+    expect(legal.headers()['x-authorization-version']).not.toBe(exportResp.headers()['x-authorization-version']);
+    // 保留原导出写权限拒绝断言，直接重放旧申请；合法列表已经先触发 UI 重验。
+    const denied = await page.request.post(exportResp.url(), { headers, data: exportResp.request().postDataJSON() });
     expect(denied.status()).toBe(403);
     expect((await denied.json()).code).toBe(20100004);
     await success(await refreshed);
@@ -358,3 +403,41 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     control('revoke', 'send');
   }
 });
+
+for (const closeFirst of [false, true]) {
+  test(`B 详情撤权：${closeFirst ? '手动关闭详情后' : '详情仍打开时'}首个合法列表同步按钮、详情和选择器`, async ({ page, browser }) => {
+  control('grant', 'orderPage');
+  try {
+    await login(page, 'B');
+    await orders(page);
+    const row = page.getByRole('row').filter({ hasText: 'Business order B' });
+    const detail = response(page, 'gameOrder/detail');
+    await row.getByRole('button', { name: '详情', exact: true }).click();
+    const detailResult = await detail;
+    await success(detailResult);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await revokeInSecondSession(browser, 'business_order');
+    if (closeFirst) await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).last().click();
+    const listed = response(page, 'gameOrder/page');
+    // 模态详情遮住后台列表；触发同一已挂载查询按钮的原生点击，保留抽屉直至授权刷新。
+    await page.getByRole('button', { name: '查询', exact: true, includeHidden: true }).evaluate(button => (button as HTMLButtonElement).click());
+    await success(await listed);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row.getByRole('button', { name: '详情', exact: true })).toHaveCount(0);
+    await expect(row).toBeVisible();
+    const selector = page.getByRole('combobox', { name: '选择应用', exact: true });
+    await expect(selector).toBeEnabled();
+    await expect(selector).toContainText('Business B');
+    await shot(page, 'B-detail-revoked-after-authorized-list');
+    const denied = await page.request.get(detailResult.url(), { headers: sessionHeaders(detailResult) });
+    expect(denied.status()).toBe(403);
+    expect((await denied.json()).data).toBeNull();
+    await select(page, 'A');
+    await mail(page);
+    await expect(page.getByRole('row').filter({ hasText: 'Business mail A' }).getByRole('button', { name: '详情', exact: true })).toBeVisible();
+  } finally {
+    control('grant', 'order');
+    control('revoke', 'orderPage');
+  }
+});
+}

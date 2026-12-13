@@ -57,6 +57,9 @@ def command():
         print(json.dumps(snapshot(config)))
         return
     action = sys.argv[1]
+    if action == 'reject-next-shipment':
+        Path(config['deliveries']).with_name('reject-next-shipment').touch()
+        return
     if action == 'switch':
         # 切换该应用的成员角色：先撤销全部角色再授予目标角色，授权只走正式 API。
         label, kind = sys.argv[2:4]
@@ -127,7 +130,11 @@ def run():
                 roles = body.get('roles', [body.get('playerId')])
                 allowed = {'/A/game/api/post_mail': [941500101], '/B/game/api/post_mail': [941500102], '/B/game/api/req_player_send_item': [941500102]}
                 valid = self.path in allowed and roles == allowed[self.path]
-                if valid:
+                rejection = work/'reject-next-shipment'
+                refused = valid and self.path.endswith('/req_player_send_item') and rejection.exists()
+                if refused:
+                    rejection.unlink()
+                if valid and not refused:
                     record = {'path': self.path, 'roles': roles}
                     for key in ('title', 'productId', 'isSandbox'):
                         if key in body:
@@ -137,7 +144,7 @@ def run():
                 self.send_response(200 if valid else 400)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
-                self.wfile.write(json.dumps({'code': 0 if valid else 400, 'message': '', 'data': json.dumps({'errorCode': 0})}).encode())
+                self.wfile.write(json.dumps({'code': 0 if valid and not refused else 400, 'message': '隔离接收端明确拒绝' if refused else '', 'data': json.dumps({'errorCode': 0})}).encode())
         receiver = ThreadingHTTPServer(('127.0.0.1', 0), Receiver)
         threading.Thread(target=receiver.serve_forever, daemon=True).start()
         host = work / 'web'
@@ -170,6 +177,13 @@ def run():
         api(config, 'user/add', {'account': account, 'realName': 'Business acceptance', 'accountType': 888, 'roleIdList': []})
         with database(config) as db:
             config['user'] = str(db.execute('select id from user_entity where account=?', [account]).fetchone()[0])
+        owner_account = 'business_owner'
+        api(config, 'user/add', {'account': owner_account, 'realName': owner_account, 'accountType': 888, 'roleIdList': []})
+        with database(config) as db:
+            owner_id = db.execute('select id from user_entity where account=?', [owner_account]).fetchone()[0]
+            template = db.execute("select id from role_entity where code='application_administrator'").fetchone()[0]
+        owner_password = lower(api(config, 'user/resetPwd', {'id': str(owner_id)}))['newPassword']
+        api(config, 'applicationMember/grant', {'applicationId': config['applications']['B'], 'userId': owner_id, 'roleIds': [template]}, config['applications']['B'])
         account_password = lower(api(config, 'user/resetPwd', {'id': config['user']}))['newPassword']
         for label, kind in [('A', 'mail'), ('B', 'order')]:
             api(config, 'applicationMember/grant', {'applicationId': config['applications'][label], 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, config['applications'][label])
@@ -190,7 +204,7 @@ def run():
         vue = work / 'vue'
         shutil.copytree(ROOT, vue, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.git', '.e2e', 'dist', '.codegraph'))
         (vue / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
-        env.update(VITE_API_URL=config['api'], VITE_OPEN='false', E2E_APP_URL=config['ui'], E2E_ADMIN_API_URL=config['api'], E2E_BUSINESS_PRIVATE=str(private), E2E_BUSINESS_ACCOUNT=account, E2E_BUSINESS_PASSWORD=account_password)
+        env.update(VITE_API_URL=config['api'], VITE_OPEN='false', E2E_APP_URL=config['ui'], E2E_ADMIN_API_URL=config['api'], E2E_BUSINESS_PRIVATE=str(private), E2E_BUSINESS_OWNER=owner_account, E2E_BUSINESS_OWNER_PASSWORD=owner_password, E2E_BUSINESS_ACCOUNT=account, E2E_BUSINESS_PASSWORD=account_password)
         processes.append(subprocess.Popen(['node', str(ROOT / 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--strictPort', '--port', str(ui_port)], cwd=vue, env=env, stdout=(work / 'Vue.log').open('w'), stderr=subprocess.STDOUT))
         wait_port(processes[-1], ui_port)
         arguments = ['node', str(ROOT / 'node_modules/@playwright/test/cli.js'), 'test', 'e2e/tests/application-business-acceptance.e2e.ts', '--project=admin', '--no-deps', '--output=' + str(work / 'results')]

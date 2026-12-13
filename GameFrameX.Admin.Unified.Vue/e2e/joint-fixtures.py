@@ -186,6 +186,9 @@ class Fixture:
             'mailPage': ['gameMailEntity:page', 'gameMailEntity:send'], 'orderPage': ['gameOrderEntity:page'],
             'export': ['gameOrderEntity:export'], 'send': ['gameOrderEntity:send']}.items()}
         user, password = self.account('business_acceptance')
+        owner, owner_password = self.account('business_owner')
+        template = self.rows("SELECT id FROM role_entity WHERE code='application_administrator'")[0]['id']
+        self.grant(apps['B'], owner, [template])
         for label, kind in [('A', 'mail'), ('B', 'order')]:
             self.grant(apps[label], user, [roles[kind]])
         for n, label in enumerate(['A', 'B']):
@@ -199,7 +202,7 @@ class Fixture:
         self.insert('file_entity', legacy_order_export(self.work/'api/GameFrameX.Web.Api/wwwroot', apps['B']))
         self.c['business'] = dict(applications=apps, roles=roles, user=user)
         self.persist()
-        return dict(E2E_BUSINESS_ACCOUNT='business_acceptance', E2E_BUSINESS_PASSWORD=password, E2E_BUSINESS_PRIVATE=str(self.work/'private.json'))
+        return dict(E2E_BUSINESS_OWNER='business_owner', E2E_BUSINESS_OWNER_PASSWORD=owner_password, E2E_BUSINESS_ACCOUNT='business_acceptance', E2E_BUSINESS_PASSWORD=password, E2E_BUSINESS_PRIVATE=str(self.work/'private.json'))
 
     def operations(self):
         apps = {label: self.app('operations-edge-' + label, 'OPERATIONS_' + label) for label in ['A', 'B']}
@@ -252,6 +255,8 @@ class Fixture:
             self.token = self.c['controlToken']
             self.api('applicationMember/revoke', dict(applicationId=application, userId=b['user']), application)
             self.grant(application, b['user'], [b['roles'][kind]])
+        elif args == ['reject-next-shipment']:
+            (self.work/'reject-next-shipment').touch()
         elif args == ['snapshot']:
             result = {key: self.rows(query) for key, query in {
                 'mails': 'SELECT id,application_id,status FROM game_mail_entity ORDER BY id',
@@ -262,7 +267,7 @@ class Fixture:
             print(json.dumps(result))
         else:
             action, kind = args
-            if action not in ['grant', 'revoke'] or kind not in ['send', 'export']:
+            if action not in ['grant', 'revoke'] or kind not in ['send', 'export', 'orderPage', 'order']:
                 raise RuntimeError('Unsupported business fixture operation')
             b = self.c['business']
             # Dedicated machine fixture login; do not evict the browser owner's session.
@@ -308,7 +313,11 @@ def receiver(work):
             roles = body.get('roles', [body.get('playerId')])
             allowed = {'/A/game/api/post_mail': [941500101], '/B/game/api/post_mail': [941500102], '/B/game/api/req_player_send_item': [941500102]}
             valid = self.path in allowed and roles == allowed[self.path]
-            if valid:
+            rejection = work/'reject-next-shipment'
+            refused = valid and self.path.endswith('/req_player_send_item') and rejection.exists()
+            if refused:
+                rejection.unlink()
+            if valid and not refused:
                 row = dict(path=self.path, roles=roles)
                 row.update({k: body[k] for k in ['title', 'productId', 'isSandbox'] if k in body})
                 records.append(row)
@@ -316,7 +325,7 @@ def receiver(work):
             self.send_response(200 if valid else 400)
             self.send_header('Content-Type', 'application/json')
             self.end_headers()
-            self.wfile.write(json.dumps({'code': 0 if valid else 400, 'message': '', 'data': json.dumps({'errorCode': 0})}).encode())
+            self.wfile.write(json.dumps({'code': 0 if valid and not refused else 400, 'message': '隔离接收端明确拒绝' if refused else '', 'data': json.dumps({'errorCode': 0})}).encode())
     server = ThreadingHTTPServer(('127.0.0.1', 0), Receiver)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
