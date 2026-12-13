@@ -28,7 +28,7 @@ export const useApplicationStore = defineStore('application', () => {
     let accountId = '';
     let operation = 0;
     let pending: Promise<void> | undefined;
-    let checkingAccess = false;
+    let accessCheck: Promise<void> | undefined;
     let versionNeedsCheck = false;
 
     function invalidate(): void {
@@ -187,31 +187,35 @@ export const useApplicationStore = defineStore('application', () => {
     }
 
     function resumeVersionCheck(): void {
-        if (versionNeedsCheck && !checkingAccess && !loading.value) void revalidateAccess(true);
+        if (versionNeedsCheck && !accessCheck && !loading.value) void revalidateAccess(true);
     }
 
     async function revalidateAccess(force = false): Promise<void> {
         if (!accountId) return;
         // 版本变化可能到达于按钮读取和菜单读取之间。每轮消耗一次标记，同轮收到的后继版本另行复验。
         if (force) versionNeedsCheck = true;
-        if (checkingAccess || loading.value) return;
-        checkingAccess = true;
+        // 多个调用者等待同一轮复验以及已排队的后续版本，避免表单在路由重建之前恢复交互。
+        if (accessCheck) return accessCheck;
+        if (loading.value) return;
         const currentOperation = operation;
-        try {
-            do {
-                const refreshAll = versionNeedsCheck;
-                versionNeedsCheck = false;
-                await checkAccess(refreshAll, currentOperation);
-            } while (operation === currentOperation && versionNeedsCheck && !loadFailed.value);
-        } finally {
-            checkingAccess = false;
-            if (operation === currentOperation) {
-                loading.value = false;
-                if (!loadFailed.value) ready.value = true;
-            } else {
-                resumeVersionCheck();
+        accessCheck = (async () => {
+            try {
+                do {
+                    const refreshAll = versionNeedsCheck;
+                    versionNeedsCheck = false;
+                    await checkAccess(refreshAll, currentOperation);
+                } while (operation === currentOperation && versionNeedsCheck && !loadFailed.value);
+            } finally {
+                accessCheck = undefined;
+                if (operation === currentOperation) {
+                    loading.value = false;
+                    if (!loadFailed.value) ready.value = true;
+                } else {
+                    resumeVersionCheck();
+                }
             }
-        }
+        })();
+        return accessCheck;
     }
 
     onApplicationAuthorizationChanged(() => { void revalidateAccess(true); });

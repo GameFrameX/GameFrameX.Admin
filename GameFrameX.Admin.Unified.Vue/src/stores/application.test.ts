@@ -88,6 +88,27 @@ describe('application context', () => {
         expect(useTagsViewRoutesStore().tagsViewList).toEqual([{path: '/orders'}]);
     });
 
+    it('keeps callers waiting for a queued authorization refresh', async () => {
+        const store = useApplicationStore();
+        await store.initialize('alice');
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        buttons.mockImplementationOnce(async () => {
+            await gate;
+            return {data: {data: []}};
+        });
+        const first = store.revalidateAccess(true);
+        let finished = false;
+        const second = store.revalidateAccess(true).then(() => { finished = true; });
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(finished).toBe(false);
+        release();
+        await Promise.all([first, second]);
+        expect(finished).toBe(true);
+        expect(store.ready).toBe(true);
+    });
+
     it('removes revoked actions while retaining the still-authorized application', async () => {
         const store = useApplicationStore();
         await store.initialize('alice');

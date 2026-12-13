@@ -2,8 +2,8 @@
   <BaseEditDialog
     ref="dialogRef"
     :title="props.title"
-    :addApi="(params: any) => roleAddPost(params)"
-    :updateApi="(params: any) => roleUpdatePost(params)"
+    :addApi="saveNewRole"
+    :updateApi="saveExistingRole"
     :rules="rules"
     :beforeSubmit="beforeSubmit"
     idCheckMode="system"
@@ -53,6 +53,7 @@ import {auth} from '../../../../utils/authFunction';
 import {globalMenuListGet, globalMenuLoginMenuTreeGet} from '../../../../api/globalMenu';
 import {roleAddPost, roleUpdatePost, roleOwnMenuListGet} from '../../../../api/role';
 import type {MenuResponse} from '../../../../api/globalMenu/types'
+import {useApplicationStore} from '/@/stores/application'
 import {isEnabled} from '../../../../utils/isEnabled.ts'
 
 import InputText from 'primevue/inputtext';
@@ -62,6 +63,17 @@ import ToggleSwitch from 'primevue/toggleswitch';
 
 var props = defineProps({title: {type: String, default: ''}})
 const emit = defineEmits(['query'])
+
+const application = useApplicationStore()
+
+// 保存角色可能推进全局授权版本；在交还操作权之前刷新本人权限，避免下一次打开编辑框时才重建路由。
+const saveRole = async <T,>(mutation: Promise<T>) => {
+  const response = await mutation
+  await application.revalidateAccess(true)
+  return response
+}
+const saveNewRole = (params: Parameters<typeof roleAddPost>[0]) => saveRole(roleAddPost(params))
+const saveExistingRole = (params: Parameters<typeof roleUpdatePost>[0]) => saveRole(roleUpdatePost(params))
 
 const dialogRef = ref()
 const treeRef = ref()
