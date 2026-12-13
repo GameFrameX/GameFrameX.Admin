@@ -159,6 +159,7 @@ export const useApplicationStore = defineStore('application', () => {
         loading.value = true;
         ready.value = false;
         loadFailed.value = false;
+        useServerStore().retirePendingRead();
         setApplicationRequestContext(previousId, true);
         routeCheck = (async () => {
             try {

@@ -90,17 +90,21 @@ export const useServerStore = defineStore('server', () => {
         selectionStorageKey = `selectedServerId:${accountId}:${applicationId}`
     }
 
-    function resetServers(keepPreference = false): void {
+    function retirePendingRead(): void {
         generation += 1
         pending = undefined
+        loading.value = false
+    }
+
+    function resetServers(keepPreference = false): void {
+        retirePendingRead()
         servers.value = []
         loaded.value = false
-        loading.value = false
         loadFailed.value = false
         if (keepPreference) selectedServerId.value = ''
         else saveSelection('')
         selectionStorageKey = ''
     }
 
-    return { servers, selectedServerId, loading, loaded, loadFailed, loadServers, selectServer, setSelectionScope, resetServers }
+    return { servers, selectedServerId, loading, loaded, loadFailed, loadServers, selectServer, setSelectionScope, retirePendingRead, resetServers }
 })

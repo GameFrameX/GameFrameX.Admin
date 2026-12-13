@@ -115,3 +115,20 @@ test('区服列表保留真实登记状态，缺省状态为未知', async () =>
         GameServerStatus.Full, GameServerStatus.Unknown,
     ])
 })
+
+test('导航取消旧代区服刷新时保留已核对的选择，迟到的失败不污染新一代', async () => {
+    pageRequest.mockResolvedValueOnce(pageResponse([{ id: '1' }]))
+    const store = useServerStore()
+    await store.loadServers()
+    store.selectServer('1')
+    let reject!: (error: Error) => void
+    pageRequest.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+    const old = store.loadServers(true)
+    store.retirePendingRead()
+    await store.loadServers()
+    reject(new Error('old read canceled'))
+    await old
+    expect(store.selectedServerId).toBe('1')
+    expect(store.loadFailed).toBe(false)
+    expect(pageRequest).toHaveBeenCalledTimes(2)
+})
