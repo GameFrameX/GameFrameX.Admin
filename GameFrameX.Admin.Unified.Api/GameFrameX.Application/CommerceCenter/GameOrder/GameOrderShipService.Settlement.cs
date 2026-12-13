@@ -68,11 +68,13 @@ public partial class GameOrderShipService
         var unproven = purchase.DispatchProtocol == null &&
             purchase.Status is FulfillmentStatusEnum.Failed or FulfillmentStatusEnum.AwaitingConfirmation or FulfillmentStatusEnum.Pending;
         var inconsistent = purchase.Status == FulfillmentStatusEnum.Success && order.Status == OrderStatusEnum.NotShipped
-            || purchase.Status == FulfillmentStatusEnum.Failed && order.Status == OrderStatusEnum.Shipped;
+            || purchase.Status == FulfillmentStatusEnum.Failed && order.Status == OrderStatusEnum.Shipped
+            || purchase.Status == FulfillmentStatusEnum.GrantConfirmed && order.Status == OrderStatusEnum.Shipped
+                && purchase.DispatchProtocol is null or "keyed";
         if (unproven || inconsistent)
         {
             // 只有无协议的旧 Failed 符合已核实的 902c115e 中断写序；其余矛盾或无来源状态要求逐单本地证据。
-            if (purchase.DispatchProtocol == "keyed") purchase.DispatchProtocol = "keyed-review";
+            if (purchase.DispatchProtocol == "keyed" || purchase.Status == FulfillmentStatusEnum.GrantConfirmed) purchase.DispatchProtocol = "keyed-review";
             else purchase.DispatchProtocol = purchase.Status == FulfillmentStatusEnum.Failed ? "legacy" : "legacy-review";
             purchase.Status = FulfillmentStatusEnum.AwaitingConfirmation;
             await _db.Updateable(purchase).UpdateColumns(row => new { row.Status, row.DispatchProtocol }).ExecuteCommandAsync();

@@ -144,6 +144,25 @@ public sealed class PurchaseSettlementPostgresTests
         }
     }
 
+    [SkippableFact]
+    public async Task ConfirmedPurchase_RefundSettlesOnceAfterNormalShipping()
+    {
+        await using var f = await SettlementFixture.StartAsync();
+        Assert.True((await f.Service.ShipAsync(f.Order.Id, true)).IsSuccess);
+        Assert.Equal(101, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+        Assert.True((await f.Service.RefundAsync(f.Order.Id)).IsSuccess);
+        Assert.True((await f.Service.RefundAsync(f.Order.Id)).IsSuccess);
+        Assert.Equal(OrderStatusEnum.Refunded, (await f.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
+        Assert.Equal(0, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+        var ledgers = await f.Db.Queryable<GameOrderFulfillmentEntity>().OrderBy(row => row.Type).ToListAsync();
+        Assert.Equal(new[] { FulfillmentTypeEnum.Purchase, FulfillmentTypeEnum.Refund }, ledgers.Select(row => row.Type));
+        Assert.All(ledgers, row => Assert.Equal(FulfillmentStatusEnum.Success, row.Status));
+        Assert.Single(f.Grants);
+        Assert.Single(f.Revokes);
+        Assert.Equal(1, f.SendRequests);
+        Assert.Equal(1, f.RevokeRequests);
+    }
+
     [SkippableTheory]
     [InlineData(true)]
     [InlineData(false)]
