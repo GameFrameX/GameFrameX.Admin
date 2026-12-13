@@ -3,6 +3,7 @@ using GameFrameX.Core.Service.Application.Dto;
 using GameFrameX.Core.Service.Base;
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.User;
+using GameFrameX.Entity.System;
 
 namespace GameFrameX.Core.Service.Application;
 
@@ -36,7 +37,7 @@ public class ApplicationService : BaseSystemService
     }
 
     /// <summary>
-    /// 创建应用前锁定并复核有效的内置管理员模板。创建者是后台级权限，当前操作者只取登录态；创建应用与授予创建者应用管理员角色在同一事务内完成。
+    /// 创建事务先按登录身份锁定并复核创建者账号，再锁定并复核内置管理员模板。创建者是后台级权限，当前操作者只取登录态；创建应用与授予创建者应用管理员角色在同一事务内完成。
     /// </summary>
     /// <remarks>
     /// Creates an application. Creating is a platform-level permission and the operator is taken from the login state only; the application and the creator's administrator membership are written in one transaction.
@@ -63,6 +64,14 @@ public class ApplicationService : BaseSystemService
         {
             await _transactionRunner.ExecuteAsync(async () =>
             {
+                SystemUserBase? creator = CurrentUserContext.SuperAdmin
+                    ? await IdentityRowLock.AcquireAsync<SystemUserEntity>(_applications.Context, operatorId)
+                    : await IdentityRowLock.AcquireAsync<UserEntity>(_applications.Context, operatorId);
+                if (creator == null || creator.IsDeleted != false || creator.IsEnabled == false)
+                {
+                    throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+                }
+
                 // 关键逻辑：应用与管理员成员关系同事务写入，任一步失败整体回滚，不留孤立应用。
                 if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false)))
                 {

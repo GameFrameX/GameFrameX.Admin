@@ -164,6 +164,22 @@ public sealed class ApplicationMembershipPostgreSqlTests
         }
     });
 
+    /// <summary>已签发会话的创建者被删除后，另一数据库连接不得再用其身份建立应用或管理员关系。</summary>
+    [SkippableFact]
+    public Task ApplicationCreation_AfterCreatorDeletion_RejectsWithoutOrphan() => RunOnPostgreSqlAsync(async host =>
+    {
+        var actor = ApplicationTestHost.OperatorA;
+        var deletion = await IndependentRequestAsync(host, ApplicationTestHost.SuperAdministrator, null,
+            session => session.Users.DeleteUserAsync(new() { Id = actor }));
+        Assert.Null(deletion.Error);
+
+        var creation = await IndependentRequestAsync(host, actor, null,
+            session => Applications(session).AddAsync(new() { Name = "已删除创建者", Code = "deleted-creator" }));
+        Assert.IsType<BusinessException>(creation.Error);
+        Assert.False(await host.Db.Queryable<ApplicationEntity>().AnyAsync(row => row.Code == "deleted-creator"));
+        Assert.False(await host.Db.Queryable<ApplicationMemberEntity>().AnyAsync(row => row.UserId == actor));
+    });
+
     private sealed record RequestResult(int BackendPid, Exception? Error);
 
     private static ApplicationService Applications(IdentityLifecycleSession session) =>
