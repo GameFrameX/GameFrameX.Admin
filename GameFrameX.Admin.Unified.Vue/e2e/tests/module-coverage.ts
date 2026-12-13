@@ -619,6 +619,56 @@ const KNOWN_SEARCH_BUTTONS = /^(搜索|查询|重置|新增|高级|隐藏)$/;
 const DESTRUCTIVE_HINT = /(清空|清除|删除|启动全部|启动所有|暂停所有|唤醒|持久化|批量)/;
 const EXPORT_HINT = /导出|export/i;
 
+// 将真实列表响应延至清空确认框出现后返回，覆盖导出后的延迟时序。
+async function verifyAuditClearCancel(page: Page, button: Locator, delayList: boolean): Promise<void> {
+  const listUrl = /\/api\/(?:global)?log(?:operation|exception|visit|diff)\/page(?:\?|$)/i;
+  const clear = (request: import('@playwright/test').Request) => request.method() === 'POST'
+    && /\/api\/(?:global)?log(?:operation|exception|visit|diff)\/clear\/?$/i.test(new URL(request.url()).pathname);
+  const writes: string[] = [];
+  const started = (request: import('@playwright/test').Request) => { if (clear(request)) writes.push(request.url()); };
+  let release = () => {};
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const handler = async (route: import('@playwright/test').Route) => {
+    const response = await route.fetch();
+    await hold;
+    await route.fulfill({ response });
+  };
+  page.on('request', started);
+  try {
+    if (delayList) {
+      await page.route(listUrl, handler);
+      const pending = page.waitForRequest(request => listUrl.test(request.url()));
+      await page.getByRole('button', { name: /^(搜索|查询)$/ }).click();
+      await pending;
+    }
+    const watch = () => page.waitForRequest(clear, { timeout: 500 }).then(() => true, error => {
+      if (error.name === 'TimeoutError') return false;
+      throw error;
+    });
+    const premature = watch();
+    await button.click();
+    const dialog = page.locator('.p-confirmdialog:visible');
+    await expect(dialog).toBeVisible();
+    if (delayList) {
+      const listed = page.waitForResponse(response => listUrl.test(response.url()));
+      release();
+      expect((await listed).status()).toBe(200);
+      await expect(dialog).toBeVisible();
+    }
+    expect(await premature).toBe(false);
+    expect(writes).toEqual([]);
+    const afterCancel = watch();
+    await dialog.getByRole('button', { name: '取消' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await afterCancel).toBe(false);
+    expect(writes).toEqual([]);
+  } finally {
+    release();
+    if (delayList) await page.unroute(listUrl, handler);
+    page.off('request', started);
+  }
+}
+
 async function probeSearchAreaButtons(page: Page, report: LeafReport, issues: string[]): Promise<void> {
   // 高级/隐藏切换：展开 → 有新增可见输入 → 收起 → 隐藏
   const advancedToggle = page.locator('role=button[name=/高级/]').first();
@@ -685,6 +735,12 @@ async function probeSearchAreaButtons(page: Page, report: LeafReport, issues: st
     if (KNOWN_SEARCH_BUTTONS.test(text) || EXPORT_HINT.test(text)) continue;
     const label = text || (await button.getAttribute('aria-label').catch(() => null)) || '图标按钮';
     report.customButtons.push(label);
+    const auditClear = /清空|清除/.test(label) && /审计|日志/.test(report.leaf);
+    if (auditClear) {
+      await verifyAuditClearCancel(page, button, false);
+      if (report.exportDownloaded) await verifyAuditClearCancel(page, button, true);
+      continue;
+    }
     const recordsBefore = (await readApiRecords(page)).length;
     await button.click({ timeout: 4000 }).catch(() => undefined);
     await sleep(700);
