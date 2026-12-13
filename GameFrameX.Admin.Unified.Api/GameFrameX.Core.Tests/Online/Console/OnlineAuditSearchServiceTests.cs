@@ -19,7 +19,7 @@ namespace GameFrameX.Core.Tests.Online.Console;
 // 覆盖：三来源实时归并（Admin 操作日志 + Online 审计事件 + 域命令事实源）按 OccurredAt 倒序、
 // 来源标注与作用域回填、五维过滤（目标对象/作用域）、keyset 游标翻页、Online 来源未锚定跳过、
 // 脏游标拒绝、Online 来源失败原样透传（不软化缺源）。
-public sealed class OnlineAuditSearchServiceTests : IDisposable
+public sealed partial class OnlineAuditSearchServiceTests : IDisposable
 {
     private const long T1 = 1700000000;
     private const long T2 = 1700000100;
