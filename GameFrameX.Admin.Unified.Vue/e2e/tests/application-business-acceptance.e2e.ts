@@ -526,12 +526,12 @@ for (const closeFirst of [false, true]) {
 }
 
 test('运营员从权益发货账本核对未知采购并保持零新发放', async ({ page }) => {
-  control('seed-reconciliation');
   control('grant', 'reconcile');
   try {
     const before = snapshot();
     await login(page, 'B');
     await orders(page);
+    control('seed-reconciliation');
     const listed = response(page, 'gameOrderFulfillment/page');
     await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
     await success(await listed);
