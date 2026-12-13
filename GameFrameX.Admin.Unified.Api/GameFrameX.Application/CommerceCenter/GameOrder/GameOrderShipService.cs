@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Utility.DistributedSystem.Snowflake;
 using System.Collections.Concurrent;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Application.ServerCenter;
@@ -319,6 +320,7 @@ public partial class GameOrderShipService
 
         return new GameOrderFulfillmentEntity
         {
+            Id = SnowFlakeIdHelper.Instance.NextId(),
             ApplicationId = order.ApplicationId,
             OrderId = order.Id,
             PayChannel = order.PayChannel ?? string.Empty,

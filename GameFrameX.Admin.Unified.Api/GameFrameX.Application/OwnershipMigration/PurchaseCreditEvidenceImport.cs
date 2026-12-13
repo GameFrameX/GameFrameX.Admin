@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Utility.DistributedSystem.Snowflake;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -59,6 +60,7 @@ public static class PurchaseCreditEvidenceImport
                 db.Updateable<GameOrderFulfillmentEntity>().SetColumns(row => new GameOrderFulfillmentEntity
                     { HistoricalCredit = entry.Credited, RechargeEvidence = document }).Where(row => row.Id == ledger.Id).ExecuteCommand();
                 db.Insertable(new SystemLogOperationEntity {
+                    Id = SnowFlakeIdHelper.Instance.NextId(),
                     EventScope = "Global", ControllerName = "PurchaseEvidence", ActionName = "Import", DisplayTitle = "导入历史采购逐单凭证",
                     CreatedId = entry.ReviewerId, LogDateTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Message = document
                 }).ExecuteCommand();
