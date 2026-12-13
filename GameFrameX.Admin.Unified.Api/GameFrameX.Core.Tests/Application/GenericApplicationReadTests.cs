@@ -220,7 +220,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
         await _fixture.Database.SeedButtonAsync(pageId, "readProof:page");
         await _fixture.Database.Db.Insertable(new GameFrameX.Entity.Global.GlobalMenuEntity
         {
-            Id = detailId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "permission:auto:readProof:detail",
+            Id = detailId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "readProof:detail",
             Title = "只读详情独立动作", IsHide = true, IsEnabled = true, IsDeleted = false,
         }).ExecuteCommandAsync();
         var pageRole = await _fixture.Database.SeedRoleAsync("PAGE_ONLY_READ", RoleUsageEnum.ApplicationTemplate, false, pageId);
@@ -240,7 +240,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
         const long selectorId = 412103;
         await _fixture.Database.Db.Insertable(new GameFrameX.Entity.Global.GlobalMenuEntity
         {
-            Id = selectorId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "permission:auto:readProof:selector",
+            Id = selectorId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "readProof:selector",
             Title = "只读选择器独立动作", IsHide = true, IsEnabled = true, IsDeleted = false,
         }).ExecuteCommandAsync();
         await _fixture.Database.BindEndpointAsync("POST", (Category + "selectString").ToLowerInvariant(), selectorId);

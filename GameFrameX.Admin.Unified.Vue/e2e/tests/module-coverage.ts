@@ -759,6 +759,26 @@ async function probeSearchAreaButtons(page: Page, report: LeafReport, issues: st
       }
       continue;
     }
+    if (report.leaf === '文件管理' && /^批量上传(应用|平台)文件$/.test(label)) {
+      const uploads: string[] = [];
+      const track = (request: import('@playwright/test').Request) => {
+        if (request.method() === 'POST' && /\/api\/file\/(platform)?upload/i.test(request.url())) uploads.push(request.url());
+      };
+      page.on('request', track);
+      try {
+        await button.click();
+        const dialog = page.locator('.p-dialog:visible');
+        await expect(dialog).toContainText(label);
+        await expect(dialog.locator('input[type=file][multiple]')).toHaveCount(1);
+        await expect(dialog.getByRole('button', {name: '确定', exact: true})).toBeDisabled();
+        await dialog.getByRole('button', {name: '取消', exact: true}).click();
+        await expect(dialog).toBeHidden();
+        expect(uploads).toEqual([]);
+      } finally {
+        page.off('request', track);
+      }
+      continue;
+    }
     const recordsBefore = (await readApiRecords(page)).length;
     await button.click({ timeout: 4000 }).catch(() => undefined);
     await sleep(700);

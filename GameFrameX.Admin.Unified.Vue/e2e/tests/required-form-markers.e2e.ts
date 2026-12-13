@@ -46,6 +46,8 @@ for (const form of addForms) {
 }
 
 test('玩家分群的空条件行可选，已填写的条件行需要三个字段', async ({ page }) => {
+  // 此用例在密集表单巡检后冷启动，隔开宿主的一秒请求限流窗口。
+  await new Promise(resolve => setTimeout(resolve, 1100));
   await page.goto('/');
   await selectGlobalServer(page);
   await navigateByMenu(page, '玩家分群', '在线运维');

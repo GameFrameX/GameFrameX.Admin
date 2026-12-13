@@ -523,6 +523,7 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var applicationA = await _host.SeedApplicationAsync("ROMA");
         var applicationB = await _host.SeedApplicationAsync("OTHER");
+        await _host.SeedButtonAsync(MailButton, "gameMail:page", PageMenu);
         var mailRole = await TemplateAsync("MAIL", MailButton);
         await _host.SeedButtonAsync(PageMenu, "order:page");
         await _host.SeedButtonAsync(OrderButton, "gameOrder:page", PageMenu);
@@ -665,6 +666,8 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var applicationA = await _host.SeedApplicationAsync("ROMA");
         var applicationB = await _host.SeedApplicationAsync("OTHER");
+        await _host.SeedButtonAsync(PageMenu, "mail:page");
+        await _host.SeedButtonAsync(MailButton, "gameMail:page", PageMenu);
         var mailRole = await TemplateAsync("MAIL", MailButton);
         await GrantFromSuperAdministratorAsync(applicationA, ApplicationTestHost.Member, mailRole);
         await GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.Member, mailRole);

@@ -142,6 +142,7 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
     await navigateByMenu(reviewerPage, '游戏区服', '区服');
     // 全量套件中区服行数超过一页，按源服名检索后再断言（管理查询保留禁用行并显示已合服）；
     // 名称输入在「高级」折叠区，先展开。
+    await expect(reviewerPage.locator('.search-form')).toBeVisible();
     const advancedToggle = reviewerPage.locator('role=button[name=/高级/]').first();
     if (await advancedToggle.isVisible().catch(() => false)) {
       await advancedToggle.click();
