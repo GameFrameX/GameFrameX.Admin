@@ -155,6 +155,7 @@ export const useApplicationStore = defineStore('application', () => {
         const currentOperation = ++operation;
         const previousId = selectedApplicationId.value;
         const previousButtons = useUserInfoStore().userInfos.authBtnList ?? [];
+        let serverAccessChanged = false;
         loading.value = true;
         ready.value = false;
         loadFailed.value = false;
@@ -175,7 +176,10 @@ export const useApplicationStore = defineStore('application', () => {
                     if (operation !== currentOperation) return;
                     const menu = await getBackEndControlRoutes();
                     if (operation !== currentOperation) return;
-                    if (versionNeedsCheck) continue;
+                    if (versionNeedsCheck) {
+                        serverAccessChanged = true;
+                        continue;
+                    }
                     const permissions = buttons.data.data ?? [];
                     if (permissions.length !== previousButtons.length || permissions.some(key => !previousButtons.includes(key))) {
                         useTagsViewRoutesStore().tagsViewList = [];
@@ -187,7 +191,9 @@ export const useApplicationStore = defineStore('application', () => {
                     if (operation !== currentOperation) return;
                     if (id && permissions.includes('gameAreaEntity:page')) {
                         useServerStore().setSelectionScope(accountId, id);
-                        await useServerStore().loadServers(true);
+                        // 已核对同一应用、按钮与授权版本时保留已完成的区服快照。
+                        // 业务页的列表请求独立于核权，迟到时仍可通过选择器切到 B。
+                        await useServerStore().loadServers(serverAccessChanged);
                     }
                 } while (operation === currentOperation && versionNeedsCheck);
                 if (operation === currentOperation) ready.value = true;
