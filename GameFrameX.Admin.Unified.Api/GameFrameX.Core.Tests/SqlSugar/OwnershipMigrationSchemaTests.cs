@@ -120,6 +120,42 @@ public sealed class OwnershipMigrationSchemaTests
     }
 
     [SkippableFact]
+    public void CompletedPostgres_OperationalUpgradeRejectsDuplicatesAndPreservesRows()
+    {
+        using var database = CreateDatabase(true);
+        var db = database.Db;
+        var types = OwnershipMigrationSchema.DirectEntityTypes.Concat(OwnershipMigrationSchema.AuditEntityTypes)
+            .Concat(OwnershipMigrationSchema.DependencyEntityTypes).Concat(new[] { typeof(FileEntity), typeof(SystemJobDetailEntity) }).Distinct().ToArray();
+        db.CodeFirst.InitTables(types);
+        var schema = new OwnershipMigrationSchema();
+        schema.Complete(db);
+        db.Ado.ExecuteCommand("DROP INDEX ux_application_active_name");
+        db.Ado.ExecuteCommand("DROP INDEX ux_game_app_package_active_default");
+        db.Ado.ExecuteCommand("ALTER TABLE file_entity DROP COLUMN audit_sources");
+        db.Ado.ExecuteCommand("ALTER TABLE game_order_entity DROP COLUMN report_key");
+        db.Ado.ExecuteCommand("ALTER TABLE game_time_job_entity DROP COLUMN submitted_by, DROP COLUMN instruction_version");
+        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = 71, Code = "old-1", Name = "旧应用" });
+        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = 72, Code = "old-2", Name = "旧应用" });
+        void Upgrade()
+        {
+            db.Ado.BeginTran();
+            try { Assert.True(schema.UpgradeOperationalSchema(db)); db.Ado.CommitTran(); }
+            catch { db.Ado.RollbackTran(); throw; }
+        }
+        var conflict = Assert.Throws<InvalidOperationException>(Upgrade);
+        Assert.Contains("ux_application_active_name", conflict.Message);
+        Assert.Equal(2, db.Queryable<ApplicationEntity>().Count(row => row.Name == "旧应用"));
+        db.Updateable<ApplicationEntity>().SetColumns(row => row.Name == "修正重名").Where(row => row.Id == 72).ExecuteCommand();
+        Upgrade();
+        Assert.False(schema.UpgradeOperationalSchema(db));
+        Assert.Empty(schema.Verify(db).Differences);
+        Assert.Equal(2, db.Queryable<ApplicationEntity>().Count());
+        db.Ado.ExecuteCommand("DROP INDEX ux_application_active_name");
+        db.Ado.ExecuteCommand("CREATE UNIQUE INDEX ux_application_active_name ON application_entity (code, name) WHERE is_deleted=false");
+        Assert.Contains(schema.Verify(db).Differences, diff => diff.Key == "ux_application_active_name" && diff.Blocking);
+    }
+
+    [SkippableFact]
     public void FreshStartup_SeedsPlatformOnly_WithoutInventedApplicationOrBusinessOwnership()
     {
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);

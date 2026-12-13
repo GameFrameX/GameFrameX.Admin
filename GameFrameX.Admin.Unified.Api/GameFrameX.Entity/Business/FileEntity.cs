@@ -27,6 +27,14 @@ public class FileEntity : EntityBasic
     [SugarColumn(ColumnDescription = "所属账号", IsNullable = true)]
     public long? OwnerUserId { get; set; }
 
+    /// <summary>审计簿生成时是否具备超级管理员行可见性，空值表示缺少证明。</summary>
+    [SugarColumn(IsNullable = true, ColumnDescription = "审计导出操作者级别")]
+    public bool? AuditSuperAdmin { get; set; }
+
+    /// <summary>实际进入工作簿的来源模块，以逗号分隔。空串表示已核实空簿，空值表示历史范围未知。</summary>
+    [SugarColumn(IsNullable = true, ColumnDataType = StaticConfig.CodeFirst_BigString, ColumnDescription = "审计导出来源模块")]
+    public string? AuditSources { get; set; }
+
     /// <summary>
     /// 提供者
     /// </summary>

@@ -14,6 +14,14 @@ public class GameTimeJobEntity : EntityBasicSelect
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
+    /// <summary>最后实际提交执行指令的后台主体。明确由系统生成的任务可以为空。</summary>
+    [SugarColumn(IsNullable = true, ColumnDescription = "最后指令提交者")]
+    public long? SubmittedBy { get; set; }
+
+    /// <summary>首次人工提交为一，后续每次修改递增；后台执行及一次性删除均核对该版本。</summary>
+    [SugarColumn(IsNullable = true, ColumnDescription = "指令版本")]
+    public long? InstructionVersion { get; set; }
+
 
     /// <summary>
     ///是否一次性任务

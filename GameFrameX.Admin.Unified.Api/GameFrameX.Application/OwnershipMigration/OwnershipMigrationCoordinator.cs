@@ -54,6 +54,7 @@ public sealed class OwnershipMigrationCoordinator
             {
                 if (completed != 0 && completed != applicationId)
                     Difference("TARGET_MISMATCH", "完成标记属于另一目标应用。");
+                var upgraded = !report.Result.HasBlockingDifferences && mode == "apply" && schema.UpgradeOperationalSchema(db);
                 Merge(schema.Verify(db));
                 if (completed != 0)
                 {
@@ -62,7 +63,12 @@ public sealed class OwnershipMigrationCoordinator
                 }
                 report.CanSwitch = !report.Result.HasBlockingDifferences;
                 CaptureCounts();
-                db.Ado.RollbackTran();
+                if (upgraded && report.CanSwitch)
+                {
+                    db.Ado.CommitTran();
+                    report.Committed = true;
+                }
+                else db.Ado.RollbackTran();
                 return report;
             }
             if (report.Classification == "empty")

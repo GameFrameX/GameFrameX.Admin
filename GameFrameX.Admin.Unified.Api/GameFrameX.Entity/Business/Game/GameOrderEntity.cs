@@ -10,6 +10,7 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("ux_game_order_apple_transaction_id", nameof(ApplicationId), OrderByType.Asc, nameof(AppleTransactionId), OrderByType.Asc, true)]
 // 同一应用内按渠道与交易号防重复处理；不同应用使用各自支付凭证。
 [SugarIndex("ux_game_order_provider_transaction", nameof(ApplicationId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_order_report_key", nameof(ApplicationId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(ReportKey), OrderByType.Asc, true)]
 [SugarIndex("idx_game_order_apple_original_transaction_id", nameof(AppleOriginalTransactionId), OrderByType.Asc)]
 // 首页聚合「今日订单」按 CreatedTime 过滤计数走索引
 [SugarIndex("idx_game_order_created_time", nameof(CreatedTime), OrderByType.Asc)]
@@ -57,6 +58,12 @@ public class GameOrderEntity : EntityBasic
     /// </summary>
     [SugarColumn(ColumnDescription = "第三方订单id", IsNullable = true)]
     public string OrderId { get; set; } = null!;
+
+    private string? _reportKey;
+
+    /// <summary>可信支付流水上报所占用的外部订单号。未上报订单为空。</summary>
+    [SugarColumn(ColumnDescription = "上报流水键", IsNullable = true)]
+    public string? ReportKey { get => _reportKey; set => _reportKey = string.IsNullOrWhiteSpace(value) ? null : value; }
 
     /// <summary>
     /// 商品Id

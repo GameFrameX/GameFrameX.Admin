@@ -90,6 +90,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             AddColumn(db, typeof(FileEntity), "source_module");
             AddColumn(db, typeof(FileEntity), "owner_user_id");
         }
+        PrepareOperationalColumns(db);
         var jobs = Table(db, typeof(SystemJobDetailEntity));
         if (Exists(db, jobs)) AddColumn(db, typeof(SystemJobDetailEntity), "job_scope");
         foreach (var schema in CompatibilityColumns)
@@ -148,6 +149,69 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             foreach (var index in Indexes(db, type).Where(index => index.Columns.Contains("application_id")))
                 ReplaceIndex(db, table, index);
         }
+
+        EnsureOperationalIndexes(db);
+    }
+
+    /// <summary>为已完成归属迁移的数据库补齐运营约束。保持原归属、检查点及授权数据。</summary>
+    public bool UpgradeOperationalSchema(ISqlSugarClient db)
+    {
+        var differences = Verify(db).Differences;
+        if (!differences.Any(item => item.Code == "schema_operational_index" || item.Code == "schema_column_missing"
+            && new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key)
+            || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return false;
+        PrepareOperationalColumns(db);
+        var table = Table(db, typeof(GameOrderEntity));
+        if (Exists(db, table))
+        {
+            var index = Indexes(db, typeof(GameOrderEntity)).Single(value => value.Name == "ux_game_order_report_key");
+            if (!IndexMatches(db, table, index) && !db.DbMaintenance.IsAnyIndex(index.Name))
+                db.DbMaintenance.CreateIndex(table, index.Columns, index.Name, true);
+        }
+        EnsureOperationalIndexes(db);
+        return true;
+    }
+
+    private static void PrepareOperationalColumns(ISqlSugarClient db)
+    {
+        if (Exists(db, Table(db, typeof(FileEntity))))
+        {
+            AddColumn(db, typeof(FileEntity), "audit_super_admin");
+            AddColumn(db, typeof(FileEntity), "audit_sources");
+        }
+        var orders = Table(db, typeof(GameOrderEntity));
+        if (Exists(db, orders))
+        {
+            AddColumn(db, typeof(GameOrderEntity), "report_key");
+            if (HasColumns(db, orders, "order_id", "real_money"))
+                db.Ado.ExecuteCommand($"UPDATE {Q(db, orders)} SET report_key = order_id WHERE report_key IS NULL AND real_money IS NOT NULL AND order_id <> ''");
+        }
+        // 旧版采购把传输异常和结算异常也写为 Failed，只有明确拒绝才留下失败原因。
+        var ledger = Table(db, typeof(GameOrderFulfillmentEntity));
+        if (Exists(db, ledger) && HasColumns(db, ledger, "type", "status", "failure_reason"))
+            db.Ado.ExecuteCommand($"UPDATE {Q(db, ledger)} SET status = 5 WHERE type = 1 AND status = 3 AND TRIM(COALESCE(failure_reason, '')) = ''");
+        var schedules = Table(db, typeof(GameTimeJobEntity));
+        if (Exists(db, schedules))
+        {
+            AddColumn(db, typeof(GameTimeJobEntity), "submitted_by");
+            AddColumn(db, typeof(GameTimeJobEntity), "instruction_version");
+            if (HasColumns(db, schedules, "updated_id", "created_id", "update_count"))
+                db.Ado.ExecuteCommand($"UPDATE {Q(db, schedules)} SET submitted_by = CASE WHEN updated_id > 0 THEN updated_id WHEN COALESCE(update_count, 0) = 0 AND created_id > 0 THEN created_id END, instruction_version = CASE WHEN updated_id > 0 THEN 2 ELSE 1 END WHERE instruction_version IS NULL");
+        }
+    }
+
+    private sealed record ActiveIndex(Type Type, string Name, string Key, string Predicate);
+
+    private static readonly ActiveIndex[] ActiveIndexes =
+    {
+        new(typeof(ApplicationEntity), "ux_application_active_name", "name", "is_deleted = false"),
+        new(typeof(GameAppPackageEntity), "ux_game_app_package_active_default", "application_id", "is_default = true AND is_deleted = false"),
+    };
+
+    internal static void EnsureOperationalIndexes(ISqlSugarClient db)
+    {
+        foreach (var index in ActiveIndexes)
+            EnsureActiveUniqueIndex(db, index.Type, index.Name, index.Key, index.Predicate);
     }
 
     /// <summary>只读核对列、应用业务唯一索引与检查约束，差异不包含任何业务载荷。</summary>
@@ -167,7 +231,9 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             if (type == typeof(ApplicationEntity)) expectedNames.Clear();
             if (type == typeof(GameAppPlayerProfileEntity)) expectedNames.Add("user_id");
             if (AuditEntityTypes.Contains(type)) expectedNames.AddRange(new[] { "source_module", "event_scope" });
-            if (type == typeof(FileEntity)) expectedNames.AddRange(new[] { "file_scope", "source_module", "owner_user_id" });
+            if (type == typeof(FileEntity)) expectedNames.AddRange(new[] { "file_scope", "source_module", "owner_user_id", "audit_super_admin", "audit_sources" });
+            if (type == typeof(GameOrderEntity)) expectedNames.Add("report_key");
+            if (type == typeof(GameTimeJobEntity)) expectedNames.AddRange(new[] { "submitted_by", "instruction_version" });
             if (type == typeof(SystemJobDetailEntity)) expectedNames.Add("job_scope");
             foreach (var name in expectedNames)
             {
@@ -201,7 +267,40 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
                     result.Differences.Add(new(table, name, "schema_compatibility_column", "Authorization metadata column is missing or nullable."));
             }
         }
+        if (IsPostgres(db) || IsSqlite(db))
+        {
+            foreach (var index in ActiveIndexes)
+            {
+                var table = Table(db, index.Type);
+                var definition = IsPostgres(db)
+                    ? db.Ado.GetString("SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i WHERE i.indrelid=to_regclass(@table) AND i.indexrelid=to_regclass(@name) AND i.indisvalid AND i.indisready", new SugarParameter("@table", table), new SugarParameter("@name", index.Name))
+                    : db.Ado.GetString("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=@table AND name=@name", new SugarParameter("@table", table), new SugarParameter("@name", index.Name));
+                var ddl = (definition ?? string.Empty).Replace("\"", string.Empty);
+                var parts = Regex.Split(ddl, @"\s+WHERE\s+", RegexOptions.IgnoreCase);
+                if (parts.Length != 2 || !parts[0].StartsWith("CREATE UNIQUE INDEX ", StringComparison.OrdinalIgnoreCase)
+                    || !parts[0].EndsWith("(" + index.Key + ")", StringComparison.OrdinalIgnoreCase)
+                    || NormalizeCheck(parts[1]) != NormalizeCheck(index.Predicate))
+                    result.Differences.Add(new(table, index.Name, "schema_operational_index", "Active uniqueness index is missing or differs."));
+            }
+        }
         return result;
+    }
+
+    /// <summary>新装和升级共用有效记录唯一约束。存量冲突须先由维护者核对，事务不会自动挑选或删除记录。</summary>
+    private static void EnsureActiveUniqueIndex(ISqlSugarClient db, Type type, string name, string key, string predicate)
+    {
+        var table = Table(db, type);
+        if ((!IsPostgres(db) && !IsSqlite(db)) || !Exists(db, table)) return;
+        var target = Q(db, table);
+        if (db.Ado.GetInt($"SELECT COUNT(*) FROM (SELECT {key} FROM {target} WHERE {predicate} GROUP BY {key} HAVING COUNT(*) > 1) duplicates") > 0)
+            throw new InvalidOperationException($"存量记录重复，无法创建唯一索引 {name}。");
+        db.Ado.ExecuteCommand($"CREATE UNIQUE INDEX IF NOT EXISTS {Q(db, name)} ON {target} ({key}) WHERE {predicate}");
+    }
+
+    private static bool HasColumns(ISqlSugarClient db, string table, params string[] required)
+    {
+        var columns = db.DbMaintenance.GetColumnInfosByTableName(table, false).Select(item => item.DbColumnName).ToHashSet();
+        return required.All(columns.Contains);
     }
 
     private static void AddColumn(ISqlSugarClient db, Type type, string name)
@@ -213,7 +312,8 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         if (propertyType.IsEnum) propertyType = typeof(int);
         db.DbMaintenance.AddColumn(table, new DbColumnInfo {
             DbColumnName = name, TableName = table,
-            DataType = string.IsNullOrEmpty(entityColumn.DataType) ? db.Ado.DbBind.GetDbTypeName(propertyType.Name) : entityColumn.DataType,
+            DataType = entityColumn.DataType == StaticConfig.CodeFirst_BigString && (IsPostgres(db) || IsSqlite(db)) ? "text"
+                : string.IsNullOrEmpty(entityColumn.DataType) ? db.Ado.DbBind.GetDbTypeName(propertyType.Name) : entityColumn.DataType,
             Length = entityColumn.Length, DecimalDigits = entityColumn.DecimalDigits,
             IsNullable = true,
         });
