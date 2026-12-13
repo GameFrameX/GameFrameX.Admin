@@ -131,7 +131,9 @@ public static class OwnershipMigrationDatabaseGate
                      .Where(SqlSugarEntityBoundary.IsMainDatabaseTable))
             db.CodeFirst.InitTables(type);
         var schema = new OwnershipMigrationSchema();
-        schema.Prepare(db);
+        var preparation = schema.Prepare(db);
+        if (preparation.HasBlockingDifferences)
+            throw new InvalidOperationException(string.Join("；", preparation.Differences.Select(item => $"{item.Table}/{item.Key} {item.Detail}")));
         schema.Complete(db);
         var result = schema.Verify(db);
         if (result.HasBlockingDifferences)

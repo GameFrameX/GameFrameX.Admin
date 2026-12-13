@@ -43,6 +43,7 @@ public sealed class OwnershipMigrationCoordinator
             var completed = OwnershipMigrationDatabaseGate.CompletedApplication(db);
             report.Classification = completed.HasValue ? (completed == 0 ? "fresh-completed" : "completed")
                 : OwnershipMigrationDatabaseGate.Tables(db).Length == 0 ? "empty" : "legacy";
+            Merge(OwnershipMigrationSchema.InspectScheduleEvidence(db));
             Merge(OwnershipMigrationPlatformBaseline.Inspect(db));
             if (report.Result.HasBlockingDifferences)
             {
@@ -87,7 +88,13 @@ public sealed class OwnershipMigrationCoordinator
                 db.Ado.RollbackTran();
                 return report;
             }
-            schema.Prepare(db);
+            Merge(schema.Prepare(db));
+            if (report.Result.HasBlockingDifferences)
+            {
+                CaptureCounts();
+                db.Ado.RollbackTran();
+                return report;
+            }
             if (!OwnershipMigrationDatabaseGate.Tables(db).Contains("application_entity"))
                 db.CodeFirst.InitTables<ApplicationEntity>();
             if (!db.Queryable<ApplicationEntity>().Any(item => item.Id == applicationId))

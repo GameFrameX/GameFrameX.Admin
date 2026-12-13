@@ -220,6 +220,43 @@ public sealed class ApplicationJobsPostgresTests
             Assert.DoesNotContain(handler.Requests, req => req.Execution.MailId == 609 || req.Execution.MailId == 610);
             Assert.True(await db.Queryable<GameTimeJobEntity>().AnyAsync(row => row.Id == 1610 && row.InstructionVersion == 0));
 
+            if (revocation == "send")
+            {
+                // 可追溯编辑者恢复发信权后，到期扫描按其当前权限投递。
+                await db.Insertable(new RoleMenuEntity { Id = 986120, RoleId = editorRole, MenuId = SendButton }).ExecuteCommandAsync();
+                now = now.AddSeconds(2);
+                await ScanAsync();
+                await AssertMailAsync(609, appA, 0, 91, GameMailStatus.Sent);
+                Assert.Single(handler.Requests, req => req.Execution.MailId == 609);
+
+                // 独立合成缺列变体：保留三条已到期的旧指令和草稿，捕获整表快照验证 Prepare 完全只读。
+                foreach (var id in new long[] { 611, 612, 613 }) await SeedMailAndJobAsync(id, appA, 0, 91, 701);
+                await db.Ado.ExecuteCommandAsync("UPDATE game_time_job_entity SET source='System', updated_id=0, update_time=0, update_count=0 WHERE id BETWEEN 1611 AND 1613");
+                await db.Ado.ExecuteCommandAsync("UPDATE game_time_job_entity SET updated_id=@editor, update_count=1 WHERE id=1612", new { editor });
+                await db.Ado.ExecuteCommandAsync("UPDATE game_time_job_entity SET update_count=1 WHERE id=1613");
+                await ScanAsync();
+                await db.Ado.ExecuteCommandAsync("ALTER TABLE game_time_job_entity DROP COLUMN submitted_by, DROP COLUMN instruction_version, DROP COLUMN update_time");
+                var count = db.Ado.GetLong("SELECT count(*) FROM game_time_job_entity");
+                const string snapshot = "SELECT jsonb_agg(to_jsonb(t) ORDER BY id)::text FROM game_time_job_entity t";
+                var before = db.Ado.GetString(snapshot);
+                var requests = handler.Requests.Count;
+                for (var attempt = 0; attempt < 2; attempt++)
+                {
+                    var diff = Assert.Single(upgrade.Prepare(db).Differences);
+                    Assert.True(diff.Blocking);
+                    Assert.Equal("game_time_job_entity", diff.Table);
+                    Assert.Equal("update_time", diff.Key);
+                    Assert.Equal("SCHEDULE_EVIDENCE_COLUMNS_MISSING", diff.Code);
+                    Assert.Contains($"影响任务行数={count}。", diff.Detail);
+                    Assert.Equal(before, db.Ado.GetString(snapshot));
+                }
+                now = now.AddSeconds(2);
+                await ScanAsync();
+                Assert.Equal(before, db.Ado.GetString(snapshot));
+                Assert.Equal(requests, handler.Requests.Count);
+                foreach (var id in new long[] { 611, 612, 613 }) await AssertMailAsync(id, appA, 0, 91, GameMailStatus.Draft);
+            }
+
             async Task ScanAsync()
             {
                 await dispatcher.ExecuteAsync(new JobExecutingContext(), CancellationToken.None);

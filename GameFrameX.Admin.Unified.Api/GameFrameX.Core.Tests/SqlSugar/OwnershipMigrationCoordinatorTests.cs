@@ -241,7 +241,11 @@ public sealed class OwnershipMigrationCoordinatorTests : IDisposable
     private static OwnershipMigrationCoordinator Coordinator(bool fail = false) => new(new Schema(), new Data(fail), new Grants());
     private sealed class Schema : IOwnershipMigrationSchema
     {
-        public void Prepare(ISqlSugarClient db) => db.Ado.ExecuteCommand("CREATE TABLE prepared (id bigint)");
+        public OwnershipMigrationResult Prepare(ISqlSugarClient db)
+        {
+            db.Ado.ExecuteCommand("CREATE TABLE prepared (id bigint)");
+            return new OwnershipMigrationResult();
+        }
         public void Complete(ISqlSugarClient db) { }
         public OwnershipMigrationResult Verify(ISqlSugarClient db) => new();
     }

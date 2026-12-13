@@ -62,9 +62,30 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         new(typeof(GlobalApiEndpointEntity), new[] { "is_platform_scoped" }),
     };
 
-    /// <summary>只加可过渡列与缺失依赖表；已有业务表禁止用 CodeFirst 演化以免填零或丢列。</summary>
-    public void Prepare(ISqlSugarClient db)
+    private static readonly string[] ScheduleEvidenceColumns = { "source", "mail_id", "created_id", "updated_id", "update_count", "update_time" };
+    private static readonly string[] ScheduleInstructionColumns = { "submitted_by", "instruction_version" };
+
+    /// <summary>核对旧调度表中识别邮件与最后提交者所需的历史列。资料缺失时返回阻断差异及受影响任务数，保留原始记录供维护核对。</summary>
+    public static OwnershipMigrationResult InspectScheduleEvidence(ISqlSugarClient db)
     {
+        var result = new OwnershipMigrationResult();
+        var table = Table(db, typeof(GameTimeJobEntity));
+        if (!IsPostgres(db) || !Exists(db, table)) return result;
+        var columns = db.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToHashSet();
+        var missing = ScheduleEvidenceColumns.Where(column => !columns.Contains(column)).ToArray();
+        if (missing.Length == 0) return result;
+        // 归因回填涉及调度表中的每一条旧指令，无法依赖缺失的列进一步缩小范围。
+        var count = db.Ado.GetLong($"SELECT COUNT(*) FROM {Q(db, table)}");
+        result.Differences.Add(new(table, string.Join(",", missing), "SCHEDULE_EVIDENCE_COLUMNS_MISSING",
+            $"调度归因材料缺失；影响任务行数={count}。暂停消费并保留任务与草稿，核对原始结构后重新运行维护。"));
+        return result;
+    }
+
+    /// <summary>先核实旧调度归因材料，再添加过渡列与依赖表。遇到阻断差异时直接返回，所有旧表保持原状。</summary>
+    public OwnershipMigrationResult Prepare(ISqlSugarClient db)
+    {
+        var inspection = InspectScheduleEvidence(db);
+        if (inspection.HasBlockingDifferences) return inspection;
         foreach (var type in DependencyEntityTypes)
         {
             var table = Table(db, type);
@@ -97,6 +118,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         foreach (var schema in CompatibilityColumns)
             if (Exists(db, Table(db, schema.Type)))
                 foreach (var column in schema.Columns) AddColumn(db, schema.Type, column);
+        return inspection;
     }
 
     /// <summary>数据核对通过后收紧；历史未知审计允许空归属，应用事件必须具备正应用与来源模块。</summary>
@@ -158,6 +180,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
     /// <summary>为已完成归属迁移的数据库补齐运营约束。保持原归属、检查点及授权数据。</summary>
     public bool UpgradeOperationalSchema(ISqlSugarClient db)
     {
+        if (InspectScheduleEvidence(db).HasBlockingDifferences) return false;
         var revisionInstalled = AuthorizationRevisionSchema.Install(db);
         var differences = Verify(db).Differences;
         if (!differences.Any(item => item.Code is "schema_operational_index" or "schema_protocol_length" || item.Code == "schema_column_missing"
@@ -210,7 +233,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         {
             AddColumn(db, typeof(GameTimeJobEntity), "submitted_by");
             AddColumn(db, typeof(GameTimeJobEntity), "instruction_version");
-            if (HasColumns(db, schedules, "updated_id", "created_id", "update_count"))
+            if (HasColumns(db, schedules, ScheduleEvidenceColumns.Concat(ScheduleInstructionColumns).ToArray()))
                 db.Ado.ExecuteCommand($"UPDATE {Q(db, schedules)} SET submitted_by = CASE WHEN updated_id > 0 THEN updated_id WHEN COALESCE(update_count, 0) = 0 AND COALESCE(update_time, 0) = 0 AND created_id > 0 THEN created_id END, instruction_version = CASE WHEN updated_id > 0 THEN 2 ELSE 1 END WHERE instruction_version IS NULL");
             QuarantineUnattributedMail(db);
         }
@@ -257,7 +280,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
     /// <summary>只读核对列、应用业务唯一索引与检查约束，差异不包含任何业务载荷。</summary>
     public OwnershipMigrationResult Verify(ISqlSugarClient db)
     {
-        var result = new OwnershipMigrationResult();
+        var result = InspectScheduleEvidence(db);
         if (IsPostgres(db))
             foreach (var missing in AuthorizationRevisionSchema.Missing(db))
                 result.Differences.Add(new(missing, "authorization_revision", "schema_authorization_revision", "Authorization revision row or trigger is missing."));

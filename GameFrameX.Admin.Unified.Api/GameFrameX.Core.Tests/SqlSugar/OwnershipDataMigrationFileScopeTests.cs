@@ -343,7 +343,7 @@ INSERT INTO file_entity VALUES
     private sealed class FileOnlySchema : IOwnershipMigrationSchema
     {
         private readonly OwnershipMigrationSchema inner = new();
-        public void Prepare(ISqlSugarClient db) => inner.Prepare(db);
+        public OwnershipMigrationResult Prepare(ISqlSugarClient db) => inner.Prepare(db);
         public void Complete(ISqlSugarClient db) => inner.Complete(db);
         public OwnershipMigrationResult Verify(ISqlSugarClient db)
         {

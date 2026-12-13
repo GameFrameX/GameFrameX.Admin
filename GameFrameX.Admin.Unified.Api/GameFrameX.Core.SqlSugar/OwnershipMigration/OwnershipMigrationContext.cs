@@ -24,7 +24,8 @@ public interface IOwnershipMigrationSchema
 {
     /// <summary>补齐已完成迁移数据库的增量运营结构，返回是否实际执行升级。</summary>
     bool UpgradeOperationalSchema(ISqlSugarClient db) => false;
-    void Prepare(ISqlSugarClient db);
+    /// <summary>核对历史结构后准备过渡列；阻断差异须由调用方报告且禁止继续迁移。</summary>
+    OwnershipMigrationResult Prepare(ISqlSugarClient db);
     void Complete(ISqlSugarClient db);
     OwnershipMigrationResult Verify(ISqlSugarClient db);
 }

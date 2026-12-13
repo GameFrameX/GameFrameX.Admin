@@ -79,7 +79,19 @@ public class GameTimeJobDispatchJob : IJob
         {
             var database = scope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
             // 与旧引擎同口径：走全局自动过滤器（启用行 / 未删除行）。
-            rows = await database.Queryable<GameTimeJobEntity>().ToListAsync(cancellationToken);
+            try
+            {
+                rows = await database.Queryable<GameTimeJobEntity>().ToListAsync(cancellationToken);
+            }
+            catch (Npgsql.PostgresException error) when (error.SqlState == Npgsql.PostgresErrorCodes.UndefinedColumn)
+            {
+                // 维护期间若旧扫描器仍在运行，归因列不全时整批停止认领；其他列错误交还调用方。
+                var inspection = GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.InspectScheduleEvidence(database);
+                if (!inspection.HasBlockingDifferences) throw;
+                foreach (var difference in inspection.Differences)
+                    _logger.LogError("调度扫描暂停 {Table}/{Columns}：{Detail}", difference.Table, difference.Key, difference.Detail);
+                return;
+            }
         }
 
         var dueTasks = ReconcileTracking(rows, Clock());
