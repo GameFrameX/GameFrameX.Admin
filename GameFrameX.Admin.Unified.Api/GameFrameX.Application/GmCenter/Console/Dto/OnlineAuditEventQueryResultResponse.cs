@@ -5,6 +5,9 @@ namespace GameFrameX.Application.GmCenter.Console.Dto;
 /// </summary>
 public class OnlineAuditEventQueryResultResponse
 {
+    /// <summary>接收端保证本次查询各页按发生时间单调不增。同秒可任意排序；缺省时调用方读取至耗尽。</summary>
+    public bool DescendingTime { get; set; }
+
     /// <summary>
     /// 审计事件行。
     /// </summary>

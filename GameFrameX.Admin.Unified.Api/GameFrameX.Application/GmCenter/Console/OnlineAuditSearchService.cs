@@ -57,7 +57,7 @@ public class OnlineAuditSearchService : IAdminApiController
     }
 
     /// <summary>
-    /// 各来源按时间和稳定行键扫描至获得足够匹配或耗尽。跨来源归并时，同秒边界保留来源与行键。
+    /// 本地按时间倒序、主键升序在数据库续读。远端声明跨页时间降序时，读过归并窗口的末秒即可停止；未声明时读取至耗尽。
     /// </summary>
     /// <param name="input">五维过滤（操作者/对象/作用域/命令类型/时间窗）+ keyset 游标 + 页大小。</param>
     /// <returns>统一审计行（OccurredAt 倒序）+ 下一页游标；HasMore=false 即翻尽。</returns>
@@ -73,8 +73,8 @@ public class OnlineAuditSearchService : IAdminApiController
 
         var candidates = new List<OnlineAuditSearchEntryResponse>();
         candidates.AddRange(await QueryAdminOperationSourceAsync(input, cursorSeconds, applicationId));
-        candidates.AddRange(await QueryOnlineAuditEventSourceAsync(input, cursorSeconds));
         candidates.AddRange(await QueryDomainCommandSourceAsync(input, cursorSeconds, applicationId));
+        candidates.AddRange(await QueryOnlineAuditEventSourceAsync(input, cursorSeconds, candidates));
 
         var ordered = candidates
             // 统一 keyset 兜底：A/C 来源的 SQL 预筛与 B 来源的线缆 EndTime 下推都是优化，
@@ -102,6 +102,13 @@ public class OnlineAuditSearchService : IAdminApiController
         var parts = cursor.Split(':', 2);
         if (!long.TryParse(parts[0], out var time) || parts.Length == 2 && parts[1].Length == 0)
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (parts.Length == 2)
+        {
+            var key = parts[1];
+            if (key.Length < 2 || !"ABCD".Contains(key[0])
+                || key[0] != 'B' && (key.Length != 21 || !long.TryParse(key.AsSpan(1), out var id) || id.ToString("D20") != key[1..]))
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
         return new SearchCursor(time, parts.Length == 2 ? parts[1] : null);
     }
 
@@ -137,7 +144,8 @@ public class OnlineAuditSearchService : IAdminApiController
                          .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => (u.RequestParam ?? string.Empty).Contains(input.TargetPlayerId))
                          .OrderByDescending(u => u.LogDateTime ?? u.CreatedTime)
                          .OrderBy(u => u.Id);
-        return await ScanAsync(filtered, OnlineAuditSourceMap.FromAdminOperation, input);
+        return await ScanAsync(filtered, OnlineAuditSourceMap.FromAdminOperation, input, 'A',
+            (q, time, id) => q.Where(row => (row.LogDateTime ?? row.CreatedTime) < time || ((row.LogDateTime ?? row.CreatedTime) == time && row.Id > id)));
     }
 
     /// <summary>
@@ -146,7 +154,7 @@ public class OnlineAuditSearchService : IAdminApiController
     /// 以游标秒值为闭区间终点，沿 Online 原生游标读取候选，保证同秒记录完整。事件作用域取已验证的查询区服。
     /// </para>
     /// </summary>
-    private async Task<List<OnlineAuditSearchEntryResponse>> QueryOnlineAuditEventSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds)
+    private async Task<List<OnlineAuditSearchEntryResponse>> QueryOnlineAuditEventSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds, List<OnlineAuditSearchEntryResponse> local)
     {
         if (!input.ServerId.HasValue)
         {
@@ -180,6 +188,11 @@ public class OnlineAuditSearchService : IAdminApiController
             mapped = mapped.OrderByDescending(entry => entry.OccurredAt).ThenBy(entry => entry.SortKey, StringComparer.Ordinal)
                 .DistinctBy(entry => entry.SortKey).Take(input.PageSize + 1).ToList();
             if (!data.HasMore) break;
+            if (data.DescendingTime && data.Items.Count > 0)
+            {
+                var window = local.Concat(mapped).OrderByDescending(entry => entry.OccurredAt).Take(input.PageSize + 1).ToList();
+                if (window.Count > input.PageSize && data.Items[^1].OccurredAt < window[^1].OccurredAt) break;
+            }
             remoteCursor = data.NextCursor;
             if (string.IsNullOrEmpty(remoteCursor) || !visited.Add(remoteCursor))
                 throw new InvalidDataException("在线审计来源返回无效游标");
@@ -233,22 +246,35 @@ public class OnlineAuditSearchService : IAdminApiController
                          .OrderByDescending(u => u.PublishedTime)
                          .OrderBy(u => u.Id);
 
-        var entries = await ScanAsync(penalties, OnlineAuditSourceMap.FromPenaltyRecord, input);
-        entries.AddRange(await ScanAsync(rollouts, OnlineAuditSourceMap.FromConfigRolloutRecord, input));
+        var entries = await ScanAsync(penalties, OnlineAuditSourceMap.FromPenaltyRecord, input, 'C',
+            (q, time, id) => q.Where(row => row.CreatedTime < time || (row.CreatedTime == time && row.Id > id)));
+        entries.AddRange(await ScanAsync(rollouts, OnlineAuditSourceMap.FromConfigRolloutRecord, input, 'D',
+            (q, time, id) => q.Where(row => row.PublishedTime < time || (row.PublishedTime == time && row.Id > id))));
         return entries;
     }
 
     private static async Task<List<OnlineAuditSearchEntryResponse>> ScanAsync<T>(ISugarQueryable<T> query,
-        Func<T, OnlineAuditSearchEntryResponse> map, PageOnlineAuditSearchRequest input)
+        Func<T, OnlineAuditSearchEntryResponse> map, PageOnlineAuditSearchRequest input, char source,
+        Func<ISugarQueryable<T>, long, long, ISugarQueryable<T>> after)
     {
         var cursor = ResolveCursor(input.Cursor);
         var matches = new List<OnlineAuditSearchEntryResponse>();
         var size = Math.Max(64, input.PageSize + 1);
-        for (var offset = 0; matches.Count <= input.PageSize; offset += size)
+        var batch = query.Clone();
+        if (cursor != null)
         {
-            var rows = await query.Clone().Skip(offset).Take(size).ToListAsync();
+            // 同秒内较早来源已耗尽，较晚来源从头读取；同一来源仅取严格较大的主键。
+            var id = cursor.Key == null || source < cursor.Key[0] ? long.MaxValue
+                : source > cursor.Key[0] ? long.MinValue : long.Parse(cursor.Key[1..]);
+            batch = after(batch, cursor.Time, id);
+        }
+        while (matches.Count <= input.PageSize)
+        {
+            var rows = await batch.Take(size).ToListAsync();
             matches.AddRange(rows.Select(map).Where(entry => IsAfter(entry, cursor) && MatchesFilters(entry, input)));
             if (rows.Count < size) break;
+            var last = map(rows[^1]);
+            batch = after(query.Clone(), last.OccurredAt, long.Parse(last.SortKey[1..]));
         }
         return matches;
     }
