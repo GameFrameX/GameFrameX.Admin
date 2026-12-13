@@ -181,6 +181,8 @@ for (const scenario of scenarios) {
         await expect(target.getByRole('dialog')).toHaveCount(0);
         await expect(globalServerSelector(target)).toContainText('Operations A2');
         if (scenario === 'allowed') {
+          // 管理员核对成员、有权后退和下一次前进使用相同的回环 IP。
+          await new Promise(resolve => setTimeout(resolve, 1100));
           const nextCheck = page.waitForResponse(r => r.url().includes('/api/application/myList'));
           await page.goForward();
           expect((await nextCheck).ok()).toBe(true);
