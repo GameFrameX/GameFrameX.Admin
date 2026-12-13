@@ -29,7 +29,6 @@
             <Tag :value="getEnumDesc(data.status, getEnumStatusData_Index)" />
           </template>
         </CrudDataTable>
-        <editDialog ref="editDialogRef" :title="editGameUserEntityTitle" @reloadTable="onQuery" />
         <mailDialog ref="mailDialogRef" :title="addGameUserEntityTitle" @reloadTable="onQuery" />
       </template>
     </Card>
@@ -45,7 +44,6 @@ import { formatUnix } from '../../../utils/formatTime.ts'
 import {ref, computed} from 'vue'
 import {showConfirm, showSuccess} from '../../../utils/message.ts'
 import mailDialog from '/@/views/playerCenter/gameUserEntity/component/MailDialog.vue'
-import editDialog from '/@/views/playerCenter/gameUserEntity/component/EditDialog.vue'
 import { gameUserPagePost, gameUserBanPost, gameUserUnsealPost } from '../../../api/gameUser'
 import {systemEnumEnumDataListGet} from '../../../api/systemEnum';
 import commonFunction from '../../../utils/commonFunction.ts'
@@ -56,10 +54,8 @@ import {usePrimeTablePage} from '../../../composables'
 const getEnumStatusData_Index = ref<any>([])
 const {getEnumDesc} = commonFunction()
 
-const editDialogRef = ref()
 const mailDialogRef = ref()
 const addGameUserEntityTitle = t('message.gameBusiness.user.addAccount')
-const editGameUserEntityTitle = ref('')
 
 const statusOptions = computed(() =>
   getEnumStatusData_Index.value.map((item: any) => ({

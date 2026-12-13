@@ -36,7 +36,7 @@ public sealed class DeliveryParentMutationTests
                 typeof(GameAppDeviceEntity), typeof(GameAppDeviceGroupEntity), typeof(GameAppDeviceGroupRelationEntity),
                 typeof(GameAreaEntity), typeof(GameAreaMergePlanEntity));
             var buttons = new List<long>();
-            foreach (var group in new[] { "advertisementCallbackConfig", "gameAdvertisementReward", "gameAppAssetPackageVersionHistory", "deviceGroup" })
+            foreach (var group in new[] { "advertisementCallbackConfig", "deviceGroup" })
                 foreach (var action in new[] { "add", "update", "delete" })
                 {
                     var key = $"{group}:{action}";
@@ -118,7 +118,7 @@ public sealed class DeliveryParentMutationTests
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LedgerAndHistoryDelete_OptionalAreaAndParentVersion_UseAuthorizedRows(bool postgres)
+    public async Task RetiredLedgerAndHistoryDelete_KeepBothApplicationsFacts(bool postgres)
     {
         var fixture = new Fixture(postgres);
         try
@@ -138,15 +138,17 @@ public sealed class DeliveryParentMutationTests
             {
                 using var denied = await fixture.SendAsync(client, $"api/{target.Route}/delete", Member,
                     new { id = target.Route == "gameAdvertisementReward" ? otherLedger.Id : otherHistory.Id, rowVersion = 0 }, applicationId: fixture.ApplicationB);
-                Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
                 using var deleted = await fixture.SendAsync(client, $"api/{target.Route}/delete", Member,
                     new { id = target.Row.Id, rowVersion = target.Row.RowVersion }, applicationId: fixture.ApplicationA);
-                await Success(deleted);
+                Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
             }
             var deletedLedger = await Row<GameAdvertisementRewardEntity>(db, ledger.Id);
             var deletedHistory = await Row<GameAppAssetPackageVersionHistoryEntity>(db, history.Id);
-            Assert.True(deletedLedger.IsDeleted);
-            Assert.True(deletedHistory.IsDeleted);
+            Assert.False(deletedLedger.IsDeleted);
+            Assert.Equal(ledger.RowVersion, deletedLedger.RowVersion);
+            Assert.False(deletedHistory.IsDeleted);
+            Assert.Equal(history.RowVersion, deletedHistory.RowVersion);
             Assert.False((await Row<GameAdvertisementRewardEntity>(db, otherLedger.Id)).IsDeleted);
             Assert.Equal(otherLedger.RowVersion, (await Row<GameAdvertisementRewardEntity>(db, otherLedger.Id)).RowVersion);
             Assert.False((await Row<GameAppAssetPackageVersionHistoryEntity>(db, otherHistory.Id)).IsDeleted);

@@ -24,7 +24,7 @@
                 <FieldHelp name="accessSecret" :label="t('system.openAccess.authToken')" kind="text" required>
                   <InputText v-model="state.ruleForm.accessSecret" :placeholder="t('system.openAccess.authToken')" class="w100"/>
                 </FieldHelp>
-                <Button severity="secondary" @click="createSecret">生成密钥</Button>
+                <Button severity="secondary" v-auth="'systemOpenAccess:createSecret'" @click="createSecret">生成密钥</Button>
               </div>
             </div>
           </div>

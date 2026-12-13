@@ -1,3 +1,6 @@
+using GameFrameX.Core.Const.MenuSeed;
+using GameFrameX.Core.Authorization;
+using GameFrameX.Entity.Global;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -33,6 +36,79 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
 {
     private readonly Fixture _fixture;
     public FoundationMutationPostgresTests(Fixture fixture) => _fixture = fixture;
+
+    public static IEnumerable<object[]> ExplicitCatalogActions() =>
+        ExplicitActionMenus.Build().Select(menu => new object[] { menu.Key!, menu.Permission! });
+
+    [SkippableTheory]
+    [MemberData(nameof(ExplicitCatalogActions))]
+    public async Task ExplicitCatalogAction_RejectsPageOnlyRole(string key, string permission)
+    {
+        var db = _fixture.Database.Db;
+        var path = ApiEndpointIdentity.RouteNameToRoutePath(permission);
+        var endpoint = await db.Queryable<GlobalApiEndpointEntity>().SingleAsync(row => row.RoutePath == path && row.IsEnabled == true);
+        var menuId = StableSeedId.Menu(key);
+        Assert.True(await db.Queryable<GlobalMenuEndpointEntity>().AnyAsync(row => row.EndpointId == endpoint.Id
+            && row.MenuId == menuId && !row.IsAuto && row.IsDeleted == false));
+        using var client = _fixture.CreateClient();
+        var action = permission.Split(':')[1];
+        if (permission.StartsWith("file:", StringComparison.Ordinal))
+        {
+            using var upload = await _fixture.UploadAsync(client, action, Member, _fixture.ApplicationB,
+                action.StartsWith("platform", StringComparison.Ordinal) ? "Platform" : "Application");
+            Assert.Equal(HttpStatusCode.Forbidden, upload.StatusCode);
+            return;
+        }
+        var job = new SystemJobDetailEntity { Id = NextId(), JobId = "catalog_" + NextId(), JobScope = "Application",
+            ApplicationId = _fixture.ApplicationB, CreateType = JobCreateTypeEnum.BuiltIn, Properties = "{}" };
+        if (permission.StartsWith("systemJob:", StringComparison.Ordinal))
+            await db.Insertable(job).ExecuteCommandAsync();
+        using var response = await _fixture.SendAsync(client, new HttpMethod(endpoint.HttpMethod), path, Member,
+            new { jobId = job.JobId, triggerId = "catalog", id = job.Id, args = "[]", triggerType = "Interval" }, applicationId: _fixture.ApplicationB);
+        Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{permission} {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+    }
+
+    [SkippableTheory]
+    [InlineData("uploadFile", "platformUploadFile")]
+    [InlineData("uploadFileFromBase64", "platformUploadFileFromBase64")]
+    [InlineData("uploadFiles", "platformUploadFiles")]
+    public async Task ScopedUpload_RequiresItsOwnGrant_AndHonorsRevocation(string action, string platformAction)
+    {
+        using var client = _fixture.CreateClient();
+        var db = _fixture.Database.Db;
+        var user = NextId();
+        await _fixture.Database.SeedBusinessUserAsync(user, "upload" + user);
+        var pageRole = await _fixture.Database.SeedRoleAsync("upload" + user, RoleUsageEnum.ApplicationTemplate, false,
+            StableSeedId.Menu("route:systemFile"), StableSeedId.Menu("route:systemUserCenter"));
+        await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, user, pageRole);
+        var button = StableSeedId.Menu("systemFile:" + action);
+        using var personalOnly = await _fixture.UploadAsync(client, action, Outsider, _fixture.ApplicationA);
+        Assert.Equal(HttpStatusCode.NotFound, personalOnly.StatusCode);
+        using var pageOnly = await _fixture.UploadAsync(client, action, user, _fixture.ApplicationA);
+        Assert.Equal(HttpStatusCode.Forbidden, pageOnly.StatusCode);
+        await db.Insertable(new RoleMenuEntity { RoleId = pageRole, MenuId = button }).ExecuteCommandAsync();
+        using var allowed = await _fixture.UploadAsync(client, action, user, _fixture.ApplicationA);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        using var cross = await _fixture.UploadAsync(client, action, user, _fixture.ApplicationB);
+        Assert.Equal(HttpStatusCode.NotFound, cross.StatusCode);
+        using var platformOnly = await _fixture.UploadAsync(client, platformAction, user, _fixture.ApplicationA, "Platform");
+        Assert.Equal(HttpStatusCode.Forbidden, platformOnly.StatusCode);
+        using var platform = await _fixture.UploadAsync(client, platformAction, SuperAdministrator, null, "Platform", true);
+        Assert.True(platform.StatusCode == HttpStatusCode.OK, await platform.Content.ReadAsStringAsync());
+        await db.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == pageRole && row.MenuId == button).ExecuteCommandAsync();
+        using var revoked = await _fixture.UploadAsync(client, action, user, _fixture.ApplicationA);
+        Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+    }
+
+    [SkippableTheory]
+    [InlineData("globalMenu/list")]
+    [InlineData("systemDatabase/columnList")]
+    public async Task PlatformMetadata_RequiresLogin(string route)
+    {
+        using var client = _fixture.CreateClient();
+        using var response = await client.GetAsync("/api/" + route);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
 
     [SkippableTheory]
     [InlineData("add")]
@@ -583,13 +659,13 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             if (userId > 0) request.Headers.Add(TestAuthenticationHandler.UserHeader, userId.ToString());
             if (superAdministrator) request.Headers.Add(TestAuthenticationHandler.SuperAdministratorHeader, "1");
             if (applicationId.HasValue) request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
-            if (action == "uploadFileFromBase64") request.Content = JsonContent.Create(new { FileDataBase64 = "aGVsbG8=", FileName = "proof.txt", ContentType = "text/plain" });
+            if (action.EndsWith("FromBase64", StringComparison.Ordinal)) request.Content = JsonContent.Create(new { FileDataBase64 = "aGVsbG8=", FileName = "proof.txt", ContentType = "text/plain" });
             else
             {
                 var form = new MultipartFormDataContent();
                 var bytes = new ByteArrayContent(global::System.Text.Encoding.UTF8.GetBytes("hello"));
                 bytes.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
-                form.Add(bytes, action == "uploadFiles" ? "files" : "file", action == "uploadSignature" ? "proof.png" : "proof.txt");
+                form.Add(bytes, action.EndsWith("Files", StringComparison.Ordinal) ? "files" : "file", action == "uploadSignature" ? "proof.png" : "proof.txt");
                 request.Content = form;
             }
             return await client.SendAsync(request);

@@ -26,7 +26,6 @@ GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig.AdvertisementC
 GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig.AdvertisementCallbackConfigService|api/advertisementCallbackConfig/schema|GET
 GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig.AdvertisementCallbackConfigService|api/advertisementCallbackConfig/update|POST
 GameFrameX.Application.ClientDelivery.AdvertisementReward.GameAdvertisementRewardService|api/gameAdvertisementReward/add|POST
-GameFrameX.Application.ClientDelivery.AdvertisementReward.GameAdvertisementRewardService|api/gameAdvertisementReward/delete|POST
 GameFrameX.Application.ClientDelivery.AdvertisementReward.GameAdvertisementRewardService|api/gameAdvertisementReward/detail|GET
 GameFrameX.Application.ClientDelivery.AdvertisementReward.GameAdvertisementRewardService|api/gameAdvertisementReward/export|POST
 GameFrameX.Application.ClientDelivery.AdvertisementReward.GameAdvertisementRewardService|api/gameAdvertisementReward/page|POST
@@ -86,11 +85,8 @@ GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.GameAppAssetPac
 GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.GameAppAssetPackageVersionService|api/gameAppAssetPackageVersion/return|POST
 GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.GameAppAssetPackageVersionService|api/gameAppAssetPackageVersion/select|POST
 GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.GameAppAssetPackageVersionService|api/gameAppAssetPackageVersion/update|POST
-GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory.GameAppAssetPackageVersionHistoryService|api/gameAppAssetPackageVersionHistory/add|POST
-GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory.GameAppAssetPackageVersionHistoryService|api/gameAppAssetPackageVersionHistory/delete|POST
 GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory.GameAppAssetPackageVersionHistoryService|api/gameAppAssetPackageVersionHistory/detail|GET
 GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory.GameAppAssetPackageVersionHistoryService|api/gameAppAssetPackageVersionHistory/page|POST
-GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory.GameAppAssetPackageVersionHistoryService|api/gameAppAssetPackageVersionHistory/update|POST
 GameFrameX.Application.ClientDelivery.GameAppPackage.GameAppPackageService|api/gameAppPackage/add|POST
 GameFrameX.Application.ClientDelivery.GameAppPackage.GameAppPackageService|api/gameAppPackage/delete|POST
 GameFrameX.Application.ClientDelivery.GameAppPackage.GameAppPackageService|api/gameAppPackage/detail|GET
@@ -199,7 +195,6 @@ GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/s
 GameFrameX.Application.CommerceCenter.GameOrder.GameOrderService|api/gameOrder/update|POST
 GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderFulfillmentService|api/gameOrderFulfillment/add|POST
 GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderFulfillmentService|api/gameOrderFulfillment/compensate|POST
-GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderFulfillmentService|api/gameOrderFulfillment/delete|POST
 GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderFulfillmentService|api/gameOrderFulfillment/detail|GET
 GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderFulfillmentService|api/gameOrderFulfillment/export|POST
 GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderFulfillmentService|api/gameOrderFulfillment/page|POST
@@ -251,7 +246,6 @@ GameFrameX.Application.GmCenter.Console.OnlineAuditSearchService|api/onlineAudit
 GameFrameX.Application.GmCenter.Console.OnlineControlledCommandService|api/onlineControlledCommand/execute|POST
 GameFrameX.Application.GmCenter.Console.OnlineOverviewQueryService|api/onlineOverviewQuery/snapshot|POST
 GameFrameX.Application.GmCenter.Console.OnlinePlayerTimelineQueryService|api/onlinePlayerTimelineQuery/query|POST
-GameFrameX.Application.GmCenter.GameAntiCheatEvent.GameAntiCheatEventService|api/gameAntiCheatEvent/delete|POST
 GameFrameX.Application.GmCenter.GameAntiCheatEvent.GameAntiCheatEventService|api/gameAntiCheatEvent/detail|GET
 GameFrameX.Application.GmCenter.GameAntiCheatEvent.GameAntiCheatEventService|api/gameAntiCheatEvent/page|POST
 GameFrameX.Application.GmCenter.GameAntiCheatEvent.GameAntiCheatEventService|api/gameAntiCheatEvent/review|POST
@@ -499,7 +493,7 @@ GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/captcha|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/loginConfig|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/login|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/logout|POST
-GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/refreshToken/{accessToken}|GET
+GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/refreshToken|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/setupSuperAdminPassword|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/userInfo|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/watermarkConfig|GET
@@ -527,6 +521,9 @@ GameFrameX.Core.Service.File.FileService|api/file/exportDownload|GET
 GameFrameX.Core.Service.File.FileService|api/file/page|POST
 GameFrameX.Core.Service.File.FileService|api/file/platformDownload|POST
 GameFrameX.Core.Service.File.FileService|api/file/platformPage|POST
+GameFrameX.Core.Service.File.FileService|api/file/platformUploadFileFromBase64|POST
+GameFrameX.Core.Service.File.FileService|api/file/platformUploadFiles|POST
+GameFrameX.Core.Service.File.FileService|api/file/platformUploadFile|POST
 GameFrameX.Core.Service.File.FileService|api/file/selfSignature|GET
 GameFrameX.Core.Service.File.FileService|api/file/update|POST
 GameFrameX.Core.Service.File.FileService|api/file/uploadAvatar|POST

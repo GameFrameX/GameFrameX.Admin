@@ -142,10 +142,10 @@ const columns = computed<CrudColumnConfig[]>(() => [
 
 const customActions: CrudAction[] = [
   { auth: 'add', label: '新增', icon: 'fa-solid fa-plus', onClick: () => addDialogRef.value?.open() },
-  { auth: 'update', label: '轮换', icon: 'fa-solid fa-rotate', onClick: (row: any) => rotateDialogRef.value?.open(row) },
-  { auth: 'update', label: '续租', icon: 'fa-solid fa-calendar-plus', onClick: (row: any) => renewDialogRef.value?.open(row) },
-  { auth: 'update', label: '启用', icon: 'fa-solid fa-toggle-on', severity: 'success', onClick: onEnable, visible: (row: any) => !row.isEnabled },
-  { auth: 'update', label: '禁用', icon: 'fa-solid fa-toggle-off', severity: 'warn', onClick: onDisable, visible: (row: any) => !!row.isEnabled },
+  { auth: 'rotate', label: t('message.menu.catalogAction.rotate'), icon: 'fa-solid fa-rotate', onClick: (row: any) => rotateDialogRef.value?.open(row) },
+  { auth: 'renew', label: t('message.menu.catalogAction.renew'), icon: 'fa-solid fa-calendar-plus', onClick: (row: any) => renewDialogRef.value?.open(row) },
+  { auth: 'enable', label: t('message.menu.catalogAction.enable'), icon: 'fa-solid fa-toggle-on', severity: 'success', onClick: onEnable, visible: (row: any) => !row.isEnabled },
+  { auth: 'disable', label: t('message.menu.catalogAction.disable'), icon: 'fa-solid fa-toggle-off', severity: 'warn', onClick: onDisable, visible: (row: any) => !!row.isEnabled },
 ]
 </script>
 

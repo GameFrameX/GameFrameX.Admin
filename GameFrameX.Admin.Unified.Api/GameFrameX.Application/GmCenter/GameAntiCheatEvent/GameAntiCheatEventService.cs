@@ -182,5 +182,9 @@ public sealed class GameAntiCheatEventService
 
         return null;
     }
+
+    /// <summary>事实记录由来源流程维护，管理端禁止直接写入。</summary>
+    [NonAction]
+    public override Task DeleteAsync(BaseDeleteRequest input) => throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 }
 #pragma warning restore CS8629

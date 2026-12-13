@@ -49,7 +49,7 @@ public static class ApplicationMutationGuard
         if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped)
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         var bindings = await database.Queryable<GlobalMenuEndpointEntity>()
-            .Where(item => item.EndpointId == endpoint.Id).Select(item => item.MenuId).ToListAsync();
+            .Where(item => item.EndpointId == endpoint.Id && item.IsDeleted == false).Select(item => item.MenuId).ToListAsync();
         var entry = new EndpointPermissionEntry
         {
             EndpointId = endpoint.Id, HttpMethod = "POST", RoutePath = path, BoundMenuIds = bindings.ToHashSet(),

@@ -8,7 +8,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward;
 /// <summary>
 /// 广告奖励发放账本 Admin 查询服务（事实源的管理面跟进，MENU-P2-03 欠账清理）。
 /// <para>只读：PageAsync（继承基类）/ GetAsync 详情（继承基类）/ ExportAsync 导出当前过滤列表（上限 1000 行，文件化由前端处理）。</para>
-/// <para>禁止直接新增或修改事实数据；软删除通过统一父记录链校验分包和区服，仅影响当前授权应用。</para>
+/// <para>禁止直接新增或修改事实数据；管理端也禁止删除。</para>
 /// <para>高风险动作 RetryAsync / MarkProcessedAsync 涉及 幂等状态机（同 IdempotencyKey 复用账本行从 Failed 翻回），
 /// 留待单独 change 落地；前端对应按钮已由 gameAdRewardEntity:retry / :markProcessed 权限码门控，未种码即隐藏。</para>
 /// </summary>
@@ -77,5 +77,9 @@ public class GameAdvertisementRewardService
         var visible = ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId).Select(row => row.Id);
         return await BuildPageQuery(input).MergeTable().In<long>(row => row.Id, visible).Take(1000).ToListAsync();
     }
+
+    /// <summary>事实记录由来源流程维护，管理端禁止直接写入。</summary>
+    [NonAction]
+    public override Task DeleteAsync(BaseDeleteRequest input) => throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 }
 #pragma warning restore CS8602, CS8604, CS8629

@@ -12,10 +12,10 @@
             <Column field="oldVersion" :header="t('message.client.oldAssetVersion')" style="min-width: 160px"/>
             <Column field="resourceVersion" :header="t('message.client.newAssetVersion')" style="min-width: 160px"/>
             <Column :header="t('message.common.table.action')" style="width: 140px" align="center"
-                    v-if="auth('gameAppAssetPackageVersion:restore')">
+                    v-if="auth('gameAppAssetPackageVersion:return')">
               <template #body="{ data }">
                 <Button link @click="restoreGameAppAssetPackageVersionHistory(data)"
-                        v-auth="'gameAppAssetPackageVersion:restore'">
+                        v-auth="'gameAppAssetPackageVersion:return'">
                   <i :class="faPenToSquare.className" class="mr-1"></i>{{ t('message.client.restore') }}
                 </Button>
               </template>

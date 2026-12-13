@@ -1,3 +1,4 @@
+using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Global;
 using GameFrameX.Foundation.Orm.Attribute;
@@ -50,6 +51,7 @@ public partial class GlobalMenuSeedData : ISqlSugarEntitySeedData<GlobalMenuEnti
         menus.AddRange(OnlineMatchMenus());
         menus.AddRange(ServerMergeMenus());
         menus.AddRange(ScopedReadPermissionMenus());
+        menus.AddRange(ExplicitActionMenus.Build());
         ApplyApplicationContextMenus(menus);
         return menus;
     }

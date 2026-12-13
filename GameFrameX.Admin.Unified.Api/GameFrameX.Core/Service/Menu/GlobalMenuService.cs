@@ -314,7 +314,7 @@ public class GlobalMenuService : IAdminApiController
         var endpointRepository = _serviceProvider.GetRequiredService<SqlSugarRepository<GlobalApiEndpointEntity>>();
         var bindingRepository = _serviceProvider.GetRequiredService<SqlSugarRepository<GlobalMenuEndpointEntity>>();
         var endpoints = await endpointRepository.AsQueryable().Where(u => u.IsEnabled == true).ToListAsync();
-        var bindings = await bindingRepository.AsQueryable().ToListAsync();
+        var bindings = await bindingRepository.AsQueryable().Where(binding => binding.IsDeleted == false).ToListAsync();
         var byEndpoint = bindings.GroupBy(b => b.EndpointId).ToDictionary(g => g.Key, g => g.Select(b => b.MenuId).ToHashSet());
 
         var map = new Dictionary<string, EndpointPermissionEntry>(StringComparer.OrdinalIgnoreCase);
@@ -356,7 +356,7 @@ public class GlobalMenuService : IAdminApiController
             .Where(endpoint => endpoint.IsEnabled == true && endpoint.IsDeleted == false
                 && endpoint.IsPublic == false && endpoint.IsAuthenticatedOnly == false).ToListAsync();
         var endpointById = endpoints.ToDictionary(endpoint => endpoint.Id);
-        var bindings = await new SqlSugarRepository<GlobalMenuEndpointEntity>(_sqlSugarClient).AsQueryable().ToListAsync();
+        var bindings = await new SqlSugarRepository<GlobalMenuEndpointEntity>(_sqlSugarClient).AsQueryable().Where(binding => binding.IsDeleted == false).ToListAsync();
         var platformButtons = new HashSet<long>();
         var applicationButtons = new HashSet<long>();
         foreach (var group in bindings.Where(binding => endpointById.ContainsKey(binding.EndpointId)).GroupBy(binding => binding.MenuId))

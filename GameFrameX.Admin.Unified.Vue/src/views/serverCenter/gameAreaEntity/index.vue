@@ -172,10 +172,17 @@ const columns = computed<CrudColumnConfig[]>(() => [
 
 const actions = {
   edit: { onClick: openEditGameAreaEntity, visible: (row: any) => !!row.serverContainerId },
-  delete: { onClick: onDelete, visible: (row: any) => row.isDelete !== true },
 }
 
 const customActions: CrudAction[] = [
+  {
+    auth: 'disableDelete',
+    label: t('message.menu.catalogAction.disableDelete'),
+    icon: 'fa-solid fa-trash',
+    severity: 'danger',
+    onClick: onDelete,
+    visible: (row: any) => row.isDelete !== true,
+  },
   {
     auth: 'open',
     label: t('message.gameBusiness.openServer'),

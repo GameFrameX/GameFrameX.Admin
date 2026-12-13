@@ -27,12 +27,7 @@ public class MenuSeedPermissionRouteReconciliationTests
     /// </summary>
     private static readonly string[] LegacyOrphanAllowlist =
     {
-        "gameAppAssetPackageVersion:history", // 版本历史改由 gameAppAssetPackageVersionHistory 域承载
-        "gameAppAssetPackageVersion:restore", // 动作语义变更为 return
         "gamePaymentConfig:copyNotifyUrl", // 端点下线，前端改从详情复制
-        "gameLoginTicketKey:update", // 动作被 rotate 取代
-        "appSignatureKey:update", // 动作被 renew/rotate 取代
-        "sessionKey:update", // 动作被 enable/disable 体系取代
     };
 
     [Fact]

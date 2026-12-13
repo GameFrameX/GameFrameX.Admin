@@ -16,16 +16,16 @@
             <Button @click="openAddJobDetail" v-auth="'systemJob:addJobDetail'" v-tooltip="t('system.job.addJobTip')">
               <i class="fa-solid fa-circle-plus"></i>
             </Button>
-            <Button v-if="!platformJobs" @click="startAllJob" v-tooltip="t('system.job.startAllJobsTip')">
+            <Button v-if="!platformJobs" v-auth="'systemJob:startAllJob'" @click="startAllJob" v-tooltip="t('system.job.startAllJobsTip')">
               <i class="fa-solid fa-play"></i>
             </Button>
-            <Button v-if="!platformJobs" @click="pauseAllJob" v-tooltip="t('system.job.pauseAllJobsTip')">
+            <Button v-if="!platformJobs" v-auth="'systemJob:pauseAllJob'" @click="pauseAllJob" v-tooltip="t('system.job.pauseAllJobsTip')">
               <i class="fa-solid fa-pause"></i>
             </Button>
-            <Button @click="cancelSleep" v-tooltip="t('system.job.cancelSleepTip')">
+            <Button v-auth="'systemJob:cancelSleep'" @click="cancelSleep" v-tooltip="t('system.job.cancelSleepTip')">
               <i class="fa-solid fa-clock"></i>
             </Button>
-            <Button @click="persistAll" v-tooltip="t('system.job.persistAllTip')">
+            <Button v-auth="'systemJob:persistAll'" @click="persistAll" v-tooltip="t('system.job.persistAllTip')">
               <i class="fa-solid fa-link"></i>
             </Button>
             <Button severity="secondary" @click="openJobCluster">
@@ -118,16 +118,16 @@
           </Column>
           <Column :header="t('common.table.action')" style="width: 200px" align="center">
             <template #body="{ data }">
-              <Button link @click="openAddJobTrigger(data)" v-tooltip="t('system.job.addTriggerTip')">
+              <Button link v-if="canOperateJob('addJobTrigger')" @click="openAddJobTrigger(data)" v-tooltip="t('system.job.addTriggerTip')">
                 <i class="fa-solid fa-circle-plus"></i>
               </Button>
-              <Button link @click="runJob(data)" v-tooltip="t('system.job.runJobTip')">
+              <Button link v-if="canOperateJob('runJob')" @click="runJob(data)" v-tooltip="t('system.job.runJobTip')">
                 <i class="fa-solid fa-circle-check"></i>
               </Button>
-              <Button link @click="startJob(data)" v-tooltip="t('system.job.startJobTip')">
+              <Button link v-if="canOperateJob('startJob')" @click="startJob(data)" v-tooltip="t('system.job.startJobTip')">
                 <i class="fa-solid fa-play"></i>
               </Button>
-              <Button link @click="pauseJob(data)" v-tooltip="t('system.job.pauseJobTip')">
+              <Button link v-if="canOperateJob('pauseJob')" @click="pauseJob(data)" v-tooltip="t('system.job.pauseJobTip')">
                 <i class="fa-solid fa-pause"></i>
               </Button>
               <Button link @click="openEditJobDetail(data)" v-auth="'systemJob:updateJobDetail'" v-tooltip="t('system.job.editJobTip')">
@@ -201,16 +201,16 @@
               <TimeColumn field="updatedTime" :header="t('message.common.label.updateTime')" width="130px" align="center" />
               <Column :header="t('common.table.action')" style="width: 140px" align="center">
                 <template #body="{ data: trigger }">
-                  <Button link @click="startTrigger(trigger)" v-tooltip="t('system.job.startTriggerTip')">
+                  <Button link v-if="canOperateJob('startTrigger')" @click="startTrigger(trigger)" v-tooltip="t('system.job.startTriggerTip')">
                     <i class="fa-solid fa-play"></i>
                   </Button>
-                  <Button link @click="pauseTrigger(trigger)" v-tooltip="t('system.job.pauseTriggerTip')">
+                  <Button link v-if="canOperateJob('pauseTrigger')" @click="pauseTrigger(trigger)" v-tooltip="t('system.job.pauseTriggerTip')">
                     <i class="fa-solid fa-pause"></i>
                   </Button>
-                  <Button link @click="openEditJobTrigger(trigger)" v-tooltip="t('system.job.editTriggerTip')">
+                  <Button link v-if="canOperateJob('updateJobTrigger')" @click="openEditJobTrigger(trigger)" v-tooltip="t('system.job.editTriggerTip')">
                     <i class="fa-solid fa-pen-to-square"></i>
                   </Button>
-                  <Button link severity="danger" @click="delJobTrigger(trigger)" v-tooltip="t('system.job.deleteTriggerTip')">
+                  <Button link severity="danger" v-if="canOperateJob('deleteJobTrigger')" @click="delJobTrigger(trigger)" v-tooltip="t('system.job.deleteTriggerTip')">
                     <i class="fa-solid fa-trash"></i>
                   </Button>
                 </template>
@@ -244,6 +244,7 @@ import {
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../utils/message.ts';
 import {useRouter} from 'vue-router';
+import {useUserInfoStore} from '../../../stores/userInfo';
 import {auth} from '../../../utils/authFunction';
 import {axiosInstance} from '../../../utils/axiosUtils';
 import type {SystemJobPageJobDetailPostData} from '../../../api/systemJob/types';
@@ -273,6 +274,8 @@ import SearchForm from '/@/components/search-form/index.vue';
 import {formatUnix} from '../../../utils/formatTime.ts'
 import {usePrimeTablePage} from '../../../composables';
 
+const userInfo = useUserInfoStore();
+const canOperateJob = (action: string) => platformJobs.value ? userInfo.isSuperAdmin : auth('systemJob:' + action);
 const canViewPlatform = computed(() => auth('globalSystemJob:page'));
 const canViewApplication = computed(() => auth('systemJob:pageJobDetail'));
 const preferPlatform = ref(false);

@@ -253,7 +253,8 @@ public class SystemAuthService : IAdminApiController
     /// <returns></returns>
     [AuthenticatedOnly]
     [DisplayName("获取刷新Token")]
-    [ApiDescriptionSettings(Name = "GetRefreshToken")]
+    [HttpGet("refreshToken")]
+    [ApiDescriptionSettings(Name = "RefreshToken")]
     public async Task<HttpJsonResultData<RefreshTokenResponse>> GetRefreshTokenAsync([FromQuery] string accessToken)
     {
         if (string.IsNullOrWhiteSpace(accessToken))

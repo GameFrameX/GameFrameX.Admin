@@ -148,14 +148,14 @@ const actions = {
 
 const customActions: CrudAction[] = [
   {
-    auth: 'unSandbox',
+    auth: 'updateToUnSandBox',
     label: t('message.gameBusiness.role.setToNonSandbox'),
     icon: 'fa-solid fa-pen-to-square',
     onClick: onUnSandBoxGameRoleEntity,
     visible: (row: any) => !!row.isSandBox,
   },
   {
-    auth: 'sandbox',
+    auth: 'updateToSandBox',
     label: t('message.gameBusiness.role.setToSandbox'),
     icon: 'fa-solid fa-pen-to-square',
     onClick: onSandBoxGameRoleEntity,

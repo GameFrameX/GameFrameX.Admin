@@ -105,12 +105,12 @@ public class FileService : IAdminApiController
     [MixedScoped]
     public async Task<FileResponse> UploadFileAsync([Required] IFormFile file, [FromQuery] string? path)
     {
-        return await UploadScopedFileAsync(file, path, false);
+        return await UploadScopedFileAsync(file, path, await AuthorizeUploadAsync("uploadFile"));
     }
 
-    private async Task<FileResponse> UploadScopedFileAsync(IFormFile file, string? path, bool personal)
+    private async Task<FileResponse> UploadScopedFileAsync(IFormFile file, string? path, UploadOwner owner)
     {
-        var systemFile = await HandleUploadFileAsync(file, path, personal);
+        var systemFile = await HandleUploadFileAsync(file, path, owner);
         return new FileResponse
         {
             Id = systemFile.Id,
@@ -134,7 +134,7 @@ public class FileService : IAdminApiController
     /// <param name="contentType"></param>
     /// <param name="path"></param>
     /// <returns></returns>
-    private async Task<FileResponse> UploadFileFromBase64Async(string strBase64, string fileName, string contentType, string? path)
+    private async Task<FileResponse> UploadFileFromBase64Async(string strBase64, string fileName, string contentType, string? path, UploadOwner owner)
     {
         if (string.IsNullOrWhiteSpace(strBase64))
         {
@@ -158,7 +158,7 @@ public class FileService : IAdminApiController
             Headers = new HeaderDictionary(),
             ContentType = contentType,
         };
-        return await UploadFileAsync(formFile, path);
+        return await UploadScopedFileAsync(formFile, path, owner);
     }
 
     /// <summary>
@@ -173,7 +173,7 @@ public class FileService : IAdminApiController
     [MixedScoped]
     public async Task<FileResponse> UploadFileFromBase64Async(UploadFileFromBase64Request input)
     {
-        return await UploadFileFromBase64Async(input.FileDataBase64, input.FileName, input.ContentType, input.Path);
+        return await UploadFileFromBase64Async(input.FileDataBase64, input.FileName, input.ContentType, input.Path, await AuthorizeUploadAsync("uploadFileFromBase64"));
     }
 
     /// <summary>
@@ -187,10 +187,15 @@ public class FileService : IAdminApiController
     [MixedScoped]
     public async Task<List<FileResponse>> UploadFilesAsync([Required] List<IFormFile> files)
     {
+        return await UploadBatchAsync(files, await AuthorizeUploadAsync("uploadFiles"));
+    }
+
+    private async Task<List<FileResponse>> UploadBatchAsync(List<IFormFile> files, UploadOwner owner)
+    {
         var filelist = new List<FileResponse>();
         foreach (var file in files)
         {
-            filelist.Add(await UploadFileAsync(file, ""));
+            filelist.Add(await UploadScopedFileAsync(file, "", owner));
         }
 
         return filelist;
@@ -327,30 +332,72 @@ public class FileService : IAdminApiController
         return file ?? throw BusinessError.Oh(FileErrorCode.FileNotFound);
     }
 
-    /// <summary>
-    /// 上传文件核心逻辑：解析活动配置 → 校验 → 写对象存储 → 写文件记录。
-    /// </summary>
-    /// <param name="file">文件</param>
-    /// <param name="savePath">路径覆盖值；为空时使用配置的 PathTemplate</param>
-    /// <param name="personal">是否为当前账号本人专用入口，个人所有者仅取登录身份。</param>
-    /// <returns></returns>
-    private async Task<FileEntity> HandleUploadFileAsync(IFormFile file, string? savePath, bool personal)
+    /// <summary>上传平台自用文件。</summary>
+    [PlatformScoped, HttpPost("platformUploadFile"), DisplayName("上传平台文件")]
+    [ApiDescriptionSettings(Name = "PlatformUploadFile")]
+    public async Task<FileResponse> PlatformUploadFileAsync([Required] IFormFile file, [FromQuery] string? path)
     {
-        var request = new HttpContextAccessor().HttpContext?.Request;
-        var targetScope = personal ? "Application" : request?.Query["fileScope"].FirstOrDefault() ?? "Application";
-        if (!personal && targetScope != "Application" && targetScope != "Platform")
+        return await UploadScopedFileAsync(file, path, await AuthorizeUploadAsync("uploadFile", true));
+    }
+
+    /// <summary>从 Base64 上传平台自用文件。</summary>
+    [PlatformScoped, HttpPost("platformUploadFileFromBase64"), DisplayName("上传平台 Base64 文件")]
+    [ApiDescriptionSettings(Name = "PlatformUploadFileFromBase64")]
+    public async Task<FileResponse> PlatformUploadFileFromBase64Async(UploadFileFromBase64Request input)
+    {
+        var owner = await AuthorizeUploadAsync("uploadFileFromBase64", true);
+        return await UploadFileFromBase64Async(input.FileDataBase64, input.FileName, input.ContentType, input.Path, owner);
+    }
+
+    /// <summary>批量上传平台自用文件。</summary>
+    [PlatformScoped, HttpPost("platformUploadFiles"), DisplayName("批量上传平台文件")]
+    [ApiDescriptionSettings(Name = "PlatformUploadFiles")]
+    public async Task<List<FileResponse>> PlatformUploadFilesAsync([Required] List<IFormFile> files)
+    {
+        return await UploadBatchAsync(files, await AuthorizeUploadAsync("uploadFiles", true));
+    }
+
+    private sealed record UploadOwner(string Scope, long? ApplicationId, long? UserId);
+
+    private async Task<UploadOwner> AuthorizeUploadAsync(string action, bool platformEndpoint = false)
+    {
+        var query = new HttpContextAccessor().HttpContext?.Request.Query;
+        var scope = platformEndpoint ? "Platform" : "Application";
+        if (query != null && query.TryGetValue("fileScope", out var scopes))
+        {
+            if (scopes.Count != 1 || scopes[0] is not ("Application" or "Platform")
+                || platformEndpoint && scopes[0] != "Platform")
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            scope = scopes[0]!;
+        }
+        if (scope == "Application")
+            return new UploadOwner(scope, await ApplicationMutationGuard.RequireAsync(_systemFileRepository.Context, "api/file/" + action), null);
+
+        // Both the historic fileScope query and the domain-specific route keep the platform-only boundary.
+        if (!_currentUserContext.SuperAdmin)
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        var platform = !personal && targetScope == "Platform";
-        if (platform && !_currentUserContext.SuperAdmin)
+        if (platformEndpoint)
+            await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platform" + char.ToUpperInvariant(action[0]) + action[1..]);
+        else
+            BindPlatformAuditScope();
+        return new UploadOwner(scope, null, null);
+    }
+
+    private UploadOwner PersonalUploadOwner()
+    {
+        if (_currentUserContext.UserId <= 0)
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        var fileScope = personal ? "Self" : platform ? "Platform" : "Application";
+        BindPlatformAuditScope();
+        return new UploadOwner("Self", null, _currentUserContext.UserId);
+    }
+
+    private async Task<FileEntity> HandleUploadFileAsync(IFormFile file, string? savePath, UploadOwner owner)
+    {
+        var fileScope = owner.Scope;
+        var ownerUserId = owner.UserId;
+        var applicationId = owner.ApplicationId;
+        var personal = owner.Scope == "Self";
         var sourceModule = personal ? (savePath == "Upload/Avatar" ? "avatar" : "signature") : "file";
-        var ownerUserId = personal ? (long?)_currentUserContext.UserId : null;
-        if (personal && ownerUserId is not > 0)
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        var route = request?.Path.Value ?? "api/file/uploadFile";
-        long? applicationId = personal || platform ? null : await ApplicationMutationGuard.RequireAsync(_systemFileRepository.Context, route);
-        if (personal || platform) BindPlatformAuditScope();
         if (file == null)
         {
             throw BusinessError.Oh(FileErrorCode.FileNotFound);
@@ -608,7 +655,7 @@ public class FileService : IAdminApiController
         var user = await repository.GetFirstAsync(u => u.Id == _currentUserContext.UserId)
                    ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
 
-        var response = await UploadScopedFileAsync(file, "Upload/Signature", true);
+        var response = await UploadScopedFileAsync(file, "Upload/Signature", PersonalUploadOwner());
         var signature = $"{response.FilePath}/{response.Name}";
         await repository.UpdateAsync(u => new TUser { Signature = signature, }, u => u.Id == user.Id);
 
@@ -638,7 +685,7 @@ public class FileService : IAdminApiController
         var repository = _serviceProvider.GetRequiredService<SqlSugarRepository<TUser>>();
         var user = await repository.GetFirstAsync(item => item.Id == _currentUserContext.UserId)
                    ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-        var response = await UploadScopedFileAsync(file, "Upload/Avatar", true);
+        var response = await UploadScopedFileAsync(file, "Upload/Avatar", PersonalUploadOwner());
         await repository.UpdateAsync(item => new TUser { Avatar = $"{response.FilePath}/{response.Name}" }, item => item.Id == user.Id);
         if (long.TryParse(Path.GetFileNameWithoutExtension(user.Avatar), out var previousId) && previousId != response.Id)
         {

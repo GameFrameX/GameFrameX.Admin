@@ -361,3 +361,42 @@ test('验证码开关保存后影响新登录页，关闭后撤下验证码', as
     await page.context().close();
   }
 });
+
+test('文件管理按应用与平台动作分别上传，批量与 Base64 保留各自归属', async ({page, browser}) => {
+  const platform = await superadminPage(browser);
+  try {
+    for (const current of [page, platform]) {
+      await current.goto('/');
+      await navigateByMenu(current, '文件管理', '系统');
+    }
+    await expect(button(page, '上传平台文件')).toHaveCount(0);
+    const marker = 'catalog_' + Date.now().toString(36);
+    for (const [i, action] of ['uploadFileFromBase64', 'uploadFiles', 'platformUploadFile', 'platformUploadFileFromBase64', 'platformUploadFiles'].entries()) {
+      const isPlatform = action.startsWith('platform');
+      const current = isPlatform ? platform : page;
+      const label = ['上传应用 Base64 文件', '批量上传应用文件', '上传平台文件', '上传平台 Base64 文件', '批量上传平台文件'][i];
+      await button(current, label).click();
+      const count = action.endsWith('Files') ? 2 : 1;
+      const files = Array.from({length: count}, (_, index) => {
+        const name = marker + '_' + i + '_' + index + '.txt';
+        return {name, mimeType: 'text/plain', buffer: Buffer.from(name)};
+      });
+      await visibleDialog(current).locator('input[type=file]').setInputFiles(files);
+      await expect(visibleDialog(current)).toContainText(files[0].name);
+      const [response] = await Promise.all([responseFor(current, 'file/' + action), button(visibleDialog(current), '确定').click()]);
+      const result = await success(response);
+      const rows = Array.isArray(result) ? result : [result];
+      expect(rows.map(row => readField(row, 'fileName'))).toEqual(files.map(file => file.name.slice(0, -4)));
+      await expect(visibleDialog(current)).toBeHidden();
+    }
+    await page.getByPlaceholder('文件名称').fill(marker);
+    const listing = responseFor(page, 'file/page');
+    await button(page, '查询').click();
+    expect(readField(await success(await listing), 'total')).toBe(3);
+    await expect(page.locator('.p-datatable-tbody tr').filter({hasText: marker})).toHaveCount(3);
+    await shot(page, 'catalog-application-uploads');
+    await shot(platform, 'catalog-platform-actions');
+  } finally {
+    await platform.context().close();
+  }
+});

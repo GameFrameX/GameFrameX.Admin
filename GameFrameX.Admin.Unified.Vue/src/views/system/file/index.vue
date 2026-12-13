@@ -11,9 +11,10 @@
             @reset="onReset"
         >
           <template #buttons>
-            <Button @click="openUploadDialog" v-auth="'systemFile:uploadFile'" class="search-form-button">
+            <Button v-for="action in uploadActions.filter(item => auth('systemFile:' + item))" :key="action"
+                    @click="openUploadDialog(action)" class="search-form-button">
               <i class="fa-solid fa-plus mr-1"></i>
-              {{ t('system.file.uploadFile') }}
+              {{ uploadLabel(action) }}
             </Button>
           </template>
         </SearchForm>
@@ -63,22 +64,22 @@
       <template #header>
         <div>
           <i class="fa-solid fa-cloud-arrow-up" style="margin-right: 3px; font-size: 16px; vertical-align: middle"></i>
-          <span> {{ t('system.file.uploadFile') }} </span>
+          <span> {{ uploadLabel(uploadAction) }} </span>
         </div>
       </template>
       <div>
-        <FieldHelp :label="t('system.file.uploadFile')" :hint="t('system.file.uploadTip')" kind="file" required>
+        <FieldHelp :label="uploadLabel(uploadAction)" :hint="t('system.file.uploadTip')" kind="file" required>
           <div class="flex flex-column align-items-center justify-center border-dashed border-2 border-round p-5 cursor-pointer hover:border-primary" @click="triggerFileInput">
             <i class="fa-solid fa-cloud-arrow-up" style="font-size: 40px; color: var(--p-text-color-secondary)"></i>
             <FormLabel required class="mt-2">{{ t('system.file.dragOrClick') }}<em>{{ t('system.file.clickUpload') }}</em></FormLabel>
-            <input ref="fileInputRef" type="file" style="display: none" accept=".jpg,.png,.bmp,.gif,.txt,.pdf,.xlsx,.docx" @change="onFileSelect"/>
+            <input ref="fileInputRef" type="file" :multiple="batchUpload" style="display: none" accept=".jpg,.png,.bmp,.gif,.txt,.pdf,.xlsx,.docx" @change="onFileSelect"/>
           </div>
         </FieldHelp>
-        <div v-if="selectedFile" class="mt-2 text-sm">{{ selectedFile.name }}</div>
+        <div v-for="file in selectedFiles" :key="file.name" class="mt-2 text-sm">{{ file.name }}</div>
       </div>
       <template #footer>
         <Button severity="secondary" @click="dialogUploadVisible = false">{{ t('common.button.cancel') }}</Button>
-        <Button @click="uploadFile">{{ t('common.button.confirm') }}</Button>
+        <Button :disabled="!selectedFiles.length" @click="uploadFile">{{ t('common.button.confirm') }}</Button>
       </template>
     </Dialog>
 
@@ -101,6 +102,8 @@
 </template>
 
 <script lang="ts" setup name="systemFile">
+import {auth} from '../../../utils/authFunction'
+import {platformUploadFile, platformUploadFileFromBase64, platformUploadFiles} from '../../../api/file/platformUploads'
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 import SearchForm from '/@/components/search-form/index.vue'
@@ -114,14 +117,19 @@ import {useCrudTable} from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 import EditSysFile from '/@/views/system/file/component/EditSysFile.vue'
 import {downloadByData} from '../../../utils/download.ts'
-import {filePagePost, fileDeletePost, fileDownloadFilePost, fileUploadFilePost} from '../../../api/file';
+import {filePagePost, fileDeletePost, fileDownloadFilePost, fileUploadFilePost, fileUploadFilesPost, fileUploadFileFromBase64Post} from '../../../api/file';
 import {FileEntity} from '../../../api/_shared/data-contracts.ts'
 import type {CrudAction, CrudColumnConfig} from '../../../components/crud-data-table/types.ts'
 import {formatUnix} from '../../../utils/formatTime.ts'
 
 const editSysFileRef = ref<InstanceType<typeof EditSysFile>>()
 const fileInputRef = ref<HTMLInputElement>()
-const selectedFile = ref<File | null>(null)
+const uploadActions = ['uploadFile', 'uploadFiles', 'uploadFileFromBase64', 'platformUploadFile', 'platformUploadFiles', 'platformUploadFileFromBase64'] as const
+type UploadAction = typeof uploadActions[number]
+const selectedFiles = ref<File[]>([])
+const uploadAction = ref<UploadAction>('uploadFile')
+const batchUpload = computed(() => uploadAction.value.endsWith('Files'))
+const uploadLabel = (action: UploadAction) => t(action === 'uploadFile' ? 'system.file.uploadFile' : 'message.menu.catalogAction.' + action)
 
 const searchFields = computed(() => [
   {key: 'fileName', label: t('system.file.fileName'), type: 'input', placeholder: t('system.file.fileName')},
@@ -192,8 +200,9 @@ const onPage = usePrimeTablePage(tableParams, doQuery)
 
 const dialogUploadVisible = ref(false)
 
-const openUploadDialog = () => {
-  selectedFile.value = null
+const openUploadDialog = (action: UploadAction) => {
+  selectedFiles.value = []
+  uploadAction.value = action
   dialogUploadVisible.value = true
 }
 
@@ -204,14 +213,31 @@ const triggerFileInput = () => {
 const onFileSelect = (event: Event) => {
   const target = event.target as HTMLInputElement
   if (target.files && target.files.length > 0) {
-    selectedFile.value = target.files[0]
+    selectedFiles.value = Array.from(target.files)
   }
 }
 
 const uploadFile = async () => {
-  if (!selectedFile.value) return
-  await fileUploadFilePost({file: selectedFile.value})
-  onQuery()
+  const action = uploadAction.value
+  const [file] = selectedFiles.value
+  if (!file || !auth('systemFile:' + action)) return
+  if (action.endsWith('FromBase64')) {
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result).split(',')[1])
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+    const upload = action === 'uploadFileFromBase64' ? fileUploadFileFromBase64Post : platformUploadFileFromBase64
+    await upload({fileName: file.name, contentType: file.type, fileDataBase64: data})
+  } else if (batchUpload.value) {
+    const upload = action === 'uploadFiles' ? fileUploadFilesPost : platformUploadFiles
+    await upload({files: selectedFiles.value})
+  } else {
+    const upload = action === 'uploadFile' ? fileUploadFilePost : platformUploadFile
+    await upload({file})
+  }
+  if (auth('systemFile:page') && !action.startsWith('platform')) onQuery()
   showSuccess(t('system.file.uploadSuccess'))
   dialogUploadVisible.value = false
 }
@@ -283,5 +309,5 @@ const renderedHandler = () => {
 const errorHandler = () => {
 }
 
-onQuery()
+if (auth('systemFile:page')) onQuery()
 </script>

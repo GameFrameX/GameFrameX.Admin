@@ -80,6 +80,11 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         using var forged = await _host.Post(route, ApplicationTestHost.Member, 999999999, new { });
         using var reader = await _host.Post(route, ApplicationTestHost.Member, _host.B, new { });
         using var super = await _host.Post(route, ApplicationTestHost.SuperAdministrator, _host.B, new { }, true);
+        if (route is "api/gameOrderFulfillment/delete" or "api/gameAntiCheatEvent/delete")
+        {
+            Assert.All(new[] { outsider, forged, reader, super }, response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
+            return;
+        }
         Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, forged.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, reader.StatusCode);

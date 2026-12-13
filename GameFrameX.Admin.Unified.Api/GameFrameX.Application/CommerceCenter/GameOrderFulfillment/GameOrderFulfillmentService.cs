@@ -215,5 +215,9 @@ public class GameOrderFulfillmentService
             throw BusinessError.Oh(result.Message ?? "操作失败");
         }
     }
+
+    /// <summary>事实记录由来源流程维护，管理端禁止直接写入。</summary>
+    [NonAction]
+    public override Task DeleteAsync(BaseDeleteRequest input) => throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 }
 #pragma warning restore CS8602, CS8604, CS8629

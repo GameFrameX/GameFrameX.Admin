@@ -1,7 +1,7 @@
 <template>
   <div class="editor-container">
     <NarrowScreenHint/>
-    <Toolbar :editor="editorRef" :mode="mode"/>
+    <Toolbar :editor="editorRef" :mode="mode" :defaultConfig="{excludeKeys: auth('systemFile:uploadFile') ? [] : ['uploadImage']}"/>
     <Editor
         :mode="mode"
         :defaultConfig="state.editorConfig"
@@ -21,6 +21,7 @@ import {IDomEditor} from '@wangeditor/editor';
 import {Toolbar, Editor} from '@wangeditor/editor-for-vue';
 import NarrowScreenHint from '../narrow-screen-hint/index.vue';
 import {showError} from '../../utils/message';
+import {auth} from '../../utils/authFunction';
 import {fileUploadFilePost} from '../../api/file';
 
 
@@ -64,6 +65,7 @@ const state = reactive({
         fieldName: 'file',
         customUpload(file, insertFn) {
           const uploadFun = async () => {
+            if (!auth('systemFile:uploadFile')) return;
             try {
               const rps = await fileUploadFilePost({file: file});
               if (rps.data.code === 0 && rps.data.data != null) {

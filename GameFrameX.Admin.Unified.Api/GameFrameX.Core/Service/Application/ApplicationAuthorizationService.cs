@@ -263,16 +263,13 @@ public class ApplicationAuthorizationService
         var candidateIds = ownMenuIds.Where(entry.BoundMenuIds.Contains).ToList();
         if (candidateIds.Count == 0) return false;
         var isReadOnly = string.Equals(entry.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) || IsDeclaredReadAction(entry);
-        var automaticMenuIds = await _menus.AsQueryable()
-                                        .Where(menu => menu.Type == MenuTypeEnum.Button && menu.IsHide == true)
-                                        .Where(menu => menu.Key != null && menu.Key.StartsWith(AutomaticButtonKeyPrefix))
-                                        .Where(menu => candidateIds.Contains(menu.Id))
-                                        .Select(menu => menu.Id)
-                                        .ToListAsync();
-        var automaticIds = automaticMenuIds.ToHashSet();
-
-        // 读取也不从父页面继承其他端点；自动读取按钮必须显式授予，原有自动写按钮拒绝规则保持独立。
-        return candidateIds.Any(id => !automaticIds.Contains(id)) || (isReadOnly && automaticIds.Count > 0);
+        var granted = await _menus.AsQueryable()
+            .Where(menu => candidateIds.Contains(menu.Id) && menu.IsEnabled == true && menu.IsDeleted == false)
+            .Select(menu => new { menu.Type, menu.IsHide, menu.Key }).ToListAsync();
+        // An obsolete auto button can remain in a historical role grant after catalog migration.
+        // Only live menus participate, and an automatic write is never promoted to a formal grant.
+        return granted.Any(menu => isReadOnly || menu.Type != MenuTypeEnum.Button || menu.IsHide != true
+            || menu.Key?.StartsWith(AutomaticButtonKeyPrefix, StringComparison.Ordinal) != true);
     }
 
     /// <summary>只接受当前真实端点的纯读声明，不能借用其他路由的元数据放宽动作判定。</summary>

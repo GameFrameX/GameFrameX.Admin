@@ -178,8 +178,8 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         Assert.Equal(ManualReviewStateEnum.Pending, (await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(foreign.Id)).ManualReviewState);
         using var delete = await _host.Post("api/gameAntiCheatEvent/delete", ApplicationTestHost.Member, _host.A,
             new { id = own.Id, rowVersion = own.RowVersion });
-        await Success(delete);
-        Assert.True((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id)).IsDeleted);
+        Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
+        Assert.False((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id)).IsDeleted);
         Assert.False((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(foreign.Id)).IsDeleted);
     }
 

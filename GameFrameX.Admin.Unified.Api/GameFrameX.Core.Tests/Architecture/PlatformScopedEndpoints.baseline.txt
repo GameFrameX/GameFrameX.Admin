@@ -83,6 +83,9 @@ GameFrameX.Core.Service.Config.SystemConfigService|PageAsync // api/systemConfig
 GameFrameX.Core.Service.Config.SystemConfigService|UpdateConfigAsync // api/systemConfig/update
 GameFrameX.Core.Service.File.FileService|PlatformDownloadAsync // api/file/platformDownload
 GameFrameX.Core.Service.File.FileService|PlatformPageAsync // api/file/platformPage
+GameFrameX.Core.Service.File.FileService|PlatformUploadFileAsync // api/file/platformUploadFile
+GameFrameX.Core.Service.File.FileService|PlatformUploadFileFromBase64Async // api/file/platformUploadFileFromBase64
+GameFrameX.Core.Service.File.FileService|PlatformUploadFilesAsync // api/file/platformUploadFiles
 GameFrameX.Core.Service.Menu.GlobalMenuService|AddMenuAsync // api/globalMenu/add
 GameFrameX.Core.Service.Menu.GlobalMenuService|DeleteMenuAsync // api/globalMenu/delete
 GameFrameX.Core.Service.Menu.GlobalMenuService|GetEndpointPermissionMapAsync // api/globalMenu/endpointPermissionMapAsync

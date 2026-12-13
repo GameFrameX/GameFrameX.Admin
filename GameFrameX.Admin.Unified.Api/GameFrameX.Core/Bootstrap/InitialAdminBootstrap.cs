@@ -121,7 +121,9 @@ public static class InitialAdminBootstrap
         var reservedMenuIds = MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds;
         var readableMenuIds = MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds;
         var grantableMenuIds = MenuSeedCatalog.AllDefinitions
+                                              .Where(u => !u.Key.StartsWith("permission:auto:", StringComparison.Ordinal))
                                               .Select(u => StableSeedId.Menu(u.Key))
+                                              .Where(id => !ExplicitActionMenus.Identifiers.Contains(id))
                                               .Where(id => !reservedMenuIds.Contains(id) || readableMenuIds.Contains(id))
                                               .ToHashSet();
 
