@@ -7,7 +7,7 @@
             :fields="searchFields"
             :defaultSearchKey="false"
             :showAdd="true"
-            authPrefix="systemDictType"
+            authPrefix="systemDictionaryType"
             @query="onQuery"
             @reset="resetQuery"
             @add="openAddDictType"
@@ -36,15 +36,15 @@
           <Column field="remark" :header="t('common.label.remark')"/>
           <Column :header="t('common.table.action')" style="width: 200px" align="center">
             <template #body="{ data }">
-              <Button link @click="openEditDictType(data)" v-auth="'systemDictType:update'">
+              <Button link @click="openEditDictType(data)" v-auth="'systemDictionaryType:update'">
                 <i class="fa-solid fa-pen-to-square mr-1"></i>
                 {{ t('common.button.edit') }}
               </Button>
-              <Button link @click="openDictDataDialog(data)" v-auth="'systemDictType:page'">
+              <Button link @click="openDictDataDialog(data)" v-auth="'systemDictionaryType:page'">
                 <i class="fa-solid fa-note-sticky mr-1"></i>
                 {{ t('system.dict.dictValueList') }}
               </Button>
-              <Button link severity="danger" @click="delDictType(data)" v-auth="'systemDictType:delete'">
+              <Button link severity="danger" @click="delDictType(data)" v-auth="'systemDictionaryType:delete'">
                 <i class="fa-solid fa-trash mr-1"></i>
                 {{ t('common.button.delete') }}
               </Button>

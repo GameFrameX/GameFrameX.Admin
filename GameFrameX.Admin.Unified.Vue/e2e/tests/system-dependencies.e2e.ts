@@ -104,19 +104,16 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
   const roleName = `权限回归 ${marker}`;
   const account = `gfxuser${marker}`;
   await page.goto('/');
-  const catalog = responseFor(page, 'globalMenu/list', 'GET');
   await navigateByMenu(page, '角色管理', '系统');
-  await success(await catalog);
-
+  const catalog = responseFor(page, 'globalMenu/loginMenuTree', 'GET', r => new URL(r.url()).searchParams.get('roleUsage') === '0');
   await button(page, '新增').click();
+  await success(await catalog);
   await visibleDialog(page).getByPlaceholder('角色名称').fill(roleName);
   await visibleDialog(page).getByPlaceholder('角色编码').fill(`gfx_role_${marker}`);
-  for (const title of ['运营首页', '访问日志']) {
-    await visibleDialog(page).locator('.p-tree-node-label').getByText(title, { exact: true }).click();
-  }
-  const visitLog = visibleDialog(page).getByRole('treeitem', { name: '访问日志', exact: true });
-  const clearVisitLogs = visitLog.locator('.p-tree-node-label').getByText('清空', { exact: true });
-  if (await clearVisitLogs.isVisible()) await clearVisitLogs.click();
+  const systemRoles = visibleDialog(page).getByRole('treeitem', { name: '角色管理', exact: true });
+  await systemRoles.getByText('角色菜单列表', { exact: true }).click();
+  const visitLog = visibleDialog(page).getByRole('treeitem', { name: 'globalLogVisit:page', exact: true });
+  await visitLog.locator('.p-tree-node-label').getByText('globalLogVisit:page', { exact: true }).click();
   const created = await submit(page, 'role/add');
   const selected = (readField(created.payload, 'menuIdList') as unknown[]).map(String);
   expect(selected.length).toBeGreaterThan(1);
@@ -133,7 +130,7 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
   const grants = (await success(menuResponse) as unknown[]).map(String);
   expect(grants.length).toBeGreaterThan(1);
   expect(grants.every(id => selected.includes(id))).toBe(true);
-  await expect(visitLog.getByRole('treeitem', { name: '查询', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(visitLog).toHaveAttribute('aria-selected', 'true');
   await shot(page, 'role-grants-restored');
   await button(visibleDialog(page), '取消').click();
 
@@ -201,11 +198,13 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
 
     await switchStatus(true);
     await signIn(restricted, account, String(password));
-    const visits = responseFor(restricted, 'logVisit/page');
-    await navigateByMenu(restricted, '访问日志', '审计');
+    const visits = responseFor(restricted, 'globalLogVisit/page');
+    await navigateByMenu(restricted, '全局审计', '审计');
     await success(await visits);
     await expect(restricted.locator('.p-datatable')).toBeVisible();
-    await expect(restricted.getByRole('link', { name: '操作日志', exact: true })).toHaveCount(0);
+    await expect(restricted.getByRole('button', { name: '访问日志', exact: true })).toBeVisible();
+    await expect(restricted.getByRole('button', { name: '操作日志', exact: true })).toHaveCount(0);
+    await expect(restricted.getByRole('link', { name: '应用审计', exact: true })).toHaveCount(0);
     await expect(button(restricted, '清空日志')).toHaveCount(0);
     await shot(restricted, 'reenabled-user-retains-granted-access');
   } finally {

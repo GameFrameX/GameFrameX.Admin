@@ -115,9 +115,10 @@ export class GlobalMenu<SecurityDataType = unknown> {
    * @summary 获取登录菜单树
    * @request GET:/api/globalMenu/loginMenuTree
    */
-  globalMenuLoginMenuTreeGet = (params: RequestParams = {}) =>
+  globalMenuLoginMenuTreeGet = (params: RequestParams = {}, roleUsage?: number) =>
     this.http.request<GlobalMenuLoginMenuTreeGetData, any>({
       path: `/api/globalMenu/loginMenuTree`,
+      query: roleUsage === undefined ? undefined : { roleUsage },
       method: "GET",
       format: "json",
       ...params,

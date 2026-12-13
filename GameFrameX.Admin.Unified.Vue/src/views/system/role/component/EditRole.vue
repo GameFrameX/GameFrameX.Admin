@@ -43,15 +43,16 @@
 
 <script lang="ts" setup>
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import {computed, onMounted, ref} from 'vue'
+import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import Tree from 'primevue/tree';
 import type {TreeNode} from 'primevue/treenode';
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import {globalMenuListGet} from '../../../../api/globalMenu';
+import {auth} from '../../../../utils/authFunction';
+import {globalMenuListGet, globalMenuLoginMenuTreeGet} from '../../../../api/globalMenu';
 import {roleAddPost, roleUpdatePost, roleOwnMenuListGet} from '../../../../api/role';
-import {GlobalMenuEntity} from '../../../../api/_shared/data-contracts.ts'
+import type {MenuResponse} from '../../../../api/globalMenu/types'
 import {isEnabled} from '../../../../utils/isEnabled.ts'
 
 import InputText from 'primevue/inputtext';
@@ -65,21 +66,22 @@ const emit = defineEmits(['query'])
 const dialogRef = ref()
 const treeRef = ref()
 const loading = ref(false)
-const menuData = ref<GlobalMenuEntity[]>([])
+const menuTreeNodes = ref<TreeNode[]>([])
 const selectedMenuKeys = ref<Record<string, {checked: boolean; partialChecked: boolean}>>({})
 const unlistedMenuIds = ref<number[]>([])
 const menuExpandedKeys = ref<Record<string, boolean>>({})
 
-const convertMenuToTreeNodes = (data: GlobalMenuEntity[]): TreeNode[] => {
+type RoleMenuNode = Pick<MenuResponse, 'id' | 'meta'> & { title?: string | null; children?: RoleMenuNode[] | null }
+const convertMenuToTreeNodes = (data: RoleMenuNode[]): TreeNode[] => {
   return data.map(item => ({
     key: String(item.id),
-    label: item.title ?? '',
+    label: item.title ?? item.meta?.title ?? '',
     data: item,
     children: item.children ? convertMenuToTreeNodes(item.children) : [],
   }));
 };
 
-const menuTreeNodes = computed(() => convertMenuToTreeNodes(menuData.value));
+
 
 const expandAllMenuNodes = () => {
   const keys: Record<string, boolean> = {};
@@ -95,22 +97,19 @@ const expandAllMenuNodes = () => {
   menuExpandedKeys.value = keys;
 };
 
-const loadMenuCatalog = async () => {
+const loadMenuCatalog = async (usage: number, request: number) => {
   loading.value = true
   try {
-    const res = await globalMenuListGet()
-    menuData.value = res.data.data ?? []
+    const res = auth('systemMenu:list') ? await globalMenuListGet() : await globalMenuLoginMenuTreeGet({}, usage)
+    if (request !== openRequest) return
+    menuTreeNodes.value = convertMenuToTreeNodes(res.data.data ?? [])
     expandAllMenuNodes()
   } finally {
-    loading.value = false
+    if (request === openRequest) loading.value = false
   }
 }
 
-let menuCatalog: Promise<void> | undefined
-onMounted(() => {
-  menuCatalog = loadMenuCatalog()
-  return menuCatalog
-})
+
 
 const rules = {
   name: [{required: true, message: t('system.role.roleName') + t('common.form.required'), trigger: 'blur'}],
@@ -153,7 +152,8 @@ let openRequest = 0
 defineExpose({
   openDialog: async (row: any) => {
     const request = ++openRequest
-    await menuCatalog
+    await loadMenuCatalog(row.usage ?? 0, request)
+    if (request !== openRequest) return
     const response = row.id == null ? undefined : await roleOwnMenuListGet({id: row.id})
     if (request !== openRequest) return
     restoreMenuSelection(response?.data.data ?? [])

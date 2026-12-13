@@ -13,19 +13,19 @@
             <Select v-model="state.tableName" :options="tableDataOptions" optionLabel="label" optionValue="value"
                     :placeholder="t('system.database.tableName')" filter showClear class="w100" @change="onQueryColumn"/>
           </div>
-          <Button @click="openEditTable" v-auth="'systemDatabase:updatetable'">
+          <Button @click="openEditTable" v-auth="'permission:auto:systemdatabase:updatetable'">
             <i class="fa-solid fa-pen-to-square mr-1"></i>
             {{ t('system.database.editTable') }}
           </Button>
-          <Button severity="danger" @click="delTable" v-auth="'systemDatabase:deletetable'">
+          <Button severity="danger" @click="delTable" v-auth="'permission:auto:systemdatabase:deletetable'">
             <i class="fa-solid fa-trash mr-1"></i>
             {{ t('system.database.deleteTableBtn') }}
           </Button>
-          <Button severity="secondary" @click="openAddTable">
+          <Button severity="secondary" @click="openAddTable" v-auth="'permission:auto:systemdatabase:addtable'">
             <i class="fa-solid fa-plus mr-1"></i>
             {{ t('system.database.addTable') }}
           </Button>
-          <Button severity="secondary" @click="openAddColumn">
+          <Button severity="secondary" @click="openAddColumn" v-auth="'permission:auto:systemdatabase:addcolumn'">
             <i class="fa-solid fa-plus mr-1"></i>
             {{ t('system.database.addColumn') }}
           </Button>
@@ -62,11 +62,11 @@
           <Column field="columnDescription" :header="t('common.label.description')"/>
           <Column :header="t('common.table.action')" style="width: 140px" align="center">
             <template #body="{ data }">
-              <Button link @click="openEditColumn(data)">
+              <Button link @click="openEditColumn(data)" v-auth="'permission:auto:systemdatabase:updatecolumn'">
                 <i class="fa-solid fa-pen-to-square mr-1"></i>
                 {{ t('common.button.edit') }}
               </Button>
-              <Button link severity="danger" @click="delColumn(data)">
+              <Button link severity="danger" @click="delColumn(data)" v-auth="'permission:auto:systemdatabase:deletecolumn'">
                 <i class="fa-solid fa-trash mr-1"></i>
                 {{ t('common.button.delete') }}
               </Button>

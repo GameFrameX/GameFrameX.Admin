@@ -54454,6 +54454,14 @@
         ],
         "summary": "获取登录菜单树",
         "operationId": "GlobalMenuLoginMenuTreeGet",
+        "parameters": [
+          {
+            "name": "roleUsage",
+            "in": "query",
+            "description": "按角色用途列出当前主体已持有的动作（平台 0、应用模板 1）；省略时仅返回导航。",
+            "schema": { "type": "integer", "format": "int32", "enum": [0, 1] }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",

@@ -46,18 +46,23 @@ public class GlobalMenuService : IAdminApiController
     }
 
     /// <summary>
-    /// 获取登录菜单树
+    /// 获取登录菜单树；角色编辑器可请求指定用途下本人已持有的动作。
     /// </summary>
+    /// <param name="roleUsage">角色用途；省略时只返回导航，不返回按钮。</param>
     /// <returns></returns>
     [AuthenticatedOnly]
+    [HttpGet("loginMenuTree")]
     [DisplayName("获取登录菜单树")]
     [ApiDescriptionSettings(Name = "GetLoginMenuTree")]
-    public async Task<List<MenuResponse>> GetLoginMenuTreeAsync()
+    public async Task<List<MenuResponse>> GetLoginMenuTreeAsync([FromQuery] RoleUsageEnum? roleUsage = null)
     {
         var menuIds = await GetEffectiveMenuIdListAsync();
+        if (roleUsage.HasValue)
+            menuIds = await new MenuActionScopeService(_sqlSugarClient).FilterRoleMenuIdsAsync(roleUsage.Value, menuIds);
         if (menuIds.Count == 0) return new List<MenuResponse>();
         var menuTree = await _systemMenuRepository.AsQueryable()
-            .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false && menu.Type != MenuTypeEnum.Button && menuIds.Contains(menu.Id))
+            .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false && menuIds.Contains(menu.Id))
+            .WhereIF(!roleUsage.HasValue, menu => menu.Type != MenuTypeEnum.Button)
             .OrderBy(menu => new { menu.Type, menu.OrderNo, menu.Id })
             .ToTreeAsync(menu => menu.Children, menu => menu.Pid, 0);
         return menuTree.Adapt<List<MenuResponse>>();
@@ -388,9 +393,12 @@ public class GlobalMenuService : IAdminApiController
         if (accessible)
         {
             var roles = await authorization.GetMemberRolesAsync(_currentUserContext.UserId, applicationId!.Value);
+            // 复制回调地址仅操作已读取的列表数据；这个显式界面动作没有 HTTP 端点。
+            var copyCallback = StableSeedId.Menu("gamePaymentConfigEntity:copyNotifyUrl");
             if (roles.Any(role => role.IsApplicationAdministrator))
             {
                 effective.UnionWith(applicationButtons);
+                if (effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page"))) effective.Add(copyCallback);
                 effective.Add(StableSeedId.Menu("route:applicationMembers"));
                 foreach (var action in new[] { "page", "grantableRoles", "grant", "revoke" })
                     effective.Add(StableSeedId.Menu("applicationMember:" + action));
@@ -401,9 +409,16 @@ public class GlobalMenuService : IAdminApiController
                 var grants = await new SqlSugarRepository<RoleMenuEntity>(_sqlSugarClient).AsQueryable()
                     .Where(binding => roleIds.Contains(binding.RoleId)).Select(binding => binding.MenuId).ToListAsync();
                 effective.UnionWith(grants.Where(applicationButtons.Contains));
+                if (grants.Contains(copyCallback) && effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page")))
+                    effective.Add(copyCallback);
             }
         }
 
+        // 处罚生效状态是同一处罚分页的第二种视图，沿用该应用的处罚读取授权。
+        if (effective.Contains(StableSeedId.Menu("gamePenaltyEntity:page")))
+            effective.Add(StableSeedId.Menu("route:penaltyEnforcement"));
+        if (effective.Contains(StableSeedId.Menu("onlinePlayerTimeline:execute")))
+            effective.Add(StableSeedId.Menu("route:controlledOperation"));
         effective.Add(StableSeedId.Menu("route:systemUserCenter"));
         effective.Add(StableSeedId.Menu("route:applicationManagement"));
         // 只沿已授权动作向上补导航；绝不由页面向下继承其他按钮或端点。

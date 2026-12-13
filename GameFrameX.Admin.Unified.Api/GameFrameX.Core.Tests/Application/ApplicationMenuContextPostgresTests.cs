@@ -70,6 +70,13 @@ public sealed class ApplicationMenuContextPostgresTests
         var firstRoutes = Flatten(await menus.GetLoginMenuTreeAsync()).Select(menu => menu.Name).ToList();
         Assert.Contains("applicationAudit", firstRoutes);
         Assert.Contains("globalAudit", firstRoutes);
+        var platformCatalog = Flatten(await menus.GetLoginMenuTreeAsync(RoleUsageEnum.Platform)).Select(menu => menu.Key).ToList();
+        Assert.Contains("globalLogOperation:page", platformCatalog);
+        Assert.DoesNotContain("gameMailEntity:page", platformCatalog);
+        var applicationCatalog = Flatten(await menus.GetLoginMenuTreeAsync(RoleUsageEnum.ApplicationTemplate)).Select(menu => menu.Key).ToList();
+        Assert.Contains("gameMailEntity:page", applicationCatalog);
+        Assert.DoesNotContain("gameOrderEntity:export", applicationCatalog);
+        Assert.DoesNotContain("globalLogOperation:page", applicationCatalog);
         Assert.DoesNotContain("applicationMembers", firstRoutes);
         Assert.DoesNotContain("gameOrderEntity", firstRoutes);
 
@@ -110,21 +117,29 @@ public sealed class ApplicationMenuContextPostgresTests
         await BindAsync(host, "gameOrderEntity:page", "api/gameOrder/page", false);
         await BindAsync(host, "gameOrderEntity:export", "api/gameOrder/export", false);
         await BindAsync(host, "globalLogOperation:page", "api/globalLogOperation/page", true);
+        await BindAsync(host, "gamePaymentConfigEntity:page", "api/gamePaymentConfig/page", false);
+        await BindAsync(host, "gamePenaltyEntity:page", "api/gamePenalty/page", false);
         var accessor = new ApplicationTestHttpContextAccessor { HttpContext = ApplicationTestSession.BuildPrincipal(ApplicationTestHost.SuperAdministrator, true) };
         using var services = new ServiceCollection().AddSingleton<IHttpContextAccessor>(accessor).BuildServiceProvider();
         var menus = CreateMenus(host, accessor, services);
         Select(accessor, application.Id);
         Assert.DoesNotContain("gameOrderEntity:page", await menus.GetOwnButtonPermListAsync());
         Assert.Contains("globalLogOperation:page", await menus.GetOwnButtonPermListAsync());
-        var reader = await host.SeedTemplateRoleAsync("menu_root_reader", Id("gameOrderEntity:page"));
+        Assert.DoesNotContain("gamePaymentConfigEntity:copyNotifyUrl", await menus.GetOwnButtonPermListAsync());
+        Assert.DoesNotContain("penaltyEnforcement", Flatten(await menus.GetLoginMenuTreeAsync()).Select(menu => menu.Name));
+        var reader = await host.SeedTemplateRoleAsync("menu_root_reader", Id("gameOrderEntity:page"), Id("gamePaymentConfigEntity:page"));
         await host.GrantFromAdministratorAsync(ApplicationTestHost.OperatorA, application.Id, ApplicationTestHost.SuperAdministrator, reader);
         Assert.Contains("gameOrderEntity:page", await menus.GetOwnButtonPermListAsync());
+        Assert.Contains("gamePaymentConfigEntity:page", await menus.GetOwnButtonPermListAsync());
+        Assert.DoesNotContain("gamePaymentConfigEntity:copyNotifyUrl", await menus.GetOwnButtonPermListAsync());
         Assert.DoesNotContain("gameOrderEntity:export", await menus.GetOwnButtonPermListAsync());
         Assert.DoesNotContain("applicationMember:grant", await menus.GetOwnButtonPermListAsync());
         await host.Db.Updateable<RoleEntity>().SetColumns(role => role.IsEnabled == false).Where(role => role.Id == reader).ExecuteCommandAsync();
         Assert.DoesNotContain("gameOrderEntity:page", await menus.GetOwnButtonPermListAsync());
         accessor.HttpContext = ApplicationTestSession.BuildPrincipal(ApplicationTestHost.OperatorA, false);
         Select(accessor, application.Id);
+        Assert.Contains("gamePaymentConfigEntity:copyNotifyUrl", await menus.GetOwnButtonPermListAsync());
+        Assert.Contains("penaltyEnforcement", Flatten(await menus.GetLoginMenuTreeAsync()).Select(menu => menu.Name));
         Assert.Contains("applicationMember:grant", await menus.GetOwnButtonPermListAsync());
         Assert.Contains("applicationMembers", Flatten(await menus.GetLoginMenuTreeAsync()).Select(menu => menu.Name));
     }
