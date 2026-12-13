@@ -4,7 +4,6 @@
 //
 // 不得利用本项目进行危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的行为！
 
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -18,8 +17,7 @@ public sealed class LoginDeviceRequest
     /// <summary>
     /// 设备绑定标识（对应客户端 DeviceInfo.GetDeviceID），仅用于查找本人既有绑定，不是身份凭证。
     /// </summary>
-    [Required(ErrorMessage = "设备标识不能为空")]
-    public string DeviceId { get; set; } = null!;
+    public string DeviceId { get; set; } = string.Empty;
 
     /// <summary>
     /// 厂商标识（记录用，不参与查找）

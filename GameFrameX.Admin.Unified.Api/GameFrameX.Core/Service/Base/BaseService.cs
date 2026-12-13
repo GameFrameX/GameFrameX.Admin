@@ -3,6 +3,7 @@ using GameFrameX.Core.Api;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Service.Business;
+using GameFrameX.Foundation.Orm.Entity.Filter;
 using GameFrameX.Entity.Base;
 
 namespace GameFrameX.Core.Service.Base;
@@ -67,8 +68,9 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
             await ParentApplicationMutation.ValidateAsync(Repository.Context, locked, applicationId.Value);
             return locked;
         }
-        var query = Repository.AsQueryable().Where(entity => entity.Id == id);
-        if (applicationId.HasValue) query = query.Where(ApplicationCondition(applicationId.Value)).Where(entity => entity.IsDeleted == false);
+        // 停用行必须仍可被更新（重新启用）；软删行一律隐藏，因此显式补回软删条件。
+        var query = Repository.AsQueryable().ClearFilter<ISafeEnabledFilter>().Where(entity => entity.Id == id && entity.IsDeleted == false);
+        if (applicationId.HasValue) query = query.Where(ApplicationCondition(applicationId.Value));
         var entity = await query.FirstAsync();
         if (entity == null)
             throw applicationId.HasValue
@@ -106,17 +108,35 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         => ApplicationReadGuard.RequireAsync(Repository.Context,
             $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}", httpMethod);
 
-    /// <summary>范围条件在实体 SQL 上执行，供详情和选择器在投影前复用。</summary>
+    /// <summary>管理端分页、详情与导出读路径需要可见禁用记录以便复核或重新启用；下拉选择器仍仅返回启用项。</summary>
+    private static bool IncludesDisabledRows(string action)
+        => string.Equals(action, CrudActionRoutes.Page, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(action, CrudActionRoutes.Detail, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(action, CrudActionRoutes.Export, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>范围条件在实体 SQL 上执行，供详情、分页、导出和选择器在投影前复用。</summary>
     protected async Task<ISugarQueryable<T>> ReadQueryAsync(string action, string httpMethod = "POST")
-        => ApplicationReadQuery.Supports(typeof(T))
-            ? ApplicationReadQuery.Apply(Repository.AsQueryable(), await RequireReadApplicationAsync(action, httpMethod))
+    {
+        var includeDisabled = IncludesDisabledRows(action);
+        if (ApplicationReadQuery.Supports(typeof(T)))
+        {
+            return ApplicationReadQuery.Apply(Repository.AsQueryable(), await RequireReadApplicationAsync(action, httpMethod), includeDisabled);
+        }
+
+        // 清除启用状态过滤器以显示停用行；软删行仍显式隐藏。
+        return includeDisabled
+            ? Repository.AsQueryable().ClearFilter<ISafeEnabledFilter>().Where(row => row.IsDeleted == false)
             : Repository.AsQueryable();
+    }
 
     /// <summary>
     /// 增加
     /// </summary>
-    /// <param name="input"></param>
-    /// <returns></returns>
+    /// <param name="input">新增请求参数。</param>
+    /// <param name="applicationId">后台持久化应用标识；普通 HTTP 调用须与请求目标一致。</param>
+    /// <param name="userId">后台持久化发起账号；普通 HTTP 调用始终采用已认证当前账号。</param>
+    /// <param name="route">实际动作路由；为空时按控制器约定生成。</param>
+    /// <returns>新增后的实体。</returns>
     protected async Task<T> InnerAddAsync(BaseAddRequest input, long? applicationId = null, long? userId = null, string? route = null)
     {
         applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add, applicationId, userId, route);
@@ -175,8 +195,11 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// 先取当前行，把 DTO 映射到<b>已加载实体</b>上再整行更新；DTO 未声明的列保持库中原值。
     /// 避免映射到新实体时把未声明的业务列覆盖为默认值。</para>
     /// </summary>
-    /// <param name="input"></param>
-    /// <returns></returns>
+    /// <param name="input">更新请求参数。</param>
+    /// <param name="applicationId">后台持久化应用标识；普通 HTTP 调用须与请求目标一致。</param>
+    /// <param name="userId">后台持久化发起账号；普通 HTTP 调用始终采用已认证当前账号。</param>
+    /// <param name="route">实际动作路由；为空时按控制器约定生成。</param>
+    /// <returns>更新后的实体。</returns>
     protected async Task<T> InnerUpdateAsync<TInput>(TInput input, long? applicationId = null, long? userId = null, string? route = null) where TInput : ICrudUpdateRequest
     {
         applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Update, applicationId, userId, route);
@@ -231,7 +254,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    protected async Task<T> InnerGetAsync([FromQuery] BaseIdRequest input)
+    protected async Task<T?> InnerGetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await (await ReadQueryAsync(CrudActionRoutes.Detail, "GET")).Where(u => u.Id == input.Id).FirstAsync();
         if (entity == null && ApplicationReadQuery.Supports(typeof(T)))

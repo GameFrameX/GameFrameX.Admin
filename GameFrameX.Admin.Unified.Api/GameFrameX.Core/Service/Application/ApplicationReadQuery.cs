@@ -7,6 +7,7 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Entity.Business.Game.Online;
 using GameFrameX.Entity.Business.Game.Release;
+using GameFrameX.Foundation.Orm.Entity.Filter;
 using GameFrameX.Foundation.Orm.Entity;
 
 namespace GameFrameX.Core.Service.Application;
@@ -20,9 +21,19 @@ public static class ApplicationReadQuery
         || ParentApplicationMutation.Supports(type) || type == typeof(GameUserEntity) || type == typeof(GameAppPlayerProfileEntity);
 
     /// <summary>把已授权应用范围加在实体查询上；未知实体拒绝，不根据同名属性推断平台、审计或混合表归属。</summary>
-    public static ISugarQueryable<T> Apply<T>(ISugarQueryable<T> query, long applicationId) where T : EntityBase, new()
+    /// <param name="query">实体查询。</param>
+    /// <param name="applicationId">已授权目标应用标识。</param>
+    /// <param name="includeDisabled">管理列表、详情与导出读路径设为 <c>true</c> 以清除启用状态过滤器（仍严格保留软删过滤）；下拉选择器保持 <c>false</c>。</param>
+    public static ISugarQueryable<T> Apply<T>(ISugarQueryable<T> query, long applicationId, bool includeDisabled = false) where T : EntityBase, new()
     {
         if (applicationId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (includeDisabled)
+        {
+            // 区服也支持按具体实体注册启用过滤器；其他实体保留其独立的数据范围过滤器。
+            query = typeof(T) == typeof(GameAreaEntity)
+                ? query.ClearFilter<ISafeEnabledFilter, GameAreaEntity>()
+                : query.ClearFilter<ISafeEnabledFilter>();
+        }
         query = query.Where(row => row.IsDeleted == false);
         if (OwnershipMigrationSchema.DirectEntityTypes.Contains(typeof(T)) && !OwnershipMigrationSchema.AuditEntityTypes.Contains(typeof(T))
             || typeof(T) == typeof(GameAppPlayerProfileEntity))

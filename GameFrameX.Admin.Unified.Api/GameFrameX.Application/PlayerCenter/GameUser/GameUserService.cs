@@ -31,7 +31,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
                          .Select(user => new GameUserResponse
                          {
                              Id = user.Id, UserName = user.UserName, Name = user.Name, Description = user.Description,
-                             CreatedName = user.CreatedName, UpdatedName = user.UpdatedName, CreatedTime = user.CreatedTime, RowVersion = user.RowVersion,
+                             CreatedName = user.CreatedName ?? string.Empty, UpdatedName = user.UpdatedName ?? string.Empty, CreatedTime = user.CreatedTime, RowVersion = user.RowVersion,
                              Status = (GameUserStatus)SqlFunc.Subqueryable<Entity.Business.Game.GameAppPlayerProfileEntity>()
                                  .Where(profile => profile.UserId == user.Id && profile.ApplicationId == applicationId && profile.IsDeleted == false).Select(profile => profile.Status),
                          });
@@ -52,6 +52,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     }
 
     /// <summary>按当前应用的有效档案读取共享身份展示字段，停用档案按不存在处理。</summary>
+    [DisplayName("账号详情")]
     public override async Task<GameUserResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameUser/detail", "GET");
@@ -60,23 +61,17 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     }
 
     /// <summary>玩家选择器只提供当前应用未停用的已有档案。</summary>
-    public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
+    [DisplayName("账号选择器")]
+    public override Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
-        await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameUser/select");
-        var searchKey = input.SearchKey?.Trim() ?? string.Empty;
-        var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
-        return await ActiveProfileUsers().WhereIF(searchKey.Length > 0, user => (user.Name ?? string.Empty).Contains(searchKey))
-            .Take(pageSize).Select(user => new BaseSelectPageResponse { Id = user.Id, Value = user.Name ?? string.Empty, Label = user.Description ?? string.Empty }).ToListAsync();
+        return base.SelectAsync(input);
     }
 
     /// <summary>字符串玩家选择器沿用当前应用有效档案集合。</summary>
-    public override async Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
+    [DisplayName("账号选择器(字符串)")]
+    public override Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
-        await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameUser/selectString");
-        var searchKey = input.SearchKey?.Trim() ?? string.Empty;
-        var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
-        return await ActiveProfileUsers().WhereIF(searchKey.Length > 0, user => (user.Name ?? string.Empty).Contains(searchKey))
-            .Take(pageSize).Select(user => new BaseSelectPageStringResponse { Id = user.Id.ToString(), Value = user.Name ?? string.Empty, Label = user.Description }).ToListAsync();
+        return base.SelectStringAsync(input);
     }
 
     /// <summary>应用运营不得创建或枚举共享玩家身份；身份注册由可信登录入口处理。</summary>
@@ -117,6 +112,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     }
 
     /// <summary>共享凭证、绑定与全局状态不允许经应用运营整行更新。</summary>
+    [DisplayName("更新账号")]
     public override async Task UpdateAsync(UpdateGameUserEntityRequest input)
     {
         await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/update");
@@ -124,6 +120,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     }
 
     /// <summary>原子停用当前应用档案，保留唯一关联与封禁证据；仅首次停用记录时间和主体。</summary>
+    [DisplayName("删除账号")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/delete");

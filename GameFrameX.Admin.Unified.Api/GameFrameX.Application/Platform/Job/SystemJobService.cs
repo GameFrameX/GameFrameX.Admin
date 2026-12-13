@@ -243,8 +243,9 @@ public class SystemJobService : IAdminApiController
     /// </summary>
     /// <returns></returns>
     [DisplayName("暂停所有作业")]
+    [ApiDescriptionSettings(Name = "PauseAllJob")]
     [MixedScoped]
-    public async Task PauseAllJob()
+    public async Task PauseAllJobAsync()
     {
         var jobs = await RequireScopedJobsAsync("pauseAllJob");
         foreach (var job in jobs) _schedulerFactory.GetJob(job.JobId)?.Pause();
@@ -255,8 +256,9 @@ public class SystemJobService : IAdminApiController
     /// </summary>
     /// <returns></returns>
     [DisplayName("启动所有作业")]
+    [ApiDescriptionSettings(Name = "StartAllJob")]
     [MixedScoped]
-    public async Task StartAllJob()
+    public async Task StartAllJobAsync()
     {
         var jobs = await RequireScopedJobsAsync("startAllJob");
         foreach (var job in jobs) _schedulerFactory.GetJob(job.JobId)?.Start();
@@ -266,8 +268,9 @@ public class SystemJobService : IAdminApiController
     /// 暂停作业
     /// </summary>
     [DisplayName("暂停作业")]
+    [ApiDescriptionSettings(Name = "PauseJob")]
     [MixedScoped]
-    public async Task PauseJob(JobDetailRequest input)
+    public async Task PauseJobAsync(JobDetailRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "pauseJob");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
@@ -278,8 +281,9 @@ public class SystemJobService : IAdminApiController
     /// 启动作业
     /// </summary>
     [DisplayName("启动作业")]
+    [ApiDescriptionSettings(Name = "StartJob")]
     [MixedScoped]
-    public async Task StartJob(JobDetailRequest input)
+    public async Task StartJobAsync(JobDetailRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "startJob");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
@@ -306,8 +310,9 @@ public class SystemJobService : IAdminApiController
     /// 暂停触发器
     /// </summary>
     [DisplayName("暂停触发器")]
+    [ApiDescriptionSettings(Name = "PauseTrigger")]
     [MixedScoped]
-    public async Task PauseTrigger(JobTriggerRequest input)
+    public async Task PauseTriggerAsync(JobTriggerRequest input)
     {
         await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "pauseTrigger");
         var scheduler = _schedulerFactory.GetJob(input.JobId);
@@ -318,8 +323,9 @@ public class SystemJobService : IAdminApiController
     /// 启动触发器
     /// </summary>
     [DisplayName("启动触发器")]
+    [ApiDescriptionSettings(Name = "StartTrigger")]
     [MixedScoped]
-    public async Task StartTrigger(JobTriggerRequest input)
+    public async Task StartTriggerAsync(JobTriggerRequest input)
     {
         await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "startTrigger");
         var scheduler = _schedulerFactory.GetJob(input.JobId);

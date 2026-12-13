@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using GameFrameX.Application.GmCenter.Asset.Dto;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ServerCenter.Online;
 
 // / 断链修复点
@@ -38,18 +39,19 @@ public class OnlineAssetGrantCommandService : IAdminApiController
 
     private readonly IOnlineServerClient _onlineServerClient;
     private readonly OnlineScopeContextFactory _scopeContextFactory;
-    private readonly ISqlSugarClient _database;
+    private readonly IApplicationMutationAuthorizer _applicationMutationAuthorizer;
 
     /// <summary>
     /// Online 资产受限命令服务构造函数。
     /// </summary>
     public OnlineAssetGrantCommandService(
         IOnlineServerClient onlineServerClient,
-        OnlineScopeContextFactory scopeContextFactory, ISqlSugarClient database)
+        OnlineScopeContextFactory scopeContextFactory,
+        IApplicationMutationAuthorizer applicationMutationAuthorizer)
     {
         _onlineServerClient = onlineServerClient;
         _scopeContextFactory = scopeContextFactory;
-        _database = database;
+        _applicationMutationAuthorizer = applicationMutationAuthorizer;
     }
 
     /// <summary>
@@ -62,8 +64,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     [DisplayName("Online资产人工发放")]
     public async Task<OnlineAssetGrantAckResponse> GrantAsync(OnlineAssetGrantRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineAssetGrantCommand/grant");
-        await OperationsApplicationReferences.AreaAsync(_database, input.ServerId, applicationId);
+        await _applicationMutationAuthorizer.RequireAreaAsync("api/onlineAssetGrantCommand/grant", input.ServerId);
         ValidateReason(input.Reason);
         ValidatePlayerId(input.PlayerId);
         if (input.GrantItems == null || input.GrantItems.Count == 0)
@@ -102,8 +103,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     [DisplayName("Online资产人工撤销")]
     public async Task<OnlineAssetGrantAckResponse> RevokeAsync(OnlineAssetRevokeRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineAssetGrantCommand/revoke");
-        await OperationsApplicationReferences.AreaAsync(_database, input.ServerId, applicationId);
+        await _applicationMutationAuthorizer.RequireAreaAsync("api/onlineAssetGrantCommand/revoke", input.ServerId);
         ValidateReason(input.Reason);
         ValidatePlayerId(input.PlayerId);
         if (string.IsNullOrWhiteSpace(input.TransactionId))

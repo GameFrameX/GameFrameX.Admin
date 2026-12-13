@@ -3,6 +3,7 @@ using GameFrameX.Application.GmCenter.Social.Dto;
 using GameFrameX.Application.ServerCenter.Online;
 using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.PlayerCenter.GamePenalty.Dto;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Enum;
 
 // S3/C401 断链修复点
@@ -36,7 +37,7 @@ public class OnlineReportCaseService : IAdminApiController
     private readonly OnlineScopeContextFactory _scopeContextFactory;
     private readonly GamePenaltyService _penaltyEntityService;
     private readonly OnlinePenaltyLinkCommandService _penaltyLinkCommandService;
-    private readonly ISqlSugarClient _database;
+    private readonly IApplicationMutationAuthorizer _applicationMutationAuthorizer;
 
     /// <summary>
     /// Online 举报案件处置服务构造函数。
@@ -45,13 +46,14 @@ public class OnlineReportCaseService : IAdminApiController
         IOnlineServerClient onlineServerClient,
         OnlineScopeContextFactory scopeContextFactory,
         GamePenaltyService penaltyEntityService,
-        OnlinePenaltyLinkCommandService penaltyLinkCommandService, ISqlSugarClient database)
+        OnlinePenaltyLinkCommandService penaltyLinkCommandService,
+        IApplicationMutationAuthorizer applicationMutationAuthorizer)
     {
         _onlineServerClient = onlineServerClient;
         _scopeContextFactory = scopeContextFactory;
         _penaltyEntityService = penaltyEntityService;
         _penaltyLinkCommandService = penaltyLinkCommandService;
-        _database = database;
+        _applicationMutationAuthorizer = applicationMutationAuthorizer;
     }
 
     /// <summary>
@@ -98,8 +100,7 @@ public class OnlineReportCaseService : IAdminApiController
     [DisplayName("处置举报案件")]
     public async Task<OnlineReportHandleResponse> HandleAsync(OnlineReportHandleRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineReportCase/handle");
-        await OperationsApplicationReferences.AreaAsync(_database, input.ServerId, applicationId);
+        var applicationId = await _applicationMutationAuthorizer.RequireAreaAsync("api/onlineReportCase/handle", input.ServerId);
         // 作用域前置校验：越界拒绝发生在任何写步骤之前（不产生半途事实）。
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, $"report-handle:{input.CaseId}");
         var handledAt = TimerHelper.UnixTimeSeconds();

@@ -32,6 +32,11 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     private readonly IOnlineLiveOpsDispatchService _dispatchService;
     private readonly CurrentUserContext _currentUserContext;
 
+    /// <summary>已验证父对象归属并提交派发占位的灰度版本。</summary>
+    private sealed record PreparedRolloutMutation(
+        GameOnlineConfigRolloutEntity Entity,
+        Entity.Business.Game.OperationsParentMutationEntity Operation);
+
     /// <summary>
     ///
     /// </summary>
@@ -61,10 +66,10 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameOnlineConfigRollout/page");
         return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(_repository.AsQueryable(), applicationId)
-                         .WhereIF(input.ConfigKind.HasValue, u => u.ConfigKind == input.ConfigKind.Value)
+                         .WhereIF(input.ConfigKind.HasValue, u => u.ConfigKind == input.ConfigKind)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.ConfigKey), u => u.ConfigKey == input.ConfigKey.Trim())
-                         .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
-                         .WhereIF(input.ServerId.HasValue, u => u.ServerId == input.ServerId.Value)
+                         .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
+                         .WhereIF(input.ServerId.HasValue, u => u.ServerId == input.ServerId)
                          .OrderByDescending(u => u.Id)
                          .Select<GameOnlineConfigRolloutResponse>()
                          .ToPagedListAsync(input.Page, input.PageSize);
@@ -107,7 +112,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         var operation = await OperationsParentMutation.ClaimAsync(_repository.Context, applicationId, long.Parse(entity.ConfigKey),
             "api/gameOnlineConfigRollout/publish", entity);
         await _repository.InsertWithDiffLogAsync(entity);
-        return (Entity: entity, Operation: operation);
+        return new PreparedRolloutMutation(entity, operation);
         });
         var entity = prepared.Entity;
         var result = await _dispatchService.PublishRolloutToOnlineAsync(entity);
@@ -169,7 +174,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         var operation = await OperationsParentMutation.ClaimAsync(_repository.Context, applicationId, long.Parse(entity.ConfigKey),
             "api/gameOnlineConfigRollout/rollback", entity);
         await _repository.InsertWithDiffLogAsync(entity);
-        return (Entity: entity, Operation: operation);
+        return new PreparedRolloutMutation(entity, operation);
         });
         var entity = prepared.Entity;
         var result = await _dispatchService.RollbackRolloutToOnlineAsync(entity);
