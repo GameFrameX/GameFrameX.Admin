@@ -225,7 +225,7 @@ public sealed class ApplicationMembershipPostgreSqlTests
             Assert.Single(rows.Where(row => row.ApplicationId == b && row.RoleId == role));
             Assert.Equal(expected + 1, rows.Count);
         }
-        await host.Members.GrantAsync(Request());
+        await Assert.ThrowsAsync<BusinessException>(() => host.Members.GrantAsync(Request()));
         await Check(0);
         foreach (var ids in new[] { new long[] { 0 }, new long[] { -1 }, new[] { role, 0L } })
         {
@@ -441,7 +441,7 @@ internal static class ApplicationMembershipConcurrencyScenarios
 
     private static ApplicationMemberChangeRequest RevokeEveryRole(long application, long userId)
     {
-        return new ApplicationMemberChangeRequest { ApplicationId = application, UserId = userId, };
+        return new ApplicationMemberChangeRequest { ApplicationId = application, UserId = userId, RoleIds = new(), };
     }
 
     private static async Task<Attempt> CaptureAsync(Task revoke)

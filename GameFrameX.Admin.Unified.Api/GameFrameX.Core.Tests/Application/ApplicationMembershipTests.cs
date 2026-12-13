@@ -221,7 +221,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         var revoke = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application,
-            UserId = ApplicationTestHost.OperatorA,
+            UserId = ApplicationTestHost.OperatorA, RoleIds = new(),
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, revoke.ErrorCode);
         Assert.Equal(new[] { mailRole }, await _host.MemberRoleIdsAsync(application, ApplicationTestHost.OperatorA));
@@ -481,7 +481,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application,
-            UserId = ApplicationTestHost.SuperAdministrator,
+            UserId = ApplicationTestHost.SuperAdministrator, RoleIds = new(),
         }));
 
         Assert.Equal(AuthErrorCode.Unauthorized, exception.ErrorCode);

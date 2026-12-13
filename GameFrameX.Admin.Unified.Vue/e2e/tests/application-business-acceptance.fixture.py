@@ -64,7 +64,7 @@ def command():
         # 切换该应用的成员角色：先撤销全部角色再授予目标角色，授权只走正式 API。
         label, kind = sys.argv[2:4]
         application = config['applications'][label]
-        api(config, 'applicationMember/revoke', {'applicationId': application, 'userId': config['user']}, application)
+        api(config, 'applicationMember/revoke', {'applicationId': application, 'userId': config['user'], 'roleIds': []}, application)
         api(config, 'applicationMember/grant', {'applicationId': application, 'userId': config['user'], 'roleIds': [config['roles'][kind]]}, application)
         print('Formal membership switch completed')
         return

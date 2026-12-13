@@ -69,7 +69,7 @@ public class ApplicationMemberService : BaseSystemService
             BindAuditScope(application.Id);
             if (roleIds.Count == 0)
             {
-                return;
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
 
             // 关键逻辑：锁定并复查目标账号。账号删除方先改账号主行时，本事务等待后复查为不存在；本事务先取得锁时，删除方随后的清理必然看到本次授予的成员关系。

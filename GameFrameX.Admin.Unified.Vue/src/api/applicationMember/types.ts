@@ -14,7 +14,7 @@ export interface ApplicationMemberChangeRequest {
   /** 被授权的后台账号Id。 */
   userId: string;
   /** 应用角色模板Id集合。 */
-  roleIds?: number[] | null;
+  roleIds: number[];
 }
 
 /** 应用成员分页结果。 */

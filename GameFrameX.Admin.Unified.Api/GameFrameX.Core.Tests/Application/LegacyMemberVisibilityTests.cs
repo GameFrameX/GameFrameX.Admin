@@ -103,7 +103,7 @@ public sealed class LegacyMemberVisibilityTests
         await filteredSession.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
-            UserId = ActiveBusinessAdministratorId,
+            UserId = ActiveBusinessAdministratorId, RoleIds = new(),
         });
         Assert.Empty(await host.MemberRoleIdsAsync(application.Id, ActiveBusinessAdministratorId));
 
@@ -191,7 +191,7 @@ public sealed class LegacyMemberVisibilityTests
         var lastActiveRejected = await Assert.ThrowsAsync<BusinessException>(() => host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
-            UserId = ActiveBusinessAdministratorId,
+            UserId = ActiveBusinessAdministratorId, RoleIds = new(),
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, lastActiveRejected.ErrorCode);
     }
@@ -252,7 +252,7 @@ public sealed class LegacyMemberVisibilityTests
         var revokeNullApplication = await Assert.ThrowsAsync<BusinessException>(() => host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
-            UserId = ActiveBusinessAdministratorId,
+            UserId = ActiveBusinessAdministratorId, RoleIds = new(),
         }));
         Assert.Equal(CommonErrorCode.NotFound, pageNullApplication.ErrorCode);
         Assert.Equal(CommonErrorCode.NotFound, grantNullApplication.ErrorCode);
@@ -315,7 +315,7 @@ public sealed class LegacyMemberVisibilityTests
         var soleRevokeRejected = await Assert.ThrowsAsync<BusinessException>(() => host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
-            UserId = seededSuperAdministrator.Id,
+            UserId = seededSuperAdministrator.Id, RoleIds = new(),
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, soleRevokeRejected.ErrorCode);
 
@@ -329,7 +329,7 @@ public sealed class LegacyMemberVisibilityTests
         await host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
-            UserId = ActiveBusinessAdministratorId,
+            UserId = ActiveBusinessAdministratorId, RoleIds = new(),
         });
         Assert.Empty(await host.MemberRoleIdsAsync(application.Id, ActiveBusinessAdministratorId));
 

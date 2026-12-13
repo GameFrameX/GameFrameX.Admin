@@ -344,6 +344,64 @@ public abstract class AuthorizationPipelineTestSuite
         }
     }
 
+    /// <summary>通过 MVC 读取原始 JSON，显式空数组才可撤销全部角色；每次写入后逐应用核对完整持有集合。</summary>
+    [SkippableFact]
+    public async Task RoleBatchJson_RequiresExplicitRoleIdsForEveryMutation()
+    {
+        using var client = Fixture.CreateClient();
+        var db = Fixture.Database;
+        var a = Fixture.ApplicationA;
+        var b = Fixture.ApplicationB;
+        var role = Fixture.ReaderRole;
+        await db.SeedMembershipAsync(a, Outsider, role);
+        await db.SeedMembershipAsync(b, Outsider, role);
+        async Task AssertRoles(bool granted)
+        {
+            var rows = await db.Db.Queryable<GameFrameX.Entity.Business.ApplicationMemberEntity>()
+                .Where(row => row.UserId == Outsider).OrderBy(row => row.RoleId).ToListAsync();
+            Assert.Equal(granted ? new[] { role } : Array.Empty<long>(), rows.Where(row => row.ApplicationId == a).Select(row => row.RoleId));
+            Assert.Equal(new[] { role }, rows.Where(row => row.ApplicationId == b).Select(row => row.RoleId));
+        }
+
+        async Task Change(string action, long[]? roles, bool omit, bool success)
+        {
+            var payload = new Dictionary<string, object?> { ["applicationId"] = a, ["userId"] = Outsider };
+            if (!omit) payload["roleIds"] = roles;
+            using var response = await Fixture.SendAsync(client, "/api/applicationMember/" + action, OperatorA, payload);
+            Assert.True((int)response.StatusCode < 500);
+            var envelope = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(success, response.IsSuccessStatusCode && envelope.GetProperty("code").GetInt32() == 0);
+        }
+
+        try
+        {
+            foreach (var action in new[] { "grant", "revoke" })
+            {
+                await Change(action, null, true, false);
+                await AssertRoles(true);
+                foreach (var roles in new long[]?[] { null, new long[] { 0 }, new[] { role, -1L } })
+                {
+                    await Change(action, roles, false, false);
+                    await AssertRoles(true);
+                }
+            }
+            await Change("grant", Array.Empty<long>(), false, false);
+            await AssertRoles(true);
+            foreach (var roles in new[] { new[] { role, role }, Array.Empty<long>() })
+            {
+                await Change("revoke", roles, false, true);
+                await AssertRoles(false);
+                await Change("grant", new[] { role, role }, false, true);
+                await AssertRoles(true);
+            }
+        }
+        finally
+        {
+            await db.RevokeMembershipAsync(a, Outsider);
+            await db.RevokeMembershipAsync(b, Outsider);
+        }
+    }
+
     [SkippableFact]
     public async Task GrantableRoles_OrdinaryAdministratorDiscoversOthersTemplate_GrantsAndRevokesOnlyTargetApplication()
     {

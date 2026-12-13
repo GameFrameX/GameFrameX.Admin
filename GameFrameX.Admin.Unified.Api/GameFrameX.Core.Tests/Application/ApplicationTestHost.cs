@@ -243,7 +243,7 @@ public sealed class ApplicationTestHost : IDisposable
         await Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = applicationId,
-            UserId = userId,
+            UserId = userId, RoleIds = new(),
         });
     }
 

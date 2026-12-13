@@ -29,10 +29,11 @@ public class ApplicationMemberChangeRequest
     public long UserId { get; set; }
 
     /// <summary>
-    /// 应用角色模板 Id 均须为正数，重复项按一个角色处理。显式空集合授予时无操作，撤销时撤销全部。
+    /// 应用角色模板 Id 均须为正数，重复项按一个角色处理。必须显式传入集合。授予至少指定一个角色；仅显式空数组表示撤销全部。
     /// </summary>
     /// <remarks>
     /// Application role template ids.
     /// </remarks>
-    public List<long> RoleIds { get; set; } = new();
+    [Required(ErrorMessage = "必须指定角色集合")]
+    public List<long>? RoleIds { get; set; }
 }

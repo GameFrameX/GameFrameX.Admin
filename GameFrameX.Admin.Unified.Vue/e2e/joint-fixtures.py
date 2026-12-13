@@ -253,7 +253,7 @@ class Fixture:
             b = self.c['business']
             application = b['applications'][label]
             self.token = self.c['controlToken']
-            self.api('applicationMember/revoke', dict(applicationId=application, userId=b['user']), application)
+            self.api('applicationMember/revoke', dict(applicationId=application, userId=b['user'], roleIds=[]), application)
             self.grant(application, b['user'], [b['roles'][kind]])
         elif args == ['reject-next-shipment']:
             (self.work/'reject-next-shipment').touch()
