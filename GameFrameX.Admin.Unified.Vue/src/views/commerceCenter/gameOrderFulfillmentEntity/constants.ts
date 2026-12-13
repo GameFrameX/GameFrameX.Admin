@@ -14,6 +14,8 @@ export const FULFILLMENT_STATUS_VALUES = {
   Success: 2,
   Failed: 3,
   Voided: 4,
+  AwaitingConfirmation: 5,
+  GrantConfirmed: 6,
 } as const
 
 /** 发放类型下拉选项（i18nKey 对应 message.gameBusiness.orderFulfillment.*） */
@@ -29,4 +31,6 @@ export const FULFILLMENT_STATUS_OPTIONS = [
   { value: FULFILLMENT_STATUS_VALUES.Success, i18nKey: 'statusSuccess' },
   { value: FULFILLMENT_STATUS_VALUES.Failed, i18nKey: 'statusFailed' },
   { value: FULFILLMENT_STATUS_VALUES.Voided, i18nKey: 'statusVoided' },
+  { value: FULFILLMENT_STATUS_VALUES.AwaitingConfirmation, i18nKey: 'statusAwaitingConfirmation' },
+  { value: FULFILLMENT_STATUS_VALUES.GrantConfirmed, i18nKey: 'statusGrantConfirmed' },
 ]

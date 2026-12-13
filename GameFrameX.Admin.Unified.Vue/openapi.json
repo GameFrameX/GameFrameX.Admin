@@ -78402,6 +78402,10 @@
             "type": "string",
             "description": "账本主键 Id（动作作用于账本行对应的订单）。"
           },
+          "ReconcilePurchase": {
+            "type": "boolean",
+            "description": "显式选择只读核对采购回执，成功时仅补记本地事实。"
+          },
           "Reason": {
             "type": "string",
             "description": "操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。",
@@ -78430,7 +78434,9 @@
           1,
           2,
           3,
-          4
+          4,
+          5,
+          6
         ],
         "type": "integer",
         "format": "int32",
@@ -78438,13 +78444,17 @@
           "Pending",
           "Success",
           "Failed",
-          "Voided"
+          "Voided",
+          "AwaitingConfirmation",
+          "GrantConfirmed"
         ],
         "x-enum-descriptions": [
           "发放意图",
           "发放成功",
           "发放失败",
-          "已作废"
+          "已作废",
+          "待核对",
+          "已确认待入账"
         ]
       },
       "FulfillmentTypeEnum": {
@@ -91778,7 +91788,7 @@
           "Cursor": {
             "maxLength": 256,
             "type": "string",
-            "description": "游标（上一页返回的 NextCursor = 末行 OccurredAt Unix 秒的时间倒序 keyset；首页不传）。",
+            "description": "续读时原样传入上一页返回的 NextCursor，首页不传。服务支持纯秒或带同秒续读键的游标。",
             "nullable": true
           },
           "PageSize": {
@@ -91805,7 +91815,7 @@
           },
           "NextCursor": {
             "type": "string",
-            "description": "下一页游标（= 末行 OccurredAt Unix 秒的时间倒序 keyset；null = 没有更多）。",
+            "description": "下一页游标。同秒尚有记录时包含来源和稳定行键，跨秒边界兼容纯秒格式；空值表示已读尽。",
             "nullable": true
           },
           "HasMore": {

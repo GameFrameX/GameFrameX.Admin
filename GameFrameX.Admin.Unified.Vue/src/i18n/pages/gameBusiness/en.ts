@@ -702,6 +702,8 @@ export default {
             statusSuccess: 'Success',
             statusFailed: 'Failed',
             statusVoided: 'Voided',
+            statusAwaitingConfirmation: 'Awaiting receipt',
+            statusGrantConfirmed: 'Grant confirmed, pending settlement',
         },
         advertisementReward: {
             listTitle: 'Ad Reward Issuance Ledger',

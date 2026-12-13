@@ -702,6 +702,8 @@ export default {
             statusSuccess: '付与成功',
             statusFailed: '付与失敗',
             statusVoided: '無効化',
+            statusAwaitingConfirmation: '受領確認待ち',
+            statusGrantConfirmed: '付与確認済み・計上待ち',
         },
         advertisementReward: {
             listTitle: '広告報酬付与台帳',

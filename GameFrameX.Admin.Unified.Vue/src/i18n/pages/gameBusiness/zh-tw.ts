@@ -702,6 +702,8 @@ export default {
             statusSuccess: '發放成功',
             statusFailed: '發放失敗',
             statusVoided: '已作廢',
+            statusAwaitingConfirmation: '待核對',
+            statusGrantConfirmed: '已確認待入帳',
         },
         advertisementReward: {
             listTitle: '廣告獎勵發放帳本',

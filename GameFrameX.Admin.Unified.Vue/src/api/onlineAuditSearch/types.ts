@@ -81,7 +81,7 @@ export interface PageOnlineAuditSearchRequest {
    */
   endTime?: number | null;
   /**
-   * 游标（上一页返回的 NextCursor = 末行 OccurredAt Unix 秒的时间倒序 keyset；首页不传）。
+   * 续读时原样传入上一页返回的 NextCursor，首页不传。服务支持纯秒或带同秒续读键的游标。
    * @maxLength 256
    */
   cursor?: string | null;
@@ -98,7 +98,7 @@ export interface PageOnlineAuditSearchRequest {
 export interface PageOnlineAuditSearchResponse {
   /** 统一审计行（三来源归并，按 OccurredAt 倒序）。 */
   items?: OnlineAuditSearchEntryResponse[] | null;
-  /** 下一页游标（= 末行 OccurredAt Unix 秒的时间倒序 keyset；null = 没有更多）。 */
+  /** 下一页游标。同秒尚有记录时包含来源和稳定行键，跨秒边界兼容纯秒格式；空值表示已读尽。 */
   nextCursor?: string | null;
   /** 是否还有更多（任一来源仍有剩余即为 true）。 */
   hasMore?: boolean;

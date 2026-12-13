@@ -21,6 +21,10 @@ export enum FulfillmentStatusEnum {
   Failed = 3,
   /** 已作废 */
   Voided = 4,
+  /** 待核对 */
+  AwaitingConfirmation = 5,
+  /** 已确认待入账 */
+  GrantConfirmed = 6,
 }
 
 /**
@@ -34,6 +38,8 @@ export interface FulfillmentActionRequest {
    * @max 9223372036854776000
    */
   id: string;
+  /** 显式选择只读核对采购回执，成功时仅补记本地事实。 */
+  reconcilePurchase?: boolean;
   /** 操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。 */
   reason?: string | null;
 }

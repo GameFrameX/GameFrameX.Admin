@@ -702,6 +702,8 @@ export default {
             statusSuccess: '성공',
             statusFailed: '실패',
             statusVoided: '무효',
+            statusAwaitingConfirmation: '수령 확인 대기',
+            statusGrantConfirmed: '지급 확인 · 정산 대기',
         },
         advertisementReward: {
             listTitle: '광고 보상 지급 원장',

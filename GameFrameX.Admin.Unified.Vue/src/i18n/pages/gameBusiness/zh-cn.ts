@@ -702,6 +702,8 @@ export default {
             statusSuccess: '发放成功',
             statusFailed: '发放失败',
             statusVoided: '已作废',
+            statusAwaitingConfirmation: '待核对',
+            statusGrantConfirmed: '已确认待入账',
         },
         advertisementReward: {
             listTitle: '广告奖励发放账本',
