@@ -335,9 +335,9 @@ public class FileService : IAdminApiController
     /// <summary>上传平台自用文件。</summary>
     [PlatformScoped, HttpPost("platformUploadFile"), DisplayName("上传平台文件")]
     [ApiDescriptionSettings(Name = "PlatformUploadFile")]
-    public async Task<FileResponse> PlatformUploadFileAsync([Required] IFormFile file, [FromQuery] string? path)
+    public async Task<FileResponse> PlatformUploadFileAsync([Required] IFormFile file)
     {
-        return await UploadScopedFileAsync(file, path, await AuthorizeUploadAsync("uploadFile", true));
+        return await UploadScopedFileAsync(file, null, await AuthorizeUploadAsync("uploadFile", true));
     }
 
     /// <summary>从 Base64 上传平台自用文件。</summary>

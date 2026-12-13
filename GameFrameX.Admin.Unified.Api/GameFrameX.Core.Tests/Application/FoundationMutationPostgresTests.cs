@@ -79,11 +79,12 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
         var user = NextId();
         await _fixture.Database.SeedBusinessUserAsync(user, "upload" + user);
         var pageRole = await _fixture.Database.SeedRoleAsync("upload" + user, RoleUsageEnum.ApplicationTemplate, false,
-            StableSeedId.Menu("route:systemFile"), StableSeedId.Menu("route:systemUserCenter"));
+            StableSeedId.Menu("route:systemUserCenter"));
         await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, user, pageRole);
         var button = StableSeedId.Menu("systemFile:" + action);
-        using var personalOnly = await _fixture.UploadAsync(client, action, Outsider, _fixture.ApplicationA);
-        Assert.Equal(HttpStatusCode.NotFound, personalOnly.StatusCode);
+        using var personalOnly = await _fixture.UploadAsync(client, action, user, _fixture.ApplicationA);
+        Assert.Equal(HttpStatusCode.Forbidden, personalOnly.StatusCode);
+        await db.Insertable(new RoleMenuEntity { RoleId = pageRole, MenuId = StableSeedId.Menu("route:systemFile") }).ExecuteCommandAsync();
         using var pageOnly = await _fixture.UploadAsync(client, action, user, _fixture.ApplicationA);
         Assert.Equal(HttpStatusCode.Forbidden, pageOnly.StatusCode);
         await db.Insertable(new RoleMenuEntity { RoleId = pageRole, MenuId = button }).ExecuteCommandAsync();
