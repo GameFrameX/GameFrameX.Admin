@@ -81,6 +81,17 @@ public sealed class ClientIdentityAttributionPostgresTests
             { Id = 712006, ApplicationId = b.Id, RoleId = 712003, UserId = operatorId });
             using var host = await Host(database);
             using var client = host.GetTestClient();
+            int expectedArchivesA = 0, expectedArchivesB = 0;
+            async Task FirstArchive(string application, string bearer)
+            {
+                using var uploaded = await Send(client, "GameUserArchive/Upload", new { userId = user.Id, syncTime = 0,
+                    syncList = new[] { "Energy" }, energy = new[] { "archive-" + application } }, application, bearer);
+                Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+                using var body = JsonDocument.Parse(await uploaded.Content.ReadAsStringAsync());
+                var response = Data(body);
+                Assert.Equal(0, response.GetProperty("rcode").GetInt32());
+                Assert.True(response.GetProperty("newSyncTime").GetInt64() > 0);
+            }
             async Task Snapshot(string phase, int directoryA, int directoryB, int profileCount, int sessionsA, int sessionsB)
             {
                 async Task<int> Directory(long app)
@@ -99,6 +110,17 @@ public sealed class ClientIdentityAttributionPostgresTests
                     && (row.NotBeforeTime == null || row.NotBeforeTime <= now) && (row.ExpireTime == null || row.ExpireTime > now));
                 var activeA = await active.Clone().CountAsync(row => row.ApplicationId == a.Id);
                 var activeB = await active.Clone().CountAsync(row => row.ApplicationId == b.Id);
+                var archives = await database.Queryable<GameUserArchiveEntity>().Where(row => row.UserId == user.Id).ToListAsync();
+                var archivesA = archives.Count(row => row.ApplicationId == a.Id);
+                var archivesB = archives.Count(row => row.ApplicationId == b.Id);
+                Assert.Equal(expectedArchivesA, archivesA);
+                Assert.Equal(expectedArchivesB, archivesB);
+                foreach (var archive in archives)
+                {
+                    var marker = archive.ApplicationId == a.Id ? "archive-a" : "archive-b";
+                    using var json = JsonDocument.Parse(archive.BranchesJson);
+                    Assert.Equal(marker, Assert.Single(json.RootElement.GetProperty("Energy").EnumerateArray()).GetString());
+                }
                 Assert.Equal(1, await database.Queryable<GameUserEntity>().CountAsync());
                 Assert.Equal(sessionsA - (phase == "源会话撤销" ? 1 : 0), activeA);
                 Assert.Equal(sessionsB, activeB);
@@ -108,7 +130,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                 Assert.Equal(sessionsA, sa);
                 Assert.Equal(sessionsB, sb);
                 _output.WriteLine(JsonSerializer.Serialize(new { phase, directoryA = rowsA, directoryB = rowsB,
-                    profilesA = profiles.Count(row => row.ApplicationId == a.Id), profilesB = profiles.Count(row => row.ApplicationId == b.Id), sessionsA = sa, sessionsB = sb, activeA, activeB }));
+                    profilesA = profiles.Count(row => row.ApplicationId == a.Id), profilesB = profiles.Count(row => row.ApplicationId == b.Id), sessionsA = sa, sessionsB = sb, activeA, activeB, archivesA, archivesB }));
             }
             await Snapshot("登记共享身份", 0, 0, 0, 0, 0);
             using var first = await Send(client, "Login", credentials, "a");
@@ -116,6 +138,9 @@ public sealed class ClientIdentityAttributionPostgresTests
             var token = await Token(first);
             var session = await database.Queryable<SessionKeyEntity>().SingleAsync();
             await Snapshot("仅 A 认证", 1, 0, 1, 1, 0);
+            await FirstArchive("a", token);
+            expectedArchivesA = 1;
+            await Snapshot("A 首次业务", 1, 0, 1, 1, 0);
             var actor = new { deviceId = "device", weChatId = "wechat", qqId = "qq", facebookId = "facebook", appleId = "apple", googleId = "google",
                 weChatName = "test", qqName = "test", facebookName = "test", appleName = "test", googleName = "test", googleEmail = "test@example.test", appleEmail = "test@example.test" };
             async Task Relogins(string app, HttpStatusCode status)
@@ -137,7 +162,10 @@ public sealed class ClientIdentityAttributionPostgresTests
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
             using var independent = await Send(client, "EmailLogin", new { userName = "registered@example.test", password = credentials.Password }, "b");
             Assert.Equal(HttpStatusCode.OK, independent.StatusCode);
-            using var firstB = await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b", await Token(independent));
+            var tokenB = await Token(independent);
+            await FirstArchive("b", tokenB);
+            expectedArchivesB = 1;
+            using var firstB = await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b", tokenB);
             Assert.Equal(HttpStatusCode.OK, firstB.StatusCode);
             await Snapshot("B 独立认证", 1, 1, 2, 7, 1);
             var profile = await database.Queryable<GameAppPlayerProfileEntity>().SingleAsync(row => row.ApplicationId == a.Id);
@@ -395,6 +423,8 @@ public sealed class ClientIdentityAttributionPostgresTests
             services.AddScoped(typeof(Repository<>));
             services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
             services.AddHttpContextAccessor();
+            services.AddScoped<ApplicationRuntimeResolver>();
+            services.AddScoped<ApplicationPlayerProfileService>();
             services.AddScoped<IClientApiOptionsProvider, ClientApiOptionsProvider>();
             services.AddScoped<ClientApiTokenIssuer>();
             services.AddScoped<ClientApiSessionKeyIssuer>();
