@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { navigateByMenu, shot, sleep } from './helpers';
 
 // —— 分模块覆盖扫描共用骨架（2026-10-20 套件重组；同日补动作层：搜索规则/详情/编辑回显/删除取消/下拉）——
@@ -620,12 +620,13 @@ const DESTRUCTIVE_HINT = /(清空|清除|删除|启动全部|启动所有|暂停
 const EXPORT_HINT = /导出|export/i;
 
 // 将真实列表响应延至清空确认框出现后返回，覆盖导出后的延迟时序。
-async function verifyAuditClearCancel(page: Page, button: Locator, delayList: boolean): Promise<void> {
-  const listUrl = /\/api\/(?:global)?log(?:operation|exception|visit|diff)\/page(?:\?|$)/i;
-  const clear = (request: import('@playwright/test').Request) => request.method() === 'POST'
+const auditListUrl = /\/api\/(?:global)?log(?:operation|exception|visit|diff)\/page(?:\?|$)/i;
+
+async function verifyAuditClearCancel(page: Page, button: Locator, exportedList?: Request): Promise<void> {
+  const clear = (request: Request) => request.method() === 'POST'
     && /\/api\/(?:global)?log(?:operation|exception|visit|diff)\/clear\/?$/i.test(new URL(request.url()).pathname);
   const writes: string[] = [];
-  const started = (request: import('@playwright/test').Request) => { if (clear(request)) writes.push(request.url()); };
+  const started = (request: Request) => { if (clear(request)) writes.push(request.url()); };
   let release = () => {};
   const hold = new Promise<void>(resolve => { release = resolve; });
   const handler = async (route: import('@playwright/test').Route) => {
@@ -635,10 +636,19 @@ async function verifyAuditClearCancel(page: Page, button: Locator, delayList: bo
   };
   page.on('request', started);
   try {
-    if (delayList) {
-      await page.route(listUrl, handler);
-      const pending = page.waitForRequest(request => listUrl.test(request.url()));
-      await page.getByRole('button', { name: /^(搜索|查询)$/ }).click();
+    if (exportedList) {
+      // 当前页面加载期间会禁用清空。以导出后真实刷新请求的只读参数模拟独立晚到请求，
+      // 保持被测按钮可点击，同时在同一浏览器页面观察真实响应跨过确认框打开时点。
+      const url = exportedList.url();
+      expect(new URL(url).pathname).toMatch(auditListUrl);
+      expect(exportedList.method()).toBe('POST');
+      await page.route(url, handler);
+      const pending = page.waitForRequest(request => request.url() === url && request.method() === 'POST');
+      const headers = exportedList.headers();
+      await page.evaluate(({ url, body, headers }) => {
+        void fetch(url, { method: 'POST', headers, body });
+      }, { url, body: exportedList.postData(), headers: Object.fromEntries(Object.entries(headers)
+        .filter(([key]) => ['authorization', 'content-type', 'x-application-id'].includes(key))) });
       await pending;
     }
     const watch = () => page.waitForRequest(clear, { timeout: 500 }).then(() => true, error => {
@@ -649,8 +659,8 @@ async function verifyAuditClearCancel(page: Page, button: Locator, delayList: bo
     await button.click();
     const dialog = page.locator('.p-confirmdialog:visible');
     await expect(dialog).toBeVisible();
-    if (delayList) {
-      const listed = page.waitForResponse(response => listUrl.test(response.url()));
+    if (exportedList) {
+      const listed = page.waitForResponse(response => response.url() === exportedList.url() && response.request().method() === 'POST');
       release();
       expect((await listed).status()).toBe(200);
       await expect(dialog).toBeVisible();
@@ -664,7 +674,7 @@ async function verifyAuditClearCancel(page: Page, button: Locator, delayList: bo
     expect(writes).toEqual([]);
   } finally {
     release();
-    if (delayList) await page.unroute(listUrl, handler);
+    if (exportedList) await page.unroute(exportedList.url(), handler);
     page.off('request', started);
   }
 }
@@ -708,13 +718,18 @@ async function probeSearchAreaButtons(page: Page, report: LeafReport, issues: st
 
   // 导出（工具栏 aria-label 导出 + slot 导出日志类）：点击 → 捕获下载事件与文件名
   const exportButtons = page.locator('role=button[name=/导出/]');
+  let exportedAuditList: Request | undefined;
   const exportCount = await exportButtons.count();
   for (let i = 0; i < exportCount; i += 1) {
     const button = exportButtons.nth(i);
     if (!(await button.isVisible().catch(() => false))) continue;
+    const afterAuditExport = await page.locator('.audit-page').count()
+      ? page.waitForRequest(request => request.method() === 'POST' && auditListUrl.test(request.url()))
+      : undefined;
     const downloadPromise = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
     await button.click().catch(() => undefined);
     const download = await downloadPromise;
+    if (afterAuditExport) exportedAuditList = await afterAuditExport;
     if (download) {
       report.exportDownloaded = (download.suggestedFilename() ?? '').length > 0;
       await download.cancel().catch(() => undefined);
@@ -737,8 +752,11 @@ async function probeSearchAreaButtons(page: Page, report: LeafReport, issues: st
     report.customButtons.push(label);
     const auditClear = /清空|清除/.test(label) && /审计|日志/.test(report.leaf);
     if (auditClear) {
-      await verifyAuditClearCancel(page, button, false);
-      if (report.exportDownloaded) await verifyAuditClearCancel(page, button, true);
+      await verifyAuditClearCancel(page, button);
+      if (report.exportDownloaded) {
+        expect(exportedAuditList).toBeDefined();
+        await verifyAuditClearCancel(page, button, exportedAuditList);
+      }
       continue;
     }
     const recordsBefore = (await readApiRecords(page)).length;
