@@ -5,9 +5,13 @@ using GameFrameX.Client.Api.GameAnnouncement.Dto;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.System;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.Announcement;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -26,7 +30,9 @@ public sealed class GameAnnouncementWireContractTests
         using var postgres = database!;
         using var db = new SqlSugarClient(postgres.BuildDbConfig("main", false));
         SqlSugarCache.Configure(new FakeCache());
-        db.CodeFirst.InitTables<GameAnnouncementEntity>();
+        db.CodeFirst.InitTables(typeof(GameAnnouncementEntity), typeof(ApplicationEntity), typeof(GameAreaEntity));
+        ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = 915001, Code = "wire", Name = "wire", IsEnabled = true, IsDeleted = false });
+        ReadServiceTestAuthorization.Insert(db, new GameAreaEntity { Id = 915201, ApplicationId = 915001, IsEnabled = true, IsDeleted = false });
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var entity = new GameAnnouncementEntity
         {
@@ -61,6 +67,10 @@ public sealed class GameAnnouncementWireContractTests
         db.Insertable(entity).ExecuteCommand();
         var stored = db.Queryable<GameAnnouncementEntity>().Single(row => row.Id == entity.Id);
         var controller = new GameAnnouncementController(new SqlSugarRepository<GameAnnouncementEntity>(db));
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/api/GameAnnouncementService/ListByAreaId";
+        ClientIdentityTestContext.ApplyCredential(db, context, entity.ApplicationId);
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
         var result = await controller.ListByAreaId(new GameAnnouncementListRequest { Id = entity.AreaId!.Value, Language = entity.Language });
         var response = Assert.Single(result.Data!);
 

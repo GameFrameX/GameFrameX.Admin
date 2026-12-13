@@ -279,9 +279,9 @@ public sealed class OnlineUserHubAuthorizationTests
                 await database.GrantPlatformRoleAsync(SingleActionPlatformUserId, singlePlatformRoleId);
 
                 // 应用管理员模板角色（即使绑定同一菜单 ID，也不能越权调用平台级 Hub 推送）
-                var appId = await database.SeedApplicationAsync("HUB-APP");
+                var applicationId = await database.SeedApplicationAsync("HUB-APP");
                 var appAdminRoleId = await database.SeedRoleAsync("HUB-APP-ADMIN", RoleUsageEnum.ApplicationTemplate, true, allMenuIds.ToArray());
-                await database.SeedMembershipAsync(appId, AppAdminOnlyUserId, appAdminRoleId);
+                await database.SeedMembershipAsync(applicationId, AppAdminOnlyUserId, appAdminRoleId);
                 await database.GrantPlatformRoleAsync(AppAdminOnlyUserId, appAdminRoleId);
 
                 return new HubTestFixture(database);
