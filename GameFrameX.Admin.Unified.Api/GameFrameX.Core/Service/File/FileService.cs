@@ -52,7 +52,7 @@ public class FileService : IAdminApiController
     }
 
     /// <summary>
-    /// 获取文件分页列表
+    /// 先按应用、文件名和时间窗缩小候选，复核审计工作簿的主体与来源权限后再统计并分页。
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
@@ -61,13 +61,17 @@ public class FileService : IAdminApiController
     public async Task<SqlSugarPagedList<FileResponse>> PageAsync(PageFileRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_systemFileRepository.Context, "api/file/page");
-        var sources = await _systemFileRepository.AsQueryable()
+        var name = input.FileName?.Trim() ?? string.Empty;
+        var start = input.StartTime ?? 0;
+        var end = input.EndTime ?? long.MaxValue;
+        var candidates = _systemFileRepository.AsQueryable()
             .Where(file => file.FileScope == "Application" && file.ApplicationId == applicationId && file.IsDeleted == false)
-            .Select(file => file.SourceModule).Distinct().ToListAsync();
+            .WhereIF(name.Length > 0, file => (file.FileName ?? string.Empty).Contains(name))
+            .WhereIF(input.StartTime.HasValue && input.EndTime.HasValue, file => file.CreatedTime >= start && file.CreatedTime <= end);
+        var sources = await candidates.Clone().Select(file => file.SourceModule).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(_systemFileRepository.Context, applicationId, sources!);
-        var workbooks = await _systemFileRepository.AsQueryable()
-            .Where(file => file.ApplicationId == applicationId && file.FileScope == "Application" && file.IsDeleted == false
-                && (file.SourceModule!.ToLower() == "logoperation" || file.SourceModule.ToLower() == "logexception")
+        var workbooks = await candidates.Clone()
+            .Where(file => allowed.Contains(file.SourceModule!) && (file.SourceModule!.ToLower() == "logoperation" || file.SourceModule.ToLower() == "logexception")
                 && file.OwnerUserId == _currentUserContext.UserId && file.AuditSuperAdmin == _currentUserContext.SuperAdmin && file.AuditSources != null)
             .Select(file => new FileEntity { Id = file.Id, SourceModule = file.SourceModule, AuditSources = file.AuditSources }).ToListAsync();
         var readable = await MixedScopeReadGuard.ReadableSourcesAsync(_systemFileRepository.Context, applicationId,
@@ -79,16 +83,9 @@ public class FileService : IAdminApiController
             catch (GameFrameX.Core.Exceptions.BusinessException) { continue; }
             visible.AddRange(group.Where(file => Sources(file).All(readable.Contains)).Select(file => file.Id));
         }
-        var startTimestamp = input.StartTime ?? 0;
-        var endTimestamp = input.EndTime ?? long.MaxValue;
-
-        var page = await _systemFileRepository.AsQueryable()
-                                   .Where(file => file.FileScope == "Application" && file.ApplicationId == applicationId
-                                       && file.IsDeleted == false && allowed.Contains(file.SourceModule!)
+        var page = await candidates
+                                   .Where(file => allowed.Contains(file.SourceModule!)
                                        && ((file.SourceModule!.ToLower() != "logoperation" && file.SourceModule.ToLower() != "logexception") || visible.Contains(file.Id)))
-                                   .WhereIF(!string.IsNullOrWhiteSpace(input.FileName), u => (u.FileName ?? string.Empty).Contains((input.FileName ?? string.Empty).Trim()))
-                                   .WhereIF(input.StartTime.HasValue && input.EndTime.HasValue,
-                                            u => u.CreatedTime >= startTimestamp && u.CreatedTime <= endTimestamp)
                                    .OrderBy(u => u.CreatedTime, OrderByType.Desc)
                                    .Select<FileResponse>()
                                    .ToPagedListAsync(input.Page, input.PageSize);
