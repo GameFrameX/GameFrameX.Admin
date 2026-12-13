@@ -87,7 +87,9 @@ public sealed class OwnershipMigrationSchemaTests
         using var database = CreateDatabase(postgres, configId);
         // 与产品命名服务不同的连接先填充同一个 ORM 缓存键，复现 solution 中的调用顺序。
         using (var unconfigured = new SqlSugarClient(new ConnectionConfig {
-                   ConfigId = configId, DbType = DbType.Sqlite, ConnectionString = "DataSource=:memory:",
+                   ConfigId = configId,
+                   DbType = database.Db.CurrentConnectionConfig.DbType,
+                   ConnectionString = database.Db.CurrentConnectionConfig.ConnectionString,
                    InitKeyType = InitKeyType.Attribute,
                }))
         {
