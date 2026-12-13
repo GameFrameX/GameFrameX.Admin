@@ -218,8 +218,6 @@ public sealed class GameAreaMergeServiceTests
 
     [Theory]
     [InlineData(101, 101)]
-    [InlineData(101, 999)]
-    [InlineData(999, 102)]
     [InlineData(0, 102)]
     public async Task Create_RejectsInvalidServers(long target, long source)
     {
@@ -227,6 +225,19 @@ public sealed class GameAreaMergeServiceTests
         {
             var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("add").AddAsync(new() { TargetServerId = target, SourceServerIds = new() { source }, Reason = "合服" }));
             Assert.Equal((int)AreaMergeErrorCode.InvalidServers, exception.Code);
+        }
+    }
+
+    [Theory]
+    [InlineData(101, 999)]
+    [InlineData(999, 102)]
+    public async Task Create_HidesMissingServer(long target, long source)
+    {
+        using (var context = new GameAreaMergeTestContext())
+        {
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("add").AddAsync(new() { TargetServerId = target, SourceServerIds = new() { source }, Reason = "合服" }));
+            Assert.Equal(404, exception.HttpStatusCode);
+            Assert.Equal(20000001, exception.Code);
         }
     }
 

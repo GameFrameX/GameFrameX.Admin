@@ -238,8 +238,12 @@ INSERT INTO global_menu_endpoint_entity VALUES(11,411),(12,412),(13,412),(14,414
             Db.Insertable(new RoleEntity { Id = 201, Name = "reader", Code = "reader", IsEnabled = true, IsDeleted = false }).ExecuteCommand();
             Db.Insertable(new RoleEntity { Id = 202, Name = "mail", Code = "mail", IsEnabled = true, IsDeleted = false }).ExecuteCommand();
             Db.Insertable(new RoleEntity { Id = 299, Name = "other", Code = "other", Usage = GameFrameX.Entity.Enum.RoleUsageEnum.ApplicationTemplate, IsEnabled = true, IsDeleted = false }).ExecuteCommand();
-            foreach (var pair in new[] { (201L, 10L), (201L, 11L), (201L, 30L), (201L, 31L), (202L, 20L), (202L, 21L) })
-                Db.Insertable(new RoleMenuEntity { Id = 1000 + pair.Item1 + pair.Item2, RoleId = pair.Item1, MenuId = pair.Item2 }).ExecuteCommand();
+            foreach (var roleId in new[] { 201L, 202L })
+            {
+                var menuIds = roleId == 201 ? new[] { 10L, 11L, 30L, 31L } : new[] { 20L, 21L };
+                foreach (var menuId in menuIds)
+                    Db.Insertable(new RoleMenuEntity { Id = 1000 + roleId + menuId, RoleId = roleId, MenuId = menuId }).ExecuteCommand();
+            }
             // 真实旧结构没有用途列；其他应用的现有模板在兼容阶段恢复其显式用途。
             Db.Ado.ExecuteCommand("ALTER TABLE role_entity DROP COLUMN usage; ALTER TABLE role_entity DROP COLUMN is_application_administrator;");
         }

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Asset;
 using GameFrameX.Application.GmCenter.Asset.Dto;
 using GameFrameX.Application.ServerCenter.Online;
@@ -16,6 +17,7 @@ namespace GameFrameX.Core.Tests.Online.Asset;
 // Online 6xxx DuplicateRequest → 镜像 32500001 透传、跨作用域越界前置拒绝。
 public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
 {
+    private readonly ReadServiceTestAuthorization _authorization;
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"asset_grant_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
@@ -24,14 +26,15 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "online-asset-grant",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-asset-grant");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, "api/onlineAssetGrantCommand/grant", "api/onlineAssetGrantCommand/revoke");
         _db.CodeFirst.InitTables(
 
             typeof(GameAreaEntity));
@@ -54,7 +57,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         });
         var service = CreateService(fake);
 
-        var response = await service.GrantAsync(new OnlineAssetGrantRequest
+        var response = await _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -90,7 +93,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         fake.SetPayload(new OnlineAssetGrantAckResponse { TransactionId = "tx-2", Status = "Accepted", });
         var service = CreateService(fake);
 
-        var response = await service.GrantAsync(new OnlineAssetGrantRequest
+        var response = await _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -119,7 +122,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.GrantAsync(new OnlineAssetGrantRequest
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -144,7 +147,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.GrantAsync(new OnlineAssetGrantRequest
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -166,7 +169,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.GrantAsync(new OnlineAssetGrantRequest
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -192,7 +195,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         fake.SetPayload(new OnlineAssetGrantAckResponse { TransactionId = "tx-r1", Status = "Accepted", });
         var service = CreateService(fake);
 
-        var response = await service.RevokeAsync(new OnlineAssetRevokeRequest
+        var response = await _authorization.For("api/onlineAssetGrantCommand/revoke", service).RevokeAsync(new OnlineAssetRevokeRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -219,7 +222,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.RevokeAsync(new OnlineAssetRevokeRequest
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineAssetGrantCommand/revoke", service).RevokeAsync(new OnlineAssetRevokeRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -243,7 +246,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         fake.FailOn("grant_asset", new BusinessException((global::System.Enum)OnlineErrorCode.DuplicateRequest, "duplicate request"));
         var service = CreateService(fake);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.GrantAsync(new OnlineAssetGrantRequest
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
@@ -269,7 +272,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.GrantAsync(new OnlineAssetGrantRequest
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
         {
             ServerId = 9999,
             PlayerId = "player-1",
@@ -280,7 +283,8 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             },
         }));
 
-        Assert.Equal((int)OnlineErrorCode.ScopeDenied, exception.Code);
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal(20000001, exception.Code);
         Assert.Empty(fake.Calls);
     }
 
@@ -292,6 +296,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
 
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

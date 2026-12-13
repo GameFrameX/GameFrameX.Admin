@@ -139,6 +139,17 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
                     Add(plan, "file_entity", entry.FileId.ToString(CultureInfo.InvariantCulture), "UnknownMappedFile", "Explicit file scope mapping references a non-existent file_entity record.");
             }
         }
+        var completed = verify && OwnershipMigrationDatabaseGate.CompletedApplication(db) == context.ApplicationId;
+        // 按批读取核对登记，避免每条运行期日志触发目录和应用查询。
+        var hasRegistry = verify && db.DbMaintenance.IsAnyTable(ReviewTable, false);
+        var isolatedAudits = hasRegistry
+            ? db.Ado.GetDataTable($"SELECT table_name, record_key FROM {Q(ReviewTable)} WHERE reason_code='UnknownAuditSource'")
+                .Rows.Cast<DataRow>().GroupBy(r => (string)r["table_name"])
+                .ToDictionary(group => group.Key, group => group.Select(r => (string)r["record_key"]).ToHashSet(StringComparer.Ordinal))
+            : null;
+        var applicationIds = completed && db.DbMaintenance.IsAnyTable("application_entity", false)
+            ? db.Ado.SqlQuery<long>("SELECT id FROM application_entity").ToHashSet()
+            : new HashSet<long>();
         foreach (var table in plan.Tables.Values)
         {
             foreach (var row in table.Rows)
@@ -151,15 +162,20 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
                 }
                 if (Audit.Contains(table.Name))
                 {
-                    if (row.Number("application_id") > 0 || row.Text("event_scope") == "Global")
+                    var difference = new OwnershipMigrationDifference(table.Name, row.Key, "UnknownAuditSource", "No trusted event-object evidence; original row retained outside application and global audit.", false);
+                    var isolated = isolatedAudits?.GetValueOrDefault(table.Name)?.Contains(row.Key) == true;
+                    var scope = row.Text("event_scope");
+                    if (row.Number("application_id") != 0 || (scope.Length > 0 && scope != "Unknown"))
                     {
-                        Add(plan, table.Name, row.Key, "UnprovenAuditAttribution", "Historical audit requires independently confirmed event-object evidence; existing attribution is not overwritten.");
+                        // 初次迁移时全部视为存量。完成后，登记过的历史行仍禁止重新归类。
+                        if (completed && hasRegistry && !isolated && IsRuntimeAudit(table, row, applicationIds))
+                            continue;
+                        Add(plan, table.Name, row.Key, "UnprovenAuditAttribution", "Audit attribution conflicts with the migration boundary or runtime event scope.");
                         continue;
                     }
-                    var difference = new OwnershipMigrationDifference(table.Name, row.Key, "UnknownAuditSource", "No trusted event-object evidence; original row retained outside application and global audit.", false);
                     plan.Reviews.Add(difference);
                     plan.Result.Differences.Add(difference);
-                    if (verify && !ReviewExists(db, difference)) Add(plan, table.Name, row.Key, "AuditNotIsolated", "Pending audit review registry entry is missing.");
+                    if (verify && !isolated) Add(plan, table.Name, row.Key, "AuditNotIsolated", "Pending audit review registry entry is missing.");
                     continue;
                 }
                 if (Direct.Contains(table.Name) || Mixed.Contains(table.Name) || table.Name == ProfileTable)
@@ -631,7 +647,15 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         }
     }
 
-    private static bool ReviewExists(ISqlSugarClient db, OwnershipMigrationDifference difference) => db.DbMaintenance.IsAnyTable(ReviewTable, false) && Convert.ToInt64(db.Ado.GetScalar($"SELECT COUNT(*) FROM {Q(ReviewTable)} WHERE table_name=@table AND record_key=@key AND reason_code=@reason", new { table = difference.Table, key = difference.Key, reason = difference.Code }), CultureInfo.InvariantCulture) == 1;
+    private static bool IsRuntimeAudit(Table table, Row row, HashSet<long> applicationIds)
+    {
+        if (Platform.Contains(table.Name))
+            return row.Text("event_scope") == "Global" && row.Text("application_id").Length == 0;
+        var applicationId = row.Number("application_id");
+        return row.Text("event_scope") == "Application" && applicationId > 0 && !string.IsNullOrWhiteSpace(row.Text("source_module"))
+            && applicationIds.Contains(applicationId);
+    }
+
     private static HashSet<string> Names(string names) => names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(name => name + "_entity").ToHashSet(StringComparer.Ordinal);
     private static string Q(string identifier) => '"' + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + '"';
     private static void Add(Plan plan, string table, string key, string code, string detail) => plan.Result.Differences.Add(new(table, key, code, detail));

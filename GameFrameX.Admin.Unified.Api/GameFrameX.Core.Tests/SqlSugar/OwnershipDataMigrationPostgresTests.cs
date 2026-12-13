@@ -90,6 +90,25 @@ public sealed class OwnershipDataMigrationPostgresTests
     }
 
     [SkippableFact]
+    public void VerifyAfterCompletion_AcceptsScopedRuntimeAuditsAndKeepsHistoricalRowsIsolated()
+    {
+        using var database = Database();
+        using var db = Client(database);
+        Seed(db);
+        db.Ado.ExecuteCommand("CREATE TABLE application_entity(id bigint PRIMARY KEY); INSERT INTO application_entity VALUES(915001); CREATE TABLE log_operation_entity(id bigint PRIMARY KEY, event_scope text, application_id bigint, source_module text)");
+        var migration = new OwnershipDataMigration();
+        migration.Apply(db, Target);
+        db.Ado.ExecuteCommand("INSERT INTO system_log_operation_entity VALUES(802,'Global'); INSERT INTO log_operation_entity VALUES(803,'Application',915001,'applicationMember')");
+        var beforeCompletion = migration.Verify(db, Target);
+        Assert.Equal(2, beforeCompletion.Differences.Count(d => d.Blocking && d.Code == "UnprovenAuditAttribution"));
+        OwnershipMigrationDatabaseGate.MarkCompleted(db, Target.ApplicationId, "isolated-backup");
+        Assert.False(migration.Verify(db, Target).HasBlockingDifferences);
+        db.Ado.ExecuteCommand("UPDATE system_log_operation_entity SET event_scope='Global' WHERE id=801; INSERT INTO log_operation_entity VALUES(804,'Application',915001,NULL),(805,'Application',999999,'applicationMember'),(806,'Global',NULL,NULL)");
+        var rejected = migration.Verify(db, Target).Differences.Where(d => d.Blocking && d.Code == "UnprovenAuditAttribution");
+        Assert.Equal(new[] { "801", "804", "805", "806" }, rejected.Select(d => d.Key).Order().ToArray());
+    }
+
+    [SkippableFact]
     public void SharedIdentityOnlyAndAccountPayment_AreBlockingAndNeverCreateProfiles()
     {
         using var database = Database();
@@ -200,18 +219,18 @@ public sealed class OwnershipDataMigrationPostgresTests
 
     public static IEnumerable<object[]> ConflictingJobs()
     {
-        var mutations = new[]
+        var mutations = new Dictionary<string, string>
         {
-            ("UPDATE system_job_detail_entity SET job_scope='Application',application_id=915001 WHERE job_id='job_http'", "ConflictingJobScope"),
-            ("UPDATE system_job_detail_entity SET job_scope='Platform' WHERE job_id='GameMailDeliveryJob'", "ConflictingJobScope"),
-            ("UPDATE system_job_detail_entity SET job_id='job_http' WHERE job_id='GameMailDeliveryJob'", "DuplicateJobIdentity"),
-            ("UPDATE system_job_detail_entity SET job_scope='Application',application_id=915001 WHERE job_id='job_homeOnlineSample'", "ConflictingJobScope"),
-            ("UPDATE system_job_detail_entity SET application_id=915001 WHERE job_id='job_gameTimeJobDispatch'", "ConflictingJobScope"),
-            ("UPDATE system_job_detail_entity SET application_id=915002 WHERE job_id='GameMailDeliveryJob'", "ConflictingApplication"),
-            ("INSERT INTO system_job_trigger_entity VALUES(1,'missing-job')", "DanglingReference"),
+            ["UPDATE system_job_detail_entity SET job_scope='Application',application_id=915001 WHERE job_id='job_http'"] = "ConflictingJobScope",
+            ["UPDATE system_job_detail_entity SET job_scope='Platform' WHERE job_id='GameMailDeliveryJob'"] = "ConflictingJobScope",
+            ["UPDATE system_job_detail_entity SET job_id='job_http' WHERE job_id='GameMailDeliveryJob'"] = "DuplicateJobIdentity",
+            ["UPDATE system_job_detail_entity SET job_scope='Application',application_id=915001 WHERE job_id='job_homeOnlineSample'"] = "ConflictingJobScope",
+            ["UPDATE system_job_detail_entity SET application_id=915001 WHERE job_id='job_gameTimeJobDispatch'"] = "ConflictingJobScope",
+            ["UPDATE system_job_detail_entity SET application_id=915002 WHERE job_id='GameMailDeliveryJob'"] = "ConflictingApplication",
+            ["INSERT INTO system_job_trigger_entity VALUES(1,'missing-job')"] = "DanglingReference",
         };
         foreach (var postgres in new[] { false, true })
-            foreach (var mutation in mutations) yield return new object[] { postgres, mutation.Item1, mutation.Item2 };
+            foreach (var mutation in mutations) yield return new object[] { postgres, mutation.Key, mutation.Value };
     }
 
     [SkippableTheory]

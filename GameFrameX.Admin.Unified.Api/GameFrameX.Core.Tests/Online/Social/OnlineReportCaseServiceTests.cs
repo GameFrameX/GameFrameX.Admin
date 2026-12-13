@@ -1,10 +1,9 @@
+using GameFrameX.Core.Tests.Application;
 using System.Collections.Generic;
-using System.Security.Claims;
 using GameFrameX.Application.GmCenter.Social;
 using GameFrameX.Application.GmCenter.Social.Dto;
 using GameFrameX.Application.ServerCenter.Online;
 using GameFrameX.Application.PlayerCenter.GamePenalty;
-using GameFrameX.Core.Const;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Service.User;
@@ -29,26 +28,27 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
     private const long Area1001 = 2001;
     private const long OperatorUserId = 77;
 
+    private readonly ReadServiceTestAuthorization _authorization;
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"report_case_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
     public OnlineReportCaseServiceTests()
     {
-        // 专属 ConfigId：防静态实体信息缓存与其它 fixture 互抢（同 OnlineServerClientTests ctor 注释）。
         var config = new ConnectionConfig
         {
-            ConfigId = "report-case",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("report-case");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
+        _authorization = new ReadServiceTestAuthorization(_db, App100, OperatorUserId, "api/onlineReportCase/page", "api/onlineReportCase/handle");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity),
+            typeof(GameAppPlayerProfileEntity),
             typeof(GamePenaltyEntity));
     }
 
@@ -62,18 +62,18 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         var fake = new FakeOnlineServerClient();
         var service = CreateService(fake);
 
-        var response = await service.HandleAsync(new OnlineReportHandleRequest
+        var response = await _authorization.For("api/onlineReportCase/handle", service).HandleAsync(new OnlineReportHandleRequest
         {
             ServerId = Area1001,
             CaseId = "case-0001",
-            ReportedPlayerId = "player-9",
+            ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Mute,
             Reason = "辱骂他人",
             DurationMinutes = 60,
         });
 
         // 事实源：Mute 处罚一行，审计字段由服务端强制（Active + 当前操作人）。
-        var penalty = await _db.Queryable<GamePenaltyEntity>().FirstAsync(u => u.TargetId == "player-9");
+        var penalty = await _db.Queryable<GamePenaltyEntity>().FirstAsync(u => u.TargetId == "9009");
         Assert.NotNull(penalty);
         Assert.Equal(Area1001, penalty.AreaId);
         Assert.Equal(PenaltyTargetTypeEnum.Account, penalty.TargetType);
@@ -109,16 +109,16 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         var fake = new FakeOnlineServerClient();
         var service = CreateService(fake);
 
-        var response = await service.HandleAsync(new OnlineReportHandleRequest
+        var response = await _authorization.For("api/onlineReportCase/handle", service).HandleAsync(new OnlineReportHandleRequest
         {
             ServerId = Area1001,
             CaseId = "case-0002",
-            ReportedPlayerId = "player-9",
+            ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Dismiss,
             Reason = "证据不足",
         });
 
-        Assert.Equal(0, await _db.Queryable<GamePenaltyEntity>().CountAsync(u => u.TargetId == "player-9"));
+        Assert.Equal(0, await _db.Queryable<GamePenaltyEntity>().CountAsync(u => u.TargetId == "9009"));
         Assert.Equal(new[] { "update_report_case" }, fake.Calls.Select(u => u.Action).ToArray());
         Assert.Equal(OnlineReportCaseStatusKind.Rejected, Assert.IsType<OnlineReportCaseUpdateRequest>(fake.Calls[0].Request).Status);
 
@@ -139,11 +139,11 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         fake.FailOn("revoke_token", BusinessError.Oh(OnlineErrorCode.StateOperationForbidden));
         var service = CreateService(fake);
 
-        var response = await service.HandleAsync(new OnlineReportHandleRequest
+        var response = await _authorization.For("api/onlineReportCase/handle", service).HandleAsync(new OnlineReportHandleRequest
         {
             ServerId = Area1001,
             CaseId = "case-0003",
-            ReportedPlayerId = "player-9",
+            ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Ban,
             Reason = "恶意破坏对局",
             DurationMinutes = 1440,
@@ -169,11 +169,11 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         fake.FailOn("update_report_case", new InvalidOperationException("envelope broken"));
         var service = CreateService(fake);
 
-        var response = await service.HandleAsync(new OnlineReportHandleRequest
+        var response = await _authorization.For("api/onlineReportCase/handle", service).HandleAsync(new OnlineReportHandleRequest
         {
             ServerId = Area1001,
             CaseId = "case-0004",
-            ReportedPlayerId = "player-9",
+            ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Warn,
             Reason = "轻度违规",
         });
@@ -193,11 +193,11 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         await SeedScopeAsync();
         var service = CreateService(new FakeOnlineServerClient());
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.HandleAsync(new OnlineReportHandleRequest
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineReportCase/handle", service).HandleAsync(new OnlineReportHandleRequest
         {
             ServerId = Area1001,
             CaseId = "case-0005",
-            ReportedPlayerId = "player-9",
+            ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Mute,
             Reason = "辱骂他人",
             DurationMinutes = null,
@@ -223,7 +223,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
                     CaseId = "case-0001",
                     ServerId = Area1001,
                     ReporterPlayerId = "player-1",
-                    ReportedPlayerId = "player-9",
+                    ReportedPlayerId = "9009",
                     Scene = "chat",
                     MatchId = null,
                     ChatMessageId = "msg-1",
@@ -240,7 +240,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         });
         var service = CreateService(fake);
 
-        var page = await service.PageAsync(new PageOnlineReportCaseRequest
+        var page = await _authorization.For("api/onlineReportCase/page", service).PageAsync(new PageOnlineReportCaseRequest
         {
             ServerId = Area1001,
             Status = OnlineReportCaseStatusKind.Pending,
@@ -257,7 +257,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
 
         var item = Assert.Single(page.Items);
         Assert.Equal("case-0001", item.CaseId);
-        Assert.Equal("player-9", item.ReportedPlayerId);
+        Assert.Equal("9009", item.ReportedPlayerId);
         Assert.Equal("msg-1", item.ChatMessageId);
         Assert.Equal("cursor-2", page.NextCursor);
         Assert.True(page.HasMore);
@@ -265,7 +265,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
 
     private OnlineReportCaseService CreateService(IOnlineServerClient onlineServerClient)
     {
-        var userContext = CreateUserContext(OperatorUserId);
+        var userContext = new CurrentUserContext(new HttpContextAccessor());
         var factory = new OnlineScopeContextFactory(Repository<GameAreaEntity>());
         var linkService = new OnlinePenaltyLinkCommandService(
             Repository<GamePenaltyEntity>(),
@@ -282,10 +282,12 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
     private async Task SeedScopeAsync()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        ReadServiceTestAuthorization.Insert(_db, new GameAppPlayerProfileEntity { Id = 9010, ApplicationId = App100, UserId = 9009, IsDeleted = false });
 
         await _db.Insertable(new GameAreaEntity
         {
             Id = Area1001,
+            ApplicationId = App100,
             Name = "area-1001",
             Description = string.Empty,
             HttpManageUrl = "https://game-server.test",
@@ -311,15 +313,6 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
         return new SqlSugarRepository<T> { Context = _db, };
-    }
-
-    private static CurrentUserContext CreateUserContext(long userId)
-    {
-        var identity = new ClaimsIdentity("TestAuth");
-        identity.AddClaim(new Claim(ClaimConst.UserId, userId.ToString()));
-        var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity), };
-        var accessor = new HttpContextAccessor { HttpContext = httpContext, };
-        return new CurrentUserContext(accessor);
     }
 
     /// <summary>
@@ -375,6 +368,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
 
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {

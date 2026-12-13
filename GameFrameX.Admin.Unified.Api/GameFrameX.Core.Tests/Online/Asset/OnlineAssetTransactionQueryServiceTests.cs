@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Asset;
 using GameFrameX.Application.GmCenter.Asset.Dto;
 using GameFrameX.Application.ServerCenter.Online;
@@ -14,6 +15,8 @@ namespace GameFrameX.Core.Tests.Online.Asset;
 // 空 TransactionId 兜底拒绝、区服不归属目标 App 拒绝。
 public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
 {
+    private const string DetailRoute = "api/onlineAssetTransactionQuery/detail";
+    private readonly ReadServiceTestAuthorization _authorization;
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"asset_detail_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
@@ -22,17 +25,16 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "online-asset-detail",
+            ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
-        _db = _scopeOwner.GetConnectionScope("online-asset-detail");
+        _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
-        _db.CodeFirst.InitTables(
-
-            typeof(GameAreaEntity));
+        _authorization = new ReadServiceTestAuthorization(_db, DetailRoute);
+        _db.CodeFirst.InitTables<GameAreaEntity>();
     }
 
     /// <summary>
@@ -119,18 +121,21 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
             TransactionId = "tx-1",
         }));
 
-        Assert.Equal((int)OnlineErrorCode.ScopeDenied, exception.Code);
+        Assert.Equal(404, exception.HttpStatusCode);
+        Assert.Equal((int)CommonErrorCode.NotFound, exception.Code);
         Assert.Empty(fake.Calls);
     }
 
     private OnlineAssetTransactionQueryService CreateService(IOnlineServerClient onlineServerClient)
     {
+        _authorization.Enter(DetailRoute);
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
         return new OnlineAssetTransactionQueryService(onlineServerClient, factory);
     }
 
     public void Dispose()
     {
+        _authorization.Dispose();
         _scopeOwner.Dispose();
         if (File.Exists(_dbPath))
         {
