@@ -220,6 +220,12 @@ for (const scenario of scenarios) {
           await page.goForward();
           expect((await nextCheck).ok()).toBe(true);
           await expect(page.locator('.home-kpi').first()).toBeVisible();
+          const activeTab = page.getByRole('tab', { name: /^运营首页/ });
+          await expect(activeTab).toBeVisible();
+          const refresh = page.waitForResponse(res => res.url().includes('/api/gameHome/overview') && res.request().method() === 'POST');
+          await activeTab.getByRole('button', { name: '刷新', exact: true }).click();
+          expect((await refresh).ok()).toBe(true);
+          expect(await page.evaluate(() => window.historyMembershipProbe)).toEqual({ checking: true, shell: false, dialog: false, oldText: false });
         }
       } else {
         await expect(application(target)).toBeEnabled();

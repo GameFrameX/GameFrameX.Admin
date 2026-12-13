@@ -1,12 +1,11 @@
 // tagsView 右键菜单操作集：刷新 / 关闭当前 / 关闭其它 / 关闭全部 / 全屏，以及菜单用到的工具方法。
 // 从 src/layout/navigationBars/tagsView/tagsView.vue 原样迁入，逻辑零改动。
 // 与容器（tagsView.vue）存在双向调用，故通过 deps 注入：setTagsViewHighlight / addTagsView / tagsViewList / getRoutePath。
-import {nextTick, type Ref} from 'vue';
-import {useRouter, useRoute} from 'vue-router';
+import {type Ref} from 'vue';
+import {useRouter, useRoute, type RouteLocationRaw} from 'vue-router';
 import {showWarning} from '/@/utils/message';
 import {useTagsViewRoutesStore} from '/@/stores/tagsViewRoutes';
 import {useKeepAliveNamesStore} from '/@/stores/keepAliveNames';
-import mittBus from '/@/utils/mitt';
 import {t} from '/@/i18n/index';
 
 export interface UseTagsContextMenuDeps {
@@ -50,24 +49,10 @@ export function useTagsContextMenu(deps: UseTagsContextMenuDeps) {
       return `${v.path}${path.replace(/^&/, '?')}`;
     }
   };
-  // 2、刷新当前 tagsView：
-  const refreshCurrentTagsView = async (fullPath: string) => {
-    const decodeURIPath = decodeURI(fullPath);
-    let item: RouteToFrom = {};
-    tagsViewList.value.forEach((v: RouteItem) => {
-      v.transUrl = transUrlParams(v);
-      if (v.transUrl) {
-        if (v.transUrl === transUrlParams(v)) item = v;
-      } else {
-        if (v.path === decodeURIPath) item = v;
-      }
-    });
-    if (!item) return false;
-    await storesKeepALiveNames.delCachedView(item);
-    mittBus.emit('onTagsViewRefreshRouterView', fullPath);
-    nextTick(() => {
-      if (item.meta?.isKeepAlive) storesKeepALiveNames.addCachedView(item);
-    });
+  // 标签页的刷新按钮和右键菜单都从守卫重入，不能直接激活已缓存的组件。
+  const refreshCurrentTagsView = (location: RouteLocationRaw) => {
+    const target = router.resolve(location);
+    return router.push({path: target.path, query: target.query, hash: target.hash, force: true, replace: target.fullPath === route.fullPath});
   };
   // 3、关闭当前 tagsView：如果是设置了固定的（isAffix），不可以关闭
   const closeCurrentTagsView = (path: string) => {
@@ -163,12 +148,10 @@ export function useTagsContextMenu(deps: UseTagsContextMenuDeps) {
     if (!getCurrentRouteItem(item)) return showWarning(t('message.layout.tagsView.invalidPathWarning'));
     const {path, name, params, query, meta, url} = getCurrentRouteItem(item);
     switch (item.contextMenuClickId) {
-      case 0:
-        // 刷新当前
-        if (meta.isDynamic) await router.push({name, params});
-        else await router.push({path, query});
-        refreshCurrentTagsView(route.fullPath);
+      case 0: {
+        await refreshCurrentTagsView(meta.isDynamic ? {name, params} : {path, query});
         break;
+      }
       case 1:
         // 关闭当前
         closeCurrentTagsView(path);

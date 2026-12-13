@@ -16,13 +16,12 @@
 </template>
 
 <script setup lang="ts" name="layoutParentView">
-import {defineAsyncComponent, computed, reactive, onBeforeMount, onUnmounted, nextTick, watch, onMounted} from 'vue';
+import {defineAsyncComponent, computed, reactive, nextTick, watch, onMounted} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
 import {storeToRefs} from 'pinia';
 import {useKeepAliveNamesStore} from '../../stores/keepAliveNames';
 import {useThemeConfigStore} from '../../stores/themeConfig';
 import {useTagsViewRoutesStore} from '../../stores/tagsViewRoutes';
-import mittBus from '../../utils/mitt';
 import {useApplicationStore} from '../../stores/application';
 import ApplicationEmpty from '../../components/application-selector/ApplicationEmpty.vue';
 
@@ -80,15 +79,6 @@ watch(() => application.ready, ready => {
     getIframeListRoutes();
   }
 });
-const refreshView = (fullPath: string) => {
-  state.refreshRouterViewKey = '';
-  state.iframeRefreshKey = '';
-  nextTick(() => {
-    state.refreshRouterViewKey = fullPath;
-    state.iframeRefreshKey = fullPath;
-  });
-};
-onBeforeMount(() => mittBus.on('onTagsViewRefreshRouterView', refreshView));
 // 页面加载时
 onMounted(() => {
   getIframeListRoutes();
@@ -101,10 +91,6 @@ onMounted(() => {
       cachedViews.value = tagsViewArr.filter((item) => item.meta?.isKeepAlive).map((item) => item.name as string);
     }, 0);
   });
-});
-// 页面卸载时
-onUnmounted(() => {
-  mittBus.off('onTagsViewRefreshRouterView', refreshView);
 });
 // 监听路由变化，防止 tagsView 多标签时，切换动画消失
 // https://toscode.gitee.com/lyt-top/vue-next-admin/pulls/38/files
