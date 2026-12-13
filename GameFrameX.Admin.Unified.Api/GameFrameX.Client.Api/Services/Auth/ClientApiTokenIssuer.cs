@@ -33,7 +33,7 @@ public sealed class ClientApiTokenIssuer
     /// <summary>
     /// 为登录后的游戏账号签发 Client API 访问令牌。
     /// </summary>
-    public async Task<ClientApiTokenResponse> IssueAsync(GameUserEntity user, string provider, long applicationId = 0)
+    public async Task<ClientApiTokenResponse> IssueAsync(GameUserEntity user, string provider, long applicationId = 0, string? sessionKeyId = null)
     {
         var policy = await _optionsProvider.GetTokenPolicyAsync();
         var signingKey = policy.SigningKey
@@ -56,7 +56,7 @@ public sealed class ClientApiTokenIssuer
                 new Claim("applicationId", applicationId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 new Claim("status", user.Status.ToString()),
                 new Claim("provider", provider ?? string.Empty),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
+                new Claim(JwtRegisteredClaimNames.Jti, sessionKeyId ?? Guid.NewGuid().ToString("N")),
             }),
             SigningCredentials = CreateSigningCredentials(signingKey, "client-api-hmac-v1"),
         };
@@ -133,7 +133,7 @@ public sealed class ClientApiTokenIssuer
                          claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Sub)?.Value;
         long.TryParse(claims.FirstOrDefault(c => c.Type == "applicationId")?.Value, out var applicationId);
         return tokenUse == ClientApiAccessTokenUse && long.TryParse(userIdText, out var userId)
-                   ? new ClientApiTokenValidationResponse(true, userId, applicationId)
+                   ? new ClientApiTokenValidationResponse(true, userId, applicationId) { SessionKeyId = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Jti)?.Value }
                    : ClientApiTokenValidationResponse.Fail;
     }
 

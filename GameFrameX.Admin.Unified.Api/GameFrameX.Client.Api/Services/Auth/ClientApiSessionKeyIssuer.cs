@@ -27,7 +27,7 @@ public sealed class ClientApiSessionKeyIssuer
     /// </summary>
     /// <param name="expireAtUnixSeconds">到期时间（Unix 秒），与 AccessToken ExpireTime 对齐。</param>
     /// <param name="applicationId">服务端确认的应用归属；不得使用零值或请求头猜测。</param>
-    public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds, long applicationId)
+    public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds, long applicationId, string? sessionKeyId = null)
     {
         if (applicationId <= 0) throw new BadHttpRequestException("缺少可信应用上下文", 403);
         var now = TimerHelper.UnixTimeSeconds();
@@ -42,7 +42,7 @@ public sealed class ClientApiSessionKeyIssuer
         var entity = new SessionKeyEntity
         {
             ApplicationId = applicationId,
-            Kid = Guid.NewGuid().ToString("N"),
+            Kid = sessionKeyId ?? Guid.NewGuid().ToString("N"),
             Secret = GameFrameX.Core.Service.Business.SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = now,
             ExpireTime = expireAtUnixSeconds,
