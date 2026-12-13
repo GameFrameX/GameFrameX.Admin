@@ -17,7 +17,7 @@ import time
 import urllib.error
 import urllib.request
 
-from business_fixture_data import legacy_order_export
+from business_fixture_data import legacy_order_export, seed_reconciliation, write_reconciliation_receipt
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -250,15 +250,7 @@ class Fixture:
                                   dispatches=(self.work/'receiver-paths.log').read_text().splitlines())))
         elif args == ['seed-reconciliation']:
             app = self.c['business']['applications']['B']
-            order = 941500405
-            self.insert('game_order_entity', dict(id=order, application_id=app, area_id=941500002, role_id='941500102',
-                account_id='941500202', order_id='Business reconciliation', amount=101, status=2, content='{"RewardsItem":[]}',
-                sku=941500502, pay_channel='acceptance', provider_transaction_id='reconciliation', is_deleted=False))
-            key = f'purchase:{app}:{order}'
-            self.insert('game_order_fulfillment_entity', dict(id=941500905, order_id=order, application_id=app, role_id='941500102',
-                area_id=941500002, account_id='941500202', amount=101, type=1, status=5, idempotency_key=key, dispatch_protocol='keyed',
-                pay_channel='acceptance', items_json='[]', is_deleted=False))
-            save(self.work/'purchase-receipt.json', dict(orderId=order, idempotencyKey=key, granted=True))
+            save(self.work/'purchase-receipt.json', seed_reconciliation(self.insert, app))
             print('Synthetic receipt installed')
         elif len(args) == 3 and args[0] == 'switch':
             _, label, kind = args
@@ -322,13 +314,7 @@ def receiver(work):
             else:
                 payload = self.rfile.read(int(self.headers.get('Content-Length', '0')))
             body = lower(json.loads(payload))
-            if self.path == '/B/game/api/query_player_send_item':
-                receipt = json.loads((work/'purchase-receipt.json').read_text())
-                valid = body.get('orderId') == receipt['orderId'] and body.get('idempotencyKey') == receipt['idempotencyKey']
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/json')
-                self.end_headers()
-                self.wfile.write(json.dumps({'code': 0 if valid else 1, 'data': json.dumps(receipt) if valid else None}).encode())
+            if write_reconciliation_receipt(self, work, body):
                 return
             roles = body.get('roles', [body.get('playerId')])
             allowed = {'/A/game/api/post_mail': [941500101], '/B/game/api/post_mail': [941500102], '/B/game/api/req_player_send_item': [941500102]}

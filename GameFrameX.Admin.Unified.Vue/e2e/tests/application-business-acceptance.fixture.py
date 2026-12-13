@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'e2e'))
-from business_fixture_data import legacy_order_export
+from business_fixture_data import legacy_order_export, seed_reconciliation, write_reconciliation_receipt
 
 def lower(value):
     return {key[0].lower() + key[1:]: item for key, item in value.items()}
@@ -57,6 +57,11 @@ def command():
         print(json.dumps(snapshot(config)))
         return
     action = sys.argv[1]
+    if action == 'seed-reconciliation':
+        with database(config) as db:
+            receipt = seed_reconciliation(lambda table, values: insert(db, table, values), int(config['applications']['B']))
+        Path(config['deliveries']).with_name('purchase-receipt.json').write_text(json.dumps(receipt))
+        return
     if action == 'reject-next-shipment':
         Path(config['deliveries']).with_name('reject-next-shipment').touch()
         return
@@ -127,6 +132,8 @@ def run():
                 else:
                     payload = self.rfile.read(int(self.headers.get('Content-Length', '0')))
                 body = lower(json.loads(payload))
+                if write_reconciliation_receipt(self, work, body):
+                    return
                 roles = body.get('roles', [body.get('playerId')])
                 allowed = {'/A/game/api/post_mail': [941500101], '/B/game/api/post_mail': [941500102], '/B/game/api/req_player_send_item': [941500102]}
                 valid = self.path in allowed and roles == allowed[self.path]
@@ -170,6 +177,7 @@ def run():
             'order': role('business_order', ['gameOrderEntity:page', 'gameOrderEntity:detail']),
             'mailPage': role('business_mail_page', ['gameMailEntity:page', 'gameMailEntity:send']),
             'orderPage': role('business_order_page', ['gameOrderEntity:page']),
+            'reconcile': role('business_reconcile', ['gameOrderFulfillmentEntity:page', 'gameOrderFulfillmentEntity:resend']),
             'export': role('business_export', ['gameOrderEntity:export']),
             'send': role('business_send', ['gameOrderEntity:send']),
         }
