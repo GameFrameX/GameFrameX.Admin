@@ -19,4 +19,38 @@ internal static class EndpointImplementationIdentity
 
         return chain;
     }
+
+    internal static IEnumerable<MethodInfo> InterfaceSlots(Type concreteType, MethodInfo method)
+    {
+        var slots = new HashSet<MethodInfo>();
+        foreach (var contract in concreteType.GetInterfaces())
+        {
+            var map = concreteType.GetInterfaceMap(contract);
+            for (var i = 0; i < map.TargetMethods.Length; i++)
+                if (map.TargetMethods[i] == method || (method.IsVirtual && map.TargetMethods[i].GetBaseDefinition() == method.GetBaseDefinition()))
+                    slots.Add(map.InterfaceMethods[i]);
+        }
+
+        return slots.OrderBy(Signature, StringComparer.Ordinal);
+    }
+
+    internal static string Of(Type concreteType, MethodInfo method)
+        => TypeName(concreteType) + "|" + string.Join(">", Overrides(method).Select(Signature))
+           + "|" + string.Join("&", InterfaceSlots(concreteType, method).Select(Signature));
+
+    internal static string Signature(MethodInfo method)
+        => TypeName(method.DeclaringType!) + "::" + method.Name + "("
+           + string.Join(",", method.GetParameters().Select(p => (p.IsOut ? "out " : p.IsIn ? "in " : "") + TypeName(p.ParameterType)))
+           + ")->" + TypeName(method.ReturnType);
+
+    private static string TypeName(Type type)
+    {
+        if (type.IsByRef) return TypeName(type.GetElementType()!) + "&";
+        if (type.IsPointer) return TypeName(type.GetElementType()!) + "*";
+        if (type.IsArray) return TypeName(type.GetElementType()!) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
+        if (type.IsGenericParameter) return (type.DeclaringMethod == null ? "!" : "!!") + type.GenericParameterPosition;
+        var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+        var name = definition.Assembly.GetName().Name + ":" + definition.FullName;
+        return type.IsGenericType ? name + "<" + string.Join(",", type.GetGenericArguments().Select(TypeName)) + ">" : name;
+    }
 }
