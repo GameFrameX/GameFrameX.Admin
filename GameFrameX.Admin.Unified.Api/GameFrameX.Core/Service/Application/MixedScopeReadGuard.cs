@@ -15,7 +15,7 @@ public static class MixedScopeReadGuard
         var userId = await RequireSubjectAsync(database);
         var entry = await EntryAsync(database, route, method, true);
         var context = new HttpContextAccessor().HttpContext!;
-        if (!EndpointRouteVerification.Matches(context, method, entry.RoutePath))
+        if (!EndpointRouteVerification.MatchesCatalogRoute(context, method, entry.RoutePath))
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         if (!new CurrentUserContext(new HttpContextAccessor()).SuperAdmin)
         {

@@ -10,8 +10,8 @@ public static class ApplicationReadGuard
     {
         var context = new HttpContextAccessor().HttpContext;
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
-        var method = ApiEndpointIdentity.NormalizeHttpMethod(httpMethod);
-        if (context?.User.Identity?.IsAuthenticated != true || !EndpointRouteVerification.Matches(context, method, path))
+        var method = httpMethod.ToUpperInvariant();
+        if (context?.User.Identity?.IsAuthenticated != true || !EndpointRouteVerification.MatchesDeclaredRoute(context, method, path))
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         if (!long.TryParse(context.User.FindFirst(ClaimConst.UserId)?.Value, out var userId)
             || !await AuthenticatedSubjectValidator.IsActiveAsync(database, userId))

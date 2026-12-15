@@ -276,7 +276,7 @@ public class ApplicationAuthorizationService
     internal static bool IsDeclaredReadAction(EndpointPermissionEntry entry)
     {
         var context = new HttpContextAccessor().HttpContext;
-        if (!EndpointRouteVerification.Matches(context, entry.HttpMethod, entry.RoutePath))
+        if (!EndpointRouteVerification.MatchesCatalogRoute(context, entry.HttpMethod, entry.RoutePath))
             return false;
         return context!.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.MethodInfo
             .IsDefined(typeof(ApplicationReadActionAttribute), true) == true;

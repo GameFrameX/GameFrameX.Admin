@@ -144,14 +144,14 @@ public sealed class EndpointPermissionCatalogTests : AuthorizationPipelineTestSu
     public void RouteVerification_RequiresActualDescriptorMethodAndPath()
     {
         var context = new DefaultHttpContext();
-        Assert.False(EndpointRouteVerification.Matches(context, "POST", "api/a/page"));
-        Assert.False(EndpointRouteVerification.Matches(null, "POST", "api/a/page"));
+        Assert.False(EndpointRouteVerification.MatchesDeclaredRoute(context, "POST", "api/a/page"));
+        Assert.False(EndpointRouteVerification.MatchesDeclaredRoute(null, "POST", "api/a/page"));
         context.Request.Method = "POST";
         context.SetEndpoint(new Microsoft.AspNetCore.Routing.RouteEndpoint(_ => Task.CompletedTask, Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory.Parse("api/A/Page"), 0, EndpointMetadataCollection.Empty, "x"));
-        Assert.True(EndpointRouteVerification.Matches(context, "post", "api/a/page"));
-        Assert.False(EndpointRouteVerification.Matches(context, "GET", "api/a/page"));
-        Assert.False(EndpointRouteVerification.Matches(context, "POST", "api/a/detail"));
+        Assert.True(EndpointRouteVerification.MatchesDeclaredRoute(context, "post", "api/a/page"));
+        Assert.False(EndpointRouteVerification.MatchesDeclaredRoute(context, "GET", "api/a/page"));
+        Assert.False(EndpointRouteVerification.MatchesDeclaredRoute(context, "POST", "api/a/detail"));
         context.User = new ClaimsPrincipal();
-        Assert.True(EndpointRouteVerification.Matches(context, "POST", "/api/a/page/"));
+        Assert.True(EndpointRouteVerification.MatchesDeclaredRoute(context, "POST", "/api/a/page/"));
     }
 }
