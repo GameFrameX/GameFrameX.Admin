@@ -36,6 +36,13 @@ public static class SqlSugarSetup
         ICache cache,
         IHttpContextAccessor httpContextAccessor)
     {
+        PrepareSqlSugar(services, configuration, hostEnvironment, cache, httpContextAccessor)();
+    }
+
+    /// <summary>注册主库依赖，返回须在端点校验通过后执行的数据库初始化操作。</summary>
+    public static Action PrepareSqlSugar(this IServiceCollection services,
+        IConfiguration configuration, IHostEnvironment hostEnvironment, ICache cache, IHttpContextAccessor httpContextAccessor)
+    {
         // 注册雪花Id-支持分布式
         var effectiveTypes = ProjectTypeCatalog.EffectiveTypes;
         SqlSugarFilter.Configure(cache, httpContextAccessor, effectiveTypes);
@@ -63,7 +70,7 @@ public static class SqlSugarSetup
         services.AddSingleton<ISqlSugarClient>(sqlSugar); // 单例注册
         services.AddScoped(typeof(SqlSugarRepository<>)); // 仓储注册
         // 初始化数据库表结构及种子数据
-        InitDatabase(sqlSugar, connectionConfig, effectiveTypes);
+        return () => InitDatabase(sqlSugar, connectionConfig, effectiveTypes);
     }
 
     /// <summary>

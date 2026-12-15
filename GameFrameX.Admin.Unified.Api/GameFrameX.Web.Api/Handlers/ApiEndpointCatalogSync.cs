@@ -39,6 +39,12 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         _logger = logger;
     }
 
+    internal static void ValidateBeforeInitialization(IServiceProvider services)
+    {
+        var descriptors = services.GetRequiredService<IActionDescriptorCollectionProvider>();
+        CollectLiveEndpoints(descriptors, out _);
+    }
+
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         using var scope = _serviceProvider.CreateScope();
