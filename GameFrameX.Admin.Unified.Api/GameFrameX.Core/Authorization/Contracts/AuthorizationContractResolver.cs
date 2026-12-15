@@ -295,25 +295,9 @@ public static class AuthorizationContractResolver
 
     private static string Name(MethodInfo method) => method.DeclaringType!.FullName + "::" + method.Name;
 
-    /// <summary>同一虚方法链，从最派生到最初声明；用 <c>GetBaseDefinition</c> 逐层回溯，隐藏方法不并入。</summary>
+    /// <summary>从最派生的声明逐层枚举同一虚槽，保留中间覆写。</summary>
     internal static IReadOnlyList<MethodInfo> VirtualChain(MethodInfo action)
-    {
-        var chain = new List<MethodInfo> { action };
-        var current = action;
-        while (true)
-        {
-            var baseDefinition = current.GetBaseDefinition();
-            if (baseDefinition == current || baseDefinition.DeclaringType == current.DeclaringType)
-            {
-                break;
-            }
-
-            chain.Add(baseDefinition);
-            current = baseDefinition;
-        }
-
-        return chain;
-    }
+        => EndpointImplementationIdentity.Overrides(action);
 
     /// <summary>类继承链，从具体服务到最基类；不含 object。</summary>
     internal static IReadOnlyList<Type> ClassChain(Type concreteType)

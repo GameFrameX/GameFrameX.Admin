@@ -141,19 +141,39 @@ public sealed class AuthorizationContractResolverTests
             Assert.Equal(full.Scope, masked.Scope);
             Assert.Equal(AuthorizationIdentity.Authenticated, full.Identity);
             Assert.Equal(AuthorizationScope.Application, full.Scope);
-            // 完整解析列出两层声明（覆写与基类），屏蔽后只剩基类那一层；基类契约是唯一剩余来源。
+            // 迁移后的真实服务必须只从基类取得读约束；覆写恢复重复声明时用例应失败。
             var baseType = method.GetBaseDefinition().DeclaringType!;
             var overrideSource = type.FullName + "::GetAsync";
             var baseSource = baseType.FullName + "::GetAsync";
-            Assert.Equal(new[] { baseSource, overrideSource }.OrderBy(v => v, StringComparer.Ordinal), full.Sources.Where(s => s.Marker == AuthorizationMarker.ApplicationReadAction).Select(s => s.Source).OrderBy(v => v, StringComparer.Ordinal));
+            Assert.False(method.IsDefined(typeof(ApplicationReadActionAttribute), inherit: false));
+            Assert.Equal(new[] { baseSource }, full.Sources.Where(s => s.Marker == AuthorizationMarker.ApplicationReadAction).Select(s => s.Source));
             Assert.StartsWith("GameFrameX.Core.Service.Base.GenericCrudService`5[", baseSource);
-            Assert.Equal(new[] { baseSource }, masked.Sources.Where(s => s.Marker == AuthorizationMarker.ApplicationReadAction).Select(s => s.Source));
-            Assert.Contains(full.Reasons, r => r.Contains(overrideSource) && r.Contains(baseSource));
+            Assert.Equal(full.Sources, masked.Sources);
             var maskedReason = Assert.Single(masked.Reasons, r => r.StartsWith("read-action=true"));
             Assert.Contains(baseSource, maskedReason);
             Assert.DoesNotContain(overrideSource, maskedReason);
         }
     }
+
+    [Fact]
+    public void VirtualSlotKeepsIntermediateReadConstraint()
+    {
+        var type = typeof(FinalReadService);
+        var method = type.GetMethod(nameof(FinalReadService.Read))!;
+        var description = AuthorizationContractResolver.Resolve(new AuthorizationActionInput(type, method, "POST", "api/reference/read"));
+        Assert.True(description.IsReadAction);
+        Assert.Collection(AuthorizationContractResolver.VirtualChain(method),
+            m => Assert.Equal(type, m.DeclaringType),
+            m => Assert.Equal(typeof(IntermediateReadService), m.DeclaringType),
+            m => Assert.Equal(typeof(RootReadService), m.DeclaringType));
+    }
+
+    private class RootReadService { public virtual void Read() { } }
+    private class IntermediateReadService : RootReadService
+    {
+        [ApplicationReadAction] public override void Read() { }
+    }
+    private sealed class FinalReadService : IntermediateReadService { public override void Read() { } }
 
     /// <summary>A04：类默认不覆盖方法例外——本人操作保持仅登录，账号管理仍按平台；既有业务校验不变。</summary>
     [Fact]
