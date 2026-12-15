@@ -109,9 +109,10 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
         }
         catch (Exception exception)
         {
-            // 关键逻辑：目录刷新失败时无法确认端点有效性，授权一律拒绝；只记录端点与失败原因，不记录账号或业务数据。
-            httpContext.RequestServices.GetRequiredService<ILogger<JwtHandler>>().LogError(exception, "端点权限目录不可用，已拒绝 {EndpointKey}。", endpointKey);
-            return false;
+            // 读取中断时尚未取得目录版本。只记录故障类型，保留原异常供上层处理。
+            httpContext.RequestServices.GetRequiredService<ILogger<JwtHandler>>().LogError(
+                "端点 {EndpointKey} 的权限目录读取中断，未取得目录版本。故障类型为 {FailureType}。", endpointKey, exception.GetType().Name);
+            throw;
         }
 
         if (map == null || map.Count == 0 || !map.TryGetValue(endpointKey, out var entry))
