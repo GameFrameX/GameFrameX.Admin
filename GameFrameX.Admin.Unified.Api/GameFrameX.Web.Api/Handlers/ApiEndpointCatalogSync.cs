@@ -1,5 +1,6 @@
 using System.Reflection;
 using GameFrameX.Core.Authorization;
+using GameFrameX.Core.Authorization.Contracts;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Core.Enum;
@@ -51,13 +52,12 @@ public sealed class ApiEndpointCatalogSync : IHostedService
 
         // 仅 Admin 主机（Web.Entry）运行：Client.Api/Hub.Api 没有 SystemCacheService 等依赖。
         // 通过是否存在 SystemCacheService 判定（上面 GetRequiredService 已会在缺失时抛异常，这里只做早退日志）。
-        Dictionary<string, LiveEndpoint> liveEndpoints = new(StringComparer.OrdinalIgnoreCase);
+        // 关键逻辑：先按契约解析全部实际动作并完成阻断诊断，再进入任何写库步骤；诊断不通过时目录不发布，Host 直接失败。
+        var liveEndpoints = CollectLiveEndpoints(actionDescriptors, out var differences);
         var now = TimerHelper.UnixTimeSeconds();
-
 
         var tran = await endpointRepository.Context.Ado.UseTranAsync(async () =>
         {
-            liveEndpoints = CollectLiveEndpoints(actionDescriptors);
             await ReconcileEndpointsAsync(endpointRepository, liveEndpoints, now);
             await MigrateBindingsFromMenuPermissionAsync(menuRepository, endpointRepository, bindingRepository);
             await AutoBindUnboundEndpointsAsync(endpointRepository, bindingRepository, menuRepository, now);
@@ -71,7 +71,13 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         InvalidateAuthorizationCaches(cache);
         var snapshot = await WarmEndpointPermissionCacheAsync(endpointRepository, bindingRepository, cache);
 
-        _logger.LogInformation("ApiEndpointCatalogSync 完成：活端点 {Live}，登录态白名单 {AuthOnly}，目录快照版本 {Version}。", liveEndpoints.Count, liveEndpoints.Values.Count(e => e.IsAuthenticatedOnly), snapshot.Version);
+        // 只读对照的结论只记录端点键、维度、规则与计数，不含账号或业务数据。
+        foreach (var difference in differences)
+        {
+            _logger.LogWarning("端点授权对照差异：{EndpointKey} 维度 {Dimension} {Previous} -> {Current}，来源 {Sources}。", difference.Key, difference.Dimension, difference.Previous, difference.Current, difference.Sources);
+        }
+
+        _logger.LogInformation("ApiEndpointCatalogSync 完成：活端点 {Live}，登录态白名单 {AuthOnly}，目录快照版本 {Version}，对照差异 {Differences}。", liveEndpoints.Count, liveEndpoints.Values.Count(e => e.IsAuthenticatedOnly), snapshot.Version, differences.Count);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -87,11 +93,14 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     }
 
     /// <summary>
-    /// 枚举 MVC 发现的活端点，归一化为 (HttpMethod, RoutePath) → 元数据。
+    /// 枚举 MVC 发现的全部实际动作，按完整键 (HttpMethod, RoutePath) 用契约解析器生成登记所需的标记，并与端点元数据直接读到的标记做只读对照。
+    /// 阻断诊断（相互排斥的声明、接口上的声明、重复键）或新旧语义差异都会在写库前抛出，目录不发布。
     /// </summary>
-    private Dictionary<string, LiveEndpoint> CollectLiveEndpoints(IActionDescriptorCollectionProvider provider)
+    private Dictionary<string, LiveEndpoint> CollectLiveEndpoints(IActionDescriptorCollectionProvider provider, out IReadOnlyList<AuthorizationCatalogDifference> differences)
     {
-        var map = new Dictionary<string, LiveEndpoint>(StringComparer.OrdinalIgnoreCase);
+        var inputs = new List<AuthorizationActionInput>();
+        var metadataFlags = new Dictionary<string, AuthorizationEndpointFlags>(StringComparer.OrdinalIgnoreCase);
+        var displays = new Dictionary<string, EndpointDisplay>(StringComparer.OrdinalIgnoreCase);
         foreach (var ad in provider.ActionDescriptors.Items)
         {
             if (ad is not ControllerActionDescriptor cad)
@@ -117,20 +126,17 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 continue;
             }
 
-            var isPublic = cad.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any()
-                           || cad.MethodInfo.GetCustomAttribute<AllowAnonymousAttribute>() != null;
-            // 「仅需登录」档与匿名档同源判定：直接扫 [AuthenticatedOnly] 特性（声明即登记），
-            // 不再经由手写路由清单 → 中转表 → HashSet 三跳，routePath 由 ActionDescriptor 现算，登记侧与路由侧不可能漂移。
-            var isAuthenticatedOnly = cad.EndpointMetadata.OfType<AuthenticatedOnlyAttribute>().Any()
-                                      || cad.MethodInfo.GetCustomAttribute<AuthenticatedOnlyAttribute>() != null;
-            // 平台级操作按 [PlatformScoped] 特性登记；未登记的非公开、非仅需登录端点一律按目标应用的成员授权判定。
-            var isPlatformScoped = cad.EndpointMetadata.OfType<PlatformScopedAttribute>().Any()
-                                   || cad.MethodInfo.GetCustomAttribute<PlatformScopedAttribute>() != null;
-            var httpMethods = AdminApiEndpointMetadata.GetHttpMethods(cad.EndpointMetadata);
+            // 旧侧标记：与登记口径相同，直接读端点元数据（类级 + 方法级，含继承）与方法特性；只用于对照。
+            var flags = new AuthorizationEndpointFlags(
+                cad.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any() || cad.MethodInfo.GetCustomAttribute<AllowAnonymousAttribute>() != null,
+                cad.EndpointMetadata.OfType<AuthenticatedOnlyAttribute>().Any() || cad.MethodInfo.GetCustomAttribute<AuthenticatedOnlyAttribute>() != null,
+                cad.EndpointMetadata.OfType<PlatformScopedAttribute>().Any() || cad.MethodInfo.GetCustomAttribute<PlatformScopedAttribute>() != null,
+                cad.EndpointMetadata.OfType<MixedScopedAttribute>().Any() || cad.MethodInfo.GetCustomAttribute<MixedScopedAttribute>() != null,
+                cad.EndpointMetadata.OfType<ApplicationReadActionAttribute>().Any() || cad.MethodInfo.GetCustomAttribute<ApplicationReadActionAttribute>() != null);
 
             var display = TryGetApiDescriptionSettingsName(cad.MethodInfo) ?? cad.ActionName;
-
-            foreach (var httpMethod in httpMethods)
+            var concreteType = cad.ControllerTypeInfo.AsType();
+            foreach (var httpMethod in AdminApiEndpointMetadata.GetHttpMethods(cad.EndpointMetadata))
             {
                 var method = ApiEndpointIdentity.NormalizeHttpMethod(httpMethod);
                 var endpointKey = ApiEndpointIdentity.ToEndpointKey(method, routePath);
@@ -139,25 +145,41 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                     continue;
                 }
 
-                if (map.TryGetValue(endpointKey, out var existing))
-                {
-                    _logger.LogWarning("端点重复被多个方法占用，保留首个：{EndpointKey}（已有 {Prev}，跳过 {Skip}）",
-                                       endpointKey, existing.Controller + "." + existing.Action, cad.ControllerName + "." + cad.ActionName);
-                    continue;
-                }
-
-                map[endpointKey] = new LiveEndpoint
-                {
-                    HttpMethod = method,
-                    RoutePath = routePath,
-                    DisplayName = display,
-                    Controller = cad.ControllerName,
-                    Action = cad.ActionName,
-                    IsPublic = isPublic,
-                    IsAuthenticatedOnly = isAuthenticatedOnly,
-                    IsPlatformScoped = isPlatformScoped,
-                };
+                inputs.Add(new AuthorizationActionInput(concreteType, cad.MethodInfo, method, routePath));
+                metadataFlags.TryAdd(endpointKey, flags);
+                displays.TryAdd(endpointKey, new EndpointDisplay(display, cad.ControllerName, cad.ActionName));
             }
+        }
+
+        var resolution = AuthorizationContractResolver.ResolveCatalog(inputs);
+        if (resolution.Conflicts.Count > 0)
+        {
+            var details = string.Join("；", resolution.Conflicts.Select(c => c.Code + " " + c.Message + " 来源[" + string.Join(", ", c.Sources) + "]"));
+            throw new InvalidOperationException("端点授权契约校验失败，目录未发布：" + details);
+        }
+
+        differences = AuthorizationCatalogComparison.Compare(metadataFlags, resolution.Descriptions);
+        if (differences.Count > 0)
+        {
+            var details = string.Join("；", differences.Select(d => d.Key + " " + d.Dimension + " " + d.Previous + "->" + d.Current + " 来源[" + d.Sources + "]"));
+            throw new InvalidOperationException("端点授权契约与端点元数据不一致，目录未发布：" + details);
+        }
+
+        var map = new Dictionary<string, LiveEndpoint>(StringComparer.OrdinalIgnoreCase);
+        foreach (var description in resolution.Descriptions)
+        {
+            var meta = displays[description.Key];
+            map[description.Key] = new LiveEndpoint
+            {
+                HttpMethod = description.HttpMethod,
+                RoutePath = description.RoutePath,
+                DisplayName = meta.Display,
+                Controller = meta.Controller,
+                Action = meta.Action,
+                IsPublic = description.IsPublic,
+                IsAuthenticatedOnly = description.IsAuthenticatedOnly,
+                IsPlatformScoped = description.IsPlatformScoped,
+            };
         }
 
         return map;
