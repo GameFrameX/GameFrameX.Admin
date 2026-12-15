@@ -8,6 +8,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="Authorization/Baseline/original-implementations.tsv" LogicalName="GameFrameX.Authorization.OriginalImplementations" />
+    </ItemGroup>
+
+    <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
 

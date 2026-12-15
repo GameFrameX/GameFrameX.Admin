@@ -96,7 +96,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     /// 枚举 MVC 发现的全部实际动作，按完整键 (HttpMethod, RoutePath) 用契约解析器生成登记所需的标记，并与端点元数据直接读到的标记做只读对照。
     /// 阻断诊断（相互排斥的声明、接口上的声明、重复键）或新旧语义差异都会在写库前抛出，目录不发布。
     /// </summary>
-    private Dictionary<string, LiveEndpoint> CollectLiveEndpoints(IActionDescriptorCollectionProvider provider, out IReadOnlyList<AuthorizationCatalogDifference> differences)
+    private static Dictionary<string, LiveEndpoint> CollectLiveEndpoints(IActionDescriptorCollectionProvider provider, out IReadOnlyList<AuthorizationCatalogDifference> differences)
     {
         var inputs = new List<AuthorizationActionInput>();
         var metadataFlags = new Dictionary<string, AuthorizationEndpointFlags>(StringComparer.OrdinalIgnoreCase);
@@ -150,6 +150,12 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 displays.TryAdd(endpointKey, new EndpointDisplay(display, cad.ControllerName, cad.ActionName));
             }
         }
+
+        var baseline = OriginalEndpointBaseline.FromAssembly();
+        var structuralConflicts = inputs.Select(input => baseline.Validate(input, metadataFlags[ApiEndpointIdentity.ToEndpointKey(input.HttpMethod, input.RoutePath)]))
+            .Where(message => message != null).ToArray();
+        if (structuralConflicts.Length > 0)
+            throw new InvalidOperationException("端点原版身份校验失败：" + string.Join("；", structuralConflicts));
 
         var resolution = AuthorizationContractResolver.ResolveCatalog(inputs);
         if (resolution.Conflicts.Count > 0)
