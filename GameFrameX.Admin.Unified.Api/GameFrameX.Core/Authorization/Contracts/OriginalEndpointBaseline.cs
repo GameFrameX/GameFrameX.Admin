@@ -8,7 +8,9 @@ public sealed class OriginalEndpointBaseline
 {
     private const string Resource = "GameFrameX.Authorization.OriginalImplementations";
     private const string Digest = "782ECC23B63F8C49BC9D3758254E5CE9F97D487BECEF8CE5C4F0AC81C46E00D7";
-    private readonly Dictionary<string, (string Flags, string Implementation)> _rows = new(StringComparer.Ordinal);
+    private sealed record OriginalRow(string Flags, string Implementation);
+
+    private readonly Dictionary<string, OriginalRow> _rows = new(StringComparer.Ordinal);
 
     private OriginalEndpointBaseline() { }
 
@@ -35,7 +37,7 @@ public sealed class OriginalEndpointBaseline
             if (fields.Length != 5 || fields[0] != "web")
                 throw new InvalidDataException($"原版端点基线 {Resource} 行格式错误。");
             var key = fields[1] + " " + fields[2];
-            if (!baseline._rows.TryAdd(key, (fields[3], fields[4])))
+            if (!baseline._rows.TryAdd(key, new OriginalRow(fields[3], fields[4])))
                 throw new InvalidDataException("原版端点基线键重复：" + key);
         }
         return baseline;
