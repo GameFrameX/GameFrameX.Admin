@@ -155,6 +155,21 @@ public sealed class AuthorizationContractResolverTests
         }
     }
 
+    [Theory]
+    [InlineData("AddAsync")]
+    [InlineData("UpdateAsync")]
+    [InlineData("DeleteAsync")]
+    public void StandardOwnedMutationReportsConcreteGuardSource(string action)
+    {
+        var type = typeof(GameFrameX.Application.NoticeCenter.GameRewardTemplate.GameRewardTemplateService);
+        var method = type.GetMethod(action)!;
+        var description = AuthorizationContractResolver.Resolve(new AuthorizationActionInput(type, method, "POST", "api/sample/action"));
+        Assert.Equal(AuthorizationScope.Application, description.Scope);
+        Assert.Contains(description.Sources, source => source.Source.Contains("GameRewardTemplateEntity") && source.Source.Contains(action));
+        Assert.False(description.IsReadAction);
+        Assert.False(description.IsAuthenticatedOnly);
+    }
+
     [Fact]
     public void VirtualSlotKeepsIntermediateReadConstraint()
     {
@@ -270,8 +285,9 @@ public sealed class AuthorizationContractResolverTests
         var unknown = AuthorizationContractResolver.Resolve(new AuthorizationActionInput(typeof(NoContractService), typeof(NoContractService).GetMethod("Do")!, "POST", "api/c418fixture/nocontract/do"));
         Assert.Empty(unknown.Conflicts);
         Assert.Equal(AuthorizationIdentity.Authenticated, unknown.Identity);
-        Assert.Equal(AuthorizationScope.Application, unknown.Scope);
-        Assert.Contains(unknown.Reasons, r => r.Contains("既有显式策略"));
+        Assert.NotEqual(AuthorizationScope.Application, unknown.Scope);
+        Assert.False(unknown.IsAuthenticatedOnly);
+        Assert.Empty(unknown.Sources);
     }
 
     /// <summary>A02b：新增标准读取样例——继承、覆写、方法改名与显式路由，无逐方法权限声明而推导等价。</summary>

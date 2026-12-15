@@ -1,7 +1,6 @@
 using System.Linq.Expressions;
 using GameFrameX.Core.Api;
 using GameFrameX.Core.Service.Application;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Foundation.Orm.Entity.Filter;
 using GameFrameX.Entity.Base;
@@ -16,8 +15,7 @@ namespace GameFrameX.Core.Service.Base;
 public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
 {
     protected readonly SqlSugarRepository<T> Repository;
-    protected static readonly bool HasDirectApplicationOwnership = OwnershipMigrationSchema.DirectEntityTypes.Contains(typeof(T))
-        && !OwnershipMigrationSchema.AuditEntityTypes.Contains(typeof(T));
+    protected static readonly bool HasDirectApplicationOwnership = ApplicationMutationOwnership.IsDirect(typeof(T));
     protected static readonly bool HasParentApplicationOwnership = ParentApplicationMutation.Supports(typeof(T));
     private static readonly Func<T, long>? ReadApplicationId = HasDirectApplicationOwnership ? BuildApplicationReader() : null;
     private static readonly Action<T, long>? WriteApplicationId = HasDirectApplicationOwnership ? BuildApplicationWriter() : null;

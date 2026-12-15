@@ -19,4 +19,7 @@ public enum AuthorizationMarker
 
     /// <summary>应用纯读动作，使查询类 POST 可接受显式授予的读取按钮。</summary>
     ApplicationReadAction = 4,
+
+    /// <summary>闭合标准写方法在强制写前复核中使用权威实体归属。</summary>
+    StandardApplicationMutation = 5,
 }

@@ -1,9 +1,35 @@
 using GameFrameX.Core.Authorization.Contracts;
+using GameFrameX.Core.Tests.Authorization.Fixtures;
+using GameFrameX.Web.Api.Handlers;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GameFrameX.Core.Tests.Authorization;
 
 public sealed class OriginalEndpointBaselineTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreflightOnlyNeedsMvcAndReportsMissingContractSource(bool knownContract)
+    {
+        var type = knownContract ? typeof(RenamedSelectService) : typeof(NoContractService);
+        var method = knownContract ? "SelectAsync" : "Do";
+        const string route = "api/catalogtest/new";
+        var descriptor = ApiEndpointCatalogSyncBehaviorTests.DescriptorFor(type, method, "POST", route);
+        var descriptors = new ApiEndpointCatalogSyncBehaviorTests.FixedDescriptorProvider(new[] { descriptor });
+        using var services = new ServiceCollection().AddSingleton<IActionDescriptorCollectionProvider>(descriptors).BuildServiceProvider();
+        if (knownContract)
+        {
+            ApiEndpointCatalogSync.ValidateBeforeInitialization(services);
+            return;
+        }
+
+        var error = Assert.Throws<InvalidOperationException>(() => ApiEndpointCatalogSync.ValidateBeforeInitialization(services));
+        Assert.Contains(route, error.Message);
+        Assert.Contains(type.FullName + "::" + method, error.Message);
+    }
+
     [Fact]
     public void DamagedOriginalFailsBeforeClassification()
     {

@@ -1,4 +1,5 @@
 using System.Reflection;
+using GameFrameX.Core.Service.Base;
 
 namespace GameFrameX.Core.Authorization.Contracts;
 
@@ -116,7 +117,17 @@ public static class AuthorizationContractResolver
 
         if (sources.Count == 0)
         {
-            reasons.Add("无授权声明：沿用应用成员授权的既有显式策略");
+            var standardSource = StandardMutationSource(input);
+            if (standardSource != null)
+            {
+                sources.Add(standardSource);
+                scope = AuthorizationScope.Application;
+                reasons.Add("标准写方法按闭合实体归属复核当前应用：" + standardSource.Source);
+            }
+            else
+            {
+                reasons.Add("无声明来源，须由启动校验核对独立策略或遗留实现。");
+            }
         }
 
         return new EndpointAuthorizationDescription
@@ -275,7 +286,8 @@ public static class AuthorizationContractResolver
             return AuthorizationScope.Platform;
         }
 
-        reasons.Add("scope=Application：未声明平台或混合资源，按目标应用的成员授权判定");
+        if (methodMarkers.Count == 0 && classMarkers.Count == 0) return AuthorizationScope.Unclassified;
+        reasons.Add("非平台或混合声明按既有应用入口判定，保留原动作及服务复核。");
         return AuthorizationScope.Application;
     }
 
@@ -294,6 +306,27 @@ public static class AuthorizationContractResolver
     }
 
     private static string Name(MethodInfo method) => method.DeclaringType!.FullName + "::" + method.Name;
+
+    private static readonly MethodInfo[] StandardMutationMethods =
+    {
+        typeof(BaseService<>).GetMethod("DeleteAsync", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)!,
+        typeof(GenericCrudService<,,,,>).GetMethod("AddAsync", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)!,
+        typeof(GenericCrudService<,,,,>).GetMethod("UpdateAsync", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)!,
+    };
+
+    private static AuthorizationDeclaration? StandardMutationSource(AuthorizationActionInput input)
+    {
+        var method = input.Action;
+        var declaring = method.DeclaringType;
+        if (declaring?.IsConstructedGenericType != true || !declaring.IsAssignableFrom(input.ConcreteType)
+            || !string.Equals(input.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase)
+            || !StandardMutationMethods.Any(method.HasSameMetadataDefinitionAs)) return null;
+
+        var entity = declaring.GenericTypeArguments[0];
+        if (!ApplicationMutationOwnership.IsSupported(entity)) return null;
+        return new AuthorizationDeclaration(AuthorizationMarker.StandardApplicationMutation, AuthorizationDeclarationLevel.Method,
+            EndpointImplementationIdentity.Signature(method));
+    }
 
     /// <summary>从最派生的声明逐层枚举同一虚槽，保留中间覆写。</summary>
     internal static IReadOnlyList<MethodInfo> VirtualChain(MethodInfo action)

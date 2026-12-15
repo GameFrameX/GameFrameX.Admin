@@ -146,12 +146,12 @@ public sealed class ApiEndpointCatalogSyncBehaviorTests : AuthorizationPipelineT
         using var scope = App.Services.CreateScope();
         var cache = scope.ServiceProvider.GetRequiredService<SystemCacheService>();
         cache.Remove(CacheConst.KeyEndpointByRoute);
-        var clean = BuildSync(cache, DescriptorFor(typeof(NoContractService), "Do", "POST", "api/c418fixture/nocontract/do"));
-        await clean.StartAsync(CancellationToken.None);
-        Assert.True(await Database.Db.Queryable<GlobalApiEndpointEntity>().AnyAsync(row => row.RoutePath == "api/c418fixture/nocontract/do"));
-        Assert.NotNull(cache.Get<EndpointPermissionSnapshot>(CacheConst.KeyEndpointByRoute));
+        var unclassified = BuildSync(cache, DescriptorFor(typeof(NoContractService), "Do", "POST", "api/c418fixture/nocontract/do"));
+        var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => unclassified.StartAsync(CancellationToken.None));
+        Assert.Contains("api/c418fixture/nocontract/do", missing.Message);
+        Assert.False(await Database.Db.Queryable<GlobalApiEndpointEntity>().AnyAsync(row => row.RoutePath == "api/c418fixture/nocontract/do"));
+        Assert.Null(cache.Get<EndpointPermissionSnapshot>(CacheConst.KeyEndpointByRoute));
 
-        cache.Remove(CacheConst.KeyEndpointByRoute);
         var conflicting = BuildSync(cache,
             DescriptorFor(typeof(ExclusiveService), "Both", "POST", "api/c418fixture/exclusive/both"),
             DescriptorFor(typeof(ReadWithMixedService), "Query", "POST", "api/c418fixture/readmixed/query"));
@@ -181,7 +181,7 @@ public sealed class ApiEndpointCatalogSyncBehaviorTests : AuthorizationPipelineT
 
     private readonly List<ServiceProvider> _providers = new();
 
-    private static ControllerActionDescriptor DescriptorFor(Type type, string methodName, string method, string template)
+    internal static ControllerActionDescriptor DescriptorFor(Type type, string methodName, string method, string template)
     {
         var methodInfo = type.GetMethod(methodName)!;
         var metadata = new List<object>();
@@ -199,7 +199,7 @@ public sealed class ApiEndpointCatalogSyncBehaviorTests : AuthorizationPipelineT
         };
     }
 
-    private sealed class FixedDescriptorProvider : IActionDescriptorCollectionProvider
+    internal sealed class FixedDescriptorProvider : IActionDescriptorCollectionProvider
     {
         private readonly ActionDescriptorCollection _collection;
 

@@ -170,6 +170,11 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             throw new InvalidOperationException("端点授权契约校验失败，目录未发布：" + details);
         }
 
+        var unclassified = resolution.Descriptions.Where(item => item.Scope == AuthorizationScope.Unclassified)
+            .Select(item => item.Key + " 缺少可核验的分类来源：" + item.ConcreteType + "::" + item.ActionMethod).ToArray();
+        if (unclassified.Length > 0)
+            throw new InvalidOperationException("端点分类未完成，目录未发布：" + string.Join("；", unclassified));
+
         differences = AuthorizationCatalogComparison.Compare(metadataFlags, resolution.Descriptions);
         if (differences.Count > 0)
         {

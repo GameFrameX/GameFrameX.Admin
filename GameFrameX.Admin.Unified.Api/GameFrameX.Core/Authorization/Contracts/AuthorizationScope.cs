@@ -13,4 +13,8 @@ public enum AuthorizationScope
 
     /// <summary>应用业务：按目标应用的成员关系与动作授权。</summary>
     Application = 2,
+
+    /// <summary>动作尚无可用于登记的作用域来源，须经启动校验解析，不能据此放行。</summary>
+    Unclassified = 3,
+
 }
