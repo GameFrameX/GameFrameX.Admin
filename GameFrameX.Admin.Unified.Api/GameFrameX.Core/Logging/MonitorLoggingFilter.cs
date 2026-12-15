@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.ComponentModel;
@@ -145,7 +146,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             && (method.Name is "LoginAsync" or "SwaggerCheckUrl" or "SwaggerSubmitUrlAsync"
                 || responseHttpContext.User.Identity?.IsAuthenticated == true
                 && method.Name is "GetUserInfoAsync" or "GetRefreshTokenAsync" or "Logout");
-        var platformEvent = responseHttpContext.Items["AuthorizedPlatformAction"] is true || authenticationEvent;
+        var platformEvent = AuthorizedScopeContext.IsPlatform(responseHttpContext) || authenticationEvent;
         var loggedException = minimalPlatformEvent && executionException != null
             ? new Exception(executionException.GetType().Name) : executionException;
         var bufferWriter = new ArrayBufferWriter<byte>(4096);
@@ -162,10 +163,10 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             writer.WriteString("userAgent", capture.UserAgent);
             writer.WriteString("remoteIPv4", capture.RemoteIpAddress);
             writer.WriteNumber("timeOperationElapsedMilliseconds", capture.ElapsedMilliseconds);
-            if (responseHttpContext.Items["AuthorizedApplicationId"] is long applicationId)
+            if (AuthorizedScopeContext.TryGetApplication(responseHttpContext, out var authorizedApplicationId, out var authorizedSourceModule))
             {
-                writer.WriteNumber("authorizedApplicationId", applicationId);
-                writer.WriteString("sourceModule", responseHttpContext.Items["AuthorizedSourceModule"] as string);
+                writer.WriteNumber("authorizedApplicationId", authorizedApplicationId);
+                writer.WriteString("sourceModule", authorizedSourceModule);
             }
             writer.WriteBoolean("authorizedPlatformAction", platformEvent);
 

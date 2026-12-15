@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Logging;
 using GameFrameX.Foundation.Orm.Attribute;
@@ -238,8 +239,7 @@ public static class SqlSugarSetup
             // DeleteAsync：保留 BeforeData 全字段，不加快照（无 AfterData）
 
             var http = new HttpContextAccessor().HttpContext;
-            var applicationId = http?.Items[ApplicationMutationGuard.AuthorizedApplicationKey] as long?;
-            var sourceModule = http?.Items[ApplicationMutationGuard.SourceModuleKey] as string;
+            AuthorizedScopeContext.TryGetApplication(http, out var applicationId, out var sourceModule);
             if (http == null && ApplicationExecutionContext.Current is { } execution)
             {
                 applicationId = execution.ApplicationId;
@@ -248,7 +248,7 @@ public static class SqlSugarSetup
 
             LogDiffFields logDiff = applicationId is > 0 && !string.IsNullOrWhiteSpace(sourceModule)
                 ? new LogDiffEntity { EventScope = "Application", ApplicationId = applicationId, SourceModule = sourceModule }
-                : new SystemLogDiffEntity { EventScope = http?.Items["AuthorizedPlatformAction"] is true ? "Global" : "Unknown" };
+                : new SystemLogDiffEntity { EventScope = AuthorizedScopeContext.IsPlatform(http) ? "Global" : "Unknown" };
             FillDiffLogFields(logDiff, u, config, beforeList, afterList, snapshot);
             if (logDiff is LogDiffEntity applicationLog)
                 db.Insertable(applicationLog).ExecuteCommand();

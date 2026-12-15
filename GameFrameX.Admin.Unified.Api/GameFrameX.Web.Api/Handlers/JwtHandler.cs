@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SqlSugar;
 
 namespace GameFrameX.Web.Api.Handlers;
@@ -101,7 +102,18 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
         }
 
         var systemMenuService = httpContext.RequestServices.GetRequiredService<GlobalMenuService>();
-        var map = await systemMenuService.GetEndpointPermissionMapAsync();
+        Dictionary<string, EndpointPermissionEntry> map;
+        try
+        {
+            map = await systemMenuService.GetEndpointPermissionMapAsync();
+        }
+        catch (Exception exception)
+        {
+            // 关键逻辑：目录刷新失败时无法确认端点有效性，授权一律拒绝；只记录端点与失败原因，不记录账号或业务数据。
+            httpContext.RequestServices.GetRequiredService<ILogger<JwtHandler>>().LogError(exception, "端点权限目录不可用，已拒绝 {EndpointKey}。", endpointKey);
+            return false;
+        }
+
         if (map == null || map.Count == 0 || !map.TryGetValue(endpointKey, out var entry))
         {
             // 未知端点（未登记或目录未就绪）：fail closed。超管仅在下方的平台级判定放行，未知端点对超管同样拒绝。
@@ -133,8 +145,7 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             switch (decision)
             {
                 case ApplicationEndpointDecision.Allowed:
-                    httpContext.Items["AuthorizedApplicationId"] = ApplicationAuthorizationService.ReadRequestedApplicationId(httpContext.Request)!.Value;
-                    httpContext.Items["AuthorizedSourceModule"] = entry.RoutePath.Split('/')[1];
+                    AuthorizedScopeContext.MarkApplication(httpContext, ApplicationAuthorizationService.ReadRequestedApplicationId(httpContext.Request)!.Value, entry.RoutePath.Split('/')[1]);
                     return true;
                 case ApplicationEndpointDecision.ActionForbidden:
                     return false;
@@ -154,7 +165,7 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
                 return false;
         }
 
-        httpContext.Items["AuthorizedPlatformAction"] = true;
+        AuthorizedScopeContext.MarkPlatform(httpContext);
         return true;
     }
 

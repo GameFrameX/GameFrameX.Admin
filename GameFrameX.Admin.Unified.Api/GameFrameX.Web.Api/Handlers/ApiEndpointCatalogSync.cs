@@ -4,6 +4,7 @@ using GameFrameX.Core.Const;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Service.Cache;
+using GameFrameX.Core.Service.Menu;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
@@ -53,6 +54,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         Dictionary<string, LiveEndpoint> liveEndpoints = new(StringComparer.OrdinalIgnoreCase);
         var now = TimerHelper.UnixTimeSeconds();
 
+
         var tran = await endpointRepository.Context.Ado.UseTranAsync(async () =>
         {
             liveEndpoints = CollectLiveEndpoints(actionDescriptors);
@@ -67,9 +69,9 @@ public sealed class ApiEndpointCatalogSync : IHostedService
 
         MenuSeedCatalog.LoadFromDb(menuRepository.Context);
         InvalidateAuthorizationCaches(cache);
-        await WarmEndpointPermissionCacheAsync(endpointRepository, bindingRepository, cache);
+        var snapshot = await WarmEndpointPermissionCacheAsync(endpointRepository, bindingRepository, cache);
 
-        _logger.LogInformation("ApiEndpointCatalogSync 完成：活端点 {Live}，登录态白名单 {AuthOnly}。", liveEndpoints.Count, liveEndpoints.Values.Count(e => e.IsAuthenticatedOnly));
+        _logger.LogInformation("ApiEndpointCatalogSync 完成：活端点 {Live}，登录态白名单 {AuthOnly}，目录快照版本 {Version}。", liveEndpoints.Count, liveEndpoints.Values.Count(e => e.IsAuthenticatedOnly), snapshot.Version);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -632,36 +634,21 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     }
 
     /// <summary>
-    /// 构建并预热请求期端点权限缓存：(HttpMethod, RoutePath) → (EndpointId, IsPublic, IsAuthenticatedOnly, 绑定按钮 MenuId 集)。
+    /// 启动预热：目录同步事务提交后读端点行与绑定行，交给共享构建器生成完整快照并一次性发布。
+    /// 与 <see cref="GlobalMenuService"/> 的请求期刷新共用同一构建器；两处的查库时机各自保留。
     /// </summary>
-    private async Task WarmEndpointPermissionCacheAsync(
+    private async Task<EndpointPermissionSnapshot> WarmEndpointPermissionCacheAsync(
         SqlSugarRepository<GlobalApiEndpointEntity> endpointRepository,
         SqlSugarRepository<GlobalMenuEndpointEntity> bindingRepository,
         SystemCacheService cache)
     {
         var endpoints = await endpointRepository.AsQueryable().Where(u => u.IsEnabled == true).ToListAsync();
         var bindings = await bindingRepository.AsQueryable().Where(binding => binding.IsDeleted == false).ToListAsync();
-        var byEndpoint = bindings.GroupBy(b => b.EndpointId).ToDictionary(g => g.Key, g => g.Select(b => b.MenuId).ToHashSet());
-
-        var map = new Dictionary<string, EndpointPermissionEntry>(StringComparer.OrdinalIgnoreCase);
-        foreach (var ep in endpoints)
-        {
-            byEndpoint.TryGetValue(ep.Id, out var bound);
-            map[ApiEndpointIdentity.ToEndpointKey(ep.HttpMethod, ep.RoutePath)] = new EndpointPermissionEntry
-            {
-                EndpointId = ep.Id,
-                HttpMethod = ApiEndpointIdentity.NormalizeHttpMethod(ep.HttpMethod),
-                RoutePath = ep.RoutePath,
-                IsPublic = ep.IsPublic,
-                IsAuthenticatedOnly = ep.IsAuthenticatedOnly,
-                IsPlatformScoped = ep.IsPlatformScoped,
-                BoundMenuIds = bound ?? new HashSet<long>(),
-            };
-        }
-
-        cache.Set(CacheConst.KeyEndpointByRoute, map);
+        var snapshot = EndpointPermissionCatalog.Build(endpoints, bindings);
+        cache.Set(CacheConst.KeyEndpointByRoute, snapshot);
         cache.RemoveByPrefixKey(CacheConst.KeyUserMenu);
         cache.RemoveByPrefixKey(CacheConst.KeyUserButton);
+        return snapshot;
     }
 
     // These methods reject the operation even for an application administrator. The HTTP routes
@@ -730,6 +717,9 @@ public sealed class ApiEndpointCatalogSync : IHostedService
 
         return null;
     }
+
+    /// <summary>登记到端点行的展示信息，与授权标记分开保存。</summary>
+    private sealed record EndpointDisplay(string? Display, string? Controller, string? Action);
 
     private sealed class LiveEndpoint
     {

@@ -1,6 +1,4 @@
 using GameFrameX.Core.Authorization;
-using GameFrameX.Entity.Global;
-using Microsoft.AspNetCore.Routing;
 
 namespace GameFrameX.Core.Service.Application;
 
@@ -12,33 +10,26 @@ public static class ApplicationReadGuard
     {
         var context = new HttpContextAccessor().HttpContext;
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
-        var method = httpMethod.ToUpperInvariant();
-        var actualRoute = (context?.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
-        if (context?.User.Identity?.IsAuthenticated != true || actualRoute == null
-            || !string.Equals(context.Request.Method, method, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(ApiEndpointIdentity.NormalizeRoutePath(actualRoute), path, StringComparison.OrdinalIgnoreCase))
+        var method = ApiEndpointIdentity.NormalizeHttpMethod(httpMethod);
+        if (context?.User.Identity?.IsAuthenticated != true || !EndpointRouteVerification.Matches(context, method, path))
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         if (!long.TryParse(context.User.FindFirst(ClaimConst.UserId)?.Value, out var userId)
             || !await AuthenticatedSubjectValidator.IsActiveAsync(database, userId))
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 
         var applicationId = ApplicationAuthorizationService.ReadRequestedApplicationId(context.Request);
-        var endpoint = await database.Queryable<GlobalApiEndpointEntity>().ClearFilter()
-            .Where(row => row.HttpMethod == method && row.RoutePath == path && row.IsEnabled == true && row.IsOrphan == false && row.IsDeleted == false)
-            .FirstAsync();
+        // 读取复核沿用既有口径：只接受未软删的端点行；绑定的软删状态交给当前连接的全局过滤器。
+        var endpoint = await EndpointBindingReader.FindEndpointAsync(database, method, path, EndpointRowPolicy.RequireNotSoftDeleted);
         if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped)
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        var bindings = await database.Queryable<GlobalMenuEndpointEntity>()
-            .Where(row => row.EndpointId == endpoint.Id).Select(row => row.MenuId).ToListAsync();
+        var bindings = await EndpointBindingReader.ReadBoundMenuIdsAsync(database, endpoint.Id, BindingRowPolicy.DeferToQueryFilter);
         var decision = await new ApplicationAuthorizationService(database).AuthorizeEndpointAsync(userId, false,
-            new EndpointPermissionEntry { EndpointId = endpoint.Id, HttpMethod = method, RoutePath = path, BoundMenuIds = bindings.ToHashSet() }, applicationId);
+            new EndpointPermissionEntry { EndpointId = endpoint.Id, HttpMethod = method, RoutePath = path, BoundMenuIds = bindings }, applicationId);
         if (decision == ApplicationEndpointDecision.ApplicationNotFound)
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         if (decision != ApplicationEndpointDecision.Allowed)
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        context.Items[ApplicationMutationGuard.AuthorizedApplicationKey] = applicationId!.Value;
-        context.Items[ApplicationMutationGuard.SourceModuleKey] = path.Split('/')[1];
-        context.Items.Remove("AuthorizedPlatformAction");
+        AuthorizedScopeContext.MarkApplication(context, applicationId!.Value, path.Split('/')[1]);
         return applicationId.Value;
     }
 }

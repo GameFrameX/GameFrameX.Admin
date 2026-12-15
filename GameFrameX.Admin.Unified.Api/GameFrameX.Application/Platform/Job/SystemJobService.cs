@@ -371,9 +371,7 @@ public class SystemJobService : IAdminApiController
         if (context == null || context.User.Identity?.IsAuthenticated != true
             || !new CurrentUserContext(new HttpContextAccessor()).SuperAdmin)
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        context.Items["AuthorizedPlatformAction"] = true;
-        context.Items.Remove("AuthorizedApplicationId");
-        context.Items.Remove("AuthorizedSourceModule");
+        AuthorizedScopeContext.MarkPlatform(context);
     }
 
     /// <summary>触发器通过 JobId 继承父作业的应用；同名父作业归属不一致时隐藏其触发器。</summary>

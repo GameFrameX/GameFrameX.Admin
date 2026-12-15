@@ -1,6 +1,5 @@
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.User;
-using GameFrameX.Entity.Global;
 
 namespace GameFrameX.Core.Service.Application;
 
@@ -9,9 +8,6 @@ namespace GameFrameX.Core.Service.Application;
 /// </summary>
 public static class ApplicationMutationGuard
 {
-    internal const string AuthorizedApplicationKey = "AuthorizedApplicationId";
-    internal const string SourceModuleKey = "AuthorizedSourceModule";
-
     /// <summary>
     /// 校验真实端点的成员及动作权限，返回可写入的应用标识。后台执行须显式提供持久化应用和发起账号，撤权后拒绝执行。
     /// </summary>
@@ -43,16 +39,14 @@ public static class ApplicationMutationGuard
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
-        var endpoint = await database.Queryable<GlobalApiEndpointEntity>().ClearFilter()
-            .Where(item => item.HttpMethod == "POST" && item.RoutePath == path && item.IsEnabled == true && item.IsOrphan == false)
-            .FirstAsync();
+        // 写前复核沿用既有口径：端点行不检查软删标记，绑定只统计未软删行（显式过滤，不依赖全局过滤器）。
+        var endpoint = await EndpointBindingReader.FindEndpointAsync(database, "POST", path, EndpointRowPolicy.IgnoreSoftDeleted);
         if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped)
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        var bindings = await database.Queryable<GlobalMenuEndpointEntity>()
-            .Where(item => item.EndpointId == endpoint.Id && item.IsDeleted == false).Select(item => item.MenuId).ToListAsync();
+        var bindings = await EndpointBindingReader.ReadBoundMenuIdsAsync(database, endpoint.Id, BindingRowPolicy.ExcludeSoftDeleted);
         var entry = new EndpointPermissionEntry
         {
-            EndpointId = endpoint.Id, HttpMethod = "POST", RoutePath = path, BoundMenuIds = bindings.ToHashSet(),
+            EndpointId = endpoint.Id, HttpMethod = "POST", RoutePath = path, BoundMenuIds = bindings,
         };
         var decision = await new ApplicationAuthorizationService(database).AuthorizeEndpointAsync(userId.Value, false, entry, applicationId);
         if (decision == ApplicationEndpointDecision.ApplicationNotFound)
@@ -61,9 +55,7 @@ public static class ApplicationMutationGuard
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         if (httpContext != null)
         {
-            httpContext.Items[AuthorizedApplicationKey] = applicationId.Value;
-            httpContext.Items.TryAdd(SourceModuleKey, path.Split('/')[1]);
-            httpContext.Items.Remove("AuthorizedPlatformAction");
+            AuthorizedScopeContext.MarkApplicationKeepingSource(httpContext, applicationId.Value, path.Split('/')[1]);
         }
         return applicationId.Value;
     }

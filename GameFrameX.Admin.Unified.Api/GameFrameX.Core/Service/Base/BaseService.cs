@@ -41,14 +41,8 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         if (!HasDirectApplicationOwnership && !HasParentApplicationOwnership) return null;
         route ??= $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}";
         var httpContext = new HttpContextAccessor().HttpContext;
-        if (httpContext != null)
-        {
-            var endpoint = httpContext.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
-            if (!HttpMethods.IsPost(httpContext.Request.Method) || endpoint?.RoutePattern.RawText == null
-                || !string.Equals(GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText),
-                    GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(route), StringComparison.OrdinalIgnoreCase))
-                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        }
+        if (httpContext != null && !GameFrameX.Core.Authorization.EndpointRouteVerification.Matches(httpContext, "POST", route))
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         return await ApplicationMutationGuard.RequireAsync(Repository.Context, route, applicationId, userId);
     }
 

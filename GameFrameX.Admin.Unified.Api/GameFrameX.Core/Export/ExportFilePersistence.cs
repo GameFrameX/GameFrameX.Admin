@@ -1,3 +1,4 @@
+using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Service.Business.ObjectStorage;
 using GameFrameX.Entity.Business;
@@ -39,8 +40,7 @@ public static class ExportFilePersistence
         httpContext.Response.Headers.CacheControl = "no-store";
         httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
 
-        if (!httpContext.Items.TryGetValue(ApplicationMutationGuard.AuthorizedApplicationKey, out var appObj)
-            || appObj is not long applicationId || applicationId <= 0)
+        if (!AuthorizedScopeContext.TryGetApplication(httpContext, out var applicationId, out _) || applicationId <= 0)
         {
             return null;
         }
