@@ -1,6 +1,54 @@
 // 定义内容
 export default {
     menu: {
+        scopedAction: {
+            globalLogOperation: {
+                page: "查询操作日志",
+                clear: "清空操作日志",
+                export: "导出操作日志",
+            },
+            globalLogException: {
+                page: "查询异常日志",
+                clear: "清空异常日志",
+                export: "导出异常日志",
+            },
+            globalLogVisit: {
+                page: "查询访问日志",
+                clear: "清空访问日志",
+            },
+            globalLogDiff: {
+                page: "查询差异日志",
+                clear: "清空差异日志",
+            },
+            systemCache: {
+                keyList: "查看应用缓存键",
+                keysByPrefixKey: "按前缀查询应用缓存键",
+                value: "读取应用缓存值",
+                delete: "删除应用缓存条目",
+                deleteByPreKey: "按前缀删除应用缓存条目",
+            },
+            globalCache: {
+                keyList: "查看平台缓存键",
+                keysByPrefixKey: "按前缀查询平台缓存键",
+                value: "读取平台缓存值",
+                delete: "删除平台缓存条目",
+                deleteByPreKey: "按前缀删除平台缓存条目",
+            },
+            file: {
+                platformPage: "查询平台文件",
+                platformDownload: "下载平台文件",
+            },
+            globalSystemJob: {
+                page: "查询平台作业",
+                jobTriggerList: "查看平台作业触发器",
+            },
+            applicationMember: {
+                page: "查询应用成员",
+                grantableRoles: "查看可授予的应用角色",
+                grant: "授予应用成员角色",
+                revoke: "撤销应用成员角色",
+            },
+        },
         catalogAction: {
             detail: "查看详情",
             gameHomeOverview: "查看运营概览",

@@ -1,6 +1,54 @@
 // Define content
 export default {
     menu: {
+        scopedAction: {
+            globalLogOperation: {
+                page: "View operation logs",
+                clear: "Clear operation logs",
+                export: "Export operation logs",
+            },
+            globalLogException: {
+                page: "View exception logs",
+                clear: "Clear exception logs",
+                export: "Export exception logs",
+            },
+            globalLogVisit: {
+                page: "View access logs",
+                clear: "Clear access logs",
+            },
+            globalLogDiff: {
+                page: "View change logs",
+                clear: "Clear change logs",
+            },
+            systemCache: {
+                keyList: "List application cache keys",
+                keysByPrefixKey: "Find application cache keys by prefix",
+                value: "Read application cache value",
+                delete: "Delete application cache entry",
+                deleteByPreKey: "Delete application cache entries by prefix",
+            },
+            globalCache: {
+                keyList: "List platform cache keys",
+                keysByPrefixKey: "Find platform cache keys by prefix",
+                value: "Read platform cache value",
+                delete: "Delete platform cache entry",
+                deleteByPreKey: "Delete platform cache entries by prefix",
+            },
+            file: {
+                platformPage: "List platform files",
+                platformDownload: "Download platform files",
+            },
+            globalSystemJob: {
+                page: "List platform jobs",
+                jobTriggerList: "View platform job triggers",
+            },
+            applicationMember: {
+                page: "List application members",
+                grantableRoles: "View assignable application roles",
+                grant: "Grant application member role",
+                revoke: "Revoke application member role",
+            },
+        },
         catalogAction: {
             detail: "View details",
             gameHomeOverview: "View operations overview",

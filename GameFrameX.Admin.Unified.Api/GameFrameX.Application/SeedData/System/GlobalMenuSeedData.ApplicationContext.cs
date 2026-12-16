@@ -16,8 +16,10 @@ public partial class GlobalMenuSeedData
         menus.Add(ContextPage("globalAudit", "audit", "/audit/global", "/audit/global/index", "全局审计", "message.router.globalAudit", 110));
         menus.Add(ContextButton("application:add", "applicationManagement", "创建应用"));
         menus.Add(ContextButton("gameOrderEntity:export", "gameOrderEntity", "导出订单", MenuSeedRouteName.Of<GameOrderService>(nameof(GameOrderService.ExportAsync))));
-        foreach (var action in new[] { "page", "grantableRoles", "grant", "revoke" })
-            menus.Add(ContextButton("applicationMember:" + action, "applicationMembers", "应用成员 " + action));
+        menus.Add(ContextButton("applicationMember:page", "applicationMembers", "查询应用成员", titleCode: "message.menu.scopedAction.applicationMember.page"));
+        menus.Add(ContextButton("applicationMember:grantableRoles", "applicationMembers", "查看可授予的应用角色", titleCode: "message.menu.scopedAction.applicationMember.grantableRoles"));
+        menus.Add(ContextButton("applicationMember:grant", "applicationMembers", "授予应用成员角色", titleCode: "message.menu.scopedAction.applicationMember.grant"));
+        menus.Add(ContextButton("applicationMember:revoke", "applicationMembers", "撤销应用成员角色", titleCode: "message.menu.scopedAction.applicationMember.revoke"));
 
         foreach (var menu in menus)
         {
@@ -53,12 +55,12 @@ public partial class GlobalMenuSeedData
         };
     }
 
-    private static GlobalMenuEntity ContextButton(string key, string parent, string title, string? permission = null)
+    private static GlobalMenuEntity ContextButton(string key, string parent, string title, string? permission = null, string? titleCode = null)
     {
         return new GlobalMenuEntity
         {
             Id = StableSeedId.Menu(key), Key = key, Pid = StableSeedId.Menu("route:" + parent),
-            Type = MenuTypeEnum.Button, Permission = permission ?? key, Title = title, OrderNo = 100,
+            Type = MenuTypeEnum.Button, Permission = permission ?? key, Title = title, TitleCode = titleCode, OrderNo = 100,
             IsEnabled = true, IsDeleted = false, CreatedTime = 1706499485,
         };
     }

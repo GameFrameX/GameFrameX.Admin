@@ -1,6 +1,54 @@
 // 定義內容
 export default {
     menu: {
+        scopedAction: {
+            globalLogOperation: {
+                page: "查詢操作日誌",
+                clear: "清空操作日誌",
+                export: "匯出操作日誌",
+            },
+            globalLogException: {
+                page: "查詢異常日誌",
+                clear: "清空異常日誌",
+                export: "匯出異常日誌",
+            },
+            globalLogVisit: {
+                page: "查詢存取日誌",
+                clear: "清空存取日誌",
+            },
+            globalLogDiff: {
+                page: "查詢差異日誌",
+                clear: "清空差異日誌",
+            },
+            systemCache: {
+                keyList: "檢視應用程式快取鍵",
+                keysByPrefixKey: "依前綴查詢應用程式快取鍵",
+                value: "讀取應用程式快取值",
+                delete: "刪除應用程式快取項目",
+                deleteByPreKey: "依前綴刪除應用程式快取項目",
+            },
+            globalCache: {
+                keyList: "檢視平台快取鍵",
+                keysByPrefixKey: "依前綴查詢平台快取鍵",
+                value: "讀取平台快取值",
+                delete: "刪除平台快取項目",
+                deleteByPreKey: "依前綴刪除平台快取項目",
+            },
+            file: {
+                platformPage: "查詢平台檔案",
+                platformDownload: "下載平台檔案",
+            },
+            globalSystemJob: {
+                page: "查詢平台作業",
+                jobTriggerList: "檢視平台作業觸發器",
+            },
+            applicationMember: {
+                page: "查詢應用程式成員",
+                grantableRoles: "檢視可授予的應用程式角色",
+                grant: "授予應用程式成員角色",
+                revoke: "撤銷應用程式成員角色",
+            },
+        },
         catalogAction: {
             detail: "檢視詳情",
             gameHomeOverview: "檢視營運概覽",

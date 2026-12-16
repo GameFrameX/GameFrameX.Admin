@@ -1,6 +1,54 @@
 // コンテンツを定義
 export default {
     menu: {
+        scopedAction: {
+            globalLogOperation: {
+                page: "操作ログを表示",
+                clear: "操作ログを消去",
+                export: "操作ログをエクスポート",
+            },
+            globalLogException: {
+                page: "例外ログを表示",
+                clear: "例外ログを消去",
+                export: "例外ログをエクスポート",
+            },
+            globalLogVisit: {
+                page: "アクセスログを表示",
+                clear: "アクセスログを消去",
+            },
+            globalLogDiff: {
+                page: "差分ログを表示",
+                clear: "差分ログを消去",
+            },
+            systemCache: {
+                keyList: "アプリのキャッシュキーの一覧を表示",
+                keysByPrefixKey: "プレフィックスでアプリのキャッシュキーを検索",
+                value: "アプリのキャッシュ値を表示",
+                delete: "アプリのキャッシュの項目を削除",
+                deleteByPreKey: "プレフィックスでアプリのキャッシュの項目を削除",
+            },
+            globalCache: {
+                keyList: "プラットフォームのキャッシュキーの一覧を表示",
+                keysByPrefixKey: "プレフィックスでプラットフォームのキャッシュキーを検索",
+                value: "プラットフォームのキャッシュ値を表示",
+                delete: "プラットフォームのキャッシュの項目を削除",
+                deleteByPreKey: "プレフィックスでプラットフォームのキャッシュの項目を削除",
+            },
+            file: {
+                platformPage: "プラットフォームのファイル一覧を表示",
+                platformDownload: "プラットフォームのファイルをダウンロード",
+            },
+            globalSystemJob: {
+                page: "プラットフォームのジョブ一覧を表示",
+                jobTriggerList: "プラットフォームのジョブトリガーを表示",
+            },
+            applicationMember: {
+                page: "アプリのメンバー一覧を表示",
+                grantableRoles: "付与可能なアプリのロールを表示",
+                grant: "アプリメンバーにロールを付与",
+                revoke: "アプリメンバーのロールを取り消す",
+            },
+        },
         catalogAction: {
             detail: "詳細を表示",
             gameHomeOverview: "運営概要を表示",

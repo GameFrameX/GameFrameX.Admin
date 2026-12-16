@@ -21,6 +21,26 @@ test('菜单管理显示业务权限，旧自动权限在树和搜索中均已�
     await expect(table.getByText(/^自动权限:/)).toHaveCount(0);
     await shot(page, 'business-menu-permissions');
 
+    // 名称列渲染业务动作，同行的权限列保留接口标识及路由参数。
+    const names = table.locator('tbody tr > td:first-child');
+    await expect(names.filter({ hasText: /[a-zA-Z]+:[a-zA-Z]+/ })).toHaveCount(0);
+    for (const [permission, title] of [
+      ['globalLogOperation:page', '查询操作日志'],
+      ['globalLogException:export', '导出异常日志'],
+      ['systemCache:keysByPrefixKey:{prefixKey}', '按前缀查询应用缓存键'],
+      ['globalCache:deleteByPreKey', '按前缀删除平台缓存条目'],
+      ['file:platformDownload', '下载平台文件'],
+      ['globalSystemJob:jobTriggerList', '查看平台作业触发器'],
+      ['applicationMember:grant', '授予应用成员角色'],
+    ]) {
+      const row = table.getByRole('row').filter({ has: page.getByText(permission, { exact: true }) });
+      await expect(row.locator('td').first()).toHaveText(title);
+    }
+    await table.getByText('查询操作日志', { exact: true }).scrollIntoViewIfNeeded();
+    await shot(page, 'audit-business-action-names');
+    await table.getByText('读取应用缓存值', { exact: true }).scrollIntoViewIfNeeded();
+    await shot(page, 'cache-business-action-names');
+
     await menu.locator('input.p-inputtext').first().fill('自动权限:');
     const search = menuResponse();
     await menu.getByRole('button', { name: /搜索|查询/ }).first().click();

@@ -1,6 +1,54 @@
 // 콘텐츠 정의
 export default {
     menu: {
+        scopedAction: {
+            globalLogOperation: {
+                page: "작업 로그 조회",
+                clear: "작업 로그 비우기",
+                export: "작업 로그 내보내기",
+            },
+            globalLogException: {
+                page: "예외 로그 조회",
+                clear: "예외 로그 비우기",
+                export: "예외 로그 내보내기",
+            },
+            globalLogVisit: {
+                page: "접근 로그 조회",
+                clear: "접근 로그 비우기",
+            },
+            globalLogDiff: {
+                page: "변경 로그 조회",
+                clear: "변경 로그 비우기",
+            },
+            systemCache: {
+                keyList: "애플리케이션 캐시 키 목록 보기",
+                keysByPrefixKey: "접두사로 애플리케이션 캐시 키 검색",
+                value: "애플리케이션 캐시 값 읽기",
+                delete: "애플리케이션 캐시 항목 삭제",
+                deleteByPreKey: "접두사로 애플리케이션 캐시 항목 삭제",
+            },
+            globalCache: {
+                keyList: "플랫폼 캐시 키 목록 보기",
+                keysByPrefixKey: "접두사로 플랫폼 캐시 키 검색",
+                value: "플랫폼 캐시 값 읽기",
+                delete: "플랫폼 캐시 항목 삭제",
+                deleteByPreKey: "접두사로 플랫폼 캐시 항목 삭제",
+            },
+            file: {
+                platformPage: "플랫폼 파일 조회",
+                platformDownload: "플랫폼 파일 다운로드",
+            },
+            globalSystemJob: {
+                page: "플랫폼 작업 조회",
+                jobTriggerList: "플랫폼 작업 트리거 보기",
+            },
+            applicationMember: {
+                page: "애플리케이션 구성원 조회",
+                grantableRoles: "부여 가능한 애플리케이션 역할 보기",
+                grant: "애플리케이션 구성원 역할 부여",
+                revoke: "애플리케이션 구성원 역할 회수",
+            },
+        },
         catalogAction: {
             detail: "상세 보기",
             gameHomeOverview: "운영 개요 보기",
