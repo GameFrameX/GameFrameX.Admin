@@ -117,12 +117,12 @@ public static class AuthorizationContractResolver
 
         if (sources.Count == 0)
         {
-            var standardSource = StandardMutationSource(input);
-            if (standardSource != null)
+            var writeSource = StandardMutationSource(input) ?? ExecutedWriteGuardAttribute.Source(input);
+            if (writeSource != null)
             {
-                sources.Add(standardSource);
+                sources.Add(writeSource);
                 scope = AuthorizationScope.Application;
-                reasons.Add("标准写方法按闭合实体归属复核当前应用：" + standardSource.Source);
+                reasons.Add("实际写方法复核当前应用：" + writeSource.Source);
             }
             else
             {

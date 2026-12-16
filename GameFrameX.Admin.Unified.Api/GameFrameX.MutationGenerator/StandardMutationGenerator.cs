@@ -28,6 +28,7 @@ public sealed class StandardMutationGenerator : IIncrementalGenerator
             static (syntax, ct) => ProveForwarder(syntax, ct));
         context.RegisterSourceOutput(proofs.Where(static entry => entry != null).Collect(), static (output, entries) =>
         {
+            if (entries.IsEmpty) return;
             const string proof = @"namespace GameFrameX.Core.Authorization.Contracts
 {
     internal static class ExecutedMutationProof

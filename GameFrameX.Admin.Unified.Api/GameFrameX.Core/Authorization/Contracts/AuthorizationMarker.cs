@@ -22,4 +22,7 @@ public enum AuthorizationMarker
 
     /// <summary>闭合标准写方法在强制写前复核中使用权威实体归属。</summary>
     StandardApplicationMutation = 5,
+
+    /// <summary>实际方法在业务路径前无条件等待自己的应用写复核。</summary>
+    AwaitedApplicationMutation = 6,
 }

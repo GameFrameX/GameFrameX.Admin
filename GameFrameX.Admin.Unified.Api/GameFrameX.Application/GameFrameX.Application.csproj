@@ -23,6 +23,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\GameFrameX.Core\GameFrameX.Core.csproj"/>
+        <ProjectReference Include="../GameFrameX.MutationGenerator/GameFrameX.MutationGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\Email\GameFrameX.Email.Abstract\GameFrameX.Email.Abstract.csproj"/>
         <ProjectReference Include="..\Email\GameFrameX.Email.TencentSes\GameFrameX.Email.TencentSes.csproj"/>
         <ProjectReference Include="..\Email\GameFrameX.Email.Smtp\GameFrameX.Email.Smtp.csproj"/>
