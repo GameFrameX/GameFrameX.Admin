@@ -43,6 +43,26 @@ test.afterEach(async () => {
   stub = undefined;
 });
 
+test('开服向导加载模板并渲染四个步骤', async ({ page }) => {
+  await signIn(page, process.env.E2E_ACCOUNT ?? 'admin', process.env.E2E_PASSWORD ?? '123456');
+  await selectTestApplication(page);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const templates = page.waitForResponse(response => new URL(response.url()).pathname === '/api/gameAreaProvision/templates');
+  await navigateByMenu(page, '开服向导', '区服');
+  expect(readField(await (await templates).json(), 'code')).toBe(0);
+  const wizard = page.locator('.gameAreaProvision-container');
+  const labels = wizard.locator('.p-steps-item-label');
+  await expect(labels).toHaveText(['区服记录', '游戏容器', '开服登记', '启用区服']);
+  await expect(labels.last()).toBeVisible();
+  await wizard.getByRole('textbox', { name: '新区服编号' }).fill('123');
+  await wizard.getByRole('button', { name: '开始另一个开服' }).click();
+  await expect(wizard.getByRole('textbox', { name: '新区服编号' })).toBeEmpty();
+  expect(errors).toEqual([]);
+  await shot(page, 'provision-wizard-steps');
+  await page.context().storageState({ path: ADMIN_STATE });
+});
+
 for (const registrationFailures of [0, 1]) {
   test(`开服向导真实菜单闭环${registrationFailures ? '：登记失败后重试' : '：成功'}`, async ({ page }) => {
     await startStub(registrationFailures);
