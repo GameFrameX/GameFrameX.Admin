@@ -70,6 +70,8 @@ const viteConfig = defineConfig((mode: ConfigEnv) => {
 			JSON.parse(env.VITE_OPEN_CDN) ? BUILD_CONFIG.cdn() : null,
 		],
 		root: process.cwd(),
+		// 验收副本会软链共享 node_modules；预打包文件须跟随各自的项目根目录。
+		cacheDir: '.vite',
 		resolve: { alias },
 		base: mode.command === 'serve' ? './' : env.VITE_PUBLIC_PATH,
 		// PrimeVueResolver 按需在模板编译时注入 primevue/* 导入，vite 启动扫描（含 SFC 全量 entries）

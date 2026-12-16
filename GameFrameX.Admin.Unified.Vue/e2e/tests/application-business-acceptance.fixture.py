@@ -210,7 +210,7 @@ def run():
         private.write_text(json.dumps(config))
         private.chmod(0o600)
         vue = work / 'vue'
-        shutil.copytree(ROOT, vue, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.git', '.e2e', 'dist', '.codegraph'))
+        shutil.copytree(ROOT, vue, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.git', '.vite', '.e2e', 'dist', '.codegraph'))
         (vue / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
         env.update(VITE_API_URL=config['api'], VITE_OPEN='false', E2E_APP_URL=config['ui'], E2E_ADMIN_API_URL=config['api'], E2E_BUSINESS_PRIVATE=str(private), E2E_BUSINESS_OWNER=owner_account, E2E_BUSINESS_OWNER_PASSWORD=owner_password, E2E_BUSINESS_ACCOUNT=account, E2E_BUSINESS_PASSWORD=account_password)
         processes.append(subprocess.Popen(['node', str(ROOT / 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--strictPort', '--port', str(ui_port)], cwd=vue, env=env, stdout=(work / 'Vue.log').open('w'), stderr=subprocess.STDOUT))

@@ -5,6 +5,7 @@
 
 # ─── 构建产物 / 依赖 ───
 **/node_modules
+GameFrameX.Admin.Unified.Vue/.vite
 **/build/dist
 **/dist
 

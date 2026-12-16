@@ -377,7 +377,7 @@ def run(args):
     summaries = []
     try:
         # Freeze sources before compilation. Other owners may continue editing the shared tree.
-        subprocess.run(['rsync', '-a', '--exclude=node_modules', '--exclude=.e2e', '--exclude=dist', str(REPO/'GameFrameX.Admin.Unified.Vue')+'/', str(work/'vue')+'/'], check=True)
+        subprocess.run(['rsync', '-a', '--exclude=node_modules', '--exclude=.vite', '--exclude=.e2e', '--exclude=dist', str(REPO/'GameFrameX.Admin.Unified.Vue')+'/', str(work/'vue')+'/'], check=True)
         # 只共享已安装的依赖，Vite 的预构建与配置缓存须由本栈独占。
         dependencies = work/'vue/node_modules'
         dependencies.mkdir()
