@@ -307,25 +307,23 @@ public static class AuthorizationContractResolver
 
     private static string Name(MethodInfo method) => method.DeclaringType!.FullName + "::" + method.Name;
 
-    private static readonly MethodInfo[] StandardMutationMethods =
-    {
-        typeof(BaseService<>).GetMethod("DeleteAsync", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)!,
-        typeof(GenericCrudService<,,,,>).GetMethod("AddAsync", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)!,
-        typeof(GenericCrudService<,,,,>).GetMethod("UpdateAsync", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)!,
-    };
-
     private static AuthorizationDeclaration? StandardMutationSource(AuthorizationActionInput input)
     {
         var method = input.Action;
-        var declaring = method.DeclaringType;
-        if (declaring?.IsConstructedGenericType != true || !declaring.IsAssignableFrom(input.ConcreteType)
+        if (method.DeclaringType?.Assembly != typeof(BaseService<>).Assembly
+            || !method.DeclaringType.IsAssignableFrom(input.ConcreteType)
             || !string.Equals(input.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase)
-            || !StandardMutationMethods.Any(method.HasSameMetadataDefinitionAs)) return null;
+            || !ExecutedMutationProof.Exists(method)) return null;
 
-        var entity = declaring.GenericTypeArguments[0];
-        if (!ApplicationMutationOwnership.IsSupported(entity)) return null;
-        return new AuthorizationDeclaration(AuthorizationMarker.StandardApplicationMutation, AuthorizationDeclarationLevel.Method,
-            EndpointImplementationIdentity.Signature(method));
+        for (var type = method.DeclaringType; type != null; type = type.BaseType)
+        {
+            if (!type.IsConstructedGenericType || type.GetGenericTypeDefinition() != typeof(BaseService<>)) continue;
+            if (!ApplicationMutationOwnership.IsSupported(type.GenericTypeArguments[0])) return null;
+            var policy = type.GetMethod("ExecuteMutationAsync", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!;
+            return new AuthorizationDeclaration(AuthorizationMarker.StandardApplicationMutation, AuthorizationDeclarationLevel.Method,
+                EndpointImplementationIdentity.Signature(method) + " -> " + EndpointImplementationIdentity.Signature(policy));
+        }
+        return null;
     }
 
     /// <summary>从最派生的声明逐层枚举同一虚槽，保留中间覆写。</summary>

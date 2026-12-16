@@ -9,7 +9,7 @@ namespace GameFrameX.Core.Service.Base;
 /// 子类可 override 任意方法来自定义行为。
 /// </summary>
 [ApiDescriptionSettings(Order = 100)]
-public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, TResponse, TPageRequest>
+public abstract partial class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, TResponse, TPageRequest>
     : BaseService<TEntity>
     where TEntity : EntityBasic, new()
     where TAddRequest : BaseAddRequest
@@ -157,19 +157,17 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     /// 新增
     /// </summary>
     [HttpPost(CrudActionRoutes.Add)]
-    public virtual async Task<TResponse> AddAsync(TAddRequest input)
+    public virtual partial Task<TResponse> AddAsync(TAddRequest input)
+        => ExecuteMutationAsync(input, CrudActionRoutes.Add, AddAuthorizedAsync);
+
+    private async Task<TResponse> AddAuthorizedAsync(TAddRequest input, long? applicationId)
     {
-        EnsureInputNotNull(input);
-        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add);
-        return await InMutationTransactionAsync(async () =>
-        {
-            if (HasParentApplicationOwnership && applicationId.HasValue)
-                await ParentApplicationMutation.ValidateAsync(Repository.Context, input.Adapt<TEntity>(), applicationId.Value);
-            await OnAddingAsync(input);
-            var entity = await InnerAddAsync(input);
-            await OnAddedAsync(input, entity);
-            return entity.Adapt<TResponse>();
-        });
+        if (HasParentApplicationOwnership && applicationId.HasValue)
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, input.Adapt<TEntity>(), applicationId.Value);
+        await OnAddingAsync(input);
+        var entity = await InnerAddAsync(input);
+        await OnAddedAsync(input, entity);
+        return entity.Adapt<TResponse>();
     }
 
     protected virtual Task OnAddingAsync(TAddRequest input)
@@ -186,25 +184,23 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     /// 更新
     /// </summary>
     [HttpPost(CrudActionRoutes.Update)]
-    public virtual async Task UpdateAsync(TUpdateRequest input)
+    public virtual partial Task UpdateAsync(TUpdateRequest input)
+        => ExecuteMutationAsync(input, CrudActionRoutes.Update, UpdateAuthorizedAsync);
+
+    private async Task<bool> UpdateAuthorizedAsync(TUpdateRequest input, long? applicationId)
     {
-        EnsureInputNotNull(input);
-        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Update);
-        await InMutationTransactionAsync(async () =>
+        var before = await RequireMutationEntityAsync(input.Id, applicationId);
+        if (HasParentApplicationOwnership && applicationId.HasValue)
         {
-            var before = await RequireMutationEntityAsync(input.Id, applicationId);
-            if (HasParentApplicationOwnership && applicationId.HasValue)
-            {
-                var candidate = before.Adapt<TEntity>();
-                input.Adapt(candidate);
-                await ParentApplicationMutation.ValidateAsync(Repository.Context, candidate, applicationId.Value);
-            }
-            await OnUpdatingAsync(input);
-            input.RowVersion ??= before.RowVersion;
-            var updated = await InnerUpdateAsync(input);
-            await OnUpdatedAsync(input, before, updated);
-            return true;
-        });
+            var candidate = before.Adapt<TEntity>();
+            input.Adapt(candidate);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, candidate, applicationId.Value);
+        }
+        await OnUpdatingAsync(input);
+        input.RowVersion ??= before.RowVersion;
+        var updated = await InnerUpdateAsync(input);
+        await OnUpdatedAsync(input, before, updated);
+        return true;
     }
 
     protected virtual Task OnUpdatingAsync(TUpdateRequest input)
