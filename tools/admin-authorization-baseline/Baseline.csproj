@@ -8,6 +8,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="$(OriginalApi)/GameFrameX.Web.Api/GameFrameX.Web.Api.csproj" />
-    <Compile Include="../../GameFrameX.Admin.Unified.Api/GameFrameX.Core/Authorization/Contracts/EndpointImplementationIdentity.cs" Link="EndpointImplementationIdentity.cs" />
+    <Compile Include="../../tools/c418-candidate/source/GameFrameX.Admin.Unified.Api/GameFrameX.Core/Authorization/Contracts/EndpointImplementationIdentity.cs" Link="EndpointImplementationIdentity.cs" />
   </ItemGroup>
 </Project>

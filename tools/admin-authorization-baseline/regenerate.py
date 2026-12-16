@@ -48,7 +48,7 @@ def main():
             stream.extractall(work, filter="data")
         project = work / "tools/admin-authorization-baseline"
         shutil.copytree(tool, project, ignore=shutil.ignore_patterns("bin", "obj"))
-        formatter = Path("GameFrameX.Admin.Unified.Api/GameFrameX.Core/Authorization/Contracts/EndpointImplementationIdentity.cs")
+        formatter = Path("tools/c418-candidate/source/GameFrameX.Admin.Unified.Api/GameFrameX.Core/Authorization/Contracts/EndpointImplementationIdentity.cs")
         (work / formatter).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(repo / formatter, work / formatter)
         env = dict(os.environ, OriginalApi=str(work / "GameFrameX.Admin.Unified.Api"))

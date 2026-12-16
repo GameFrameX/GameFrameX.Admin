@@ -27,9 +27,9 @@ def main():
         with tarfile.open(archive) as source:
             source.extractall(root, filter="data")
 
-        overlay = root / "tools/c418-candidate/source/GameFrameX.Admin.Unified.Api"
+        overlay = root / "tools/c418-candidate/source"
         api = root / "GameFrameX.Admin.Unified.Api"
-        shutil.copytree(overlay, api, dirs_exist_ok=True)
+        shutil.copytree(overlay, root, dirs_exist_ok=True)
         # Tests which enumerate the repository should see exactly one implementation.
         shutil.rmtree(root / "tools/c418-candidate")
         command = ["dotnet", args.action, "GameFrameX.Admin.Unified.slnx"]

@@ -9,4 +9,4 @@ dotnet msbuild tools/c418-candidate/Candidate.proj -t:Build
 dotnet msbuild tools/c418-candidate/Candidate.proj -t:Test -p:SourceArchive=/path/to/commit.tar -p:OutputDirectory=/path/to/new-directory
 ```
 
-source/ 下的相对路径就是候选编译时的源码路径。以 6019cdb3 的原路径可以逐文件比对。独立目标共用未变化的正式源码、反射签名辅助方法、基线工具和生成器。候选预检继续在首次写入之前拒绝缺分类来源的动作。
+source/ 下的相对路径就是候选编译时的源码路径。以 6019cdb3 的原路径可以逐文件比对。独立目标共用未变化的正式源码与生成器。反射签名方法只参与独立候选和离线基线工具的编译。独立目标另恢复基线工具在 6019cdb3 的原始路径引用。候选预检继续在首次写入之前拒绝缺分类来源的动作。
