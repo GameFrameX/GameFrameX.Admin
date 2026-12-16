@@ -29,7 +29,9 @@ def files(root):
 
 
 def tracked(repository, commit, prefix):
-    listing = git(repository, "ls-tree", "-rz", f"{commit}:{prefix}")
+    listing = git(repository, "ls-tree", "--full-tree", "-rz", f"{commit}:{prefix}")
+    if not listing:
+        raise ValueError(f"指定提交缺少可核对的文件清单：{commit}:{prefix}")
     result = {}
     for entry in listing.split(b"\0"):
         if entry:
