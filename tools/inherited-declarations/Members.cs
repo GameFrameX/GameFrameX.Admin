@@ -15,8 +15,26 @@ internal static class Members
         if (type.IsArray) return Name(type.GetElementType()!) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
         if (type.IsGenericParameter) return type.Name;
         if (!type.IsGenericType) return type.FullName ?? type.Name;
-        var definition = type.GetGenericTypeDefinition().FullName!;
-        return definition.Split('`')[0] + "<" + string.Join(", ", type.GetGenericArguments().Select(Name)) + ">";
+        return GenericName(type, Name, "<", ", ", ">", "+");
+    }
+
+    // CLR 嵌套类型携带外层的类型实参，每层只消费该层自己引入的元数。
+    internal static string GenericName(Type type, Func<Type, string> format, string open, string separator, string close, string nested)
+    {
+        var levels = new Stack<Type>();
+        for (var level = type; level != null; level = level.DeclaringType) levels.Push(level);
+        var arguments = type.GetGenericArguments();
+        var consumed = 0;
+        var names = new List<string>();
+        foreach (var level in levels)
+        {
+            var arity = level.GetGenericArguments().Length - consumed;
+            var part = level.Name.Split('`')[0];
+            if (arity > 0) part += open + string.Join(separator, arguments.Skip(consumed).Take(arity).Select(format)) + close;
+            names.Add(part);
+            consumed += arity;
+        }
+        return (type.Namespace == null ? "" : type.Namespace + ".") + string.Join(nested, names);
     }
 
     internal static string Signature(MethodInfo method) =>

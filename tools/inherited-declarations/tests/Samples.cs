@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Text.Json;
+using GameFrameX.Core.Authorization;
+using DeclarationInspection.Fixtures;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DeclarationInspection;
@@ -43,9 +46,35 @@ internal static class Samples
         void ISecond.Apply(int input) { }
     }
     private sealed class Unpublished : Root<int> { [NonAction, Label(1)] public override void Apply(int input) { } }
-
-    internal static void Run(string output)
+    private class ReadRoot { [ApplicationReadAction] public virtual void Apply(int input) { } }
+    private sealed class ReadRepeat : ReadRoot { [ApplicationReadAction] public override void Apply(int input) { } }
+    private sealed class MixedLeaf : ReadRoot { [MixedScoped] public override void Apply(int input) { } }
+    private sealed class MixedRepeat : ReadRoot { [MixedScoped, ApplicationReadAction] public override void Apply(int input) { } }
+    private sealed class MixedDirect { [MixedScoped, ApplicationReadAction] public void Apply(int input) { } }
+    private class Outer<T> { internal class Inner; internal class InnerOf<U>; }
+    private class NestedMethods
     {
+        [Label(1)] public void Apply(Outer<int> input) { }
+        [Label(1)] public void Apply(Outer<int>.Inner input) { }
+        [Label(1)] public void Apply(Outer<int>.InnerOf<string> input) { }
+        [Label(1)] public void Left() { } [Label(1)] public void Right() { }
+    }
+
+    internal static IEnumerable<Endpoint> ReviewCases() =>
+        new[] { typeof(MixedDirect), typeof(MixedLeaf), typeof(MixedRepeat), typeof(ReadRepeat), typeof(Different), typeof(Named) }
+            .Select(t => new Endpoint(t.Name, t, Method(t)));
+
+    internal static readonly Type[] SampleScope = [..Declarations.Scope, typeof(LabelAttribute), typeof(LocalAttribute)];
+
+    internal static void Run(string output, string capture)
+    {
+        var tool = File.ReadAllText(Path.Combine(capture, "Inspect.cwd")).Trim();
+        var index = new SourceIndex(tool, capture);
+        Finding Inspect(Type service, Type? parameter = null)
+        {
+            var method = Method(service, parameter);
+            return Declarations.Inspect(service, method, Members.Contracts(service, method), SampleScope, index.Locate);
+        }
         var passed = new List<string> { "样例\t结果" };
         Check("直接继承闭合泛型，只有一份方法声明", Inspect(typeof(Direct)).Category == Declarations.Retain &&
             Members.Chain(Method(typeof(Direct))).Count() == 1);
@@ -67,14 +96,59 @@ internal static class Samples
         var split = Method(typeof(Split));
         var contracts = Members.Contracts(typeof(Split), split);
         Check("显式接口实现与同名公开实现映射不同", contracts.Single().DeclaringType == typeof(IFirst) &&
-            Inventory.Family(typeof(Split), split, contracts) == "标准路由的真实接口实现" &&
+            Inventory.Family(Inventory.Independent(typeof(Split)).Single(), contracts) == "接口显式标准模板的真实实现" &&
             Inventory.Independent(typeof(Split)).Count() == 1);
         Check("未公开的动作从独立枚举排除", !Inventory.PublicAction(Method(typeof(Unpublished))) &&
             !Inventory.Independent(typeof(Unpublished)).Any());
         Check("禁止继承的特性不进入有效集", Inspect(typeof(Leaf)).Declarations.Single(d => d.Attribute == typeof(LocalAttribute).FullName).State == "not-inherited");
         Check("缺失来源不能进入候选", Declarations.Inspect(typeof(Middle), Method(typeof(Middle)), [], [typeof(LabelAttribute)], (_, _) => null).Category == Declarations.Unknown);
+        var (fixtures, _) = Inventory.Discover(typeof(Samples).Assembly);
+        var routeService = typeof(ContractFixtureService);
+        var reflected = Inventory.Independent(routeService).ToArray();
+        foreach (var (name, family) in new (string, string?)[] {
+            ("Add", null), ("ReadPage", "接口显式标准模板的真实实现"), ("ReadList", "接口目标公开标准路由") })
+        {
+            var action = fixtures.Single(e => e.Service == routeService && e.Method.Name == name && !e.Key.EndsWith("/alias"));
+            var mapped = Members.Contracts(routeService, action.Method);
+            Check("接口映射与真实 MVC 模板 " + name,
+                mapped.Length == 1 && Inventory.Family(action, mapped) == family &&
+                reflected.Any(e => e.Key == action.Key && Members.Same(e.Method, action.Method)) == (family != null) &&
+                (family != null || Inventory.Exclusion(mapped).Contains("无显式标准模板")));
+        }
+        var alias = fixtures.Single(e => e.Service == routeService && e.Key.EndsWith("/alias"));
+        Check("标准映射目标的自定义别名按实际选择器排除", Inventory.Family(alias, Members.Contracts(routeService, alias.Method)) == null &&
+            reflected.All(e => e.Key != alias.Key));
+        var concrete = typeof(ConcreteFixtureService);
+        var mvcPage = fixtures.Single(e => e.Service == concrete);
+        Check("抽象公开槽派发至具体覆写，受保护对照无端点", mvcPage.Method.DeclaringType == concrete &&
+            Inventory.Family(mvcPage, []) == "业务基类标准路由槽" && Inventory.Independent(concrete).Single().Key == mvcPage.Key);
+        foreach (var type in new[] { typeof(MixedDirect), typeof(MixedLeaf), typeof(MixedRepeat) })
+        {
+            var f = Inspect(type);
+            Check(type.Name + " 混合写与纯读冲突", f.Category == Declarations.Unknown && f.Pairs.Count == 0 &&
+                f.Reason.Contains("混合资源写入口与应用纯读") && f.Declarations.All(d => d.Source != null));
+        }
+        Check("单一纯读声明重申", Inspect(typeof(ReadRepeat)).Category == Declarations.Candidate);
+        var overloads = new[] { typeof(Outer<int>), typeof(Outer<int>.Inner), typeof(Outer<int>.InnerOf<string>) }
+            .Select(t => Method(typeof(NestedMethods), t)).ToArray();
+        var positions = overloads.Select(m => index.Locate(m, typeof(LabelAttribute))).ToArray();
+        var lines = File.ReadAllLines(Path.Combine(tool, "tests", "Samples.cs"));
+        var parameters = new[] { "Outer<int> input", "Outer<int>.Inner input", "Outer<int>.InnerOf<string> input" };
+        Check("嵌套泛型重载由生产定位器定位各自的参数和特性行", positions.Distinct().Count() == 3 &&
+            positions.Select((p, i) => p != null && lines[int.Parse(p.Split(':')[^2]) - 1].Contains(parameters[i])).All(b => b) &&
+            overloads.Select(Members.Signature).Distinct().Count() == 3);
+        var sameLine = new[] { "Left", "Right" }.Select(name => Declarations.Inspect(typeof(NestedMethods),
+            typeof(NestedMethods).GetMethod(name)!, [], SampleScope, index.Locate).Declarations.Single()).ToArray();
+        var a = sameLine[0];
+        var b = sameLine[1];
+        Check("同行两处、共享一处和两条缺失定位分列", a.Source != null && b.Source != null &&
+            a.Source[..a.Source.LastIndexOf(':')] == b.Source[..b.Source.LastIndexOf(':')] &&
+            Report.CountSites([a, a, b, a with { Source = null }, b with { Source = null }]) == (0, 2, 2));
+        var reviews = ReviewCases().Select(e => new { e.Key, Service = Members.Name(e.Service), Method = Members.Signature(e.Method),
+            Chain = Members.Chain(e.Method).Select(m => new { Member = Members.Signature(m), Source = index.Locate(m, null) }),
+            ClassChain = Members.Hierarchy(e.Service).Select(Members.Name), Contracts = Array.Empty<string>(), Finding = Inspect(e.Service) });
+        File.WriteAllText(Path.Combine(output, "fixture-actions.json"), JsonSerializer.Serialize(reviews, Report.Json));
         File.WriteAllLines(Path.Combine(output, "samples.tsv"), passed);
-        Console.WriteLine($"隔离分类样例通过 {passed.Count - 1} 项");
 
         void Check(string title, bool condition)
         {
@@ -86,10 +160,4 @@ internal static class Samples
     private static MethodInfo Method(Type service, Type? parameter = null) =>
         service.GetMethod("Apply", [parameter ?? typeof(int)])!;
 
-    private static Finding Inspect(Type service, Type? parameter = null)
-    {
-        var method = Method(service, parameter);
-        return Declarations.Inspect(service, method, Members.Contracts(service, method), [typeof(LabelAttribute), typeof(LocalAttribute)],
-            (owner, type) => $"{owner.DeclaringType ?? owner}:{owner.MetadataToken}:{type}");
-    }
 }

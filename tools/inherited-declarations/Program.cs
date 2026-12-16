@@ -7,7 +7,8 @@ using DeclarationInspection;
 try
 {
     if (args.Length != 4) throw new ArgumentException("请通过 check.py 指定归档输入和输出目录");
-    if (args[3] == "samples") Samples.Run(args[1]);
+    if (args[3] == "facts") SourceFacts.Export(args[0], args[1], args[2]);
+    else if (args[3] == "samples") Samples.Run(args[1], args[2]);
     else Report.Run(args[0], args[1], args[2]);
     return 0;
 }
@@ -48,11 +49,11 @@ namespace DeclarationInspection
             {
                 var (key, service, method) = endpoint;
                 var contracts = Members.Contracts(service, method);
-                var family = Inventory.Family(service, method, contracts);
+                var family = Inventory.Family(endpoint, contracts);
                 if (family == null)
                 {
                     exclusions.Add(Line(key, Members.Name(service), Members.Signature(method),
-                        "自定义动作", "无通用 CRUD 槽，也无使用标准路由的上游类或接口契约",
+                        "自定义动作", Inventory.Exclusion(contracts),
                         string.Join(" | ", contracts.Select(Members.Signature))));
                     continue;
                 }
@@ -101,15 +102,15 @@ namespace DeclarationInspection
                 summary.AppendLine($"- {category}：{counts.GetValueOrDefault(category)}");
             foreach (var group in results.GroupBy(r => r.Family).OrderBy(g => g.Key, StringComparer.Ordinal))
                 summary.AppendLine($"- {group.Key}：{group.Count()}");
-            summary.AppendLine().AppendLine("| 声明类型 | 唯一类声明 | 唯一方法声明 | 基类上执行的方法声明¹ | 具体服务上执行的方法声明¹ | 上游覆写声明¹ | 消费动作 |")
-                .AppendLine("|---|---:|---:|---:|---:|---:|---:|");
+            summary.AppendLine().AppendLine("| 声明类型 | 已定位类声明 | 已定位方法声明 | 未定位关联¹ | 基类上执行的方法声明¹ | 具体服务上执行的方法声明¹ | 上游覆写声明¹ | 消费动作 |")
+                .AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|");
             foreach (var attr in Declarations.Scope)
             {
                 var found = locations.Where(x => x.d.Attribute == attr.FullName).ToArray();
-                int Sites(string level) => found.Where(x => x.d.Level == level).Select(x => x.d.Source).Distinct().Count();
+                var sites = CountSites(found.Select(x => x.d));
                 var executions = results.SelectMany(r => r.Finding.Declarations.Where(d => d.Attribute == attr.FullName &&
                     d.Role == "executing-method").Select(d => d.Owner.StartsWith(r.Service + ".", StringComparison.Ordinal))).ToArray();
-                summary.AppendLine($"| {attr.Name} | {Sites("class")} | {Sites("method")} | {executions.Count(v => !v)} | {executions.Count(v => v)} | {found.Count(x => x.d.Role == "override-ancestor")} | {found.Select(x => x.Key).Distinct().Count()} |");
+                summary.AppendLine($"| {attr.Name} | {sites.Classes} | {sites.Methods} | {sites.Missing} | {executions.Count(v => !v)} | {executions.Count(v => v)} | {found.Count(x => x.d.Role == "override-ancestor")} | {found.Select(x => x.Key).Distinct().Count()} |");
             }
             summary.AppendLine().AppendLine("¹ 按动作与声明的关联计数。同一源码位置可以被多个端点消费。类级与方法级分别沿自己的继承链计算。");
             if (counts.ContainsKey(Declarations.Candidate))
@@ -126,10 +127,16 @@ namespace DeclarationInspection
             Write("excluded.tsv", "key\tservice\tmember\tkind\treason\tinterfaceContracts", exclusions.Order(StringComparer.Ordinal));
             Write("duplicates.tsv", "key\torigin\tmember", []);
             Write("unknown.tsv", "key\treason", results.Where(r => r.Finding.Category == Declarations.Unknown).Select(r => Line(r.Key, r.Finding.Reason)));
-            Console.Write(summary);
 
             void Write(string file, string header, IEnumerable<string> lines) =>
                 File.WriteAllLines(Path.Combine(output, file), lines.Prepend(header));
+        }
+
+        internal static (int Classes, int Methods, int Missing) CountSites(IEnumerable<Declaration> declarations)
+        {
+            var rows = declarations.ToArray();
+            int Known(string level) => rows.Where(d => d.Level == level && d.Source != null).Select(d => d.Source).Distinct().Count();
+            return (Known("class"), Known("method"), rows.Count(d => d.Source == null));
         }
 
         private static Endpoint[] InventoryFor(Type[] services) => services.SelectMany(Inventory.Independent).ToArray();

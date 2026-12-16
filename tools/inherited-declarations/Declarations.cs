@@ -69,8 +69,11 @@ internal static class Declarations
         foreach (var contract in contracts)
             Collect("interface", new[] { contract });
         // 不推导四种标记的业务优先级。多个不同范围标记同时有效时，交由维护者判断。
-        if (rows.Where(r => r.State == "effective" && Scope.Take(3).Any(t => t.FullName == r.Attribute))
-            .Select(r => r.Attribute).Distinct().Count() > 1) gaps.Add("多个作用域标记同时有效，无法从声明确定优先级");
+        var effective = rows.Where(r => r.State == "effective").Select(r => r.Attribute).ToHashSet();
+        string[] scopes = [typeof(PlatformScopedAttribute).FullName!, typeof(MixedScopedAttribute).FullName!, typeof(AuthenticatedOnlyAttribute).FullName!];
+        if (scopes.Count(effective.Contains) > 1) gaps.Add("多个作用域标记同时有效，无法从声明确定优先级");
+        if (effective.Contains(typeof(MixedScopedAttribute).FullName!) && effective.Contains(typeof(ApplicationReadActionAttribute).FullName!))
+            gaps.Add("混合资源写入口与应用纯读声明同时有效");
         if (gaps.Count > 0) return new(Unknown, string.Join("；", gaps), rows, []);
         if (pairs.Count > 0) return new(Candidate, "同层级同一继承链的独立重申，与可继承的最近上游声明类型及参数一致", rows, pairs);
         if (differences.Count > 0) return new(Retain, string.Join("；", differences), rows, []);

@@ -10,7 +10,7 @@ internal sealed class SourceIndex(string input, string capture)
 {
     private readonly Dictionary<string, CSharpCompilation> compilations = new();
 
-    private CSharpCompilation Compilation(string assembly)
+    internal CSharpCompilation Compilation(string assembly)
     {
         if (compilations.TryGetValue(assembly, out var existing)) return existing;
         var cwd = File.ReadAllText(Path.Combine(capture, assembly + ".cwd")).Trim();
@@ -33,8 +33,7 @@ internal sealed class SourceIndex(string input, string capture)
         if (type.IsArray) return DocType(type.GetElementType()!) +
             (type.IsSZArray ? "[]" : "[" + string.Join(",", Enumerable.Repeat("0:", type.GetArrayRank())) + "]");
         if (!type.IsGenericType) return type.FullName!.Replace('+', '.');
-        return type.GetGenericTypeDefinition().FullName!.Split('`')[0].Replace('+', '.') +
-            "{" + string.Join(",", type.GetGenericArguments().Select(DocType)) + "}";
+        return Members.GenericName(type, DocType, "{", ",", "}", ".");
     }
 
     private ISymbol? Symbol(MemberInfo owner)
@@ -48,26 +47,27 @@ internal sealed class SourceIndex(string input, string capture)
         var id = symbol.GetDocumentationCommentId()!.Replace("T:", "M:") + "." + method.Name +
             (method.IsGenericMethod ? "``" + method.GetGenericArguments().Length : "") +
             (parameters.Length == 0 ? "" : "(" + string.Join(",", parameters.Select(p => DocType(p.ParameterType))) + ")");
-        return symbol.GetMembers(method.Name).SingleOrDefault(member => member.GetDocumentationCommentId() == id);
+        var matches = symbol.GetMembers(method.Name).Where(member => member.GetDocumentationCommentId() == id).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
     }
 
     /// <summary>定位同次编译中成员或特性的唯一源码行。</summary>
     /// <remarks>Finds the unique source line for a member or attribute in this compilation.</remarks>
     /// <param name="owner">类型或方法 / Declaring type or method</param>
     /// <param name="attribute">待定位的特性，空值表示成员本身 / Attribute type, or null for the member</param>
-    /// <returns>相对路径与行号；无法唯一定位时为空 / Relative path and line, or null if ambiguous</returns>
+    /// <returns>相对路径、行、列，无法唯一定位时为空 / Relative path, line and column, or null if ambiguous</returns>
     internal string? Locate(MemberInfo owner, Type? attribute)
     {
         var symbol = Symbol(owner);
         if (symbol == null) return null;
         var locations = attribute == null ? symbol.Locations.Where(l => l.IsInSource).ToArray() :
-            symbol.GetAttributes().Where(a => a.AttributeClass is { } type && type.ToDisplayString() == attribute.FullName &&
+            symbol.GetAttributes().Where(a => a.AttributeClass is { } type && type.GetDocumentationCommentId() == "T:" + attribute.FullName!.Replace('+', '.') &&
                 type.ContainingAssembly.Identity.Name == attribute.Assembly.GetName().Name)
             .Select(a => a.ApplicationSyntaxReference?.GetSyntax().GetLocation()).OfType<Location>().ToArray();
         if (locations.Length != 1) return null;
         var span = locations[0].GetLineSpan();
         var relative = Path.GetRelativePath(input, span.Path);
         if (relative.StartsWith(".." + Path.DirectorySeparatorChar) || Path.IsPathRooted(relative)) return null;
-        return $"{relative}:{span.StartLinePosition.Line + 1}";
+        return $"{relative}:{span.StartLinePosition.Line + 1}:{span.StartLinePosition.Character + 1}";
     }
 }

@@ -29,11 +29,12 @@ internal static class Inventory
 
     /// <summary>通过宿主的 MVC 部件和路由约定取得公开端点。</summary>
     /// <remarks>Discovers endpoints using the web assembly's MVC parts and conventions.</remarks>
+    /// <param name="fixture">隔离样例程序集，默认使用产品 Web 部件 / Optional isolated fixture assembly</param>
     /// <returns>MVC 端点与独立发现的服务类型 / MVC endpoints and independently discovered service types</returns>
-    internal static (Endpoint[] Endpoints, Type[] Services) Discover()
+    internal static (Endpoint[] Endpoints, Type[] Services) Discover(Assembly? fixture = null)
     {
         // 仅组装 MVC 描述符所需的服务，应用名使用真实 Web 程序集，以复用其 ApplicationParts 自动发现。
-        var web = typeof(AdminApiControllerConvention).Assembly;
+        var web = fixture ?? typeof(AdminApiControllerConvention).Assembly;
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { ApplicationName = web.GetName().Name });
         builder.Services.AddLogging();
         var mvc = builder.Services.AddControllersWithViews().AddAdminServiceControllers();
@@ -75,23 +76,39 @@ internal static class Inventory
 
     /// <summary>根据上游方法槽或已映射契约判定标准动作来源。</summary>
     /// <remarks>Identifies the action family from its upstream slot or mapped contract.</remarks>
-    /// <param name="service">闭合服务类型 / Closed service type</param>
-    /// <param name="method">描述符执行方法 / Dispatched method</param>
+    /// <param name="endpoint">选择器实际公开的键与派发方法 / Actual selector key and dispatched method</param>
     /// <param name="contracts">映到此方法的接口成员 / Mapped interface members</param>
     /// <returns>来源类别；无对应契约时为空 / Family, or null for a custom action</returns>
-    internal static string? Family(Type service, MethodInfo method, MethodInfo[] contracts)
+    internal static string? Family(Endpoint endpoint, MethodInfo[] contracts)
     {
+        var (key, service, method) = endpoint;
         var root = method.GetBaseDefinition();
         if (CrudSlot(root)) return "通用 CRUD 基类槽";
         if (root.DeclaringType != service && Segments(root).Any(Routes.Contains)) return "业务基类标准路由槽";
-        if (contracts.Any(c => Segments(c).Any(Routes.Contains)) ||
-            (contracts.Length > 0 && Segments(method).Any(Routes.Contains))) return "标准路由的真实接口实现";
+        if (contracts.Any(ExplicitStandardContract)) return "接口显式标准模板的真实实现";
+        if (contracts.Length > 0 && TargetStandardRoute(service, key)) return "接口目标公开标准路由";
         return null;
     }
 
-    internal static bool PublicAction(MethodInfo method) => method.IsPublic && !method.IsStatic && !method.IsSpecialName &&
-        !method.IsAbstract && !method.IsGenericMethod && method.GetBaseDefinition().DeclaringType != typeof(object) &&
+    private static bool TargetStandardRoute(Type service, string key)
+    {
+        var path = key.Split(' ', 3)[2];
+        var controller = AdminApiRouteRules.GetControllerRouteSegment(service);
+        return Routes.Any(route => ApiEndpointIdentity.NormalizeRoutePath($"api/{controller}/{route}") == path);
+    }
+
+    private static bool ExplicitStandardContract(MethodInfo contract) =>
+        contract.GetCustomAttributes<HttpMethodAttribute>(false).Any(a => a.Template != null && Routes.Contains(a.Template));
+
+    internal static string Exclusion(MethodInfo[] contracts) => contracts.Length > 0
+        ? "有真实接口映射，接口无显式标准模板且执行目标未公开标准路由"
+        : "无通用 CRUD 槽，也无使用标准路由的上游类或接口契约";
+
+    private static bool PublicSlot(MethodInfo method) => method.IsPublic && !method.IsStatic && !method.IsSpecialName &&
+        !method.IsGenericMethod && method.GetBaseDefinition().DeclaringType != typeof(object) &&
         !method.IsDefined(typeof(NonActionAttribute), true);
+
+    internal static bool PublicAction(MethodInfo method) => !method.IsAbstract && PublicSlot(method);
 
     /// <summary>从上游契约反向枚举闭合服务公开的标准动作。</summary>
     /// <remarks>Enumerates exposed standard actions starting from their upstream declarations.</remarks>
@@ -101,9 +118,10 @@ internal static class Inventory
     {
         var visible = service.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(PublicAction).ToArray();
         var slots = new HashSet<MethodInfo>();
+        var mappedTargets = new HashSet<MethodInfo>();
         // 从上游声明反向寻找当前服务的派发目标，而主表从 MVC 的实际 MethodInfo 回溯。
         foreach (var ancestor in Members.Hierarchy(service).Skip(1))
-        foreach (var upstream in ancestor.GetMethods(Members.Declared).Where(PublicAction))
+        foreach (var upstream in ancestor.GetMethods(Members.Declared).Where(PublicSlot))
         {
             var root = upstream.GetBaseDefinition();
             if (!CrudSlot(root) && !Segments(root).Any(Routes.Contains)) continue;
@@ -113,23 +131,29 @@ internal static class Inventory
         for (var i = 0; i < map.TargetMethods.Length; i++)
         {
             var target = visible.SingleOrDefault(m => Members.Same(m, map.TargetMethods[i]));
-            if (target != null && (Segments(map.InterfaceMethods[i]).Any(Routes.Contains) || Segments(target).Any(Routes.Contains)))
-                slots.Add(target);
+            if (target == null) continue;
+            if (ExplicitStandardContract(map.InterfaceMethods[i])) slots.Add(target);
+            else mappedTargets.Add(target);
         }
 
-        foreach (var method in slots)
+        foreach (var method in slots.Union(mappedTargets))
         {
             var attributes = method.GetCustomAttributes<HttpMethodAttribute>(true).ToArray();
             if (attributes.Length == 0)
             {
-                yield return new(Key(AdminApiRouteRules.GetDefaultHttpMethod(method), AdminApiRouteNaming.BuildRoutePath(service, method)), service, method);
+                var key = Key(AdminApiRouteRules.GetDefaultHttpMethod(method), AdminApiRouteNaming.BuildRoutePath(service, method));
+                if (slots.Contains(method) || TargetStandardRoute(service, key)) yield return new(key, service, method);
                 continue;
             }
             foreach (var attribute in attributes)
             {
                 var route = AdminApiRouteRules.CombineRoute(AdminApiRouteRules.GetControllerRouteSegment(service),
                     AdminApiRouteRules.GetActionRouteSegment(method, attribute), attribute.Template);
-                foreach (var verb in attribute.HttpMethods.DefaultIfEmpty("POST")) yield return new(Key(verb, route), service, method);
+                foreach (var verb in attribute.HttpMethods.DefaultIfEmpty("POST"))
+                {
+                    var key = Key(verb, route);
+                    if (slots.Contains(method) || TargetStandardRoute(service, key)) yield return new(key, service, method);
+                }
             }
         }
     }
