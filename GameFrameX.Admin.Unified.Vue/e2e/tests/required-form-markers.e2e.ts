@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
 import { anonPage, navigateByMenu, openPlatformJobs, shot, superadminPage } from './helpers';
-import { selectGlobalServer } from './server-selection';
+import { pageServerSelector, selectServerOption } from './server-selection';
 import { readField } from './admin-stack';
 
 const formDialog = (page: Page) => page.getByRole('dialog').last();
@@ -49,8 +49,8 @@ test('玩家分群的空条件行可选，已填写的条件行需要三个字�
   // 此用例在密集表单巡检后冷启动，隔开宿主的一秒请求限流窗口。
   await new Promise(resolve => setTimeout(resolve, 1100));
   await page.goto('/');
-  await selectGlobalServer(page);
   await navigateByMenu(page, '玩家分群', '在线运维');
+  await selectServerOption(page, pageServerSelector(page), process.env.E2E_SERVER_NAME);
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = formDialog(page);
   await expectMarker(dialog, '分群名称', true);
@@ -251,8 +251,8 @@ test('全局配置的必填字段与可选字段有不同标记', async ({ brows
 
 test('受控操作按当前命令标记唯一目标和方向', async ({ page }) => {
   await page.goto('/');
-  await selectGlobalServer(page);
   await navigateByMenu(page, '玩家时间线', '在线运维');
+  await selectServerOption(page, pageServerSelector(page), process.env.E2E_SERVER_NAME);
   await page.getByPlaceholder('请输入玩家 ID', { exact: true }).fill('e2e-marker-player');
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await page.getByRole('button', { name: '受控操作', exact: true }).click();
@@ -279,8 +279,8 @@ test('受控操作按当前命令标记唯一目标和方向', async ({ page }) 
 
 test('资产发放的每条明细都标记类型和数量，业务单号可选', async ({ page }) => {
   await page.goto('/');
-  await selectGlobalServer(page);
   await navigateByMenu(page, '资产流水', '在线运维');
+  await selectServerOption(page, pageServerSelector(page), process.env.E2E_SERVER_NAME);
   await page.locator('.onlineWalletLedger-grant-btn').click();
   const dialog = formDialog(page);
   for (const field of ['玩家 ID', '发放项', '货币/道具类型', '数量', '理由（必填，进审计）']) {

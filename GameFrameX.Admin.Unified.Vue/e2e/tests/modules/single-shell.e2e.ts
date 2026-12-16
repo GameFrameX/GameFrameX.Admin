@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { expectOverview, SYSTEM_LEAVES_SUPERADMIN, superadminPage } from '../helpers';
 import { expectNoApiAnomaly, installApiRecorder, sweepGroup } from '../module-coverage';
-import { selectGlobalServer } from '../server-selection';
 
 const ADMIN_MODULES: ReadonlyArray<{
   group: string; minLeaves: number; minRequests: number; timeout: number; skipLeaves?: string[];
@@ -26,7 +25,6 @@ test.describe('单 shell 普通管理员模块覆盖', () => {
       await installApiRecorder(page);
       await page.goto('/');
       await expectOverview(page);
-      if (module.group === '在线运维') await selectGlobalServer(page);
       const reports = await sweepGroup(page, module.group, { minLeaves: module.minLeaves, actions: true, skipLeaves: module.skipLeaves });
       expect(reports.every(report => !report.is404)).toBe(true);
       await expectNoApiAnomaly(page, module.minRequests);

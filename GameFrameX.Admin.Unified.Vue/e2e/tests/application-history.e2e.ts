@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Browser, type Request } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
-import { globalServerSelector, selectServerOption } from './server-selection';
+import { restoreServerPreference } from './server-selection';
 import { readField } from './admin-stack';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -52,6 +52,20 @@ function observeMembershipRequest() {
       return Reflect.apply(open, xhr, args);
     },
   });
+}
+
+async function openWithServerPreference(page: Page, app: string, name: string) {
+  const listing = page.waitForResponse(r => new URL(r.url()).pathname === '/api/gameArea/page' && r.request().method() === 'POST');
+  await selectTestApplication(page, app);
+  const response = await listing;
+  const result = await response.json();
+  expect(result.code).toBe(0);
+  const areas = readField(result.data, 'items') as unknown[];
+  const area = areas.find(item => readField(item, 'name') === name);
+  expect(area).toBeTruthy();
+  const id = String(readField(area, 'id'));
+  const key = await restoreServerPreference(page, id, response.request().headers()['x-application-id']);
+  return { key, id };
 }
 
 async function verifyMember(browser: Browser, scenario: string, userId: string, withdraw: boolean, events: object[]) {
@@ -120,8 +134,7 @@ for (const scenario of scenarios) {
     const oldResponseSettled = latch();
     try {
       await signIn(page, 'history_' + scenario, process.env[prefix + '_PASSWORD']!);
-      await selectTestApplication(page, 'operations-edge-A');
-      await selectServerOption(page, globalServerSelector(page), 'Operations A2');
+      const preference = await openWithServerPreference(page, 'operations-edge-A', 'Operations A2');
       if (scenario === 'back') await navigateByMenu(page, '模板分类', '内容运营');
       await navigateByMenu(page, '游戏订单', '商业化');
       const rows = page.locator(orders + ' tbody tr').filter({ hasText: /operations-order-[01]/ });
@@ -212,7 +225,7 @@ for (const scenario of scenarios) {
       if (scenario === 'allowed' || scenario === 'failure') {
         await expect(rows).toHaveCount(2);
         await expect(target.getByRole('dialog')).toHaveCount(0);
-        await expect(globalServerSelector(target)).toContainText('Operations A2');
+        expect(await target.evaluate(key => JSON.parse(localStorage.getItem(key)!), preference.key)).toBe(preference.id);
         if (scenario === 'allowed') {
           // 管理员核对成员、有权后退和下一次前进使用相同的回环 IP。
           await new Promise(resolve => setTimeout(resolve, 1100));
@@ -259,11 +272,12 @@ for (const scenario of scenarios) {
           await expect(target.locator('body')).not.toContainText(oldContent);
           await snapshot(target, 'old-response-released');
         }
-        await selectTestApplication(target, 'operations-edge-B');
+        expect(await target.evaluate(key => localStorage.getItem(key), preference.key)).toBeNull();
+        const bPreference = await openWithServerPreference(target, 'operations-edge-B', 'Operations B1');
         await navigateByMenu(target, '游戏订单', '商业化');
         await expect(target.getByRole('row').filter({ hasText: 'operations-order-hidden' })).toBeVisible();
         await expect(target.locator('body')).not.toContainText(oldContent);
-        await selectServerOption(target, globalServerSelector(target), 'Operations B1');
+        expect(await target.evaluate(key => JSON.parse(localStorage.getItem(key)!), bPreference.key)).toBe(bPreference.id);
         if (scenario === 'tab') {
           const finished = page.waitForEvent('requestfinished', { predicate: req => req.url().includes('/api/gameOrder/summary') });
           delayed.release();

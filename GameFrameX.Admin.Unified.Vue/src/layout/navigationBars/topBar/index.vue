@@ -2,7 +2,7 @@
   <Toolbar class="layout-topbar">
     <template #end>
       <ApplicationSelector/>
-      <ServerSelector v-if="application.selectedApplicationId && !application.loading && canSelectServer" class="global-server-selector"/>
+      <ServerSelector v-if="showTopBarServerSelector && application.selectedApplicationId && !application.loading && canSelectServer" class="global-server-selector"/>
       <User/>
     </template>
   </Toolbar>
@@ -16,6 +16,8 @@ import {useUserInfoStore} from '../../../stores/userInfo';
 import ApplicationSelector from '/@/components/application-selector/ApplicationSelector.vue';
 import {useApplicationStore} from '../../../stores/application';
 
+// 暂时隐藏顶栏选服入口；改为 true 即可按原授权条件恢复。
+const showTopBarServerSelector = false;
 const userStore = useUserInfoStore();
 const application = useApplicationStore();
 const canSelectServer = computed(() => userStore.userInfos.authBtnList?.includes('gameAreaEntity:page'));
