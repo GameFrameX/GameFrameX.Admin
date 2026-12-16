@@ -34,13 +34,14 @@ test('未选择授权应用时不挂载区服选择器', async () => {
   wrapper.unmount();
 });
 
-test('已选应用且有区服查询动作时显示区服选择器，不按账号类型绕过权限', async () => {
+test.each([true, false])('已选应用且有区服权限时仍隐藏顶栏选服（超管 %s）', async isSuperAdmin => {
+  userStore.isSuperAdmin = isSuperAdmin;
   application.selectedApplicationId = '101';
   userStore.userInfos.authBtnList = ['gameAreaEntity:page'];
   const wrapper = mount(TopBar, {global: {plugins: [PrimeVue]}});
   await flushPromises();
-  expect(wrapper.find('.server-selector').exists()).toBe(true);
-  expect(pageRequest).toHaveBeenCalledTimes(1);
-  expect(wrapper.text()).toContain('noServersAvailable');
+  expect(wrapper.find('.server-selector').exists()).toBe(false);
+  expect(pageRequest).not.toHaveBeenCalled();
+  expect(wrapper.find('.application-selector').exists()).toBe(true);
   wrapper.unmount();
 });

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN_STATE, anonPage, navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 import { installApiRecorder, readApiRecords } from './module-coverage';
-import { globalServerSelector } from './server-selection';
+import { pageServerSelector } from './server-selection';
 import { readField, readMergeReviewerCredentials } from './admin-stack';
 
 // 环境准备由集成轮执行：至少三个启用区服，目标 OnlineAdminApiPrefix=online/admin，
@@ -134,7 +134,8 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
     await expect(reviewerPage.getByTestId('merge-report')).toHaveCount(2);
     await shot(reviewerPage, 'merge-completed-reports');
     await reviewerPage.getByRole('dialog').getByRole('button', { name: /close|关闭/i }).click();
-    await globalServerSelector(reviewerPage).getByRole('combobox').click();
+    await navigateByMenu(reviewerPage, '在线总览', '在线运维');
+    await pageServerSelector(reviewerPage).getByRole('combobox').click();
     await expect(reviewerPage.getByRole('option', { name: targetName!, exact: true })).toBeVisible();
     for (const source of sourceNames) await expect(reviewerPage.getByRole('option', { name: source, exact: true })).toHaveCount(0);
     await reviewerPage.keyboard.press('Escape');

@@ -1,3 +1,4 @@
+import { pageServerSelector, selectServerOption } from './server-selection';
 import { createHmac, createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_ROOTS, ADMIN_STATE, expectOverview, navigateByMenu, navigateApplicationAudit, shot, signIn, logoutByMenu, selectTestApplication } from './helpers';
@@ -130,24 +131,17 @@ test('d 全页面请求不含旧作用域字段且区服请求携带 serverId', 
   await page.goto('/');
   await expectOverview(page);
 
-  // 顶栏全局区服选择器真实点击（在线运维区服维度查询依赖已选区服）
-  const serverSelector = page.locator('.server-selector').first();
-  if (await serverSelector.count()) {
-    await serverSelector.getByRole('combobox', { name: '选择区服', exact: true }).click();
-    const name = process.env.E2E_SERVER_NAME ?? process.env.E2E_MERGE_TARGET_NAME;
-    if (!name) throw new Error('必须明确配置当前回归应用内的区服名称');
-    const areaOption = page.getByRole('option', { name, exact: true });
-    await areaOption.waitFor({ state: 'visible', timeout: 10_000 });
-    await areaOption.click();
-    await page.waitForTimeout(1_000);
-  }
-
   for (const item of WALK_LEAVES) {
     try {
       await navigateByMenu(page, item.leaf, item.root);
     } catch {
       await page.waitForTimeout(1_000);
       await navigateByMenu(page, item.leaf, item.root);
+    }
+    if (item.root === '在线运维') {
+      const name = process.env.E2E_SERVER_NAME ?? process.env.E2E_MERGE_TARGET_NAME;
+      if (!name) throw new Error('必须明确配置当前回归应用内的区服名称');
+      await selectServerOption(page, pageServerSelector(page), name);
     }
     await page.waitForTimeout(300);
   }

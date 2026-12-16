@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { ADMIN_STATE, navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 import { installApiRecorder, readApiRecords } from './module-coverage';
-import { globalServerSelector, selectServerOption } from './server-selection';
+import { pageServerSelector, selectServerOption } from './server-selection';
 import { readField } from './admin-stack';
 
 // 环境准备见 notes-provision.md：隔离库模板“E2E 开服模板”的分类 HttpManagerUrl 指向本桩。
@@ -103,8 +103,9 @@ for (const registrationFailures of [0, 1]) {
     } else { expect(readField(envelope, 'code')).toBe(0); }
     await expect(wizard.getByTestId('provision-result')).toContainText('开服成功，新区服已启用。');
     await expect(wizard.getByTestId('provision-result')).toContainText(name);
-    await selectServerOption(page, globalServerSelector(page), name);
-    await shot(page, 'provision-enabled-global-selector');
+    await navigateByMenu(page, '在线总览', '在线运维');
+    await selectServerOption(page, pageServerSelector(page), name);
+    await shot(page, 'provision-enabled-page-selector');
     await navigateByMenu(page, '游戏区服', '区服');
     const listing = page.locator('.gameAreaEntity-container');
     await listing.getByRole('button', { name: '高级', exact: true }).click();

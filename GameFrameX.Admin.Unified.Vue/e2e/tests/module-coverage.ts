@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { pageServerSelector, selectServerOption } from './server-selection';
 import { navigateByMenu, shot, sleep } from './helpers';
 
 // —— 分模块覆盖扫描共用骨架（2026-10-20 套件重组；同日补动作层：搜索规则/详情/编辑回显/删除取消/下拉）——
@@ -492,8 +493,9 @@ async function probeSearchRules(
   }
 
   // 重置：输入框清空 + 触发无条件重查（仅有下拉时验证按钮存在即可）
-  if (inputInfo && (await visibleButton(page, /^重置$/))) {
-    await page.locator('role=button[name="重置"]').first().click();
+  const reset = form.getByRole('button', { name: '重置', exact: true });
+  if (inputInfo && await reset.isVisible()) {
+    await reset.click();
     await sleep(500);
     const input = page.locator(`.search-form input >> nth=${inputInfo.index}`);
     const cleared = await input.evaluate((el) => (el as HTMLInputElement).value === '');
@@ -829,6 +831,7 @@ async function sweepLeaf(
 ): Promise<LeafReport> {
   const report = emptyReport(leaf);
   await navigateByMenu(page, leaf, options.rootGroup);
+  if (options.rootGroup === '在线运维') await selectServerOption(page, pageServerSelector(page), process.env.E2E_SERVER_NAME);
 
   const marker = page.locator('text=找不到此页面').first();
   for (const delay of [100, 250, 450]) {
@@ -847,9 +850,10 @@ async function sweepLeaf(
     await dismissStrayMask(page);
     await probeSearchRules(page, report, issues, recordsMark);
     // 重置重查断言：重置点击后应发出新的列表请求
-    if (report.hasSearchForm && (await visibleButton(page, /^重置$/))) {
+    const reset = page.locator('.search-form').getByRole('button', { name: '重置', exact: true }).first();
+    if (report.hasSearchForm && await reset.isVisible()) {
       const beforeReset = (await readApiRecords(page)).length;
-      await page.locator('role=button[name="重置"]').first().click();
+      await reset.click();
       await sleep(700);
       const afterReset = (await readApiRecords(page)).length;
       report.resetRequeried = afterReset > beforeReset;

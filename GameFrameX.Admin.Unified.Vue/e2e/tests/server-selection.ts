@@ -1,8 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-export function globalServerSelector(page: Page): Locator {
-  // 顶栏在文档顺序上先于页面内选择器；两个实例使用同一个共享组件。
-  return page.locator('.server-selector').first();
+export function pageServerSelector(page: Page): Locator {
+  return page.locator('.content-inner .server-selector:visible');
 }
 
 export async function selectServerOption(page: Page, selector: Locator, name?: string): Promise<string> {
@@ -17,6 +16,19 @@ export async function selectServerOption(page: Page, selector: Locator, name?: s
   return selectedName;
 }
 
-export async function selectGlobalServer(page: Page): Promise<string> {
-  return selectServerOption(page, globalServerSelector(page), process.env.E2E_SERVER_NAME);
+// 模拟上线前已保存的偏好，刷新后由产品重新按账号、应用和授权区服校验。
+export async function restoreServerPreference(page: Page, serverId: string, applicationId: string): Promise<string> {
+  const key = await page.evaluate(({ serverId, applicationId }) => {
+    const keys = Object.keys(localStorage).filter(key =>
+      key.includes(':selectedApplication:') && JSON.parse(localStorage.getItem(key)!) === applicationId);
+    if (keys.length !== 1) throw new Error('需要唯一的当前测试账号和应用');
+    const key = keys[0].replace(':selectedApplication:', ':selectedServerId:') + ':' + applicationId;
+    localStorage.setItem(key, JSON.stringify(serverId));
+    return key;
+  }, { serverId, applicationId });
+  const authorized = page.waitForResponse(r => new URL(r.url()).pathname === '/api/gameArea/page'
+    && r.request().method() === 'POST' && r.request().headers()['x-application-id'] === applicationId);
+  await page.reload();
+  expect((await (await authorized).json()).code).toBe(0);
+  return key;
 }
