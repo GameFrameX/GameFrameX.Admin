@@ -627,7 +627,9 @@ public class FileService : IAdminApiController
         await RequireAuditWorkbookAsync(file, requestedApplicationId.Value);
         await MixedScopeReadGuard.RequireSourceAsync(database, requestedApplicationId.Value, file.SourceModule, true);
 
-        AuthorizedScopeContext.MarkApplication(http, requestedApplicationId.Value, file.SourceModule);
+        http.Items[ApplicationMutationGuard.AuthorizedApplicationKey] = requestedApplicationId.Value;
+        http.Items[ApplicationMutationGuard.SourceModuleKey] = file.SourceModule;
+        http.Items.Remove("AuthorizedPlatformAction");
 
         var resolved = await ResolveForExistingFileAsync(file);
         var stream = await resolved.Adapter.OpenReadAsync(resolved.Context, BuildObjectKey(file), http.RequestAborted);
@@ -721,7 +723,9 @@ public class FileService : IAdminApiController
     {
         var context = new HttpContextAccessor().HttpContext;
         if (context == null) return;
-        AuthorizedScopeContext.MarkPlatform(context);
+        context.Items["AuthorizedPlatformAction"] = true;
+        context.Items.Remove("AuthorizedApplicationId");
+        context.Items.Remove("AuthorizedSourceModule");
     }
 
     /// <summary>

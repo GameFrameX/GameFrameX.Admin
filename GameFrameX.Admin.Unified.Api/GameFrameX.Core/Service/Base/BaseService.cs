@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using GameFrameX.Core.Api;
 using GameFrameX.Core.Service.Application;
+using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Foundation.Orm.Entity.Filter;
 using GameFrameX.Entity.Base;
@@ -12,12 +13,12 @@ namespace GameFrameX.Core.Service.Base;
 /// </summary>
 /// <typeparam name="T"></typeparam>
 [ApiDescriptionSettings(Order = 100)]
-public partial class BaseService<T> : IAdminApiController where T : EntityBasic, new()
+public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
 {
     protected readonly SqlSugarRepository<T> Repository;
-    protected static readonly bool HasDirectApplicationOwnership = ApplicationMutationOwnership.IsDirect(typeof(T));
+    protected static readonly bool HasDirectApplicationOwnership = OwnershipMigrationSchema.DirectEntityTypes.Contains(typeof(T))
+        && !OwnershipMigrationSchema.AuditEntityTypes.Contains(typeof(T));
     protected static readonly bool HasParentApplicationOwnership = ParentApplicationMutation.Supports(typeof(T));
-    private static readonly bool HasMutationOwnership = ApplicationMutationOwnership.IsSupported(typeof(T));
     private static readonly Func<T, long>? ReadApplicationId = HasDirectApplicationOwnership ? BuildApplicationReader() : null;
     private static readonly Action<T, long>? WriteApplicationId = HasDirectApplicationOwnership ? BuildApplicationWriter() : null;
 
@@ -37,11 +38,17 @@ public partial class BaseService<T> : IAdminApiController where T : EntityBasic,
     /// <summary>按真实实体分类校验写动作；后台调用必须携带持久化的应用、发起账号与原始路由。</summary>
     protected async Task<long?> RequireMutationApplicationAsync(string action, long? applicationId = null, long? userId = null, string? route = null)
     {
-        if (!HasMutationOwnership) return null;
+        if (!HasDirectApplicationOwnership && !HasParentApplicationOwnership) return null;
         route ??= $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}";
         var httpContext = new HttpContextAccessor().HttpContext;
-        if (httpContext != null && !GameFrameX.Core.Authorization.EndpointRouteVerification.MatchesDeclaredRoute(httpContext, "POST", route))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (httpContext != null)
+        {
+            var endpoint = httpContext.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
+            if (!HttpMethods.IsPost(httpContext.Request.Method) || endpoint?.RoutePattern.RawText == null
+                || !string.Equals(GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText),
+                    GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(route), StringComparison.OrdinalIgnoreCase))
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
         return await ApplicationMutationGuard.RequireAsync(Repository.Context, route, applicationId, userId);
     }
 
@@ -50,15 +57,6 @@ public partial class BaseService<T> : IAdminApiController where T : EntityBasic,
     {
         var entity = Expression.Parameter(typeof(T), "entity");
         return Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(entity, "ApplicationId"), Expression.Constant(applicationId)), entity);
-    }
-
-    /// <summary>标准写动作在事务及业务回调前验证输入、实际路由和实体归属。</summary>
-    protected async Task<TResult> ExecuteMutationAsync<TInput, TResult>(
-        TInput input, string action, Func<TInput, long?, Task<TResult>> mutation)
-    {
-        if (input is null) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        var applicationId = await RequireMutationApplicationAsync(action);
-        return await InMutationTransactionAsync(() => mutation(input, applicationId));
     }
 
     /// <summary>在任何业务 hook 或副作用前校验原行，软删除和跨应用行统一隐藏。</summary>
@@ -162,26 +160,33 @@ public partial class BaseService<T> : IAdminApiController where T : EntityBasic,
     /// <returns></returns>
     [HttpPost(CrudActionRoutes.Delete)]
     [ApiDescriptionSettings(Name = "Delete")]
-    public virtual partial Task DeleteAsync(BaseDeleteRequest input)
-        => ExecuteMutationAsync(input, CrudActionRoutes.Delete, DeleteAuthorizedAsync);
-
-    private async Task<bool> DeleteAuthorizedAsync(BaseDeleteRequest input, long? applicationId)
+    public virtual async Task DeleteAsync(BaseDeleteRequest input)
     {
-        var entity = await RequireMutationEntityAsync(input.Id, applicationId);
-        entity.RowVersion = input.RowVersion ?? entity.RowVersion;
-        if (!applicationId.HasValue)
+        // body 为字面 null 时绑定不产生 ModelState 错误（动态 API 无 [ApiController]），统一拦截为参数校验失败
+        if (input is null)
         {
-            await Repository.FakeDeleteAsync(entity);
-            return true;
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
-        var update = Repository.Context.Updateable(entity).AS().ReSetValue(row => { row.IsDeleted = true; })
-            .Where(row => row.Id == entity.Id && row.IsDeleted == false)
-            .IgnoreColumns(true).EnableDiffLogEvent()
-            .UpdateColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId, });
-        if (HasDirectApplicationOwnership) update = update.Where(ApplicationCondition(applicationId.Value));
-        var rows = await update.ExecuteCommandWithOptLockAsync(true);
-        if (rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        return true;
+
+        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Delete);
+        await InMutationTransactionAsync(async () =>
+        {
+            var entity = await RequireMutationEntityAsync(input.Id, applicationId);
+            entity.RowVersion = input.RowVersion ?? entity.RowVersion;
+            if (!applicationId.HasValue)
+            {
+                await Repository.FakeDeleteAsync(entity);
+                return true;
+            }
+            var update = Repository.Context.Updateable(entity).AS().ReSetValue(row => { row.IsDeleted = true; })
+                .Where(row => row.Id == entity.Id && row.IsDeleted == false)
+                .IgnoreColumns(true).EnableDiffLogEvent()
+                .UpdateColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId, });
+            if (HasDirectApplicationOwnership) update = update.Where(ApplicationCondition(applicationId.Value));
+            var rows = await update.ExecuteCommandWithOptLockAsync(true);
+            if (rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            return true;
+        });
     }
 
     /// <summary>

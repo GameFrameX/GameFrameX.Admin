@@ -8,11 +8,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../GameFrameX.MutationGenerator/GameFrameX.MutationGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-        <EmbeddedResource Include="Authorization/Baseline/original-implementations.tsv" LogicalName="GameFrameX.Authorization.OriginalImplementations" />
-    </ItemGroup>
-
-    <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
 

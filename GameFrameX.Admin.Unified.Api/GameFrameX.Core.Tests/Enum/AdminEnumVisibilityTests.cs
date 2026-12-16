@@ -44,13 +44,6 @@ public class AdminEnumVisibilityTests
     /// </summary>
     private static readonly HashSet<string> NonAdminEnums = new()
     {
-        // 端点目录的内部判定策略，业务界面不使用这些枚举。
-        "GameFrameX.Core.Authorization.BindingRowPolicy",
-        "GameFrameX.Core.Authorization.EndpointRowPolicy",
-        "GameFrameX.Core.Authorization.Contracts.AuthorizationDeclarationLevel",
-        "GameFrameX.Core.Authorization.Contracts.AuthorizationIdentity",
-        "GameFrameX.Core.Authorization.Contracts.AuthorizationMarker",
-        "GameFrameX.Core.Authorization.Contracts.AuthorizationScope",
         "GameFrameX.Core.Middleware.SessionKeyLookupResult",
         "GameFrameX.Core.Middleware.SignatureKeyLookupResult",
         // 应用授权服务与宿主之间的判定结果，不是管理面角色用途，不进入前端枚举下拉。

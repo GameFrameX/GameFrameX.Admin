@@ -1,5 +1,6 @@
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Application;
+using GameFrameX.Entity.Global;
 
 namespace GameFrameX.Application.GmCenter;
 
@@ -14,10 +15,10 @@ internal static class OperationsReadAuthorization
         if (context?.User.Identity?.IsAuthenticated != true || !long.TryParse(context.User.FindFirst(GameFrameX.Core.Const.ClaimConst.UserId)?.Value, out var userId))
             return false;
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
-        // 运营读取沿用既有口径：端点行不检查软删标记，绑定的软删状态交给当前连接的全局过滤器。
-        var endpoint = await EndpointBindingReader.FindEndpointAsync(database, method, path, EndpointRowPolicy.IgnoreSoftDeleted);
+        var endpoint = await database.Queryable<GlobalApiEndpointEntity>().ClearFilter()
+            .FirstAsync(row => row.RoutePath == path && row.HttpMethod == method && row.IsEnabled == true && row.IsOrphan == false);
         if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped) return false;
-        var bindings = await EndpointBindingReader.ReadBoundMenuIdsAsync(database, endpoint.Id, BindingRowPolicy.DeferToQueryFilter);
+        var bindings = await database.Queryable<GlobalMenuEndpointEntity>().Where(row => row.EndpointId == endpoint.Id).Select(row => row.MenuId).ToListAsync();
         return await new ApplicationAuthorizationService(database).AuthorizeEndpointAsync(userId, false,
             new EndpointPermissionEntry { EndpointId = endpoint.Id, RoutePath = path, HttpMethod = method, BoundMenuIds = bindings.ToHashSet() }, applicationId)
             == ApplicationEndpointDecision.Allowed;

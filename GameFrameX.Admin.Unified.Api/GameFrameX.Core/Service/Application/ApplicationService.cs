@@ -144,7 +144,9 @@ public class ApplicationService : BaseSystemService
         var context = new HttpContextAccessor().HttpContext;
         if (context != null)
         {
-            AuthorizedScopeContext.MarkPlatform(context);
+            context.Items["AuthorizedPlatformAction"] = true;
+            context.Items.Remove("AuthorizedApplicationId");
+            context.Items.Remove("AuthorizedSourceModule");
         }
 
         return new MyApplicationListResponse

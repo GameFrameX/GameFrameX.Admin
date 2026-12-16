@@ -49,8 +49,6 @@ namespace GameFrameX.Web.Api;
 
 public class Startup
 {
-    private Action? _initializeDatabase;
-
     public void ConfigureServices(IServiceCollection services)
     {
         var configuration = ResolveStartupService<IConfiguration>(services);
@@ -71,7 +69,7 @@ public class Startup
         var cache = services.AddCache();
         LocalObjectStorageAdapter.Configure(webHostEnvironment);
         // SqlSugar
-        _initializeDatabase = services.PrepareSqlSugar(configuration, webHostEnvironment, cache, httpContextAccessor);
+        services.AddSqlSugar(configuration, webHostEnvironment, cache, httpContextAccessor);
         // 支付配置 schema 提供器（供 GamePaymentConfigService 在 admin 主机解析）
         services.AddScoped<IPaymentConfigSchemaProvider, PaymentConfigSchemaProvider>();
         // 渠道退款管理器：四渠道统一 IRefundManager 契约；Payment.* 工程不在自动扫描范围，须显式注册
@@ -296,11 +294,6 @@ public class Startup
 
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
     {
-        // 在架构、种子和首个管理账号写入前，用最终装配的 MVC 集合完成契约校验。
-        ApiEndpointCatalogSync.ValidateBeforeInitialization(app.ApplicationServices);
-        var initialize = _initializeDatabase ?? throw new InvalidOperationException("主库初始化尚未注册。");
-        initialize();
-
         var configuration = app.ApplicationServices.GetRequiredService<IConfiguration>();
         app.UseMiddleware<OptimisticConcurrencyMiddleware>();
 

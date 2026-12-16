@@ -11,7 +11,6 @@ public sealed class ApiEndpointCatalogSyncTests
         var source = File.ReadAllText(sourceFile.FullName);
         var reloadCatalog = source.IndexOf("MenuSeedCatalog.LoadFromDb(menuRepository.Context);", StringComparison.Ordinal);
         var warmCache = source.IndexOf("await WarmEndpointPermissionCacheAsync(endpointRepository, bindingRepository, cache);", StringComparison.Ordinal);
-        Assert.True(warmCache >= 0, "预热入口必须存在于启动同步中。");
 
         Assert.True(reloadCatalog >= 0);
         Assert.True(warmCache >= 0);

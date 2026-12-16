@@ -270,7 +270,9 @@ public class ApplicationMemberService : BaseSystemService
     {
         var context = new HttpContextAccessor().HttpContext;
         if (context == null) return;
-        AuthorizedScopeContext.MarkApplication(context, applicationId, "applicationMember");
+        context.Items["AuthorizedApplicationId"] = applicationId;
+        context.Items["AuthorizedSourceModule"] = "applicationMember";
+        context.Items.Remove("AuthorizedPlatformAction");
     }
 
     private static void RequireAdministrator(List<ApplicationMemberRole> operatorRoles)

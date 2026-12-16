@@ -282,30 +282,21 @@ public class GlobalMenuService : IAdminApiController
 
     /// <summary>
     /// 获取端点权限目录：(HttpMethod, RoutePath) → <see cref="EndpointPermissionEntry"/>。
-    /// <para>目录以完整快照发布：由 <c>ApiEndpointCatalogSync</c> 启动时构建并预热，此处请求期返回缓存快照；缓存缺失时即时重建并整体替换。</para>
+    /// <para>由 <c>ApiEndpointCatalogSync</c> 启动时构建并预热；此处请求期按需返回缓存，缓存缺失则即时重建。</para>
     /// </summary>
     [PlatformScoped]
     [DisplayName("获取端点权限目录")]
     public async Task<Dictionary<string, EndpointPermissionEntry>> GetEndpointPermissionMapAsync()
     {
-        return (await GetEndpointPermissionSnapshotAsync()).Entries;
-    }
-
-    /// <summary>
-    /// 取当前目录快照：缓存命中直接返回；缓存缺失时读库重建并一次性发布，读者只会看到完整的旧版或新版。
-    /// 构建失败不发布半成品，异常交给调用方按拒绝处理。
-    /// </summary>
-    private async Task<EndpointPermissionSnapshot> GetEndpointPermissionSnapshotAsync()
-    {
-        var cached = _systemCacheService.Get<EndpointPermissionSnapshot>(CacheConst.KeyEndpointByRoute);
-        if (cached != null && cached.Count > 0)
+        var map = _systemCacheService.Get<Dictionary<string, EndpointPermissionEntry>>(CacheConst.KeyEndpointByRoute);
+        if (map != null && map.Count > 0)
         {
-            return cached;
+            return map;
         }
 
-        var snapshot = await BuildEndpointPermissionSnapshot();
-        _systemCacheService.Set(CacheConst.KeyEndpointByRoute, snapshot);
-        return snapshot;
+        map = await BuildEndpointPermissionMapAsync();
+        _systemCacheService.Set(CacheConst.KeyEndpointByRoute, map);
+        return map;
     }
 
     /// <summary>
@@ -318,16 +309,31 @@ public class GlobalMenuService : IAdminApiController
         _systemCacheService.Remove(CacheConst.KeyEndpointByRoute);
     }
 
-    /// <summary>
-    /// 请求期刷新：按当前请求的时机与事务可见性读端点行与绑定行，交给共享构建器生成快照。查询时机与启动预热各自保留。
-    /// </summary>
-    private async Task<EndpointPermissionSnapshot> BuildEndpointPermissionSnapshot()
+    private async Task<Dictionary<string, EndpointPermissionEntry>> BuildEndpointPermissionMapAsync()
     {
         var endpointRepository = _serviceProvider.GetRequiredService<SqlSugarRepository<GlobalApiEndpointEntity>>();
         var bindingRepository = _serviceProvider.GetRequiredService<SqlSugarRepository<GlobalMenuEndpointEntity>>();
         var endpoints = await endpointRepository.AsQueryable().Where(u => u.IsEnabled == true).ToListAsync();
         var bindings = await bindingRepository.AsQueryable().Where(binding => binding.IsDeleted == false).ToListAsync();
-        return EndpointPermissionCatalog.Build(endpoints, bindings);
+        var byEndpoint = bindings.GroupBy(b => b.EndpointId).ToDictionary(g => g.Key, g => g.Select(b => b.MenuId).ToHashSet());
+
+        var map = new Dictionary<string, EndpointPermissionEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ep in endpoints)
+        {
+            byEndpoint.TryGetValue(ep.Id, out var bound);
+            map[ApiEndpointIdentity.ToEndpointKey(ep.HttpMethod, ep.RoutePath)] = new EndpointPermissionEntry
+            {
+                EndpointId = ep.Id,
+                HttpMethod = ApiEndpointIdentity.NormalizeHttpMethod(ep.HttpMethod),
+                RoutePath = ep.RoutePath,
+                IsPublic = ep.IsPublic,
+                IsAuthenticatedOnly = ep.IsAuthenticatedOnly,
+                IsPlatformScoped = ep.IsPlatformScoped,
+                BoundMenuIds = bound ?? new HashSet<long>(),
+            };
+        }
+
+        return map;
     }
 
     /// <summary>

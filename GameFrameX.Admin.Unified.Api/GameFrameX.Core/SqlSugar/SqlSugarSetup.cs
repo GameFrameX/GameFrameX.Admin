@@ -1,4 +1,3 @@
-using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Logging;
 using GameFrameX.Foundation.Orm.Attribute;
@@ -36,13 +35,6 @@ public static class SqlSugarSetup
         ICache cache,
         IHttpContextAccessor httpContextAccessor)
     {
-        PrepareSqlSugar(services, configuration, hostEnvironment, cache, httpContextAccessor)();
-    }
-
-    /// <summary>注册主库依赖，返回须在端点校验通过后执行的数据库初始化操作。</summary>
-    public static Action PrepareSqlSugar(this IServiceCollection services,
-        IConfiguration configuration, IHostEnvironment hostEnvironment, ICache cache, IHttpContextAccessor httpContextAccessor)
-    {
         // 注册雪花Id-支持分布式
         var effectiveTypes = ProjectTypeCatalog.EffectiveTypes;
         SqlSugarFilter.Configure(cache, httpContextAccessor, effectiveTypes);
@@ -70,7 +62,7 @@ public static class SqlSugarSetup
         services.AddSingleton<ISqlSugarClient>(sqlSugar); // 单例注册
         services.AddScoped(typeof(SqlSugarRepository<>)); // 仓储注册
         // 初始化数据库表结构及种子数据
-        return () => InitDatabase(sqlSugar, connectionConfig, effectiveTypes);
+        InitDatabase(sqlSugar, connectionConfig, effectiveTypes);
     }
 
     /// <summary>
@@ -246,7 +238,8 @@ public static class SqlSugarSetup
             // DeleteAsync：保留 BeforeData 全字段，不加快照（无 AfterData）
 
             var http = new HttpContextAccessor().HttpContext;
-            AuthorizedScopeContext.TryGetApplication(http, out var applicationId, out var sourceModule);
+            var applicationId = http?.Items[ApplicationMutationGuard.AuthorizedApplicationKey] as long?;
+            var sourceModule = http?.Items[ApplicationMutationGuard.SourceModuleKey] as string;
             if (http == null && ApplicationExecutionContext.Current is { } execution)
             {
                 applicationId = execution.ApplicationId;
@@ -255,7 +248,7 @@ public static class SqlSugarSetup
 
             LogDiffFields logDiff = applicationId is > 0 && !string.IsNullOrWhiteSpace(sourceModule)
                 ? new LogDiffEntity { EventScope = "Application", ApplicationId = applicationId, SourceModule = sourceModule }
-                : new SystemLogDiffEntity { EventScope = AuthorizedScopeContext.IsPlatform(http) ? "Global" : "Unknown" };
+                : new SystemLogDiffEntity { EventScope = http?.Items["AuthorizedPlatformAction"] is true ? "Global" : "Unknown" };
             FillDiffLogFields(logDiff, u, config, beforeList, afterList, snapshot);
             if (logDiff is LogDiffEntity applicationLog)
                 db.Insertable(applicationLog).ExecuteCommand();

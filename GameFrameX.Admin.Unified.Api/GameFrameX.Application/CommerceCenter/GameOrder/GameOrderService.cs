@@ -65,6 +65,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     /// <summary>详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。</summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [DisplayName("获取游戏订单详情")]
     public override async Task<GameOrderResponse> GetAsync([FromQuery] BaseIdRequest input)
     {

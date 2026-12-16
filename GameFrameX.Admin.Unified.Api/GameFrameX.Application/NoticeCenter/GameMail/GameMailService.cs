@@ -40,6 +40,7 @@ public class GameMailService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
+    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [DisplayName("获取游戏邮件详情")]
     public override async Task<GameMailResponse> GetAsync([FromQuery] BaseIdRequest input)
     {

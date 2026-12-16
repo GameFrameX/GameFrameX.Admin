@@ -2,6 +2,7 @@ using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Entity.Global;
 using GameFrameX.Entity.Enum;
+using Microsoft.AspNetCore.Routing;
 
 namespace GameFrameX.Core.Service.Application;
 
@@ -15,7 +16,9 @@ public static class MixedScopeReadGuard
         var userId = await RequireSubjectAsync(database);
         var entry = await EntryAsync(database, route, method, true);
         var context = new HttpContextAccessor().HttpContext!;
-        if (!EndpointRouteVerification.MatchesCatalogRoute(context, method, entry.RoutePath))
+        var actualRoute = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
+        if (actualRoute == null || !context.Request.Method.Equals(method, StringComparison.OrdinalIgnoreCase)
+            || !ApiEndpointIdentity.NormalizeRoutePath(actualRoute).Equals(entry.RoutePath, StringComparison.OrdinalIgnoreCase))
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         if (!new CurrentUserContext(new HttpContextAccessor()).SuperAdmin)
         {
@@ -27,7 +30,9 @@ public static class MixedScopeReadGuard
                 .Select((binding, role, menu) => menu.MenuId).ToListAsync();
             if (!entry.BoundMenuIds.Overlaps(menus)) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         }
-        AuthorizedScopeContext.MarkPlatform(context);
+        context.Items["AuthorizedPlatformAction"] = true;
+        context.Items.Remove("AuthorizedApplicationId");
+        context.Items.Remove("AuthorizedSourceModule");
     }
 
     /// <summary>仅返回当前应用具有来源模块读取权的显式模块，供 SQL 在计数和投影之前限定。</summary>
@@ -91,11 +96,17 @@ public static class MixedScopeReadGuard
     private static async Task<EndpointPermissionEntry> EntryAsync(ISqlSugarClient database, string route, string method, bool platform)
     {
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
-        // 混合资源读取沿用既有口径：只接受未软删、受保护且范围匹配的端点行，绑定与其菜单均须有效。
-        var endpoint = await EndpointBindingReader.FindEndpointAsync(database, method, path, EndpointRowPolicy.RequireNotSoftDeleted, platform, requireProtected: true);
+        var endpoint = await database.Queryable<GlobalApiEndpointEntity>()
+            .Where(item => item.HttpMethod == method && item.RoutePath == path && item.IsEnabled == true
+                && item.IsDeleted == false && item.IsOrphan == false && item.IsPlatformScoped == platform
+                && item.IsPublic == false && item.IsAuthenticatedOnly == false).FirstAsync();
         if (endpoint == null) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        var bindings = await EndpointBindingReader.ReadBoundMenuIdsAsync(database, endpoint.Id, BindingRowPolicy.RequireLiveMenu);
+        var bindings = await database.Queryable<GlobalMenuEndpointEntity>()
+            .InnerJoin<GlobalMenuEntity>((binding, menu) => binding.MenuId == menu.Id)
+            .Where((binding, menu) => binding.EndpointId == endpoint.Id && binding.IsDeleted == false
+                && menu.IsDeleted == false && menu.IsEnabled == true)
+            .Select((binding, menu) => binding.MenuId).ToListAsync();
         return new EndpointPermissionEntry { EndpointId = endpoint.Id, HttpMethod = method, RoutePath = path,
-            IsPlatformScoped = platform, BoundMenuIds = bindings };
+            IsPlatformScoped = platform, BoundMenuIds = bindings.ToHashSet() };
     }
 }
