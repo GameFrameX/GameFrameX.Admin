@@ -1,0 +1,7 @@
+<Project>
+  <!-- 使用实际编译器入参定位符号，保留项目的条件编译、生成源码、别名和引用。 -->
+  <Target Name="CaptureCompilerInputs" AfterTargets="CoreCompile" Condition="'$(MSBuildProjectName)' != 'Inspect' and '@(CscCommandLineArgs)' != ''">
+    <WriteLinesToFile File="$(CaptureDir)/$(AssemblyName).args" Lines="@(CscCommandLineArgs)" Overwrite="true" />
+    <WriteLinesToFile File="$(CaptureDir)/$(AssemblyName).cwd" Lines="$(MSBuildProjectDirectory)" Overwrite="true" />
+  </Target>
+</Project>
