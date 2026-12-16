@@ -13,9 +13,10 @@ Single-game operations console (Admin / Client / Hub hosts + Vue console) — no
 
 ## Required Reading
 
-- Before reading or changing code, first read `gfx-doc/agent-handbook/INDEX.md`.
-- For business state/rules, read `gfx-doc/state/INDEX.md`.
-- For active specs/plans/reviews, read `gfx-doc/dev/index.md`.
+- Before reading or changing code, first read `gfx-doc/agent-handbook/INDEX.md` (in an isolated worktree without the gitignored `gfx-doc` symlink, read `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/agent-handbook/INDEX.md`).
+- For business state/rules, read `gfx-doc/state/INDEX.md` (same Vault fallback when `gfx-doc` symlink is absent).
+- For active specs/plans/reviews, read `gfx-doc/dev/index.md` (same Vault fallback when `gfx-doc` symlink is absent).
+- For frontend UI, layout, components, operational interactions, and UI acceptance, read root `DESIGN.md` (resolve from any subdirectory via `"$(git rev-parse --show-toplevel)/DESIGN.md"`; login-page-specific visual contract lives in `GameFrameX.Admin.Unified.Vue/DESIGN.md`).
 
 ## Core Commands
 
@@ -25,10 +26,11 @@ Build / run / 前端脚本见 `gfx-doc/agent-handbook/INDEX.md` 的 Build & Run;
 
 - Treat the repo as one integrated project. Do not recreate separate Api/Vue document systems.
 - Root `gfx-doc/` is the only code-side document system.
-- Keep `AGENTS.md`, `CLAUDE.md`, and `gfx-doc` as root-level entry points only.
+- Keep `AGENTS.md`, `CLAUDE.md`, `DESIGN.md`, and `gfx-doc` as root-level entry points only.
 - Use SqlSugar patterns in backend work; do not introduce Entity Framework.
 - `全局配置` is SuperAdmin-only; admin-facing business features belong under admin-visible business menus. Platform actions require their own platform authorization.
 - Prefer existing local patterns and generated API clients before adding new abstractions.
+- New or structurally modified frontend pages/components MUST follow root `DESIGN.md` (preserving PrimeVue 4.5.5 Aura, PrimeFlex 4.0.0, 11-shade brand blue `50–950` with `500 = #03538F`, `.dark` theme, and forbidding §15 red lines); legacy pages align progressively when touched rather than requiring bulk rewrites.
 - Any change affecting user-visible behavior MUST be verified by real browser end-to-end (see **Verification Standard** below). Compile-only or API-only (curl/fetch) verification is NOT acceptable as the sole evidence for such changes.
 
 ## Verification Standard
@@ -43,6 +45,7 @@ Any change a user can see or click must be verified in a real browser before rep
 - Drive the actual Vue app (default dev server `http://127.0.0.1:20800`, hash router) with the e2e suite under `GameFrameX.Admin.Unified.Vue/e2e/` (Playwright, `channel: 'msedge'` launches system Edge — no manual CDP/browser step; run `pnpm run test:e2e` from the Vue root).
 - Perform real interactions (form login, navigate by real menu), prove the page's real API fired (route recorder), then assert the DOM renders the expected data (account, server selection, the row/field under test).
 - Evidence lands automatically under `GameFrameX.Admin.Unified.Vue/e2e/.e2e/`: per-test artifacts in `results/<test>/` (explicit `shot(page, 'label')` screenshots + trace.zip on failure), plus `report.json` and the HTML report in `report/` (`pnpm run test:e2e:report`). Use the `shot()` helper from `e2e/tests/helpers.ts` for explicit proof shots.
+- For UI/interaction changes, real-browser verification must also check applicable items in root `DESIGN.md` §16 (light/dark token compliance, `th`/`tbody`/`td` numeric & ID alignment, form validation/required markers, dangerous-operation confirmation tiers, and responsive/accessibility baselines).
 
 **What is NOT sufficient on its own:**
 - `dotnet build` / `dotnet test` passing.

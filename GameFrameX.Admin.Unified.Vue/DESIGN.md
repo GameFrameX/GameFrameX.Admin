@@ -77,13 +77,15 @@ components:
 
 # Design System: GameFrameX Admin
 
+> **文档层级说明**：本文件是**登录门面（`GameFrameX.Admin.Unified.Vue/src/views/login/`）「纸面剧作卡」特化子契约**。GameFrameX Admin 全后台控制台的统一视觉、布局、组件、表格、表单、运营交互与 AI 验收主规范位于仓库根目录 [`../DESIGN.md`](../DESIGN.md)（从任意目录可执行 `git rev-parse --show-toplevel` 拼 `/DESIGN.md` 定位）；冲突裁决优先级以根目录 `../DESIGN.md` 元信息节为准。注：源码旧注释（`GameFrameX.Admin.Unified.Vue/src/theme/brand.ts` 第 5 行、`GameFrameX.Admin.Unified.Vue/src/main.ts` 第 32 行）仍沿用「10 阶」表述，实际导出为 `50–950` 共 11 阶（`500 = #03538f` / `#03538F`），文档统一以源码实际导出值为准。
+
 ## Overview
 
 **Creative North Star: "纸面剧作卡"**
 
 登录是一张纸质「操作员卡」：访客在制图纸工作台上填字段、盖准入章，进门回到 token 化后台。桌面是 GameFrameX 的制图纸工作台（蓝格网 + 三张叠放的品牌蓝墨 schematic 图纸：终端、机架、多端拓扑），右侧一张 420px 竖卡从 mono 卡号行开始，依次是标题、字段、安全验证、油墨蓝提交。这个世界明确拒绝两类类别默认：「插画左 + 玻璃卡右」的分栏套路，以及它的黑底霓虹反面。
 
-一切颜色由 PrimeVue `--p-*` 语义 token 派生（Aura 派生 `GameFrameXPreset`，主色为 logo 采样深海蓝 #03538F 的十阶色板），`.dark` class 切换亮暗双主题时纸面自动换墨。纸感深度的表达手段是「纸叠纸」：柔和单层阴影加小幅旋转角，不用发光、不用硬投影。动效语言极度克制——整个登录页只有一个强调时刻，即滑块通过后的「已验证」盖章压印。
+一切颜色由 PrimeVue `--p-*` 语义 token 派生（Aura 派生 `GameFrameXPreset`，主色为 logo 采样深海蓝 #03538F 的 11 阶色板 `50–950`，`500 = #03538f`），`.dark` class 切换亮暗双主题时纸面自动换墨。纸感深度的表达手段是「纸叠纸」：柔和单层阴影加小幅旋转角，不用发光、不用硬投影。动效语言极度克制——整个登录页只有一个强调时刻，即滑块通过后的「已验证」盖章压印。
 
 本文件目前记录的是仓库内唯一自设计界面——登录门面（`src/views/login/`，设计契约 seed `0b4f57a4`）。后台其余界面运行在 PrimeVue 默认形态上；为它们做新界面时，token 纪律、对比度纪律、mono 数据纪律与动效纪律同样适用，世界装饰（格网桌面、图纸、注册标记、盖章）则属于登录门面的原生设备，按需沿用而非全局铺开。
 
@@ -97,7 +99,7 @@ components:
 
 ## Colors
 
-调色板是单色相蓝图墨水系：品牌蓝十阶色板承担全部表现力，纸面与文字交给会随主题翻转的 surface/text token。
+调色板是单色相蓝图墨水系：品牌蓝 11 阶色板（`50–950`，`500 = #03538f`）承担全部表现力，纸面与文字交给会随主题翻转的 surface/text token。
 
 ### Primary
 - **Blueprint Ink**（#03538f，即 `--p-primary-color`，色板 500 阶）：世界的墨线主色。schematic 描边（2px）与实心填充、「已验证」章的边框与文字、提交按钮底色、输入光标（caret-color）。

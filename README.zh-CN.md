@@ -51,6 +51,7 @@ Admin/
 ├── docker-compose.admin.yml # Admin 独立栈：自带 PostgreSQL + 三 API 宿主，无前端容器
 ├── .env.example # compose 环境变量模板（复制为 .env 后按需覆盖）
 ├── AGENTS.md / CLAUDE.md # AI Agent 协作入口（根指令 + readme_i18n 配置）
+├── DESIGN.md # 全后台中文设计规范与 AI 验收入口（登录门面子契约见 GameFrameX.Admin.Unified.Vue/DESIGN.md）
 └── LICENSE.md # 开源协议
 ```
 
