@@ -48,9 +48,15 @@ internal sealed class SourceFacts(string input, string capture, Type[]? scope = 
     {
         if (symbol is IArrayTypeSymbol array)
             return array.Rank == 1 ? RuntimeType(array.ElementType).MakeArrayType() : RuntimeType(array.ElementType).MakeArrayType(array.Rank);
-        var name = symbol.OriginalDefinition.GetDocumentationCommentId()![2..];
-        var assembly = Assembly.Load(symbol.ContainingAssembly.Identity.Name);
-        return assembly.GetType(name, true)!;
+        if (symbol is not INamedTypeSymbol named)
+            throw new InvalidDataException("不支持的特性类型参数：" + symbol);
+        var levels = new Stack<INamedTypeSymbol>();
+        for (var t = named; t != null; t = t.ContainingType) levels.Push(t);
+        var prefix = named.ContainingNamespace.IsGlobalNamespace ? "" : named.ContainingNamespace.ToDisplayString() + ".";
+        var metadataName = prefix + string.Join("+", levels.Select(t => t.MetadataName));
+        var definition = Assembly.Load(named.ContainingAssembly.Identity.Name).GetType(metadataName, true)!;
+        if (!definition.IsGenericTypeDefinition || named.IsUnboundGenericType) return definition;
+        return definition.MakeGenericType(levels.SelectMany(t => t.TypeArguments).Select(RuntimeType).ToArray());
     }
 
     private static object Argument(TypedConstant value) => new
@@ -89,6 +95,8 @@ internal sealed class SourceFacts(string input, string capture, Type[]? scope = 
         var contracts = Members.Contracts(service, method);
         foreach (var contract in contracts) Read(Source(Binary(contract)), "interface", 0, Members.Signature(contract));
         return new { endpoint.Key, Service = Members.Name(service), Method = Members.Signature(method),
+            endpoint.Family, RouteDeclaration = endpoint.RouteSource is {} origin ? new { Member = Members.Signature(origin),
+                Source = Position(Source(Binary(origin)).Locations.Where(l => l.IsInSource).ToArray()) } : null,
             ClassChain = hierarchy.Select(Members.Name), Chain = links, Contracts = contracts.Select(Members.Signature),
             Direct = service == method.DeclaringType, Declarations = declarations };
 

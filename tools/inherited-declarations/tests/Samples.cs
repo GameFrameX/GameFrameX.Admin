@@ -60,11 +60,24 @@ internal static class Samples
         [Label(1)] public void Left() { } [Label(1)] public void Right() { }
     }
 
+    [AttributeUsage(AttributeTargets.Method, Inherited = true)]
+    private sealed class TypeLabelAttribute(Type value) : Attribute { public Type Value => value; }
+    private class TypeRoot { [TypeLabel(typeof(List<string>))] public virtual void Apply(int input) { } }
+    private sealed class SameType : TypeRoot { [TypeLabel(typeof(List<string>))] public override void Apply(int input) { } }
+    private sealed class OtherType : TypeRoot { [TypeLabel(typeof(List<int>))] public override void Apply(int input) { } }
+    private class NestedTypeRoot { [TypeLabel(typeof(Outer<int>.InnerOf<string>))] public virtual void Apply(int input) { } }
+    private sealed class SameNested : NestedTypeRoot { [TypeLabel(typeof(Outer<int>.InnerOf<string>))] public override void Apply(int input) { } }
+    private sealed class OtherNested : NestedTypeRoot { [TypeLabel(typeof(Outer<string>.InnerOf<int>))] public override void Apply(int input) { } }
+    private interface IRead { [ApplicationReadAction] void Apply(int input); }
+    private sealed class Marked : IRead { public void Apply(int input) { } }
+    private sealed class MultiMarked : IRead, ISecond { public void Apply(int input) { } }
+
     internal static IEnumerable<Endpoint> ReviewCases() =>
-        new[] { typeof(MixedDirect), typeof(MixedLeaf), typeof(MixedRepeat), typeof(ReadRepeat), typeof(Different), typeof(Named) }
+        new[] { typeof(MixedDirect), typeof(MixedLeaf), typeof(MixedRepeat), typeof(ReadRepeat), typeof(Different), typeof(Named),
+            typeof(SameType), typeof(OtherType), typeof(SameNested), typeof(OtherNested), typeof(Marked), typeof(MultiMarked) }
             .Select(t => new Endpoint(t.Name, t, Method(t)));
 
-    internal static readonly Type[] SampleScope = [..Declarations.Scope, typeof(LabelAttribute), typeof(LocalAttribute)];
+    internal static readonly Type[] SampleScope = [..Declarations.Scope, typeof(LabelAttribute), typeof(LocalAttribute), typeof(TypeLabelAttribute)];
 
     internal static void Run(string output, string capture)
     {
@@ -143,10 +156,29 @@ internal static class Samples
         var b = sameLine[1];
         Check("同行两处、共享一处和两条缺失定位分列", a.Source != null && b.Source != null &&
             a.Source[..a.Source.LastIndexOf(':')] == b.Source[..b.Source.LastIndexOf(':')] &&
-            Report.CountSites([a, a, b, a with { Source = null }, b with { Source = null }]) == (0, 2, 2));
+            Report.CountSites([a, a, b, a with { Source = null }, b with { Source = null }]) == (0, 2, 0, 2));
+        var marked = Inspect(typeof(Marked));
+        var multiple = Inspect(typeof(MultiMarked));
+        Check("接口内部标点、单理由及多理由", marked.Category == Declarations.Unknown && marked.Reasons.Length == 1 &&
+            marked.Reasons.Single().Contains('；') && multiple.Reasons.Length == 2);
+        var shared = new[] { marked, multiple }.SelectMany(f => f.Declarations).ToArray();
+        Check("两个动作共享接口位置、另有缺坐标接口关联", shared.Length == 2 && shared.All(d => d.Level == "interface") &&
+            Report.CountSites([..shared, shared[0] with { Source = null }]) == (0, 0, 1, 1));
+        foreach (var t in new[] { typeof(SameType), typeof(SameNested), typeof(OtherType), typeof(OtherNested) })
+            Check(t.Name + " 闭合泛型或嵌套类型实参", Inspect(t).Category ==
+                (t == typeof(SameType) || t == typeof(SameNested) ? Declarations.Candidate : Declarations.Retain));
+        foreach (var t in new[] { typeof(InheritedPageFixtureService), typeof(HiddenPageFixtureService) })
+        {
+            var mvc = fixtures.Single(e => e.Service == t && e.Key.EndsWith(t == typeof(InheritedPageFixtureService) ? "/page" : "/hidden"));
+            var family = Inventory.Family(mvc, [], out var introduced);
+            var reflectedPage = Inventory.Independent(t).Any(e => e.Key == mvc.Key && Members.Same(e.Method, mvc.Method));
+            Check(t.Name + " 中间覆写路线与隐藏对照", t == typeof(InheritedPageFixtureService)
+                ? reflectedPage && family == "业务基类标准路由槽" && introduced?.DeclaringType == typeof(MiddlePageFixture)
+                : !reflectedPage && family == null && introduced == null);
+        }
         var reviews = ReviewCases().Select(e => new { e.Key, Service = Members.Name(e.Service), Method = Members.Signature(e.Method),
             Chain = Members.Chain(e.Method).Select(m => new { Member = Members.Signature(m), Source = index.Locate(m, null) }),
-            ClassChain = Members.Hierarchy(e.Service).Select(Members.Name), Contracts = Array.Empty<string>(), Finding = Inspect(e.Service) });
+            ClassChain = Members.Hierarchy(e.Service).Select(Members.Name), Contracts = Members.Contracts(e.Service, e.Method).Select(Members.Signature), Finding = Inspect(e.Service) });
         File.WriteAllText(Path.Combine(output, "fixture-actions.json"), JsonSerializer.Serialize(reviews, Report.Json));
         File.WriteAllLines(Path.Combine(output, "samples.tsv"), passed);
 

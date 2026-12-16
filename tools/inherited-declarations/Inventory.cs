@@ -16,7 +16,11 @@ namespace DeclarationInspection;
 
 /// <summary>实际动作键与闭合执行成员。</summary>
 /// <remarks>Associates a normalized endpoint key with the dispatched member.</remarks>
-internal sealed record Endpoint(string Key, Type Service, MethodInfo Method);
+internal sealed record Endpoint(string Key, Type Service, MethodInfo Method)
+{
+    internal string? Family { get; init; }
+    internal MethodInfo? RouteSource { get; init; }
+}
 
 /// <summary>分别从 MVC 描述符和程序集反射构造动作集合。</summary>
 /// <remarks>Builds independent MVC and reflection inventories for reconciliation.</remarks>
@@ -63,11 +67,32 @@ internal static class Inventory
         return "Admin.Web " + key;
     }
 
-    private static string[] Segments(MethodInfo method)
+    private static IEnumerable<string> SelectorKeys(Type service, MethodInfo method, HttpMethodAttribute[] attributes)
     {
-        var verbs = method.GetCustomAttributes<HttpMethodAttribute>(true).ToArray();
-        if (verbs.Length == 0) return [AdminApiRouteRules.GetActionRouteSegment(method, null)];
-        return verbs.Select(a => a.Template ?? AdminApiRouteRules.GetActionRouteSegment(method, a)).ToArray();
+        if (attributes.Length == 0)
+        {
+            yield return Key(AdminApiRouteRules.GetDefaultHttpMethod(method), AdminApiRouteNaming.BuildRoutePath(service, method));
+            yield break;
+        }
+        foreach (var attribute in attributes)
+        {
+            var route = AdminApiRouteRules.CombineRoute(AdminApiRouteRules.GetControllerRouteSegment(service),
+                AdminApiRouteRules.GetActionRouteSegment(method, attribute), attribute.Template);
+            foreach (var verb in attribute.HttpMethods.DefaultIfEmpty("POST")) yield return Key(verb, route);
+        }
+    }
+
+    private static IEnumerable<string> DeclaredStandardKeys(Type service, MethodInfo method)
+    {
+        var declared = method.GetCustomAttributes<HttpMethodAttribute>(false).ToArray();
+        if (declared.Length == 0)
+        {
+            // 纯覆写不引入新路由。根的命名约定、显式动作名与显式 HTTP 模板均可提供来源。
+            if (!Members.Same(method, method.GetBaseDefinition()) &&
+                string.IsNullOrWhiteSpace(method.GetCustomAttribute<ApiDescriptionSettingsAttribute>(false)?.Name)) return [];
+            declared = method.GetCustomAttributes<HttpMethodAttribute>(true).ToArray();
+        }
+        return SelectorKeys(service, method, declared).Where(key => TargetStandardRoute(service, key));
     }
 
     private static bool CrudSlot(MethodInfo root) => root.DeclaringType!.IsGenericType &&
@@ -79,12 +104,17 @@ internal static class Inventory
     /// <param name="endpoint">选择器实际公开的键与派发方法 / Actual selector key and dispatched method</param>
     /// <param name="contracts">映到此方法的接口成员 / Mapped interface members</param>
     /// <returns>来源类别；无对应契约时为空 / Family, or null for a custom action</returns>
-    internal static string? Family(Endpoint endpoint, MethodInfo[] contracts)
+    internal static string? Family(Endpoint endpoint, MethodInfo[] contracts) => Family(endpoint, contracts, out _);
+
+    internal static string? Family(Endpoint endpoint, MethodInfo[] contracts, out MethodInfo? routeSource)
     {
         var (key, service, method) = endpoint;
         var root = method.GetBaseDefinition();
+        routeSource = null;
         if (CrudSlot(root)) return "通用 CRUD 基类槽";
-        if (root.DeclaringType != service && Segments(root).Any(Routes.Contains)) return "业务基类标准路由槽";
+        routeSource = Members.Chain(method).Reverse().FirstOrDefault(m => m.DeclaringType != service &&
+            DeclaredStandardKeys(service, m).Contains(key));
+        if (routeSource != null) return "业务基类标准路由槽";
         if (contracts.Any(ExplicitStandardContract)) return "接口显式标准模板的真实实现";
         if (contracts.Length > 0 && TargetStandardRoute(service, key)) return "接口目标公开标准路由";
         return null;
@@ -118,43 +148,42 @@ internal static class Inventory
     {
         var visible = service.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(PublicAction).ToArray();
         var slots = new HashSet<MethodInfo>();
+        var contractSlots = new HashSet<MethodInfo>();
         var mappedTargets = new HashSet<MethodInfo>();
+        var business = new Dictionary<MethodInfo, Dictionary<string, MethodInfo>>();
         // 从上游声明反向寻找当前服务的派发目标，而主表从 MVC 的实际 MethodInfo 回溯。
         foreach (var ancestor in Members.Hierarchy(service).Skip(1))
         foreach (var upstream in ancestor.GetMethods(Members.Declared).Where(PublicSlot))
         {
             var root = upstream.GetBaseDefinition();
-            if (!CrudSlot(root) && !Segments(root).Any(Routes.Contains)) continue;
-            foreach (var target in visible.Where(m => Members.Same(m.GetBaseDefinition(), root))) slots.Add(target);
+            var keys = DeclaredStandardKeys(service, upstream).ToArray();
+            foreach (var target in visible.Where(m => Members.Same(m.GetBaseDefinition(), root)))
+            {
+                if (CrudSlot(root)) slots.Add(target);
+                else if (keys.Length > 0)
+                {
+                    if (!business.TryGetValue(target, out var routes)) business[target] = routes = [];
+                    foreach (var key in keys) routes[key] = upstream;
+                }
+            }
         }
         foreach (var map in service.GetInterfaces().Select(service.GetInterfaceMap))
         for (var i = 0; i < map.TargetMethods.Length; i++)
         {
             var target = visible.SingleOrDefault(m => Members.Same(m, map.TargetMethods[i]));
             if (target == null) continue;
-            if (ExplicitStandardContract(map.InterfaceMethods[i])) slots.Add(target);
+            if (ExplicitStandardContract(map.InterfaceMethods[i])) contractSlots.Add(target);
             else mappedTargets.Add(target);
         }
 
-        foreach (var method in slots.Union(mappedTargets))
+        foreach (var method in slots.Union(contractSlots).Union(mappedTargets).Union(business.Keys))
+        foreach (var key in SelectorKeys(service, method, method.GetCustomAttributes<HttpMethodAttribute>(true).ToArray()))
         {
-            var attributes = method.GetCustomAttributes<HttpMethodAttribute>(true).ToArray();
-            if (attributes.Length == 0)
-            {
-                var key = Key(AdminApiRouteRules.GetDefaultHttpMethod(method), AdminApiRouteNaming.BuildRoutePath(service, method));
-                if (slots.Contains(method) || TargetStandardRoute(service, key)) yield return new(key, service, method);
-                continue;
-            }
-            foreach (var attribute in attributes)
-            {
-                var route = AdminApiRouteRules.CombineRoute(AdminApiRouteRules.GetControllerRouteSegment(service),
-                    AdminApiRouteRules.GetActionRouteSegment(method, attribute), attribute.Template);
-                foreach (var verb in attribute.HttpMethods.DefaultIfEmpty("POST"))
-                {
-                    var key = Key(verb, route);
-                    if (slots.Contains(method) || TargetStandardRoute(service, key)) yield return new(key, service, method);
-                }
-            }
+            var introduced = business.GetValueOrDefault(method)?.GetValueOrDefault(key);
+            var family = slots.Contains(method) ? "通用 CRUD 基类槽" : introduced != null ? "业务基类标准路由槽" :
+                contractSlots.Contains(method) ? "接口显式标准模板的真实实现" :
+                mappedTargets.Contains(method) && TargetStandardRoute(service, key) ? "接口目标公开标准路由" : null;
+            if (family != null) yield return new(key, service, method) { Family = family, RouteSource = introduced };
         }
     }
 }

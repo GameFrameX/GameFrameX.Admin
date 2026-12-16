@@ -4,12 +4,13 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from identity import bind, versions
+from identity import bind, entries, versions
 
 TOOL = Path(__file__).resolve().parent
 
@@ -22,8 +23,8 @@ def validate_input(raw):
         raise ValueError(f"缺少 Admin Web 工程：{source}")
     if source.is_relative_to(TOOL) or TOOL.is_relative_to(source):
         raise ValueError("请使用独立的归档输入")
-    for path in [source, *source.rglob("*")]:
-        if path.is_symlink() or path.stat().st_mode & 0o222:
+    for path, mode in [(source, source.stat().st_mode), *entries(source)]:
+        if mode & 0o222:
             raise ValueError(f"输入要求无符号链接并已去掉写权限：{path}")
     return source
 
@@ -53,40 +54,97 @@ def build_report(source, scratch, stage, mode, temp_root):
                    cwd=scratch, env=env, check=True)
 
 
-def publish(stage, output):
-    # 在输出所在卷完整写入并关闭全部文件。POSIX rename 只能取代空目录，
-    # 并发交付或用户放入任何文件后均会失败，原有文件得到保留。
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".decl-delivery-", dir=output.parent) as temp:
-        delivery = Path(temp) / "report"
-        delivery.mkdir()
-        for item in sorted(stage.iterdir(), key=lambda p: (p.name == "summary.md", p.name)):
-            with item.open("rb") as src, (delivery / item.name).open("xb") as dst:
-                shutil.copyfileobj(src, dst)
-        delivery.rename(output)
+def validate_output(source, raw):
+    if raw.is_symlink():
+        raise ValueError("输出根不能是符号链接")
+    output = raw.resolve()
+    if source.is_relative_to(output) or output.is_relative_to(source):
+        raise ValueError("输入与输出目录必须分离")
+    if output.exists() and (not output.is_dir() or any(output.iterdir())):
+        raise ValueError("输出必须是空目录")
+    return output
+
+
+def has_acl(path):
+    if sys.platform == "darwin":
+        listing = subprocess.check_output(["/bin/ls", "-blde", str(path)], env={**os.environ, "LC_ALL": "C"})
+        return len(listing.splitlines()) != 1 or b"+" in listing.split(None, 1)[0]
+    if sys.platform.startswith("linux"):
+        return any(name.startswith("system.posix_acl_") for name in os.listxattr(path))
+    raise ValueError("本平台缺少受支持的目录 ACL 检查")
+
+
+def access_identity(path):
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        return None
+    if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o700 != 0o700 or
+            has_acl(path)):
+        raise ValueError("无法保留目标目录的所有者、访问模式或 ACL，已保留原件")
+    return st.st_dev, st.st_ino, st.st_mode, st.st_gid
+
+
+def private_directory(path):
+    path.mkdir(mode=0o700)
+    # 父目录可能传递 ACL。仅对本次创建的私有暂存目录移除继承权限。
+    if has_acl(path):
+        if sys.platform == "darwin":
+            subprocess.run(["/bin/chmod", "-N", str(path)], check=True)
+        else:
+            for name in os.listxattr(path):
+                if name.startswith("system.posix_acl_"):
+                    os.removexattr(path, name)
+    path.chmod(0o700)
+    if has_acl(path):
+        raise ValueError("无法建立无 ACL 的私有交付目录")
+
+
+class PublishedError(Exception):
+    """目录提交成功，调用方须查验已落盘的版本清单。"""
+
+
+def emit_summary(summary):
+    if summary is not None:
+        print(summary, end="", flush=True)
 
 
 def check(raw, output, mode="inspect", repository=TOOL, input_ref=None, tool_ref="HEAD"):
     source = validate_input(raw)
     root = temporary_root(source)
-    if output.is_symlink():
-        raise ValueError("输出根不能是符号链接")
-    output = output.resolve()
-    if source.is_relative_to(output) or output.is_relative_to(source):
-        raise ValueError("输入与输出目录必须分离")
-    if output.exists() and (not output.is_dir() or any(output.iterdir())):
-        raise ValueError("输出必须是空目录")
+    output = validate_output(source, output)
+    original = access_identity(output)
     identity = versions(source, TOOL, repository, input_ref, tool_ref)
-    with tempfile.TemporaryDirectory(prefix="admin-inspect-", dir=root) as temp:
-        scratch = Path(temp)
-        stage = scratch / "report"
-        stage.mkdir()
-        build_report(source, scratch, stage, mode, root)
-        bind(stage, identity)
-        summary = (stage / "summary.md").read_text() if mode == "inspect" else None
-        publish(stage, output)
-    if summary is not None:
-        print(summary, end="")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    committed = False
+    try:
+        with tempfile.TemporaryDirectory(prefix=".decl-delivery-", dir=output.parent) as temp:
+            delivery = Path(temp) / "report"
+            private_directory(delivery)
+            with tempfile.TemporaryDirectory(prefix="admin-inspect-", dir=root) as work:
+                scratch = Path(work)
+                stage = scratch / "report"
+                stage.mkdir()
+                build_report(source, scratch, stage, mode, root)
+                bind(stage, identity)
+                summary = (stage / "summary.md").read_text() if mode == "inspect" else None
+                for item in sorted(stage.iterdir(), key=lambda p: (p.name == "summary.md", p.name)):
+                    with item.open("rb") as src, (delivery / item.name).open("xb") as dst:
+                        shutil.copyfileobj(src, dst)
+            if access_identity(output) != original:
+                raise ValueError("交付期间目标目录身份或访问权限改变，已保留原件")
+            delivery.rename(output)
+            committed = True
+        emit_summary(summary)
+    except OSError as error:
+        if not committed:
+            raise
+        if isinstance(error, BrokenPipeError):
+            # 避免解释器退出时再次刷新关闭的 stdout 改写退出码。
+            with open(os.devnull, "wb") as sink:
+                os.dup2(sink.fileno(), sys.stdout.fileno())
+        raise PublishedError(f"报告已发布到 {output}。请按 version.json 的 reports 核对文件 SHA-256；"
+                             f"如需重跑请另选空目录。清理或通知失败：{error}") from error
 
 
 def main():
@@ -101,6 +159,9 @@ def main():
     try:
         check(args.input, args.output, "samples" if args.samples else "inspect",
               args.repository, args.input_commit, args.tool_commit)
+    except PublishedError as error:
+        print(error, file=sys.stderr)
+        return 2
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"检查失败，未形成完整结论：{error}", file=sys.stderr)
         return 1

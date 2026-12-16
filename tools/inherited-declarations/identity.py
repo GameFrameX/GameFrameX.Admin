@@ -1,6 +1,8 @@
 """将只读文件清单、Git 对象身份和已交付报告绑定为可复查的版本清单。"""
 import hashlib
 import json
+import os
+import stat
 from pathlib import Path
 import subprocess
 
@@ -13,18 +15,36 @@ def git(repository, *args):
     return subprocess.check_output(["git", "-C", str(repository), "--no-replace-objects", *args])
 
 
+def entries(root):
+    """以 lstat 和显式 scandir 完整遍历；拒绝链接、特殊条目和读取失败。"""
+    info = root.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"清单根必须是普通目录：{root}")
+    def visit(directory):
+        with os.scandir(directory) as scan:
+            children = sorted(Path(entry.path) for entry in scan)
+        for path in children:
+            mode = path.lstat().st_mode
+            if stat.S_ISDIR(mode):
+                yield path, mode
+                yield from visit(path)
+            elif stat.S_ISREG(mode):
+                yield path, mode
+            else:
+                raise ValueError(f"清单要求无符号链接，仅接纳普通目录和文件：{path}")
+    yield from visit(root)
+
+
 def files(root):
     digest = hashlib.sha256()
     blobs = {}
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink():
-            raise ValueError(f"清单遇到符号链接：{path}")
-        if path.is_file():
+    for path, mode in sorted(entries(root)):
+        if stat.S_ISREG(mode):
             name = path.relative_to(root).as_posix()
             data = path.read_bytes()
             digest.update(f"{name}\t{len(data)}\t{hashlib.sha256(data).hexdigest()}\n".encode())
             blob = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
-            blobs[name] = ("100755" if path.stat().st_mode & 0o111 else "100644", blob)
+            blobs[name] = ("100755" if mode & 0o111 else "100644", blob)
     return digest.hexdigest(), blobs
 
 
@@ -51,7 +71,7 @@ def versions(source, tool, repository, input_ref=None, tool_ref="HEAD"):
     matches = input_blobs == tracked(repository, input_commit, API)
     if input_ref and not matches:
         raise ValueError("输入树与指定输入提交不匹配")
-    return {"input": {"commit": input_commit if matches else None, "sha256": input_digest, "files": len(input_blobs)},
+    return {"input": {"commit": input_commit if matches else None, "matchesCommit": matches, "sha256": input_digest, "files": len(input_blobs)},
             "tool": {"checkoutCommit": tool_commit, "matchesCommit": tool_blobs == tracked(repository, tool_commit, TOOL_PATH),
                      "sha256": tool_digest, "files": len(tool_blobs)}}
 

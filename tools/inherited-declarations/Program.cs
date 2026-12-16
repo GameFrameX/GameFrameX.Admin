@@ -49,7 +49,7 @@ namespace DeclarationInspection
             {
                 var (key, service, method) = endpoint;
                 var contracts = Members.Contracts(service, method);
-                var family = Inventory.Family(endpoint, contracts);
+                var family = Inventory.Family(endpoint, contracts, out var routeSource);
                 if (family == null)
                 {
                     exclusions.Add(Line(key, Members.Name(service), Members.Signature(method),
@@ -61,9 +61,10 @@ namespace DeclarationInspection
                 var finding = Declarations.Inspect(service, method, contracts, Declarations.Scope, index.Locate);
                 var chain = Members.Chain(method).Select(m => new Link(Members.Signature(m), index.Locate(m, null))).ToArray();
                 if (chain.Any(link => link.Source == null))
-                    finding = finding with { Category = Declarations.Unknown, Reason = finding.Reason + "；执行或上游成员缺少唯一源码位置", Pairs = [] };
+                    finding = finding with { Category = Declarations.Unknown, Reasons = [..finding.Reasons, "执行或上游成员缺少唯一源码位置"], Pairs = [] };
                 VerifyEffective(service, method, finding);
-                results.Add(new(key, Members.Name(service), Members.Signature(method), family, chain,
+                results.Add(new(key, Members.Name(service), Members.Signature(method), family,
+                    routeSource == null ? null : new Link(Members.Signature(routeSource), index.Locate(routeSource, null)), chain,
                     Members.Hierarchy(service).Select(Members.Name).ToArray(),
                     contracts.Select(Members.Signature).ToArray(), finding));
             }
@@ -102,15 +103,15 @@ namespace DeclarationInspection
                 summary.AppendLine($"- {category}：{counts.GetValueOrDefault(category)}");
             foreach (var group in results.GroupBy(r => r.Family).OrderBy(g => g.Key, StringComparer.Ordinal))
                 summary.AppendLine($"- {group.Key}：{group.Count()}");
-            summary.AppendLine().AppendLine("| 声明类型 | 已定位类声明 | 已定位方法声明 | 未定位关联¹ | 基类上执行的方法声明¹ | 具体服务上执行的方法声明¹ | 上游覆写声明¹ | 消费动作 |")
-                .AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|");
+            summary.AppendLine().AppendLine("| 声明类型 | 已定位类声明 | 已定位方法声明 | 已定位接口声明 | 未定位关联¹ | 基类上执行的方法声明¹ | 具体服务上执行的方法声明¹ | 上游覆写声明¹ | 消费动作 |")
+                .AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|");
             foreach (var attr in Declarations.Scope)
             {
                 var found = locations.Where(x => x.d.Attribute == attr.FullName).ToArray();
                 var sites = CountSites(found.Select(x => x.d));
                 var executions = results.SelectMany(r => r.Finding.Declarations.Where(d => d.Attribute == attr.FullName &&
                     d.Role == "executing-method").Select(d => d.Owner.StartsWith(r.Service + ".", StringComparison.Ordinal))).ToArray();
-                summary.AppendLine($"| {attr.Name} | {sites.Classes} | {sites.Methods} | {sites.Missing} | {executions.Count(v => !v)} | {executions.Count(v => v)} | {found.Count(x => x.d.Role == "override-ancestor")} | {found.Select(x => x.Key).Distinct().Count()} |");
+                summary.AppendLine($"| {attr.Name} | {sites.Classes} | {sites.Methods} | {sites.Interfaces} | {sites.Missing} | {executions.Count(v => !v)} | {executions.Count(v => v)} | {found.Count(x => x.d.Role == "override-ancestor")} | {found.Select(x => x.Key).Distinct().Count()} |");
             }
             summary.AppendLine().AppendLine("¹ 按动作与声明的关联计数。同一源码位置可以被多个端点消费。类级与方法级分别沿自己的继承链计算。");
             if (counts.ContainsKey(Declarations.Candidate))
@@ -132,11 +133,11 @@ namespace DeclarationInspection
                 File.WriteAllLines(Path.Combine(output, file), lines.Prepend(header));
         }
 
-        internal static (int Classes, int Methods, int Missing) CountSites(IEnumerable<Declaration> declarations)
+        internal static (int Classes, int Methods, int Interfaces, int Missing) CountSites(IEnumerable<Declaration> declarations)
         {
             var rows = declarations.ToArray();
             int Known(string level) => rows.Where(d => d.Level == level && d.Source != null).Select(d => d.Source).Distinct().Count();
-            return (Known("class"), Known("method"), rows.Count(d => d.Source == null));
+            return (Known("class"), Known("method"), Known("interface"), rows.Count(d => d.Source == null));
         }
 
         private static Endpoint[] InventoryFor(Type[] services) => services.SelectMany(Inventory.Independent).ToArray();
@@ -182,7 +183,7 @@ namespace DeclarationInspection
             .Replace("\t", "\\t").Replace("\r", "\\r").Replace("\n", "\\n") ?? ""));
 
         private sealed record Link(string Member, string? Source);
-        private sealed record ActionRecord(string Key, string Service, string Method, string Family, Link[] Chain,
+        private sealed record ActionRecord(string Key, string Service, string Method, string Family, Link? RouteDeclaration, Link[] Chain,
             string[] ClassChain, string[] Contracts, Finding Finding);
     }
 }

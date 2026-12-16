@@ -15,7 +15,10 @@ internal sealed record Pair(string Level, string Attribute, string Arguments, st
 
 /// <summary>单个公开动作的分类与显式声明。</summary>
 /// <remarks>Stores the classification and declarations for one exposed action.</remarks>
-internal sealed record Finding(string Category, string Reason, List<Declaration> Declarations, List<Pair> Pairs);
+internal sealed record Finding(string Category, string[] Reasons, List<Declaration> Declarations, List<Pair> Pairs)
+{
+    public string Reason => string.Join("；", Reasons);
+}
 
 /// <summary>独立沿类层次和方法覆写槽比较同类型特性。</summary>
 /// <remarks>Compares declarations separately along class and override chains.</remarks>
@@ -74,16 +77,16 @@ internal static class Declarations
         if (scopes.Count(effective.Contains) > 1) gaps.Add("多个作用域标记同时有效，无法从声明确定优先级");
         if (effective.Contains(typeof(MixedScopedAttribute).FullName!) && effective.Contains(typeof(ApplicationReadActionAttribute).FullName!))
             gaps.Add("混合资源写入口与应用纯读声明同时有效");
-        if (gaps.Count > 0) return new(Unknown, string.Join("；", gaps), rows, []);
-        if (pairs.Count > 0) return new(Candidate, "同层级同一继承链的独立重申，与可继承的最近上游声明类型及参数一致", rows, pairs);
-        if (differences.Count > 0) return new(Retain, string.Join("；", differences), rows, []);
-        if (rows.Count == 0) return new(Retain, "类层次及实际方法覆写链均无四类显式声明", rows, []);
+        if (gaps.Count > 0) return new(Unknown, gaps.ToArray(), rows, []);
+        if (pairs.Count > 0) return new(Candidate, ["同层级同一继承链的独立重申，与可继承的最近上游声明类型及参数一致"], rows, pairs);
+        if (differences.Count > 0) return new(Retain, differences.ToArray(), rows, []);
+        if (rows.Count == 0) return new(Retain, ["类层次及实际方法覆写链均无四类显式声明"], rows, []);
         var reasons = rows.Select(r => r.Level == "class" ?
             (r.Depth == 0 ? "具体服务类唯一声明" : "从基类取得类级声明") :
             (r.Depth > 0 ? "从上游覆写链继承，执行成员未重申" :
              method.DeclaringType != service ? "直接执行基类方法，服务未重申" : "执行方法唯一显式声明"))
             .Distinct().ToArray();
-        return new(Retain, string.Join("；", reasons), rows, []);
+        return new(Retain, reasons, rows, []);
 
         void Collect(string level, IEnumerable<MemberInfo> chain)
         {

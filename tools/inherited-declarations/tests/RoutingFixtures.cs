@@ -31,3 +31,24 @@ public sealed class ConcreteFixtureService : AbstractFixture
     public override void Page() { }
     protected override void Delete() { }
 }
+
+/// <summary>提供最初的自定义路由槽。</summary>
+public abstract class CustomPageFixture : IAdminApiController
+{
+    [HttpPost("custom-root")] public virtual void Read() { }
+}
+
+/// <summary>在中间覆写首次声明标准分页模板。</summary>
+public abstract class MiddlePageFixture : CustomPageFixture
+{
+    [HttpPost("page")] public override void Read() { }
+}
+
+/// <summary>直接使用中间覆写。</summary>
+public sealed class InheritedPageFixtureService : MiddlePageFixture;
+
+/// <summary>以独立的新槽隐藏中间覆写。</summary>
+public sealed class HiddenPageFixtureService : MiddlePageFixture
+{
+    [HttpPost("hidden")] public new void Read() { }
+}
