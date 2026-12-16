@@ -47,6 +47,17 @@ public sealed class AuthorizationProbeService : IAdminApiController
     }
 
     /// <summary>
+    /// 自动绑定探针端点：没有任何显式种子按钮，由目录同步自动挂隐藏按钮，用于显式接替与恢复的对照。
+    /// </summary>
+    [HttpPost("auto")]
+    [ApiDescriptionSettings(Name = "Auto")]
+    [global::System.ComponentModel.DisplayName("授权探针自动绑定动作")]
+    public Task<bool> AutoAsync()
+    {
+        return Task.FromResult(true);
+    }
+
+    /// <summary>
     /// 匿名公开探针端点，用于确认匿名协议不受已认证主体失效校验影响。
     /// </summary>
     [HttpPost("public")]

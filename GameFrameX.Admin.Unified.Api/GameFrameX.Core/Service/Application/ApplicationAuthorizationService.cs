@@ -276,11 +276,9 @@ public class ApplicationAuthorizationService
     internal static bool IsDeclaredReadAction(EndpointPermissionEntry entry)
     {
         var context = new HttpContextAccessor().HttpContext;
-        var endpoint = context?.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
-        if (endpoint?.RoutePattern.RawText == null || !string.Equals(context!.Request.Method, entry.HttpMethod, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText), entry.RoutePath, StringComparison.OrdinalIgnoreCase))
+        if (!EndpointRouteVerification.MatchesCatalogRoute(context, entry.HttpMethod, entry.RoutePath))
             return false;
-        return endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.MethodInfo
+        return context!.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.MethodInfo
             .IsDefined(typeof(ApplicationReadActionAttribute), true) == true;
     }
 }

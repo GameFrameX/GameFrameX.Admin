@@ -47,7 +47,7 @@ public sealed class CatalogUpgradePostgresTests
             await fixture.ReloadEndpointCatalogAsync();
             Assert.Null(cache.Get<string>(CacheConst.KeyUserMenu + "upgrade"));
             Assert.Null(cache.Get<string>(CacheConst.KeyUserButton + "upgrade"));
-            var map = cache.Get<Dictionary<string, EndpointPermissionEntry>>(CacheConst.KeyEndpointByRoute);
+            var map = cache.Get<EndpointPermissionSnapshot>(CacheConst.KeyEndpointByRoute).Entries;
             Assert.Equal(new[] { target }, map["POST api/file/uploadfilefrombase64"].BoundMenuIds.ToArray());
             Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, definition => definition.Key == key);
             Assert.Equal(beforeGrants, await Grants());

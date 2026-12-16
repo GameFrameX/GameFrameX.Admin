@@ -61,7 +61,6 @@ public class GameOrderFulfillmentService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
     [DisplayName("获取权益发货账本详情")]
     public override async Task<GameOrderFulfillmentResponse> GetAsync([FromQuery] BaseIdRequest input)
     {

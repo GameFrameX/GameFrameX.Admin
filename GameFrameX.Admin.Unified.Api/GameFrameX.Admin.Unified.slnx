@@ -4,6 +4,7 @@
     <Project Path="GameFrameX.Core.BaseInputOutput\GameFrameX.Core.BaseInputOutput.csproj"/>
     <Project Path="GameFrameX.Core.SqlSugar\GameFrameX.Core.SqlSugar.csproj"/>
     <Project Path="GameFrameX.Core\GameFrameX.Core.csproj"/>
+    <Project Path="GameFrameX.MutationGenerator\GameFrameX.MutationGenerator.csproj"/>
     <Project Path="GameFrameX.Core.Tests/GameFrameX.Core.Tests.csproj"/>
     <Project Path="GameFrameX.Core.Utility\GameFrameX.Core.Utility.csproj"/>
     <Project Path="GameFrameX.Application\GameFrameX.Application.csproj"/>
