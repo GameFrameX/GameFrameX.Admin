@@ -52,7 +52,7 @@ public partial class GlobalMenuSeedData : ISqlSugarEntitySeedData<GlobalMenuEnti
         menus.AddRange(ServerMergeMenus());
         menus.AddRange(ScopedReadPermissionMenus());
         menus.AddRange(ExplicitActionMenus.Build());
-        ApplyApplicationContextMenus(menus);
+        menus.AddRange(ApplicationContextMenus());
         return menus;
     }
 }

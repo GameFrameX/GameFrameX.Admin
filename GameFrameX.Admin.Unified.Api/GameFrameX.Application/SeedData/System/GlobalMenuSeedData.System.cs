@@ -1146,7 +1146,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("route:systemVisLog"),
                 Key = "route:systemVisLog",
-                Pid = StableSeedId.Menu("route:audit"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Menu,
                 Name = "systemVisLog",
                 Path = "/audit/logVisit",
@@ -1158,7 +1158,7 @@ public partial class GlobalMenuSeedData
                 Icon = "fa-solid fa-file",
                 OutLink = null,
                 IsIframe = false,
-                IsHide = false,
+                IsHide = true,
                 IsKeepAlive = true,
                 IsAffix = false,
                 OrderNo = 100,
@@ -1174,7 +1174,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("route:systemOpLog"),
                 Key = "route:systemOpLog",
-                Pid = StableSeedId.Menu("route:audit"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Menu,
                 Name = "systemOpLog",
                 Path = "/audit/logOperation",
@@ -1186,7 +1186,7 @@ public partial class GlobalMenuSeedData
                 Icon = "fa-solid fa-file",
                 OutLink = null,
                 IsIframe = false,
-                IsHide = false,
+                IsHide = true,
                 IsKeepAlive = true,
                 IsAffix = false,
                 OrderNo = 110,
@@ -1202,7 +1202,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("route:systemExLog"),
                 Key = "route:systemExLog",
-                Pid = StableSeedId.Menu("route:audit"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Menu,
                 Name = "systemExLog",
                 Path = "/audit/logException",
@@ -1214,7 +1214,7 @@ public partial class GlobalMenuSeedData
                 Icon = "fa-solid fa-file",
                 OutLink = null,
                 IsIframe = false,
-                IsHide = false,
+                IsHide = true,
                 IsKeepAlive = true,
                 IsAffix = false,
                 OrderNo = 120,
@@ -1230,7 +1230,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("route:systemDiffLog"),
                 Key = "route:systemDiffLog",
-                Pid = StableSeedId.Menu("route:audit"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Menu,
                 Name = "systemDiffLog",
                 Path = "/audit/logDiff",
@@ -1242,7 +1242,7 @@ public partial class GlobalMenuSeedData
                 Icon = "fa-solid fa-file",
                 OutLink = null,
                 IsIframe = false,
-                IsHide = false,
+                IsHide = true,
                 IsKeepAlive = true,
                 IsAffix = false,
                 OrderNo = 130,
@@ -1258,7 +1258,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogVis:page"),
                 Key = "systemLogVis:page",
-                Pid = StableSeedId.Menu("route:systemVisLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1286,7 +1286,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogVis:clear"),
                 Key = "systemLogVis:clear",
-                Pid = StableSeedId.Menu("route:systemVisLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1314,7 +1314,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogOp:page"),
                 Key = "systemLogOp:page",
-                Pid = StableSeedId.Menu("route:systemOpLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1342,7 +1342,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogOp:clear"),
                 Key = "systemLogOp:clear",
-                Pid = StableSeedId.Menu("route:systemOpLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1370,7 +1370,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogOp:export"),
                 Key = "systemLogOp:export",
-                Pid = StableSeedId.Menu("route:systemOpLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1398,7 +1398,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogEx:page"),
                 Key = "systemLogEx:page",
-                Pid = StableSeedId.Menu("route:systemExLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1426,7 +1426,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogEx:clear"),
                 Key = "systemLogEx:clear",
-                Pid = StableSeedId.Menu("route:systemExLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1454,7 +1454,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogEx:export"),
                 Key = "systemLogEx:export",
-                Pid = StableSeedId.Menu("route:systemExLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1482,7 +1482,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogDiff:page"),
                 Key = "systemLogDiff:page",
-                Pid = StableSeedId.Menu("route:systemDiffLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
@@ -1510,7 +1510,7 @@ public partial class GlobalMenuSeedData
             {
                 Id = StableSeedId.Menu("systemLogDiff:clear"),
                 Key = "systemLogDiff:clear",
-                Pid = StableSeedId.Menu("route:systemDiffLog"),
+                Pid = StableSeedId.Menu("route:applicationAudit"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,

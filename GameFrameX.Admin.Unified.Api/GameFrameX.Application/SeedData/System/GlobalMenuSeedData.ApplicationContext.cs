@@ -7,61 +7,181 @@ namespace GameFrameX.Application.SeedData.System;
 
 public partial class GlobalMenuSeedData
 {
-    /// <summary>应用与全局导航分开组织；菜单本身不产生应用成员关系或动作授权。</summary>
-    private static void ApplyApplicationContextMenus(List<GlobalMenuEntity> menus)
+    /// <summary>应用管理、成员授权及审计页面的菜单种子。</summary>
+    private static IEnumerable<GlobalMenuEntity> ApplicationContextMenus()
     {
-        menus.Add(ContextPage("applicationManagement", "system", "/system/applications", "/system/application/index", "应用管理", "message.menu.applicationManagement", 120));
-        menus.Add(ContextPage("applicationMembers", "system", "/system/applicationMembers", "/system/application/member", "应用成员", "message.menu.applicationMembers", 125));
-        menus.Add(ContextPage("applicationAudit", "audit", "/audit/application", "/audit/application/index", "应用审计", "message.router.applicationAudit", 100));
-        menus.Add(ContextPage("globalAudit", "audit", "/audit/global", "/audit/global/index", "全局审计", "message.router.globalAudit", 110));
-        menus.Add(ContextButton("application:add", "applicationManagement", "创建应用"));
-        menus.Add(ContextButton("gameOrderEntity:export", "gameOrderEntity", "导出订单", MenuSeedRouteName.Of<GameOrderService>(nameof(GameOrderService.ExportAsync))));
-        menus.Add(ContextButton("applicationMember:page", "applicationMembers", "查询应用成员", titleCode: "message.menu.scopedAction.applicationMember.page"));
-        menus.Add(ContextButton("applicationMember:grantableRoles", "applicationMembers", "查看可授予的应用角色", titleCode: "message.menu.scopedAction.applicationMember.grantableRoles"));
-        menus.Add(ContextButton("applicationMember:grant", "applicationMembers", "授予应用成员角色", titleCode: "message.menu.scopedAction.applicationMember.grant"));
-        menus.Add(ContextButton("applicationMember:revoke", "applicationMembers", "撤销应用成员角色", titleCode: "message.menu.scopedAction.applicationMember.revoke"));
-
-        foreach (var menu in menus)
+        return new GlobalMenuEntity[]
         {
-            if (menu.Key is "route:systemVisLog" or "route:systemOpLog" or "route:systemExLog" or "route:systemDiffLog")
+            new()
             {
-                // 保留旧路由身份用于历史链接鉴权，隐藏旧侧栏入口；旧地址永远只属于应用审计。
-                menu.IsHide = true;
-                menu.Pid = StableSeedId.Menu("route:applicationAudit");
-            }
-            if (menu.Type != MenuTypeEnum.Button || menu.Key == null) continue;
-            if (menu.Key.StartsWith("systemLogOp:", StringComparison.Ordinal)
-                || menu.Key.StartsWith("systemLogVis:", StringComparison.Ordinal)
-                || menu.Key.StartsWith("systemLogEx:", StringComparison.Ordinal)
-                || menu.Key.StartsWith("systemLogDiff:", StringComparison.Ordinal))
-                menu.Pid = StableSeedId.Menu("route:applicationAudit");
-            if (menu.Key.StartsWith("globalLog", StringComparison.Ordinal))
+                Id = StableSeedId.Menu("route:applicationManagement"),
+                Key = "route:applicationManagement",
+                Pid = StableSeedId.Menu("route:system"),
+                Type = MenuTypeEnum.Menu,
+                Name = "applicationManagement",
+                Path = "/system/applications",
+                Component = "/system/application/index",
+                Title = "应用管理",
+                TitleCode = "message.menu.applicationManagement",
+                Icon = "fa-solid fa-layer-group",
+                IsHide = false,
+                IsKeepAlive = false,
+                OrderNo = 120,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
             {
-                menu.Pid = StableSeedId.Menu("route:globalAudit");
-                menu.IsHide = false;
-            }
-        }
-    }
-
-    private static GlobalMenuEntity ContextPage(string name, string parent, string path, string component, string title, string titleCode, int order)
-    {
-        return new GlobalMenuEntity
-        {
-            Id = StableSeedId.Menu("route:" + name), Key = "route:" + name,
-            Pid = StableSeedId.Menu("route:" + parent), Type = MenuTypeEnum.Menu,
-            Name = name, Path = path, Component = component, Title = title, TitleCode = titleCode,
-            Icon = "fa-solid fa-layer-group", IsKeepAlive = false, OrderNo = order,
-            IsEnabled = true, IsDeleted = false, CreatedTime = 1706499485,
-        };
-    }
-
-    private static GlobalMenuEntity ContextButton(string key, string parent, string title, string? permission = null, string? titleCode = null)
-    {
-        return new GlobalMenuEntity
-        {
-            Id = StableSeedId.Menu(key), Key = key, Pid = StableSeedId.Menu("route:" + parent),
-            Type = MenuTypeEnum.Button, Permission = permission ?? key, Title = title, TitleCode = titleCode, OrderNo = 100,
-            IsEnabled = true, IsDeleted = false, CreatedTime = 1706499485,
+                Id = StableSeedId.Menu("route:applicationMembers"),
+                Key = "route:applicationMembers",
+                Pid = StableSeedId.Menu("route:system"),
+                Type = MenuTypeEnum.Menu,
+                Name = "applicationMembers",
+                Path = "/system/applicationMembers",
+                Component = "/system/application/member",
+                Title = "应用成员",
+                TitleCode = "message.menu.applicationMembers",
+                Icon = "fa-solid fa-layer-group",
+                IsHide = false,
+                IsKeepAlive = false,
+                OrderNo = 125,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("route:applicationAudit"),
+                Key = "route:applicationAudit",
+                Pid = StableSeedId.Menu("route:audit"),
+                Type = MenuTypeEnum.Menu,
+                Name = "applicationAudit",
+                Path = "/audit/application",
+                Component = "/audit/application/index",
+                Title = "应用审计",
+                TitleCode = "message.router.applicationAudit",
+                Icon = "fa-solid fa-layer-group",
+                IsHide = false,
+                IsKeepAlive = false,
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("route:globalAudit"),
+                Key = "route:globalAudit",
+                Pid = StableSeedId.Menu("route:audit"),
+                Type = MenuTypeEnum.Menu,
+                Name = "globalAudit",
+                Path = "/audit/global",
+                Component = "/audit/global/index",
+                Title = "全局审计",
+                TitleCode = "message.router.globalAudit",
+                Icon = "fa-solid fa-layer-group",
+                IsHide = false,
+                IsKeepAlive = false,
+                OrderNo = 110,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("application:add"),
+                Key = "application:add",
+                Pid = StableSeedId.Menu("route:applicationManagement"),
+                Type = MenuTypeEnum.Button,
+                Permission = "application:add",
+                Title = "创建应用",
+                IsHide = false,
+                IsKeepAlive = true,
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("gameOrderEntity:export"),
+                Key = "gameOrderEntity:export",
+                Pid = StableSeedId.Menu("route:gameOrderEntity"),
+                Type = MenuTypeEnum.Button,
+                Permission = MenuSeedRouteName.Of<GameOrderService>(nameof(GameOrderService.ExportAsync)),
+                Title = "导出订单",
+                IsHide = false,
+                IsKeepAlive = true,
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("applicationMember:page"),
+                Key = "applicationMember:page",
+                Pid = StableSeedId.Menu("route:applicationMembers"),
+                Type = MenuTypeEnum.Button,
+                Permission = "applicationMember:page",
+                Title = "查询应用成员",
+                TitleCode = "message.menu.scopedAction.applicationMember.page",
+                IsHide = false,
+                IsKeepAlive = true,
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("applicationMember:grantableRoles"),
+                Key = "applicationMember:grantableRoles",
+                Pid = StableSeedId.Menu("route:applicationMembers"),
+                Type = MenuTypeEnum.Button,
+                Permission = "applicationMember:grantableRoles",
+                Title = "查看可授予的应用角色",
+                TitleCode = "message.menu.scopedAction.applicationMember.grantableRoles",
+                IsHide = false,
+                IsKeepAlive = true,
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("applicationMember:grant"),
+                Key = "applicationMember:grant",
+                Pid = StableSeedId.Menu("route:applicationMembers"),
+                Type = MenuTypeEnum.Button,
+                Permission = "applicationMember:grant",
+                Title = "授予应用成员角色",
+                TitleCode = "message.menu.scopedAction.applicationMember.grant",
+                IsHide = false,
+                IsKeepAlive = true,
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("applicationMember:revoke"),
+                Key = "applicationMember:revoke",
+                Pid = StableSeedId.Menu("route:applicationMembers"),
+                Type = MenuTypeEnum.Button,
+                Permission = "applicationMember:revoke",
+                Title = "撤销应用成员角色",
+                TitleCode = "message.menu.scopedAction.applicationMember.revoke",
+                IsHide = false,
+                IsKeepAlive = true,
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485,
+            },
         };
     }
 }
