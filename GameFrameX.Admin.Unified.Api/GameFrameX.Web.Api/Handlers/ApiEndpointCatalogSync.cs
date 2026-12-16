@@ -23,7 +23,7 @@ namespace GameFrameX.Web.Api.Handlers;
 /// API 端点目录启动同步。
 /// <para>Host 启动后：枚举 ASP.NET Core MVC 发现的全部 Admin API 端点 → 与 <see cref="GlobalApiEndpointEntity"/> 对账（匹配/孤儿/新增）
 /// → 按 DB <c>global_menu.Permission</c>（routeName）一次性回填 <see cref="GlobalMenuEndpointEntity"/> 绑定
-/// → 为未绑定且非公开端点自动挂隐藏按钮 → 构建并预热请求期端点权限缓存。</para>
+/// → 将辅助接口归入对应业务动作 → 构建并预热请求期端点权限缓存。</para>
 /// <para>异常上抛让 Host fail-fast：避免目录空导致 JwtHandler 静默锁死全部已登录请求。</para>
 /// </summary>
 public sealed class ApiEndpointCatalogSync : IHostedService
@@ -58,7 +58,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             liveEndpoints = CollectLiveEndpoints(actionDescriptors);
             await ReconcileEndpointsAsync(endpointRepository, liveEndpoints, now);
             await MigrateBindingsFromMenuPermissionAsync(menuRepository, endpointRepository, bindingRepository);
-            await AutoBindUnboundEndpointsAsync(endpointRepository, bindingRepository, menuRepository, now);
+            await BindBusinessEndpointsAsync(endpointRepository, bindingRepository, menuRepository);
         });
         if (!tran.IsSuccess)
         {
@@ -126,7 +126,12 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                                    || cad.MethodInfo.GetCustomAttribute<PlatformScopedAttribute>() != null;
             var httpMethods = AdminApiEndpointMetadata.GetHttpMethods(cad.EndpointMetadata);
 
-            var display = TryGetApiDescriptionSettingsName(cad.MethodInfo) ?? cad.ActionName;
+            var display = routePath.Split('/').Last() switch
+            {
+                "select" => "下拉选择",
+                "selectstring" => "下拉搜索",
+                _ => TryGetApiDescriptionSettingsName(cad.MethodInfo) ?? cad.ActionName,
+            };
 
             foreach (var httpMethod in httpMethods)
             {
@@ -333,8 +338,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         var endpointsByPath = endpoints.ToLookup(e => e.RoutePath, StringComparer.OrdinalIgnoreCase);
 
         var existingBindings = await bindingRepository.AsQueryable().ClearFilter()
-                                               .Where(u => u.IsAuto == false)
-                                               .Select(u => new { u.Id, u.MenuId, u.EndpointId, u.IsDeleted, })
+                                               .Select(u => new { u.Id, u.MenuId, u.EndpointId, u.IsDeleted, u.IsAuto, })
                                                .ToListAsync();
         var existing = existingBindings.ToDictionary(b => new BindingKey(b.MenuId, b.EndpointId));
         var toRestore = new List<long>();
@@ -369,7 +373,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 var key = new BindingKey(btn.Id, endpoint.Id);
                 if (existing.TryGetValue(key, out var previous))
                 {
-                    if (previous.IsDeleted == true) toRestore.Add(previous.Id);
+                    if (previous.IsDeleted == true || previous.IsAuto) toRestore.Add(previous.Id);
                     continue;
                 }
 
@@ -378,7 +382,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         }
 
         if (toRestore.Count > 0)
-            await bindingRepository.AsUpdateable().SetColumns(binding => new GlobalMenuEndpointEntity { IsDeleted = false })
+            await bindingRepository.AsUpdateable().SetColumns(binding => new GlobalMenuEndpointEntity { IsDeleted = false, IsAuto = false })
                 .Where(binding => toRestore.Contains(binding.Id)).ExecuteCommandAsync();
 
         if (toInsert.Count > 0)
@@ -397,239 +401,96 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     }
 
 
-    /// <summary>
-    /// 未绑定且非公开、非白名单的端点 → 自动挂隐藏按钮 + IsAuto 绑定。满足"每个接口至少一个按钮"。
-    /// </summary>
-    private async Task AutoBindUnboundEndpointsAsync(
+    /// <summary>根据已启用的业务按钮推导辅助接口绑定，并撤销上一版的独立自动菜单。</summary>
+    private async Task BindBusinessEndpointsAsync(
         SqlSugarRepository<GlobalApiEndpointEntity> endpointRepository,
         SqlSugarRepository<GlobalMenuEndpointEntity> bindingRepository,
-        SqlSugarRepository<GlobalMenuEntity> menuRepository,
-        long now)
+        SqlSugarRepository<GlobalMenuEntity> menuRepository)
     {
-        var endpoints = await endpointRepository.AsQueryable()
-                                         .Where(u => u.IsEnabled == true && u.IsPublic == false && u.IsAuthenticatedOnly == false)
-                                         .Select(u => new { u.Id, u.RoutePath, })
-                                         .ToListAsync();
-        var activeMenuIds = (await menuRepository.AsQueryable().Where(menu => menu.IsDeleted == false && menu.IsEnabled == true).Select(u => u.Id).ToListAsync()).ToHashSet();
-        var explicitlyBoundEndpointIds = (await bindingRepository.AsQueryable()
-                                                          .Where(u => u.IsAuto == false && u.IsDeleted == false && activeMenuIds.Contains(u.MenuId))
-                                                          .Select(u => u.EndpointId)
-                                                          .ToListAsync()).ToHashSet();
-
-        // 自动按钮挂载推导：同 controller 的显式按钮（permission 形如 "controller:action"）挂在哪个页面菜单，
-        // 自动按钮就跟随挂哪个；无显式按钮的 controller 保持 pid=0（端点对非超管 fail-closed）。
-        // ponytail: 同 controller 多页面时取首个命中页面，按「controller 独占页面」假设；出现复用需改精确路由映射。
-        var pageBoundButtons = await menuRepository.AsQueryable()
-                                             .Where(u => u.Type == MenuTypeEnum.Button && u.Pid > 0 && u.Permission != null)
-                                             .Select(u => new { u.Permission, u.Pid })
-                                             .ToListAsync();
-        var controllerPidMap = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        foreach (var button in pageBoundButtons)
-        {
-            controllerPidMap.TryAdd(button.Permission!.Split(':')[0], button.Pid);
-        }
-        // A fixed-denial service keeps its HTTP error contract without an assignable action.
-        var automaticCandidates = endpoints.Where(endpoint => !explicitlyBoundEndpointIds.Contains(endpoint.Id)
-            && !FixedDenialRoutes.Contains(endpoint.RoutePath)).ToList();
-        var expectedAutoKeys = automaticCandidates.Select(endpoint => AutoButtonKey(endpoint.RoutePath)).ToHashSet(StringComparer.Ordinal);
-        var autoMenus = await menuRepository.AsQueryable()
-            .Where(menu => menu.IsDeleted == false && menu.Key != null && menu.Key.StartsWith("permission:auto:"))
-            .Select(menu => new { menu.Id, menu.Key }).ToListAsync();
-        var obsolete = autoMenus.Where(menu => !expectedAutoKeys.Contains(menu.Key!)).Select(menu => menu.Id).ToList();
-        if (obsolete.Count > 0)
-        {
+        var legacyMenuIds = await menuRepository.AsQueryable().ClearFilter()
+            .Where(menu => menu.Key != null && menu.Key.StartsWith("permission:auto:"))
+            .Select(menu => menu.Id).ToListAsync();
+        if (legacyMenuIds.Count > 0)
             await menuRepository.AsUpdateable().SetColumns(menu => new GlobalMenuEntity { IsDeleted = true })
-                .Where(menu => obsolete.Contains(menu.Id)).ExecuteCommandAsync();
-            activeMenuIds.ExceptWith(obsolete);
-        }
-        var candidateIds = automaticCandidates.Select(endpoint => endpoint.Id).ToHashSet();
-        var removedSeedIds = new[] { "sessionKey:update", "appSignatureKey:update", "gameLoginTicketKey:update",
+                .Where(menu => legacyMenuIds.Contains(menu.Id) && menu.IsDeleted == false).ExecuteCommandAsync();
+
+        var obsoleteMenuIds = legacyMenuIds.Concat(new[] { "sessionKey:update", "appSignatureKey:update", "gameLoginTicketKey:update",
             "gameAppAssetPackageVersion:restore", "systemUser:detail", "gameAppAssetPackageVersion:history" }
-            .Select(StableSeedId.Menu).ToHashSet();
-        var staleBindings = (await bindingRepository.AsQueryable().Where(binding => binding.IsDeleted == false)
-            .Select(binding => new { binding.Id, binding.MenuId, binding.EndpointId, binding.IsAuto }).ToListAsync())
-            .Where(binding => removedSeedIds.Contains(binding.MenuId) || binding.IsAuto && (!candidateIds.Contains(binding.EndpointId) || obsolete.Contains(binding.MenuId)))
-            .Select(binding => binding.Id).ToList();
-        if (staleBindings.Count > 0)
-            await bindingRepository.AsUpdateable().SetColumns(binding => new GlobalMenuEndpointEntity { IsDeleted = true })
-                .Where(binding => staleBindings.Contains(binding.Id)).ExecuteCommandAsync();
-
-        var boundEndpointIds = (await bindingRepository.AsQueryable()
-                                                .Where(u => u.IsDeleted == false && activeMenuIds.Contains(u.MenuId))
-                                                .Select(u => u.EndpointId)
-                                                .ToListAsync()).ToHashSet();
-        var unbound = automaticCandidates.Where(e => !boundEndpointIds.Contains(e.Id)).ToList();
-
-        // 存量自动按钮挂载矫正（历史版本一律 pid=0 挂根，非超管调用对应端点一律 403）。
-        // 这些按钮的端点已有 IsAuto 绑定、不属于 unbound，上面的绑定计算触不到，须独立修正。
-        // 仅按 Key 前缀 + pid=0 识别挂根的自动按钮；软删按钮交给下方恢复分支，恢复时随 CreateAutoMenu 带上新 pid。
-        var rootAutoMenus = await menuRepository.AsQueryable()
-                                         .Where(u => u.Type == MenuTypeEnum.Button && u.IsHide == true && u.Pid == 0)
-                                         .Where(u => u.Key != null && u.Key.StartsWith("permission:auto:"))
-                                         .Select(u => new { u.Id, u.Key, })
-                                         .ToListAsync();
-        var pidFixes = new List<GlobalMenuEntity>();
-        foreach (var auto in rootAutoMenus)
+            .Select(StableSeedId.Menu)).ToHashSet();
+        var endpoints = await endpointRepository.AsQueryable()
+            .Where(ep => ep.IsEnabled == true && ep.IsPublic == false && ep.IsAuthenticatedOnly == false).ToListAsync();
+        var buttons = await menuRepository.AsQueryable().ClearFilter().Where(menu => menu.Type == MenuTypeEnum.Button
+            && menu.Permission != null && menu.IsDeleted == false).ToListAsync();
+        var declaredPaths = buttons.Select(menu => ApiEndpointIdentity.RouteNameToRoutePath(menu.Permission)).ToHashSet();
+        var endpointsById = endpoints.ToDictionary(ep => ep.Id);
+        var buttonsById = buttons.Where(menu => menu.IsEnabled == true).ToDictionary(menu => menu.Id);
+        var bindings = await bindingRepository.AsQueryable().ClearFilter().ToListAsync();
+        var explicitBindings = bindings.Where(row => !row.IsAuto && row.IsDeleted != true
+            && !obsoleteMenuIds.Contains(row.MenuId) && buttonsById.ContainsKey(row.MenuId) && endpointsById.ContainsKey(row.EndpointId)).ToList();
+        var explicitEndpoints = explicitBindings.Select(row => row.EndpointId).ToHashSet();
+        var owners = explicitBindings.Where(row => endpointsById[row.EndpointId].RoutePath ==
+                ApiEndpointIdentity.RouteNameToRoutePath(buttonsById[row.MenuId].Permission))
+            .ToLookup(row => (endpointsById[row.EndpointId].RoutePath, endpointsById[row.EndpointId].IsPlatformScoped));
+        var desired = new HashSet<BindingKey>();
+        foreach (var ep in endpoints.Where(ep => !explicitEndpoints.Contains(ep.Id) && !declaredPaths.Contains(ep.RoutePath) && !FixedDenialRoutes.Contains(ep.RoutePath)))
         {
-            var controller = auto.Key!.Split(':')[2];
-            if (controllerPidMap.TryGetValue(controller, out var pid))
+            foreach (var ownerPath in BusinessPermissionRoutes(ep))
             {
-                pidFixes.Add(new GlobalMenuEntity { Id = auto.Id, Pid = pid, });
+                // 管理员可读的超管专属例外只适用于原显式端点，不向辅助端点传导。
+                var ids = owners[(ownerPath, ep.IsPlatformScoped)].Select(row => row.MenuId)
+                    .Where(id => !buttonsById[id].AllowAdminWhenSuperAdminOnly).Distinct().ToArray();
+                if (!declaredPaths.Contains(ownerPath)) continue;
+                foreach (var id in ids) desired.Add(new BindingKey(id, ep.Id));
+                break;
             }
         }
 
-        if (pidFixes.Count > 0)
-        {
-            await menuRepository.AsUpdateable(pidFixes)
-                          .UpdateColumns(u => new { u.Pid, })
-                          .ExecuteCommandAsync();
-            _logger.LogInformation("自动按钮挂载矫正：{Count} 个 pid=0 按钮已挂到所属页面菜单。", pidFixes.Count);
-        }
+        var staleIds = bindings.Where(row => row.IsDeleted != true && (obsoleteMenuIds.Contains(row.MenuId)
+            || row.IsAuto && !desired.Contains(new BindingKey(row.MenuId, row.EndpointId)))).Select(row => row.Id).ToList();
+        if (staleIds.Count > 0)
+            await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsDeleted = true })
+                .Where(row => staleIds.Contains(row.Id)).ExecuteCommandAsync();
 
-        if (unbound.Count == 0)
-        {
-            return;
-        }
+        var existing = bindings.ToDictionary(row => new BindingKey(row.MenuId, row.EndpointId));
+        var restore = desired.Where(key => existing.TryGetValue(key, out var row) && row.IsDeleted == true)
+            .Select(key => existing[key].Id).ToList();
+        if (restore.Count > 0)
+            await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsAuto = true, IsDeleted = false })
+                .Where(row => restore.Contains(row.Id)).ExecuteCommandAsync();
 
-        // 清理之前自动挂的按钮（如端点已显式绑定，移除其 IsAuto 行与隐藏按钮）。
-        var autoKeys = unbound.Select(e => AutoButtonKey(e.RoutePath)).ToList();
-        var autoKeyIds = autoKeys.Select(StableSeedId.Menu).ToHashSet();
-        List<AutoMenuSnapshot> existingAutoMenus;
-        menuRepository.Context.QueryFilter.ClearAndBackup();
-        try
-        {
-            var rows = await menuRepository.AsQueryable()
-                                    .Where(u => autoKeyIds.Contains(u.Id))
-                                    .Select(u => new { u.Id, u.Key, u.Pid, IsDeleted = u.IsDeleted == true, })
-                                    .ToListAsync();
-            existingAutoMenus = rows.Select(u => new AutoMenuSnapshot(u.Id, u.Key, u.Pid, u.IsDeleted)).ToList();
-        }
-        finally
-        {
-            menuRepository.Context.QueryFilter.Restore();
-        }
-
-        var existingAutoById = existingAutoMenus.ToDictionary(m => m.Id);
-
-        var menuToInsert = new List<GlobalMenuEntity>();
-        var menuToRestore = new List<GlobalMenuEntity>();
-        var bindingToInsert = new List<GlobalMenuEndpointEntity>();
-        foreach (var ep in unbound)
-        {
-            var key = AutoButtonKey(ep.RoutePath);
-            var menuId = StableSeedId.Menu(key);
-            var autoMenu = CreateAutoMenu(menuId, key, ep.RoutePath, ResolveAutoMenuPid(ep.RoutePath, controllerPidMap));
-            if (existingAutoById.TryGetValue(menuId, out var existingMenu))
-            {
-                if (!string.Equals(existingMenu.Key, key, StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException($"自动权限按钮稳定 Id 冲突：Id={menuId}，existingKey={existingMenu.Key}，newKey={key}。");
-                }
-
-                if (existingMenu.IsDeleted)
-                {
-                    menuToRestore.Add(autoMenu);
-                    existingAutoById[menuId] = existingMenu with { IsDeleted = false, };
-                }
-            }
-            else
-            {
-                menuToInsert.Add(autoMenu);
-                existingAutoById[menuId] = new AutoMenuSnapshot(menuId, key, autoMenu.Pid, false);
-            }
-
-            bindingToInsert.Add(new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = ep.Id, IsAuto = true, });
-        }
-
-        if (menuToInsert.Count > 0)
-        {
-            await menuRepository.AsInsertable(menuToInsert).ExecuteCommandAsync();
-        }
-
-        foreach (var menu in menuToRestore)
-        {
-            menuRepository.Context.QueryFilter.ClearAndBackup();
-            try
-            {
-                await menuRepository.AsUpdateable()
-                             .SetColumns(u => new GlobalMenuEntity
-                             {
-                                 Pid = menu.Pid,
-                                 Type = menu.Type,
-                                 Key = menu.Key,
-                                 Title = menu.Title,
-                                 IsHide = menu.IsHide,
-                                 IsEnabled = menu.IsEnabled,
-                                 Permission = menu.Permission,
-                                 OrderNo = menu.OrderNo,
-                                 IsDeleted = false,
-                             })
-                             .Where(u => u.Id == menu.Id)
-                             .ExecuteCommandAsync();
-            }
-            finally
-            {
-                menuRepository.Context.QueryFilter.Restore();
-            }
-        }
-
-        // 仅插入不存在的 IsAuto 绑定；软删历史绑定要恢复，避免唯一索引冲突。
-        List<AutoBindingSnapshot> existingAutoBindings;
-        bindingRepository.Context.QueryFilter.ClearAndBackup();
-        try
-        {
-            var rows = await bindingRepository.AsQueryable()
-                                       .Where(u => u.IsAuto == true)
-                                       .Select(u => new { u.MenuId, u.EndpointId, IsDeleted = u.IsDeleted == true, })
-                                       .ToListAsync();
-            existingAutoBindings = rows.Select(u => new AutoBindingSnapshot(u.MenuId, u.EndpointId, u.IsDeleted)).ToList();
-        }
-        finally
-        {
-            bindingRepository.Context.QueryFilter.Restore();
-        }
-
-        var existingAutoBindingByKey = existingAutoBindings.ToDictionary(b => new BindingKey(b.MenuId, b.EndpointId));
-        var newBindings = new List<GlobalMenuEndpointEntity>();
-        var bindingsToRestore = new List<GlobalMenuEndpointEntity>();
-        foreach (var binding in bindingToInsert)
-        {
-            if (!existingAutoBindingByKey.TryGetValue(new BindingKey(binding.MenuId, binding.EndpointId), out var existingBinding))
-            {
-                newBindings.Add(binding);
-                continue;
-            }
-
-            if (existingBinding.IsDeleted)
-            {
-                bindingsToRestore.Add(binding);
-            }
-        }
-
-        if (newBindings.Count > 0)
-        {
-            await bindingRepository.AsInsertable(newBindings).ExecuteCommandAsync();
-        }
-
-        foreach (var binding in bindingsToRestore)
-        {
-            bindingRepository.Context.QueryFilter.ClearAndBackup();
-            try
-            {
-                await bindingRepository.AsUpdateable()
-                                .SetColumns(u => new GlobalMenuEndpointEntity { IsDeleted = false, })
-                                .Where(u => u.MenuId == binding.MenuId && u.EndpointId == binding.EndpointId)
-                                .ExecuteCommandAsync();
-            }
-            finally
-            {
-                bindingRepository.Context.QueryFilter.Restore();
-            }
-        }
-
-        _logger.LogInformation("自动隐藏按钮：覆盖未绑定端点 {Count} 个（按钮新增 {Menu}，绑定新增 {Bind}）。",
-                               unbound.Count, menuToInsert.Count + menuToRestore.Count, newBindings.Count + bindingsToRestore.Count);
+        var additions = desired.Where(key => !existing.ContainsKey(key)).Select(key => new GlobalMenuEndpointEntity
+            { MenuId = key.MenuId, EndpointId = key.EndpointId, IsAuto = true }).ToList();
+        if (additions.Count > 0) await bindingRepository.AsInsertable(additions).ExecuteCommandAsync();
     }
+
+    private static IEnumerable<string> BusinessPermissionRoutes(GlobalApiEndpointEntity endpoint)
+    {
+        var parts = endpoint.RoutePath.Split('/');
+        if (parts.Length == 3 && endpoint.HttpMethod == "POST" && parts[2] is "select" or "selectstring")
+        {
+            // 同业务先复用配对的下拉动作，未单设下拉权限的业务复用查询动作。
+            var controller = $"api/{parts[1]}/";
+            yield return controller + (parts[2] == "select" ? "selectstring" : "select");
+            yield return controller + "page";
+        }
+        else if (endpoint.HttpMethod == "GET" && ReadPermissionOwners.TryGetValue(endpoint.RoutePath, out var owner))
+        {
+            yield return owner;
+        }
+    }
+
+    private static readonly Dictionary<string, string> ReadPermissionOwners = new(StringComparer.Ordinal)
+    {
+        ["api/gameredeemcodeuserecord/gameareaentityareaiddropdown"] = "api/gameredeemcodeuserecord/page",
+        ["api/globaldictionarytype/list"] = "api/globaldictionarytype/page",
+        ["api/globaldictionarydata/list"] = "api/globaldictionarydata/page",
+        ["api/globalmenu/endpointpermissionmapasync"] = "api/globalmenu/list",
+        ["api/systemconfig/list"] = "api/systemconfig/page",
+        ["api/systemconfig/grouplist"] = "api/systemconfig/page",
+        ["api/systemdatabase/columnlist"] = "api/systemdatabase/list",
+        ["api/systemdatabase/tablelist/{configid}"] = "api/systemdatabase/list",
+        ["api/systemdatabase/dbtypelist/{configid}"] = "api/systemdatabase/list",
+    };
 
     /// <summary>
     /// 构建并预热请求期端点权限缓存：(HttpMethod, RoutePath) → (EndpointId, IsPublic, IsAuthenticatedOnly, 绑定按钮 MenuId 集)。
@@ -674,43 +535,6 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         "api/sessionKey/delete", "api/appSignatureKey/delete", "api/gameLoginTicketKey/delete",
     };
 
-    private static string AutoButtonKey(string routePath)
-    {
-        // routePath 形如 api/systemUser/page → permission:auto:systemUser:page（稳定、可读、唯一）。
-        var core = routePath.StartsWith("api/", StringComparison.OrdinalIgnoreCase) ? routePath.Substring(4) : routePath;
-        return "permission:auto:" + core.Replace("/", ":");
-    }
-
-    private static long ResolveAutoMenuPid(string routePath, Dictionary<string, long> controllerPidMap)
-    {
-        // routePath 形如 api/gameAppPackage/detail（controller 段全小写），与 permission 前缀忽略大小写对齐。
-        var segments = routePath.Split('/');
-        var controller = segments.Length >= 2 ? segments[1] : string.Empty;
-        return controllerPidMap.TryGetValue(controller, out var pid) ? pid : 0;
-    }
-
-    private static GlobalMenuEntity CreateAutoMenu(long menuId, string key, string routePath, long pid)
-    {
-        var title = "自动权限:" + routePath;
-        if (title.Length > 64)
-        {
-            title = title.Substring(0, 64);
-        }
-
-        return new GlobalMenuEntity
-        {
-            Id = menuId,
-            Pid = pid,
-            Type = MenuTypeEnum.Button,
-            Key = key,
-            Title = title,
-            IsHide = true,
-            IsEnabled = true,
-            Permission = null,
-            OrderNo = 9999,
-        };
-    }
-
     private static string? TryGetApiDescriptionSettingsName(MethodInfo method)
     {
         foreach (var a in method.GetCustomAttributes(true))
@@ -743,9 +567,5 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         public bool IsPlatformScoped { get; set; }
     }
 
-    private sealed record AutoMenuSnapshot(long Id, string? Key, long Pid, bool IsDeleted);
-
     private sealed record BindingKey(long MenuId, long EndpointId);
-
-    private sealed record AutoBindingSnapshot(long MenuId, long EndpointId, bool IsDeleted);
 }

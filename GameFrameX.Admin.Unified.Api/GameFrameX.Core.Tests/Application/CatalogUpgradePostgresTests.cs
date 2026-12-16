@@ -51,6 +51,18 @@ public sealed class CatalogUpgradePostgresTests
             Assert.Equal(new[] { target }, map["POST api/file/uploadfilefrombase64"].BoundMenuIds.ToArray());
             Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, definition => definition.Key == key);
             Assert.Equal(beforeGrants, await Grants());
+            foreach (var (route, owner) in new[]
+            {
+                ("POST api/gamerole/select", "gameRoleEntity:page"),
+                ("POST api/gamerole/selectstring", "gameRoleEntity:page"),
+                ("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
+                ("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
+                ("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
+                ("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList"),
+            })
+                Assert.Equal(StableSeedId.Menu(owner), Assert.Single(map[route].BoundMenuIds));
+            Assert.Empty(map["POST api/gameorder/add"].BoundMenuIds);
+            Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, menu => menu.Key.StartsWith("permission:auto:"));
             var snapshot = await Snapshot();
             await fixture.ReloadEndpointCatalogAsync();
             Assert.Equal(snapshot, await Snapshot());
@@ -84,7 +96,7 @@ public sealed class CatalogUpgradePostgresTests
         "systemJob:addJobTrigger",
         "systemJob:cancelSleep",
         "systemJob:deleteJobTrigger",
-        "permission:auto:systemjob:jobclusterlist",
+        "systemJob:jobClusterList",
         "systemJob:jobTriggerList",
         "systemJob:pauseAllJob",
         "systemJob:pauseJob",
@@ -95,24 +107,21 @@ public sealed class CatalogUpgradePostgresTests
         "systemJob:startJob",
         "systemJob:startTrigger",
         "systemJob:updateJobTrigger",
-        "permission:auto:globallanguage:selectstring",
-        "permission:auto:globalplatform:selectstring",
+        "globalLanguage:selectString",
+        "globalPlatform:selectString",
         "systemConfig:batchDelete",
-        "permission:auto:systemconfig:detail",
-        "permission:auto:systemconfig:grouplist",
-        "permission:auto:systemconfig:list",
-        "permission:auto:globaldictionarytype:detail",
-        "permission:auto:globaldictionarytype:list",
+        "systemConfig:detail",
+        "systemConfig:page",
+        "globalDictionaryType:detail",
+        "systemDictionaryType:page",
         "globalDictionaryType:setStatus",
-        "permission:auto:systememailprovider:detail",
+        "systemEmailProvider:detail",
         "systemOpenAccess:createSecret",
-        "permission:auto:globalchanneldefinition:select",
-        "permission:auto:globalchanneldefinition:selectstring",
-        "permission:auto:globalmenu:endpointpermissionmapasync",
+        "globalChannelDefinition:page",
+        "systemMenu:list",
         "globalChannelDefinition:add",
         "globalChannelDefinition:delete",
         "globalChannelDefinition:detail",
-        "globalChannelDefinition:page",
         "globalChannelDefinition:update",
     };
 }
