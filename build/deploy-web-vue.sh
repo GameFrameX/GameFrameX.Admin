@@ -13,6 +13,7 @@ set -euo pipefail
 # 请求约定：参数检查和请求体组装全部在内存里完成，确认得到单个完整 JSON
 # 对象之后才启动 curl，任何一步失败都是零请求。鉴权头和部署地址经配置流
 # 交给 curl，请求体的值取自 jq 自己的环境：凭据不进任何进程的参数。
+# 仓库凭据要么用户名和密码都配，要么都不配（匿名拉取）；只配一半在发请求前拒绝。
 # =============================================================================
 
 # xtrace 会把密钥和仓库凭据展开进日志，脚本一开始就关掉。
@@ -47,6 +48,22 @@ for name in IMAGE_TAG DEPLOY_AUTH_USERNAME DEPLOY_AUTH_PASSWORD DEPLOY_AUTH_REGI
     exit 1
   fi
 done
+
+# 仓库凭据要么用户名和密码都配，要么都不配（匿名拉取公开镜像）。只配一半在任何
+# 需要登录的仓库都拉不下来，而 Docker.Admin 会先删旧容器再拉镜像。这里只判断是否
+# 为空或纯空白，不改动有效值。
+is_blank() { [ -z "${1//[[:space:]]/}" ]; }
+if is_blank "${DEPLOY_AUTH_PASSWORD}"; then
+  if is_blank "${DEPLOY_AUTH_USERNAME}"; then
+    ANONYMOUS_PULL=1
+  else
+    echo "[ERROR] 仓库凭据只配了一半：DEPLOY_AUTH_PASSWORD 为空或纯空白，已中止部署" >&2
+    exit 1
+  fi
+elif is_blank "${DEPLOY_AUTH_USERNAME}"; then
+  echo "[ERROR] 仓库凭据只配了一半：DEPLOY_AUTH_USERNAME 为空或纯空白，已中止部署" >&2
+  exit 1
+fi
 
 TAG="${IMAGE_TAG##*:}"
 IMAGE_NAME="${IMAGE_TAG%:*}"
@@ -97,6 +114,7 @@ if ! is_single_object "${BODY}"; then
 fi
 
 echo "[DEPLOY] 部署 ${SERVICE}"
+[ "${ANONYMOUS_PULL:-0}" = 1 ] && echo "[DEPLOY] 未配置仓库凭据，按匿名拉取"
 
 # curl 配置文件里双引号字符串的反斜杠转义。
 curl_config_quote() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; printf '%s' "${s}"; }
