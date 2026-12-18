@@ -120,7 +120,16 @@ jobs:
           IMAGE_TAG: ${{ steps.resolve.outputs.image_tag }}
         run: docker push "$IMAGE_TAG"
 
-      - name: Push latest (deploy registry) + deploy
+      - name: Push latest (deploy registry)
+        if: steps.login.outputs.logged == 'true' && steps.resolve.outputs.image_tag != ''
+        env:
+          IMAGE_TAG: ${{ steps.resolve.outputs.image_tag }}
+        run: |
+          docker tag "$IMAGE_TAG" "${IMAGE_TAG%:*}:latest"
+          docker push "${IMAGE_TAG%:*}:latest"
+
+      # DEPLOY_* 密钥只注入这一步：部署脚本是唯一拿到它们的进程，前面的 docker 命令不继承。
+      - name: Deploy (deploy API)
         if: steps.login.outputs.logged == 'true' && steps.resolve.outputs.image_tag != ''
         env:
           IMAGE_TAG: ${{ steps.resolve.outputs.image_tag }}
@@ -148,7 +157,4 @@ jobs:
           DEPLOY_HUB_VOLUMES: ${{ secrets.DEPLOY_HUB_VOLUMES }}
           DEPLOY_HUB_ENVIRONMENTS: ${{ secrets.DEPLOY_HUB_ENVIRONMENTS }}
         working-directory: .
-        run: |
-          docker tag "$IMAGE_TAG" "${IMAGE_TAG%:*}:latest"
-          docker push "${IMAGE_TAG%:*}:latest"
-          bash build/${{ matrix.deploy-script }}
+        run: bash build/${{ matrix.deploy-script }}
