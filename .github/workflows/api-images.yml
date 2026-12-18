@@ -11,10 +11,12 @@
 #   CNB_REGISTRY（值 = docker.cnb.cool）/ CNB_REGISTRY_USERNAME / CNB_REGISTRY_PASSWORD（CNB 访问令牌，需制品库写权限）/ CNB_API_IMAGE_NAMESPACE
 #   DEPLOY_API_URL / DEPLOY_AUTH_USERNAME / DEPLOY_AUTH_PASSWORD / DEPLOY_AUTH_REGISTRY /
 #   DEPLOY_AUTH_EMAIL / DEPLOY_NETWORK_NAME / DEPLOY_NETWORK_GATEWAY
+#   DEPLOY_API_KEY（仓库级密钥，值 = 服务器 Docker.Admin 的 DOCKER_ADMIN_API_KEY，不在 cnb-shared-config）
 #   DEPLOY_WEB_{CONTAINER_NAME,IP_ADDRESS,PORTS,VOLUMES,ENVIRONMENTS}
 #   DEPLOY_CLIENT_{CONTAINER_NAME,IP_ADDRESS,PORTS,VOLUMES,ENVIRONMENTS}
 #   DEPLOY_HUB_{CONTAINER_NAME,IP_ADDRESS,PORTS,VOLUMES,ENVIRONMENTS}
 # Secrets 未配置时：跳过 DEPLOY 仓库登录/推送/部署（构建与 ghcr.io 推送仍执行）。
+# 例外 DEPLOY_API_KEY：缺失时部署步骤直接失败，不发无鉴权请求。
 # =============================================================================
 
 on:
@@ -123,6 +125,7 @@ jobs:
         env:
           IMAGE_TAG: ${{ steps.resolve.outputs.image_tag }}
           DEPLOY_API_URL: ${{ secrets.DEPLOY_API_URL }}
+          DEPLOY_API_KEY: ${{ secrets.DEPLOY_API_KEY }}
           DEPLOY_AUTH_USERNAME: ${{ secrets.DEPLOY_AUTH_USERNAME }}
           DEPLOY_AUTH_PASSWORD: ${{ secrets.DEPLOY_AUTH_PASSWORD }}
           DEPLOY_AUTH_REGISTRY: ${{ secrets.DEPLOY_AUTH_REGISTRY }}

@@ -13,11 +13,20 @@ if [ -z "${DEPLOY_API_URL:-}" ]; then
   exit 0
 fi
 
+# 部署 API 按 Bearer 令牌鉴权（值 = Docker.Admin 的 DOCKER_ADMIN_API_KEY）。
+# 缺失即中止：不发无鉴权请求，也不把部署静默跳过。
+DEPLOY_API_KEY="$(printf '%s' "${DEPLOY_API_KEY:-}" | tr -d '[:space:]')"
+if [ -z "${DEPLOY_API_KEY}" ]; then
+  echo "[ERROR] DEPLOY_API_KEY 未配置，无法通过部署 API 鉴权，已中止部署" >&2
+  exit 1
+fi
+
 # =============================================================================
 # 打印使用到的环境变量
 # =============================================================================
 echo "[DEPLOY] 环境变量:"
 echo "  DEPLOY_API_URL                  = ${DEPLOY_API_URL}"
+echo "  DEPLOY_API_KEY                  = ****"
 echo "  IMAGE_TAG                       = ${IMAGE_TAG}"
 echo "  DEPLOY_AUTH_USERNAME            = ${DEPLOY_AUTH_USERNAME}"
 echo "  DEPLOY_AUTH_PASSWORD            = ****"
@@ -91,6 +100,7 @@ jq '.Auth.Password = "****"' /tmp/deploy-body.json
 echo ""
 
 HTTP_CODE=$(curl -s --max-time 180 -o /tmp/deploy-resp.txt -w "%{http_code}" -X POST "${DEPLOY_API_URL}" \
+  -H "Authorization: Bearer ${DEPLOY_API_KEY}" \
   -H "Content-Type: application/json; charset=UTF-8" \
   -d @/tmp/deploy-body.json)
 
