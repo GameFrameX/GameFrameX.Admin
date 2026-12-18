@@ -9,6 +9,10 @@ set -euo pipefail
 #
 # 日志约定：只输出服务名、HTTP 状态和结果。请求体、响应体、环境变量和
 # 部署地址一律不打印；请求体经管道交给 curl，响应体直接丢弃，不落临时文件。
+#
+# 请求约定：参数检查和请求体组装全部在内存里完成，确认得到单个完整 JSON
+# 对象之后才启动 curl，任何一步失败都是零请求。鉴权头和部署地址经配置流
+# 交给 curl，请求体的值取自 jq 自己的环境：凭据不进任何进程的参数。
 # =============================================================================
 
 # xtrace 会把密钥和仓库凭据展开进日志，脚本一开始就关掉。
@@ -33,73 +37,78 @@ if [ -z "${DEPLOY_API_KEY}" ]; then
   exit 1
 fi
 
-TAG="${IMAGE_TAG##*:}"
-IMAGE_NAME="${IMAGE_TAG%:*}"
-
-validate_json() {
-  local name="$1" value="$2"
-  if ! echo "$value" | jq . > /dev/null 2>&1; then
-    echo "[ERROR] ${name} 不是合法 JSON" >&2
+# 参数检查：只在内存里做，任何一项不通过都在发出请求之前退出。
+for name in IMAGE_TAG DEPLOY_AUTH_USERNAME DEPLOY_AUTH_PASSWORD DEPLOY_AUTH_REGISTRY \
+            DEPLOY_AUTH_EMAIL DEPLOY_NETWORK_NAME DEPLOY_NETWORK_GATEWAY \
+            DEPLOY_CLIENT_IP_ADDRESS DEPLOY_CLIENT_CONTAINER_NAME; do
+  if [ -z "${!name+x}" ]; then
+    echo "[ERROR] 缺少部署参数 ${name}" >&2
     exit 1
   fi
-}
+done
 
-[ -z "${DEPLOY_CLIENT_PORTS:-}" ] && DEPLOY_CLIENT_PORTS="{}"
-[ -z "${DEPLOY_CLIENT_VOLUMES:-}" ] && DEPLOY_CLIENT_VOLUMES="{}"
-[ -z "${DEPLOY_CLIENT_ENVIRONMENTS:-}" ] && DEPLOY_CLIENT_ENVIRONMENTS="{}"
+TAG="${IMAGE_TAG##*:}"
+IMAGE_NAME="${IMAGE_TAG%:*}"
+SUBNET="${DEPLOY_NETWORK_GATEWAY%.*}.0"
 
-validate_json "DEPLOY_CLIENT_PORTS" "${DEPLOY_CLIENT_PORTS}"
-validate_json "DEPLOY_CLIENT_VOLUMES" "${DEPLOY_CLIENT_VOLUMES}"
-validate_json "DEPLOY_CLIENT_ENVIRONMENTS" "${DEPLOY_CLIENT_ENVIRONMENTS}"
+# jq 把纯空白输入和连续多个值都当作合法输入，所以要求恰好是一个 JSON 对象。
+is_single_object() { printf '%s' "$1" | jq -e -s 'length == 1 and (.[0] | type) == "object"' > /dev/null 2>&1; }
 
-DEPLOY_CLIENT_PORTS=$(echo "${DEPLOY_CLIENT_PORTS}" | jq -c .)
-DEPLOY_CLIENT_VOLUMES=$(echo "${DEPLOY_CLIENT_VOLUMES}" | jq -c .)
-DEPLOY_CLIENT_ENVIRONMENTS=$(echo "${DEPLOY_CLIENT_ENVIRONMENTS}" | jq -c .)
+for name in DEPLOY_CLIENT_PORTS DEPLOY_CLIENT_VOLUMES DEPLOY_CLIENT_ENVIRONMENTS; do
+  if [ -z "${!name+x}" ] || [ -z "${!name}" ]; then
+    printf -v "$name" '%s' '{}'
+  fi
+  if ! is_single_object "${!name}"; then
+    echo "[ERROR] ${name} 必须是单个 JSON 对象" >&2
+    exit 1
+  fi
+  export "${name}"
+done
+
+# 请求体组装：值全部取自 jq 自己的环境，不经过命令行参数。
+export TAG IMAGE_NAME SUBNET
+BODY="$(
+  jq -n '{
+  ImageName: $ENV.IMAGE_NAME,
+  Tag: $ENV.TAG,
+  IsRecreate: true,
+  Auth: {
+    Username: $ENV.DEPLOY_AUTH_USERNAME,
+    Password: $ENV.DEPLOY_AUTH_PASSWORD,
+    Registry: $ENV.DEPLOY_AUTH_REGISTRY,
+    Email: $ENV.DEPLOY_AUTH_EMAIL
+  },
+  NetworkConfig: {
+    Name: $ENV.DEPLOY_NETWORK_NAME,
+    Subnet: $ENV.SUBNET,
+    Gateway: $ENV.DEPLOY_NETWORK_GATEWAY,
+    IpAddress: $ENV.DEPLOY_CLIENT_IP_ADDRESS,
+    IsRecreate: false
+  },
+  ContainerName: $ENV.DEPLOY_CLIENT_CONTAINER_NAME,
+  ports: ($ENV.DEPLOY_CLIENT_PORTS | fromjson),
+  volumes: ($ENV.DEPLOY_CLIENT_VOLUMES | fromjson),
+  environments: ($ENV.DEPLOY_CLIENT_ENVIRONMENTS | fromjson)
+}' 2>/dev/null   # jq 自己的报错不进日志，失败由下面统一提示
+)" || { echo "[ERROR] 请求体组装失败，已中止部署" >&2; exit 1; }
+
+# 组装结果必须恰好是一个完整 JSON 对象，否则不发请求。
+if ! is_single_object "${BODY}"; then
+  echo "[ERROR] 请求体不是单个 JSON 对象，已中止部署" >&2
+  exit 1
+fi
 
 echo "[DEPLOY] 部署 ${SERVICE}"
 
+# curl 配置文件里双引号字符串的反斜杠转义。
+curl_config_quote() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; printf '%s' "${s}"; }
+
 HTTP_CODE=$(
-  jq -n \
-    --arg image_name "${IMAGE_NAME}" \
-    --arg tag "${TAG}" \
-    --arg username "${DEPLOY_AUTH_USERNAME}" \
-    --arg password "${DEPLOY_AUTH_PASSWORD}" \
-    --arg registry "${DEPLOY_AUTH_REGISTRY}" \
-    --arg email "${DEPLOY_AUTH_EMAIL}" \
-    --arg network_name "${DEPLOY_NETWORK_NAME}" \
-    --arg subnet "${DEPLOY_NETWORK_GATEWAY%.*}.0" \
-    --arg gateway "${DEPLOY_NETWORK_GATEWAY}" \
-    --arg ip "${DEPLOY_CLIENT_IP_ADDRESS}" \
-    --arg container "${DEPLOY_CLIENT_CONTAINER_NAME}" \
-    --argjson ports "${DEPLOY_CLIENT_PORTS}" \
-    --argjson volumes "${DEPLOY_CLIENT_VOLUMES}" \
-    --argjson environments "${DEPLOY_CLIENT_ENVIRONMENTS}" \
-  '{
-  ImageName: $image_name,
-  Tag: $tag,
-  IsRecreate: true,
-  Auth: {
-    Username: $username,
-    Password: $password,
-    Registry: $registry,
-    Email: $email
-  },
-  NetworkConfig: {
-    Name: $network_name,
-    Subnet: $subnet,
-    Gateway: $gateway,
-    IpAddress: $ip,
-    IsRecreate: false
-  },
-  ContainerName: $container,
-  ports: $ports,
-  volumes: $volumes,
-  environments: $environments
-}' \
-  | curl -s --max-time 180 -o /dev/null -w "%{http_code}" -X POST "${DEPLOY_API_URL}" \
-      -H "Authorization: Bearer ${DEPLOY_API_KEY}" \
-      -H "Content-Type: application/json; charset=UTF-8" \
-      -d @-
+  printf '%s' "${BODY}" \
+    | curl -s --max-time 180 -o /dev/null -w "%{http_code}" \
+        --config <(printf '%s\n' "url = \"$(curl_config_quote "${DEPLOY_API_URL}")\"" \
+                             "header = \"Authorization: Bearer $(curl_config_quote "${DEPLOY_API_KEY}")\"") \
+        -X POST -H "Content-Type: application/json; charset=UTF-8" --data-binary @-
 )
 
 echo "[DEPLOY] HTTP ${HTTP_CODE}"
