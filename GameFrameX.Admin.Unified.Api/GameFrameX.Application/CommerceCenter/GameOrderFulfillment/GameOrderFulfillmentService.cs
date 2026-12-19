@@ -1,3 +1,4 @@
+using GameFrameX.Entity.Business.Game;
 using GameFrameX.Application.CommerceCenter.GameOrder;
 using GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 using GameFrameX.Core.Service.User;
@@ -82,7 +83,7 @@ public class GameOrderFulfillmentService
                          .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
                              .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
                          .WhereIF(input.OrderId.HasValue, u => u.OrderId == input.OrderId.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.RoleId), u => u.RoleId == input.RoleId)
+                         .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
                          .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
                          .WhereIF(!string.IsNullOrWhiteSpace(input.ProviderTransactionId), u => u.ProviderTransactionId == input.ProviderTransactionId)
@@ -126,6 +127,8 @@ public class GameOrderFulfillmentService
     {
         // ：Unpaid 未收款无需渠道退款，直接本地作废；其余状态先渠道退款成功再扣本地账本
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/refund");
+        var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Refund, input.Reason);
+        if (direct != null) return direct;
         var result = await _shipService.RefundAsync(order.Id, input.Reason, current => _channelRefundService.RefundByOrderAsync(current, input.Reason));
         EnsureActionSucceeded(result);
         return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Refund, };
@@ -140,10 +143,12 @@ public class GameOrderFulfillmentService
     public async Task<FulfillmentActionResponse> CompensateAsync(FulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/compensate");
+        var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Compensate, input.Reason);
+        if (direct != null) return direct;
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "人工补偿" : input.Reason;
         var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
         EnsureActionSucceeded(result);
-        return new FulfillmentActionResponse { OrderId = input.Id, Type = FulfillmentTypeEnum.Compensate, };
+        return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Compensate, };
     }
 
     /// <summary>
@@ -155,6 +160,8 @@ public class GameOrderFulfillmentService
     public async Task<FulfillmentActionResponse> ResendAsync(FulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/resend");
+        var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Purchase, input.Reason);
+        if (direct != null) return direct;
         if (input.ReconcilePurchase)
         {
             EnsureActionSucceeded(await _shipService.ReconcilePurchaseAsync(order.Id));
@@ -163,41 +170,56 @@ public class GameOrderFulfillmentService
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "重新发货" : input.Reason;
         var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
         EnsureActionSucceeded(result);
-        return new FulfillmentActionResponse { OrderId = input.Id, Type = FulfillmentTypeEnum.Compensate, };
+        return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Compensate, };
     }
 
-    /// <summary>
-    /// 解析退款动作对应的订单：input.Id 兼容订单 Id（GameOrderShipService 既有口径）与账本行 Id（账本页动作语义）两种传参，
-    /// 后者按账本行 OrderId 映射回订单实体。
-    /// </summary>
-    private async Task<Entity.Business.Game.GameOrderEntity> GetOrderForChannelRefundAsync(long inputId)
+    private async Task<FulfillmentActionResponse?> DirectActionAsync(GameOrderEntity order, FulfillmentTypeEnum action, string? reason)
     {
-        var order = await _orderRepository.GetFirstAsync(u => u.Id == inputId);
-        if (order != null)
+        var db = Repository.Context;
+        var direct = await db.Queryable<GamePurchaseOrderEntity>().FirstAsync(row => row.ApplicationId == order.ApplicationId && row.GameOrderId == order.Id);
+        if (direct == null)
         {
-            return order;
+            if (order.OrderId?.StartsWith("PO", StringComparison.Ordinal) == true)
+                throw BusinessError.Oh("订单来源待核对");
+            return null;
         }
-
-        var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId);
-        if (fulfillment == null || fulfillment.OrderId <= 0)
+        var actor = _currentUserContext.UserId;
+        reason = reason?.Trim();
+        if (actor <= 0 || string.IsNullOrEmpty(reason) || reason.Length > 512)
+            throw BusinessError.Oh("须提供已登录的操作员及有效原因");
+        await db.Insertable(new GamePurchaseOperatorRequestEntity
         {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            ApplicationId = order.ApplicationId, PurchaseOrderId = direct.Id, OperatorId = actor,
+            Action = action, Reason = reason, CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+        }).ExecuteCommandAsync();
+        var state = direct.DeliveryState;
+        if (action == FulfillmentTypeEnum.Refund)
+        {
+            var refund = new GameFrameX.Core.Service.Business.PurchaseOrderRefundOperations(db, TimeProvider.System);
+            await refund.RequestAsync(order.ApplicationId, direct.PublicOrderId);
+            state = await db.Queryable<GamePurchaseOrderEntity>().Where(row => row.Id == direct.Id).Select(row => row.RefundState).SingleAsync();
         }
-
-        order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId);
-        return order ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        else
+        {
+            // Only the original paid intent may be scheduled. Review and refund fences require separate resolution.
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            await db.Updateable<GamePurchaseOrderFulfillmentEntity>().SetColumns(row => row.NextAttemptAt == now)
+                .Where(row => row.PurchaseOrderId == direct.Id && row.FulfillmentKey == direct.FulfillmentKey && row.LeaseUntil <= now &&
+                    (row.State == PurchaseOrderDeliveryState.Pending || row.State == PurchaseOrderDeliveryState.AwaitingReceipt)).ExecuteCommandAsync();
+        }
+        return new FulfillmentActionResponse { OrderId = order.Id, Type = action, PurchaseOrderState = state };
     }
 
-    /// <summary>人工履约先核对订单或账本的实际应用，再解析最终订单；跨应用关联不触发退款或发货。</summary>
+    /// <summary>人工履约仅接受账本主键，逐层校验账本及关联订单的应用归属。</summary>
     private async Task<Entity.Business.Game.GameOrderEntity> RequireOrderAsync(long inputId, string route)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
         var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId && u.IsDeleted == false);
-        if (fulfillment != null)
-        {
-            GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
-        }
-        var order = await GetOrderForChannelRefundAsync(inputId);
+        if (fulfillment == null || fulfillment.OrderId <= 0)
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
+        var order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId && u.IsDeleted == false)
+            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
         return order;

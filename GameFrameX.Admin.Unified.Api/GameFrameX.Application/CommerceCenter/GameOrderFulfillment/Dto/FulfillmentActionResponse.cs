@@ -17,4 +17,7 @@ public class FulfillmentActionResponse
     /// 动作落账的发放类型：退款为 Refund，人工补发为 Compensate，采购回执核对为 Purchase。
     /// </summary>
     public FulfillmentTypeEnum Type { get; set; }
+
+    /// <summary>直连单登记后的原单状态。请求退款或回执核对仍须后续确认。</summary>
+    public string? PurchaseOrderState { get; set; }
 }
