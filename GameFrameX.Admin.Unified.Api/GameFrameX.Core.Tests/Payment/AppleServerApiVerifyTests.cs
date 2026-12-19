@@ -247,6 +247,9 @@ public sealed class AppleServerApiVerifyTests
             Assert.Equal(GamePayVerifyState.Succeeded, result.State);
             Assert.Equal("t-271", result.ProviderTransactionId);
             Assert.Equal("sku.gold", result.ProductId);
+            using var receipt = global::System.Text.Json.JsonDocument.Parse(result.ReceiptJson);
+            Assert.Equal("8002", receipt.RootElement.GetProperty("playerId").GetString());
+            Assert.Equal("7001", receipt.RootElement.GetProperty("AccountId").GetString());
             Assert.Single(handler.RequestUrls);
         }
     }
@@ -435,7 +438,7 @@ public sealed class AppleServerApiVerifyTests
         return new GameOrderBase
         {
             Id = 9001,
-            RoleId = "7001",
+            PlayerId = "7001",
             AccountId = "7001",
             AreaId = "0",
             Sku = "sku.gold",
@@ -453,7 +456,7 @@ public sealed class AppleServerApiVerifyTests
         {
             Id = 9001,
             AccountId = "7001",
-            RoleId = "7001",
+            PlayerId = "8002",
             AreaId = 0,
             OrderId = "pay-271",
             Sku = 0,

@@ -60,7 +60,11 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             return GamePayVerifyResponse.Rejected("支付渠道配置未加载: " + channelName);
         }
 
-        var accountId = GetAccountId(order);
+        // 渠道适配层的 UserId 与订单玩家比对，不能用账号替代。
+        if (string.IsNullOrWhiteSpace(order.PlayerId) || string.IsNullOrWhiteSpace(order.AccountId))
+        {
+            return GamePayVerifyResponse.Rejected("订单缺少玩家或账号标识");
+        }
         var productId = GetProductId(order);
         Payment.Abstract.Interface.ITransactionData transactionData; // ponytail: 完全限定——本 host 引 Sentry，其同名 ITransactionData 与 Pay.Abstract 歧义
         if (channelName == "apple")
@@ -75,7 +79,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
 
                 transactionData = new AppleTransactionData
                 {
-                    UserId = accountId,
+                    UserId = order.PlayerId,
                     Sku = productId,
                     OrderId = order.OrderId,
                     ReceiptData = request.ReceiptData,
@@ -105,7 +109,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
 
                 transactionData = new AppleTransactionData
                 {
-                    UserId = accountId,
+                    UserId = order.PlayerId,
                     Sku = productId,
                     OrderId = order.OrderId,
                     ReceiptData = string.Empty,
@@ -131,7 +135,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                 PurchaseToken = request.PurchaseToken,
                 ProductId = string.IsNullOrWhiteSpace(request.ProductId) ? productId : request.ProductId,
                 OrderId = order.OrderId,
-                UserId = accountId,
+                UserId = order.PlayerId,
                 IsSandbox = false,
             };
         }
@@ -139,8 +143,8 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         var entityBase = new GameOrderBase
         {
             Id = order.Id,
-            RoleId = order.RoleId,
-            AccountId = accountId,
+            PlayerId = order.PlayerId,
+            AccountId = order.AccountId,
             Sku = productId,
             OrderId = order.OrderId,
             Country = order.Country ?? string.Empty,
@@ -227,16 +231,6 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         }
 
         return third ?? string.Empty;
-    }
-
-    private static string GetAccountId(GameOrderEntity order)
-    {
-        if (!string.IsNullOrWhiteSpace(order.AccountId))
-        {
-            return order.AccountId;
-        }
-
-        return order.RoleId;
     }
 
     private static string GetProductId(GameOrderEntity order)
