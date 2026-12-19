@@ -1,4 +1,3 @@
-using System.Text.Json;
 using GameFrameX.Email.Abstract;
 using TencentCloud.Common;
 using TencentCloud.Common.Profile;
@@ -102,7 +101,7 @@ public sealed class TencentSesEmailSender : IEmailSender
                 Template = new Template
                 {
                     TemplateID = template.TemplateID,
-                    TemplateData = JsonSerializer.Serialize(template.TemplateData),
+                    TemplateData = template.TemplateData.ToJson(),
                 },
                 TriggerType = 1,
             };
@@ -125,7 +124,7 @@ public sealed class TencentSesEmailSender : IEmailSender
     {
         var data = string.IsNullOrWhiteSpace(templateDataJson)
                        ? new SendEmailTemplateData()
-                       : JsonSerializer.Deserialize<SendEmailTemplateData>(templateDataJson) ?? new SendEmailTemplateData();
+                       : SendEmailTemplateData.Parse(templateDataJson) ?? new SendEmailTemplateData();
         if (string.IsNullOrWhiteSpace(data.Username))
         {
             data.Username = body ?? string.Empty;

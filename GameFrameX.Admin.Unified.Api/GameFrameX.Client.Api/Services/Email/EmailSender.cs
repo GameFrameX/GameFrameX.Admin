@@ -44,7 +44,7 @@ public sealed class EmailSender : IEmailSender
             Subject = ApplySubjectPrefix(snapshot, subject),
             Body = string.Empty,
             TemplateId = templateId,
-            TemplateDataJson = System.Text.Json.JsonSerializer.Serialize(SendEmailTemplateDataMapper.FromDictionary(templateData)),
+            TemplateDataJson = SendEmailTemplateDataMapper.FromDictionary(templateData).ToJson(),
             SecretId = snapshot.FromEmailSecretId,
             SecretKey = snapshot.FromEmailSecretKey,
         };
