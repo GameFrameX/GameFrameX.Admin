@@ -4,8 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
@@ -20,7 +18,6 @@ public sealed class MassExtendRenewalDateRequest
     /// <para>延长订阅续期日期的天数。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendbydays</para>
     /// </summary>
-    [JsonPropertyName("extendByDays")]
     public int? ExtendByDays { get; set; }
 
     /// <summary>
@@ -28,7 +25,6 @@ public sealed class MassExtendRenewalDateRequest
     /// <para>订阅续期日期延长的原因代码。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendreasoncode</para>
     /// </summary>
-    [JsonPropertyName("extendReasonCode")]
     public ExtendReasonCode? ExtendReasonCode { get; set; }
 
     /// <summary>
@@ -36,7 +32,6 @@ public sealed class MassExtendRenewalDateRequest
     /// <para>包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
     /// </summary>
-    [JsonPropertyName("requestIdentifier")]
     public string? RequestIdentifier { get; set; }
 
     /// <summary>
@@ -44,7 +39,6 @@ public sealed class MassExtendRenewalDateRequest
     /// <para>您提供的店面国家/地区代码列表，用于限制订阅续期日期延长的店面。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/storefrontcountrycodes</para>
     /// </summary>
-    [JsonPropertyName("storefrontCountryCodes")]
     public List<string>? StorefrontCountryCodes { get; set; }
 
     /// <summary>
@@ -52,6 +46,5 @@ public sealed class MassExtendRenewalDateRequest
     /// <para>您在 App Store Connect 中创建的产品的唯一标识符。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/productid</para>
     /// </summary>
-    [JsonPropertyName("productId")]
     public string? ProductId { get; set; }
 }

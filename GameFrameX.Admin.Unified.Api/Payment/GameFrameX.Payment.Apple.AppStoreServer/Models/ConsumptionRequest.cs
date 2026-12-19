@@ -4,8 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
@@ -20,7 +18,6 @@ public class ConsumptionRequest
     /// <para>指示客户是否同意向 App Store 提供消费数据的布尔值。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/customerconsented</para>
     /// </summary>
-    [JsonPropertyName("customerConsented")]
     public bool CustomerConsented { get; set; }
 
     /// <summary>
@@ -28,7 +25,6 @@ public class ConsumptionRequest
     /// <para>指示客户消费应用内购买百分比的整数（以千分比为单位）。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/consumptionpercentage</para>
     /// </summary>
-    [JsonPropertyName("consumptionPercentage")]
     public int? ConsumptionPercentage { get; set; }
 
     /// <summary>
@@ -36,7 +32,6 @@ public class ConsumptionRequest
     /// <para>指示应用是否成功交付了正常工作的应用内购买的值。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/deliverystatus</para>
     /// </summary>
-    [JsonPropertyName("deliveryStatus")]
     public DeliveryStatus DeliveryStatus { get; set; }
 
     /// <summary>
@@ -44,7 +39,6 @@ public class ConsumptionRequest
     /// <para>指示您对退款请求的首选结果的值。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/refundpreference</para>
     /// </summary>
-    [JsonPropertyName("refundPreference")]
     public RefundPreference? RefundPreference { get; set; }
 
     /// <summary>
@@ -52,6 +46,5 @@ public class ConsumptionRequest
     /// <para>指示您是否在购买前提供了内容的免费样本或试用版，或有关其功能的信息的布尔值。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/samplecontentprovided</para>
     /// </summary>
-    [JsonPropertyName("sampleContentProvided")]
     public bool SampleContentProvided { get; set; }
 }

@@ -4,8 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
@@ -20,7 +18,6 @@ public class SendAttemptItem
     /// <para>App Store 服务器尝试发送通知的日期。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/attemptdate</para>
     /// </summary>
-    [JsonPropertyName("attemptDate")]
     public long? AttemptDate { get; set; }
 
     /// <summary>
@@ -28,6 +25,5 @@ public class SendAttemptItem
     /// <para>App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息。</para>
     /// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptresult</para>
     /// </summary>
-    [JsonPropertyName("sendAttemptResult")]
     public SendAttemptResult? SendAttemptResult { get; set; }
 }

@@ -4,8 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Payment.Apple.Models.Receipt;
 
 /// <summary>
@@ -13,12 +11,11 @@ namespace GameFrameX.Payment.Apple.Models.Receipt;
 /// </summary>
 public class AppleReceiptInfo
 {
-    [JsonPropertyName("product_id")] public string? ProductId { get; set; }
+    public string? ProductId { get; set; }
 
-    [JsonPropertyName("transaction_id")] public string? TransactionId { get; set; }
+    public string? TransactionId { get; set; }
 
-    [JsonPropertyName("original_transaction_id")]
     public string? OriginalTransactionId { get; set; }
 
-    [JsonPropertyName("purchase_date_ms")] public string? PurchaseDateMs { get; set; }
+    public string? PurchaseDateMs { get; set; }
 }

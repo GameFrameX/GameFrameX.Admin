@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Security;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -14,6 +13,11 @@ namespace GameFrameX.Payment.Apple.AppStoreServer;
 /// </summary>
 public static class AppleJwsVerifier
 {
+    private static readonly JsonSerializerOptions WireOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     /// <summary>
     /// 已解析的 Root CA 证书缓存，key 为原始证书内容字符串
     /// </summary>
@@ -71,7 +75,7 @@ public static class AppleJwsVerifier
         JwsHeader? header;
         try
         {
-            header = JsonSerializer.Deserialize<JwsHeader>(headerJson);
+            header = JsonSerializer.Deserialize<JwsHeader>(headerJson, WireOptions);
         }
         catch (Exception ex)
         {
@@ -187,8 +191,8 @@ public static class AppleJwsVerifier
 
     private class JwsHeader
     {
-        [JsonPropertyName("alg")] public string Alg { get; set; } = null!;
+        public string Alg { get; set; } = null!;
 
-        [JsonPropertyName("x5c")] public List<string> X5c { get; set; } = null!;
+        public List<string> X5c { get; set; } = null!;
     }
 }

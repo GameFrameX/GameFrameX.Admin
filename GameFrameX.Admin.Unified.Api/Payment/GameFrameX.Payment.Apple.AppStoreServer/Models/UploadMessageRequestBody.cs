@@ -4,8 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
@@ -22,7 +20,6 @@ public class UploadMessageRequestBody
     /// <para>最大长度：66 个字符</para>
     /// <para>https://developer.apple.com/documentation/retentionmessaging/header</para>
     /// </summary>
-    [JsonPropertyName("header")]
     public string Header { get; set; } = null!;
 
     /// <summary>
@@ -32,7 +29,6 @@ public class UploadMessageRequestBody
     /// <para>最大长度：144 个字符</para>
     /// <para>https://developer.apple.com/documentation/retentionmessaging/body</para>
     /// </summary>
-    [JsonPropertyName("body")]
     public string Body { get; set; } = null!;
 
     /// <summary>
@@ -40,6 +36,5 @@ public class UploadMessageRequestBody
     /// <para>可选图像标识符及其替代文本，作为带有图像的基于文本的消息的一部分出现。</para>
     /// <para>https://developer.apple.com/documentation/retentionmessaging/uploadmessageimage</para>
     /// </summary>
-    [JsonPropertyName("image")]
     public UploadMessageImage? Image { get; set; }
 }
