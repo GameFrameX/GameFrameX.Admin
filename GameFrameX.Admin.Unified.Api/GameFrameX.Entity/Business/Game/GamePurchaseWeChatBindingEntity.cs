@@ -1,0 +1,17 @@
+using GameFrameX.Entity.Base;
+
+namespace GameFrameX.Entity.Business.Game;
+
+/// <summary>经微信服务端和独立账号凭证同时证明的绑定。历史自报微信号不能建立或替代此记录。</summary>
+[BusinessTable]
+[SugarTable(null, "购买微信双向验证绑定")]
+[SugarIndex("ux_purchase_wechat_payer", nameof(ApplicationId), OrderByType.Asc, nameof(PayerDigest), OrderByType.Asc, true)]
+[SugarIndex("ux_purchase_wechat_owner", nameof(ApplicationId), OrderByType.Asc, nameof(WeChatAppId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
+public sealed class GamePurchaseWeChatBindingEntity : EntityBasic
+{
+    public long ApplicationId { get; set; }
+    public long UserId { get; set; }
+    [SugarColumn(Length = 128)] public string WeChatAppId { get; set; } = string.Empty;
+    [SugarColumn(Length = 64)] public string PayerDigest { get; set; } = string.Empty;
+    [SugarColumn(Length = 64)] public string VerificationSource { get; set; } = string.Empty;
+}
