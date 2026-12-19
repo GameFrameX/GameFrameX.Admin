@@ -1,3 +1,5 @@
+using GameFrameX.Foundation.Json;
+
 namespace GameFrameX.Core.Middleware;
 
 /// <summary>
@@ -24,7 +26,7 @@ public static class MiddlewareResponseWriter
     {
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
-        var result = JsonSerializer.Serialize(new { Code = statusCode, Message = message, });
+        var result = JsonHelper.Serialize(new { Code = statusCode, Message = message, }, JsonSerializerOptions.Default);
         await context.Response.WriteAsync(result);
     }
 
@@ -39,6 +41,6 @@ public static class MiddlewareResponseWriter
     {
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
-        await context.Response.WriteAsync(JsonSerializer.Serialize(new { code, message, }));
+        await context.Response.WriteAsync(JsonHelper.Serialize(new { code, message, }, JsonSerializerOptions.Default));
     }
 }

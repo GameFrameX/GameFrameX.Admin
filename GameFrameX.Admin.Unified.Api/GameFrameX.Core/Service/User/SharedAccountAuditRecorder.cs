@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Entity.Log;
 using Microsoft.Extensions.Logging;
@@ -47,7 +48,7 @@ internal static class SharedAccountAuditRecorder
             CreatedId = operatorId,
             Account = operatorAccount,
             RealName = operatorRealName,
-            Message = JsonSerializer.Serialize(new { @event = AccountDeletedEvent, userId, account, }),
+            Message = JsonHelper.Serialize(new { @event = AccountDeletedEvent, userId, account, }, JsonSerializerOptions.Default),
         };
         await database.Insertable(operation).ExecuteCommandAsync();
     }
@@ -78,7 +79,7 @@ internal static class SharedAccountAuditRecorder
             CreatedId = operatorId,
             Account = operatorAccount,
             RealName = operatorRealName,
-            Message = JsonSerializer.Serialize(new { @event = MembershipRevokedEvent, userId, account, roleIds = roleIds.OrderBy(roleId => roleId).ToArray(), }),
+            Message = JsonHelper.Serialize(new { @event = MembershipRevokedEvent, userId, account, roleIds = roleIds.OrderBy(roleId => roleId).ToArray(), }, JsonSerializerOptions.Default),
         };
         await database.Insertable(operation).ExecuteCommandAsync();
     }

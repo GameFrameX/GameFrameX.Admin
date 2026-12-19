@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.File.Dto;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Authorization;
@@ -853,7 +854,7 @@ public class FileService : IAdminApiController
 
         try
         {
-            var allowed = JsonSerializer.Deserialize<List<string>>(config.AllowedContentTypesJson, ContentTypeJsonOptions);
+            var allowed = JsonHelper.Deserialize<List<string>>(config.AllowedContentTypesJson, ContentTypeJsonOptions);
             if (allowed == null || allowed.Count == 0)
             {
                 return true;

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.System;
 
@@ -96,7 +97,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
     public static string Serialize(PlatformPasswordPolicySettings settings)
     {
         Validate(settings);
-        var value = JsonSerializer.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, SerializerOptions);
         if (value.Length > PlatformPasswordPolicyConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台密码策略配置过长，不能超过 {PlatformPasswordPolicyConfigConstants.MaxSerializedLength} 个字符");

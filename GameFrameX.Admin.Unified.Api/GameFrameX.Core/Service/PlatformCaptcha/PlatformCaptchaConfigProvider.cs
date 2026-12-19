@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Cache;
 using GameFrameX.Entity.System;
 using Lazy.Captcha.Core.Generator;
@@ -96,7 +97,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
     public static string Serialize(PlatformCaptchaSettings settings)
     {
         Validate(settings);
-        var value = JsonSerializer.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, SerializerOptions);
         if (value.Length > PlatformCaptchaConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台图形验证码配置过长，不能超过 {PlatformCaptchaConfigConstants.MaxSerializedLength} 个字符");

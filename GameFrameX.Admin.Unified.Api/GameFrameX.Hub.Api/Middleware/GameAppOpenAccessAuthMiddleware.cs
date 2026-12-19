@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -227,7 +228,7 @@ public class GameAppOpenAccessAuthMiddleware
         List<string> scopes;
         try
         {
-            scopes = JsonSerializer.Deserialize<List<string>>(scopesJson) ?? new List<string>();
+            scopes = JsonHelper.Deserialize<List<string>>(scopesJson, JsonSerializerOptions.Default) ?? new List<string>();
         }
         catch (JsonException)
         {

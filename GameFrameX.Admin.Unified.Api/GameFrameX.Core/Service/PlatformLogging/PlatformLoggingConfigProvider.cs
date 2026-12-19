@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.System;
 
@@ -91,7 +92,7 @@ public sealed class PlatformLoggingConfigProvider
     public static string Serialize(PlatformLoggingSettings settings)
     {
         Validate(settings);
-        var value = JsonSerializer.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, SerializerOptions);
         if (value.Length > PlatformLoggingConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台日志配置过长，不能超过 {PlatformLoggingConfigConstants.MaxSerializedLength} 个字符");

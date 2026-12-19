@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -60,7 +61,7 @@ public static class SensitiveLogRedactor
             if (node is JsonValue scalar && scalar.TryGetValue<string>(out var nested))
             {
                 var redacted = RedactText(nested, depth + 1, secrets);
-                return nested == redacted ? text : JsonSerializer.Serialize(redacted);
+                return nested == redacted ? text : JsonHelper.Serialize(redacted, JsonSerializerOptions.Default);
             }
 
             var changed = RedactNode(node, secrets, depth + 1);

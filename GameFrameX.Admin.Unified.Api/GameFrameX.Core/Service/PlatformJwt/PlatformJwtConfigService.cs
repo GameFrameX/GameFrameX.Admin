@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Cache;
 using GameFrameX.Core.Service.PlatformJwt.Dto;
@@ -83,7 +84,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
         };
         PlatformJwtRuntimeProvider.Validate(next, true);
 
-        var value = JsonSerializer.Serialize(next, SerializerOptions);
+        var value = JsonHelper.Serialize(next, SerializerOptions);
         if (config == null)
         {
             config = new SystemConfigEntity

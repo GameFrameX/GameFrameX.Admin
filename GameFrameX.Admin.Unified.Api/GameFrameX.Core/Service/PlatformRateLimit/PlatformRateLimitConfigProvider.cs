@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.System;
 
@@ -101,7 +102,7 @@ public sealed class PlatformRateLimitConfigProvider
     public static string Serialize(PlatformRateLimitSettings settings)
     {
         Validate(settings);
-        var value = JsonSerializer.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, SerializerOptions);
         if (value.Length > PlatformRateLimitConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台限流配置过长，不能超过 {PlatformRateLimitConfigConstants.MaxSerializedLength} 个字符");

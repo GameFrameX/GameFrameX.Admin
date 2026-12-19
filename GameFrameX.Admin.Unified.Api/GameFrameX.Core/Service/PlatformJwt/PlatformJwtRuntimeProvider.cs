@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Entity.System;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
@@ -32,7 +33,7 @@ public sealed class PlatformJwtRuntimeProvider
         var settings = BuildDefaultSettings();
         Validate(settings, true);
 
-        var value = JsonSerializer.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, SerializerOptions);
         await _systemConfigRepository.InsertAsync(new SystemConfigEntity
         {
             Name = "平台JWT配置",
@@ -74,7 +75,7 @@ public sealed class PlatformJwtRuntimeProvider
         PlatformJwtSettings? settings;
         try
         {
-            settings = JsonSerializer.Deserialize<PlatformJwtSettings>(config.Value, SerializerOptions);
+            settings = JsonHelper.Deserialize<PlatformJwtSettings>(config.Value, SerializerOptions);
         }
         catch (JsonException)
         {
