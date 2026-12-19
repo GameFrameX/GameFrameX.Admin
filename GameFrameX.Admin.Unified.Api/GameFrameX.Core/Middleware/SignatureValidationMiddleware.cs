@@ -212,8 +212,17 @@ public sealed class SignatureValidationMiddleware
             return new SignatureRejection(SignatureRejectedCode, "签名不匹配");
         }
 
-        var rejection = RegisterReplayGuard(cache, "sig:mid:v2:" + keyId + ":" + mid.ToString(), options, SignatureRejectedCode);
-        if (rejection == null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid);
+        var replayKey = "sig:mid:v2:" + keyId + ":" + mid.ToString();
+        var claim = keyResolver is IPurchaseRequestReplayGuard purchaseGuard
+            ? await purchaseGuard.ClaimAsync(replayKey, Math.Max(now + options.ReplayTtlSeconds, ts + options.TimestampToleranceSeconds + 1L))
+            : null;
+        var rejection = claim switch
+        {
+            true => null,
+            false => new SignatureRejection(SignatureRejectedCode, "消息 ID 已使用"),
+            null => RegisterReplayGuard(cache, replayKey, options, SignatureRejectedCode),
+        };
+        if (rejection == null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid) { IsPlayerSession = lookup.IsPlayerSession };
         return rejection;
     }
 

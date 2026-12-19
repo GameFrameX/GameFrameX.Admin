@@ -9,4 +9,7 @@ namespace GameFrameX.Core.Middleware;
 /// <param name="Secret">密钥明文；仅 Active 时非空。</param>
 /// <param name="KeyId">实际凭证记录主键；未提供时不能建立业务归属。</param>
 /// <param name="ApplicationId">验签时凭证绑定的原应用。</param>
-public sealed record SignatureKeyLookup(SignatureKeyLookupResult Result, string Kid, string? Secret, long KeyId = 0, long ApplicationId = 0);
+public sealed record SignatureKeyLookup(SignatureKeyLookupResult Result, string Kid, string? Secret, long KeyId = 0, long ApplicationId = 0)
+{
+    public bool IsPlayerSession { get; init; }
+}

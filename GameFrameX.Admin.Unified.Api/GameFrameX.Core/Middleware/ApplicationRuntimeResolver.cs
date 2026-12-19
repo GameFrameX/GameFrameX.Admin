@@ -33,14 +33,23 @@ public sealed class ApplicationRuntimeResolver
         else if (context.Items.TryGetValue(VerifiedSignatureKeyItem, out var verified) && verified is VerifiedSignatureKey proof)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var key = await database.Queryable<AppSignatureKeyEntity>().ClearFilter()
-                .Where(x => x.Id == proof.KeyId && x.ApplicationId == proof.ApplicationId && x.Kid == proof.Kid
-                    && x.IsEnabled == true && x.IsDeleted == false
-                    && (x.NotBeforeTime == null || x.NotBeforeTime <= now)
-                    && (x.ExpireTime == null || x.ExpireTime > now)).FirstAsync();
-            var unique = key != null && await database.Queryable<AppSignatureKeyEntity>().ClearFilter()
-                .CountAsync(x => x.Kid == proof.Kid && x.IsDeleted == false) == 1;
-            applicationId = unique ? proof.ApplicationId : 0;
+            if (proof.IsPlayerSession)
+            {
+                applicationId = await database.Queryable<SessionKeyEntity>().AnyAsync(k => k.Id == proof.KeyId && k.Kid == proof.Kid
+                    && k.ApplicationId == proof.ApplicationId && k.IsEnabled == true && k.IsDeleted == false && k.NotBeforeTime <= now && k.ExpireTime > now)
+                    ? proof.ApplicationId : 0;
+            }
+            else
+            {
+                var key = await database.Queryable<AppSignatureKeyEntity>().ClearFilter()
+                    .Where(x => x.Id == proof.KeyId && x.ApplicationId == proof.ApplicationId && x.Kid == proof.Kid
+                        && x.IsEnabled == true && x.IsDeleted == false
+                        && (x.NotBeforeTime == null || x.NotBeforeTime <= now)
+                        && (x.ExpireTime == null || x.ExpireTime > now)).FirstAsync();
+                var unique = key != null && await database.Queryable<AppSignatureKeyEntity>().ClearFilter()
+                    .CountAsync(x => x.Kid == proof.Kid && x.IsDeleted == false) == 1;
+                applicationId = unique ? proof.ApplicationId : 0;
+            }
         }
         else if (context.Items.TryGetValue(VerifiedLegacySignatureItem, out var legacy) && legacy is true)
         {
