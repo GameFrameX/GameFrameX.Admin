@@ -292,7 +292,6 @@ public sealed class NamingAbbreviationGuardTests
         "GameFrameX.ObjectStorage.QiniuKodo",
         "GameFrameX.ObjectStorage.TencentCos",
         "GameFrameX.Payment.Abstract",
-        "GameFrameX.Payment.Abstractions",
         "GameFrameX.Payment.AliPay",
         "GameFrameX.Payment.Apple",
         "GameFrameX.Payment.Apple.AppStoreServer",

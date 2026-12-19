@@ -32,7 +32,6 @@ COPY ["ObjectStorage/GameFrameX.ObjectStorage.QiniuKodo/GameFrameX.ObjectStorage
 COPY ["ObjectStorage/GameFrameX.ObjectStorage.TencentCos/GameFrameX.ObjectStorage.TencentCos.csproj", "ObjectStorage/GameFrameX.ObjectStorage.TencentCos/"]
 
 COPY ["Payment/GameFrameX.Payment.Abstract/GameFrameX.Payment.Abstract.csproj", "Payment/GameFrameX.Payment.Abstract/"]
-COPY ["Payment/GameFrameX.Payment.Abstractions/GameFrameX.Payment.Abstractions.csproj", "Payment/GameFrameX.Payment.Abstractions/"]
 COPY ["Payment/GameFrameX.Payment.AliPay/GameFrameX.Payment.AliPay.csproj", "Payment/GameFrameX.Payment.AliPay/"]
 COPY ["Payment/GameFrameX.Payment.Apple/GameFrameX.Payment.Apple.csproj", "Payment/GameFrameX.Payment.Apple/"]
 COPY ["Payment/GameFrameX.Payment.Apple.AppStoreServer/GameFrameX.Payment.Apple.AppStoreServer.csproj", "Payment/GameFrameX.Payment.Apple.AppStoreServer/"]

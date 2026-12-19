@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-    <!-- 支付渠道契约层：只依赖 Entity，不得引用宿主或应用层（宿主实现契约，渠道程序集只消费契约）。 -->
-    <ItemGroup>
-        <ProjectReference Include="..\..\GameFrameX.Entity\GameFrameX.Entity.csproj"/>
-    </ItemGroup>
-
-</Project>
