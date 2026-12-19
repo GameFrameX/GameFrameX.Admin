@@ -1,8 +1,0 @@
-<Project DefaultTargets="Build">
-  <Target Name="Build">
-    <Exec Command="python3 &quot;$(MSBuildThisFileDirectory)candidate.py&quot; build" EnvironmentVariables="C418_SOURCE_ARCHIVE=$(SourceArchive);C418_OUTPUT_DIRECTORY=$(OutputDirectory)" />
-  </Target>
-  <Target Name="Test">
-    <Exec Command="python3 &quot;$(MSBuildThisFileDirectory)candidate.py&quot; test" EnvironmentVariables="C418_SOURCE_ARCHIVE=$(SourceArchive);C418_OUTPUT_DIRECTORY=$(OutputDirectory)" />
-  </Target>
-</Project>
