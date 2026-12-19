@@ -58,27 +58,16 @@ public partial class GameOrderShipService
         }
     }
 
-    /// <summary>旧失败原因不能证明未发放；升级前写入、或出现状态矛盾的采购行在运行时也须冻结。</summary>
+    /// <summary>只处理当前带幂等键的采购账本，状态冲突时拒绝发货和结算。</summary>
     private async Task<GameOrderFulfillmentEntity?> ReadPurchaseAsync(GameOrderEntity order)
     {
         var purchase = await _db.Queryable<GameOrderFulfillmentEntity>()
             .Where(row => row.ApplicationId == order.ApplicationId && row.OrderId == order.Id && row.Type == FulfillmentTypeEnum.Purchase)
             .SingleAsync();
-        if (purchase == null) return null;
-        var unproven = purchase.DispatchProtocol == null &&
-            purchase.Status is FulfillmentStatusEnum.Failed or FulfillmentStatusEnum.AwaitingConfirmation or FulfillmentStatusEnum.Pending;
-        var inconsistent = purchase.Status == FulfillmentStatusEnum.Success && order.Status == OrderStatusEnum.NotShipped
-            || purchase.Status == FulfillmentStatusEnum.Failed && order.Status == OrderStatusEnum.Shipped
-            || purchase.Status == FulfillmentStatusEnum.GrantConfirmed && order.Status == OrderStatusEnum.Shipped
-                && purchase.DispatchProtocol is null or "keyed";
-        if (unproven || inconsistent)
-        {
-            // 只有无协议的旧 Failed 符合已核实的 902c115e 中断写序；其余矛盾或无来源状态要求逐单本地证据。
-            if (purchase.DispatchProtocol == "keyed" || purchase.Status == FulfillmentStatusEnum.GrantConfirmed) purchase.DispatchProtocol = "keyed-review";
-            else purchase.DispatchProtocol = purchase.Status == FulfillmentStatusEnum.Failed ? "legacy" : "legacy-review";
-            purchase.Status = FulfillmentStatusEnum.AwaitingConfirmation;
-            await _db.Updateable(purchase).UpdateColumns(row => new { row.Status, row.DispatchProtocol }).ExecuteCommandAsync();
-        }
+        if (purchase != null && (purchase.DispatchProtocol != "keyed" || string.IsNullOrWhiteSpace(purchase.IdempotencyKey)
+            || purchase.Status == FulfillmentStatusEnum.Success && order.Status == OrderStatusEnum.NotShipped
+            || purchase.Status is FulfillmentStatusEnum.Failed or FulfillmentStatusEnum.GrantConfirmed && order.Status == OrderStatusEnum.Shipped))
+            throw new InvalidOperationException("采购账本与订单不一致，请核对");
         return purchase;
     }
 }

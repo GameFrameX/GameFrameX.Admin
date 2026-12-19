@@ -47,8 +47,8 @@ public class GameOrderFulfillmentEntity : EntityBasic
     /// <summary>
     /// 角色 Id，来自订单。
     /// </summary>
-    [SugarColumn(ColumnDescription = "角色ID")]
-    public string RoleId { get; set; } = null!;
+    [SugarColumn(ColumnDescription = "玩家ID")]
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 区服 Id，来自订单。
@@ -101,21 +101,13 @@ public class GameOrderFulfillmentEntity : EntityBasic
     [SugarColumn(ColumnDescription = "失败原因", Length = EntityStringLength.Length2048, IsNullable = true)]
     public string FailureReason { get; set; } = null!;
 
-    /// <summary>本次意图的出站协议。缺失的失败凭据一律待核；legacy 表示原发送无法证明携带稳定键。</summary>
+    /// <summary>本次意图的出站协议。</summary>
     [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "出站协议")]
     public string? DispatchProtocol { get; set; }
 
     /// <summary>与原订单绑定的只读接收凭证，保留终局未发或已发的原始核对结果。</summary>
     [SugarColumn(IsNullable = true, ColumnDataType = StaticConfig.CodeFirst_BigString, ColumnDescription = "发放回执")]
     public string? ReceiverReceipt { get; set; }
-
-    /// <summary>独立核验的逐单累充证据，随本地结算保留。角色汇总不能替代此证据。</summary>
-    [SugarColumn(IsNullable = true, ColumnDataType = StaticConfig.CodeFirst_BigString, ColumnDescription = "逐单累充证据")]
-    public string? RechargeEvidence { get; set; }
-
-    /// <summary>历史证据的逐单入账结论。空表示尚无可核验结论。</summary>
-    [SugarColumn(IsNullable = true, ColumnDescription = "历史累充已入账")]
-    public bool? HistoricalCredit { get; set; }
 
     /// <summary>可信终局未授予后，必须经显式重试才能再次发送同一意图。</summary>
     [SugarColumn(IsNullable = true, ColumnDescription = "须显式重试")]

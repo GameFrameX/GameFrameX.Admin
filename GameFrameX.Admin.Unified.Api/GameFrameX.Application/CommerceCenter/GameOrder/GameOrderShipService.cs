@@ -128,19 +128,16 @@ public partial class GameOrderShipService
             var area = await GetGameAreaAsync(order);
             var endpoint = GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "query_player_send_item");
             using var client = _httpClientFactory.CreateClient();
-            var roleId = await GetRoleIdAsync(order);
-            var legacy = ledger.DispatchProtocol is "legacy" or "legacy-review";
-            var receipt = await client.PostJsonToStringAsync(endpoint, new { IdempotencyKey = legacy ? null : ledger.IdempotencyKey,
-                OrderId = order.Id, order.ApplicationId, RoleId = roleId, order.Amount });
+            var playerId = await GetPlayerIdAsync(order);
+            var receipt = await client.PostJsonToStringAsync(endpoint, new { ledger.IdempotencyKey,
+                OrderId = order.Id, order.ApplicationId, RoleId = playerId, order.Amount });
             RequireReceiptCode(receipt);
             var result = receipt.ToHttpJsonResult<PurchaseReceiptResponse>();
             var proof = result.Data;
             if (!result.IsSuccess || proof == null || proof.OrderId != order.Id
-                || (legacy ? proof.ApplicationId != order.ApplicationId || proof.RoleId != roleId || proof.Amount != order.Amount
-                    || string.IsNullOrWhiteSpace(proof.ReceiptId) : proof.IdempotencyKey != ledger.IdempotencyKey))
+                || proof.IdempotencyKey != ledger.IdempotencyKey)
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail("尚无匹配的发货回执");
-            if (proof.Granted == false && proof.Final && order.Status == OrderStatusEnum.NotShipped
-                && ledger.DispatchProtocol is not ("legacy-review" or "keyed-review"))
+            if (proof.Granted == false && proof.Final && order.Status == OrderStatusEnum.NotShipped)
             {
                 await _db.Updateable<GameOrderFulfillmentEntity>().SetColumns(row => new GameOrderFulfillmentEntity
                     { Status = FulfillmentStatusEnum.Failed, ExplicitRetry = true, ReceiverReceipt = receipt, DispatchProtocol = "keyed", FailureReason = "游戏服核对终局未发放" })
@@ -160,8 +157,7 @@ public partial class GameOrderShipService
             .Where(row => row.ApplicationId == order.ApplicationId && row.OrderId == order.Id && row.IdempotencyKey == key
                 && (row.Status == FulfillmentStatusEnum.Pending || row.Status == FulfillmentStatusEnum.AwaitingConfirmation)).ExecuteCommandAsync();
 
-    /// <summary>在同一事务内结算采购。902c115e 先写订单已发，再增加角色累充，最后完成账本；
-    /// 对符合该写序的旧失败且仍未发货订单，可凭可靠远端证明补记。已发货或历史状态矛盾时必须额外核验逐单本地凭据。</summary>
+    /// <summary>在同一事务内更新订单、累充和账本，防止重复结算。</summary>
     private async Task<HttpJsonResultData<BaseOperationAckResponse>> CommitPurchaseAsync(Entity.Business.Game.GameOrderEntity order, string key)
     {
         await _db.Ado.BeginTranAsync();
@@ -174,20 +170,10 @@ public partial class GameOrderShipService
             var ledger = await lookup.FirstAsync();
             if (ledger?.Status == FulfillmentStatusEnum.GrantConfirmed)
             {
-                var historical = ledger.DispatchProtocol is "legacy" or "legacy-review" or "keyed-review";
-                var needsLocalProof = order.Status == OrderStatusEnum.Shipped || ledger.DispatchProtocol is "legacy-review" or "keyed-review";
-                if (historical && (string.IsNullOrWhiteSpace(ledger.ReceiverReceipt)
-                    || needsLocalProof && (ledger.HistoricalCredit == null || string.IsNullOrWhiteSpace(ledger.RechargeEvidence))))
-                {
-                    await _db.Ado.CommitTranAsync();
-                    return HttpJsonResultData<BaseOperationAckResponse>.Fail("旧采购缺少可核验的逐单入账凭证");
-                }
-                if (order.Status == OrderStatusEnum.NotShipped)
-                    await UpdateStatusAsync(order.Id, OrderStatusEnum.Shipped);
-                else if (!historical || order.Status != OrderStatusEnum.Shipped)
+                if (order.Status != OrderStatusEnum.NotShipped || ledger.DispatchProtocol != "keyed")
                     throw new InvalidOperationException("已确认发货的订单状态发生变化，请核对");
-                if (ledger.HistoricalCredit != true)
-                    await AddRoleAllRechargeAsync(await GetRoleIdAsync(order), order.Amount);
+                await UpdateStatusAsync(order.Id, OrderStatusEnum.Shipped);
+                await AddRoleAllRechargeAsync(await GetPlayerIdAsync(order), order.Amount);
                 var recorded = await _db.Updateable<GameOrderFulfillmentEntity>().SetColumns(row => row.Status == FulfillmentStatusEnum.Success)
                     .Where(row => row.Id == ledger.Id && row.Status == FulfillmentStatusEnum.GrantConfirmed).ExecuteCommandAsync();
                 if (recorded != 1) throw new InvalidOperationException("已确认发货的账本发生变化，请核对");
@@ -264,7 +250,7 @@ public partial class GameOrderShipService
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail("采购发放尚待核对或入账");
             // 先验证所有发货关联，再占位账本，拒绝的订单不产生待执行记录。
             _ = await GetGameAreaAsync(gameOrderEntity);
-            _ = await GetRoleIdAsync(gameOrderEntity);
+            _ = await GetPlayerIdAsync(gameOrderEntity);
 
             if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
             {
@@ -326,7 +312,7 @@ public partial class GameOrderShipService
             PayChannel = order.PayChannel ?? string.Empty,
             ProviderTransactionId = order.ProviderTransactionId,
             Sku = order.Sku,
-            RoleId = order.RoleId,
+            PlayerId = order.PlayerId,
             AreaId = order.AreaId,
             AccountId = order.AccountId ?? string.Empty,
             Amount = order.Amount,
@@ -372,7 +358,7 @@ public partial class GameOrderShipService
     private async Task<SendItemOutcome> SendItemsAsync(Entity.Business.Game.GameOrderEntity gameOrderEntity, bool isRecharge, bool forceSandbox, string key, Action? onDispatch = null)
     {
         var gameAreaEntity = await GetGameAreaAsync(gameOrderEntity);
-        var roleId = await GetRoleIdAsync(gameOrderEntity);
+        var playerId = await GetPlayerIdAsync(gameOrderEntity);
         var playerCreateOrderResult = GetPlayerCreateOrderResult(gameOrderEntity);
         var itemsJson = JsonHelper.Serialize(playerCreateOrderResult.RewardsItem, EmbeddedJsonOptions.Instance);
 
@@ -382,7 +368,7 @@ public partial class GameOrderShipService
             OrderId = gameOrderEntity.Id,
             AccountId = gameOrderEntity.AccountId ?? string.Empty,
             ProductId = gameOrderEntity.Sku,
-            PlayerId = roleId,
+            PlayerId = playerId,
             IsRecharge = isRecharge,
             IsSandbox = forceSandbox || (gameOrderEntity.IsSandbox ?? false),
             Items = playerCreateOrderResult.RewardsItem,
@@ -404,7 +390,7 @@ public partial class GameOrderShipService
             IsSuccess = respPlayerCreate.IsSuccess,
             Message = respPlayerCreate.Message,
             ItemsJson = itemsJson,
-            RoleId = roleId,
+            PlayerId = playerId,
         };
     }
 
@@ -461,21 +447,21 @@ public partial class GameOrderShipService
                ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
-    private async Task<long> GetRoleIdAsync(Entity.Business.Game.GameOrderEntity gameOrderEntity)
+    private async Task<long> GetPlayerIdAsync(Entity.Business.Game.GameOrderEntity gameOrderEntity)
     {
-        if (!long.TryParse(gameOrderEntity.RoleId, out var roleId))
+        if (!long.TryParse(gameOrderEntity.PlayerId, out var playerId))
         {
             throw new Exception("角色ID无效");
         }
 
-        var gameRoleEntity = await _db.Queryable<Entity.Business.Game.GameRoleEntity>().FirstAsync(u => u.Id == roleId
+        var gameRoleEntity = await _db.Queryable<Entity.Business.Game.GameRoleEntity>().FirstAsync(u => u.Id == playerId
             && u.AreaId == gameOrderEntity.AreaId && u.IsDeleted == false);
         if (gameRoleEntity == null)
         {
             throw new Exception("角色不存在");
         }
 
-        return roleId;
+        return playerId;
     }
 
     private static PlayerCreateOrderResponse GetPlayerCreateOrderResult(Entity.Business.Game.GameOrderEntity gameOrderEntity)
@@ -501,7 +487,7 @@ public partial class GameOrderShipService
     /// 发货成功后累加角色累充（AllRecharge）。使用数据库侧累加并显式限定角色 Id，
     /// 避免依赖 SqlSugar 自动识别实体主键，也避免同角色多订单并发时读改写丢失。
     /// </summary>
-    private async Task AddRoleAllRechargeAsync(long roleId, uint amount)
+    private async Task AddRoleAllRechargeAsync(long playerId, uint amount)
     {
         var amountInt = checked((int)amount);
         if (amountInt <= 0)
@@ -511,7 +497,7 @@ public partial class GameOrderShipService
 
         var changed = await _db.Updateable<Entity.Business.Game.GameRoleEntity>()
                  .SetColumns(u => u.AllRecharge == (u.AllRecharge ?? 0) + amountInt)
-                 .Where(u => u.Id == roleId)
+                 .Where(u => u.Id == playerId)
                  .ExecuteCommandAsync();
         if (changed != 1) throw new InvalidOperationException("发货角色累充写入失败");
     }
@@ -536,6 +522,6 @@ public partial class GameOrderShipService
 
         public string ItemsJson { get; set; } = null!;
 
-        public long RoleId { get; set; }
+        public long PlayerId { get; set; }
     }
 }
