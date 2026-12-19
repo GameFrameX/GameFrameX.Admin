@@ -52,18 +52,19 @@ public sealed class CommerceApplicationIsolationTests
         var bOrder = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == bId);
         Assert.Equal(db.TestApplication.Id, aOrder.ApplicationId);
         Assert.Equal(2001, aOrder.AreaId);
-        Assert.Equal("3001", aOrder.RoleId);
+        Assert.Equal("3001", aOrder.PlayerId);
         Assert.Equal(OtherApplication, bOrder.ApplicationId);
         Assert.Equal(2002, bOrder.AreaId);
-        Assert.Equal("3002", bOrder.RoleId);
+        Assert.Equal("3002", bOrder.PlayerId);
         Assert.Equal(60, Data(await b.Verify(new() { UserId = User, OrderId = id })).GetProperty("Rcode").GetInt32());
         Assert.NotEqual(id, Data(await b.Query(new() { UserId = User, OrderId = id })).GetProperty("OrderId").GetString());
-        Assert.NotEqual(0, Code(await b.Report(new() { UserId = User, OrderId = id, ProductId = "gold", RealMoney = 1 })));
+        Assert.NotEqual(0, Code(await b.Report(new() { UserId = User, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 1 })));
         Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == id).Status);
         Assert.Equal(0, Data(await a.Verify(new() { UserId = User, OrderId = id })).GetProperty("Rcode").GetInt32());
         Assert.Equal(0, Data(await a.Verify(new() { UserId = User, OrderId = id })).GetProperty("Rcode").GetInt32());
         Assert.Equal(1, verifier.Calls);
-        Assert.Equal(0, Code(await a.Report(new() { UserId = User, OrderId = id, ProductId = "gold", RealMoney = 650, Currency = "CNY" })));
+        Assert.NotEqual(0, Code(await a.Report(new() { UserId = User, OrderId = id, ProductId = "gold", RealMoney = 650 })));
+        Assert.Equal(0, Code(await a.Report(new() { UserId = User, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 650, Currency = "CNY" })));
         Assert.True(Data(await a.Query(new() { UserId = User, OrderId = id })).GetProperty("Paid").GetBoolean());
         Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == bId).Status);
     }
@@ -239,7 +240,7 @@ public sealed class CommerceApplicationIsolationTests
         Assert.Equal(1, verifier.Calls);
         var query = await Send("Query", new { UserId = User, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.True(ClientApiResultReader.Data(query.Root).GetProperty("paid").GetBoolean());
-        var report = await Send("Report", new { UserId = User, OrderId = orderId, RealMoney = 650, ProductId = "gold", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
+        var report = await Send("Report", new { UserId = User, OrderId = orderId, PayChannel = 7, RealMoney = 650, ProductId = "gold", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.Equal(0, ClientApiResultReader.Code(report.Root));
         Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GameOrderEntity>().Single().ApplicationId);
         Assert.Equal(650, db.MainDb.Queryable<GameOrderEntity>().Single().RealMoney);

@@ -16,6 +16,27 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class ClientApiOrderCreateTests
 {
     [Fact]
+    public async Task GameOrder_Create_U2CandidateIsRejectedBeforeGameServerOrPersistence()
+    {
+        using var db = new ClientApiTestDb();
+        db.SeedAreaClassify(10);
+        db.SeedArea(2001, 10);
+        db.SeedRole(3001, 1001, 2001, isSandbox: true);
+        await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+            .SetColumns(application => application.Code == "jizhanluoma")
+            .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        var controller = CreateController(db, new TestPaymentChannelFactory(), handler);
+        CommerceTestContext.Attach(controller, db);
+
+        var result = await controller.Create(new CreateGameOrderEntityRequest { RoleId = 3001, AreaId = 2001, Sku = 100003 });
+
+        Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+        Assert.Empty(handler.RequestPaths);
+        Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+    }
+
+    [Fact]
     public async Task GameOrder_Create_PersistsTrustedOrderWhenPaymentChannelSucceeds()
     {
         using var db = new ClientApiTestDb();
@@ -40,7 +61,7 @@ public sealed class ClientApiOrderCreateTests
 
         var root = ClientApiResultReader.Read(result);
         var data = ClientApiResultReader.Data(root);
-        var saved = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.RoleId == "3001");
+        var saved = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.PlayerId == "3001");
         Assert.Equal(0, ClientApiResultReader.Code(root));
         Assert.Equal("provider-order-1", data.GetProperty("OrderId").GetString());
         Assert.Equal(OrderStatusEnum.Unpaid, saved.Status);
@@ -219,7 +240,7 @@ public sealed class ClientApiOrderCreateTests
                                        new GameOrderBase
                                        {
                                            Id = entity.Id,
-                                           RoleId = entity.RoleId,
+                                           PlayerId = entity.PlayerId,
                                            AccountId = entity.AccountId,
                                            AreaId = entity.AreaId,
                                            Sku = entity.Sku,
@@ -233,7 +254,7 @@ public sealed class ClientApiOrderCreateTests
                                        {
                                            IsNeedPay = true,
                                            Sku = entity.Sku,
-                                           RoleId = entity.RoleId,
+                                           PlayerId = entity.PlayerId,
                                            OrderId = "provider-order-1",
                                        }));
         }

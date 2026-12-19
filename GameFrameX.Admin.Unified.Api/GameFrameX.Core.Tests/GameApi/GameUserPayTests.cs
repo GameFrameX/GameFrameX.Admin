@@ -23,6 +23,38 @@ namespace GameFrameX.Core.Tests.GameApi;
 public sealed class GameUserPayTests
 {
     [Fact]
+    public async Task Create_U2AffectedSandboxSku_IsRejectedBeforeLegacyOrderInsert()
+    {
+        using var db = new ClientApiTestDb();
+        await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+            .SetColumns(application => application.Code == "jizhanluoma")
+            .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
+        await CreatePolicyRepository(db).InsertAsync(MakePolicy(db.TestApplication.Id, true));
+        var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7401);
+
+        var result = await controller.Create(MakeCreate(7401, "100003", 600));
+
+        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+        Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+    }
+
+    [Fact]
+    public async Task Create_U2CandidateSku_DoesNotPauseOtherSandboxApplications()
+    {
+        using var db = new ClientApiTestDb();
+        await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+            .SetColumns(application => application.Code == "other-game")
+            .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
+        await CreatePolicyRepository(db).InsertAsync(MakePolicy(db.TestApplication.Id, true));
+        var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7401);
+
+        var result = await controller.Create(MakeCreate(7401, "100003", 600));
+
+        Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+        Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+    }
+
+    [Fact]
     public async Task Create_RealPay_PersistsUnpaidOrder_NeedPayTrue()
     {
         using (var db = new ClientApiTestDb())
@@ -419,7 +451,7 @@ public sealed class GameUserPayTests
         config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
         using var left = new global::SqlSugar.SqlSugarClient(config);
         using var right = new global::SqlSugar.SqlSugarClient(config);
-        left.CodeFirst.InitTables<GameOrderEntity, GameRoleEntity, GameAreaEntity>();
+        left.CodeFirst.InitTables<GameOrderEntity, GameRoleEntity, GameAreaEntity, GamePurchaseOrderPolicyEntity>();
         left.CodeFirst.InitTables<GameFrameX.Entity.Business.ApplicationEntity>();
         GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameFrameX.Entity.Business.ApplicationEntity { Id = 41, Name = "pay-a", Code = "pay-a", IsEnabled = true });
         GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameAreaEntity { Id = 401, ApplicationId = 41, IsEnabled = true });
@@ -437,7 +469,7 @@ public sealed class GameUserPayTests
         Assert.Equal("same", original.ReportKey);
         Assert.Equal(41, original.ApplicationId);
         Assert.Equal("403", original.AccountId);
-        Assert.Equal("402", original.RoleId);
+        Assert.Equal("402", original.PlayerId);
         Assert.Equal("7", original.PayChannel);
         // 渠道回调将外部订单号替换成渠道交易号，客户端仍持原始流水键。
         await right.Updateable<GameOrderEntity>().SetColumns(row => row.OrderId == "provider-transaction")
@@ -529,7 +561,7 @@ public sealed class GameUserPayTests
             Id = id,
             ApplicationId = db.TestApplication.Id,
             AccountId = userId.ToString(),
-            RoleId = (userId + 10000).ToString(),
+            PlayerId = (userId + 10000).ToString(),
             AreaId = 2001,
             OrderId = orderId,
             Sku = 0,

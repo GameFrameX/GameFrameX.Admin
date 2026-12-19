@@ -30,8 +30,8 @@ GameFrameX.Admin.Unified.Api/ObjectStorage/GameFrameX.ObjectStorage.TencentCos/T
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiRoleEndpointTests.cs	tenant	D12 负向断言：旧字段不出站（body/query/URI）
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiRoleEndpointTests.cs	appId	D12 负向断言：旧字段不出站（body/query/URI）
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiRoleEndpointTests.cs	gameAppId	D12 负向断言：旧字段不出站（body/query/URI）
-GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiTokenIssuerTests.cs	tenant	D12 负向断言：签发 JWT 不含旧 claim、旧字段入 ExtraFields
-GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiTokenIssuerTests.cs	appId	D12 负向断言：签发 JWT 不含旧 claim、旧字段入 ExtraFields
+GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiTokenIssuerTests.cs	tenant	D12 负向断言：签发 JWT 不含旧 claim、拒绝旧字段
+GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiTokenIssuerTests.cs	appId	D12 负向断言：签发 JWT 不含旧 claim、拒绝旧字段
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/PublicCallbackLegacyRouteRejectionTests.cs	tenant	D12 负向断言：旧三段路由 404、旧路由值不建上下文
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/PublicCallbackLegacyRouteRejectionTests.cs	appId	D12 负向断言：旧三段路由 404、旧路由值不建上下文
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/PublicCallbackLegacyRouteRejectionTests.cs	gameAppId	D12 负向断言：旧三段路由 404、旧路由值不建上下文

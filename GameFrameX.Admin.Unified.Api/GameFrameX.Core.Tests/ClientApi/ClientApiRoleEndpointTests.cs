@@ -183,81 +183,17 @@ public sealed class ClientApiRoleEndpointTests
         Assert.Equal("wss://game.example.test/ws", data.GetProperty("RouteTarget").GetString());
     }
 
-    [Fact]
-    public async Task GameRole_Login_IgnoresUnknownLegacyContextFields()
+    [Theory]
+    [InlineData("tenantId")] // c406-keep
+    [InlineData("appId")] // c406-keep
+    [InlineData("gameAppId")] // c406-keep
+    [InlineData("userId")]
+    [InlineData("accountId")]
+    [InlineData("roleId")]
+    public void GameRole_Login_RejectsUnknownIdentityFields(string field)
     {
-        using var db = new ClientApiTestDb();
-        db.SeedUser(1001, "legacy-fields-user");
-        db.SeedAreaClassify(10);
-        db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001);
-        db.InitBusinessTables(typeof(GameUserEntity));
-        var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
-        var accessToken = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == 1001), "Guest");
-        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-        var controller = CreateController(db, handler, issuer);
-        PlayerBusinessTestContext.Attach(controller, db, 1001);
-
-        var result = await controller.Login(new GamePlayerLoginRequest
-        {
-            PlayerId = 3001,
-            AreaId = 2001,
-            AccessToken = accessToken.Token,
-            ExtraFields = new Dictionary<string, JsonElement>
-            {
-                ["tenantId"] = JsonDocument.Parse("10").RootElement.Clone(), // c406-keep
-                ["appId"] = JsonDocument.Parse("20").RootElement.Clone(), // c406-keep
-                ["gameAppId"] = JsonDocument.Parse("30").RootElement.Clone(), // c406-keep
-            },
-        });
-
-        var root = ClientApiResultReader.Read(result);
-        Assert.Equal(0, ClientApiResultReader.Code(root));
-        Assert.Single(handler.RequestBodies);
-        using (var body = JsonDocument.Parse(handler.RequestBodies.Single()))
-        {
-            Assert.DoesNotContain("tenantId", body.RootElement.EnumerateObject().Select(property => property.Name), StringComparer.OrdinalIgnoreCase); // c406-keep
-            Assert.DoesNotContain("appId", body.RootElement.EnumerateObject().Select(property => property.Name), StringComparer.OrdinalIgnoreCase); // c406-keep
-            Assert.DoesNotContain("gameAppId", body.RootElement.EnumerateObject().Select(property => property.Name), StringComparer.OrdinalIgnoreCase); // c406-keep
-        }
-
-        Assert.DoesNotContain(handler.RequestUris, uri => uri.Contains("tenantId", StringComparison.OrdinalIgnoreCase)); // c406-keep
-        Assert.DoesNotContain(handler.RequestUris, uri => uri.Contains("appId", StringComparison.OrdinalIgnoreCase)); // c406-keep
-        Assert.DoesNotContain(handler.RequestUris, uri => uri.Contains("gameAppId", StringComparison.OrdinalIgnoreCase)); // c406-keep
-    }
-
-    [Fact]
-    public async Task GameRole_Login_RejectsIdentityOverrideUserId()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            db.SeedUser(1001, "identity-override-user");
-            db.SeedAreaClassify(10);
-            db.SeedArea(2001, 10);
-            db.SeedRole(3001, 1001, 2001);
-            db.InitBusinessTables(typeof(GameUserEntity));
-            var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
-            var accessToken = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>().FirstAsync(user => user.Id == 1001), "Guest");
-            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-            var controller = CreateController(db, handler, issuer);
-            PlayerBusinessTestContext.Attach(controller, db, 1001);
-
-            var result = await controller.Login(new GamePlayerLoginRequest
-            {
-                PlayerId = 3001,
-                AreaId = 2001,
-                AccessToken = accessToken.Token,
-                ExtraFields = new Dictionary<string, JsonElement>
-                {
-                    ["userId"] = JsonDocument.Parse("9999").RootElement.Clone(), // c406-keep
-                },
-            });
-
-            var root = ClientApiResultReader.Read(result);
-            Assert.Equal((int)AuthErrorCode.AuthorizeInvalid, ClientApiResultReader.Code(root));
-            Assert.Equal("请求体不能包含身份覆盖字段", ClientApiResultReader.Message(root));
-            Assert.Empty(handler.RequestBodies);
-        }
+        var body = JsonSerializer.Serialize(new Dictionary<string, long> { ["PlayerId"] = 3001, ["AreaId"] = 2001, [field] = 10 });
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerLoginRequest>(body, JsonSerializerOptions.Web));
     }
 
     [Fact]

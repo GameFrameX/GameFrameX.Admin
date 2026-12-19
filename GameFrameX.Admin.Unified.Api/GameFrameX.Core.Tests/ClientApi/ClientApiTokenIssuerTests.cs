@@ -143,7 +143,7 @@ public class ClientApiTokenIssuerTests
     }
 
     [Fact]
-    public void GamePlayerLoginInput_CapturesForbiddenContextFields()
+    public void GamePlayerLoginInput_RejectsForbiddenContextFields()
     {
         const string payload = "{"
                                + "\"PlayerId\":40,"
@@ -154,12 +154,7 @@ public class ClientApiTokenIssuerTests
                                + "\"appId\":20" // c406-keep
                                + "}";
 
-        var input = JsonSerializer.Deserialize<GamePlayerLoginRequest>(payload);
-
-        Assert.NotNull(input);
-        Assert.Contains(input!.ExtraFields.Keys, key => string.Equals(key, "UserId", StringComparison.OrdinalIgnoreCase)); // c406-keep
-        Assert.Contains(input.ExtraFields.Keys, key => string.Equals(key, "tenantId", StringComparison.OrdinalIgnoreCase)); // c406-keep
-        Assert.Contains(input.ExtraFields.Keys, key => string.Equals(key, "appId", StringComparison.OrdinalIgnoreCase)); // c406-keep
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerLoginRequest>(payload));
     }
 
     private sealed class TestGameLoginTicketKeyResolver : IGameLoginTicketKeyResolver
