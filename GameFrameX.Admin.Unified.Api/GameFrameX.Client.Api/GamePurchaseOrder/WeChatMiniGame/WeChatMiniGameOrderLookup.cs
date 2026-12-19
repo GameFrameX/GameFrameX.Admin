@@ -1,0 +1,96 @@
+using System.Globalization;
+using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Entity.Business.Game;
+using Microsoft.Extensions.Options;
+using SqlSugar;
+
+namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+
+/// <summary>对到期但尚未收到支付通知的已签发订单做限频核对。查询不提供实付金额，查询结果不能入账或发货。</summary>
+public sealed class WeChatMiniGameOrderLookup
+{
+    private readonly ISqlSugarClient _database;
+    private readonly IOptions<PurchaseOrderContractOptions> _contract;
+    private readonly IWeChatMiniGameOptionsProvider _optionsProvider;
+    private readonly IWeChatMiniGameSessionStore _sessions;
+    private readonly IWeChatMiniGameOrderQueryClient _client;
+    private readonly TimeProvider _clock;
+
+    /// <summary>初始化微信订单核对依赖。</summary>
+    public WeChatMiniGameOrderLookup(ISqlSugarClient database, IOptions<PurchaseOrderContractOptions> contract,
+    IWeChatMiniGameOptionsProvider optionsProvider, IWeChatMiniGameSessionStore sessions, IWeChatMiniGameOrderQueryClient client, TimeProvider clock)
+    {
+        _database = database;
+        _contract = contract;
+        _optionsProvider = optionsProvider;
+        _sessions = sessions;
+        _client = client;
+        _clock = clock;
+    }
+
+    /// <summary>每个已启用的明确应用与环境至多领取八笔。多实例以原状态和核对时间竞争领取。</summary>
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        var now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        var retryBefore = now - 900;
+        foreach (var options in _contract.Value.WeChatMiniGames.Where(option => option.EnableOrderLookup && option.IsUsable()))
+        {
+            if (_optionsProvider.Find(options.ApplicationId, options.Environment) != options) continue;
+            var orders = await _database.Queryable<GamePurchaseOrderEntity>().Where(order =>
+                    order.ApplicationId == options.ApplicationId && order.Environment == options.Environment &&
+                    order.Channel == "wechatminigame" &&
+                    order.PaymentState == PurchaseOrderPaymentState.PendingPayment && order.ExpiresAt <= now &&
+                    (order.LastChannelQueryAt == null || order.LastChannelQueryAt < retryBefore))
+                .OrderBy(order => order.LastChannelQueryAt ?? 0).OrderBy(order => order.Id).Take(8).ToListAsync(cancellationToken);
+            foreach (var order in orders)
+            {
+                var claimed = await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.LastChannelQueryAt == now)
+                    .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
+                        (row.LastChannelQueryAt == null || row.LastChannelQueryAt < retryBefore)).ExecuteCommandAsync(cancellationToken);
+                if (claimed != 1) continue;
+                if (order.ChannelPayerDigest == null)
+                {
+                    // No payload was issued. A concurrent issuer must still see a payable, unexpired order.
+                    await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => new GamePurchaseOrderEntity {
+                        PaymentState = PurchaseOrderPaymentState.ClosedUnpaid, ChannelQueryObservation = "expiredBeforePayload", UpdateTime = now })
+                        .Where(row => row.Id == order.Id && row.ChannelPayerDigest == null && row.LastChannelQueryAt == now &&
+                            row.PaymentState == PurchaseOrderPaymentState.PendingPayment).ExecuteCommandAsync(cancellationToken);
+                    continue;
+                }
+                var reviewQueue = _contract.Value.PaymentReviewQueue;
+                var reviewDueAt = order.ExpiresAt + Math.Max(1, _contract.Value.PaymentReviewAfterSeconds);
+                var observation = await ObserveAsync(options, order, cancellationToken);
+                await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => new GamePurchaseOrderEntity {
+                    ChannelQueryObservation = observation.Status,
+                    ObservedChannelTransactionId = row.ObservedChannelTransactionId ?? observation.TransactionId,
+                    ObservedChannelPaidAt = row.ObservedChannelPaidAt == 0 ? observation.PaidAt : row.ObservedChannelPaidAt, PaymentReviewOwner = reviewQueue,
+                    PaymentReviewDueAt = row.PaymentReviewDueAt == 0 ? reviewDueAt : row.PaymentReviewDueAt })
+                    .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
+                        row.LastChannelQueryAt == now).ExecuteCommandAsync(cancellationToken);
+            }
+        }
+    }
+
+    private sealed record Observation(string Status, string? TransactionId = null, long PaidAt = 0);
+
+    private async Task<Observation> ObserveAsync(WeChatMiniGameOptions options, GamePurchaseOrderEntity order, CancellationToken cancellationToken)
+    {
+        if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)) return new Observation("accountUnavailable");
+        if (order.MerchantScope != options.MerchantScope) return new Observation("merchantUnavailable");
+        var session = await _sessions.FindLatestAsync(order.ApplicationId, order.Environment, userId, cancellationToken);
+        if (session == null || string.IsNullOrEmpty(session.SessionKey) || string.IsNullOrEmpty(session.OpenId) ||
+            WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId) != order.ChannelPayerDigest) return new Observation("payerUnavailable");
+        var response = await _client.QueryAsync(options, session, order.PublicOrderId, cancellationToken);
+        if (!response.Success) return new Observation("queryUnconfirmed");
+        if (response.ProductId != order.ProductId) return new Observation("productMismatch");
+        return response.PayState switch
+        {
+            1 => new Observation("observedUnpaid"),
+            2 when response.TransactionId.Length is > 0 and <= 128 && response.PayFinishTime >= order.CreatedTime &&
+                response.PayFinishTime <= _clock.GetUtcNow().ToUnixTimeSeconds()
+                => new Observation("paidAwaitingAmountEvidence", response.TransactionId, response.PayFinishTime),
+            2 => new Observation("paidAwaitingAmountEvidence"),
+            _ => new Observation("stateUnconfirmed")
+        };
+    }
+}

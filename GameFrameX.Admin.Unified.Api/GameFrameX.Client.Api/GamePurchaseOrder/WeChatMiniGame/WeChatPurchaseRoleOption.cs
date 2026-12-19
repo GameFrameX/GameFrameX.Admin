@@ -1,0 +1,12 @@
+namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+
+/// <summary>当前微信玩家在已启用区服可选择的角色及其订单目录版本。</summary>
+public sealed class WeChatPurchaseRoleOption
+{
+    /// <summary>角色主键。</summary>
+    public string PlayerId { get; set; } = "";
+    /// <summary>区服主键。</summary>
+    public string AreaId { get; set; } = "";
+    /// <summary>该区生效的目录版本。</summary>
+    public string CatalogVersion { get; set; } = "";
+}

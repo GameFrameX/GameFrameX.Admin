@@ -1,0 +1,90 @@
+using GameFrameX.Core.Service.Business;
+using GameFrameX.Entity.Business.Game;
+using SqlSugar;
+
+namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+
+/// <summary>
+/// 基于主库的会话存储实现。
+/// </summary>
+public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
+{
+    private readonly ISqlSugarClient _database;
+
+    /// <summary>
+    /// 创建实现。
+    /// </summary>
+    /// <param name="database">主库连接 / Main database connection</param>
+    public WeChatMiniGameSessionStore(ISqlSugarClient database)
+    {
+        _database = database;
+    }
+
+    /// <inheritdoc />
+    public async Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, string environment, long userId, CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var row = await _database.Queryable<GamePurchaseOrderWeChatSessionEntity>()
+            .Where(session => session.ApplicationId == applicationId && session.Environment == environment && session.UserId == userId)
+            .OrderByDescending(session => session.ExpiresAt)
+            .FirstAsync(cancellationToken);
+        if (row == null || row.ExpiresAt <= now)
+        {
+            return null;
+        }
+
+        if (!SecretCrypto.IsEncrypted(row.SessionKeyCipherText)) return null;
+        var sessionKey = SecretCrypto.Decrypt(row.SessionKeyCipherText);
+        if (string.IsNullOrEmpty(sessionKey))
+        {
+            return null;
+        }
+
+        return new WeChatMiniGameSession { OpenId = row.OpenId, SessionKey = sessionKey };
+    }
+
+    /// <inheritdoc />
+    public async Task SaveAsync(long applicationId, string environment, long userId, string openId, string sessionKey, string unionId, long expiresAt,
+        CancellationToken cancellationToken)
+    {
+        var cipherText = SecretCrypto.Encrypt(sessionKey) ?? string.Empty;
+        if (!SecretCrypto.IsEncrypted(cipherText) || cipherText == sessionKey) throw new InvalidOperationException("渠道会话加密未配置");
+        Task<GamePurchaseOrderWeChatSessionEntity> FindAsync() => _database.Queryable<GamePurchaseOrderWeChatSessionEntity>()
+            .Where(session => session.ApplicationId == applicationId && session.Environment == environment && session.OpenId == openId)
+            .FirstAsync(cancellationToken);
+        var existing = await FindAsync();
+        if (existing != null)
+        {
+            if (existing.UserId != userId) throw new InvalidOperationException("渠道身份已绑定其他账号");
+            existing.SessionKeyCipherText = cipherText;
+            existing.UnionId = string.IsNullOrEmpty(unionId) ? null : unionId;
+            existing.ExpiresAt = expiresAt;
+            existing.UpdateTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            await _database.Updateable(existing).ExecuteCommandAsync(cancellationToken);
+            return;
+        }
+
+        try
+        {
+            await _database.Insertable(new GamePurchaseOrderWeChatSessionEntity
+            {
+                ApplicationId = applicationId,
+                Environment = environment,
+                UserId = userId,
+                OpenId = openId,
+                SessionKeyCipherText = cipherText,
+                UnionId = string.IsNullOrEmpty(unionId) ? null : unionId,
+                ExpiresAt = expiresAt,
+            }).ExecuteCommandAsync(cancellationToken);
+        }
+        catch (Exception ex) when (Services.PurchaseOrderService.IsUniqueViolation(ex))
+        {
+            var winner = await FindAsync();
+            if (winner == null || winner.UserId != userId) throw new InvalidOperationException("渠道会话绑定冲突", ex);
+            await _database.Updateable<GamePurchaseOrderWeChatSessionEntity>()
+                .SetColumns(row => new GamePurchaseOrderWeChatSessionEntity { SessionKeyCipherText = cipherText, UnionId = unionId, ExpiresAt = expiresAt })
+                .Where(row => row.Id == winner.Id && row.UserId == userId && row.ExpiresAt <= expiresAt)
+                .ExecuteCommandAsync(cancellationToken);
+        }
+    }
+}
