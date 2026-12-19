@@ -4,7 +4,7 @@ namespace GameFrameX.Core.Tests.Architecture;
 
 //  / ：第三方契约命名治理守护（issue 任务 2 的豁免登记 + 防扩散）。
 // 四规则：
-//  R1 全仓活代码公开属性名禁止 snake_case（含下划线）——第三方 wire 名只能经 [JsonPropertyName] 镜像；
+//  R1 全仓活代码公开属性名禁止 snake_case（含下划线）——第三方 wire 名在协议边界统一处理；
 //  R2 全仓活代码公开属性名禁止纯小写单词——仅允许登记的 LegacyViolations（自家业务 DTO 待后续治理）；
 //  R3 SCREAMING_SNAKE 枚举成员仅允许 Apple AppStoreServer Models 目录（Apple 官方模型风格镜像）；
 //  R4 中文枚举成员仅允许 WechatReturnCodeEnum（Senparc 移植的微信返回码原文）。
@@ -62,6 +62,15 @@ public sealed class ThirdPartyContractNamingGuardTests
     };
 
     [Fact]
+    public void AllSource_DoesNotOverrideJsonNames()
+    {
+        var violations = EnumerateLiveCode()
+            .Where(source => Regex.IsMatch(source.Code, @"\bJsonPropertyName(?:Attribute)?\s*(?:\(|;|\])"))
+            .Select(source => source.RelativePath);
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void AllSource_Properties_AreNotSnakeCase()
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
@@ -80,7 +89,7 @@ public sealed class ThirdPartyContractNamingGuardTests
             }
         }
 
-        AssertNoNewAndNoStale(actual, SnakeCaseExemptions, "R1: 活代码公开属性名禁止 snake_case；第三方 wire 名必须以 [JsonPropertyName(\"...\")] 镜像、属性名用 PascalCase（C292）。");
+        AssertNoNewAndNoStale(actual, SnakeCaseExemptions, "R1: 活代码公开属性名禁止 snake_case；第三方 wire 名在协议边界统一处理，属性名用 PascalCase（C292）。");
     }
 
     [Fact]

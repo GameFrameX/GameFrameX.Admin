@@ -419,7 +419,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             },
         };
         var dataJson = JsonHelper.Serialize(notification);
-        return JsonHelper.Serialize(new GoogleWebHookRequest
+        return new GoogleWebHookRequest
         {
             Message = new GoogleWebHookInputMessage
             {
@@ -427,7 +427,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 messageId = "message-1",
             },
             Subscription = "subscriptions/c108",
-        });
+        }.ToString();
     }
 
     private static string Sha1Hex(string value, Encoding encoding)

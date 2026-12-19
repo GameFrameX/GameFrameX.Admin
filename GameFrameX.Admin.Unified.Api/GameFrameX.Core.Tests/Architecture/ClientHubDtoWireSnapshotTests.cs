@@ -1,3 +1,9 @@
+using GameFrameX.Client.Api.Integrations.Advertisement.Dto;
+using GameFrameX.Client.Api.GameWebShop.Dto;
+using GameFrameX.Hub.Api.Dto.WebHook;
+using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
+using GameFrameX.Client.Api.Integrations.Payment.Dto;
+using System.Text.Json;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
@@ -51,13 +57,27 @@ public sealed class ClientHubDtoWireSnapshotTests
                                 ? type.GetEnumNames().Order(StringComparer.Ordinal)
                                 : type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                                       .Where(property => property.CanRead && property.GetCustomAttribute<JsonIgnoreAttribute>() == null)
-                                      .Select(property => property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? property.Name)
+                                      .Select(property => WireName(type, property))
                                       .Order(StringComparer.Ordinal);
                 lines.Add(kind + "|" + string.Join(",", names));
             }
         }
 
         return lines.Order(StringComparer.Ordinal);
+    }
+
+    private static string WireName(Type type, PropertyInfo property)
+    {
+        while (type.DeclaringType != null) type = type.DeclaringType;
+        if (type == typeof(AdMobCallbackRequest) || type == typeof(AdvertisementUnityAdsCallbackRequest)
+            || type == typeof(GameWebShopEntityBuyNotifyRequest))
+            return property.GetCustomAttribute<FromQueryAttribute>()?.Name ?? property.Name;
+        if (type == typeof(GoogleWebHookRequest) || type == typeof(GoogleWebHookInputMessage))
+            return JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+        if (type == typeof(TapdWebHookData) || type == typeof(XsollaWebHookRequest)
+            || type == typeof(XsollaWebHookOrderPaidRequest) || type == typeof(XsollaWebHookUserValidationRequest))
+            return JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name);
+        return property.Name;
     }
 
     private static IEnumerable<Assembly> LoadSnapshotAssemblies()

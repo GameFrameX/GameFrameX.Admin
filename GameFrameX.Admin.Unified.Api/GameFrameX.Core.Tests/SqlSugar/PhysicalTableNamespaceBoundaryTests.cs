@@ -76,26 +76,12 @@ public class PhysicalTableNamespaceBoundaryTests
     public void Dtos_DoNotUseJsonRenameAttributes()
     {
         var failures = DtoTypes()
-                       .Where(type => !IsThirdPartyContractMirror(type))
                        .SelectMany(type => type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                                                .Where(HasJsonRenameAttribute)
                                                .Select(property => $"{type.FullName}.{property.Name}"))
                        .ToList();
 
         Assert.Empty(failures);
-    }
-
-    /// <summary>
-    /// 第三方契约镜像豁免：镜像 DTO 属性 PascalCase 化后必须用 JsonPropertyName 锁定第三方 wire 名，
-    /// 「自家 DTO 属性名即 wire 名」约束不适用。豁免区：Client.Api Integrations 集成区（约定）、
-    /// Hub.Api WebHook 镜像区、zlpay 网关回传镜像类型。
-    /// </summary>
-    private static bool IsThirdPartyContractMirror(Type type)
-    {
-        var ns = type.Namespace ?? string.Empty;
-        return ns.StartsWith("GameFrameX.Client.Api.Integrations.", StringComparison.Ordinal)
-               || ns.StartsWith("GameFrameX.Hub.Api.Dto.WebHook", StringComparison.Ordinal)
-               || type.FullName == "GameFrameX.Client.Api.GameWebShop.Dto.GameWebShopEntityBuyNotifyRequest";
     }
 
     private static IEnumerable<Type> EntityTypes()

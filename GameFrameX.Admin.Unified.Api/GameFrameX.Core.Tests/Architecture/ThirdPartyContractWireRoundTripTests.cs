@@ -1,26 +1,28 @@
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using GameFrameX.Client.Api.GameWebShop.Dto;
 using GameFrameX.Client.Api.GrafanaLoki;
 using GameFrameX.Client.Api.Integrations.Advertisement.Dto;
-using GameFrameX.Client.Api.Integrations.Payment.Dto;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
+using GameFrameX.Client.Api.Integrations.Payment.Dto;
 using GameFrameX.Email.TencentSes;
-using GameFrameX.Foundation.Json;
 using GameFrameX.Hub.Api.Dto.WebHook;
+using GameFrameX.Payment.Apple.AppStoreServer.Models;
+using GameFrameX.Payment.Apple.AppStoreServer;
+using GameFrameX.Payment.Apple.Models.Receipt;
+using GameFrameX.Payment.Xsolla.Option;
 using GameFrameX.Payment.Xsolla.Order;
+using GameFrameX.Payment.Xsolla.Reports.Transactions;
+using GameFrameX.Payment.Xsolla.Transaction;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
-//  / ：第三方契约 DTO PascalCase 化后的 wire 冻结验证。
-// 任务 1 的承诺是 wire format 零变化：Client.Api / Hub.Api 侧由 ClientHubDtoWireSnapshotTests（按
-// JsonPropertyName ?? Name 计算的快照）零变化覆盖；本测试补齐快照外程序集
-// （Payment.Xsolla / Email.TencentSes / GrafanaLoki 命名空间）的 round-trip 与真实样例反序列化，
-// 并锁定 [FromQuery(Name)] query 绑定路径（MVC query 绑定不读 JsonPropertyName，AdMob/UnityAds/zlpay
-// 回调的 wire 是 query string，绑定名必须靠 FromQueryAttribute 显式锁定）。
+// 固定外部协议样例，分别走 JSON 收发和 MVC 查询参数绑定路径。
 public sealed class ThirdPartyContractWireRoundTripTests
 {
     private readonly ITestOutputHelper _output;
@@ -31,7 +33,99 @@ public sealed class ThirdPartyContractWireRoundTripTests
     }
 
     [Fact]
-    public void Xsolla_OrderCreate_SerializesOriginalWireNames()
+    public async Task Apple_ServerApi_UsesCamelCaseAndReadsResponse()
+    {
+        using var key = global::System.Security.Cryptography.ECDsa.Create(global::System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        using var handler = new ProtocolHandler("{\"originalTransactionId\":\"tx-42\",\"success\":true}");
+        using var http = new HttpClient(handler);
+        var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
+        var result = await client.ExtendSubscriptionRenewalDate("tx-42", new ExtendRenewalDateRequest
+        {
+            ExtendByDays = 2, RequestIdentifier = "request-1",
+        });
+        Assert.True(result.Success);
+        Assert.Equal("tx-42", result.OriginalTransactionId);
+        Assert.Equal("Bearer", handler.Scheme);
+        using var body = JsonDocument.Parse(handler.Body);
+        Assert.Equal(2, body.RootElement.GetProperty("extendByDays").GetInt32());
+        Assert.Equal("request-1", body.RootElement.GetProperty("requestIdentifier").GetString());
+        Assert.Equal(2, body.RootElement.EnumerateObject().Count());
+    }
+
+    [Fact]
+    public async Task Apple_UploadMessage_UsesNestedCamelCase()
+    {
+        using var key = global::System.Security.Cryptography.ECDsa.Create(global::System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        using var handler = new ProtocolHandler("{}");
+        using var http = new HttpClient(handler);
+        var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
+        await client.UploadMessage("message", new UploadMessageRequestBody
+        {
+            Header = "header", Body = "body", Image = new UploadMessageImage { ImageIdentifier = "img", AltText = "alt" },
+        });
+        using var message = JsonDocument.Parse(handler.Body);
+        Assert.Equal("img", message.RootElement.GetProperty("image").GetProperty("imageIdentifier").GetString());
+        Assert.Equal("alt", message.RootElement.GetProperty("image").GetProperty("altText").GetString());
+    }
+
+    [Fact]
+    public void Apple_Receipt_PreservesNestedIdentifiersAndNull()
+    {
+        var receipt = AppleReceipt.Parse("{\"bundle_id\":\"game\",\"application_version\":null,\"in_app\":[{\"product_id\":\"sku\",\"transaction_id\":\"tx\",\"original_transaction_id\":\"original\",\"purchase_date_ms\":\"1734537180000\"}]}")!;
+        Assert.Equal("game", receipt.BundleId);
+        Assert.Null(receipt.ApplicationVersion);
+        var item = Assert.Single(receipt.InApp!);
+        Assert.Equal("sku", item.ProductId);
+        Assert.Equal("tx", item.TransactionId);
+        Assert.Equal("original", item.OriginalTransactionId);
+        Assert.Equal("1734537180000", item.PurchaseDateMs);
+    }
+
+    [Fact]
+    public async Task Xsolla_Transactions_ReadSnakeCaseAndPreserveReportQuery()
+    {
+        const string transaction = "{\"transaction_id\":42,\"external_id\":\"a+b\",\"is_sandbox\":true,\"user\":{\"id\":\"u\"},\"amount\":{\"amount\":6,\"currency\":\"CNY\"},\"purchase\":{\"items\":[{\"sku\":\"sku-1\",\"quantity\":1}]}}";
+        using var handler = new ProtocolHandler("{\"total_count\":1,\"transactions\":[" + transaction + "]}");
+        using var http = new HttpClient(handler);
+        var manager = new TransactionManager();
+        var options = new XsollaPayOptionSetting { XsollaPaymentMerchantId = 11, XsollaPaymentProjectId = 22, XsollaPaymentApiKey = "test" };
+        var page = await manager.FindTransactionsByExternalIdAsync(http, "a+b", options, true);
+        Assert.Contains("external_id=a%2Bb", handler.Query);
+        Assert.Equal(1, page!.TotalCount);
+        var item = Assert.Single(page.Transactions);
+        Assert.Equal(42, item.TransactionId);
+        Assert.True(item.IsSandbox);
+        Assert.Equal("u", item.User.Id);
+        Assert.Equal("CNY", item.Amount.Currency);
+        Assert.Equal("sku-1", Assert.Single(item.Purchase.Items).Sku);
+        handler.Response = transaction;
+        var detail = await manager.GetTransactionByIdAsync(http, 42, options, true);
+        Assert.Equal("a+b", detail!.ExternalId);
+        await Search.FindAsync(http, new Search.FindRequest { UserName = "a+b", TransactionId = "42" }, options);
+        Assert.Contains("user_name=a%2Bb", handler.Query);
+        Assert.Contains("transaction_id=42", handler.Query);
+    }
+
+    private sealed class ProtocolHandler : HttpMessageHandler
+    {
+        public ProtocolHandler(string response) => Response = response;
+
+        public string Response { get; set; }
+        public string Body { get; private set; } = "";
+        public string Query { get; private set; } = "";
+        public string? Scheme { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Scheme = request.Headers.Authorization?.Scheme;
+            Query = request.RequestUri!.Query;
+            Body = request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(global::System.Net.HttpStatusCode.OK) { Content = new StringContent(Response) };
+        }
+    }
+
+    [Fact]
+    public async Task Xsolla_OrderCreate_SerializesOriginalWireNames()
     {
         var orderParams = new OrderManager.OrderParamsCreate
         {
@@ -43,8 +137,12 @@ public sealed class ThirdPartyContractWireRoundTripTests
         orderParams.Settings.ExternalId = "700505389293573";
         orderParams.Purchase.Items.Add(new OrderManager.OrderParamsCreateItem(2, "sku-9001"));
 
-        // 与生产 CreateAsync 同路径：JsonHelper.Serialize(x, JsonHelper.DefaultOptions)
-        var json = JsonHelper.Serialize(orderParams, JsonHelper.DefaultOptions);
+        using var handler = new ProtocolHandler("{\"order_id\":42,\"token\":\"token\"}");
+        using var client = new HttpClient(handler);
+        var result = await new OrderManager().CreateAsync(client, orderParams, "127.0.0.1", new XsollaPayOptionSetting());
+        Assert.Equal(42, result.OrderId);
+        Assert.Equal("Basic", handler.Scheme);
+        var json = handler.Body;
         _output.WriteLine(json);
 
         using var document = JsonDocument.Parse(json);
@@ -62,7 +160,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
     public void Xsolla_OrderCreateResponse_DeserializesOriginalWireNames()
     {
         const string payload = "{\"token\":\"t-42\",\"order_id\":362310922}";
-        var response = JsonHelper.Deserialize<OrderManager.OrderParamsCreateResponse>(payload)!;
+        var response = OrderManager.ParseCreateResponse(payload)!;
         Assert.Equal("t-42", response.Token);
         Assert.Equal(362310922, response.OrderId);
     }
@@ -76,7 +174,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
                                + "\"order\":{\"id\":362310922,\"mode\":\"sandbox\",\"currency_type\":\"real\",\"currency\":\"SGD\",\"amount\":\"6.5000\",\"status\":\"paid\",\"platform\":\"xsolla\",\"comment\":null,\"invoice_id\":\"1734537180\",\"promotions\":[]},"
                                + "\"user\":{\"external_id\":\"1125905017757380608\",\"email\":\"zl_dev@zilancreative.com\",\"country\":\"SG\"}}";
 
-        var webhook = JsonHelper.Deserialize<XsollaWebHookOrderPaidRequest>(payload)!;
+        var webhook = XsollaWebHookRequest.Parse<XsollaWebHookOrderPaidRequest>(payload)!;
         Assert.Equal("order_paid", webhook.NotificationType);
         Assert.Equal(362310922, webhook.Order.Id);
         Assert.Equal("sandbox", webhook.Order.Mode);
@@ -96,7 +194,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
         const string payload = "{\"notification_type\":\"user_validation\",\"settings\":{\"project_id\":280066,\"merchant_id\":789907},"
                                + "\"user\":{\"id\":\"user-1\",\"email\":\"player@example.test\"}}";
 
-        var webhook = JsonHelper.Deserialize<XsollaWebHookUserValidationRequest>(payload)!;
+        var webhook = XsollaWebHookRequest.Parse<XsollaWebHookUserValidationRequest>(payload)!;
         Assert.Equal("user_validation", webhook.NotificationType);
         Assert.Equal(280066, webhook.Settings.ProjectId);
         Assert.Equal(789907, webhook.Settings.MerchantId);
@@ -111,11 +209,14 @@ public sealed class ThirdPartyContractWireRoundTripTests
                                + "\"publishTime\":\"2025-07-22T15:24:02Z\",\"publish_time\":\"2025-07-22T15:24:02Z\"},"
                                + "\"subscription\":\"subscriptions/gameframe-x\"}";
 
-        var webhook = JsonHelper.Deserialize<GoogleWebHookRequest>(payload)!;
+        var webhook = GoogleWebHookRequest.Parse(payload)!;
         Assert.Equal("subscriptions/gameframe-x", webhook.Subscription);
         Assert.Equal("eyJ2ZXJzaW9uIjoiMS4wIn0=", webhook.Message.Data);
         Assert.Equal("msg-camel", webhook.Message.messageId);
         Assert.Equal("msg-snake", webhook.Message.message_id);
+        using var output = JsonDocument.Parse(webhook.ToString());
+        Assert.Equal("msg-snake", output.RootElement.GetProperty("message").GetProperty("message_id").GetString());
+        Assert.Equal("msg-camel", output.RootElement.GetProperty("message").GetProperty("messageId").GetString());
         Assert.Equal("2025-07-22T15:24:02Z", webhook.Message.publishTime);
         Assert.Equal("2025-07-22T15:24:02Z", webhook.Message.publish_time);
     }
@@ -123,13 +224,13 @@ public sealed class ThirdPartyContractWireRoundTripTests
     [Fact]
     public void Tapd_WebHook_ParsesRealPayload()
     {
-        // TAPD workitem 变更 webhook 真实样例（event/from 为关键字字段，Pascal 化后由 JsonPropertyName 锁定）
+        // TAPD workitem 变更 webhook 真实样例
         const string payload = "{\"event\":{\"object_info\":{\"current_owner\":\"owner-1\",\"name\":\"story-name\",\"title\":\"bug-title\"},"
                                + "\"workspace_id\":\"ws-1\",\"user\":\"operator\",\"object_type\":\"story\",\"id\":\"1125905017757380608\","
                                + "\"timestamp\":1734537180,\"event_key\":\"workitem.update\",\"from\":\"webhook\",\"event_id\":\"event-1\"},"
                                + "\"workspace_id\":\"ws-1\"}";
 
-        var webhook = JsonHelper.Deserialize<TapdWebHookData>(payload)!;
+        var webhook = TapdWebHookData.Parse(payload)!;
         Assert.Equal("ws-1", webhook.WorkspaceId);
         Assert.Equal("workitem.update", webhook.Event.EventKey);
         Assert.Equal("webhook", webhook.Event.From);
@@ -141,10 +242,10 @@ public sealed class ThirdPartyContractWireRoundTripTests
     }
 
     [Fact]
-    public void AdMob_QueryBindingNames_AreLockedToSsvContract()
+    public async Task AdMob_QueryBindingNames_AreLockedToSsvContract()
     {
         // AdMob SSV 回调为 GET query 绑定：[FromQuery(Name)] 必须逐项等于原 SSV 参数名
-        AssertQueryBindingLocked<AdMobCallbackRequest>(new Dictionary<string, string>
+        await AssertQueryBindingLocked<AdMobCallbackRequest>(new Dictionary<string, string>
         {
             { "AdUnit", "ad_unit" },
             { "AdNetwork", "ad_network" },
@@ -160,9 +261,9 @@ public sealed class ThirdPartyContractWireRoundTripTests
     }
 
     [Fact]
-    public void UnityAds_QueryBindingNames_AreLockedToCallbackContract()
+    public async Task UnityAds_QueryBindingNames_AreLockedToCallbackContract()
     {
-        AssertQueryBindingLocked<AdvertisementUnityAdsCallbackRequest>(new Dictionary<string, string>
+        await AssertQueryBindingLocked<AdvertisementUnityAdsCallbackRequest>(new Dictionary<string, string>
         {
             { "Sid", "sid" },
             { "Oid", "oid" },
@@ -171,10 +272,10 @@ public sealed class ThirdPartyContractWireRoundTripTests
     }
 
     [Fact]
-    public void WebShop_zlpay_QueryBindingNames_AreLockedToNotifyContract()
+    public async Task WebShop_zlpay_QueryBindingNames_AreLockedToNotifyContract()
     {
         // zlpay（易支付口径）notify 回传为 GET query 绑定，参数名与验签字典 key（BuildNotifySignParameters）一一对应
-        AssertQueryBindingLocked<GameWebShopEntityBuyNotifyRequest>(new Dictionary<string, string>
+        await AssertQueryBindingLocked<GameWebShopEntityBuyNotifyRequest>(new Dictionary<string, string>
         {
             { "Pid", "pid" },
             { "TradeNo", "trade_no" },
@@ -192,20 +293,21 @@ public sealed class ThirdPartyContractWireRoundTripTests
     [Fact]
     public void TencentSes_TemplateData_RoundTripsOriginalWireNames()
     {
-        // 生产路径 TencentSesEmailSender 用原生 JsonSerializer（无 options）双向序列化 TemplateData
         var data = new SendEmailTemplateData
         {
             Username = "player@example.test",
             VerificationCode = "123456",
         };
 
-        var json = JsonSerializer.Serialize(data);
+        using var empty = JsonDocument.Parse(new SendEmailTemplateData().ToJson());
+        Assert.Equal(JsonValueKind.Null, empty.RootElement.GetProperty("verification_code").ValueKind);
+        var json = data.ToJson();
         using var document = JsonDocument.Parse(json);
         Assert.Equal("player@example.test", document.RootElement.GetProperty("username").GetString());
         Assert.Equal("123456", document.RootElement.GetProperty("verification_code").GetString());
         Assert.Equal("5", document.RootElement.GetProperty("expiry_minutes").GetString());
 
-        var restored = JsonSerializer.Deserialize<SendEmailTemplateData>("{\"username\":\"u1\",\"verification_code\":\"654321\",\"expiry_minutes\":\"10\"}")!;
+        var restored = SendEmailTemplateData.Parse("{\"username\":\"u1\",\"verification_code\":\"654321\",\"expiry_minutes\":\"10\"}")!;
         Assert.Equal("u1", restored.Username);
         Assert.Equal("654321", restored.VerificationCode);
         Assert.Equal("10", restored.ExpiryMinutes);
@@ -215,8 +317,8 @@ public sealed class ThirdPartyContractWireRoundTripTests
     public void GrafanaLoki_Payloads_SerializeOriginalWireNames()
     {
         // 出站 Loki JSON：EventDataWrapper（event_name/event_data）与推送体（streams/stream/values）
-        var wrapper = new GrafanaLokiAnalyticsEntry.EventDataWrapper("login", "{\"uid\":1}");
-        var wrapperJson = JsonHelper.Serialize(wrapper);
+        var wrapper = new GrafanaLokiAnalyticsEntry { EventName = "login", EventDataJson = "{\"uid\":1}" };
+        var wrapperJson = wrapper.GetEventDataJson();
         using var wrapperDocument = JsonDocument.Parse(wrapperJson);
         Assert.Equal("login", wrapperDocument.RootElement.GetProperty("event_name").GetString());
         Assert.Equal("{\"uid\":1}", wrapperDocument.RootElement.GetProperty("event_data").GetString());
@@ -226,19 +328,28 @@ public sealed class ThirdPartyContractWireRoundTripTests
         stream.Stream["app"] = "gameframex";
         stream.Values.Add(new List<string> { "1734537180000000000", "line-1" });
         payload.Streams.Add(stream);
-        var payloadJson = JsonHelper.Serialize(payload);
+        var payloadJson = payload.ToJson();
         using var payloadDocument = JsonDocument.Parse(payloadJson);
         var firstStream = payloadDocument.RootElement.GetProperty("streams")[0];
         Assert.Equal("gameframex", firstStream.GetProperty("stream").GetProperty("app").GetString());
         Assert.Equal("line-1", firstStream.GetProperty("values")[0][1].GetString());
     }
 
-    /// <summary>
-    /// query 绑定契约锁定：每个属性必须同时带 [FromQuery(Name = 原参数名)]（MVC query 绑定）
-    /// 与 [JsonPropertyName(原参数名)]（wire 快照口径），防止任一通道回归旧小写属性名。
-    /// </summary>
-    private static void AssertQueryBindingLocked<TType>(Dictionary<string, string> expectedByPropertyName)
+    private sealed class QueryController : ControllerBase { }
+
+    private static async Task AssertQueryBindingLocked<TType>(Dictionary<string, string> expectedByPropertyName) where TType : class, new()
     {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddControllers();
+        using var provider = services.BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = provider };
+        context.Request.QueryString = new QueryString("?" + string.Join("&", expectedByPropertyName.Values.Select((key, i) => $"{key}={i + 1}")));
+        var controller = new QueryController { ControllerContext = new ControllerContext { HttpContext = context } };
+        var input = new TType();
+        var query = new QueryStringValueProvider(BindingSource.Query, context.Request.Query, global::System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(await controller.TryUpdateModelAsync(input, "", query));
+        Assert.Equal(expectedByPropertyName.Count, typeof(TType).GetProperties(BindingFlags.Public | BindingFlags.Instance).Length);
         foreach (var (propertyName, expectedName) in expectedByPropertyName)
         {
             var property = typeof(TType).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public)
@@ -248,8 +359,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
             Assert.True(fromQuery != null, $"{typeof(TType).Name}.{propertyName} 缺少 [FromQuery(Name)]，query 绑定将无法匹配原参数 {expectedName}");
             Assert.Equal(expectedName, fromQuery.Name);
 
-            var jsonPropertyName = property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name;
-            Assert.Equal(expectedName, jsonPropertyName);
+            Assert.Equal(context.Request.Query[expectedName].ToString(), property.GetValue(input)?.ToString());
         }
     }
 }
