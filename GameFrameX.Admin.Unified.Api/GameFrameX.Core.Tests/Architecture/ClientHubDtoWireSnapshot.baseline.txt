@@ -12,7 +12,7 @@ class|
 class|
 class|
 class|AccessToken,AppleId,Avatar,CreatedTime,DiscordId,Email,ExpireTime,ExternalProfile,FacebookId,GoogleId,Id,IsGuest,IsNewRegister,Name,Phone,Provider,SessionKeyId,SessionKeySecret,Status,TwitterId,UserName
-class|AccessToken,AreaId,ClientVersion,DeviceId,ExtraFields,Platform,PlayerId
+class|AccessToken,AreaId,ClientVersion,DeviceId,Platform,PlayerId
 class|AccessToken,Id
 class|AccessToken,Id
 class|AccessToken,Id,Type
@@ -30,6 +30,7 @@ class|Amount,Channel,ClientIp,Country,PayChannel,Platform,Sku,UserId
 class|Amount,Id,IsNeedPay,OrderId,PriceId,RoleId,Sku,Token
 class|Amount,IsNeedPay,OrderId,Sku
 class|Amount,OrderId,Paid,ProductId,Status
+class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,DeliveryState,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PaymentState,PlayerId,ProductId,RefundState,UpdatedAt
 class|AotCodeList,CheckAppVersionUrl,CheckResourceVersionUrl,Content,Location
 class|AppDownloadUrl,IsForce,IsUpgrade,UpdateAnnouncement,UpdateTitle
 class|AppVersion,AssetPackageName,AssetPackagePath,Channel,Language,PackageName,Platform,RootPath,Version
@@ -42,14 +43,18 @@ class|AppVersion,Channel,Language,PackageName,Platform
 class|AppleEmail,AppleId,AppleName
 class|AppleEmail,AppleId,AppleName,UserId
 class|AreaId,Avatar,HairstyleConfigId,HeroConfigId,Id,LastLoginTime,Level,Name,ServerName,UserId
+class|AreaId,CatalogVersion,Channel,ClientRequestId,DisplayAmountMinor,OfferKey,PlayerId,ProductId,ProtocolVersion,SeasonId,Selection
 class|AreaId,Code,RoleId
 class|AreaId,Content,ContentLocalizationKey,CreatedId,CreatedName,CreatedTime,DeleteTime,DeletedId,DeletedName,EndTime,Id,IsActive,IsDeleted,IsEnabled,Language,Priority,RowVersion,StartTime,Title,TitleLocalizationKey,UpdateCount,UpdateTime,UpdatedId,UpdatedName
+class|AreaId,Cursor,Limit,PlayerId,ProtocolVersion
 class|AreaId,HairstyleConfigId,HeroConfigId,Name,UserId
 class|AreaId,Id,Name,UserId
 class|AreaId,Id,RoleId,Type
 class|AreaId,Name,PlayerId
 class|AreaId,Name,UserId
+class|AreaId,OrderId,PlayerId,ProtocolVersion
 class|AreaId,UserId
+class|AsOf,Items,NextCursor
 class|Avatar,AvatarFrame,CurrentExp,CurrentLevelConfigId,Gender,Id,IsSandbox,Level,Name,State
 class|Avatar,CurrentExp,Id,Level,Name,State
 class|Badge,BadgeCount,CurrentChapter,CurrentTask,Frame,FrameCount,Gem,Gold,Level,OrderChapterId,OrderGroupId,Rcode,SkipProp,SyncTime
@@ -115,6 +120,7 @@ class|Password,UserId
 class|Password,UserId
 class|Password,UserId
 class|Password,UserName
+class|PlayerId
 class|PlayerId
 class|PlayerInfo
 class|QQEmail,QQId,QQName

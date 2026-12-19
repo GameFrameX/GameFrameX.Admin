@@ -64,6 +64,7 @@ public class AdminEnumVisibilityTests
         "GameFrameX.Core.Enum.Errors.OrderErrorCode",
         "GameFrameX.Core.Enum.Errors.RedeemCodeErrorCode",
         "GameFrameX.Core.Enum.Errors.PaymentErrorCode",
+        "GameFrameX.Core.Enum.Errors.PurchaseOrderErrorCode",
         "GameFrameX.Core.Enum.Errors.AreaMergeErrorCode",
         // ：Admin 业务域错误码枚举同规则豁免（服务端出站 + 码表由本地化 JSON 导出，不进前端枚举下拉）。
         "GameFrameX.Core.Enum.Errors.SystemUserErrorCode",

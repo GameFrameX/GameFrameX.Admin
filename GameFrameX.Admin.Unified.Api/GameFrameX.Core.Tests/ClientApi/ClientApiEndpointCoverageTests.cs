@@ -135,9 +135,10 @@ public sealed class ClientApiEndpointCoverageTests
                 var routePrefix = declaredRoute == null
                                       ? $"api/{controllerName}"
                                       : declaredRoute.Template.Replace("[controller]", controllerName);
+                var actionName = method.GetCustomAttribute<ActionNameAttribute>()?.Name ?? method.Name;
                 var route = routePrefix.Contains("[action]", StringComparison.Ordinal)
-                                ? routePrefix.Replace("[action]", method.Name)
-                                : $"{routePrefix}/{method.Name}";
+                                ? routePrefix.Replace("[action]", actionName)
+                                : $"{routePrefix}/{actionName}";
                 if (!string.IsNullOrWhiteSpace(actionRoute))
                 {
                     route = $"{route}/{actionRoute}";
