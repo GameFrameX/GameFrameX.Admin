@@ -18,6 +18,8 @@
         <ProjectReference Include="..\Payment\GameFrameX.Payment.Apple\GameFrameX.Payment.Apple.csproj"/>
         <ProjectReference Include="..\Payment\GameFrameX.Payment.Google\GameFrameX.Payment.Google.csproj"/>
         <ProjectReference Include="..\Payment\GameFrameX.Payment.Wechat\GameFrameX.Payment.Wechat.csproj"/>
+        <ProjectReference Include="..\Payment\GameFrameX.Payment.Abstractions\GameFrameX.Payment.Abstractions.csproj"/>
+        <ProjectReference Include="..\Payment\GameFrameX.Payment.WechatMiniGame\GameFrameX.Payment.WechatMiniGame.csproj"/>
         <ProjectReference Include="..\Payment\GameFrameX.Payment.Xsolla\GameFrameX.Payment.Xsolla.csproj"/>
         <ProjectReference Include="..\Advertisement\GameFrameX.Advertisement.AdMob\GameFrameX.Advertisement.AdMob.csproj"/>
         <ProjectReference Include="..\Advertisement\GameFrameX.Advertisement.Pangle\GameFrameX.Advertisement.Pangle.csproj"/>
