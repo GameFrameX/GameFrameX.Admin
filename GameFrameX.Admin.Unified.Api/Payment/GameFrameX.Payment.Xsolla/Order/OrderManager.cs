@@ -4,7 +4,7 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
+using System.Text.Json;
 using System.Globalization;
 using System.Text;
 using GameFrameX.Foundation.Json;
@@ -19,12 +19,19 @@ namespace GameFrameX.Payment.Xsolla.Order;
 /// </summary>
 public class OrderManager : IOrderManager
 {
+    private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+    };
+
+    public static OrderParamsCreateResponse ParseCreateResponse(string json) =>
+        JsonSerializer.Deserialize<OrderParamsCreateResponse>(json, WireOptions) ?? throw new JsonException("Empty Xsolla order response.");
+
     public class OrderParamsCreatePurchase
     {
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("items")]
         public List<OrderParamsCreateItem> Items { get; set; } = new();
     }
 
@@ -34,19 +41,16 @@ public class OrderManager : IOrderManager
         /// 展示的货币
         /// https://developers.xsolla.com/zh/doc/pay-station/references/supported-currencies/
         /// </summary>
-        [JsonPropertyName("currency")]
         public string Currency { get; set; } = null!;
 
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("external_id")]
         public string ExternalId { get; set; } = null!;
 
         /// <summary>
         /// 收据语言,https://developers.xsolla.com/zh/doc/pay-station/features/localization/
         /// </summary>
-        [JsonPropertyName("language")]
         public string Language { get; set; } = null!;
     }
 
@@ -55,7 +59,6 @@ public class OrderManager : IOrderManager
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("value")]
         public string Value { get; set; } = null!;
     }
 
@@ -64,7 +67,6 @@ public class OrderManager : IOrderManager
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("value")]
         public string Value { get; set; } = null!;
     }
 
@@ -73,13 +75,11 @@ public class OrderManager : IOrderManager
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("id")]
         public OrderParamsCreateId Id { get; set; } = new();
 
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("email")]
         public OrderParamsCreateEmail Email { get; set; } = new();
     }
 
@@ -88,30 +88,26 @@ public class OrderManager : IOrderManager
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("purchase")]
         public OrderParamsCreatePurchase Purchase { get; set; } = new();
 
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("settings")]
         public OrderParamsCreateSettings Settings { get; set; } = new();
 
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("user")]
         public OrderParamsCreateUser User { get; set; } = new();
 
         /// <summary>
         /// 是否是沙盒
         /// </summary>
-        [JsonPropertyName("sandbox")]
         public bool Sandbox { get; set; }
 
         public override string ToString()
         {
-            return JsonHelper.Serialize(this, JsonHelper.DefaultOptions);
+            return JsonHelper.Serialize(this, WireOptions);
         }
     }
 
@@ -134,21 +130,17 @@ public class OrderManager : IOrderManager
         /// <summary>
         /// 获取或设置商品数量
         /// </summary>
-        [JsonPropertyName("quantity")]
         public int Quantity { get; set; }
 
         /// <summary>
         /// 获取或设置商品SKU
         /// </summary>
-        [JsonPropertyName("sku")]
         public string Sku { get; set; }
     }
 
     public class OrderParamsCreateResponse
     {
-        [JsonPropertyName("token")]
         public string Token { get; set; } = null!;
-        [JsonPropertyName("order_id")]
         public int OrderId { get; set; }
     }
 
@@ -164,13 +156,12 @@ public class OrderManager : IOrderManager
         httpClient.DefaultRequestHeaders.Add("Authorization", $"Basic {base64String}");
         httpClient.DefaultRequestHeaders.Add("X-User-Ip", ip);
         // Console.WriteLine(base64String);
-        Console.WriteLine(JsonHelper.Serialize(orderParamsCreate));
         var postData = new StringContent(orderParamsCreate.ToString(), Encoding.UTF8, "application/json");
         var request = await httpClient.PostAsync("https://store.xsolla.com/api/v3/project/" + xsollaPayOptionSetting.XsollaPaymentProjectId + "/admin/payment/token", postData);
         var response = await request.Content.ReadAsStringAsync();
         if (request.IsSuccessStatusCode)
         {
-            return JsonHelper.Deserialize<OrderParamsCreateResponse>(response);
+            return ParseCreateResponse(response);
         }
 
         throw new Exception(response);

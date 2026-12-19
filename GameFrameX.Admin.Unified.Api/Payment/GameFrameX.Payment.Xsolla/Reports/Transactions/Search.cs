@@ -4,7 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
 using System.Text;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Xsolla.Option;
@@ -21,19 +20,16 @@ public static class Search
         /// <summary>
         /// 日期范围的开始时间。
         /// </summary>
-        [JsonPropertyName("datetime_from")]
         public DateTime DatetimeFrom { get; set; }
 
         /// <summary>
         /// 日期范围的结束时间。
         /// </summary>
-        [JsonPropertyName("datetime_to")]
         public DateTime DatetimeTo { get; set; }
 
         /// <summary>
         /// 交易ID。
         /// </summary>
-        [JsonPropertyName("transaction_id")]
         public string TransactionId { get; set; } = null!;
 
         /// <summary>
@@ -43,55 +39,46 @@ public static class Search
         ///  test	测试交易。
         ///  transferred	成功的交易（测试交易除外）。
         /// </summary>
-        [JsonPropertyName("type")]
         public string Type { get; set; } = null!;
 
         /// <summary>
         /// 用户电话号码（采用国际格式）。
         /// </summary>
-        [JsonPropertyName("phone")]
         public string Phone { get; set; } = null!;
 
         /// <summary>
         /// 存储在己侧的游戏内唯一用户ID。请确保传入现有用户ID
         /// </summary>
-        [JsonPropertyName("user_id")]
         public string UserId { get; set; } = null!;
 
         /// <summary>
         /// 用户名。
         /// </summary>
-        [JsonPropertyName("user_name")]
         public string UserName { get; set; } = null!;
 
         /// <summary>
         /// 用户标识的自定义参数。
         /// </summary>
-        [JsonPropertyName("user_custom")]
         public string UserCustom { get; set; } = null!;
 
         /// <summary>
         /// 用户电子邮件。
         /// </summary>
-        [JsonPropertyName("email")]
         public string Email { get; set; } = null!;
 
         /// <summary>
         /// 游戏中的交易ID。值对于每个用户付款必须唯一。
         /// </summary>
-        [JsonPropertyName("external_id")]
         public string ExternalId { get; set; } = null!;
 
         /// <summary>
         /// 元素编号，从该元素开始生成列表（从0开始数）。
         /// </summary>
-        [JsonPropertyName("offset")]
         public int Offset { get; set; }
 
         /// <summary>
         /// 页面上元素数量的限制。
         /// </summary>
-        [JsonPropertyName("limit")]
         public int Limit { get; set; }
 
         /// <summary>
@@ -109,7 +96,6 @@ public static class Search
         /// review	交易处理被反欺诈系统暂停，当前正对交易进行额外验核。
         ///
         /// </summary>
-        [JsonPropertyName("status")]
         public string Status { get; set; } = null!;
     }
 

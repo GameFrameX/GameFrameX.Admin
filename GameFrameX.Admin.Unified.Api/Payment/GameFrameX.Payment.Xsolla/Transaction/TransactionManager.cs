@@ -16,6 +16,12 @@ namespace GameFrameX.Payment.Xsolla.Transaction;
 /// </summary>
 public class TransactionManager
 {
+    private static readonly JsonSerializerOptions WireOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        PropertyNameCaseInsensitive = true,
+    };
+
     private const string BaseUrl = "https://api.xsolla.com";
     private const string SandboxBaseUrl = "https://sandbox-api.xsolla.com";
 
@@ -54,10 +60,7 @@ public class TransactionManager
             if (response.IsSuccessStatusCode)
             {
                 var jsonContent = await response.Content.ReadAsStringAsync();
-                var transactionResponse = JsonSerializer.Deserialize<XsollaTransactionResponse>(jsonContent, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true,
-                });
+                var transactionResponse = JsonSerializer.Deserialize<XsollaTransactionResponse>(jsonContent, WireOptions);
 
                 return transactionResponse;
             }
@@ -97,10 +100,7 @@ public class TransactionManager
             if (response.IsSuccessStatusCode)
             {
                 var jsonContent = await response.Content.ReadAsStringAsync();
-                var transaction = JsonSerializer.Deserialize<XsollaTransaction>(jsonContent, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true,
-                });
+                var transaction = JsonSerializer.Deserialize<XsollaTransaction>(jsonContent, WireOptions);
 
                 return transaction;
             }
