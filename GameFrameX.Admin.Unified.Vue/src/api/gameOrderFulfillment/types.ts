@@ -56,7 +56,7 @@ export interface FulfillmentActionResponse {
 
 /**
  * 权益发货账本输出参数。投影暴露实体全字段：
- * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/RoleId/AreaId/AccountId/Amount）/审计列。
+ * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
  */
 export interface GameOrderFulfillmentResponse {
   /** Id */
@@ -73,7 +73,7 @@ export interface GameOrderFulfillmentResponse {
    */
   sku?: number;
   /** 角色 Id，来自订单。 */
-  roleId?: string | null;
+  playerId?: string | null;
   /** 区服 Id，来自订单。 */
   areaId?: string;
   /** 账号，来自订单。 */
@@ -148,7 +148,7 @@ export interface PageGameOrderFulfillmentEntityRequest {
   /** 来源订单 Id（账本 OrderId 为 long，非订单表的字符串 OrderId）。 */
   orderId?: string | null;
   /** 角色 Id。 */
-  roleId?: string | null;
+  playerId?: string | null;
   /** 支付渠道/Provider（模糊匹配）。 */
   payChannel?: string | null;
   /** 第三方支付交易号（等值匹配）。 */
@@ -195,7 +195,7 @@ export interface GameOrderFulfillmentAddPostData {
   message: string;
   /**
    * 权益发货账本输出参数。投影暴露实体全字段：
-   * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/RoleId/AreaId/AccountId/Amount）/审计列。
+   * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
    */
   data: GameOrderFulfillmentResponse;
   /** 链路追踪标识，未启用追踪时为 null */
@@ -251,7 +251,7 @@ export interface GameOrderFulfillmentDetailGetData {
   message: string;
   /**
    * 权益发货账本输出参数。投影暴露实体全字段：
-   * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/RoleId/AreaId/AccountId/Amount）/审计列。
+   * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
    */
   data: GameOrderFulfillmentResponse;
   /** 链路追踪标识，未启用追踪时为 null */

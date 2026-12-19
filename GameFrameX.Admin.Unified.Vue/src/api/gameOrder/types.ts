@@ -90,7 +90,7 @@ export interface GameOrderResponse {
   /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
   isEnabled?: boolean | null;
   status?: OrderStatusEnum;
-  roleId?: string | null;
+  playerId?: string | null;
   /** @format int32 */
   amount?: number;
   content?: string | null;
@@ -195,7 +195,7 @@ export interface PageGameOrderEntityRequest {
   areaId?: string | null;
   status?: OrderStatusEnum;
   /** 用户 */
-  roleId?: string | null;
+  playerId?: string | null;
   /**
    * 金钱数量
    * @format int32

@@ -31,7 +31,7 @@
         </div>
         <div>
           <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.redeemcode.playerId') }}</div>
-          <div class="break-all">{{ row.roleId || '-' }}</div>
+          <div class="break-all">{{ row.playerId || '-' }}</div>
         </div>
         <div>
           <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.user.userId') }}</div>

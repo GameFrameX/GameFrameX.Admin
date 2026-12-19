@@ -159,7 +159,7 @@ const sandboxOptions = computed(() => [
 
 const searchFields = computed(() => [
   { key: 'status', label: t('message.gameBusiness.order.orderStatus'), type: 'select', options: enumStatusOptions.value, optionLabel: 'label', optionValue: 'value', placeholder: t('message.gameBusiness.order.pleaseSelectOrderStatus') },
-  { key: 'roleId', label: t('message.gameBusiness.order.user'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId') },
+  { key: 'playerId', label: t('message.gameBusiness.order.user'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId') },
   { key: 'amount', label: t('message.gameBusiness.order.moneyAmount'), type: 'number', placeholder: t('message.gameBusiness.order.pleaseEnterMoneyAmount') },
   { key: 'areaId', label: t('message.gameBusiness.role.areaName'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
   { key: 'orderId', label: t('message.gameBusiness.order.thirdPartyOrderId'), type: 'input', placeholder: t('message.gameBusiness.order.pleaseEnterThirdPartyOrderId'), advanced: true },
@@ -250,7 +250,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'status', header: t('message.gameBusiness.order.orderStatus'), width: '100px', bodyKey: 'status'},
   {field: 'amount', header: t('message.gameBusiness.order.moneyAmountCents'), width: '100px', bodyKey: 'amount'},
   {field: 'areaId', header: t('message.gameBusiness.role.areaName'), width: '140px', bodyKey: 'areaId'},
-  {field: 'roleId', header: t('message.gameBusiness.redeemcode.playerId'), width: '120px'},
+  {field: 'playerId', header: t('message.gameBusiness.redeemcode.playerId'), width: '120px'},
   {field: 'accountId', header: t('message.gameBusiness.user.userId'), width: '140px'},
   {field: 'content', header: t('message.gameBusiness.order.orderContent'), width: '200px', bodyKey: 'content'},
   {field: 'payChannel', header: t('message.gameBusiness.order.payChannel'), width: '100px'},
