@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Middleware;

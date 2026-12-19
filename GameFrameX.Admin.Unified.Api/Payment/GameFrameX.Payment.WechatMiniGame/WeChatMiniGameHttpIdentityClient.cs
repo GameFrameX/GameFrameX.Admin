@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using GameFrameX.Payment.Abstractions;
 
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 基于官方 HTTP 接口的 code2Session 实现：GET /sns/jscode2session。

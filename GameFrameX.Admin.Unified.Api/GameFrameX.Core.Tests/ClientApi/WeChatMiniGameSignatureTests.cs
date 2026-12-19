@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Payment.WechatMiniGame;
 using Xunit;
 
 namespace GameFrameX.Core.Tests.ClientApi;

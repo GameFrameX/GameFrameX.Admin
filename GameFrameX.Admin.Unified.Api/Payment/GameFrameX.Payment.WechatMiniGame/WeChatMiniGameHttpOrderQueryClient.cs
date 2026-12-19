@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using GameFrameX.Payment.Abstractions;
 
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 基于官方 HTTP 接口的 pay_v2.queryOrder 实现：先取 access_token，再按用户登录态签名与 pay_sig 发起查询。

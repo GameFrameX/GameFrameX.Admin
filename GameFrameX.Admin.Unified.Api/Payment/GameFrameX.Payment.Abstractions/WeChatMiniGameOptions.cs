@@ -1,4 +1,4 @@
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.Abstractions;
 
 /// <summary>
 /// 一个应用在某个交易环境下的微信小游戏虚拟支付配置。凭据只来自服务端配置，不进数据库、不下发客户端；
@@ -38,7 +38,13 @@ public sealed class WeChatMiniGameOptions
     /// </summary>
     public string OfferId { get; set; } = string.Empty;
 
-    internal string MerchantScope => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+    /// <summary>
+    /// 商户作用域：由应用标识与 OfferId 派生（JSON 数组的 SHA-256 十六进制）；签发支付载荷时绑定到待支付订单，回调与查单据此核对订单归属。
+    /// </summary>
+    /// <remarks>
+    /// Merchant scope derived from the application identifier and the OfferId pair (SHA-256 hex of the JSON array). It is bound to the pending order when a payment payload is issued and is what callbacks and order look-ups compare against.
+    /// </remarks>
+    public string MerchantScope => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
         System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new[] { AppId, OfferId })));
 
     /// <summary>

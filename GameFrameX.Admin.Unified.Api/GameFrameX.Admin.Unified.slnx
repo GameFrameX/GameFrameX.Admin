@@ -25,6 +25,8 @@
         <Project Path="Payment\GameFrameX.Payment.Xsolla\GameFrameX.Payment.Xsolla.csproj"/>
         <Project Path="Payment\GameFrameX.Payment.AliPay\GameFrameX.Payment.AliPay.csproj"/>
         <Project Path="Payment\GameFrameX.Payment.Wechat\GameFrameX.Payment.Wechat.csproj"/>
+        <Project Path="Payment\GameFrameX.Payment.Abstractions\GameFrameX.Payment.Abstractions.csproj"/>
+        <Project Path="Payment\GameFrameX.Payment.WechatMiniGame\GameFrameX.Payment.WechatMiniGame.csproj"/>
     </Folder>
     <Folder Name="/Advertisement/">
         <Project Path="Advertisement\GameFrameX.Advertisement.Abstract\GameFrameX.Advertisement.Abstract.csproj"/>

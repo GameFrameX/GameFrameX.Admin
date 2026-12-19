@@ -1,7 +1,7 @@
 using System.Text.Json;
 using GameFrameX.Entity.Business.Game;
 
-namespace GameFrameX.Client.Api.GamePurchaseOrder.Services;
+namespace GameFrameX.Payment.Abstractions;
 
 /// <summary>
 /// 为某个支付渠道生成建单应答里的支付载荷。实现按渠道隔离，只使用服务端凭据；未取得真实渠道样本的渠道不注册实现，建单阶段即判定渠道不可用。

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
@@ -14,6 +13,8 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.Mvc;
 using SqlSugar;
 
@@ -26,10 +27,10 @@ namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
 {
     /// <summary>道具直购（游戏内）发货推送事件名。</summary>
-    public const string InGameDeliveryEvent = "minigame_game_pay_goods_deliver_notify";
+    public const string InGameDeliveryEvent = WeChatMiniGameDeliveryEvents.InGameDeliveryEvent;
 
     /// <summary>道具直购（商城）发货推送事件名。</summary>
-    public const string MallDeliveryEvent = "minigame_h5_goods_deliver_notify";
+    public const string MallDeliveryEvent = WeChatMiniGameDeliveryEvents.MallDeliveryEvent;
 
     private readonly SqlSugarRepository<GameUserEntity> _users;
     private readonly IWeChatMiniGameIdentityClient _identityClient;
@@ -194,6 +195,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     /// <summary>
     /// 道具直购发货推送验真：先校验微信消息推送签名（安全模式还要解密并核对 AppId），再校验 PayEventSig，
     /// 最后把支付事实按官方字段落库。只有事实已持久记录才回包成功；未绑定或金额不符时按官方约定返回失败让微信重试，由对账补齐。
+    /// 验签与载荷解析由渠道程序集的 WeChatMiniGameDeliveryPushVerifier 完成，本动作只做 HTTP 读写与落库。
     /// </summary>
     /// <returns>微信约定的应答 JSON / WeChat acknowledgement JSON</returns>
     [PublicCallbackEndpoint("wechat", "payment")]
@@ -210,48 +212,36 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             body = await reader.ReadToEndAsync(HttpContext.RequestAborted);
         }
 
-        var timestamp = Request.Query["timestamp"].ToString();
-        var nonce = Request.Query["nonce"].ToString();
-        var plainSignature = Request.Query["signature"].ToString();
-        var messageSignature = Request.Query["msg_signature"].ToString();
-        string message;
-        try
+        var push = WeChatMiniGameDeliveryPushVerifier.VerifyPush(options, body, Request.Query["timestamp"].ToString(),
+            Request.Query["nonce"].ToString(), Request.Query["signature"].ToString(), Request.Query["msg_signature"].ToString());
+        if (!push.Success) return DeliveryFailure(push.Failure!);
+
+        var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(options, push.Message!);
+        if (!delivery.Success || delivery.Fact == null) return DeliveryFailure(delivery.Failure!);
+
+        var applicationId = options.ApplicationId;
+        var fact = new PurchaseOrderPaymentFact
         {
-            using var document = JsonDocument.Parse(body);
-            if (document.RootElement.TryGetProperty("Encrypt", out var encrypted))
-            {
-                if (string.IsNullOrEmpty(messageSignature) || string.IsNullOrEmpty(options.MessagePushEncodingAesKey))
-                {
-                    return DeliveryFailure("安全模式消息缺少 msg_signature 或未配置 EncodingAESKey");
-                }
+            Channel = "wechatminigame",
+            MerchantScope = options.MerchantScope,
+            OutTradeNo = delivery.Fact.OutTradeNo,
+            ProviderTransactionId = delivery.Fact.TransactionId,
+            ProductId = delivery.Fact.ProductId,
+            PayerDigest = delivery.Fact.PayerDigest,
+            AmountMinor = delivery.Fact.AmountMinor,
+            Currency = "CNY",
+            // The signed goods-delivery event has no payment completion timestamp.
+            PaidAt = 0,
 
-                var cipherText = encrypted.GetString() ?? string.Empty;
-                var expected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, cipherText);
-                if (!FixedTimeEquals(expected, messageSignature))
-                {
-                    return DeliveryFailure("消息推送签名校验失败");
-                }
-
-                message = WeChatMiniGameSignature.DecryptPushMessage(options.MessagePushEncodingAesKey, cipherText, options.AppId);
-            }
-            else
-            {
-                if (!string.IsNullOrEmpty(options.MessagePushEncodingAesKey)) return DeliveryFailure("该入口要求安全模式");
-                var expected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, null);
-                if (!FixedTimeEquals(expected, plainSignature))
-                {
-                    return DeliveryFailure("消息推送签名校验失败");
-                }
-
-                message = body;
-            }
-        }
-        catch (Exception exception) when (exception is FormatException or JsonException or InvalidOperationException or CryptographicException)
+        };
+        var outcome = await _paymentService.ConfirmPaidAsync(applicationId, delivery.Fact.Environment, fact);
+        if (outcome.Result == PurchaseOrderTransactionResult.Confirmed || outcome.Result == PurchaseOrderTransactionResult.Duplicate)
         {
-            return DeliveryFailure("消息体解析失败");
+            return outcome.Order?.DeliveryState == PurchaseOrderDeliveryState.Settled ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
         }
 
-        return await HandleDeliveryAsync(options, message);
+        // 未绑定、金额不符或串单：按官方约定返回失败，微信会在其重试窗口内再次投递；对账负责最终补齐。
+        return DeliveryFailure("支付事实未确认：" + outcome.Result);
     }
 
     /// <summary>Verify WeChat's URL registration challenge on the same callback URL.</summary>
@@ -264,9 +254,8 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         var timestamp = Request.Query["timestamp"].ToString();
         var nonce = Request.Query["nonce"].ToString();
         var echo = Request.Query["echostr"].ToString();
-        if (options == null || !long.TryParse(timestamp, out _) || string.IsNullOrEmpty(nonce) || nonce.Length > 256 ||
-            string.IsNullOrEmpty(echo) || echo.Length > 1024 || Request.Query["echostr"].Count != 1 ||
-            !FixedTimeEquals(WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, null), Request.Query["signature"].ToString()))
+        if (options == null || Request.Query["echostr"].Count != 1 ||
+            !WeChatMiniGameDeliveryPushVerifier.VerifyUrlChallenge(options, timestamp, nonce, echo, Request.Query["signature"].ToString()))
             return StatusCode(403);
         Response.Headers.CacheControl = "no-store";
         return Content(echo, "text/plain", Encoding.UTF8);
@@ -285,97 +274,6 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         return options != null && options.IsUsable() && !string.IsNullOrEmpty(options.MessagePushToken) ? options : null;
     }
 
-    private async Task<IActionResult> HandleDeliveryAsync(WeChatMiniGameOptions options, string message)
-    {
-        string eventName;
-        string payload;
-        string payEventSig;
-        try
-        {
-            using var document = JsonDocument.Parse(message);
-            var root = document.RootElement;
-            eventName = root.TryGetProperty("Event", out var eventElement) ? eventElement.GetString() ?? string.Empty : string.Empty;
-            if (eventName != InGameDeliveryEvent)
-            {
-                // 非道具直购发货事件：按微信约定回成功，避免无意义重试。
-                return DeliveryFailure("不支持的事件类型");
-            }
-
-            if (!root.TryGetProperty("MiniGame", out var miniGame))
-            {
-                return DeliveryFailure("缺少 MiniGame 节点");
-            }
-
-            payload = miniGame.TryGetProperty("Payload", out var payloadElement) ? payloadElement.GetString() ?? string.Empty : string.Empty;
-            payEventSig = miniGame.TryGetProperty("PayEventSig", out var sigElement) ? sigElement.GetString() ?? string.Empty : string.Empty;
-        }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
-        {
-            return DeliveryFailure("消息体解析失败");
-        }
-
-        var applicationId = options.ApplicationId;
-
-        var expected = WeChatMiniGameSignature.ComputePayEventSig(options.AppKey, eventName, payload);
-        if (!FixedTimeEquals(expected, payEventSig))
-        {
-            return DeliveryFailure("PayEventSig 校验失败");
-        }
-
-        string outTradeNo;
-        long actualPrice;
-        string transactionId;
-        int env;
-        string productId;
-        string payer;
-        try
-        {
-            using var document = JsonDocument.Parse(payload);
-            var root = document.RootElement;
-            outTradeNo = root.TryGetProperty("OutTradeNo", out var tradeNo) ? tradeNo.GetString() ?? string.Empty : string.Empty;
-            actualPrice = root.TryGetProperty("GoodsInfo", out var goods) && goods.TryGetProperty("ActualPrice", out var price) && price.TryGetInt64(out var value) ? value : 0;
-            productId = root.TryGetProperty("GoodsInfo", out var goodsInfo) && goodsInfo.TryGetProperty("ProductId", out var product) ? product.GetString() ?? string.Empty : string.Empty;
-            transactionId = root.TryGetProperty("WeChatPayInfo", out var payInfo) && payInfo.TryGetProperty("TransactionId", out var transaction) ? transaction.GetString() ?? string.Empty : string.Empty;
-            payer = root.GetProperty("OpenId").GetString() ?? string.Empty;
-            if (goods.GetProperty("Quantity").GetInt32() != 1 || goods.GetProperty("ZoneId").GetString() != options.ZoneId)
-                return DeliveryFailure("道具数量或分区不匹配");
-            env = root.TryGetProperty("Env", out var envElement) && envElement.TryGetInt32(out var envValue) ? envValue : -1;
-        }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
-        {
-            return DeliveryFailure("发货载荷解析失败");
-        }
-
-        if (string.IsNullOrEmpty(outTradeNo) || actualPrice <= 0 || string.IsNullOrEmpty(transactionId) || string.IsNullOrEmpty(productId) || string.IsNullOrEmpty(payer) || env != (options.Environment == "sandbox" ? 1 : 0))
-        {
-            return DeliveryFailure("发货载荷缺少订单号或金额");
-        }
-
-        var environment = env == 1 ? "sandbox" : "release";
-        var fact = new PurchaseOrderPaymentFact
-        {
-            Channel = "wechatminigame",
-            MerchantScope = options.MerchantScope,
-            OutTradeNo = outTradeNo,
-            ProviderTransactionId = transactionId,
-            ProductId = productId,
-            PayerDigest = WeChatMiniGameSignature.PayerDigest(options.AppId, payer),
-            AmountMinor = actualPrice,
-            Currency = "CNY",
-            // The signed goods-delivery event has no payment completion timestamp.
-            PaidAt = 0,
-
-        };
-        var outcome = await _paymentService.ConfirmPaidAsync(applicationId, environment, fact);
-        if (outcome.Result == PurchaseOrderTransactionResult.Confirmed || outcome.Result == PurchaseOrderTransactionResult.Duplicate)
-        {
-            return outcome.Order?.DeliveryState == PurchaseOrderDeliveryState.Settled ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
-        }
-
-        // 未绑定、金额不符或串单：按官方约定返回失败，微信会在其重试窗口内再次投递；对账负责最终补齐。
-        return DeliveryFailure("支付事实未确认：" + outcome.Result);
-    }
-
     private static IActionResult DeliverySuccess()
     {
         return new ContentResult { Content = "{\"ErrCode\":0,\"ErrMsg\":\"Success\"}", ContentType = "application/json", StatusCode = 200 };
@@ -385,10 +283,5 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     {
         var payload = JsonSerializer.Serialize(new { ErrCode = 99999, ErrMsg = reason });
         return new ContentResult { Content = payload, ContentType = "application/json", StatusCode = 200 };
-    }
-
-    private static bool FixedTimeEquals(string left, string right)
-    {
-        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(left), Encoding.UTF8.GetBytes(right));
     }
 }

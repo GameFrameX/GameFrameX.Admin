@@ -144,10 +144,12 @@ GameFrameX.Admin.Unified.Api/
 ├── GameFrameX.Core.BaseInputOutput/ # 기본 입출력 모델
 ├── Payment/                       # 결제 연동(Client API만 참조)
 │   ├── GameFrameX.Payment.Abstract/          # 결제 추상 인터페이스(정의 먼저, 구현 나중)
+│   ├── GameFrameX.Payment.Abstractions/      # 결제 채널 계약(호스트와 채널 어셈블리 공용)
 │   ├── GameFrameX.Payment.AliPay/            # Alipay
 │   ├── GameFrameX.Payment.Apple/             # Apple IAP(인앱 결제 검증)
 │   ├── GameFrameX.Payment.Apple.AppStoreServer/  # App Store Server API v2
 │   ├── GameFrameX.Payment.Google/            # Google Play
+│   ├── GameFrameX.Payment.WechatMiniGame/    # WeChat 미니게임 가상 결제 채널
 │   └── GameFrameX.Payment.Xsolla/            # Xsolla
 ├── Dockerfile.web-api             # Admin API의 Dockerfile(sdk:10.0 → aspnet:10.0)
 ├── Dockerfile.client-api          # Client API의 Dockerfile

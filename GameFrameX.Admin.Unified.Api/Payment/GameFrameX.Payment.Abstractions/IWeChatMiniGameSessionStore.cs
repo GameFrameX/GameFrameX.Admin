@@ -1,8 +1,4 @@
-using GameFrameX.Core.Service.Business;
-using GameFrameX.Entity.Business.Game;
-using SqlSugar;
-
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.Abstractions;
 
 /// <summary>
 /// 微信小游戏会话的读写。session_key 只以密文落库，读取时解密；不写日志、不返回客户端。

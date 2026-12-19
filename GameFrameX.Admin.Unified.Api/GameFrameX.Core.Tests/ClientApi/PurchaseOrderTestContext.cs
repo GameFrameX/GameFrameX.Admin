@@ -2,6 +2,7 @@ using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Payment.Abstractions;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Http.Normalization;

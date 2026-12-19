@@ -1,8 +1,4 @@
-using GameFrameX.Core.Service.Business;
-using GameFrameX.Entity.Business.Game;
-using SqlSugar;
-
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.Abstractions;
 
 /// <summary>
 /// 一次有效的微信小游戏会话。
