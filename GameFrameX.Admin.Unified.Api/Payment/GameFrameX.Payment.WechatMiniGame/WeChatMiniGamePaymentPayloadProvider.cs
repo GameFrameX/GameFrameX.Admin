@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using GameFrameX.Entity.Business.Game;
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.Abstract;
 
 namespace GameFrameX.Payment.WechatMiniGame;
 
@@ -33,7 +32,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     public string Channel => ChannelName;
 
     /// <inheritdoc />
-    public async Task<JsonElement?> CreatePayloadAsync(GamePurchaseOrderEntity order, HttpClient httpClient, CancellationToken cancellationToken)
+    public async Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
         var options = _optionsProvider.Find(order.ApplicationId, order.Environment);
         if (options == null || !options.IsUsable())
@@ -79,7 +78,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// <param name="options">虚拟支付配置 / Virtual payment options</param>
     /// <param name="order">订单 / Order</param>
     /// <returns>支付原串 / Payment source string</returns>
-    internal static string BuildSignData(WeChatMiniGameOptions options, GamePurchaseOrderEntity order)
+    internal static string BuildSignData(WeChatMiniGameOptions options, PurchasePaymentOrder order)
     {
         return JsonSerializer.Serialize(new
         {

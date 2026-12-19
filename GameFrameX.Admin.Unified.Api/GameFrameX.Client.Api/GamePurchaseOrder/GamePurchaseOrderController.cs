@@ -1,7 +1,7 @@
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Result;
 using GameFrameX.Core.Service;
@@ -157,7 +157,7 @@ public sealed class GamePurchaseOrderController : BaseController
             string.Equals(candidate.Channel, order.Channel, StringComparison.OrdinalIgnoreCase));
         JsonElement? payload = provider == null
             ? null
-            : await provider.CreatePayloadAsync(order, _httpClientFactory.CreateClient(nameof(PurchaseOrderCursorCodec)), CancellationToken.None);
+            : await provider.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), _httpClientFactory.CreateClient(nameof(PurchaseOrderCursorCodec)), CancellationToken.None);
         if (payload == null)
         {
             // 意图已持久化：渠道恢复后客户端以原键重放即可取得载荷，不得换键再下单。

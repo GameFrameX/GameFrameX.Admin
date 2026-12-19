@@ -48,7 +48,7 @@ public sealed class WeChatMiniGameDeliveryTests
         var options = Options(applicationId: db.TestApplication.Id);
         var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(options), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
         var order = await CreateOrderAsync(db);
-        var payload = await provider.CreatePayloadAsync(order, new HttpClient(), CancellationToken.None);
+        var payload = await provider.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
         Assert.NotNull(payload);
         var value = payload!.Value;
@@ -72,8 +72,8 @@ public sealed class WeChatMiniGameDeliveryTests
         var withoutSession = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options()), new StubSessionStore(null, null), new PurchaseOrderChannelBinding(db.MainDb));
         var withoutOptions = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(null), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
 
-        Assert.Null(await withoutSession.CreatePayloadAsync(order, new HttpClient(), CancellationToken.None));
-        Assert.Null(await withoutOptions.CreatePayloadAsync(order, new HttpClient(), CancellationToken.None));
+        Assert.Null(await withoutSession.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
+        Assert.Null(await withoutOptions.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
     }
 
     [Fact]

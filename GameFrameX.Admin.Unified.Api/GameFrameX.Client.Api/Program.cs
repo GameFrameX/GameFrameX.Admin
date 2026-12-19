@@ -17,7 +17,7 @@ using GameFrameX.Client.Api.Services.Email;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Client.Api.GameAppVersion.Dto;
 using GameFrameX.Client.Api.RemoteConfig.Dto;

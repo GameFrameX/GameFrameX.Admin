@@ -3,7 +3,7 @@
     <!-- 微信小游戏虚拟支付渠道：签名只经 GameFrameX.Core 的 CanonicalRequestBuilder.HmacSha256，不自带 HMAC 实现。 -->
     <ItemGroup>
         <ProjectReference Include="..\..\GameFrameX.Core\GameFrameX.Core.csproj"/>
-        <ProjectReference Include="..\GameFrameX.Payment.Abstractions\GameFrameX.Payment.Abstractions.csproj"/>
+        <ProjectReference Include="..\GameFrameX.Payment.Abstract\GameFrameX.Payment.Abstract.csproj"/>
     </ItemGroup>
 
 </Project>

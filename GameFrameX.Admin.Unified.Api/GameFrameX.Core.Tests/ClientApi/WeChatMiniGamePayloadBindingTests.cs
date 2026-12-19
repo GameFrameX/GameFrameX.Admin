@@ -23,14 +23,14 @@ public sealed class WeChatMiniGamePayloadBindingTests
         var order = await UnboundOrderAsync(db);
         var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
 
-        var first = await Provider(db, options, "openid-1").CreatePayloadAsync(order, new HttpClient(), CancellationToken.None);
+        var first = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
         var bound = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
 
         Assert.NotNull(first);
         Assert.Equal(WeChatMiniGameSignature.PayerDigest(MiniGameApplicationIdentifier, "openid-1"), bound.ChannelPayerDigest);
         Assert.Equal(options.MerchantScope, bound.MerchantScope);
 
-        var repeated = await Provider(db, options, "openid-1").CreatePayloadAsync(bound, new HttpClient(), CancellationToken.None);
+        var repeated = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(bound), new HttpClient(), CancellationToken.None);
 
         Assert.NotNull(repeated);
         Assert.Equal(first!.Value.GetRawText(), repeated!.Value.GetRawText());
@@ -55,7 +55,7 @@ public sealed class WeChatMiniGamePayloadBindingTests
                 .Where(row => row.Id == order.Id).ExecuteCommandAsync();
         }
 
-        var payload = await Provider(db, options, "openid-1").CreatePayloadAsync(order, new HttpClient(), CancellationToken.None);
+        var payload = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
         Assert.Null(payload);
         var stored = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
@@ -73,7 +73,7 @@ public sealed class WeChatMiniGamePayloadBindingTests
         var digest = WeChatMiniGameSignature.PayerDigest(MiniGameApplicationIdentifier, "openid-1");
         Assert.Equal(digest, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).ChannelPayerDigest);
 
-        var payload = await Provider(db, options, "openid-2").CreatePayloadAsync(order, new HttpClient(), CancellationToken.None);
+        var payload = await Provider(db, options, "openid-2").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
         Assert.Null(payload);
         Assert.Equal(digest, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).ChannelPayerDigest);
@@ -88,7 +88,7 @@ public sealed class WeChatMiniGamePayloadBindingTests
         var otherMerchant = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
         otherMerchant.OfferId = "offer-2-other";
 
-        var payload = await Provider(db, otherMerchant, "openid-1").CreatePayloadAsync(order, new HttpClient(), CancellationToken.None);
+        var payload = await Provider(db, otherMerchant, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
         Assert.Null(payload);
     }

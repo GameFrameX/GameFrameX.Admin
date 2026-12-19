@@ -1,4 +1,4 @@
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.Abstract;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameFrameX.Payment.WechatMiniGame;

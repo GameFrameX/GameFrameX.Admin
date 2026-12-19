@@ -2,7 +2,7 @@ using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Http.Normalization;
@@ -177,7 +177,7 @@ internal sealed class FakePurchasePaymentPayloadProvider : IPurchasePaymentPaylo
 
     public string Channel { get; }
 
-    public Task<JsonElement?> CreatePayloadAsync(GamePurchaseOrderEntity order, HttpClient httpClient, CancellationToken cancellationToken)
+    public Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _calls);
         if (!_available)
@@ -188,7 +188,7 @@ internal sealed class FakePurchasePaymentPayloadProvider : IPurchasePaymentPaylo
         return Task.FromResult<JsonElement?>(JsonSerializer.SerializeToElement(new
         {
             version = 1,
-            channel = order.Channel,
+            channel = Channel,
             outTradeNo = order.PublicOrderId,
             marker = "fake-payload",
         }));

@@ -1,5 +1,5 @@
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.Abstract;
 using SqlSugar;
 
 namespace GameFrameX.Client.Api.GamePurchaseOrder.Services;
@@ -24,7 +24,7 @@ public sealed class PurchaseOrderChannelBinding : IPurchaseOrderChannelBinding
     }
 
     /// <inheritdoc />
-    public async Task<bool> TryBindAsync(GamePurchaseOrderEntity order, string payerDigest, string merchantScope, CancellationToken cancellationToken)
+    public async Task<bool> TryBindAsync(PurchasePaymentOrder order, string payerDigest, string merchantScope, CancellationToken cancellationToken)
     {
         var issuedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var executeResult = await _database.Updateable<GamePurchaseOrderEntity>()
