@@ -42,7 +42,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             // 创建Apple支付订单输出
             var output = new AppleCreateOrderResponse
             {
-                RoleId = entity.RoleId,
+                PlayerId = entity.PlayerId,
                 Sku = entity.Sku,
                 IsNeedPay = true,
             };
@@ -143,9 +143,9 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             }
 
             if (!string.IsNullOrWhiteSpace(appleTransactionData.UserId) &&
-                !string.Equals(entity.RoleId, appleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(entity.PlayerId, appleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
             {
-                return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.RoleId}, 实际: {appleTransactionData.UserId}");
+                return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.PlayerId}, 实际: {appleTransactionData.UserId}");
             }
 
             if (!string.IsNullOrWhiteSpace(appleTransactionData.OrderId) &&
@@ -178,7 +178,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             {
                 IsSuccess = true,
                 Sku = transactionInfo.ProductId,
-                RoleId = appleTransactionData.UserId,
+                PlayerId = appleTransactionData.UserId,
                 OrderId = transactionInfo.TransactionId,
                 ChannelTransactionId = transactionInfo.TransactionId,
                 MerchantOrderId = entity.OrderId,
@@ -356,9 +356,9 @@ public class ApplePaymentHandler : IPaymentChannelHandler
         }
 
         if (!string.IsNullOrWhiteSpace(appleTransactionData.UserId) &&
-            !string.Equals(entity.RoleId, appleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(entity.PlayerId, appleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
         {
-            return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.RoleId}, 实际: {appleTransactionData.UserId}");
+            return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.PlayerId}, 实际: {appleTransactionData.UserId}");
         }
 
         if (!string.IsNullOrWhiteSpace(appleTransactionData.OrderId) &&
@@ -379,7 +379,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
         {
             IsSuccess = true,
             Sku = payload.ProductId,
-            RoleId = appleTransactionData.UserId,
+            PlayerId = appleTransactionData.UserId,
             OrderId = payload.TransactionId,
             ChannelTransactionId = payload.TransactionId,
             MerchantOrderId = entity.OrderId,

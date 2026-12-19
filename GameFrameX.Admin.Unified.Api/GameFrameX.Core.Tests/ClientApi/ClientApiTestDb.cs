@@ -421,7 +421,7 @@ internal sealed class ClientApiTestDb : IDisposable
             Id = orderId,
             ApplicationId = AreaApplication(areaId),
             Status = status,
-            RoleId = roleId.ToString(),
+            PlayerId = roleId.ToString(),
             Amount = (uint)amount,
             Content = JsonHelper.Serialize(new PlayerCreateOrderResponse
             {

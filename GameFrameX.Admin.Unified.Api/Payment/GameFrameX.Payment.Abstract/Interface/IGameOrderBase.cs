@@ -16,7 +16,7 @@ public interface IGameOrderBase
     /// <summary>
     /// 角色ID。必须设置，表示下单用户的角色标识。
     /// </summary>
-    string RoleId { get; set; }
+    string PlayerId { get; set; }
 
     /// <summary>
     /// 账号ID。必须设置，表示下单用户的账号标识。

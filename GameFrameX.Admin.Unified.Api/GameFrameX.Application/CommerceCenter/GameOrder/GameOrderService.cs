@@ -15,7 +15,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     // 订单导出只提供运营页面展示的字段，支付回执与内部交易载荷不进入工作簿。
     private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Id", "Status", "Amount", "AreaId", "RoleId", "AccountId", "Content", "PayChannel",
+        "Id", "Status", "Amount", "AreaId", "PlayerId", "AccountId", "Content", "PayChannel",
         "Sku", "Channel", "IsSandbox", "AdventureSuffix", "OrderId", "SubChannel", "RoleRegisterTime", "CreatedTime",
     };
 
@@ -83,7 +83,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                          .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
                              .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
                          .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.RoleId), u => u.RoleId == input.RoleId)
+                         .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
                          .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
                          .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
@@ -114,7 +114,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                                   .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
                                       .Where(area => area.Id == u.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any())
                                   .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.RoleId), u => u.RoleId == input.RoleId)
+                                  .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
                                   .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
                                   .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)

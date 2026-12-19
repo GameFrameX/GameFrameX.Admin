@@ -40,7 +40,7 @@ public class GameOrderFulfillmentServiceContractTests
 
         Assert.DoesNotContain("AppId", props); // c406-keep（负向断言：旧应用作用域字段不得回归）
         Assert.Contains("OrderId", props);
-        Assert.Contains("RoleId", props);
+        Assert.Contains("PlayerId", props);
         Assert.Contains("AreaId", props);
         Assert.Contains("PayChannel", props);
         Assert.Contains("ProviderTransactionId", props);

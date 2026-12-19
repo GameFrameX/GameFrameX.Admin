@@ -239,7 +239,7 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
             PayChannel = "google",
             ProviderTransactionId = "provider-tx-1",
             Sku = 30001,
-            RoleId = "20001",
+            PlayerId = "20001",
             AreaId = 10001,
             AccountId = "account-1",
             Amount = 100,

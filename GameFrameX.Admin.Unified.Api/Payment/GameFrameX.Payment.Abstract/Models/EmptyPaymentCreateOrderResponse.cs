@@ -14,7 +14,7 @@ internal sealed class EmptyPaymentCreateOrderResponse : IPaymentCreateOrderRespo
 
     public string Sku { get; set; } = string.Empty;
 
-    public string RoleId { get; set; } = string.Empty;
+    public string PlayerId { get; set; } = string.Empty;
 
     public string Token { get; set; } = string.Empty;
 

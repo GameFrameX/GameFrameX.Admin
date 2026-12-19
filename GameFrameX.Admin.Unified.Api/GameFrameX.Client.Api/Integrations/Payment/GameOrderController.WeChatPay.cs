@@ -114,7 +114,7 @@ public partial class GameOrderController
                 return WechatPayFail("金额不匹配");
             }
 
-            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.RoleId));
+            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
             if (gameRoleEntity == null)
             {
                 LogHelper.InfoConsole($"用户角色ID不存在 - {orderId}");

@@ -26,7 +26,7 @@ public class BaseCreateOrderResponse : IPaymentCreateOrderResponse
     /// <summary>
     /// 角色 ID。必须设置，表示下单用户的角色标识。
     /// </summary>
-    public virtual string RoleId { get; set; } = string.Empty;
+    public virtual string PlayerId { get; set; } = string.Empty;
 
     /// <summary>
     /// 支付令牌（用于后续支付验证或处理的令牌）。

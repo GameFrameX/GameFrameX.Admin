@@ -29,7 +29,7 @@ public class GoogleVerifyReceiptResponse : ProductPurchase, IPaymentVerifyReceip
     /// <summary>
     /// 角色 ID
     /// </summary>
-    public string RoleId { get; set; } = string.Empty;
+    public string PlayerId { get; set; } = string.Empty;
 
     /// <summary>
     /// 商户订单号

@@ -51,11 +51,11 @@ public partial class GameOrderShipService
         {
             if (refund.Status == FulfillmentStatusEnum.Pending || refund.DispatchProtocol == "refund-unknown")
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail("退款扣回回执待核对");
-            var roleId = await GetRoleIdAsync(order);
+            var playerId = await GetPlayerIdAsync(order);
             var area = await GetGameAreaAsync(order);
             var request = new PlayerRefundOrderRequest {
                 IdempotencyKey = refund.IdempotencyKey, AccountId = order.AccountId ?? string.Empty, ProductId = order.Sku,
-                OrderId = order.OrderId ?? order.Id.ToString(), RoleId = roleId, IsRecharge = true, IsSandbox = order.IsSandbox ?? false,
+                OrderId = order.OrderId ?? order.Id.ToString(), RoleId = playerId, IsRecharge = true, IsSandbox = order.IsSandbox ?? false,
                 Items = GetPlayerCreateOrderResult(order).RewardsItem, Amount = order.Amount, Channel = order.Channel ?? string.Empty,
                 PayChannel = order.PayChannel ?? string.Empty, Platform = order.Platform ?? string.Empty, Reason = refund.FailureReason ?? string.Empty
             };
@@ -92,7 +92,7 @@ public partial class GameOrderShipService
             if (purchase != null)
             {
                 var amount = checked((int)current.Amount);
-                var role = await GetRoleIdAsync(current);
+                var role = await GetPlayerIdAsync(current);
                 var changed = await _db.Updateable<GameRoleEntity>().SetColumns(row => row.AllRecharge == row.AllRecharge - amount)
                     .Where(row => row.Id == role && row.AllRecharge >= amount).ExecuteCommandAsync();
                 if (changed != 1) throw new InvalidOperationException("采购累充不足，退款结算待核对");

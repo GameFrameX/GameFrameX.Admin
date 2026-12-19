@@ -19,7 +19,7 @@ public sealed class GameOrderBase : IGameOrderBase
     /// <summary>
     /// 角色ID。必须设置，表示下单用户的角色标识。
     /// </summary>
-    public string RoleId { get; set; } = string.Empty;
+    public string PlayerId { get; set; } = string.Empty;
 
     /// <summary>
     /// 账号ID

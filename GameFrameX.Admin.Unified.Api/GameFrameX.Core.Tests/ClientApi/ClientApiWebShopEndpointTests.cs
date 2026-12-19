@@ -434,7 +434,7 @@ public sealed class ClientApiWebShopEndpointTests
             ApplicationId = db.TestApplication.Id,
             Id = 800000000000001,
             OrderId = orderId,
-            RoleId = "3001",
+            PlayerId = "3001",
             AreaId = 2001,
             Sku = 5001,
             AccountId = "1001",

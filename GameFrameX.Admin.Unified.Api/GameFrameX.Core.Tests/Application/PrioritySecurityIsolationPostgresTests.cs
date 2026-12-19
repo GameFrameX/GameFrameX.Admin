@@ -178,20 +178,20 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         var areaB = await InsertAsync(new GameAreaEntity { ApplicationId = b, Name = $"ord-area-b-{marker}", IsEnabled = true });
         var orderA = await InsertAsync(new GameOrderEntity
         {
-            ApplicationId = a, AreaId = areaA.Id, OrderId = $"ORD-A-{marker}", Amount = 111, Status = OrderStatusEnum.NotShipped, RoleId = "101", AccountId = "101",
+            ApplicationId = a, AreaId = areaA.Id, OrderId = $"ORD-A-{marker}", Amount = 111, Status = OrderStatusEnum.NotShipped, PlayerId = "101", AccountId = "101",
         });
         var orderB = await InsertAsync(new GameOrderEntity
         {
-            ApplicationId = b, AreaId = areaB.Id, OrderId = $"ORD-B-{marker}", Amount = 222, Status = OrderStatusEnum.NotShipped, RoleId = "102", AccountId = "102",
+            ApplicationId = b, AreaId = areaB.Id, OrderId = $"ORD-B-{marker}", Amount = 222, Status = OrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102",
         });
         var brokenOrder = await InsertAsync(new GameOrderEntity
         {
-            ApplicationId = b, AreaId = areaA.Id, OrderId = $"ORD-BROKEN-{marker}", Amount = 444, Status = OrderStatusEnum.NotShipped, RoleId = "102", AccountId = "102",
+            ApplicationId = b, AreaId = areaA.Id, OrderId = $"ORD-BROKEN-{marker}", Amount = 444, Status = OrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102",
         });
         // 数据库层检查约束同时阻断无归属（ApplicationId=0）订单脏行写入。
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new GameOrderEntity
         {
-            ApplicationId = 0, AreaId = areaB.Id, OrderId = $"ORD-LEGACY-{marker}", Amount = 333, Status = OrderStatusEnum.NotShipped, RoleId = "102", AccountId = "102",
+            ApplicationId = 0, AreaId = areaB.Id, OrderId = $"ORD-LEGACY-{marker}", Amount = 333, Status = OrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102",
         }));
         var ledgerA = await InsertAsync(new GameOrderFulfillmentEntity
         {
@@ -293,12 +293,12 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
             await InsertAsync(new GameOrderEntity
             {
                 ApplicationId = a, AreaId = areaA.Id, OrderId = $"EXPORT-SECRET-A-{marker}", Amount = 500,
-                Status = OrderStatusEnum.NotShipped, RoleId = "9000", AccountId = "9000", Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
+                Status = OrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
             });
             var orderB = await InsertAsync(new GameOrderEntity
             {
                 ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
-                Status = OrderStatusEnum.NotShipped, RoleId = roleB.Id.ToString(), AccountId = "9001", IsSandbox = true,
+                Status = OrderStatusEnum.NotShipped, PlayerId = roleB.Id.ToString(), AccountId = "9001", IsSandbox = true,
                 Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
             });
 

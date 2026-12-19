@@ -24,7 +24,7 @@ public interface IPaymentCreateOrderResponse
     /// <summary>
     /// 角色 ID（下单用户的角色标识）。
     /// </summary>
-    string RoleId { get; set; }
+    string PlayerId { get; set; }
 
     /// <summary>
     /// 支付令牌（用于后续支付验证或处理的令牌）。

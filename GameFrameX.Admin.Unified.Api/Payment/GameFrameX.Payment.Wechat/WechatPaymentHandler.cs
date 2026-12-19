@@ -74,7 +74,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
             var client = await WechatTenpayClientFactory.GetClientAsync(settings);
             var attachment = JsonSerializer.Serialize(new
             {
-                entity.RoleId,
+                playerId = entity.PlayerId,
                 entity.AreaId,
                 entity.OrderId,
             });
@@ -179,7 +179,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
                     IsSuccess = true,
                     OrderId = entity.OrderId,
                     Sku = entity.Sku,
-                    RoleId = entity.RoleId,
+                    PlayerId = entity.PlayerId,
                     ChannelTransactionId = response.TransactionId ?? string.Empty,
                     MerchantOrderId = entity.OrderId,
                     AccountId = entity.AccountId,
@@ -209,7 +209,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
             IsNeedPay = true,
             OrderId = entity.OrderId,
             Sku = entity.Sku,
-            RoleId = entity.RoleId,
+            PlayerId = entity.PlayerId,
             Token = token,
         };
         return PaymentChannelCreateOrderResponse.Success(entity, output);

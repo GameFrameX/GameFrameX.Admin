@@ -57,7 +57,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                 ProductCode = settings.AliPayProductCode,
                 PassbackParams = JsonHelper.Serialize(new
                 {
-                    entity.RoleId,
+                    playerId = entity.PlayerId,
                     entity.AreaId,
                     entity.OrderId,
                 }),
@@ -79,7 +79,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                 IsNeedPay = true,
                 OrderId = entity.OrderId,
                 Sku = entity.Sku,
-                RoleId = entity.RoleId,
+                PlayerId = entity.PlayerId,
                 Token = response.Body,
             };
 
@@ -139,7 +139,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                     IsSuccess = true,
                     OrderId = entity.OrderId,
                     Sku = entity.Sku,
-                    RoleId = entity.RoleId,
+                    PlayerId = entity.PlayerId,
                     ChannelTransactionId = response.TradeNo ?? string.Empty,
                     MerchantOrderId = entity.OrderId,
                     AccountId = entity.AccountId,

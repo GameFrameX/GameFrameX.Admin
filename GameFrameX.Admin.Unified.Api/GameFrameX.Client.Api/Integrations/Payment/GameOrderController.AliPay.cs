@@ -63,7 +63,7 @@ public partial class GameOrderController
                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
             }
 
-            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.RoleId));
+            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
             if (gameRoleEntity == null)
             {
                 LogHelper.InfoConsole($"用户角色ID不存在 - {orderId}");

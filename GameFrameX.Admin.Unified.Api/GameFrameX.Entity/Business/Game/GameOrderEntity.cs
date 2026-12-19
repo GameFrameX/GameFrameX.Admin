@@ -32,8 +32,8 @@ public class GameOrderEntity : EntityBasic
     /// <summary>
     /// 角色ID
     /// </summary>
-    [SugarColumn(ColumnDescription = "角色ID")]
-    public string RoleId { get; set; } = null!;
+    [SugarColumn(ColumnDescription = "玩家ID")]
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 金钱数量

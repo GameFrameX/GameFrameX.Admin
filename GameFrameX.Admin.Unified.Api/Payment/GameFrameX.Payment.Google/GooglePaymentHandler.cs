@@ -38,7 +38,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
             var output = new GoogleCreateOrderResponse
             {
                 IsNeedPay = true,
-                RoleId = entity.RoleId,
+                PlayerId = entity.PlayerId,
                 Sku = Convert.ToString(entity.Sku),
             };
 
@@ -125,9 +125,9 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
             }
 
             if (!string.IsNullOrWhiteSpace(googleTransactionData.UserId) &&
-                !string.Equals(entity.RoleId, googleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(entity.PlayerId, googleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
             {
-                return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.RoleId}, 实际: {googleTransactionData.UserId}");
+                return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.PlayerId}, 实际: {googleTransactionData.UserId}");
             }
 
             // 验证订单ID（如果提供了）
@@ -185,7 +185,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
             {
                 IsSuccess = true,
                 Sku = purchase.ProductId ?? string.Empty,
-                RoleId = googleTransactionData.UserId,
+                PlayerId = googleTransactionData.UserId,
                 OrderId = purchase.OrderId ?? string.Empty,
                 ChannelTransactionId = purchase.OrderId ?? string.Empty,
                 MerchantOrderId = entity.OrderId,

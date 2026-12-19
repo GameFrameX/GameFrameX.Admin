@@ -284,13 +284,13 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             // 用 decimal 直接比较（uint 隐式提升），避免不可信金额经 decimal→uint 强转溢出抛异常。
             if (data.Money <= 0 || data.Money * 100 != order.Amount)
             {
-                await InsertFailedWebShopOrderAsync(data.OutTradeNo, long.TryParse(order.RoleId, out var snapshotRoleId) ? snapshotRoleId : 0, order.AreaId, order.Sku, "金额不符");
+                await InsertFailedWebShopOrderAsync(data.OutTradeNo, long.TryParse(order.PlayerId, out var snapshotRoleId) ? snapshotRoleId : 0, order.AreaId, order.Sku, "金额不符");
                 return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyAmountMismatch, "支付金额与订单不符");
             }
 
             // ④ 发货商品一律取 Buy 预创建的订单快照（order.Content.RewardsItem），不回读商城商品当前状态：
             // 付款期间商品被修改或下架都不改变本单应发内容，下架也不再阻断发货。
-            var roleId = long.TryParse(order.RoleId, out var parsedRoleId) ? parsedRoleId : 0;
+            var roleId = long.TryParse(order.PlayerId, out var parsedRoleId) ? parsedRoleId : 0;
             var areaId = order.AreaId;
             var orderSnapshot = string.IsNullOrWhiteSpace(order.Content) ? null : JsonHelper.Deserialize<PlayerCreateOrderResponse>(order.Content);
             var snapshotItems = orderSnapshot?.RewardsItem ?? new List<PropertyItemResponse>();
@@ -489,7 +489,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             Sku = input.Id,
             AreaId = input.AreaId,
             OrderId = outTradeNo,
-            RoleId = input.RoleId.ToString(),
+            PlayerId = input.RoleId.ToString(),
             Status = OrderStatusEnum.Unpaid,
             Amount = (uint)(realPrice * 100),
             Content = JsonHelper.Serialize(snapshot),

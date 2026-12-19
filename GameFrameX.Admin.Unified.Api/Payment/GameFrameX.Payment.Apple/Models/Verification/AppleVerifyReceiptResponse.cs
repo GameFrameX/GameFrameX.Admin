@@ -20,7 +20,7 @@ public class AppleVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// <summary>
     /// 角色ID
     /// </summary>
-    public string RoleId { get; set; } = string.Empty;
+    public string PlayerId { get; set; } = string.Empty;
 
     /// <summary>
     /// 订单ID

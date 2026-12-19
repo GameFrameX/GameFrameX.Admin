@@ -310,7 +310,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     private static void CheckOrder(Plan plan, Table table, Row row)
     {
         var area = row.Number("area_id");
-        var roleId = row.Text("role_id");
+        var roleId = row.Text("player_id");
         var roles = plan.Tables.GetValueOrDefault("game_role_entity")?.Rows.Where(role => role.Text("id") == roleId && role.Number("area_id") == area).ToArray() ?? Array.Empty<Row>();
         if (area <= 0 || roles.Length != 1)
         {
@@ -323,7 +323,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         if (table.Name == "game_order_fulfillment_entity" && row.Number("order_id") > 0)
         {
             var order = plan.Tables.GetValueOrDefault("game_order_entity")?.Rows.FirstOrDefault(candidate => candidate.Number("id") == row.Number("order_id"));
-            if (order is not null && (order.Number("area_id") != area || order.Text("role_id") != roleId || order.Text("account_id") != account))
+            if (order is not null && (order.Number("area_id") != area || order.Text("player_id") != roleId || order.Text("account_id") != account))
                 Add(plan, table.Name, row.Key, "FulfillmentIdentityMismatch", "Fulfillment area, role or account differs from its source order.");
         }
     }

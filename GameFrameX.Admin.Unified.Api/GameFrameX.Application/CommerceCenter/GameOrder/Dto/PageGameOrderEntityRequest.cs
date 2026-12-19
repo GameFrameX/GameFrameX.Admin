@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Application.CommerceCenter.GameOrder.Dto;
@@ -5,6 +6,7 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 /// <summary>
 /// 游戏支付订单分页查询输入参数
 /// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class PageGameOrderEntityRequest : BaseAreaPageRequest
 {
     /// <summary>
@@ -15,7 +17,7 @@ public class PageGameOrderEntityRequest : BaseAreaPageRequest
     /// <summary>
     /// 用户
     /// </summary>
-    public string RoleId { get; set; } = null!;
+    public string? PlayerId { get; set; }
 
     /// <summary>
     /// 金钱数量

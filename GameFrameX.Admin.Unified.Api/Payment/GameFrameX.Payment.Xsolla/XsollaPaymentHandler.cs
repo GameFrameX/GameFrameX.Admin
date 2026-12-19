@@ -54,7 +54,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 Sandbox = gameRoleEntity.IsSandbox is true,
             };
 
-            orderParams.User.Id.Value = entity.RoleId;
+            orderParams.User.Id.Value = entity.PlayerId;
             orderParams.Settings.Currency = entity.Country;
             orderParams.User.Email.Value = xsollaPayOptionSetting.XsollaPaymentEmail;
             orderParams.Settings.ExternalId = gameOrderEntity.Id.ToString();
@@ -69,7 +69,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 Token = orderParamsCreateOutput.Token,
                 IsNeedPay = true,
                 OrderId = orderParamsCreateOutput.OrderId.ToString(),
-                RoleId = entity.RoleId,
+                PlayerId = entity.PlayerId,
                 Sku = entity.Sku,
             };
 
@@ -172,7 +172,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
             {
                 IsSuccess = true,
                 OrderId = transaction.TransactionId.ToString(),
-                RoleId = transaction.User.Id,
+                PlayerId = transaction.User.Id,
                 Sku = transaction.Purchase.Items.FirstOrDefault()?.Sku ?? string.Empty,
                 TransactionId = transaction.TransactionId.ToString(),
                 ChannelTransactionId = transaction.TransactionId.ToString(),

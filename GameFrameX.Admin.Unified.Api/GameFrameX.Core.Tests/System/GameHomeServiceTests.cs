@@ -281,7 +281,7 @@ public class GameHomeServiceTests : IDisposable
             DeletedName = string.Empty,
             RowVersion = 0,
             Status = status,
-            RoleId = "role-" + id,
+            PlayerId = "role-" + id,
             Amount = 100,
             Content = "test",
             AreaId = 10001,

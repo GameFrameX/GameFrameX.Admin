@@ -364,7 +364,7 @@ public sealed class GameUserSessionTests
         {
             ApplicationId = FixtureApplicationId,
             AccountId = userId.ToString(),
-            RoleId = userId.ToString(),
+            PlayerId = userId.ToString(),
             AreaId = 0,
             OrderId = orderId,
             Sku = 0,

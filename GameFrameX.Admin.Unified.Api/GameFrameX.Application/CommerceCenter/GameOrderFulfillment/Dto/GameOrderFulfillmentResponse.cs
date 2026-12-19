@@ -4,7 +4,7 @@ namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 
 /// <summary>
 /// 权益发货账本输出参数。投影暴露实体全字段：
-/// Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/RoleId/AreaId/AccountId/Amount）/审计列。
+/// Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
 /// </summary>
 public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Game.GameOrderFulfillmentEntity>
 {
@@ -36,7 +36,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// <summary>
     /// 角色 Id，来自订单。
     /// </summary>
-    public string RoleId { get; set; } = null!;
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 区服 Id，来自订单。

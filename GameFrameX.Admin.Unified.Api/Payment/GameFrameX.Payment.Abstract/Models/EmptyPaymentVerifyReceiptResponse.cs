@@ -14,7 +14,7 @@ internal sealed class EmptyPaymentVerifyReceiptResponse : IPaymentVerifyReceiptR
 
     public string Sku { get; set; } = string.Empty;
 
-    public string RoleId { get; set; } = string.Empty;
+    public string PlayerId { get; set; } = string.Empty;
 
     public string OrderId { get; set; } = string.Empty;
 

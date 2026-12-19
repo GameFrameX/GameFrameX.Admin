@@ -155,7 +155,7 @@ internal static class OperationsApplicationReferences
         if (order.AreaId > 0)
         {
             await AreaAsync(database, order.AreaId, applicationId);
-            if (!long.TryParse(order.RoleId, out var roleId)) NotFound();
+            if (!long.TryParse(order.PlayerId, out var roleId)) NotFound();
             await RoleAsync(database, roleId, order.AreaId, applicationId);
         }
     }

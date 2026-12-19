@@ -34,9 +34,9 @@ internal static class CommerceOwnership
     /// <summary>核验已持久化订单的应用、区服、角色和全局账号关联，拒绝孤立或冲突的历史记录。</summary>
     internal static async Task<bool> OrderFactsMatchAsync(ISqlSugarClient db, GameOrderEntity? order)
     {
-        if (order == null || order.ApplicationId <= 0 || !long.TryParse(order.RoleId, out var roleId)) return false;
+        if (order == null || order.ApplicationId <= 0 || !long.TryParse(order.PlayerId, out var playerId)) return false;
         var area = await db.Queryable<GameAreaEntity>().FirstAsync(x => x.Id == order.AreaId && x.IsDeleted == false);
-        var role = await db.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == roleId && x.IsDeleted == false);
+        var role = await db.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == playerId && x.IsDeleted == false);
         return area != null && area.ApplicationId == order.ApplicationId
             && role != null && role.AreaId == area.Id
             && role.UserId.ToString() == order.AccountId;

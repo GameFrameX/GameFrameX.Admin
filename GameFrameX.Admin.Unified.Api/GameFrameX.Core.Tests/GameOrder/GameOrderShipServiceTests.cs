@@ -316,7 +316,7 @@ public class GameOrderShipServiceTests : IDisposable
             DeletedName = string.Empty,
             RowVersion = 0,
             AreaId = areaId,
-            RoleId = roleId.ToString(),
+            PlayerId = roleId.ToString(),
             Status = status,
             Amount = 100,
             Sku = 30001,

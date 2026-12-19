@@ -99,7 +99,7 @@ public partial class GameOrderController
 
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == xsollaWebHookOrderPaidInput.Order.Id.ToString());
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity)
-                                || gameOrderEntity.RoleId != userId.ToString())
+                                || gameOrderEntity.PlayerId != userId.ToString())
                             {
                                 // 订单信息找不到
                                 Response.StatusCode = 400;

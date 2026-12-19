@@ -6,7 +6,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
 {
     public bool IsSuccess { get; set; }
     public string Sku { get; set; } = string.Empty;
-    public string RoleId { get; set; } = string.Empty;
+    public string PlayerId { get; set; } = string.Empty;
     public string OrderId { get; set; } = string.Empty;
     public string ChannelTransactionId { get; set; } = string.Empty;
     public string MerchantOrderId { get; set; } = string.Empty;

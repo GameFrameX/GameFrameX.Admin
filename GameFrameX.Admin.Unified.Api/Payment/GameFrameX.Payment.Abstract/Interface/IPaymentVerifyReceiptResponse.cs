@@ -24,7 +24,7 @@ public interface IPaymentVerifyReceiptResponse
     /// <summary>
     /// 角色 ID（下单用户的角色唯一标识，通常用于区分不同用户或角色）。
     /// </summary>
-    string RoleId { get; set; }
+    string PlayerId { get; set; }
 
     /// <summary>
     /// 订单 ID（下单后生成的唯一订单标识，部分支付方式可能不存在）。
