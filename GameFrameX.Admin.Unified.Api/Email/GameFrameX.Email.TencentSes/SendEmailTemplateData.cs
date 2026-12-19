@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 
 namespace GameFrameX.Email.TencentSes;
@@ -14,9 +15,9 @@ public sealed class SendEmailTemplateData
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
-    public static SendEmailTemplateData? Parse(string json) => JsonSerializer.Deserialize<SendEmailTemplateData>(json, WireOptions);
+    public static SendEmailTemplateData? Parse(string json) => JsonHelper.Deserialize<SendEmailTemplateData>(json, WireOptions);
 
-    public string ToJson() => JsonSerializer.Serialize(this, WireOptions);
+    public string ToJson() => JsonHelper.Serialize(this, WireOptions);
 
     /// <summary>
     /// 用户名（兜底字段，正文通过该字段携带）。
