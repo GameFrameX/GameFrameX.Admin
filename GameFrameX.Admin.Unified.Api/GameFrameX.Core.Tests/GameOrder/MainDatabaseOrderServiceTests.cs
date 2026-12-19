@@ -13,6 +13,35 @@ namespace GameFrameX.Core.Tests.GameOrder;
 public sealed class MainDatabaseOrderServiceTests
 {
     [Fact]
+    public async Task DirectRefund_UsesOriginalOrder_AndRecordsAuthorizedReason()
+    {
+        using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
+        var db = fixture.Db;
+        db.InitBusinessTables(typeof(GamePurchaseOperatorRequestEntity));
+        var direct = await fixture.CreatePaidOrderAsync();
+        Assert.Equal(1, await fixture.CreateDispatcher().DispatchDueAsync("refund-fixture"));
+        var ledger = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
+        Assert.Equal(direct.GameOrderId, ledger.OrderId);
+        using var authorization = db.AuthorizeAdmin("api/gameOrderFulfillment/refund");
+        var service = new GameOrderFulfillmentService(db.Repository<GameOrderFulfillmentEntity>(), db.Repository<GameOrderEntity>(),
+            null!, null!, new CurrentUserContext(new HttpContextAccessor()));
+        ReadServiceTestAuthorization.Enter("api/gameOrderFulfillment/refund", 555991, db.TestApplication.Id);
+        await Assert.ThrowsAnyAsync<Exception>(() => service.RefundAsync(new() { Id = ledger.Id, Reason = "unapproved actor" }));
+        Assert.Equal(PurchaseOrderRefundState.None, (await fixture.ReloadAsync(direct)).RefundState);
+        var authorized = authorization.For("api/gameOrderFulfillment/refund", service);
+        await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = ledger.Id, Reason = "" }));
+        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().CountAsync());
+        await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = direct.GameOrderId, Reason = "order id is not a ledger id" }));
+        var reply = await authorized.RefundAsync(new() { Id = ledger.Id, Reason = "isolated reconciliation" });
+        Assert.Equal(PurchaseOrderRefundState.Requested, reply.PurchaseOrderState);
+        var audit = await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().SingleAsync();
+        Assert.Equal(direct.Id, audit.PurchaseOrderId);
+        Assert.True(audit.OperatorId > 0);
+        Assert.Equal("isolated reconciliation", audit.Reason);
+        Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+    }
+
+    [Fact]
     public async Task OrderPageAndSummary_UseBusinessFiltersWithinApplication()
     {
         using (var database = new ClientApiTestDb())
@@ -49,7 +78,7 @@ public sealed class MainDatabaseOrderServiceTests
             database.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
             database.MainDb.Insertable(new GameOrderFulfillmentEntity
             {
-                Id = 301, ApplicationId = database.TestApplication.Id, OrderId = 101, AreaId = 10, RoleId = "201", IdempotencyKey = "purchase:101",
+                Id = 301, ApplicationId = database.TestApplication.Id, OrderId = 101, AreaId = 10, PlayerId = "201", IdempotencyKey = "purchase:101",
                 PayChannel = "google", ProviderTransactionId = "tx-101", AccountId = "100", ItemsJson = "[]",
                 Type = FulfillmentTypeEnum.Purchase, Status = FulfillmentStatusEnum.Success,
             }).ExecuteCommand();
