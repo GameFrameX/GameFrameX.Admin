@@ -4,7 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
 using SQLite;
 
 namespace GameFrameX.Client.Api.GrafanaLoki;
@@ -92,7 +91,7 @@ public sealed class GrafanaLokiAnalyticsEntry
     /// <returns>JSON字符串</returns>
     public string GetEventDataJson()
     {
-        return JsonHelper.Serialize(new EventDataWrapper(EventName, EventDataJson));
+        return GrafanaLokiAnalyticsData.Serialize(new EventDataWrapper(EventName, EventDataJson));
     }
 
     /// <summary>
@@ -101,9 +100,7 @@ public sealed class GrafanaLokiAnalyticsEntry
     [Serializable]
     public sealed class EventDataWrapper
     {
-        [JsonPropertyName("event_name")]
         public string EventName { get; set; }
-        [JsonPropertyName("event_data")]
         public string EventData { get; set; }
 
         public EventDataWrapper(string eventName, string eventData)

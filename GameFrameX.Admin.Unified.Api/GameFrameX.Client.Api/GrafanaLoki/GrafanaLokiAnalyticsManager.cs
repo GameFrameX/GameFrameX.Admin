@@ -134,7 +134,7 @@ public static class GrafanaLokiAnalyticsManager
             grafanaLokiAnalyticsDataStreamsItem.Values.Add(values);
         }
 
-        return JsonHelper.Serialize(grafanaLokiAnalyticsData);
+        return grafanaLokiAnalyticsData.ToJson();
     }
 
     private static async Task SendBatchToLoki(List<GrafanaLokiAnalyticsEntry> events)
