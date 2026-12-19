@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏虚拟支付的签名算法（仅依据微信官方文档实现，不含任何推测）：
@@ -122,7 +122,14 @@ public static class WeChatMiniGameSignature
         return Encoding.UTF8.GetString(plain, 20, messageLength);
     }
 
-    internal static string PayerDigest(string appId, string openId)
+    /// <summary>
+    /// 计算付款人摘要：应用标识与 openid 以冒号拼接后的 SHA-256 大写十六进制。
+    /// </summary>
+    /// <remarks>
+    /// Computes the payer digest: the upper-case SHA-256 hex of the application identifier and the openid joined with a colon.
+    /// </remarks>
+    /// <returns>付款人摘要 / Payer digest</returns>
+    public static string PayerDigest(string appId, string openId)
     {
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(appId + ":" + openId)));
     }

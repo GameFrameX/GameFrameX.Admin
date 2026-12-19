@@ -1,4 +1,5 @@
 using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
+using GameFrameX.Payment.Abstractions;
 
 namespace GameFrameX.Client.Api.GamePurchaseOrder.Services;
 
@@ -8,7 +9,7 @@ namespace GameFrameX.Client.Api.GamePurchaseOrder.Services;
 /// <remarks>
 /// Host configuration of the player-direct purchase order contract: cursor signing keys, cursor lifetime and page size bounds.
 /// </remarks>
-public sealed class PurchaseOrderContractOptions
+public sealed class PurchaseOrderContractOptions : IWeChatMiniGameOptionsSource
 {
     /// <summary>
     /// 配置节名称。
@@ -97,7 +98,15 @@ public sealed class PurchaseOrderContractOptions
     /// WeChat mini-game virtual payment options per application and environment. Credentials come only from server configuration;
     /// an incomplete entry makes the channel unavailable.
     /// </remarks>
-    public List<GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.WeChatMiniGameOptions> WeChatMiniGames { get; } = new();
+    public List<GameFrameX.Payment.Abstractions.WeChatMiniGameOptions> WeChatMiniGames { get; } = new();
+
+    /// <summary>
+    /// 渠道程序集经 <see cref="IWeChatMiniGameOptionsSource"/> 读取同一份配置列表；显式桥接，公共属性的类型与配置绑定保持不变。
+    /// </summary>
+    /// <remarks>
+    /// Lets the channel assembly read the same option list through <see cref="IWeChatMiniGameOptionsSource"/>; an explicit bridge that keeps the public property type and configuration binding unchanged.
+    /// </remarks>
+    IReadOnlyList<WeChatMiniGameOptions> IWeChatMiniGameOptionsSource.WeChatMiniGames => WeChatMiniGames;
 
     /// <summary>
     /// 重试退避秒数序列，超过长度后沿用最后一项。

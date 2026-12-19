@@ -1,10 +1,9 @@
 using System.Globalization;
-using SqlSugar;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Payment.Abstractions;
 
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏道具直购的载荷提供者：按官方文档生成 signData、paySig 与 signature。
@@ -13,7 +12,7 @@ namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPayloadProvider
 {
     private const string ChannelName = "wechatminigame";
-    private readonly ISqlSugarClient _database;
+    private readonly IPurchaseOrderChannelBinding _binding;
     private readonly IWeChatMiniGameOptionsProvider _optionsProvider;
     private readonly IWeChatMiniGameSessionStore _sessionStore;
 
@@ -22,9 +21,10 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// </summary>
     /// <param name="optionsProvider">虚拟支付配置读取 / Virtual payment options provider</param>
     /// <param name="sessionStore">会话存储 / Session store</param>
-    public WeChatMiniGamePaymentPayloadProvider(IWeChatMiniGameOptionsProvider optionsProvider, IWeChatMiniGameSessionStore sessionStore, ISqlSugarClient database)
+    /// <param name="binding">订单付款人与商户作用域绑定 / Order payer and merchant scope binding</param>
+    public WeChatMiniGamePaymentPayloadProvider(IWeChatMiniGameOptionsProvider optionsProvider, IWeChatMiniGameSessionStore sessionStore, IPurchaseOrderChannelBinding binding)
     {
-        _database = database;
+        _binding = binding;
         _optionsProvider = optionsProvider;
         _sessionStore = sessionStore;
     }
@@ -55,14 +55,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
         }
 
         var digest = WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId);
-        var issuedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var bound = await _database.Updateable<GamePurchaseOrderEntity>()
-            .SetColumns(row => new GamePurchaseOrderEntity { ChannelPayerDigest = digest, MerchantScope = options.MerchantScope })
-            .Where(row => row.Id == order.Id && row.ApplicationId == order.ApplicationId && row.Environment == order.Environment
-                && row.PaymentState == PurchaseOrderPaymentState.PendingPayment && row.ExpiresAt > issuedAt && row.RefundState == PurchaseOrderRefundState.None
-                && ((row.ChannelPayerDigest == null && row.MerchantScope == "") || (row.ChannelPayerDigest == digest && row.MerchantScope == options.MerchantScope)))
-            .ExecuteCommandAsync(cancellationToken);
-        if (bound != 1) return null;
+        if (!await _binding.TryBindAsync(order, digest, options.MerchantScope, cancellationToken)) return null;
 
         var signData = BuildSignData(options, order);
         var paySig = WeChatMiniGameSignature.ComputeClientPaySig(options.AppKey, signData);

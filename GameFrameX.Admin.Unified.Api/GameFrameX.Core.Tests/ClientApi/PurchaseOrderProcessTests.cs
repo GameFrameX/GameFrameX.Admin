@@ -4,7 +4,7 @@ using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
 using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
@@ -67,7 +67,7 @@ public sealed class PurchaseOrderProcessTests
         options.FulfillmentTargets.Add(new PurchaseOrderFulfillmentTargetOptions { ApplicationId = db.TestApplication.Id, AreaId = 2001,
             Environment = "sandbox", Kid = "local", PrivateKeyPem = keys.PrivateKeyPem });
         var provider = new WeChatMiniGamePaymentPayloadProvider(new WeChatMiniGameDeliveryTests.StubOptionsProvider(
-            WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id)), new WeChatMiniGameDeliveryTests.StubSessionStore("session-key", "openid-1"), db.MainDb);
+            WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id)), new WeChatMiniGameDeliveryTests.StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
         var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
         var orders = new List<GamePurchaseOrderEntity>();
         foreach (var sku in new[] { "100121", "100122" })

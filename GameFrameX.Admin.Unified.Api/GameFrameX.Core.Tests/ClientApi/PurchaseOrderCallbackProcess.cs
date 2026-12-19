@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Payment.Abstractions;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Entity.Business.Game;
 

@@ -1,6 +1,7 @@
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Business.Game;
 using SqlSugar;
+using GameFrameX.Payment.Abstractions;
 
 namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 

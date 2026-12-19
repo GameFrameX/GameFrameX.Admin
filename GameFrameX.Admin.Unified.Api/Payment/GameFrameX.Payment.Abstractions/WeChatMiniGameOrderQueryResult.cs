@@ -1,4 +1,4 @@
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.Abstractions;
 
 /// <summary>
 /// 虚拟支付订单查询（pay_v2.queryOrder）的结果。

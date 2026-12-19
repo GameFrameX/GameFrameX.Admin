@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -45,7 +47,7 @@ public sealed class WeChatMiniGameDeliveryTests
         using var db = new ClientApiTestDb();
         await PurchaseOrderTestContext.SeedAsync(db);
         var options = Options(applicationId: db.TestApplication.Id);
-        var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(options), new StubSessionStore("session-key", "openid-1"), db.MainDb);
+        var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(options), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
         var order = await CreateOrderAsync(db);
         var payload = await provider.CreatePayloadAsync(order, new HttpClient(), CancellationToken.None);
 
@@ -68,8 +70,8 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using var db = new ClientApiTestDb();
         var order = NewOrder();
-        var withoutSession = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options()), new StubSessionStore(null, null), db.MainDb);
-        var withoutOptions = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(null), new StubSessionStore("session-key", "openid-1"), db.MainDb);
+        var withoutSession = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options()), new StubSessionStore(null, null), new PurchaseOrderChannelBinding(db.MainDb));
+        var withoutOptions = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(null), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
 
         Assert.Null(await withoutSession.CreatePayloadAsync(order, new HttpClient(), CancellationToken.None));
         Assert.Null(await withoutOptions.CreatePayloadAsync(order, new HttpClient(), CancellationToken.None));
@@ -169,7 +171,7 @@ public sealed class WeChatMiniGameDeliveryTests
         db.SeedPackage(7001, "minigame-fixture");
         db.InitBusinessTables(typeof(GamePurchaseOrderFulfillmentEntity), typeof(GamePurchaseOrderChannelTransactionEntity));
         var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options(applicationId: db.TestApplication.Id)),
-            new StubSessionStore("session-key", "openid-1"), db.MainDb);
+            new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
         var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(
             PurchaseOrderTestContext.Create(clientRequestId: "00000000-0000-4000-8000-0000000000aa"))));

@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+namespace GameFrameX.Payment.Abstractions;
 
 /// <summary>
 /// 虚拟支付订单查询服务：pay_v2.queryOrder。实现可替换，离线测试用假实现。

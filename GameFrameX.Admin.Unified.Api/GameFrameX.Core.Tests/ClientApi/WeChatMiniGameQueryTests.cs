@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace GameFrameX.Core.Tests.ClientApi;
@@ -24,7 +26,7 @@ public sealed class WeChatMiniGameQueryTests
         var http = new ClientApiRecordingHttpHandler();
         http.SetJson("/cgi-bin/token", "{\"access_token\":\"offline\"}");
         http.SetJson("/wxa/game/queryorderinfo", JsonSerializer.Serialize(new { errcode = 0, out_trade_no = order.PublicOrderId, product_id = order.ProductId, pay_state = 2, transaction_id = "fixture-observed-transaction", pay_finish_time = order.CreatedTime }));
-        var lookup = new WeChatMiniGameOrderLookup(db.MainDb, contract, new WeChatMiniGameOptionsProvider(contract),
+        var lookup = new WeChatMiniGameOrderLookup(db.MainDb, contract, new WeChatMiniGameOptionsProvider(contract.Value),
             new WeChatMiniGameDeliveryTests.StubSessionStore("fixture-session", openId), new WeChatMiniGameHttpOrderQueryClient(
                 new ClientApiTestHttpClientFactory(http), "https://offline.invalid"), TimeProvider.System);
         await lookup.RunAsync(default);
