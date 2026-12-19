@@ -67,6 +67,11 @@ jobs:
 
           echo "== A. Docker.Admin 只读接口"
           api_base=""
+          # 只输出协议类别与是否夹带空白，不输出主机、端口或路径
+          api_trim="$(printf '%s' "${DEPLOY_API_URL}" | tr -d '[:space:]')"
+          api_scheme="$(printf '%s' "${api_trim}" | sed -nE 's#^([A-Za-z][A-Za-z0-9+.-]*)://.*#\1#p' | tr 'A-Z' 'a-z')"
+          echo "API_URL_SCHEME=${api_scheme:-NONE}"
+          if [ "${api_trim}" = "${DEPLOY_API_URL}" ]; then echo "API_URL_WHITESPACE=no"; else echo "API_URL_WHITESPACE=yes"; fi
           case "${DEPLOY_API_URL}" in
             https://*)
               api_base="${DEPLOY_API_URL%%/api/*}"
