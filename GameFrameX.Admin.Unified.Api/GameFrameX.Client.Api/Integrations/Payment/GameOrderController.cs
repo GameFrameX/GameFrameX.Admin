@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.Services.PayVerification;
 using GameFrameX.Client.Api.Services.PublicCallback;
@@ -74,12 +75,25 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext,
             PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext), input.AreaId);
 
+        if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(PRepository.AsSugarClient(), applicationId))
+        {
+            // 已启用直连订单契约的应用不再经旧入口下单，避免同一应用出现两条支付链。
+            return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PayChannelNotSupported, "该应用已启用直连订单契约，旧下单入口已关闭");
+        }
+
         var gameRoleEntity = await PRepository.AsSugarClient().Queryable<GameRoleEntity>().Where(u => u.Id == input.RoleId).FirstAsync();
         if (gameRoleEntity == null || gameRoleEntity.AreaId != input.AreaId)
         {
             return GameApiResult.Error<AddGameOrderEntityResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在");
         }
         await PlayerBusinessScope.RequireAsync(this, gameRoleEntity.UserId, input.AreaId);
+        if (gameRoleEntity.IsSandbox == true &&
+            await U2PurchaseSafetyGate.IsTargetApplicationAsync(PRepository.AsSugarClient(), applicationId) &&
+            U2PurchaseSafetyGate.IsAffectedProduct(input.Sku.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+        {
+            return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PayChannelNotSupported,
+                "该商品暂缓新购；已付订单、余额和已购权益仍保留，可在订单恢复后查询");
+        }
 
         // 调用游戏服务器验证商品ID相关
         var reqPlayerCreateOrderResult = await _httpClient.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.ClientDispatch, "req_player_create_order"), new { RoleId = input.RoleId, ProductId = input.Sku, });
@@ -105,6 +119,7 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         }
 
         var entity = input.Adapt<GameOrderEntity>();
+        entity.PlayerId = input.RoleId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         entity.Id = SnowFlakeIdHelper.Instance.NextId();
         entity.ApplicationId = applicationId;
 
@@ -152,7 +167,7 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         {
             Sku = entity.Sku.ToString(),
             AreaId = entity.AreaId.ToString(),
-            RoleId = entity.RoleId,
+            PlayerId = entity.PlayerId,
             ClientIp = input.ClientIp,
             Country = input.Country,
             OrderId = entity.Id.ToString(),

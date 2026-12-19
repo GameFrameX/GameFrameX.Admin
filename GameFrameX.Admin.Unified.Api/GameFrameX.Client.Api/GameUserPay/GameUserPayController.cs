@@ -1,8 +1,10 @@
+using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.Services.PayVerification;
 using System.Globalization;
 using GameFrameX.Entity.Business.ClientApiConfig;
+using GameFrameX.Entity.Business;
 using GameFrameX.Client.Api.GameUserPay.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
@@ -23,6 +25,9 @@ public class GameUserPayController : BaseController
     /// 对外单号序号（同毫秒并发下单不撞）
     /// </summary>
     private static long _orderSeq;
+
+    /// <summary>旧入口在直连订单契约启用后的统一拒绝文案。</summary>
+    private const string LegacyEntryClosedMessage = "该应用已启用直连订单契约，旧下单、验真与上报入口已关闭";
 
     private readonly Repository<GameOrderEntity> _payOrderRepository;
     private readonly IClientApiOptionsProvider _optionsProvider;
@@ -55,13 +60,24 @@ public class GameUserPayController : BaseController
     public async Task<HttpJsonResultData<GameUserPayCreateResponse>> Create([FromBody] GameUserPayCreateRequest request)
     {
         var applicationId = await RequireScopeAsync(request.UserId);
-        var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
+        if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(_payOrderRepository.AsSugarClient(), applicationId))
+        {
+            return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
+        }
+
         var enableSandbox = await IsSandboxRechargeEnabledAsync();
+        var database = _payOrderRepository.AsSugarClient();
+        if (enableSandbox && await U2PurchaseSafetyGate.IsTargetApplicationAsync(database, applicationId) && U2PurchaseSafetyGate.IsAffectedProduct(request.Sku))
+        {
+            return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported,
+                "该商品暂缓新购；已付订单、余额和已购权益仍保留，可在订单恢复后查询");
+        }
+        var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
         var entity = new GameOrderEntity
         {
             ApplicationId = applicationId,
             AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
-            RoleId = role.Id.ToString(CultureInfo.InvariantCulture),
+            PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
             AreaId = role.AreaId,
             Sku = 0,
             ProductId = request.Sku,
@@ -100,6 +116,10 @@ public class GameUserPayController : BaseController
         var applicationId = await RequireScopeAsync(request.UserId);
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
         var order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.OrderId == request.OrderId && x.AccountId == accountId);
+        var database = _payOrderRepository.AsSugarClient();
+        if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(database, applicationId))
+            return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
+
         if (!await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
         {
             return HttpJsonResultData<GameUserPayVerifyResponse>.Success(new GameUserPayVerifyResponse
@@ -200,7 +220,7 @@ public class GameUserPayController : BaseController
 
     /// <summary>
     /// 支付流水上报只回写对账字段。首次上报可建立未支付订单；已有订单核对应用、玩家、角色归属与渠道。
-    /// 旧客户端省略渠道时沿用订单已绑定的渠道，显式渠道须完全一致。响应 data 为 null。
+    /// 上报渠道必须与订单一致。响应 data 为 null。
     /// </summary>
     /// <param name="request"></param>
     /// <returns></returns>
@@ -214,8 +234,12 @@ public class GameUserPayController : BaseController
     /// <summary>按已认证应用、玩家和支付渠道认领稳定上报键。渠道回调更改订单号后仍可重放，只回写对账字段。</summary>
     internal async Task<HttpJsonResultData<object>> ReportForApplicationAsync(GameUserPayReportRequest request, long applicationId)
     {
-        if (string.IsNullOrWhiteSpace(request.OrderId)) return HttpJsonResultData<object>.ValidationError();
+        if (string.IsNullOrWhiteSpace(request.OrderId) || request.PayChannel <= 0) return HttpJsonResultData<object>.ValidationError();
         var db = _payOrderRepository.AsSugarClient();
+        if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db, applicationId))
+        {
+            return GameApiResult.Error<object>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
+        }
         await db.Ado.BeginTranAsync();
         try
         {
@@ -240,13 +264,13 @@ public class GameUserPayController : BaseController
         }
     }
 
-    /// <summary>优先读取本应用、渠道认领的上报键。找不到时检查全局碰撞及历史订单号，由归属守卫决定是否允许首次认领。</summary>
+    /// <summary>优先读取本应用、渠道认领的上报键。首次上报时检查全局碰撞及当前订单号，由归属守卫决定是否允许首次认领。</summary>
     private async Task<GameOrderEntity?> FindReportedOrderAsync(GameUserPayReportRequest request, long applicationId)
     {
         var channel = request.PayChannel.ToString(CultureInfo.InvariantCulture);
         var candidates = await _payOrderRepository.AsQueryable()
             .Where(row => row.ApplicationId == applicationId && row.ReportKey == request.OrderId)
-            .WhereIF(request.HasPayChannel, row => row.PayChannel == channel)
+            .Where(row => row.PayChannel == channel)
             .Take(2).ToListAsync();
         if (candidates.Count > 1)
             throw new BadHttpRequestException("上报渠道无法确定", StatusCodes.Status403Forbidden);
@@ -264,7 +288,7 @@ public class GameUserPayController : BaseController
             {
                 ApplicationId = applicationId,
                 AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
-                RoleId = role.Id.ToString(CultureInfo.InvariantCulture),
+                PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
                 AreaId = role.AreaId,
                 Sku = 0,
                 ProductId = request.ProductId,
@@ -294,7 +318,7 @@ public class GameUserPayController : BaseController
     /// <summary>并发输家及重复上报均重新核对渠道、应用与玩家，仅允许改写流水事实。</summary>
     private async Task<HttpJsonResultData<object>> UpdateReportAsync(GameOrderEntity order, long applicationId, GameUserPayReportRequest request)
     {
-        var channel = request.HasPayChannel ? request.PayChannel.ToString(CultureInfo.InvariantCulture) : order.PayChannel;
+        var channel = request.PayChannel.ToString(CultureInfo.InvariantCulture);
         var account = request.UserId.ToString(CultureInfo.InvariantCulture);
         if (order.ApplicationId != applicationId || order.AccountId != account || order.PayChannel != channel
             || (order.ReportKey != null && order.ReportKey != request.OrderId)
