@@ -143,13 +143,12 @@ GameFrameX.Admin.Unified.Api/
 ├── GameFrameX.Core.Utility/ # ユーティリティクラス
 ├── GameFrameX.Core.BaseInputOutput/ # 基礎入出力モデル
 ├── Payment/ # 決済連携（Client API のみ参照）
-│ ├── GameFrameX.Payment.Abstract/ # 決済抽象インターフェース（先に定義、後に実装）
-│ ├── GameFrameX.Payment.Abstractions/ # 決済チャネル契約（ホストとチャネルアセンブリで共用）
+│ ├── GameFrameX.Payment.Abstract/ # 決済契約アセンブリ（唯一の決済契約アセンブリ：チャネルハンドラとチャネル共通の直購契約）
 │ ├── GameFrameX.Payment.AliPay/ # Alipay
 │ ├── GameFrameX.Payment.Apple/ # Apple IAP（アプリ内課金検証）
 │ ├── GameFrameX.Payment.Apple.AppStoreServer/ # App Store Server API v2
 │ ├── GameFrameX.Payment.Google/ # Google Play
-│ ├── GameFrameX.Payment.WechatMiniGame/ # WeChat ミニゲーム仮想決済チャネル
+│ ├── GameFrameX.Payment.WechatMiniGame/ # WeChat ミニゲーム仮想決済チャネル（ミニゲーム専用のインターフェース・オプション・モデルを内包）
 │ └── GameFrameX.Payment.Xsolla/ # Xsolla
 ├── Dockerfile.web-api # Admin API の Dockerfile（sdk:10.0 → aspnet:10.0）
 ├── Dockerfile.client-api # Client API の Dockerfile

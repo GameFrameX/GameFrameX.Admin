@@ -143,13 +143,12 @@ GameFrameX.Admin.Unified.Api/
 ├── GameFrameX.Core.Utility/ # 工具類別
 ├── GameFrameX.Core.BaseInputOutput/ # 基礎輸入輸出模型
 ├── Payment/ # 支付整合（僅 Client API 引用）
-│ ├── GameFrameX.Payment.Abstract/ # 支付抽象介面（先定義後實作）
-│ ├── GameFrameX.Payment.Abstractions/ # 支付渠道契約（宿主與渠道組件共用）
+│ ├── GameFrameX.Payment.Abstract/ # 支付契約組件（唯一的支付契約組件：渠道處理器與渠道無關的直購契約）
 │ ├── GameFrameX.Payment.AliPay/ # 支付寶
 │ ├── GameFrameX.Payment.Apple/ # Apple IAP（內購驗證）
 │ ├── GameFrameX.Payment.Apple.AppStoreServer/ # App Store Server API v2
 │ ├── GameFrameX.Payment.Google/ # Google Play
-│ ├── GameFrameX.Payment.WechatMiniGame/ # 微信小遊戲虛擬支付渠道
+│ ├── GameFrameX.Payment.WechatMiniGame/ # 微信小遊戲虛擬支付渠道（自帶小遊戲專屬的介面、選項與模型）
 │ └── GameFrameX.Payment.Xsolla/ # Xsolla
 ├── Dockerfile.web-api # Admin API 的 Dockerfile（sdk:10.0 → aspnet:10.0）
 ├── Dockerfile.client-api # Client API 的 Dockerfile
