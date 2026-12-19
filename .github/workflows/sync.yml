@@ -1,26 +1,185 @@
-name: Sync Github To Image (External)
+name: Read-only deploy precheck (temporary)
+
+# =============================================================================
+# 临时只读预检。本分支用这个文件替换了原「Sync Github To Image」，所以推送本分支
+# 不会触发镜像同步；原同步任务在本分支上不存在，也不会被执行。
+#
+# 目的：用现有 Secrets 只读核对线上部署的前置条件。不构建、不推送、不部署、不同步。
+#   A. Docker.Admin 的只读接口 getList：带 Bearer 与不带请求头的对照，判定实际响应
+#   B. docker.cnb.cool 上 Admin 四个镜像在标签 4ab99f4 的清单访问：匿名与拉取凭据各自的结果
+#
+# 约束：
+#   - 只发 GET 请求，不改 main、密钥、服务器状态或容器
+#   - 只输出分类状态：不输出地址、主机、密钥、令牌、命名空间和响应体
+#   - 只用拉取凭据 DEPLOY_AUTH_*，不使用推送凭据
+#   - 地址不是 https、或与配置的主机不一致时不发请求
+# =============================================================================
 
 on:
-  push:
-    branches:
-      - '**'
-    tags-ignore:
-      - '**'
-  #schedule:
-    # 定时任务，每天 UTC 时间 0 点运行
-    #- cron: "0 0 * * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
-  sync-gitee:
-    # 引用外部仓库的可重用工作流
-    # 格式: {owner}/{repo}/.github/workflows/{filename}@{ref}
-    uses: GameFrameX/public-github-actions/.github/workflows/sync.yml@main
-    with:
-      # 传递参数给外部工作流
-      target_branch: ${{ github.ref_name }}
-      repository_name: ${{ github.repository }}
-      # Gitee 免费版不支持 LFS、本仓图片已转普通文件直存：跳过 LFS 上传防止历史指针阻塞镜像推送
-      skip_lfs: true
-    # 组织级别已配置密钥，可以使用 inherit 继承所有密钥
-    secrets: inherit
+  precheck:
+    name: read-only precheck
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_API_URL: ${{ secrets.DEPLOY_API_URL }}
+      DEPLOY_API_KEY: ${{ secrets.DEPLOY_API_KEY }}
+      DEPLOY_AUTH_USERNAME: ${{ secrets.DEPLOY_AUTH_USERNAME }}
+      DEPLOY_AUTH_PASSWORD: ${{ secrets.DEPLOY_AUTH_PASSWORD }}
+      CNB_REGISTRY: ${{ secrets.CNB_REGISTRY }}
+      CNB_API_IMAGE_NAMESPACE: ${{ secrets.CNB_API_IMAGE_NAMESPACE }}
+      CNB_WEB_IMAGE_NAMESPACE: ${{ secrets.CNB_WEB_IMAGE_NAMESPACE }}
+    steps:
+      - name: Read-only checks
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # curl 的地址与鉴权一律经标准输入的配置流传入：不进进程参数，也不进日志。
+          cq() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; printf '%s' "${s}"; }
+          enc() { jq -rn --arg v "$1" '$v|@uri'; }
+          # request <输出变量名> <curl 配置行>...：发一次 GET。
+          # 状态码写入变量，响应头放入 HDRS，响应体放入 RESP；两者都只在内存里。
+          request() {
+            local out="$1"; shift
+            local raw
+            raw="$(printf '%s\n' "$@" | curl -s -m 30 -o /dev/null -D - -w '\n%{http_code}' -K - 2>/dev/null || true)"
+            HDRS="${raw%$'\n'*}"
+            printf -v "$out" '%s' "${raw##*$'\n'}"
+          }
+          # request_body <输出变量名> <curl 配置行>...：同上，但保留响应体。
+          request_body() {
+            local out="$1"; shift
+            local raw
+            raw="$(printf '%s\n' "$@" | curl -s -m 30 -w '\n%{http_code}' -K - 2>/dev/null || true)"
+            RESP="${raw%$'\n'*}"
+            printf -v "$out" '%s' "${raw##*$'\n'}"
+          }
+          token_of() { printf '%s' "$RESP" | jq -r '.token // .access_token // empty' 2>/dev/null || true; }
+          # classify <jq 过滤器>：只从响应体里取出分类字段；响应体为空或不是 JSON 时也只输出类别
+          classify() {
+            if [ -z "${RESP}" ]; then echo EMPTY_BODY; return; fi
+            printf '%s' "${RESP}" | jq -r "$1" 2>/dev/null || echo NOT_JSON
+          }
+
+          echo "== A. Docker.Admin 只读接口"
+          api_base=""
+          case "${DEPLOY_API_URL}" in
+            https://*)
+              api_base="${DEPLOY_API_URL%%/api/*}"
+              if [ "${api_base}" = "${DEPLOY_API_URL}" ]; then
+                echo "API_URL=REJECTED_UNEXPECTED_SHAPE"
+                api_base=""
+              else
+                echo "API_URL=ACCEPTED"
+              fi
+              ;;
+            "")
+              echo "API_URL=MISSING"
+              ;;
+            *)
+              echo "API_URL=REJECTED_NOT_HTTPS"
+              ;;
+          esac
+          if [ -n "${api_base}" ]; then
+            request no_header "url = \"$(cq "${api_base}/api/containers/getList")\""
+            echo "API_NO_HEADER_HTTP=${no_header}"
+            if [ -n "${DEPLOY_API_KEY}" ]; then
+              request_body with_key \
+                "url = \"$(cq "${api_base}/api/containers/getList")\"" \
+                "header = \"Authorization: Bearer $(cq "${DEPLOY_API_KEY}")\""
+              echo "API_WITH_KEY_HTTP=${with_key}"
+              echo "API_WITH_KEY_CODE=$(classify 'if type == "object" and has("code") then (.code | tostring) else "NO_CODE_FIELD" end')"
+              echo "API_WITH_KEY_DATA_TYPE=$(classify 'if type == "object" and has("data") then (.data | type) else "NO_DATA_FIELD" end')"
+              echo "API_WITH_KEY_DATA_NONEMPTY=$(classify 'if type == "object" and (.data | type) == "array" then (if (.data | length) > 0 then "true" else "false" end) else "n/a" end')"
+              unset RESP
+            else
+              echo "API_KEY=MISSING"
+            fi
+          else
+            echo "API=SKIPPED"
+          fi
+          unset HDRS RESP
+
+          echo "== B. 镜像清单访问（标签 4ab99f4）"
+          # CNB_REGISTRY 可以只写主机名（如 docker.cnb.cool），也可以带 https://；
+          # 带 http://、或夹带路径与查询时视为不安全或不符，不访问。
+          reg_in="${CNB_REGISTRY%/}"
+          reg_host=""
+          case "${reg_in}" in
+            https://*) reg_host="${reg_in#https://}" ;;
+            http://*) echo "REGISTRY=REJECTED_INSECURE" ;;
+            "") echo "REGISTRY=MISSING" ;;
+            *) reg_host="${reg_in}" ;;
+          esac
+          case "${reg_host}" in
+            */*|*\?*|*\&*|*" "*) echo "REGISTRY=REJECTED_UNEXPECTED"; reg_host="" ;;
+          esac
+          if [ -n "${reg_host}" ]; then echo "REGISTRY=ACCEPTED"; fi
+          accept="application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json"
+
+          # check_image <标签> <命名空间> <镜像名>
+          check_image() {
+            local label="$1" ns="$2" name="$3"
+            local repo="${ns}/${name}" tag="4ab99f4"
+            local url="https://${reg_host}/v2/${repo}/manifests/${tag}"
+            local line="IMAGE ${label}:"
+            local direct realm realm_host service realm_ok=""
+            request direct "url = \"$(cq "${url}")\"" "header = \"Accept: ${accept}\""
+            line="${line} ANON_DIRECT=${direct}"
+            realm="$(printf '%s' "${HDRS}" | awk 'tolower($1) == "www-authenticate:" { $1 = ""; print; exit }' | sed -nE 's/.*realm="([^"]+)".*/\1/p')"
+            service="$(printf '%s' "${HDRS}" | awk 'tolower($1) == "www-authenticate:" { $1 = ""; print; exit }' | sed -nE 's/.*service="([^"]+)".*/\1/p')"
+            if [ -z "${realm}" ]; then
+              echo "${line} CHALLENGE=NONE"
+              return
+            fi
+            # 令牌服务必须仍是 https，并且与配置的仓库同主机，否则不向它发请求
+            realm_host="${realm#https://}"
+            realm_host="${realm_host%%/*}"
+            if [ "${realm#https://}" = "${realm}" ] || [ "${realm_host}" != "${reg_host}" ]; then
+              echo "${line} CHALLENGE=REJECTED_UNEXPECTED_REALM"
+              return
+            fi
+            realm_ok=1
+            local token_url="${realm}?service=$(enc "${service}")&scope=$(enc "repository:${repo}:pull")"
+            local anon_tok tok anon
+            request_body anon_tok "url = \"$(cq "${token_url}")\""
+            tok="$(token_of)"
+            if [ -n "${tok}" ]; then
+              request anon "url = \"$(cq "${url}")\"" "header = \"Accept: ${accept}\"" "header = \"Authorization: Bearer $(cq "${tok}")\""
+              line="${line} ANON_TOKEN_MANIFEST=${anon}"
+            else
+              line="${line} ANON_TOKEN_MANIFEST=NO_TOKEN"
+            fi
+            line="${line} ANON_TOKEN_HTTP=${anon_tok}"
+            if [ -n "${DEPLOY_AUTH_USERNAME}" ] && [ -n "${DEPLOY_AUTH_PASSWORD}" ]; then
+              local auth_tok atok auth
+              request_body auth_tok \
+                "url = \"$(cq "${token_url}")\"" \
+                "user = \"$(cq "${DEPLOY_AUTH_USERNAME}"):$(cq "${DEPLOY_AUTH_PASSWORD}")\""
+              atok="$(token_of)"
+              if [ -n "${atok}" ]; then
+                request auth "url = \"$(cq "${url}")\"" "header = \"Accept: ${accept}\"" "header = \"Authorization: Bearer $(cq "${atok}")\""
+                line="${line} AUTH_TOKEN_HTTP=${auth_tok} AUTH_MANIFEST=${auth}"
+              else
+                line="${line} AUTH_TOKEN_HTTP=${auth_tok} AUTH_MANIFEST=NO_TOKEN"
+              fi
+            else
+              line="${line} AUTH_CREDS=MISSING"
+            fi
+            echo "${line}"
+          }
+
+          if [ -n "${reg_host}" ] && [ -n "${CNB_API_IMAGE_NAMESPACE}" ] && [ -n "${CNB_WEB_IMAGE_NAMESPACE}" ]; then
+            check_image web-api "${CNB_API_IMAGE_NAMESPACE}" admin-web-api
+            check_image client-api "${CNB_API_IMAGE_NAMESPACE}" admin-client-api
+            check_image hub-api "${CNB_API_IMAGE_NAMESPACE}" admin-hub-api
+            check_image web-ui "${CNB_WEB_IMAGE_NAMESPACE}" admin-web-ui
+          else
+            echo "IMAGE=SKIPPED"
+          fi
+          unset DEPLOY_API_URL DEPLOY_API_KEY DEPLOY_AUTH_USERNAME DEPLOY_AUTH_PASSWORD CNB_REGISTRY CNB_API_IMAGE_NAMESPACE CNB_WEB_IMAGE_NAMESPACE
+          echo "== done"
