@@ -1,4 +1,4 @@
-using System.Text.Json;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Application.Platform;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
@@ -16,7 +16,7 @@ public class GameRedeemCodeSeedData : ISqlSugarEntitySeedData<GameRedeemCodeEnti
     /// <returns></returns>
     public IEnumerable<GameRedeemCodeEntity> HasData()
     {
-        var contentsJson = JsonSerializer.Serialize(new List<GamePropItem>
+        var contentsJson = JsonHelper.Serialize(new List<GamePropItem>
         {
             new()
             {

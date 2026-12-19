@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Logging;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -200,7 +201,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
 
     private static void RedactSnapshot(object item)
     {
-        var snapshot = global::System.Text.Json.Nodes.JsonNode.Parse(SensitiveLogRedactor.Redact(global::System.Text.Json.JsonSerializer.Serialize(item))!)!;
+        var snapshot = global::System.Text.Json.Nodes.JsonNode.Parse(SensitiveLogRedactor.Redact(JsonHelper.Serialize(item, global::System.Text.Json.JsonSerializerOptions.Default))!)!;
         foreach (var property in item.GetType().GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
         {
             property.SetValue(item, item is GameFrameX.Entity.Log.LogDiffFields && property.Name is "Sql" or "Parameters"

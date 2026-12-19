@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Application;
 using System.Security.Cryptography;
 using System.Text;
@@ -88,7 +89,7 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
             using (var document = JsonDocument.Parse(input.Config))
             {
                 // 归一化：按固定 writer 选项重序列化，消除空白与转义差异，保证同内容 md5 稳定
-                input.Config = JsonSerializer.Serialize(document.RootElement);
+                input.Config = JsonHelper.Serialize(document.RootElement, JsonSerializerOptions.Default);
             }
         }
         catch (JsonException)

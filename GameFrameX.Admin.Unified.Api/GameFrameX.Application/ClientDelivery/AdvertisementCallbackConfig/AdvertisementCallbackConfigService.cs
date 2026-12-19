@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Application;
 using System.Text.Json.Nodes;
 using GameFrameX.Advertisement.Abstract;
@@ -325,12 +326,12 @@ public class AdvertisementCallbackConfigService
 
     private static string BuildParameterPurposeJson(string provider)
     {
-        return JsonSerializer.Serialize(new
+        return JsonHelper.Serialize(new
         {
             provider,
             callbackHandling = "clientApiPublicCallback",
             source = "schema",
-        });
+        }, JsonSerializerOptions.Default);
     }
 
     private static string GetConfigString(string configJson, string key)

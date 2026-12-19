@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Application;
 using System.Globalization;
 using System.Threading;
@@ -336,7 +337,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
             parameters[pair.Key] = pair.Value;
         }
 
-        return JsonSerializer.Serialize(parameters);
+        return JsonHelper.Serialize(parameters, JsonSerializerOptions.Default);
     }
 
     private static bool MatchesServerParameters(string persistedParameters, string overrides)
@@ -349,7 +350,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
     {
         try
         {
-            var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(string.IsNullOrWhiteSpace(parameters) ? "{}" : parameters);
+            var parsed = JsonHelper.Deserialize<Dictionary<string, string>>(string.IsNullOrWhiteSpace(parameters) ? "{}" : parameters, JsonSerializerOptions.Default);
             if (parsed == null || parsed.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null))
             {
                 throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);

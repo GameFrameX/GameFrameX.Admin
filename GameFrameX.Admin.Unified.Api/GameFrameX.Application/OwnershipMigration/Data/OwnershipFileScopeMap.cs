@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -77,11 +78,11 @@ public sealed class OwnershipFileScopeMap
             List<EntryPayload>? payloads;
             if (document.RootElement.ValueKind == JsonValueKind.Array)
             {
-                payloads = JsonSerializer.Deserialize<List<EntryPayload>>(json, JsonOptions);
+                payloads = JsonHelper.Deserialize<List<EntryPayload>>(json, JsonOptions);
             }
             else if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
-                var wrapper = JsonSerializer.Deserialize<DocumentPayload>(json, JsonOptions);
+                var wrapper = JsonHelper.Deserialize<DocumentPayload>(json, JsonOptions);
                 if (wrapper?.Files is null)
                     throw new ArgumentException("MigrationFileScopeMap 对象格式必须包含 files 数组。");
                 payloads = wrapper.Files;

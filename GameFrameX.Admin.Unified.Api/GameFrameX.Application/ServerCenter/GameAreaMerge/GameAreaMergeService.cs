@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game;
 using System.Net;
@@ -199,7 +200,7 @@ public class GameAreaMergeService : IAdminApiController
             return await MutateAsync(input.Id, "dryRun", async (plan, applicationId) =>
             {
                 RequireSnapshot(plan, entity);
-                plan.DryRunReportSnapshot = JsonSerializer.Serialize(report);
+                plan.DryRunReportSnapshot = JsonHelper.Serialize(report, JsonSerializerOptions.Default);
                 plan.Status = GameAreaMergePlanStatus.DryRunCompleted;
                 plan.DryRunTime = Now();
                 plan.ReviewerOperatorId = null;
@@ -307,7 +308,7 @@ public class GameAreaMergeService : IAdminApiController
             }).Where(area => sources.Contains(area.Id) && area.ApplicationId == applicationId && area.IsDeleted == false)
                 .ExecuteCommandAsync();
             if (rows != sources.Length) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-            plan.ExecutionReportSnapshot = JsonSerializer.Serialize(report);
+            plan.ExecutionReportSnapshot = JsonHelper.Serialize(report, JsonSerializerOptions.Default);
             plan.Status = GameAreaMergePlanStatus.Completed;
             plan.CompletedTime = Now();
             plan.FailureMessage = null;

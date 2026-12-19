@@ -1,4 +1,4 @@
-using System.Text.Json;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Entity.Business.Game;
 
 namespace GameFrameX.Application.GmCenter;
@@ -17,7 +17,7 @@ internal static class OperationsParentMutation
         var operation = new OperationsParentMutationEntity
         {
             ApplicationId = applicationId, TargetId = targetId, Route = route,
-            SnapshotJson = JsonSerializer.Serialize(snapshot), Completed = false,
+            SnapshotJson = JsonHelper.Serialize(snapshot, JsonSerializerOptions.Default), Completed = false,
         };
         OperationsApplicationReferences.RequireSingleRow(await database.Insertable(operation).ExecuteCommandAsync());
         return operation;

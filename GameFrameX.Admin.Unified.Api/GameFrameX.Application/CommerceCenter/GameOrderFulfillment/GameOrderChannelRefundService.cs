@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.Exceptions;
@@ -133,7 +134,7 @@ public class GameOrderChannelRefundService
 
         try
         {
-            return JsonSerializer.Deserialize(best.ConfigJson, optionType, ConfigSerializerOptions) as IPaymentOptionSetting;
+            return JsonHelper.Deserialize(best.ConfigJson, optionType, ConfigSerializerOptions) as IPaymentOptionSetting;
         }
         catch (JsonException ex)
         {

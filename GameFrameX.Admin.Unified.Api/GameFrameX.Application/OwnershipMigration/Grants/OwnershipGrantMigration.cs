@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Data;
 using System.Text.Json;
 using GameFrameX.Core.SqlSugar.OwnershipMigration;
@@ -73,7 +74,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
         }
         db.Ado.ExecuteCommand($"CREATE TABLE IF NOT EXISTS {Ledger} (application_id bigint PRIMARY KEY, plan_json text NOT NULL)");
         db.Ado.ExecuteCommand($"INSERT INTO {Ledger} (application_id,plan_json) VALUES (@application,@plan)",
-            new SugarParameter("@application", context.ApplicationId), new SugarParameter("@plan", JsonSerializer.Serialize(plan)));
+            new SugarParameter("@application", context.ApplicationId), new SugarParameter("@plan", JsonHelper.Serialize(plan, JsonSerializerOptions.Default)));
     }
 
     /// <summary>逐模板精确核对应用动作、平台角色动作不收缩、账号 ID 和其他应用原授权；已撤权成员与平台角色新增动作只报告，不重授。</summary>

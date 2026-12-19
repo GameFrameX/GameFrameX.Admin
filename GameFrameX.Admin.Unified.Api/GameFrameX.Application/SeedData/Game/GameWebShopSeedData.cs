@@ -1,4 +1,4 @@
-using System.Text.Json;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Application.Platform;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
@@ -17,7 +17,7 @@ public class GameWebShopSeedData : ISqlSugarEntitySeedData<GameWebShopEntity>
     public IEnumerable<GameWebShopEntity> HasData()
     {
         // 道具列表同为 List<GamePropItem> 内嵌 JSON，统一走 EmbeddedJsonOptions 契约序列化
-        var itemJson = JsonSerializer.Serialize(new List<GamePropItem>
+        var itemJson = JsonHelper.Serialize(new List<GamePropItem>
         {
             new()
             {

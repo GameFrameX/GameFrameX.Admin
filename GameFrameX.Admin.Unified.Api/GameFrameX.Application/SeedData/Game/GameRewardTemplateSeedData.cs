@@ -1,4 +1,4 @@
-using System.Text.Json;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Application.Platform;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
@@ -18,7 +18,7 @@ public class GameRewardTemplateSeedData : ISqlSugarEntitySeedData<GameRewardTemp
     {
         // 奖励明细与兑换码内容同为 List<GamePropItem> 内嵌 JSON，统一走 EmbeddedJsonOptions 序列化
         // （长整型 Id 契约字符串化、PascalCase 键，与后端存储和游戏客户端契约一致）
-        var rewardItemsJson = JsonSerializer.Serialize(new List<GamePropItem>
+        var rewardItemsJson = JsonHelper.Serialize(new List<GamePropItem>
         {
             new()
             {

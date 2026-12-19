@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Log;
@@ -64,7 +65,7 @@ public class AuditRetentionService
         }
 
         result.ElapsedMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - startedAt;
-        _logger.LogInformation("审计日志归档完成：{Summary}", System.Text.Json.JsonSerializer.Serialize(result));
+        _logger.LogInformation("审计日志归档完成：{Summary}", JsonHelper.Serialize(result, System.Text.Json.JsonSerializerOptions.Default));
         return result;
     }
 

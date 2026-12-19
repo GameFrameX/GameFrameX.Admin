@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Security.Cryptography;
 using System.Text;
 using GameFrameX.Application.ClientDelivery.Rollout;
@@ -289,7 +290,7 @@ public sealed class FeatureSwitchDeliveryResolver
                                       row.DeviceWhitelistJson,
                                   })
                                   .ToList();
-        var json = JsonSerializer.Serialize(projection);
+        var json = JsonHelper.Serialize(projection, JsonSerializerOptions.Default);
         return Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
     }
 

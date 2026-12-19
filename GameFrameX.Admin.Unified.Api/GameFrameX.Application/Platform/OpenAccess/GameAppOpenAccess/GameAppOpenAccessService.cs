@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.ComponentModel;
 using GameFrameX.Entity.Business.Game.App;
 using System.Security.Cryptography;
@@ -295,7 +296,7 @@ public class GameAppOpenAccessService : IAdminApiController
         List<string> scopes;
         try
         {
-            scopes = JsonSerializer.Deserialize<List<string>>(scopesJson) ?? new List<string>();
+            scopes = JsonHelper.Deserialize<List<string>>(scopesJson, JsonSerializerOptions.Default) ?? new List<string>();
         }
         catch (JsonException)
         {
@@ -317,7 +318,7 @@ public class GameAppOpenAccessService : IAdminApiController
     /// <returns>JSON 数组字符串。</returns>
     public static string NormalizeScopesJson(List<string> scopes)
     {
-        return JsonSerializer.Serialize(scopes);
+        return JsonHelper.Serialize(scopes, JsonSerializerOptions.Default);
     }
 
     /// <summary>

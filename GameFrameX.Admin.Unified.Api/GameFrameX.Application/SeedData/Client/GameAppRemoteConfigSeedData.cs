@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Entity.Business.Game.RemoteConfig;
 using GameFrameX.Core.SqlSugar;
 
@@ -46,10 +47,10 @@ public class GameAppRemoteConfigSeedData : ISqlSugarEntitySeedData<GameAppRemote
 
         foreach (var record in records)
         {
-            record.ModeContents = JsonSerializer.Serialize(new Dictionary<string, object>
+            record.ModeContents = JsonHelper.Serialize(new Dictionary<string, object>
             {
                 { "formal", new { } },
-            });
+            }, JsonSerializerOptions.Default);
             record.ActiveModeCode = "formal";
         }
 

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Application.OwnershipMigration.Data;
 using GameFrameX.Application.OwnershipMigration.Grants;
@@ -32,7 +33,7 @@ public static class OwnershipMigrationCommand
             var report = coordinator.Run(db, mode, applicationId,
                 bool.TryParse(configuration["MigrationWritesPaused"], out var paused) && paused,
                 configuration["MigrationBackupId"] ?? "");
-            File.WriteAllText(reportPath, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(reportPath, JsonHelper.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
             Environment.ExitCode = report.Result.HasBlockingDifferences ? 2 : 0;
             Console.WriteLine($"归属维护 {mode} 完成；报告：{reportPath}；可切换：{report.CanSwitch}。");
         }
@@ -40,7 +41,7 @@ public static class OwnershipMigrationCommand
         {
             // 数据库异常可能携带 SQL 和连接信息，仅输出异常类型，详细数据交由受控环境诊断。
             if (ownsReport && !string.IsNullOrWhiteSpace(reportPath) && File.Exists(reportPath) && new FileInfo(reportPath).Length == 0)
-                File.WriteAllText(reportPath, JsonSerializer.Serialize(new { Mode = mode, CanSwitch = false, Failure = exception.GetType().Name, Transaction = "结果未确认；必须使用 verify 确认完成标记。" }));
+                File.WriteAllText(reportPath, JsonHelper.Serialize(new { Mode = mode, CanSwitch = false, Failure = exception.GetType().Name, Transaction = "结果未确认；必须使用 verify 确认完成标记。" }, JsonSerializerOptions.Default));
             Console.Error.WriteLine($"归属维护失败：{exception.GetType().Name}；禁止切换，请核对维护参数和受控诊断。");
             Environment.ExitCode = 2;
         }
