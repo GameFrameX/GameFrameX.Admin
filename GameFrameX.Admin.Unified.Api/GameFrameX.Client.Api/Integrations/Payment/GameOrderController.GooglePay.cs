@@ -47,7 +47,7 @@ public partial class GameOrderController
                     return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                 }
 
-                var googleWebHookInput = JsonHelper.Deserialize<GoogleWebHookRequest>(body);
+                var googleWebHookInput = GoogleWebHookRequest.Parse(body);
                 if (googleWebHookInput?.Message == null || string.IsNullOrWhiteSpace(googleWebHookInput.Message.Data))
                 {
                     Response.StatusCode = 400;

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
 
 /// <summary>
@@ -10,7 +8,6 @@ public sealed class GoogleWebHookInputMessage
     /// <summary>
     /// 数据
     /// </summary>
-    [JsonPropertyName("data")]
     public string Data { get; set; } = null!;
 
     /// <summary>

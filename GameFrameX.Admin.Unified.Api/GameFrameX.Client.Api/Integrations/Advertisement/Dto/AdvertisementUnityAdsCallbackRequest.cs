@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Client.Api.Integrations.Advertisement.Dto;
 
 /// <summary>
@@ -11,21 +9,18 @@ public sealed class AdvertisementUnityAdsCallbackRequest
     /// <summary>
     /// 用户/会话 Id（Unity Ads <c>sid</c>，默认参数名）。
     /// </summary>
-    [JsonPropertyName("sid")]
     [FromQuery(Name = "sid")]
     public string Sid { get; set; } = null!;
 
     /// <summary>
     /// 订单 Id（Unity Ads <c>oid</c>，默认参数名，用于幂等去重）。
     /// </summary>
-    [JsonPropertyName("oid")]
     [FromQuery(Name = "oid")]
     public string Oid { get; set; } = null!;
 
     /// <summary>
     /// HMAC 签名（Unity Ads <c>hmac</c>，默认参数名）。
     /// </summary>
-    [JsonPropertyName("hmac")]
     [FromQuery(Name = "hmac")]
     public string Hmac { get; set; } = null!;
 }

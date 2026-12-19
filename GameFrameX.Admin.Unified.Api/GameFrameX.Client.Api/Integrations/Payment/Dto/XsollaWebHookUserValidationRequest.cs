@@ -4,8 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Client.Api.Integrations.Payment.Dto;
 
 /// <summary>
@@ -16,19 +14,16 @@ public sealed class XsollaWebHookUserValidationRequest
     /// <summary>
     /// 
     /// </summary>
-    [JsonPropertyName("notification_type")]
     public string NotificationType { get; set; } = null!;
 
     /// <summary>
     /// 
     /// </summary>
-    [JsonPropertyName("settings")]
     public SettingsInfo Settings { get; set; } = null!;
 
     /// <summary>
     /// 
     /// </summary>
-    [JsonPropertyName("user")]
     public UserInfo User { get; set; } = null!;
 
     /// <summary>
@@ -39,13 +34,11 @@ public sealed class XsollaWebHookUserValidationRequest
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("project_id")]
         public int ProjectId { get; set; }
 
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("merchant_id")]
         public int MerchantId { get; set; }
     }
 
@@ -57,7 +50,6 @@ public sealed class XsollaWebHookUserValidationRequest
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("id")]
         public string Id { get; set; } = null!;
     }
 }

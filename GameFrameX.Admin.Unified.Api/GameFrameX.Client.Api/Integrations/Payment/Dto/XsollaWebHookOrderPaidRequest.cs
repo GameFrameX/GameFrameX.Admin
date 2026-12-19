@@ -4,8 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
-
 namespace GameFrameX.Client.Api.Integrations.Payment.Dto;
 
 /// <summary>
@@ -140,19 +138,16 @@ public class XsollaWebHookOrderPaidRequest
     /// <summary>
     /// 通知类型
     /// </summary>
-    [JsonPropertyName("notification_type")]
     public string NotificationType { get; set; } = null!;
 
     /// <summary>
     /// 订单信息
     /// </summary>
-    [JsonPropertyName("order")]
     public OrderInfo Order { get; set; } = null!;
 
     /// <summary>
     /// 用户信息
     /// </summary>
-    [JsonPropertyName("user")]
     public UserInfo User { get; set; } = null!;
 
     /*/// <summary>
@@ -205,61 +200,51 @@ public class XsollaWebHookOrderPaidRequest
         /// <summary>
         /// 艾克索拉端用户订单的唯一标识符
         /// </summary>
-        [JsonPropertyName("id")]
         public int Id { get; set; }
 
         /// <summary>
         /// 为以下之一  “default”“sandbox”
         /// </summary>
-        [JsonPropertyName("mode")]
         public string Mode { get; set; } = null!;
 
         /// <summary>
         /// 付款货币类型，为以下之一 real(真实)、virtual(虚拟)、unknown(未知)
         /// </summary>
-        [JsonPropertyName("currency_type")]
         public string CurrencyType { get; set; } = null!;
 
         /// <summary>
         /// 订单货币。虚拟货币使用 SKU，真实货币使用三个字母的 ISO 4217 代码
         /// </summary>
-        [JsonPropertyName("currency")]
         public string Currency { get; set; } = null!;
 
         /// <summary>
         /// 基于所选货币的购物车总成本
         /// </summary>
-        [JsonPropertyName("amount")]
         public string Amount { get; set; } = null!;
 
         /// <summary>
         /// 订单状态
         /// </summary>
-        [JsonPropertyName("status")]
         public string Status { get; set; } = null!;
 
         /// <summary>
         /// 平台，为以下值之一： “xsolla”“playstation_network”“xbox_live”“pc_standalone”“nintendo_shop”“google_play”“app_store_ios”“android_standalone”“ios_standalone”“android_other”“ios_other”“pc_other”
         /// </summary>
-        [JsonPropertyName("platform")]
         public string Platform { get; set; } = null!;
 
         /// <summary>
         /// 用户对订单的评论。
         /// </summary>
-        [JsonPropertyName("comment")]
         public string Comment { get; set; } = null!;
 
         /// <summary>
         /// 虚拟货币付款或免费商品的 null 值
         /// </summary>
-        [JsonPropertyName("invoice_id")]
         public string InvoiceId { get; set; } = null!;
 
         /// <summary>
         /// 
         /// </summary>
-        [JsonPropertyName("promotions")]
         public List<string> Promotions { get; set; } = null!;
     }
 
@@ -271,13 +256,11 @@ public class XsollaWebHookOrderPaidRequest
         /// <summary>
         /// 用户 ID
         /// </summary>
-        [JsonPropertyName("external_id")]
         public string ExternalId { get; set; } = null!;
 
         /// <summary>
         /// 用户电子邮件地址
         /// </summary>
-        [JsonPropertyName("email")]
         public string Email { get; set; } = null!;
     }
 

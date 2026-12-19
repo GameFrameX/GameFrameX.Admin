@@ -48,7 +48,7 @@ public partial class GameOrderController
                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
             }
 
-            var xsollaWebHook = JsonHelper.Deserialize<XsollaWebHookRequest>(body);
+            var xsollaWebHook = XsollaWebHookRequest.Parse<XsollaWebHookRequest>(body);
             if (xsollaWebHook != null)
             {
                 switch (xsollaWebHook.NotificationType)
@@ -57,7 +57,7 @@ public partial class GameOrderController
                     // https://developers.xsolla.com/zh/webhooks/operation/user-validation/
                     case "user_validation":
                     {
-                        var userValidationInput = JsonHelper.Deserialize<XsollaWebHookUserValidationRequest>(body);
+                        var userValidationInput = XsollaWebHookRequest.Parse<XsollaWebHookUserValidationRequest>(body);
                         if (userValidationInput != null && long.TryParse(userValidationInput.User.Id, out var userId))
                         {
                             // 用户验证
@@ -84,7 +84,7 @@ public partial class GameOrderController
                     // 游戏服务 支付成功
                     case "order_paid":
                     {
-                        var xsollaWebHookOrderPaidInput = JsonHelper.Deserialize<XsollaWebHookOrderPaidRequest>(body);
+                        var xsollaWebHookOrderPaidInput = XsollaWebHookRequest.Parse<XsollaWebHookOrderPaidRequest>(body);
                         if (xsollaWebHookOrderPaidInput != null && long.TryParse(xsollaWebHookOrderPaidInput.User.ExternalId, out var userId))
                         {
                             // 用户验证

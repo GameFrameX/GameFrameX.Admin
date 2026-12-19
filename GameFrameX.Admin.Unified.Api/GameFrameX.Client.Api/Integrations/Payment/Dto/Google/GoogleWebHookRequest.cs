@@ -4,7 +4,7 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json.Serialization;
+using System.Text.Json;
 
 namespace GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
 
@@ -13,22 +13,27 @@ namespace GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
 /// </summary>
 public sealed class GoogleWebHookRequest
 {
+    private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    public static GoogleWebHookRequest? Parse(string json) => JsonSerializer.Deserialize<GoogleWebHookRequest>(json, WireOptions);
+
     /// <summary>
     /// 消息内容
     /// </summary>
-    [JsonPropertyName("message")]
     public GoogleWebHookInputMessage Message { get; set; } = null!;
 
     /// <summary>
     /// 项目ID，在Google Play 开发者控制台中的应用信息中配置的主题名称
     /// </summary>
-    [JsonPropertyName("subscription")]
     public string Subscription { get; set; } = null!;
 
     /// <summary>Returns a string that represents the current object.</summary>
     /// <returns>A string that represents the current object.</returns>
     public override string ToString()
     {
-        return JsonHelper.Serialize(this);
+        return JsonHelper.Serialize(this, WireOptions);
     }
 }
