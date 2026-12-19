@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Apple.Option;
 using System.Text;
 using System.Text.Json;
@@ -32,7 +33,7 @@ public class AppleReceiptVerificationManager
             exclude_old_transactions = true,
         };
 
-        var json = JsonSerializer.Serialize(requestData);
+        var json = JsonHelper.Serialize(requestData, JsonSerializerOptions.Default);
         var content = new StringContent(json, Encoding.UTF8, "application/json");
 
         // 首先尝试生产环境

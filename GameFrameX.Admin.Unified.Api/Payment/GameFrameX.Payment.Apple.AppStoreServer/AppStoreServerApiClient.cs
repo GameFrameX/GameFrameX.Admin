@@ -152,7 +152,7 @@ public sealed class AppStoreServerApiClient
                 return new T();
             }
 
-            return JsonSerializer.Deserialize<T>(responseBody, WireOptions)!;
+            return JsonHelper.Deserialize<T>(responseBody, WireOptions)!;
         }
 
         await ThrowApiException(response);

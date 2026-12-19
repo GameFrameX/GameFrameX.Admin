@@ -1,3 +1,5 @@
+using GameFrameX.Foundation.Json;
+
 namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
@@ -45,7 +47,7 @@ public sealed class WeChatMiniGameOptions
     /// Merchant scope derived from the application identifier and the OfferId pair (SHA-256 hex of the JSON array). It is bound to the pending order when a payment payload is issued and is what callbacks and order look-ups compare against.
     /// </remarks>
     public string MerchantScope => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new[] { AppId, OfferId })));
+        JsonHelper.SerializeToUtf8Bytes(new[] { AppId, OfferId }, System.Text.Json.JsonSerializerOptions.Default)));
 
     /// <summary>
     /// 虚拟支付 2.0 的分区 ID（zoneId）。

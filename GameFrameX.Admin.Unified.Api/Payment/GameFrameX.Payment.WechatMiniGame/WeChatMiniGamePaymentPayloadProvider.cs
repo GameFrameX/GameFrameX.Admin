@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Text.Json;
 using GameFrameX.Payment.Abstract;
@@ -80,7 +81,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// <returns>支付原串 / Payment source string</returns>
     internal static string BuildSignData(WeChatMiniGameOptions options, PurchasePaymentOrder order)
     {
-        return JsonSerializer.Serialize(new
+        return JsonHelper.Serialize(new
         {
             mode = "goods",
             offerId = options.OfferId,
@@ -92,6 +93,6 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
             productId = order.ProductId,
             goodsPrice = order.AmountMinor,
             outTradeNo = order.PublicOrderId,
-        });
+        }, JsonSerializerOptions.Default);
     }
 }

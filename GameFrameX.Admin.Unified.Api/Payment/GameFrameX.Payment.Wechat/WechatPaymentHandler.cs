@@ -4,6 +4,7 @@
 //
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Foundation.Logger;
 using GameFrameX.Payment.Abstract;
@@ -72,12 +73,12 @@ public class WechatPaymentHandler : IPaymentChannelHandler
         try
         {
             var client = await WechatTenpayClientFactory.GetClientAsync(settings);
-            var attachment = JsonSerializer.Serialize(new
+            var attachment = JsonHelper.Serialize(new
             {
                 playerId = entity.PlayerId,
                 entity.AreaId,
                 entity.OrderId,
-            });
+            }, JsonSerializerOptions.Default);
 
             if (scene == SceneJsapi)
             {
@@ -137,7 +138,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
                 return PaymentChannelCreateOrderResponse.Fail($"微信支付下单失败: {nativeResponse.ErrorMessage}");
             }
 
-            return BuildSuccess(entity, JsonSerializer.Serialize(new { codeUrl = nativeResponse.QrcodeUrl, }));
+            return BuildSuccess(entity, JsonHelper.Serialize(new { codeUrl = nativeResponse.QrcodeUrl, }, JsonSerializerOptions.Default));
         }
         catch (Exception ex)
         {

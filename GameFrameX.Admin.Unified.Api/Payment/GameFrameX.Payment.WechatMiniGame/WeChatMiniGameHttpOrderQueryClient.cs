@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
@@ -38,8 +39,8 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
         }
 
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var body = JsonSerializer.Serialize(new { openid = session.OpenId, ts = timestamp,
-            env = options.Environment == "sandbox" ? 1 : 0, out_trade_no = outTradeNo, offer_id = options.OfferId, zone_id = options.ZoneId, biz_id = 2 });
+        var body = JsonHelper.Serialize(new { openid = session.OpenId, ts = timestamp,
+            env = options.Environment == "sandbox" ? 1 : 0, out_trade_no = outTradeNo, offer_id = options.OfferId, zone_id = options.ZoneId, biz_id = 2 }, JsonSerializerOptions.Default);
         var signature = WeChatMiniGameSignature.ComputeClientSignature(session.SessionKey, body);
         var paySig = WeChatMiniGameSignature.ComputePaySig(options.AppKey, QueryUri, body);
         var url = $"{_baseAddress}{QueryUri}?access_token={Uri.EscapeDataString(accessToken)}&signature={Uri.EscapeDataString(signature)}"
