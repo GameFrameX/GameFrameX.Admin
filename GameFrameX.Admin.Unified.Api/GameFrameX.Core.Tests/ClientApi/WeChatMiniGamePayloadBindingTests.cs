@@ -1,6 +1,5 @@
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Payment.Abstractions;
 using GameFrameX.Payment.WechatMiniGame;
 using Xunit;
 

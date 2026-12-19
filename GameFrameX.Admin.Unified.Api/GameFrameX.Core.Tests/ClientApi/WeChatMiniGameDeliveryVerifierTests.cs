@@ -5,7 +5,6 @@ using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Payment.Abstractions;
 using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

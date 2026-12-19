@@ -1,4 +1,4 @@
-namespace GameFrameX.Payment.Abstractions;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// code2Session 的结果。成功时携带 openid 与 session_key；失败时携带微信错误码与文案。

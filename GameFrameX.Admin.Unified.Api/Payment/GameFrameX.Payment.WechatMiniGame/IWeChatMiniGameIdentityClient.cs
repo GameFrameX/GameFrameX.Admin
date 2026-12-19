@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace GameFrameX.Payment.Abstractions;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏身份服务：用 code 换取 openid 与 session_key。实现可替换，离线测试用假实现，不触达微信线上接口。

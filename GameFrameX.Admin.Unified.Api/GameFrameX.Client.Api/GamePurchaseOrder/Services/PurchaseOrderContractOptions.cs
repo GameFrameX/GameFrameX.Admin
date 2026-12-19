@@ -1,5 +1,5 @@
 using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.WechatMiniGame;
 
 namespace GameFrameX.Client.Api.GamePurchaseOrder.Services;
 
@@ -98,7 +98,7 @@ public sealed class PurchaseOrderContractOptions : IWeChatMiniGameOptionsSource
     /// WeChat mini-game virtual payment options per application and environment. Credentials come only from server configuration;
     /// an incomplete entry makes the channel unavailable.
     /// </remarks>
-    public List<GameFrameX.Payment.Abstractions.WeChatMiniGameOptions> WeChatMiniGames { get; } = new();
+    public List<GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptions> WeChatMiniGames { get; } = new();
 
     /// <summary>
     /// 渠道程序集经 <see cref="IWeChatMiniGameOptionsSource"/> 读取同一份配置列表；显式桥接，公共属性的类型与配置绑定保持不变。

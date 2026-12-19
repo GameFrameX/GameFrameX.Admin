@@ -13,7 +13,6 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Http.Normalization;
-using GameFrameX.Payment.Abstractions;
 using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.Mvc;
 using SqlSugar;

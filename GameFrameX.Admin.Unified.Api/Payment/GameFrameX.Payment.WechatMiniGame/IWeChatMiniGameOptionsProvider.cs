@@ -1,4 +1,4 @@
-namespace GameFrameX.Payment.Abstractions;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏虚拟支付配置的读取入口。配置来自宿主配置节，未配置或不可用的应用一律按渠道不可用处理。

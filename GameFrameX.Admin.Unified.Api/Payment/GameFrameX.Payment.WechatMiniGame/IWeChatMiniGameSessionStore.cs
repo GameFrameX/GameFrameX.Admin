@@ -1,4 +1,4 @@
-namespace GameFrameX.Payment.Abstractions;
+namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏会话的读写。session_key 只以密文落库，读取时解密；不写日志、不返回客户端。

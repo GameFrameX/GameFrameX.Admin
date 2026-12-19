@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using GameFrameX.Payment.Abstractions;
+using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.Service.Business;

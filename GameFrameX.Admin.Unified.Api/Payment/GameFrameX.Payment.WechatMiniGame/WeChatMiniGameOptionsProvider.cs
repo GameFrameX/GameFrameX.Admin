@@ -1,5 +1,3 @@
-using GameFrameX.Payment.Abstractions;
-
 namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>

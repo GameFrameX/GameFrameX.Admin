@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
-using GameFrameX.Payment.Abstractions;
 using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.WebUtilities;
 

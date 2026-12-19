@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
-using GameFrameX.Payment.Abstractions;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
