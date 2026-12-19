@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -49,7 +50,7 @@ public sealed class PurchaseOrderCursorCodec
     /// <returns>不透明游标 / Opaque cursor</returns>
     public string Encode(long snapshotId, int offset)
     {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(new CursorPayload { SnapshotId = snapshotId, Offset = offset });
+        var payload = JsonHelper.SerializeToUtf8Bytes(new CursorPayload { SnapshotId = snapshotId, Offset = offset }, JsonSerializerOptions.Default);
         var signingKey = _options.CursorSigningKeys.Last(key => key.Length >= MinKeyLength);
         return Base64Url(payload) + "." + Base64Url(Hmac(signingKey, payload));
     }
@@ -96,7 +97,7 @@ public sealed class PurchaseOrderCursorCodec
 
         try
         {
-            var decoded = JsonSerializer.Deserialize<CursorPayload>(payload);
+            var decoded = JsonHelper.DeserializeFromUtf8Bytes<CursorPayload>(payload, JsonSerializerOptions.Default);
             if (decoded == null || decoded.Version != 1 || decoded.SnapshotId <= 0 || decoded.Offset < 0)
             {
                 return false;

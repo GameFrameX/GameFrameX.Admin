@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -138,7 +139,7 @@ public static class PurchaseOrderFulfillmentProtocol
 
     /// <summary>读取游戏服回执。</summary>
     public static PurchaseOrderFulfillAcknowledgement? ReadAcknowledgement(string body) =>
-        JsonSerializer.Deserialize<PurchaseOrderFulfillAcknowledgement>(body, WireJson);
+        JsonHelper.Deserialize<PurchaseOrderFulfillAcknowledgement>(body, WireJson);
 
     /// <summary>
     /// 把对象序列化为紧凑 JSON 字节（按 Web 规则命名，null 值省略）。
@@ -150,7 +151,7 @@ public static class PurchaseOrderFulfillmentProtocol
     /// <returns>JSON 字节 / JSON bytes</returns>
     public static byte[] Serialize(object value)
     {
-        return JsonSerializer.SerializeToUtf8Bytes(value, WireJson);
+        return JsonHelper.SerializeToUtf8Bytes(value, WireJson);
     }
 }
 

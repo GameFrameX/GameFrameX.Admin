@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Client.Api.GameRole.Services;
 using System.Text.Json;
 using GameFrameX.Client.Api.GameUserArchive.Models;
@@ -297,7 +298,7 @@ public class GameUserArchiveController : BaseController
     private static void ApplyUploadState(GameUserArchiveEntity entity, GameUserArchiveUploadRequest request,
         Dictionary<string, List<string>> branches, long newSyncTime)
     {
-        entity.BranchesJson = JsonSerializer.Serialize(branches);
+        entity.BranchesJson = JsonHelper.Serialize(branches, JsonSerializerOptions.Default);
         entity.SyncTime = newSyncTime;
         var user = request.User.FirstOrDefault();
         if (user != null)

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Collections.Concurrent;
 using System.Text.Json;
 
@@ -170,7 +171,7 @@ public sealed class PurchaseOrderCatalogDocument
                     ["selectionKeys"] = item.SelectionKeys.OrderBy(selectionKey => selectionKey, StringComparer.Ordinal).ToArray(),
                     ["exclusivityGroup"] = item.ExclusivityGroup,
                     ["status"] = item.Status,
-                    ["grantSpec"] = JsonSerializer.Deserialize<JsonElement>(item.GrantSpecJson),
+                    ["grantSpec"] = JsonHelper.Deserialize<JsonElement>(item.GrantSpecJson, JsonSerializerOptions.Default),
                 };
                 if (item.PurchaseKind != null) fields["purchaseKind"] = item.PurchaseKind;
                 return fields;

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
@@ -95,7 +96,7 @@ public static class PurchaseOrderIntentParser
             ["channel"] = channel,
             ["catalogVersion"] = catalogVersion,
             ["seasonId"] = seasonId,
-            ["selection"] = selectionJson == null ? null : JsonSerializer.Deserialize<JsonElement>(selectionJson),
+            ["selection"] = selectionJson == null ? null : JsonHelper.Deserialize<JsonElement>(selectionJson, JsonSerializerOptions.Default),
         }));
 
         return new PurchaseOrderIntent

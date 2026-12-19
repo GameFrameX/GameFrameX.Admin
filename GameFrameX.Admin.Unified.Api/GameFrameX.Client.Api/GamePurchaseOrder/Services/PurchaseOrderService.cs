@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -117,12 +118,12 @@ public sealed class PurchaseOrderService
     public async Task<GamePurchaseOrderEntity> CreateAsync(PurchaseOrderScope scope, GamePurchaseOrderPolicyEntity policy,
         PurchaseOrderIntent intent, PurchaseOrderCatalogItem item, PurchaseOrderCaller caller)
     {
-        var qualificationKey = item.OncePerSeason ? PurchaseOrderCanonicalJson.Sha256Hex(JsonSerializer.Serialize(new[]
+        var qualificationKey = item.OncePerSeason ? PurchaseOrderCanonicalJson.Sha256Hex(JsonHelper.Serialize(new[]
         {
             scope.ApplicationId.ToString(System.Globalization.CultureInfo.InvariantCulture), scope.Environment,
             scope.AccountId, scope.PlayerId, scope.AreaId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             item.ExclusivityGroup, intent.SeasonId
-        })) : null;
+        }, JsonSerializerOptions.Default)) : null;
         var lockKey = scope.ApplicationId + "|" + scope.Environment + "|" + scope.AccountId + "|" + intent.ClientRequestId;
         await _database.Ado.BeginTranAsync();
         try
@@ -312,7 +313,7 @@ public sealed class PurchaseOrderService
                     PlayerId = scope.PlayerId,
                     AreaId = scope.AreaId,
                     AsOf = asOf,
-                    MemberOrderIds = JsonSerializer.Serialize(memberIds),
+                    MemberOrderIds = JsonHelper.Serialize(memberIds, JsonSerializerOptions.Default),
                     ExpiresAt = now + Math.Max(1, _options.CursorLifetimeMinutes) * 60L,
                 }).ExecuteReturnEntityAsync();
                 snapshotId = snapshot.Id;

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Globalization;
 using GameFrameX.Client.Api.GameUserSession.Models;
 using GameFrameX.Client.Api.GameUserSession.Dto;
@@ -202,7 +203,7 @@ public class GameUserSessionController : BaseController
             }
         }
 
-        return System.Text.Json.JsonSerializer.Serialize(config);
+        return JsonHelper.Serialize(config, System.Text.Json.JsonSerializerOptions.Default);
     }
 
     private static long CreateSessionId()

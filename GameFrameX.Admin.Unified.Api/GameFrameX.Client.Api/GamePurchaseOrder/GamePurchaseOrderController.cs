@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
@@ -337,7 +338,7 @@ public sealed class GamePurchaseOrderController : BaseController
 
         var selectionKeys = intent.SelectionJson == null
             ? new List<string>()
-            : JsonSerializer.Deserialize<SortedDictionary<string, string>>(intent.SelectionJson)!.Keys.ToList();
+            : JsonHelper.Deserialize<SortedDictionary<string, string>>(intent.SelectionJson, JsonSerializerOptions.Default)!.Keys.ToList();
         if (!item.SelectionKeys.OrderBy(key => key, StringComparer.Ordinal).SequenceEqual(selectionKeys.OrderBy(key => key, StringComparer.Ordinal)))
         {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidRequest);

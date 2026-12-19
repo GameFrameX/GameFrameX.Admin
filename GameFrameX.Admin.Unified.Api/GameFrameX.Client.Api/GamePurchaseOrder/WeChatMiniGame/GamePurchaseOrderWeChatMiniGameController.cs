@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -280,7 +281,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
 
     private static IActionResult DeliveryFailure(string reason)
     {
-        var payload = JsonSerializer.Serialize(new { ErrCode = 99999, ErrMsg = reason });
+        var payload = JsonHelper.Serialize(new { ErrCode = 99999, ErrMsg = reason }, JsonSerializerOptions.Default);
         return new ContentResult { Content = payload, ContentType = "application/json", StatusCode = 200 };
     }
 }
