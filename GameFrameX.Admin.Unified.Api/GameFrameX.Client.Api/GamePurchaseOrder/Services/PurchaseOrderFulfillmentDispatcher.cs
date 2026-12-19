@@ -1,0 +1,367 @@
+using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
+using SqlSugar;
+
+namespace GameFrameX.Client.Api.GamePurchaseOrder.Services;
+
+/// <summary>
+/// 履约投递器：按租约领取到期意图，向订单绑定区服的游戏服发送签名通知或核对回执，并按应答推进状态。
+/// 只有字段匹配的持久回执才结算；传输失败与未知应答一律按原意图退避重试，绝不换键或新发。
+/// </summary>
+/// <remarks>
+/// Fulfillment dispatcher: leases due intents, sends signed notifications or verifies receipts with the game server bound to the order's area,
+/// and advances states from the responses. Only a field-matching persistent receipt settles; transport failures and unknown responses are
+/// always retried with back-off on the original intent, never with a new key or a new grant.
+/// </remarks>
+public sealed class PurchaseOrderFulfillmentDispatcher
+{
+    private const string LedgerProtocol = "purchase-order-v1";
+
+    private readonly ISqlSugarClient _database;
+    private readonly PurchaseOrderFulfillmentClient _client;
+    private readonly PurchaseOrderContractOptions _options;
+    private readonly TimeProvider _clock;
+
+    /// <summary>
+    /// 创建投递器。
+    /// </summary>
+    /// <remarks>
+    /// Creates the dispatcher.
+    /// </remarks>
+    /// <param name="database">主库连接 / Main database connection</param>
+    /// <param name="client">履约协议客户端 / Fulfillment protocol client</param>
+    /// <param name="options">契约配置 / Contract options</param>
+    /// <param name="clock">时钟 / Clock</param>
+    public PurchaseOrderFulfillmentDispatcher(ISqlSugarClient database, PurchaseOrderFulfillmentClient client, PurchaseOrderContractOptions options, TimeProvider clock)
+    {
+        _database = database;
+        _client = client;
+        _options = options;
+        _clock = clock;
+    }
+
+    /// <summary>
+    /// 领取并处理到期的意图，返回实际处理的条数。多个实例可并发调用：租约由数据库条件更新仲裁，同一意图同一时刻只有一个持有者。
+    /// </summary>
+    /// <remarks>
+    /// Leases and processes due intents and returns how many were handled. Multiple instances may call concurrently: leases are arbitrated by
+    /// conditional database updates so one intent has at most one holder at a time.
+    /// </remarks>
+    /// <param name="workerId">持有者标识 / Holder identifier</param>
+    /// <param name="limit">单次最多领取条数 / Maximum intents to lease per call</param>
+    /// <param name="cancellationToken">取消令牌 / Cancellation token</param>
+    /// <returns>实际处理条数 / Number of intents handled</returns>
+    public async Task<int> DispatchDueAsync(string workerId, int limit = 50, CancellationToken cancellationToken = default)
+    {
+        var now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        var due = await _database.Queryable<GamePurchaseOrderFulfillmentEntity>()
+            .Where(intent => (intent.State == PurchaseOrderDeliveryState.Pending || intent.State == PurchaseOrderDeliveryState.AwaitingReceipt || intent.State == PurchaseOrderDeliveryState.InFlight)
+                             && intent.NextAttemptAt <= now && intent.LeaseUntil <= now)
+            .OrderBy(intent => intent.NextAttemptAt)
+            .Take(limit)
+            .ToListAsync();
+        var handled = 0;
+        foreach (var candidate in due)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var owner = Guid.NewGuid().ToString("N");
+            if (!await TryLeaseAsync(candidate.Id, owner, now))
+            {
+                continue;
+            }
+
+            var intent = await _database.Queryable<GamePurchaseOrderFulfillmentEntity>().Where(row => row.Id == candidate.Id).FirstAsync();
+            if (intent == null || intent.LeaseOwner != owner)
+            {
+                continue;
+            }
+
+            try
+            {
+                await ProcessAsync(intent, owner, cancellationToken);
+                handled++;
+            }
+            finally
+            {
+                await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
+                    .SetColumns(row => new GamePurchaseOrderFulfillmentEntity { LeaseOwner = null, LeaseUntil = 0 })
+                    .Where(row => row.Id == intent.Id && row.LeaseOwner == owner)
+                    .ExecuteCommandAsync();
+            }
+        }
+
+        return handled;
+    }
+
+    private async Task<bool> TryLeaseAsync(long intentId, string workerId, long now)
+    {
+        var leaseUntil = now + Math.Max(5, _options.FulfillmentLeaseSeconds);
+        var affected = await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
+            .SetColumns(row => new GamePurchaseOrderFulfillmentEntity { LeaseOwner = workerId, LeaseUntil = leaseUntil })
+            .Where(row => row.Id == intentId && row.LeaseUntil <= now
+                          && (row.State == PurchaseOrderDeliveryState.Pending || row.State == PurchaseOrderDeliveryState.AwaitingReceipt || row.State == PurchaseOrderDeliveryState.InFlight))
+            .ExecuteCommandAsync();
+        return affected == 1;
+    }
+
+    private async Task ProcessAsync(GamePurchaseOrderFulfillmentEntity intent, string workerId, CancellationToken cancellationToken)
+    {
+        var now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        var order = await _database.Queryable<GamePurchaseOrderEntity>().Where(row => row.Id == intent.PurchaseOrderId).FirstAsync();
+        if (order == null)
+        {
+            await MoveToReviewAsync(intent, order, "order-missing");
+            return;
+        }
+
+        // 退款意图先到且尚未授予：冻结意图交人工核对，不自动发放也不自动扣回。
+        var frozen = order.RefundState is PurchaseOrderRefundState.Requested or PurchaseOrderRefundState.Confirmed;
+        if (frozen && intent.State == PurchaseOrderDeliveryState.Pending)
+        {
+            await MoveToReviewAsync(intent, order, "refund-freeze");
+            return;
+        }
+
+        if (intent.State is PurchaseOrderDeliveryState.AwaitingReceipt or PurchaseOrderDeliveryState.InFlight)
+        {
+            // 应答曾丢失或未知：先按原意图向游戏服核对，持久肯定回执即入账；明确拒绝转人工；查无或传输失败则在同一轮按原意图重投。
+            var receipt = await _client.QueryReceiptAsync(order, intent, await ResolveBaseUrlAsync(order.AreaId), cancellationToken);
+            var receiptVerdict = Classify(receipt, intent, order);
+            if (receiptVerdict == Verdict.Settle)
+            {
+                await SettleAsync(intent, order, receipt.Ack!, receipt.RawBody ?? "{}", workerId);
+                return;
+            }
+
+            if (frozen && receiptVerdict != Verdict.Review)
+            {
+                await ScheduleAsync(intent, order, "refund-receipt-unknown", receipt, now);
+                return;
+            }
+
+            if (receiptVerdict == Verdict.Review)
+            {
+                await ScheduleAsync(intent, order, receipt.Error ?? "rejected", receipt, now, true);
+                return;
+            }
+        }
+
+        if (_client.ResolveTarget(order.ApplicationId, order.Environment, order.AreaId) == null)
+        {
+            await MoveToReviewAsync(intent, order, "no-signing-target");
+            return;
+        }
+
+        var catalog = await _database.Queryable<GameOrderCatalogEntity>()
+            .Where(row => row.ApplicationId == order.ApplicationId && row.CatalogVersion == order.CatalogVersion).FirstAsync();
+        var destination = await ResolveBaseUrlAsync(order.AreaId);
+        if (!await MarkAttemptAsync(intent, now)) return;
+        intent.State = PurchaseOrderDeliveryState.InFlight;
+        var response = await _client.SendFulfillAsync(order, intent, catalog?.Digest ?? string.Empty, destination, cancellationToken);
+        var verdict = Classify(response, intent, order);
+        switch (verdict)
+        {
+            case Verdict.Settle:
+                await SettleAsync(intent, order, response.Ack!, response.RawBody ?? "{}", workerId);
+                break;
+            case Verdict.Retry:
+                await ScheduleAsync(intent, order, response.Error ?? "unknown", response, now);
+                break;
+            default:
+                await ScheduleAsync(intent, order, response.Error ?? "rejected", response, now, true);
+                break;
+        }
+    }
+
+    private Verdict Classify(PurchaseOrderFulfillResponse response, GamePurchaseOrderFulfillmentEntity intent, GamePurchaseOrderEntity order)
+    {
+        if (!response.TransportSucceeded || response.HttpStatus is < 200 or >= 300)
+        {
+            return Verdict.Retry;
+        }
+
+        var ack = response.Ack;
+        if (ack == null)
+        {
+            // 裸 HTTP 200 或无法解析的应答不能结算。
+            return Verdict.Retry;
+        }
+
+        switch (ack.Code)
+        {
+            case PurchaseOrderFulfillmentProtocol.CodeGranted:
+            case PurchaseOrderFulfillmentProtocol.CodeAlreadyGranted:
+                return ack.SchemaVersion == 1 && ack.Final == true && ack.CommittedAt > 0 && ack.Granted == true
+                       && long.TryParse(ack.EntitlementRevision, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var revision) && revision > 0
+                       && ack.FulfillmentKey == intent.FulfillmentKey
+                       && ack.OrderId == order.PublicOrderId
+                       && ack.GrantDigest == order.GrantDigest
+                       && !string.IsNullOrEmpty(ack.ReceiptId)
+                    ? Verdict.Settle
+                    : Verdict.Review;
+            case PurchaseOrderFulfillmentProtocol.CodeUnknown:
+                return Verdict.Retry;
+            default:
+                return Verdict.Review;
+        }
+    }
+
+    private async Task<bool> MarkAttemptAsync(GamePurchaseOrderFulfillmentEntity intent, long now)
+    {
+        var changed = await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
+            .SetColumns(row => new GamePurchaseOrderFulfillmentEntity
+            {
+                AttemptCount = row.AttemptCount + 1,
+                FirstAttemptAt = row.FirstAttemptAt == 0 ? now : row.FirstAttemptAt,
+                State = PurchaseOrderDeliveryState.InFlight,
+            })
+            .Where(row => row.Id == intent.Id && row.LeaseOwner == intent.LeaseOwner && row.State == intent.State && row.LeaseUntil > now)
+            .ExecuteCommandAsync();
+        return changed == 1;
+    }
+
+    private async Task ScheduleAsync(GamePurchaseOrderFulfillmentEntity intent, GamePurchaseOrderEntity order, string errorCode,
+        PurchaseOrderFulfillResponse response, long now, bool review = false)
+    {
+        var firstAttemptAt = intent.FirstAttemptAt == 0 ? now : intent.FirstAttemptAt;
+        if (!review && now - firstAttemptAt > _options.FulfillmentReviewAfterSeconds)
+        {
+            review = true;
+            errorCode = "overdue";
+        }
+
+        var retries = _options.FulfillmentRetrySeconds;
+        var delay = retries.Length == 0 ? 30 : retries[Math.Min(intent.AttemptCount, retries.Length - 1)];
+        var state = review ? PurchaseOrderDeliveryState.Review : PurchaseOrderDeliveryState.AwaitingReceipt;
+        var changed = await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
+            .SetColumns(row => new GamePurchaseOrderFulfillmentEntity
+            {
+                State = state,
+                LastErrorCode = errorCode,
+                LastAckJson = response.RawBody,
+                NextAttemptAt = now + delay,
+                FirstAttemptAt = firstAttemptAt,
+            })
+            .Where(row => row.Id == intent.Id && row.LeaseOwner == intent.LeaseOwner && row.State == intent.State)
+            .ExecuteCommandAsync();
+        if (changed == 1 && review)
+        {
+            await MarkOrderReviewAsync(order, now);
+        }
+    }
+
+    private async Task MoveToReviewAsync(GamePurchaseOrderFulfillmentEntity intent, GamePurchaseOrderEntity? order, string errorCode)
+    {
+        var now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        var changed = await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
+            .SetColumns(row => new GamePurchaseOrderFulfillmentEntity { State = PurchaseOrderDeliveryState.Review, LastErrorCode = errorCode, NextAttemptAt = 0 })
+            .Where(row => row.Id == intent.Id && row.LeaseOwner == intent.LeaseOwner && row.State == intent.State)
+            .ExecuteCommandAsync();
+        if (changed == 1 && order != null)
+        {
+            await MarkOrderReviewAsync(order, now);
+        }
+    }
+
+    private async Task MarkOrderReviewAsync(GamePurchaseOrderEntity order, long now)
+    {
+        await _database.Updateable<GamePurchaseOrderEntity>()
+            .SetColumns(row => new GamePurchaseOrderEntity { DeliveryState = PurchaseOrderDeliveryState.Review, UpdateTime = now })
+            .Where(row => row.Id == order.Id && row.DeliveryState != PurchaseOrderDeliveryState.Settled)
+            .ExecuteCommandAsync();
+    }
+
+    private async Task SettleAsync(GamePurchaseOrderFulfillmentEntity intent, GamePurchaseOrderEntity order,
+        PurchaseOrderFulfillAcknowledgement ack, string rawAck, string workerId)
+    {
+        var now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        await _database.Ado.BeginTranAsync();
+        try
+        {
+            // 只有仍持有租约且尚未结算的意图可以入账，防止接管者与原持有者双写。
+            var settled = await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
+                .SetColumns(row => new GamePurchaseOrderFulfillmentEntity
+                {
+                    State = PurchaseOrderDeliveryState.Settled,
+                    ReceiptId = ack.ReceiptId,
+                    EntitlementRevision = ack.EntitlementRevision,
+                    LastAckJson = rawAck,
+                    LastErrorCode = null,
+                    NextAttemptAt = 0,
+                })
+                .Where(row => row.Id == intent.Id && row.LeaseOwner == workerId && row.State == intent.State)
+                .ExecuteCommandAsync();
+            if (settled != 1)
+            {
+                await _database.Ado.CommitTranAsync();
+                return;
+            }
+
+            await _database.Updateable<GamePurchaseOrderEntity>()
+                .SetColumns(row => new GamePurchaseOrderEntity
+                {
+                    DeliveryState = PurchaseOrderDeliveryState.Settled,
+                    ReceiptId = ack.ReceiptId,
+                    EntitlementRevision = ack.EntitlementRevision,
+                    ReceiptJson = rawAck,
+                    UpdateTime = now,
+                })
+                .Where(row => row.Id == order.Id)
+                .ExecuteCommandAsync();
+            await _database.Updateable<GameOrderEntity>()
+                .SetColumns(row => row.Status == OrderStatusEnum.Shipped)
+                .Where(row => row.Id == order.GameOrderId && row.ApplicationId == order.ApplicationId)
+                .ExecuteCommandAsync();
+            if (order.Environment == PurchaseOrderEnvironment.Release)
+            {
+                var playerId = long.Parse(order.PlayerId, System.Globalization.CultureInfo.InvariantCulture);
+                var userId = long.Parse(order.AccountId, System.Globalization.CultureInfo.InvariantCulture);
+                var credit = checked((int)order.AmountMinor);
+                var updated = await _database.Updateable<GameRoleEntity>()
+                    .SetColumns(row => row.AllRecharge == (row.AllRecharge ?? 0) + credit)
+                    .Where(row => row.Id == playerId && row.UserId == userId && row.AreaId == order.AreaId).ExecuteCommandAsync();
+                if (updated != 1) throw new InvalidOperationException("发货角色累充写入失败");
+            }
+
+            await _database.Insertable(new GameOrderFulfillmentEntity
+            {
+                ApplicationId = order.ApplicationId,
+                OrderId = order.GameOrderId,
+                PayChannel = order.Channel,
+                ProviderTransactionId = order.ProviderTransactionId ?? string.Empty,
+                Sku = 0,
+                PlayerId = order.PlayerId,
+                AreaId = order.AreaId,
+                AccountId = order.AccountId,
+                Amount = checked((uint)order.AmountMinor),
+                ItemsJson = order.GrantSpecJson,
+                Type = FulfillmentTypeEnum.Purchase,
+                Status = FulfillmentStatusEnum.Success,
+                IdempotencyKey = intent.FulfillmentKey,
+                DispatchProtocol = LedgerProtocol,
+                ReceiverReceipt = rawAck,
+                OperatorId = 0,
+            }).ExecuteCommandAsync();
+            await _database.Ado.CommitTranAsync();
+        }
+        catch
+        {
+            await _database.Ado.RollbackTranAsync();
+            throw;
+        }
+    }
+
+    private async Task<string> ResolveBaseUrlAsync(long areaId)
+    {
+        var url = await _database.Queryable<GameAreaEntity>().Where(row => row.Id == areaId).Select(row => row.HttpManageUrl).FirstAsync();
+        return url ?? string.Empty;
+    }
+
+    private enum Verdict
+    {
+        Settle,
+        Retry,
+        Review,
+    }
+}
