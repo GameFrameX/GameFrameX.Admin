@@ -645,7 +645,7 @@ git push
 
 - **全后台主规范**：仓库根目录 [`../DESIGN.md`](../DESIGN.md)（从任意目录可通过 `"$(git rev-parse --show-toplevel)/DESIGN.md"` 定位；涵盖 16 项视觉/布局/组件/表格/表单/游戏运营交互/暗色/响应式/无障碍/禁止事项/AI 验收规则及 4 类运营场景示例）。
 - **登录门面子契约**：[`./DESIGN.md`](./DESIGN.md)（仅限 `GameFrameX.Admin.Unified.Vue/src/views/login/` 特化视觉装置）。
-- **前端工程规格**：基于仓库根的 `../gfx-doc/dev/frontend-admin/spec.md`（若在无 `gfx-doc` 软链的隔离 worktree 中开发，改为读取 Vault 约定路径 `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/dev/frontend-admin/spec.md`；涵盖路由、权限、API 契约、质量门禁与浏览器验收）。
+- **前端工程规格**：基于仓库根的 `../gfx-doc/dev/frontend-admin/spec.md`（若 `gfx-doc` 软链不可用，改为读取 Vault 约定路径 `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/dev/frontend-admin/spec.md`；涵盖路由、权限、API 契约、质量门禁与浏览器验收）。
 - **适用边界**：新建页面/组件与结构性改造强制遵循 `../DESIGN.md`（保留 PrimeVue 4.5.5 Aura、PrimeFlex 4.0.0、11 阶品牌蓝 `50–950` 且 `500 = #03538F` 与 `.dark` 双主题）；存量页面不强制一次性批量重构，按触碰渐进对齐；提交与浏览器验收前须按 `../DESIGN.md` §15–§16 逐项自检。
 
 ### 命名约定

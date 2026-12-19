@@ -88,15 +88,15 @@ motion:
   - 本文件（源码仓根目录 `DESIGN.md`）是 **GameFrameX Admin 全控制台** 的视觉、布局、组件、交互与 AI 验收统一规范，由 `gfx-doc` 变更 `C417` 登记维护。
   - `GameFrameX.Admin.Unified.Vue/DESIGN.md`（配套 `GameFrameX.Admin.Unified.Vue/PRODUCT.md`）为 **登录门面子契约**，仅规范 `GameFrameX.Admin.Unified.Vue/src/views/login/` 的「纸面剧作卡」特化视觉装置（三张图纸插画、四角注册标记、盖章动效），在令牌、对比度与无障碍纪律上与本文件一致。
 - **跨仓与无软链双向定位（可移植约定，不写死临时工作区路径）**：
-  - **环境 1 · 独立 worktree / 无 `gfx-doc` 软链交付树（或前端子目录 `GameFrameX.Admin.Unified.Vue/`）**：
+  - **环境 1 · 无 `gfx-doc` 软链的主工作区检出（如新克隆；或从前端子目录 `GameFrameX.Admin.Unified.Vue/` 出发）**：
     - 定位本仓根规范：`REPO_ROOT="$(git rev-parse --show-toplevel)"` → `"$REPO_ROOT/DESIGN.md"`（登录门面子契约：`"${REPO_ROOT}/GameFrameX.Admin.Unified.Vue/DESIGN.md"`）；
-    - 定位外仓 `gfx-doc`：`gfx-doc` 在仓库根 `.gitignore` 内、隔离 worktree 中默认无软链；先检查 `"$REPO_ROOT/gfx-doc"`，若不存在则按约定 Vault 根目录 `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/` 访问 `agent-handbook/INDEX.md`、`dev/index.md`、`dev/frontend-admin/spec.md` 与 `backlog.md`。
+    - 定位外仓 `gfx-doc`：`gfx-doc` 在仓库根 `.gitignore` 内、新克隆的主工作区默认无软链；先检查 `"$REPO_ROOT/gfx-doc"`，若不存在则按约定 Vault 根目录 `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/` 访问 `agent-handbook/INDEX.md`、`dev/index.md`、`dev/frontend-admin/spec.md` 与 `backlog.md`。
   - **环境 2 · 主工作树（合并前后）**：
     - 合并后：主工作树根同时具备 `DESIGN.md` 与 `gfx-doc` 软链，直接相对引用即可双向直达；
-    - 合并前（`main` 尚未落入根 `DESIGN.md` 时）：经主工作树 `gfx-doc/backlog.md` → 对应活跃变更 `change.md` 查询隔离工作区，或执行 `git worktree list` / `git show <branch>:DESIGN.md` 查看目标分支的根 `DESIGN.md`。
+    - 合并前（`main` 尚未落入根 `DESIGN.md` 时）：经主工作树 `gfx-doc/backlog.md` → 对应活跃变更 `change.md` 查询目标分支，或执行 `git show <branch>:DESIGN.md` 查看目标分支的根 `DESIGN.md`（不为此另开 worktree）。
   - **环境 3 · Vault `gfx-doc` 目录（`GameFrameX/Admin/gfx-doc/`）**：
     - 合并后：按 `.gfx-project.json`（`project_root: "GameFrameX/Admin"`）映射至本地代码仓根 `${GFX_CODE:-$HOME/Documents/GithubWorks/GameFrameX}/Admin/DESIGN.md` 与 `GameFrameX.Admin.Unified.Vue/DESIGN.md`；
-    - 合并前：若主工作树尚未合入，从对应活跃变更 `change.md` / 交付记录中查询交付工作区与分支，或到代码仓运行 `git worktree list` 定位。
+    - 合并前：若主工作树尚未合入，从对应活跃变更 `change.md` / 交付记录中查询目标分支，再到代码仓用 `git show <branch>:DESIGN.md` 查看（不另开 worktree）。
 - **冲突裁决优先级（高 → 低）**：
   1. **源码实际实现与自动化门禁**：`GameFrameX.Admin.Unified.Vue/src/theme/*`、`GameFrameX.Admin.Unified.Vue/src/main.ts`、`GameFrameX.Admin.Unified.Vue/src/components/*`、`GameFrameX.Admin.Unified.Vue/scripts/check-frontend-standards.mjs`、`GameFrameX.Admin.Unified.Vue/eslint.config.mjs`。
   2. **工程规格与架构决策**：`AGENTS.md`、`gfx-doc/dev/frontend-admin/spec.md`、`gfx-doc/decisions/*`。
@@ -591,7 +591,7 @@ motion:
 
 ### 16.1 开发前必读与决策顺序
 AI Agent 在新建或修改前端 UI 前，必须按顺序完成以下核对：
-1. 阅读根 `AGENTS.md`、本文件 `DESIGN.md`（从任意子目录用 `"$(git rev-parse --show-toplevel)/DESIGN.md"` 定位）、`gfx-doc/agent-handbook/INDEX.md`、`gfx-doc/dev/frontend-admin/spec.md`（若在无 `gfx-doc` 软链的隔离 worktree 中，改读 Vault `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/` 对应文件；若涉及登录页再读 `GameFrameX.Admin.Unified.Vue/DESIGN.md`）。
+1. 阅读根 `AGENTS.md`、本文件 `DESIGN.md`（从任意子目录用 `"$(git rev-parse --show-toplevel)/DESIGN.md"` 定位）、`gfx-doc/agent-handbook/INDEX.md`、`gfx-doc/dev/frontend-admin/spec.md`（若主工作区的 `gfx-doc` 软链不可用，改读 Vault `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/` 对应文件；若涉及登录页再读 `GameFrameX.Admin.Unified.Vue/DESIGN.md`）。
 2. 确认目标页面归属 9 根运营中心目录之一，且不触碰 SuperAdmin 专属 `全局配置` 边界。
 3. 从 §10 五类标准模板选型，确认是否复用 `SearchForm` + `CrudDataTable`（显式 `showGridlines stripedRows`）+ `BaseEditDialog`（长表单显式 `scrollable`）+ `FieldHelp` + `ServerSelector`。
 4. 涉及新增菜单、路由、权限码或错误码时，先核对后端 `GlobalMenuSeedData` 与 `ErrorCode` 契约再写前端。
@@ -629,7 +629,7 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 3. DOM 断言目标数据、`th`/`tbody`/`td` 三层对齐与等宽数字、表单校验拦截、`FieldHelp` 展开后输入控件 `aria-describedby` 关联，以及危险确认交互符合预期；
 4. 在亮色与暗色（`.dark`）双主题下核查无白字隐身、无刺眼亮色块、无横向溢出且对比度达标；
 5. 证据自动落盘于 `GameFrameX.Admin.Unified.Vue/e2e/.e2e/`（`shot(page, '<label>')` 截图 + `report.json` + HTML 报告）。
-6. 纯文档、静态规则或脚本治理（不改变任何渲染 UI 与运行时行为）可依 `gfx-doc/dev/frontend-admin/spec.md` 的 `Browser Verification` 节（隔离 worktree 下读取 Vault `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/dev/frontend-admin/spec.md`）豁免浏览器 e2e，但必须提供独立可重跑校验脚本、基准路径/版本信息与逐项原始输出留证。
+6. 纯文档、静态规则或脚本治理（不改变任何渲染 UI 与运行时行为）可依 `gfx-doc/dev/frontend-admin/spec.md` 的 `Browser Verification` 节（`gfx-doc` 软链不可用时读取 Vault `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/dev/frontend-admin/spec.md`）豁免浏览器 e2e，但必须提供独立可重跑校验脚本、基准路径/版本信息与逐项原始输出留证。
 
 ---
 

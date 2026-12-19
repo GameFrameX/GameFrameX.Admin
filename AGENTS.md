@@ -2,6 +2,13 @@
 
 GameFrameX Admin is handled as one integrated front-end/back-end project. This file is the single root instruction entry for Codex, Claude Code, and other agents that read `AGENTS.md`.
 
+## 工作区总则（无例外）
+
+- 本项目所有任务一律只使用当前主工作区 `/Users/blank/Documents/GithubWorks/GameFrameX/Admin`：开发、构建、测试、验收、联调与文档都在这里进行。
+- 禁止创建或使用任何额外的 Git worktree，包括 Orca `new-child`、`new-top-level`，以及临时测试和验收用的工作区；没有任务类型例外。
+- 对主工作区的写入必须串行协调：同一时刻只有一个写入者，动手前先在事项或群里声明，完成后再交接。
+- 推送与部署仍需单独授权，不随本地合入发生：本地合入 `main` 不等于可以 push 或触发部署。
+
 ## Code Roots
 
 - `GameFrameX.Admin.Unified.Api/` — .NET backend
@@ -13,7 +20,7 @@ Single-game operations console (Admin / Client / Hub hosts + Vue console) — no
 
 ## Required Reading
 
-- Before reading or changing code, first read `gfx-doc/agent-handbook/INDEX.md` (in an isolated worktree without the gitignored `gfx-doc` symlink, read `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/agent-handbook/INDEX.md`).
+- Before reading or changing code, first read `gfx-doc/agent-handbook/INDEX.md` (the gitignored `gfx-doc` symlink is not part of the clone; when it is unavailable in the main workspace, read `${GFX_VAULT:-$HOME/Documents/ObsidianWork/GameFrameX}/Admin/gfx-doc/agent-handbook/INDEX.md`).
 - For business state/rules, read `gfx-doc/state/INDEX.md` (same Vault fallback when `gfx-doc` symlink is absent).
 - For active specs/plans/reviews, read `gfx-doc/dev/index.md` (same Vault fallback when `gfx-doc` symlink is absent).
 - For frontend UI, layout, components, operational interactions, and UI acceptance, read root `DESIGN.md` (resolve from any subdirectory via `"$(git rev-parse --show-toplevel)/DESIGN.md"`; login-page-specific visual contract lives in `GameFrameX.Admin.Unified.Vue/DESIGN.md`).
