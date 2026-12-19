@@ -56,9 +56,16 @@ public sealed class GameLoginTicketIssuer
             SigningCredentials = signingKey.SigningCredentials,
         };
 
+        if (context.PurchaseApplicationId is > 0 && context.PurchasePackageId is > 0 && context.PurchaseEnvironment is "release" or "sandbox")
+        {
+            descriptor.Subject.AddClaim(new Claim("purchaseTarget", $"{context.PurchaseApplicationId}:{context.AreaId}:{context.PurchaseEnvironment}"));
+            descriptor.Subject.AddClaim(new Claim("purchasePackage", context.PurchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            var maxExpiry = now.AddMinutes(5).UtcDateTime;
+            if (descriptor.Expires == null || descriptor.Expires > maxExpiry) descriptor.Expires = maxExpiry;
+            expiresAt = TimerHelper.DateTimeToSeconds(descriptor.Expires.Value, true);
+        }
         var token = _handler.CreateToken(descriptor);
-        var audit = new GameLoginTicketAudit(context.UserId, context.PlayerId, context.AreaId, context.RouteTarget, jti, true, string.Empty, nowUnix);
-        LogHelper.Info($"GameLoginTicketIssued userId={audit.UserId} playerId={audit.PlayerId} areaId={audit.AreaId} kid={signingKey.Kid} jti={audit.Jti}");
+        LogHelper.Info($"GameLoginTicketIssued trace={System.Diagnostics.Activity.Current?.TraceId}");
         return new GameLoginTicketIssueResponse(token, expiresAt, jti, signingKey.Kid);
     }
 
@@ -67,7 +74,6 @@ public sealed class GameLoginTicketIssuer
     /// </summary>
     public void AuditRejected(long userId, long playerId, long areaId, string reason)
     {
-        var audit = new GameLoginTicketAudit(userId, playerId, areaId, string.Empty, string.Empty, false, reason, TimerHelper.UnixTimeSeconds());
-        LogHelper.Warning($"GameLoginTicketRejected userId={audit.UserId} playerId={audit.PlayerId} areaId={audit.AreaId} reason={audit.Reason}");
+        LogHelper.Warning($"GameLoginTicketRejected trace={System.Diagnostics.Activity.Current?.TraceId}");
     }
 }

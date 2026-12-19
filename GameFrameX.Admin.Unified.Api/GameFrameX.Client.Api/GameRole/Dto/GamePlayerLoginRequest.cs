@@ -4,7 +4,6 @@
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
 
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace GameFrameX.Client.Api.GameRole.Dto;
@@ -12,6 +11,7 @@ namespace GameFrameX.Client.Api.GameRole.Dto;
 /// <summary>
 /// 游戏角色请求登录输入参数
 /// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class GamePlayerLoginRequest
 {
     /// <summary>
@@ -43,10 +43,4 @@ public sealed class GamePlayerLoginRequest
     /// 平台标识。
     /// </summary>
     public string Platform { get; set; } = null!;
-
-    /// <summary>
-    /// 未声明字段；未知字段仅作为输入兼容数据保留，不参与上下文解析或出站载荷。
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> ExtraFields { get; set; } = null!;
 }

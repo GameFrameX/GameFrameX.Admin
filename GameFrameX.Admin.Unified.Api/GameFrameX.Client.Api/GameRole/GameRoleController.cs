@@ -20,12 +20,6 @@ namespace GameFrameX.Client.Api.GameRole;
 /// <remarks>角色经区服归属应用；读写前校验本人、应用与历史档案状态，禁止借更新迁移账号或区服。</remarks>
 public class GameRoleController : BaseController<GameRoleEntity>
 {
-    private static readonly string[] IdentityOverrideFieldNames =
-    {
-        "userId", // 覆盖令牌解析出的账号身份
-        "accountId", // 覆盖同一账号身份的别名
-    };
-
     private readonly HttpClient _httpClientFactory;
     private readonly ClientApiTokenIssuer _clientApiTokenIssuer;
     private readonly GameLoginTicketIssuer _gameLoginTicketIssuer;
@@ -251,13 +245,11 @@ public class GameRoleController : BaseController<GameRoleEntity>
     [ProducesResponseType(200, Type = typeof(GameLoginTicketResponse))]
     public async Task<HttpJsonResultData<GameLoginTicketResponse>> Login([FromBody] GamePlayerLoginRequest input)
     {
-        if (HasForbiddenIdentityOverrideField(input))
-        {
-            return GameApiResult.Error<GameLoginTicketResponse>(AuthErrorCode.AuthorizeInvalid, "请求体不能包含身份覆盖字段");
-        }
-
         var tokenValidation = await _clientApiTokenIssuer.ValidateAsync(input.AccessToken);
-        if (!tokenValidation.IsValid)
+        if (!tokenValidation.IsValid || (tokenValidation.SessionKeyId?.StartsWith("u2-session-", StringComparison.Ordinal) == true &&
+            (!HttpContext.Items.TryGetValue(GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedSignatureKeyItem, out var proof) ||
+             proof is not GameFrameX.Core.Middleware.VerifiedSignatureKey { IsPlayerSession: true } session ||
+             session.Kid != tokenValidation.SessionKeyId || session.ApplicationId != tokenValidation.ApplicationId)))
         {
             return GameApiResult.Error<GameLoginTicketResponse>(AuthErrorCode.AuthorizeInvalid, "授权无效");
         }
@@ -332,7 +324,16 @@ public class GameRoleController : BaseController<GameRoleEntity>
         await TryRefreshPlayerInfo(entity, gameAreaEntity);
 
         var routeTarget = BuildRouteTarget(gameAreaEntity);
-        var ticket = await _gameLoginTicketIssuer.IssueAsync(new GameLoginTicketIssueContext(user.Id, entity.Id, input.AreaId, routeTarget));
+        if (tokenValidation.PurchaseEnvironment != null)
+        {
+            var policy = await PRepository.AsSugarClient().Queryable<GamePurchaseOrderPolicyEntity>()
+                .Where(row => row.ApplicationId == applicationId && (row.AreaId == input.AreaId || row.AreaId == 0))
+                .OrderByDescending(row => row.AreaId).FirstAsync();
+            if (policy?.Environment != tokenValidation.PurchaseEnvironment)
+                return GameApiResult.Error<GameLoginTicketResponse>(AuthErrorCode.AuthorizeInvalid, "订单会话与目标不匹配");
+        }
+        var ticket = await _gameLoginTicketIssuer.IssueAsync(new GameLoginTicketIssueContext(user.Id, entity.Id, input.AreaId, routeTarget,
+            tokenValidation.ApplicationId, tokenValidation.PurchasePackageId, tokenValidation.PurchaseEnvironment));
         var output = new GameLoginTicketResponse
         {
             Player = result,
@@ -378,16 +379,6 @@ public class GameRoleController : BaseController<GameRoleEntity>
         }
     }
 
-
-    private static bool HasForbiddenIdentityOverrideField(GamePlayerLoginRequest input)
-    {
-        if (input.ExtraFields == null)
-        {
-            return false;
-        }
-
-        return input.ExtraFields.Keys.Any(key => IdentityOverrideFieldNames.Contains(key, StringComparer.OrdinalIgnoreCase));
-    }
 
     private static string BuildRouteTarget(GameAreaEntity area)
     {
