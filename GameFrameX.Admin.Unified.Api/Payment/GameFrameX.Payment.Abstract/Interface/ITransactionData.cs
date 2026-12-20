@@ -6,6 +6,14 @@
 
 namespace GameFrameX.Payment.Abstract.Interface;
 
+/// <summary>
+/// 渠道交易数据契约（标记接口）。各渠道实现类承载自己的回执或交易凭证，验票时传给
+/// <see cref="IPaymentChannelHandler.VerifyReceiptAsync"/>，由处理器按渠道具体类型读取。
+/// </summary>
+/// <remarks>
+/// Channel transaction data contract (marker interface). Each channel implementation carries its own receipt or transaction credentials and is passed to
+/// <see cref="IPaymentChannelHandler.VerifyReceiptAsync"/> for receipt verification, where the handler reads it as its concrete channel type.
+/// </remarks>
 public interface ITransactionData
 {
 }

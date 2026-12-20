@@ -9,33 +9,58 @@ using GameFrameX.Payment.Abstract.Interface;
 namespace GameFrameX.Payment.Abstract.Models;
 
 /// <summary>
-/// 支付渠道处理结果
+/// 支付渠道验票处理结果。
 /// </summary>
+/// <remarks>
+/// Payment channel verify-receipt result.
+/// </remarks>
 public sealed class PaymentChannelVerifyReceiptResponse
 {
     /// <summary>
     /// 是否成功
     /// </summary>
+    /// <remarks>
+    /// Gets or sets a value indicating whether receipt verification succeeded.
+    /// </remarks>
+    /// <value>是否成功 / Whether receipt verification succeeded</value>
     public bool IsSuccess { get; set; }
 
     /// <summary>
     /// 错误消息
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the error message.
+    /// </remarks>
+    /// <value>错误消息 / Error message</value>
     public string ErrorMessage { get; set; } = string.Empty;
 
     /// <summary>
     /// 订单实体
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the order entity.
+    /// </remarks>
+    /// <value>订单实体 / Order entity</value>
     public object OrderEntity { get; set; } = new GameOrderBase();
 
     /// <summary>
     /// 输出结果
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the verify-receipt output; an empty placeholder when verification produces no output.
+    /// </remarks>
+    /// <value>验票输出结果 / Verify-receipt output</value>
     public IPaymentVerifyReceiptResponse Output { get; set; } = new EmptyPaymentVerifyReceiptResponse();
 
     /// <summary>
     /// 创建成功结果
     /// </summary>
+    /// <remarks>
+    /// Creates a successful result.
+    /// </remarks>
+    /// <param name="entity">验票涉及的订单实体 / The order entity involved in verification</param>
+    /// <param name="output">验票输出结果 / The verify-receipt output</param>
+    /// <returns>成功结果实例 / The successful result instance</returns>
     public static PaymentChannelVerifyReceiptResponse Success(object entity, IPaymentVerifyReceiptResponse output)
     {
         return new PaymentChannelVerifyReceiptResponse
@@ -49,6 +74,11 @@ public sealed class PaymentChannelVerifyReceiptResponse
     /// <summary>
     /// 创建失败结果
     /// </summary>
+    /// <remarks>
+    /// Creates a failed result.
+    /// </remarks>
+    /// <param name="errorMessage">错误消息 / Error message</param>
+    /// <returns>失败结果实例 / The failed result instance</returns>
     public static PaymentChannelVerifyReceiptResponse Fail(string errorMessage)
     {
         return new PaymentChannelVerifyReceiptResponse

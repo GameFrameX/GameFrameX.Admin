@@ -7,27 +7,46 @@
 namespace GameFrameX.Payment.Abstract;
 
 /// <summary>
-/// 订单列表参数获取基类
+/// 订单列表查询参数契约：按时间范围分页查询渠道侧的订单。
 /// </summary>
+/// <remarks>
+/// Parameter contract for order list queries: lists the channel-side orders by time range with paging.
+/// </remarks>
 public interface IOrderParamsGetList
 {
     /// <summary>
     /// 开始时间
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the start time of the query range.
+    /// </remarks>
+    /// <value>开始时间 / Start time</value>
     public DateTime StartTime { get; set; }
 
     /// <summary>
     /// 结束时间
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the end time of the query range.
+    /// </remarks>
+    /// <value>结束时间 / End time</value>
     public DateTime EndTime { get; set; }
 
     /// <summary>
     /// 偏移量
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the paging offset.
+    /// </remarks>
+    /// <value>偏移量 / Paging offset</value>
     public int Offset { get; set; }
 
     /// <summary>
     /// 每页限制数量
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the maximum number of records per page.
+    /// </remarks>
+    /// <value>每页记录数上限 / Maximum number of records per page</value>
     public int Limit { get; set; }
 }

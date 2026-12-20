@@ -17,6 +17,7 @@ public interface IPurchasePaymentPayloadProvider
     /// <remarks>
     /// Payment channel identifier served by this implementation.
     /// </remarks>
+    /// <value>本实现服务的支付渠道标识 / Payment channel identifier served by this implementation</value>
     string Channel { get; }
 
     /// <summary>

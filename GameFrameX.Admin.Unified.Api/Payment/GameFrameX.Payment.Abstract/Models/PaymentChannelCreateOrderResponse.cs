@@ -9,33 +9,58 @@ using GameFrameX.Payment.Abstract.Interface;
 namespace GameFrameX.Payment.Abstract.Models;
 
 /// <summary>
-/// 支付渠道处理结果
+/// 支付渠道下单处理结果。
 /// </summary>
+/// <remarks>
+/// Payment channel create-order result.
+/// </remarks>
 public sealed class PaymentChannelCreateOrderResponse
 {
     /// <summary>
     /// 是否成功
     /// </summary>
+    /// <remarks>
+    /// Gets or sets a value indicating whether order creation succeeded.
+    /// </remarks>
+    /// <value>是否成功 / Whether order creation succeeded</value>
     public bool IsSuccess { get; set; }
 
     /// <summary>
     /// 错误消息
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the error message.
+    /// </remarks>
+    /// <value>错误消息 / Error message</value>
     public string ErrorMessage { get; set; } = string.Empty;
 
     /// <summary>
     /// 订单实体
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the order entity.
+    /// </remarks>
+    /// <value>订单实体 / Order entity</value>
     public IGameOrderBase OrderEntity { get; set; } = new GameOrderBase();
 
     /// <summary>
     /// 输出结果
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the create-order output; an empty placeholder when the channel produces no output.
+    /// </remarks>
+    /// <value>下单输出结果 / Create-order output</value>
     public IPaymentCreateOrderResponse Output { get; set; } = new EmptyPaymentCreateOrderResponse();
 
     /// <summary>
     /// 创建成功结果
     /// </summary>
+    /// <remarks>
+    /// Creates a successful result.
+    /// </remarks>
+    /// <param name="entity">下单后的订单实体 / The order entity after creation</param>
+    /// <param name="output">下单输出结果 / The create-order output</param>
+    /// <returns>成功结果实例 / The successful result instance</returns>
     public static PaymentChannelCreateOrderResponse Success(IGameOrderBase entity, IPaymentCreateOrderResponse output)
     {
         return new PaymentChannelCreateOrderResponse
@@ -49,6 +74,11 @@ public sealed class PaymentChannelCreateOrderResponse
     /// <summary>
     /// 创建失败结果
     /// </summary>
+    /// <remarks>
+    /// Creates a failed result.
+    /// </remarks>
+    /// <param name="errorMessage">错误消息 / Error message</param>
+    /// <returns>失败结果实例 / The failed result instance</returns>
     public static PaymentChannelCreateOrderResponse Fail(string errorMessage)
     {
         return new PaymentChannelCreateOrderResponse

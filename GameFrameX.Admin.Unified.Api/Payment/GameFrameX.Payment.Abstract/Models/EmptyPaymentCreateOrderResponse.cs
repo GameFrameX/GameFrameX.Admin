@@ -8,17 +8,65 @@ using GameFrameX.Payment.Abstract.Interface;
 
 namespace GameFrameX.Payment.Abstract.Models;
 
+/// <summary>
+/// 空下单结果：属性均为类型默认值的占位实现，不代表任何真实的下单结果。
+/// </summary>
+/// <remarks>
+/// Empty create-order result: a placeholder implementation whose properties hold their default values and which never represents a real create-order result.
+/// </remarks>
 internal sealed class EmptyPaymentCreateOrderResponse : IPaymentCreateOrderResponse
 {
+    /// <summary>
+    /// 是否需要支付；占位实现默认为 <c>false</c>。
+    /// </summary>
+    /// <remarks>
+    /// Gets or sets whether the order needs to be paid; defaults to <c>false</c> in this placeholder implementation.
+    /// </remarks>
+    /// <value>是否需要支付 / Whether the order needs to be paid</value>
     public bool IsNeedPay { get; set; }
 
+    /// <summary>
+    /// 商品 SKU 标识；占位实现默认为空字符串。
+    /// </summary>
+    /// <remarks>
+    /// Gets or sets the product SKU; defaults to an empty string in this placeholder implementation.
+    /// </remarks>
+    /// <value>商品 SKU 标识 / Product SKU</value>
     public string Sku { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 角色 ID；占位实现默认为空字符串。
+    /// </summary>
+    /// <remarks>
+    /// Gets or sets the player ID; defaults to an empty string in this placeholder implementation.
+    /// </remarks>
+    /// <value>角色 ID / Player ID</value>
     public string PlayerId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 支付令牌；占位实现默认为空字符串。
+    /// </summary>
+    /// <remarks>
+    /// Gets or sets the payment token; defaults to an empty string in this placeholder implementation.
+    /// </remarks>
+    /// <value>支付令牌 / Payment token</value>
     public string Token { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 账号 ID；占位实现默认为空字符串。
+    /// </summary>
+    /// <remarks>
+    /// Gets or sets the account ID; defaults to an empty string in this placeholder implementation.
+    /// </remarks>
+    /// <value>账号 ID / Account ID</value>
     public string AccountId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 订单 ID；占位实现默认为空字符串。
+    /// </summary>
+    /// <remarks>
+    /// Gets or sets the order ID; defaults to an empty string in this placeholder implementation.
+    /// </remarks>
+    /// <value>订单 ID / Order ID</value>
     public string OrderId { get; set; } = string.Empty;
 }

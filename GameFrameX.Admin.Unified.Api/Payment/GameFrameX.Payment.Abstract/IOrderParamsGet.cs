@@ -7,12 +7,19 @@
 namespace GameFrameX.Payment.Abstract;
 
 /// <summary>
-/// 订单参数获取基类
+/// 按订单号查询订单详情的参数契约。
 /// </summary>
+/// <remarks>
+/// Parameter contract for querying order details by order number.
+/// </remarks>
 public interface IOrderParamsGet
 {
     /// <summary>
     /// 订单号
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the order number.
+    /// </remarks>
+    /// <value>订单号 / Order number</value>
     public string OrderId { get; set; }
 }

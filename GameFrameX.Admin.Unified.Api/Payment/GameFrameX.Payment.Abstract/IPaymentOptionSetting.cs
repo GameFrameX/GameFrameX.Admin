@@ -6,6 +6,14 @@
 
 namespace GameFrameX.Payment.Abstract;
 
+/// <summary>
+/// 支付渠道配置契约（标记接口）。实现类以 <see cref="PaymentChannelAttribute"/> 声明所属渠道，
+/// 配置属性以 <see cref="PaymentFieldAttribute"/> 描述表单字段，<see cref="PaymentChannelRegistry"/> 据此发现渠道，配置 schema 也由同一组声明反射生成。
+/// </summary>
+/// <remarks>
+/// Payment option setting contract (marker interface). An implementation declares its channel with <see cref="PaymentChannelAttribute"/>
+/// and describes its form fields with <see cref="PaymentFieldAttribute"/> on properties, so <see cref="PaymentChannelRegistry"/> can discover the channel and the configuration schema can be reflected from the same declarations.
+/// </remarks>
 public interface IPaymentOptionSetting
 {
 }

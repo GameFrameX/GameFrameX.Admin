@@ -11,12 +11,18 @@ namespace GameFrameX.Payment.Abstract;
 /// <summary>
 /// 退款参数类
 /// </summary>
+/// <remarks>
+/// Refund request parameters.
+/// </remarks>
 public sealed class RefundRequest
 {
     /// <summary>
     /// 初始化退款参数类的新实例
     /// </summary>
-    /// <param name="description">退款说明</param>
+    /// <remarks>
+    /// Initializes a new instance of the <see cref="RefundRequest"/> class.
+    /// </remarks>
+    /// <param name="description">退款说明；为 null 时按空字符串处理 / Refund description; treated as an empty string when null</param>
     public RefundRequest(string description)
     {
         Description = description ?? string.Empty;
@@ -25,12 +31,19 @@ public sealed class RefundRequest
     /// <summary>
     /// 获取或设置退款说明
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the refund description.
+    /// </remarks>
+    /// <value>退款说明 / Refund description</value>
     public string Description { get; set; }
 
     /// <summary>
     /// 将对象转换为JSON字符串
     /// </summary>
-    /// <returns>JSON格式的字符串</returns>
+    /// <remarks>
+    /// Converts the object to a JSON string.
+    /// </remarks>
+    /// <returns>该对象的 JSON 字符串 / The JSON string of the object</returns>
     public override string ToString()
     {
         return JsonHelper.Serialize(this);

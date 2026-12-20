@@ -22,6 +22,7 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// Order primary key; the host uses it to locate the order row when binding.
     /// </remarks>
+    /// <value>订单主键 / Order primary key</value>
     public long Id { get; init; }
 
     /// <summary>
@@ -30,6 +31,7 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// Application that owns the order.
     /// </remarks>
+    /// <value>所属应用 ID / Owning application ID</value>
     public long ApplicationId { get; init; }
 
     /// <summary>
@@ -38,6 +40,7 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// Server trade environment at creation time (release or sandbox).
     /// </remarks>
+    /// <value>服务端交易环境 / Server trade environment</value>
     public string Environment { get; init; } = string.Empty;
 
     /// <summary>
@@ -46,6 +49,7 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// Decimal string of the purchasing account, taken from the authenticated context at creation time.
     /// </remarks>
+    /// <value>下单账号 ID / Purchasing account ID</value>
     public string AccountId { get; init; } = string.Empty;
 
     /// <summary>
@@ -54,6 +58,7 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// ISO 4217 three-letter currency code.
     /// </remarks>
+    /// <value>ISO 4217 币种 / ISO 4217 currency code</value>
     public string Currency { get; init; } = string.Empty;
 
     /// <summary>
@@ -62,6 +67,7 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// Catalog product identifier.
     /// </remarks>
+    /// <value>目录商品编号 / Catalog product ID</value>
     public string ProductId { get; init; } = string.Empty;
 
     /// <summary>
@@ -70,6 +76,7 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// Public and stable order identifier, written into the payment payload as the channel merchant order number.
     /// </remarks>
+    /// <value>对外公开单号 / Public order number</value>
     public string PublicOrderId { get; init; } = string.Empty;
 
     /// <summary>
@@ -78,5 +85,6 @@ public sealed class PurchasePaymentOrder
     /// <remarks>
     /// Authoritative amount in integer minor currency units (fen for CNY).
     /// </remarks>
+    /// <value>最小货币单位金额 / Amount in minor currency units</value>
     public long AmountMinor { get; init; }
 }
