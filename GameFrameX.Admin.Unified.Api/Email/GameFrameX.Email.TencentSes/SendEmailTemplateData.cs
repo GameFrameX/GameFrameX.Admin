@@ -15,7 +15,7 @@ public sealed class SendEmailTemplateData
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
-    public static SendEmailTemplateData? Parse(string json) => JsonHelper.Deserialize<SendEmailTemplateData>(json, WireOptions);
+    public static SendEmailTemplateData? Parse(string json) => JsonSerializer.Deserialize<SendEmailTemplateData>(json, WireOptions);
 
     public string ToJson() => JsonHelper.Serialize(this, WireOptions);
 
