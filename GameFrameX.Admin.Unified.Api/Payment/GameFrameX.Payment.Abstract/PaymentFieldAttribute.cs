@@ -71,4 +71,7 @@ public class PaymentFieldAttribute : Attribute
     /// </remarks>
     /// <value>是否跳过该属性 / Whether the property is skipped</value>
     public bool Ignore { get; set; }
+
+    /// <summary>此字段的持久化名称用于识别支付商户，改名需要同步历史版本兼容策略。</summary>
+    public bool MerchantIdentity { get; set; }
 }

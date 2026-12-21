@@ -16,7 +16,9 @@ public static class PaymentVersions
         {
             "wechat" => new[] { "WechatPayAppId", "WechatPayMerchantId" },
             "wechatminigame" => new[] { "AppId", "OfferId" },
-            "alipay" => new[] { "AliPayAppId" },
+            "alipay" => new[] { GameFrameX.Payment.Abstract.PaymentChannelRegistry.GetOptionType(channel)
+                .GetProperties().Single(property => Attribute.GetCustomAttribute(property,
+                    typeof(GameFrameX.Payment.Abstract.PaymentFieldAttribute)) is GameFrameX.Payment.Abstract.PaymentFieldAttribute { MerchantIdentity: true }).Name },
             "apple" => new[] { "ApplePaymentBundleId" },
             "google" => new[] { "GooglePaymentPackageName" },
             "xsolla" => Array.Empty<string>(),

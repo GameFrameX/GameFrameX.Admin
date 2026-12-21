@@ -85,6 +85,7 @@ public sealed class LegacyScopeResidualGuardTests
 
     private static IEnumerable<string> EnumerateInScopeFiles(string root)
     {
+        var tracked = ListTrackedPaths(root).ToHashSet(StringComparer.Ordinal);
         var excluded = new[] { ".git", ".codegraph", "bin", "obj", "node_modules", "dist", "coverage" };
         var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -99,6 +100,7 @@ public sealed class LegacyScopeResidualGuardTests
             .Where(path =>
             {
                 var relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
+                if (IsGeneratedScannerInput(relative, tracked)) return false;
                 return relative.StartsWith("GameFrameX.Admin.Unified.Api/", StringComparison.Ordinal)
                     || relative.StartsWith("GameFrameX.Admin.Unified.Vue/src/", StringComparison.Ordinal)
                     || relative.Equals("GameFrameX.Admin.Unified.Vue/openapi.json", StringComparison.Ordinal)
@@ -108,6 +110,23 @@ public sealed class LegacyScopeResidualGuardTests
                     || relative.EndsWith("Database.json", StringComparison.Ordinal)
                     || relative.EndsWith("launchSettings.json", StringComparison.Ordinal);
             });
+    }
+
+    // 只识别本仓未跟踪的单一 Sonar 扫描器输入。若该文件纳入版本控制，恢复逐词扫描。
+    private static bool IsGeneratedScannerInput(string relative, HashSet<string> tracked) =>
+        relative == "GameFrameX.Admin.Unified.Api/.sonarqube/out/ScannerEngineInput.json" && !tracked.Contains(relative);
+
+    [Fact]
+    public void ScannerInput_OnlyExactUntrackedGeneratedPathIsExcluded()
+    {
+        const string generated = "GameFrameX.Admin.Unified.Api/.sonarqube/out/ScannerEngineInput.json";
+        var tracked = new HashSet<string>(StringComparer.Ordinal);
+        Assert.True(IsGeneratedScannerInput(generated, tracked));
+        Assert.False(IsGeneratedScannerInput("GameFrameX.Admin.Unified.Api/src/ScannerEngineInput.json", tracked));
+        Assert.False(IsGeneratedScannerInput(generated + ".cs", tracked));
+        Assert.False(IsGeneratedScannerInput("other/" + generated, tracked));
+        tracked.Add(generated);
+        Assert.False(IsGeneratedScannerInput(generated, tracked));
     }
 
     private static IReadOnlyList<string> ListTrackedPaths(string repositoryRoot)

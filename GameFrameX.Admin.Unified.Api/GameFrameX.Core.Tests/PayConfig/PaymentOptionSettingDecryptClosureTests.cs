@@ -51,6 +51,10 @@ public sealed class PaymentOptionSettingDecryptClosureTests
 
             Assert.NotNull(setting);
             Assert.Equal("2021001", setting.AliPayAppId);
+            Assert.Equal("2021001", setting.GetApplicationIdentifier());
+            Assert.Equal("91F6A6F409AF55AEF392DB07E1CA830078DD5F3651FAC6A68BA8134636A6C85A",
+                GameFrameX.Core.Service.Business.PaymentVersions.Fingerprint("alipay",
+                    PaymentConfigCrypto.DecryptConfigJson("alipay", configJson)));
             Assert.Equal("plain-merchant-key", setting.AliPayMerchantPrivateKey);
         }
         finally

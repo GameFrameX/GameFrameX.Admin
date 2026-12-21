@@ -97,8 +97,8 @@ public sealed class CommerceApplicationIsolationTests
         using var db = Graph();
         var pay = Pay(db, new ReceiptVerifier(), db.TestApplication.Id, OwnPackage);
         db.SeedRole(3003, User, 2001);
-        var ambiguous = await Assert.ThrowsAsync<BadHttpRequestException>(() => pay.Create(CreateRequest(OwnPackage)));
-        Assert.Equal(403, ambiguous.StatusCode);
+        var ambiguous = await pay.Create(CreateRequest(OwnPackage));
+        Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.PaymentEnvironmentMismatch, Code(ambiguous));
         Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
         pay.HttpContext.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
         var missing = await Assert.ThrowsAsync<BadHttpRequestException>(() => pay.Create(CreateRequest(OwnPackage)));

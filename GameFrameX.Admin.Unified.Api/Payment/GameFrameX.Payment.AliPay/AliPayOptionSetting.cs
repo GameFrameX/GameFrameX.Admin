@@ -24,8 +24,17 @@ public class AliPayOptionSetting : IPaymentOptionSetting
     /// Gets or sets the Alipay application ID, sent as <c>app_id</c> in Open Platform requests.
     /// </remarks>
     /// <value>支付宝应用 ID / Alipay application ID</value>
-    [PaymentField(Label = "应用 ID", Required = true)]
+    [PaymentField(Label = "应用 ID", Required = true, MerchantIdentity = true)]
     public string AliPayAppId { get; set; } = null!;
+
+    /// <summary>向内部调用方提供支付宝应用标识，保持历史配置属性与表单字段名称不变。</summary>
+    public string GetApplicationIdentifier() => AliPayAppId;
+
+    /// <summary>创建指定支付宝应用的配置，反序列化沿用无参构造。</summary>
+    public AliPayOptionSetting(string applicationIdentifier) => AliPayAppId = applicationIdentifier;
+
+    /// <summary>供配置反序列化及渠道注册使用。</summary>
+    public AliPayOptionSetting() { }
 
     /// <summary>
     /// 获取或设置商户私钥，用于对发往支付宝的请求签名；可带 PEM 头尾，使用前会去掉头尾与所有空白字符。

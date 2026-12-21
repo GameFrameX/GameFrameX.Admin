@@ -33,7 +33,7 @@ public partial class GameOrderController
             var outTradeNo = GetAliPayNotifyValue(data, "out_trade_no");
             if (!TryParsePaymentId(outTradeNo, out var orderId) ||
                 GetAliPayNotifyValue(data, "passback_params") != outTradeNo ||
-                GetAliPayNotifyValue(data, "app_id") != aliPayOptionSetting.AliPayAppId ||
+                GetAliPayNotifyValue(data, "app_id") != aliPayOptionSetting.GetApplicationIdentifier() ||
                 string.IsNullOrWhiteSpace(GetAliPayNotifyValue(data, "trade_no")))
             {
                 LogHelper.Warning($"支付宝回调订单号无效 - {outTradeNo}");

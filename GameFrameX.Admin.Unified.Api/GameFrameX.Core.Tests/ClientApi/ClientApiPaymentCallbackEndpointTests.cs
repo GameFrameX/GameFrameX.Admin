@@ -63,7 +63,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             PayChannel = "alipay", IsEnabled = true, IsDeleted = false, ConfigJson = "{}", Remark = "" };
         foreach (var merchant in new[] { "first", "unused", "current" })
         {
-            var json = JsonSerializer.Serialize(new { AliPayAppId = merchant });
+            var json = JsonSerializer.Serialize(new AliPayOptionSetting(merchant));
             config.ConfigJson = json;
             var transaction = await db.MainDb.Ado.UseTranAsync(async () =>
             {
@@ -80,11 +80,11 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         context.Request.RouteValues["appId"] = app;
         var provider = new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
         var options = provider.GetOptionSettings<AliPayOptionSetting>("alipay").ToList();
-        Assert.Equal(new[] { "current", "first" }, options.Select(x => x.AliPayAppId));
+        Assert.Equal(new[] { "current", "first" }, options.Select(x => x.GetApplicationIdentifier()));
         var order = db.MainDb.Queryable<GameOrderEntity>().Single();
         Assert.Null(CallbackVersions.Accept(context, options));
         Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
-        Assert.NotNull(CallbackVersions.Accept(context, options.Where(x => x.AliPayAppId == "first")));
+        Assert.NotNull(CallbackVersions.Accept(context, options.Where(x => x.GetApplicationIdentifier() == "first")));
         Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
         await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == 7001).ExecuteCommandAsync();
         Assert.Single(provider.GetOptionSettings("alipay"));
@@ -542,7 +542,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["alipay"] = new IPaymentOptionSetting[] { new AliPayOptionSetting { AliPayAppId = "fixture", AliPayPublicKey = publicKey, AliPayCharset = "UTF-8", AliPaySignType = "RSA2", }, },
+                ["alipay"] = new IPaymentOptionSetting[] { new AliPayOptionSetting("fixture") { AliPayPublicKey = publicKey, AliPayCharset = "UTF-8", AliPaySignType = "RSA2", }, },
             });
         }
 
