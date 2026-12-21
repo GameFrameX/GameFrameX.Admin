@@ -469,4 +469,48 @@ public sealed class ClientApiWeChatPayCallbackTests
             return _previous == null ? new[] { _setting } : new[] { _setting, _previous };
         }
     }
+
+    [SkippableFact]
+    public async Task SignedWechat_Postgres_ConcurrentReplayAfterPaidCrashCommitsOneGrant()
+    {
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
+        using var database = pg!;
+        using var db = new ClientApiTestDb(database);
+        SeedOrderGraph(db, 7101);
+        using var material = WechatPayCallbackTestMaterial.Create();
+        var setting = material.CreateOptionSetting();
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        var first = CreateController(db, handler, setting);
+        var notification = material.BuildSuccessNotification(7101, 650);
+        AttachWechatCallback(first, db, notification);
+        // 在支付条件更新已提交、发货尚未创建时中断该请求。
+        var interrupted = false;
+        db.MainDb.Aop.OnLogExecuted = (sql, _) =>
+        {
+            if (!interrupted && sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
+                && sql.Contains("provider_transaction_id", StringComparison.OrdinalIgnoreCase))
+            {
+                interrupted = true;
+                throw new InvalidOperationException("模拟付款后中断");
+            }
+        };
+        var error = await Record.ExceptionAsync(() => first.NotifyWeChatPay());
+        db.MainDb.Aop.OnLogExecuted = null;
+        Assert.NotNull(error);
+        Assert.True(interrupted);
+        Assert.Equal(OrderStatusEnum.NotShipped, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Status);
+        Assert.Empty(handler.RequestPaths);
+        Assert.Empty(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+        var second = CreateController(db, handler, setting);
+        // 两个独立请求使用同一 PG 库的独立连接，避免在同一连接上并发命令。
+        using var peer = new ClientApiTestDb(database);
+        var third = CreateController(peer, handler, setting);
+        AttachWechatCallback(second, db, notification);
+        AttachWechatCallback(third, peer, notification);
+        var responses = await Task.WhenAll(second.NotifyWeChatPay(), third.NotifyWeChatPay());
+        Assert.All(responses, item => Assert.Equal(200, Assert.IsType<ContentResult>(item).StatusCode));
+        Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+        Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+        Assert.Equal(650, (await db.MainDb.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+    }
 }

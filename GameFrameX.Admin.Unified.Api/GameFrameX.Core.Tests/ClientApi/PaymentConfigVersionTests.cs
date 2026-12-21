@@ -45,6 +45,29 @@ public sealed class PaymentConfigVersionTests
             Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, null);
             Assert.Throws<InvalidOperationException>(source.ValidateStartup);
             Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "offline-test-only");
+            // 模拟旧库绕过发布检查写入另一环境。启动必须读两个实际版本并拒绝共享凭据冲突。
+            await db.MainDb.Ado.BeginTranAsync();
+            try
+            {
+                var release = WeChatMiniGameDeliveryTests.Options("release", app);
+                var json = JsonSerializer.Serialize(release);
+                var peer = new GamePaymentConfigEntity { Id = 502, PackageId = 7001, ApplicationId = app,
+                    PayChannel = "wechatminigame", IsSandbox = false, IsEnabled = true, IsDeleted = false, Remark = "",
+                    ConfigJson = PaymentConfigCrypto.EncryptConfigJson(config.PayChannel, json) };
+                await db.MainDb.Insertable(peer).ExecuteCommandAsync();
+                await PaymentVersions.PublishAsync(db.MainDb, peer, json);
+                source.ValidateStartup();
+                release.MessagePushToken = "different-token";
+                var cipher = PaymentConfigCrypto.EncryptConfigJson(peer.PayChannel, JsonSerializer.Serialize(release));
+                await db.MainDb.Updateable<GamePaymentConfigVersionEntity>().SetColumns(v => v.ConfigJson == cipher)
+                    .Where(v => v.ConfigId == peer.Id).ExecuteCommandAsync();
+                var conflict = Assert.Throws<InvalidOperationException>(source.ValidateStartup);
+                Assert.Contains("凭据不一致", conflict.Message);
+            }
+            finally
+            {
+                await db.MainDb.Ado.RollbackTranAsync();
+            }
             var original = source.FindPayment(app, 7001, "sandbox");
             Assert.NotNull(original);
             channel.MessagePushToken = "rotated-token";

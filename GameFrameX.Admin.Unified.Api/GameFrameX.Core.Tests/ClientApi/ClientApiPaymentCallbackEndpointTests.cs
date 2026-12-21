@@ -695,4 +695,45 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             _leafKey.Dispose();
         }
     }
+
+    [Fact]
+    public async Task RegisteredApple_HistoricalVersionSurvivesRotationForInheritedOrderOnly()
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7001, "apple");
+        db.SeedPackage(6004, "payments.child");
+        db.SeedPackage(6002, "payments.other");
+        db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
+        var app = db.TestApplication.Id;
+        var config = new GamePaymentConfigEntity { Id = 301, ApplicationId = app, PackageId = 6001,
+            PayChannel = "apple", IsEnabled = true, IsDeleted = false, ConfigJson = "{}", Remark = "" };
+        foreach (var bundle in new[] { "old.bundle", "new.bundle" })
+        {
+            config.ConfigJson = JsonSerializer.Serialize(new { ApplePaymentBundleId = bundle });
+            var transaction = await db.MainDb.Ado.UseTranAsync(async () =>
+            {
+                if (config.CurrentVersionId == null) await db.MainDb.Insertable(config).ExecuteCommandAsync();
+                await PaymentVersions.PublishAsync(db.MainDb, config, config.ConfigJson);
+            });
+            Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
+            if (bundle == "old.bundle")
+                await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+                    { SourcePackageId = 6004, EffectivePackageId = 6001, PaymentConfigVersionId = config.CurrentVersionId,
+                      Status = OrderStatusEnum.Shipped, ExpiresAt = 1, IsSandbox = false })
+                    .Where(o => o.Id == 7001).ExecuteCommandAsync();
+        }
+        var context = db.CreateHttpContext(6001);
+        context.Items[GameFrameX.Core.Middleware.PublicCallbackRouteContext.ItemKey] = true;
+        var provider = new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
+        var candidates = provider.GetOptionSettings<ApplePaymentOptionSetting>("apple").ToList();
+        Assert.Equal(new[] { "new.bundle", "old.bundle" }, candidates.Select(c => c.ApplePaymentBundleId));
+        Assert.NotNull(CallbackVersions.Accept(context, candidates.Where(c => c.ApplePaymentBundleId == "old.bundle")));
+        var order = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
+        Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
+        Assert.Equal(6004, order.SourcePackageId);
+        var wrong = db.CreateHttpContext(6002);
+        wrong.Items[GameFrameX.Core.Middleware.PublicCallbackRouteContext.ItemKey] = true;
+        Assert.Empty(new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = wrong }).GetOptionSettings("apple"));
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, wrong, order));
+    }
 }
