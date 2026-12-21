@@ -186,6 +186,25 @@ test('e 日志审计页无 TenantId 列且有数据行', async ({ page }) => {
 });
 
 // —— (f) 支付配置页回调地址固定为 /{appId}/{packageId}/{action} ——
+// 同一笔真实查询在断点两侧复验。弹窗必须完整落在视口中，表格可在自己的容器内滚动。
+async function checkPaymentWidths(page: Page, label: string, selector: string) {
+  const original = page.viewportSize()!;
+  try {
+    for (const width of [390, 639, 640, 767, 768, 1023, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 960 });
+      const surface = page.locator(selector).last();
+      await expect(surface).toBeVisible();
+      await expect.poll(() => surface.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        return box.left >= -1 && box.right <= innerWidth + 1 && box.width > 0;
+      })).toBe(true);
+      if ([390, 768, 1440].includes(width)) await shot(page, label + '-' + width);
+    }
+  } finally {
+    await page.setViewportSize(original);
+  }
+}
+
 test('f 支付配置回调地址为应用和分包固定路径', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(process.env.E2E_APP_URL ?? 'http://127.0.0.1:21140').origin });
   await page.goto('/');
@@ -235,6 +254,7 @@ test('f 支付配置回调地址为应用和分包固定路径', async ({ page, 
   }
   await page.waitForTimeout(300);
   await shot(page, 'c424-payment-dialog');
+  await checkPaymentWidths(page, 'c424-payment-dialog', '.p-dialog:visible');
   const created = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/add') && r.ok());
   await page.locator('.p-dialog-footer button', { hasText: '确定' }).first().click();
   await expect(paymentDialog).toBeHidden({ timeout: 20_000 });
@@ -265,6 +285,7 @@ test('f 支付配置回调地址为应用和分包固定路径', async ({ page, 
     }
   }
   await shot(page, 'c424-payment-matrix');
+  await checkPaymentWidths(page, 'c424-payment-matrix', '.payment-matrix');
   await page.keyboard.press('Escape');
   await expect(matrix).toBeHidden();
   const detail = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/detail') && r.ok());
@@ -604,11 +625,13 @@ test('C424 游戏订单按来源分包汇总，在明暗主题保留数字对齐
     await expect(effective.locator('tbody tr').filter({hasText: id}).locator('td')).toHaveText([id, String(readField(row, 'amount')), String(readField(row, 'count'))]);
   }
   await shot(page, 'c424-package-summary');
+  await checkPaymentWidths(page, 'c424-package-summary', '.effective-package-breakdown');
   await page.locator('role=button[name="深色模式"]').click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.setViewportSize({ width: 768, height: 960 });
   await expect(table).toBeVisible();
   await shot(page, 'c424-package-summary-dark');
+  await checkPaymentWidths(page, 'c424-package-summary-dark', '.effective-package-breakdown');
 });
 
 test('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
@@ -627,6 +650,7 @@ test('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
     const dialog = page.locator('.p-dialog:visible').last();
     await expect(dialog).toContainText('仅影响新订单，已有订单的支付环境不变');
     await shot(page, name);
+    await checkPaymentWidths(page, name, '.p-dialog:visible');
     await dialog.getByRole('button', { name: '取消' }).click();
   }
 });
@@ -655,6 +679,7 @@ test('C424 权益发货仅重试耗尽后允许重发，未知只核对', async 
   const dialog = page.getByRole('dialog', {name: '重发发货'});
   await expect(dialog.locator('textarea')).toBeVisible();
   await shot(page, 'c424-delivery-confirm');
+  await checkPaymentWidths(page, 'c424-delivery-confirm', '.p-dialog:visible');
   await dialog.getByRole('button', {name: '取消'}).click();
 });
 
@@ -682,6 +707,7 @@ test('C424 分包整包继承须确认删除自有配置，取消不写入', asy
   const confirm = page.getByRole('alertdialog', { name: '确认删除自有支付配置' });
   await expect(confirm).toContainText('全部渠道、全部环境');
   await shot(page, 'c424-package-confirm');
+  await checkPaymentWidths(page, 'c424-package-confirm', '[role="alertdialog"]:visible');
   await confirm.getByRole('button', { name: '取消' }).click();
   await expect(confirm).toBeHidden();
   await expect(dialog).toBeVisible();
