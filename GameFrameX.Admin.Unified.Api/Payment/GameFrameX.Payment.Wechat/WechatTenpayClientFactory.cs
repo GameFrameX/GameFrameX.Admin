@@ -20,19 +20,28 @@ namespace GameFrameX.Payment.Wechat;
 /// 平台证书（回调验签依赖）下载一次后随缓存的 <see cref="InMemoryCertificateManager"/> 常驻进程，
 /// 避免每次下单 / 回调都触发证书下载。配置变更（商户号 / 证书序列号 / 应用 ID 变化）自然切换到新缓存键。
 /// </summary>
+/// <remarks>
+/// WeChat Pay TenpayV3 client factory. Caches client instances by merchant configuration signature:
+/// the platform certificates (required by callback signature verification) are downloaded once and stay in the process with the cached <see cref="InMemoryCertificateManager"/>,
+/// so order creation and callbacks do not trigger a certificate download every time. A configuration change (merchant ID, certificate serial number or application ID) naturally switches to a new cache key.
+/// </remarks>
 public static class WechatTenpayClientFactory
 {
-    /// <summary>
-    /// 客户端缓存：键为商户配置签名（商户号|应用ID|证书序列号）。
-    /// ponytail: 并发首启同一商户可能重复下载平台证书，AddOrUpdate 幂等，无害；证书轮换依赖配置序列号变化或进程重启。
-    /// </summary>
+    // 客户端缓存：键为商户配置签名（商户号|应用ID|证书序列号）。
+    // 并发首启同一商户可能重复下载平台证书，重复登记幂等、无害；证书轮换依赖配置的证书序列号变化或进程重启。
     private static readonly ConcurrentDictionary<string, WechatTenpayClient> ClientCache = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// 获取（必要时创建并初始化平台证书的）微信支付客户端
+    /// 获取微信支付客户端，必要时创建，并在平台证书管理器为空时下载并登记平台证书。
+    /// 平台证书下载失败或异常不抛出，只记录错误并放行：此时下单仍可用，但回调验签会失败。
     /// </summary>
-    /// <param name="settings">微信支付配置</param>
-    /// <returns>已就绪的 TenpayV3 客户端</returns>
+    /// <remarks>
+    /// Gets a WeChat Pay client, creating it when necessary, and downloads and registers the platform certificates when the platform certificate manager is empty.
+    /// A failed or exceptional platform certificate download is not thrown: the error is logged and the client is returned, so order creation still works but callback signature verification fails.
+    /// </remarks>
+    /// <param name="settings">微信支付配置 / WeChat Pay option setting</param>
+    /// <returns>TenpayV3 客户端 / The TenpayV3 client</returns>
+    /// <exception cref="NullReferenceException">当 <paramref name="settings"/> 为 null 时抛出 / Thrown when <paramref name="settings"/> is null</exception>
     public static async Task<WechatTenpayClient> GetClientAsync(WechatPayOptionSetting settings)
     {
         var cacheKey = $"{settings.WechatPayMerchantId}|{settings.WechatPayAppId}|{settings.WechatPayCertificateSerialNumber}";
@@ -59,8 +68,15 @@ public static class WechatTenpayClientFactory
 
     /// <summary>
     /// 平台证书引导：回调验签（Wechatpay-Signature）依赖平台证书，InMemoryCertificateManager 初始为空，
-    /// 首次使用时下载证书列表，用 APIv3 密钥 AES-256-GCM 解密出证书 PEM 后登记进管理器。
+    /// 首次使用时下载证书列表，用 APIv3 密钥解密出证书 PEM 后登记进管理器；下载失败或异常只记录错误，不抛出。
     /// </summary>
+    /// <remarks>
+    /// Platform certificate bootstrap: callback signature verification (Wechatpay-Signature) relies on the platform certificates and InMemoryCertificateManager starts empty,
+    /// so the certificate list is downloaded on first use, decrypted into certificate PEM with the APIv3 key and registered in the manager; a failed or exceptional download is only logged, not thrown.
+    /// </remarks>
+    /// <param name="cacheKey">商户配置签名，用于日志 / Merchant configuration signature, used for logging</param>
+    /// <param name="client">用于下载证书的客户端 / The client used to download the certificates</param>
+    /// <param name="apiV3Secret">用于解密证书密文的 APIv3 密钥 / The APIv3 key used to decrypt the certificate ciphertext</param>
     private static async Task EnsurePlatformCertificatesAsync(string cacheKey, WechatTenpayClient client, string apiV3Secret)
     {
         if (client.PlatformCertificateManager is not InMemoryCertificateManager manager || manager.AllEntries().Any())
@@ -109,8 +125,13 @@ public static class WechatTenpayClientFactory
     }
 
     /// <summary>
-    /// 规范化商户私钥：剥离 PEM 头尾与空白（与 AliPay 私钥处理同模式），SDK 两种形态均接受
+    /// 规范化商户私钥：剥离 PEM 头尾与空白，SDK 对 PEM 与裸密钥两种形态均接受。
     /// </summary>
+    /// <remarks>
+    /// Normalizes the merchant private key by stripping the PEM header and footer and whitespace; the SDK accepts both PEM and raw forms.
+    /// </remarks>
+    /// <param name="privateKey">原始商户私钥 / Raw merchant private key</param>
+    /// <returns>归一化后的商户私钥 / The normalized merchant private key</returns>
     private static string NormalizePrivateKey(string privateKey)
     {
         return privateKey

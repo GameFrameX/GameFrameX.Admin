@@ -9,9 +9,13 @@ using GameFrameX.Payment.Abstract;
 namespace GameFrameX.Payment.Wechat;
 
 /// <summary>
-/// 微信支付下单结果。Token 字段承载调起参数 JSON，按下单 scene 区分形态：
-/// jsapi → {appId,timeStamp,nonceStr,package,signType,paySign}；app → {partnerId,prepayId,nonceStr,timeStamp,sign}；native → {codeUrl}。
+/// 表示微信支付创建订单的结果，继承自 BaseCreateOrderResponse。Token 字段承载调起参数 JSON，按下单场景区分形态：
+/// jsapi 为 {appId,timeStamp,nonceStr,package,signType,paySign}；app 为 {partnerId,prepayId,nonceStr,timeStamp,sign}；native 为 {codeUrl}。
 /// </summary>
+/// <remarks>
+/// Represents the result of creating a WeChat Pay order, derived from BaseCreateOrderResponse. The Token field carries the invocation parameters as JSON, whose shape depends on the order scene:
+/// {appId,timeStamp,nonceStr,package,signType,paySign} for jsapi, {partnerId,prepayId,nonceStr,timeStamp,sign} for app and {codeUrl} for native.
+/// </remarks>
 public class WechatCreateOrderResponse : BaseCreateOrderResponse
 {
 }
