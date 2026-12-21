@@ -6,12 +6,12 @@ namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏发货推送的验签与解析：不依赖 HTTP、MVC 或数据库。宿主回调读取请求后调用本类，再按结果落库。
-/// 判断顺序、异常过滤与失败文案与迁出前的回调控制器逐字一致。
+/// 消息推送验签、发货事件校验与 URL 登记挑战校验都只返回结果对象，不抛出校验异常。
 /// </summary>
 /// <remarks>
 /// Signature verification and payload parsing of WeChat mini-game delivery pushes. It depends on neither HTTP, MVC nor the database:
-/// the host callback reads the request, calls this class and persists the verified fact. Check order, exception filters and failure
-/// messages are identical to the pre-extraction controller.
+/// the host callback reads the request, calls this class and persists the verified fact.
+/// Message push verification, delivery event verification and the URL registration challenge check all return result objects instead of throwing.
 /// </remarks>
 public static class WeChatMiniGameDeliveryPushVerifier
 {
@@ -26,8 +26,8 @@ public static class WeChatMiniGameDeliveryPushVerifier
     /// <param name="body">请求体原文 / Raw request body</param>
     /// <param name="timestamp">URL 参数 timestamp / URL timestamp parameter</param>
     /// <param name="nonce">URL 参数 nonce / URL nonce parameter</param>
-    /// <param name="signature">URL 参数 signature（明文模式）/ URL signature parameter (plaintext mode)</param>
-    /// <param name="msgSignature">URL 参数 msg_signature（安全模式）/ URL msg_signature parameter (safe mode)</param>
+    /// <param name="signature">URL 参数 signature（明文模式） / URL signature parameter (plaintext mode)</param>
+    /// <param name="msgSignature">URL 参数 msg_signature（安全模式） / URL msg_signature parameter (safe mode)</param>
     /// <returns>验签结果；成功时携带消息原文 / Verification result, carrying the message text on success</returns>
     public static WeChatMiniGamePushVerification VerifyPush(WeChatMiniGameOptions options, string body, string timestamp, string nonce, string signature,
         string msgSignature)
@@ -73,14 +73,16 @@ public static class WeChatMiniGameDeliveryPushVerifier
 
     /// <summary>
     /// 校验发货事件的 PayEventSig 并解析发货载荷，产出渠道权威给出的支付事实；任何一步失败都返回对应的失败原因。
+    /// 只接受道具直购（游戏内）发货事件，并要求道具数量为 1、分区与交易环境同配置一致。
     /// </summary>
     /// <remarks>
     /// Verifies the PayEventSig of the delivery event and parses its payload into the payment facts the channel authoritatively provides;
-    /// any failed step returns its failure reason.
+    /// any failed step returns its failure reason. Only the in-game goods delivery event is accepted, and the goods quantity must be 1
+    /// while the zone and trade environment must match the options.
     /// </remarks>
     /// <param name="options">该应用的虚拟支付配置 / Virtual payment options of the application</param>
     /// <param name="message">验签通过后的消息原文 / Message text whose push signature was verified</param>
-    /// <returns>发货校验结果；成功时携带支付事实 / Delivery verification result, carrying the payment fact on success</returns>
+    /// <returns>发货校验结果；成功时携带支付事实，失败时携带失败原因 / Delivery verification result, carrying the payment facts on success or the failure reason</returns>
     public static WeChatMiniGameDeliveryVerification VerifyDelivery(WeChatMiniGameOptions options, string message)
     {
         string eventName;
@@ -93,7 +95,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
             eventName = root.TryGetProperty("Event", out var eventElement) ? eventElement.GetString() ?? string.Empty : string.Empty;
             if (eventName != WeChatMiniGameDeliveryEvents.InGameDeliveryEvent)
             {
-                // 非道具直购发货事件：按微信约定回成功，避免无意义重试。
+                // 仅接受道具直购（游戏内）发货事件，其它事件类型直接拒绝。
                 return Failed("不支持的事件类型");
             }
 
@@ -124,6 +126,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
         string payer;
         try
         {
+        // 验签通过后才解析载荷，取出订单号、金额、商品与交易号。
             using var document = JsonDocument.Parse(payload);
             var root = document.RootElement;
             outTradeNo = root.TryGetProperty("OutTradeNo", out var tradeNo) ? tradeNo.GetString() ?? string.Empty : string.Empty;
@@ -131,6 +134,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
             productId = root.TryGetProperty("GoodsInfo", out var goodsInfo) && goodsInfo.TryGetProperty("ProductId", out var product) ? product.GetString() ?? string.Empty : string.Empty;
             transactionId = root.TryGetProperty("WeChatPayInfo", out var payInfo) && payInfo.TryGetProperty("TransactionId", out var transaction) ? transaction.GetString() ?? string.Empty : string.Empty;
             payer = root.GetProperty("OpenId").GetString() ?? string.Empty;
+            // 道具数量必须为 1，且分区必须与配置一致。
             if (goods.GetProperty("Quantity").GetInt32() != 1 || goods.GetProperty("ZoneId").GetString() != options.ZoneId)
                 return Failed("道具数量或分区不匹配");
             env = root.TryGetProperty("Env", out var envElement) && envElement.TryGetInt32(out var envValue) ? envValue : -1;
@@ -140,6 +144,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
             return Failed("发货载荷解析失败");
         }
 
+        // 载荷里的交易环境必须与配置一致，否则即使签名正确也不采纳。
         if (string.IsNullOrEmpty(outTradeNo) || actualPrice <= 0 || string.IsNullOrEmpty(transactionId) || string.IsNullOrEmpty(productId) || string.IsNullOrEmpty(payer) || env != (options.Environment == "sandbox" ? 1 : 0))
         {
             return Failed("发货载荷缺少订单号或金额");
@@ -203,14 +208,17 @@ public sealed class WeChatMiniGamePushVerification
 {
     /// <summary>验签是否通过。</summary>
     /// <remarks>Whether the verification passed.</remarks>
+    /// <value>验签是否通过 / Whether the verification passed</value>
     public bool Success { get; init; }
 
     /// <summary>失败原因，文案即微信应答里的 ErrMsg；成功时为 null。</summary>
     /// <remarks>Failure reason, used verbatim as ErrMsg in the WeChat acknowledgement; null on success.</remarks>
+    /// <value>失败原因 / Failure reason</value>
     public string? Failure { get; init; }
 
     /// <summary>验签通过后的消息原文：明文模式为请求体，安全模式为解密结果。</summary>
     /// <remarks>Message text after a successful verification: the request body in plaintext mode, the decrypted text in safe mode.</remarks>
+    /// <value>消息原文 / Message text</value>
     public string? Message { get; init; }
 }
 
@@ -224,26 +232,32 @@ public sealed class WeChatMiniGameDeliveryFact
 {
     /// <summary>渠道回调携带的商户单号（本服务生成的公开单号）。</summary>
     /// <remarks>Merchant order number carried by the callback (the public order identifier issued here).</remarks>
+    /// <value>商户单号 / Merchant order number</value>
     public string OutTradeNo { get; init; } = string.Empty;
 
     /// <summary>实付金额（整数最小货币单位）。</summary>
     /// <remarks>Amount paid in integer minor currency units.</remarks>
+    /// <value>实付金额（最小货币单位） / Amount paid in minor currency units</value>
     public long AmountMinor { get; init; }
 
     /// <summary>渠道交易号。</summary>
     /// <remarks>Channel transaction identifier.</remarks>
+    /// <value>渠道交易号 / Channel transaction identifier</value>
     public string TransactionId { get; init; } = string.Empty;
 
     /// <summary>回调携带的商品编号。</summary>
     /// <remarks>Product identifier carried by the callback.</remarks>
+    /// <value>商品编号 / Product identifier</value>
     public string ProductId { get; init; } = string.Empty;
 
     /// <summary>付款人摘要（由应用标识与 openid 派生）。</summary>
     /// <remarks>Payer digest derived from the application identifier and the openid.</remarks>
+    /// <value>付款人摘要 / Payer digest</value>
     public string PayerDigest { get; init; } = string.Empty;
 
     /// <summary>由载荷 Env 推导的交易环境："sandbox" 或 "release"。</summary>
     /// <remarks>Trade environment derived from the payload Env: "sandbox" or "release".</remarks>
+    /// <value>交易环境 / Trade environment</value>
     public string Environment { get; init; } = string.Empty;
 }
 
@@ -257,13 +271,16 @@ public sealed class WeChatMiniGameDeliveryVerification
 {
     /// <summary>校验是否通过。</summary>
     /// <remarks>Whether the verification passed.</remarks>
+    /// <value>校验是否通过 / Whether the verification passed</value>
     public bool Success { get; init; }
 
     /// <summary>失败原因，文案即微信应答里的 ErrMsg；成功时为 null。</summary>
     /// <remarks>Failure reason, used verbatim as ErrMsg in the WeChat acknowledgement; null on success.</remarks>
+    /// <value>失败原因 / Failure reason</value>
     public string? Failure { get; init; }
 
     /// <summary>校验通过后的支付事实；失败时为 null。</summary>
     /// <remarks>Payment fact after a successful verification; null on failure.</remarks>
+    /// <value>支付事实 / Payment fact</value>
     public WeChatMiniGameDeliveryFact? Fact { get; init; }
 }

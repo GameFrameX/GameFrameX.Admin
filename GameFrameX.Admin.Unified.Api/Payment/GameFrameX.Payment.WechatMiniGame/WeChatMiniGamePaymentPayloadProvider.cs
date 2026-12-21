@@ -7,8 +7,12 @@ namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏道具直购的载荷提供者：按官方文档生成 signData、paySig 与 signature。
-/// 缺少凭据、没有有效会话或商品号不在目录时返回 null（渠道不可用），绝不伪造载荷，也不把未签名的数据交给客户端。
+/// 缺少可用配置、没有有效会话、订单不是人民币或订单绑定失败时返回 null（渠道不可用），绝不伪造载荷，也不把未签名的数据交给客户端。
 /// </summary>
+/// <remarks>
+/// Payment payload provider of the WeChat mini-game goods purchase: it produces signData, paySig and signature according to the official documentation.
+/// It returns null (channel unavailable) when no usable options exist, when there is no valid session, when the order is not in CNY or when the order cannot be bound; it never forges a payload nor hands unsigned data to the client.
+/// </remarks>
 public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPayloadProvider
 {
     private const string ChannelName = "wechatminigame";
@@ -19,6 +23,9 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// <summary>
     /// 创建提供者。
     /// </summary>
+    /// <remarks>
+    /// Creates the provider.
+    /// </remarks>
     /// <param name="optionsProvider">虚拟支付配置读取 / Virtual payment options provider</param>
     /// <param name="sessionStore">会话存储 / Session store</param>
     /// <param name="binding">订单付款人与商户作用域绑定 / Order payer and merchant scope binding</param>
@@ -29,10 +36,29 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
         _sessionStore = sessionStore;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 支付渠道名称，固定为 "wechatminigame"。
+    /// </summary>
+    /// <remarks>
+    /// Gets the payment channel name, which is fixed to "wechatminigame".
+    /// </remarks>
+    /// <value>支付渠道名称 / Payment channel name</value>
     public string Channel => ChannelName;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 为直连订单生成支付载荷。以下情况返回 null（渠道不可用）：应用与环境没有可用配置、订单账号不是非负整数、
+    /// 没有带 openid 与 session_key 的会话、订单币种不是 CNY、或付款人摘要与商户作用域绑定订单失败。
+    /// 会话读取与订单绑定抛出的异常直接向上传递。
+    /// </summary>
+    /// <remarks>
+    /// Creates the payment payload for a direct purchase order. It returns null (channel unavailable) when the application and environment have no usable options,
+    /// when the order account is not a non-negative integer, when no session with an openid and session key exists, when the order currency is not CNY,
+    /// or when binding the payer digest and merchant scope to the order fails. Exceptions thrown by the session look-up and the order binding propagate to the caller.
+    /// </remarks>
+    /// <param name="order">直连订单的渠道视图 / Channel view of the direct purchase order</param>
+    /// <param name="httpClient">宿主提供的 HTTP 客户端，当前实现未使用 / Host-provided HTTP client, currently unused</param>
+    /// <param name="cancellationToken">取消令牌 / Cancellation token</param>
+    /// <returns>包含 version、channel、mode、productId、outTradeNo、signData、paySig、signature 的 JSON 对象；渠道不可用时为 null / A JSON object holding version, channel, mode, productId, outTradeNo, signData, paySig and signature, or null when the channel is unavailable</returns>
     public async Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
         var options = _optionsProvider.Find(order.ApplicationId, order.Environment);
@@ -42,12 +68,14 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
         }
 
         long userId;
+        // 订单账号必须是纯数字的玩家主键，才能据此定位会话。
         if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out userId))
         {
             return null;
         }
 
         var session = await _sessionStore.FindLatestAsync(order.ApplicationId, order.Environment, userId, cancellationToken);
+        // 仅支持人民币；没有有效会话或 openid 时无法计算用户登录态签名。
         if (session == null || string.IsNullOrEmpty(session.OpenId) || string.IsNullOrEmpty(session.SessionKey) || order.Currency != "CNY")
         {
             // 没有有效 session_key 时无法计算用户登录态签名：宁可让渠道不可用，也不让客户端带无效签名去支付。
@@ -55,6 +83,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
         }
 
         var digest = WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId);
+        // 签发载荷前先把付款人摘要与商户作用域绑定到订单，绑定失败即视为渠道不可用。
         if (!await _binding.TryBindAsync(order, digest, options.MerchantScope, cancellationToken)) return null;
 
         var signData = BuildSignData(options, order);
@@ -75,9 +104,14 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
 
     /// <summary>
     /// 生成支付原串：字段与顺序固定，签名与下发给客户端的必须是同一串原文。
+    /// 购买数量固定为 1，金额取订单的最小货币单位金额，env 沙盒为 1、正式为 0。
     /// </summary>
+    /// <remarks>
+    /// Builds the payment source string: its fields and their order are fixed, and the same text must be used for signing and handed to the client.
+    /// The purchase quantity is fixed to 1, the amount is the minor currency unit amount of the order, and env is 1 for sandbox and 0 for release.
+    /// </remarks>
     /// <param name="options">虚拟支付配置 / Virtual payment options</param>
-    /// <param name="order">订单 / Order</param>
+    /// <param name="order">直连订单的渠道视图 / Channel view of the direct purchase order</param>
     /// <returns>支付原串 / Payment source string</returns>
     internal static string BuildSignData(WeChatMiniGameOptions options, PurchasePaymentOrder order)
     {

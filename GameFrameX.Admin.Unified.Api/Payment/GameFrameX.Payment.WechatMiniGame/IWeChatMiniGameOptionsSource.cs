@@ -14,5 +14,6 @@ public interface IWeChatMiniGameOptionsSource
     /// <remarks>
     /// WeChat mini-game virtual payment options registered per application and environment.
     /// </remarks>
+    /// <value>按应用与环境登记的微信小游戏虚拟支付配置列表 / WeChat mini-game virtual payment options registered per application and environment</value>
     IReadOnlyList<WeChatMiniGameOptions> WeChatMiniGames { get; }
 }
