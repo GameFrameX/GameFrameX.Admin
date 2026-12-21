@@ -657,3 +657,33 @@ test('C424 权益发货仅重试耗尽后允许重发，未知只核对', async 
   await shot(page, 'c424-delivery-confirm');
   await dialog.getByRole('button', {name: '取消'}).click();
 });
+
+test('C424 分包整包继承须确认删除自有配置，取消不写入', async ({ page }) => {
+  test.skip(!process.env.E2E_C424_MATRIX_FIXTURES, '需隔离母包和冲突子包');
+  await page.goto('/');
+  await expectOverview(page);
+  const loaded = page.waitForResponse(r => r.url().includes('/gameAppPackage/page') && r.ok());
+  await navigateByMenu(page, '分包管理', 'C 端交付');
+  await loaded;
+  await page.getByRole('textbox', { name: '包名', exact: true }).fill('c424.conflict');
+  await page.getByRole('button', { name: '查询', exact: true }).click();
+  let writes = 0;
+  page.on('request', r => { if (r.url().includes('/gameAppPackage/update')) writes++; });
+  const row = page.locator('.p-datatable-tbody tr').filter({ hasText: 'c424.conflict' });
+  await row.getByText('编辑', { exact: true }).click();
+  const dialog = page.locator('.p-dialog:visible').first();
+  const mode = dialog.getByRole('combobox', { name: '支付模式' });
+  await mode.click();
+  await expect(page.getByRole('option')).toHaveCount(3);
+  await shot(page, 'c424-package-modes');
+  await page.keyboard.press('Escape');
+  await dialog.getByText('改为继承并删除自有支付配置').click();
+  await dialog.getByRole('button', { name: '确定' }).click();
+  const confirm = page.getByRole('alertdialog', { name: '确认删除自有支付配置' });
+  await expect(confirm).toContainText('全部渠道、全部环境');
+  await shot(page, 'c424-package-confirm');
+  await confirm.getByRole('button', { name: '取消' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(dialog).toBeVisible();
+  expect(writes).toBe(0);
+});

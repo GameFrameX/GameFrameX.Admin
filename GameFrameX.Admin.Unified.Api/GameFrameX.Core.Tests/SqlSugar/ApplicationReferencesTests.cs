@@ -33,7 +33,9 @@ public sealed class ApplicationReferencesTests
         void Reject(string sql, string state)
         {
             using var command = new NpgsqlCommand(sql, connection);
-            Assert.Equal(state, Assert.Throws<PostgresException>(() => command.ExecuteNonQuery()).SqlState);
+            var rejection = Assert.Throws<PostgresException>(() => command.ExecuteNonQuery());
+            output.WriteLine($"拒绝 {rejection.SqlState} {rejection.ConstraintName} {rejection.MessageText}");
+            Assert.Equal(state, rejection.SqlState);
         }
         // 重新经过已初始化库的启动门禁，验证不会重建或丢失约束。
         OwnershipMigrationDatabaseGate.EnsureReady(config);
@@ -55,6 +57,17 @@ public sealed class ApplicationReferencesTests
             var foreignKeys = db.Ado.GetInt("select count(*) from pg_constraint where contype='f' and conrelid=to_regclass(@table) and conname like 'fk_business_%'",
                 new SugarParameter("@table", reference.Table));
             Assert.Equal(reference.Physical ? 1 + reference.Packages.Length : 0, foreignKeys);
+        }
+        using (var constraints = new NpgsqlCommand(@"
+            select conrelid::regclass::text, conname, pg_get_constraintdef(oid)
+            from pg_constraint
+            where connamespace=current_schema()::regnamespace and contype in ('f','c','u')
+            order by 1,2
+            ", connection))
+        using (var reader = constraints.ExecuteReader())
+        {
+            while (reader.Read())
+                output.WriteLine($"约束 {reader.GetString(0)} {reader.GetString(1)} {reader.GetString(2)}");
         }
         Reject("update game_payment_config_entity set package_id=0", "23514");
         Reject("update game_payment_config_entity set application_id=102", "23503");
