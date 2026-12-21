@@ -45,6 +45,11 @@ public sealed class LoginDeviceRequest
     public string Channel { get; set; } = string.Empty;
 
     /// <summary>
+    /// 登录分包，必须大于 0 且属于已验签应用；登录后写入会话绑定，之后的支付请求必须携带同一分包
+    /// </summary>
+    public long PackageId { get; set; }
+
+    /// <summary>
     /// 未声明字段，用于拒绝历史上下文字段覆盖 Header 或 token claims。
     /// <para>可空注解必要：non-nullable 属性会被 MVC 隐式 [Required] 拦截（裸声明字段
     /// body 无未声明键时字典为 null → 400 ExtraFields field is required）。</para>

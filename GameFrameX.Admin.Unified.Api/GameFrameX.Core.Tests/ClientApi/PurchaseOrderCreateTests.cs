@@ -466,6 +466,7 @@ public sealed class PurchaseOrderCreateTests
             PlayerId = "3001",
             AreaId = "2001",
             OrderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create())),
+            PackageId = CommerceTestContext.PackageId,
         });
         await controller.ListPendingOrders(new ListPendingPurchaseOrdersRequest
         {
@@ -473,6 +474,7 @@ public sealed class PurchaseOrderCreateTests
             PlayerId = "3001",
             AreaId = "2001",
             Limit = 2,
+            PackageId = CommerceTestContext.PackageId,
         });
 
         Assert.Empty(http.RequestPaths);

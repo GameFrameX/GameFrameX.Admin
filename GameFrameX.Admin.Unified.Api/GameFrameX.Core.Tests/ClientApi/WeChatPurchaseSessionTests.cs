@@ -42,8 +42,7 @@ public sealed class WeChatPurchaseSessionTests
                 sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), new PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
             PlayerBusinessTestContext.Attach(login, db, 1001);
             db.SeedPackage(7001, "purchase-session");
-            login.HttpContext.Request.Headers["GameFrameX-Package-Id"] = "7001";
-            var request = new WeChatMiniGameLoginRequest { ProtocolVersion = "1", Code = "fixture-code" };
+            var request = new WeChatMiniGameLoginRequest { ProtocolVersion = "1", Code = "fixture-code", PackageId = 7001 };
             packagePolicy.RequirePurchaseEnvelope = true;
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
             Assert.Empty(fakeHttp.RequestPaths);
@@ -86,9 +85,10 @@ public sealed class WeChatPurchaseSessionTests
             context.Request.Headers.Authorization = "Bearer " + token;
             var accessor = new HttpContextAccessor { HttpContext = context };
             var resolver = new PurchaseSessionSignatureResolver(new SignatureKeyResolver(db.MainDb), accessor, db.MainDb, issuer, new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy));
-            context.Request.Headers["GameFrameX-Package-Id"] = "7002";
+            // 令牌声明的分包必须等于会话登录时绑定的分包：不一致时拒绝解析该会话密钥。
+            await db.MainDb.Updateable<SessionKeyEntity>().SetColumns(row => row.PackageId == 7002).Where(row => row.Kid == kid).ExecuteCommandAsync();
             Assert.Equal(SignatureKeyLookupResult.NotFound, (await resolver.ResolveAsync(kid)).Result);
-            context.Request.Headers["GameFrameX-Package-Id"] = "7001";
+            await db.MainDb.Updateable<SessionKeyEntity>().SetColumns(row => row.PackageId == 7001).Where(row => row.Kid == kid).ExecuteCommandAsync();
             var body = Encoding.UTF8.GetBytes("{\"productId\":\"100122\"}");
             context.Request.Body = new MemoryStream(body);
             context.Request.ContentLength = body.Length;

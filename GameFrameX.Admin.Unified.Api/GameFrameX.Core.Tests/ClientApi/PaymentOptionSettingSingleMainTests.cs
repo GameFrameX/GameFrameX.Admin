@@ -49,7 +49,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         Seed(2, false, 20, "package");
         Seed(3, false, 30, "other");
         var context = new DefaultHttpContext();
-        context.Request.Headers[PaymentOptionSettingProvider.PackageIdHeader] = "20";
+        context.Items[PaymentOptionSettingProvider.PackageIdKey] = 20L;
         Assert.Equal("package", Provider(context).GetOptionSetting<ApplePaymentOptionSetting>("apple").ApplePaymentSharedSecret);
 
         package.IsEnabled = false;
@@ -81,7 +81,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
     }
 
     [Fact]
-    public void VerifiedApplication_UsesOnlyUniquePackage_AndRejectsForeignPackageHeader()
+    public void VerifiedApplication_RequiresExplicitPackage_AndRejectsForeignPackage()
     {
         _database.SeedPackage(20, "payment.a");
         _database.SeedApplication(8_000_000_002, "payment-b");
@@ -92,12 +92,15 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         var context = _database.CreateHttpContext();
         var key = _database.MainDb.Queryable<AppSignatureKeyEntity>().Single(x => x.Kid == "payment-test");
         context.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new GameFrameX.Core.Middleware.VerifiedSignatureKey(key.Id, key.ApplicationId, key.Kid);
+        // 缺分包不再回退到应用唯一启用分包：支付配置按分包定位，缺分包读不到配置。
+        Assert.Empty(Provider(context).GetOptionSettings("apple"));
+        context.Items[PaymentOptionSettingProvider.PackageIdKey] = 30L;
+        Assert.Empty(Provider(context).GetOptionSettings("apple"));
+        context.Items[PaymentOptionSettingProvider.PackageIdKey] = 20L;
         Assert.Single(Provider(context).GetOptionSettings("apple"));
-        context.Request.Headers[PaymentOptionSettingProvider.PackageIdHeader] = "30";
-        Assert.Empty(Provider(context).GetOptionSettings("apple"));
-        context.Request.Headers.Remove(PaymentOptionSettingProvider.PackageIdHeader);
         _database.SeedPackage(40, "payment.a.second");
-        Assert.Empty(Provider(context).GetOptionSettings("apple"));
+        // 分包显式给定后不再受"应用唯一启用分包"回退影响。
+        Assert.Single(Provider(context).GetOptionSettings("apple"));
     }
 
     private PaymentOptionSettingProvider Provider(HttpContext? context)

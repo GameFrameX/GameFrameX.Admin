@@ -100,7 +100,7 @@ internal static class ClientApiEndpointCoverageMatrix
 
         Endpoint("GameUserSession.Login", "POST", "api/GameUserSession/Login", "session", true, true, false, false, "establishes login session and returns heartbeat intervals", "client-version-blocked", "account-deleting", "account-not-found"),
 
-        Endpoint("GameWebShop.Get", "GET", "api/GameWebShop/Get", "web-shop", true, true, false, false, "lists enabled webshop goods", "missing-context", "disabled-goods-hidden"),
+        Endpoint("GameWebShop.Get", "POST", "api/GameWebShop/Get", "web-shop", true, true, false, false, "lists enabled webshop goods", "missing-context", "disabled-goods-hidden"),
         Endpoint("GameWebShop.Buy", "POST", "api/GameWebShop/Buy", "web-shop", true, true, false, false, "creates webshop buy request", "role-not-found", "area-not-found", "area-cannot-buy", "goods-not-found", "notify-url-context-missing"),
         Endpoint("GameWebShop.NotifyWebShop", "GET", "api/GameWebShop/NotifyWebShop/{packageId:long?}", "web-shop-callback", false, false, false, true, "valid webshop notify sends mail once", "invalid-route", "signature-failed", "role-not-found", "goods-not-found", "duplicate-callback"),
     };

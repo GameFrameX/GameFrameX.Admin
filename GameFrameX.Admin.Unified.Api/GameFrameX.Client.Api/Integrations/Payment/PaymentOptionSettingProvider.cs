@@ -19,8 +19,6 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 {
     public const string PaymentIsSandboxKey = "PaymentIsSandbox";
     public const string PackageIdKey = "PackageId";
-    public const string PackageIdHeader = "GameFrameX-Package-Id";
-    public const string PackageNameHeader = "GameFrameX-Package-Name";
 
     /// <summary>
     /// 支付宝公开回调端点路由段（{packageId} 可选路由模板，不含分包段）。
@@ -213,7 +211,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         return normalizedNotifyUrl;
     }
 
-    /// <summary>按已验证应用约束分包；旧协议缺分包时仅接受该应用唯一启用分包，绝不选首行或跨应用默认。</summary>
+    /// <summary>按已验证应用约束分包；分包只取服务端已核对的上下文（回调路由或下单入口写入 Items），缺分包时不回退。</summary>
     private static long? ResolveCurrentPackageId(HttpContext? context, ISqlSugarClient db)
     {
         if (context == null) return null;
@@ -225,18 +223,9 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
             catch (BadHttpRequestException) { return null; }
         }
         var packageId = GetCurrentPackageId(context);
-        if (packageId.HasValue)
-        {
-            var package = db.Queryable<GameAppPackageEntity>().First(u => u.Id == packageId.Value && u.IsEnabled == true);
-            return PackageMatchesScope(package) && (!applicationId.HasValue || package.ApplicationId == applicationId.Value) ? packageId : null;
-        }
-        var packageName = GetCurrentPackageName(context);
-        var query = db.Queryable<GameAppPackageEntity>().Where(x => x.IsEnabled == true && x.IsDeleted == false && x.ApplicationId > 0);
-        if (applicationId.HasValue) query = query.Where(x => x.ApplicationId == applicationId.Value);
-        if (!string.IsNullOrWhiteSpace(packageName)) query = query.Where(x => x.PackageName == packageName.Trim());
-        else if (!applicationId.HasValue) return null;
-        var packages = query.Select(x => x.Id).Take(2).ToList();
-        return packages.Count == 1 ? packages[0] : null;
+        if (!packageId.HasValue) return null;
+        var package = db.Queryable<GameAppPackageEntity>().First(u => u.Id == packageId.Value && u.IsEnabled == true);
+        return PackageMatchesScope(package) && (!applicationId.HasValue || package.ApplicationId == applicationId.Value) ? packageId : null;
     }
 
     public static bool PackageMatchesScope(GameAppPackageEntity? package)
@@ -245,10 +234,11 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     }
 
     /// <summary>
-    /// 读取当前请求上下文的分包标识（中间件注入 Items 优先，其次协议头与查询参数），供回调地址构造复用。
+    /// 读取服务端已核对的分包标识（回调路由经中间件、下单入口经包身份核对后写入 Items），供支付配置定位与回调地址构造复用。
+    /// 不读请求头与查询参数：客户端分包只从签名覆盖的请求体读取，入口核对见 <see cref="PaymentPackageScope"/>。
     /// </summary>
     /// <param name="context">当前 HTTP 上下文，可为 null。</param>
-    /// <returns>有效的分包标识；未携带时为 null。</returns>
+    /// <returns>有效的分包标识；未写入时为 null。</returns>
     public static long? GetCurrentPackageId(HttpContext? context)
     {
         if (context == null)
@@ -256,38 +246,10 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
             return null;
         }
 
-        if (context.Items.TryGetValue(PackageIdKey, out var packageIdObj) &&
-            packageIdObj != null &&
-            long.TryParse(packageIdObj.ToString(), out var packageIdFromContext))
-        {
-            return packageIdFromContext;
-        }
-
-        var packageIdText = context.Request.Headers[PackageIdHeader].FirstOrDefault();
-        if (long.TryParse(packageIdText, out var packageIdFromHeader))
-        {
-            return packageIdFromHeader;
-        }
-
-        packageIdText = context.Request.Query["packageId"].FirstOrDefault();
-        return long.TryParse(packageIdText, out var packageIdFromQuery) ? packageIdFromQuery : null;
-    }
-
-    private static string? GetCurrentPackageName(HttpContext context)
-    {
-        if (context == null)
-        {
-            return null;
-        }
-
-        var packageName = context.Request.Headers[PackageNameHeader].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(packageName))
-        {
-            return packageName;
-        }
-
-        packageName = context.Request.Query["packageName"].FirstOrDefault();
-        return !string.IsNullOrWhiteSpace(packageName) ? packageName : null;
+        return context.Items.TryGetValue(PackageIdKey, out var packageIdObj) &&
+               long.TryParse(packageIdObj?.ToString(), out var packageId)
+            ? packageId
+            : null;
     }
 
     private static bool[] GetRequestedEnvironments(HttpContext? context)

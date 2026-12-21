@@ -275,6 +275,7 @@ public sealed class PurchaseOrderListPendingTests
             AreaId = areaId,
             Limit = limit,
             Cursor = cursor,
+            PackageId = CommerceTestContext.PackageId,
         };
     }
 

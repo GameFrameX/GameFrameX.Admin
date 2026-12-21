@@ -166,6 +166,7 @@ public sealed class PurchaseOrderQueryTests
             PlayerId = playerId,
             AreaId = areaId,
             OrderId = orderId,
+            PackageId = CommerceTestContext.PackageId,
         };
     }
 

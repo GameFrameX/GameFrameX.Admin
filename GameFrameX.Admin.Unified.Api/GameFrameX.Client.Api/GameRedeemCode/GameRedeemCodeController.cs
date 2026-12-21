@@ -52,7 +52,14 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> Consume([FromBody] GameRedeemCodeConsumeEntityRequest input)
     {
         var database = PRepository.AsSugarClient();
-        var applicationId = await new ApplicationRuntimeResolver(database).RequireAsync(HttpContext, PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext), input.AreaId);
+        // 包身份入口：分包只取签名覆盖的请求体，必须属于已验签应用并落在请求区服的应用内。
+        var packageOwner = await PaymentPackageScope.RequireApplicationAsync(database, HttpContext, input.PackageId, input.AreaId);
+        if (packageOwner == null)
+        {
+            return GameApiResult.Error<BaseOperationAckResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
+        var applicationId = packageOwner.Value;
         var role = await database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == input.RoleId && x.AreaId == input.AreaId && x.IsDeleted == false);
         if (role == null)
             return GameApiResult.Error<BaseOperationAckResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在");

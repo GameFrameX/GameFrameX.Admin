@@ -560,8 +560,8 @@ public sealed class PurchaseOrderFulfillmentTests
         using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
         var controller = new GameFrameX.Client.Api.GameUserPay.GameUserPayController(
             fixture.Db.Repository<GameOrderEntity>(), FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60), new NoReceiptVerifier());
-        PlayerBusinessTestContext.Attach(controller, fixture.Db, PurchaseOrderTestContext.UserId);
-        var create = new GameFrameX.Client.Api.GameUserPay.Dto.GameUserPayCreateRequest { UserId = PurchaseOrderTestContext.UserId, Sku = "sku.gold", Amount = 990 };
+        PlayerBusinessTestContext.Attach(controller, fixture.Db, PurchaseOrderTestContext.UserId, packageId: CommerceTestContext.PackageId);
+        var create = new GameFrameX.Client.Api.GameUserPay.Dto.GameUserPayCreateRequest { UserId = PurchaseOrderTestContext.UserId, PackageId = CommerceTestContext.PackageId, Sku = "sku.gold", Amount = 990 };
 
         var closed = ClientApiResultReader.Read(await controller.Create(create));
         Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(closed));

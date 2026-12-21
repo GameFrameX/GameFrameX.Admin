@@ -44,7 +44,7 @@ public sealed class PaymentOptionSettingDecryptClosureTests
             });
 
             var httpContext = new DefaultHttpContext();
-            httpContext.Request.Headers[PaymentOptionSettingProvider.PackageIdHeader] = package.Id.ToString();
+            httpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package.Id;
             var provider = new PaymentOptionSettingProvider(fixture.MainDb, new HttpContextAccessor { HttpContext = httpContext, });
 
             var setting = provider.GetOptionSetting<AliPayOptionSetting>("alipay");

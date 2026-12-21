@@ -134,6 +134,13 @@ internal sealed class ClientApiTestDb : IDisposable
     public GameAppPackageEntity SeedPackage(long packageId, string packageName, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameAppPackageEntity));
+        // 幂等：同一测试库内重复播种同一分包不冲突，返回既有行。
+        var existing = MainDb.Queryable<GameAppPackageEntity>().First(x => x.Id == packageId);
+        if (existing != null)
+        {
+            return existing;
+        }
+
         var entity = WithSelect(new GameAppPackageEntity
         {
             Id = packageId,

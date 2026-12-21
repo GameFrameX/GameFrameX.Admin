@@ -24,7 +24,7 @@ public sealed class ClientApiWebShopEndpointTests
         var controller = CreateController(db);
         CommerceTestContext.Attach(controller, db);
 
-        var result = await controller.Get();
+        var result = await controller.Get(new GameWebShopListRequest { PackageId = CommerceTestContext.PackageId });
 
         var root = ClientApiResultReader.Read(result);
         var data = ClientApiResultReader.Data(root);
@@ -49,6 +49,7 @@ public sealed class ClientApiWebShopEndpointTests
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             Id = 5001,
             AreaId = 2001,
             RoleId = 3001,
@@ -78,6 +79,7 @@ public sealed class ClientApiWebShopEndpointTests
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             Id = 5001,
             AreaId = 2001,
             RoleId = 3001,
@@ -106,6 +108,7 @@ public sealed class ClientApiWebShopEndpointTests
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             Id = 5001,
             AreaId = 2001,
             RoleId = 3001,
@@ -134,6 +137,7 @@ public sealed class ClientApiWebShopEndpointTests
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             Id = 5001,
             AreaId = 2001,
             RoleId = 3001,
@@ -160,6 +164,7 @@ public sealed class ClientApiWebShopEndpointTests
 
         var result = await controller.Buy(new GameWebShopEntityBuyRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             Id = 5001,
             AreaId = 2001,
             RoleId = 3001,

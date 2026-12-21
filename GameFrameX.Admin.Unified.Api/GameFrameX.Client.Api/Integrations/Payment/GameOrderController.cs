@@ -72,9 +72,16 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         {
             return GameApiResult.Error<AddGameOrderEntityResponse>(AreaErrorCode.AreaNotFound, "区服不存在");
         }
-        var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext,
-            PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext), input.AreaId);
+        // 包身份入口：分包只取签名覆盖的请求体，必须属于已验签应用且等于会话登录时绑定的分包；不成立即统一拒绝。
+        var package = await PaymentPackageScope.RequireAsync(this, PRepository.AsSugarClient(), input.PackageId, input.AreaId);
+        if (package == null)
+        {
+            return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
 
+        var applicationId = package.ApplicationId;
+        // 支付配置定位与回调地址构造只认服务端已核对的分包。
+        HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = input.PackageId;
         if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(PRepository.AsSugarClient(), applicationId))
         {
             // 已启用直连订单契约的应用不再经旧入口下单，避免同一应用出现两条支付链。
@@ -86,7 +93,7 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         {
             return GameApiResult.Error<AddGameOrderEntityResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在");
         }
-        await PlayerBusinessScope.RequireAsync(this, gameRoleEntity.UserId, input.AreaId);
+        await PlayerBusinessScope.RequireAsync(this, gameRoleEntity.UserId, input.AreaId, validatedIdentity: package.Identity);
         if (gameRoleEntity.IsSandbox == true &&
             await U2PurchaseSafetyGate.IsTargetApplicationAsync(PRepository.AsSugarClient(), applicationId) &&
             U2PurchaseSafetyGate.IsAffectedProduct(input.Sku.ToString(System.Globalization.CultureInfo.InvariantCulture)))

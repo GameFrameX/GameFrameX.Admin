@@ -133,7 +133,7 @@ public sealed class PurchaseOrderContractTests
         var controller = PurchaseOrderTestContext.CreateController(db);
         const string json = @"{""protocolVersion"":""1"",""clientRequestId"":""00000000-0000-4000-8000-000000000021"",""playerId"":""3001"",""areaId"":""2001"",
              ""productId"":""100122"",""offerKey"":""offer_AdvancedBattlePassAndLevels"",""channel"":""wechatminigame"",
-             ""catalogVersion"":""catalog-test-v1"",""seasonId"":""season-2026""}";
+             ""catalogVersion"":""catalog-test-v1"",""seasonId"":""season-2026"",""packageId"":7001}";
 
         var request = JsonSerializer.Deserialize<CreatePurchaseOrderRequest>(json, HostJson)!;
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(request)));

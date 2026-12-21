@@ -79,17 +79,29 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         }
 
         long applicationId;
+        var packageId = request.PackageId;
+        if (packageId <= 0)
+        {
+            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
         try
         {
             applicationId = await new ApplicationRuntimeResolver(_users.AsSugarClient())
-                .RequireAsync(HttpContext, PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext), null);
+                .RequireAsync(HttpContext, packageId, null);
         }
-        catch (BadHttpRequestException)
+        catch (BadHttpRequestException exception)
         {
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.ScopeMismatch, "应用归属不可判定");
+            // 缺少可信应用上下文按归属不可判定；分包不可信按包身份不成立。
+            if (exception.StatusCode == StatusCodes.Status403Forbidden)
+            {
+                return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.ScopeMismatch, "应用归属不可判定");
+            }
+
+            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
         }
 
-        var options = _optionsProvider.FindForPackage(applicationId, PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext));
+        var options = _optionsProvider.FindForPackage(applicationId, packageId);
         if (options == null || options.RequirePurchaseEnvelope || !options.IsUsable() || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
             return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.NotConfigured, "微信小游戏虚拟支付未配置");
@@ -106,8 +118,6 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             return GameApiResult.Error<WeChatMiniGameLoginResponse>(AuthErrorCode.AuthorizeInvalid, "微信登录校验失败");
         }
 
-        var packageId = PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext);
-        if (packageId is not > 0) return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.ScopeMismatch, "缺少有效分包");
         var db = _users.AsSugarClient();
         var payer = WeChatMiniGameSignature.PayerDigest(options.AppId, identity.OpenId);
         var binding = await db.Queryable<GamePurchaseWeChatBindingEntity>().FirstAsync(row => row.ApplicationId == applicationId &&
@@ -156,7 +166,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         var sessionKeyId = "u2-session-" + Guid.NewGuid().ToString("N");
         Response.Headers.CacheControl = "no-store";
         var token = await _tokenIssuer.IssueAsync(user, "WeChatPurchase", applicationId, sessionKeyId, packageId, options.Environment);
-        var sessionKey = await _sessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId);
+        var sessionKey = await _sessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId, packageId);
         // 微信不告知 session_key 的确切有效期：按官方说明取保守值，过期后必须重新登录才能继续支付。
         await _sessionStore.SaveAsync(applicationId, options.Environment, user.Id, identity.OpenId, identity.SessionKey, identity.UnionId,
             token.ExpireTime, HttpContext.RequestAborted);

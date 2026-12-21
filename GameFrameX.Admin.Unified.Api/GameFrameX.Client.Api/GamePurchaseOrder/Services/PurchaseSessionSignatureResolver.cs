@@ -65,8 +65,7 @@ public sealed class PurchaseSessionSignatureResolver : ISignatureKeyResolver, IP
         if (!bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return denied;
         var principal = await _tokens.ValidateAsync(bearer[7..].Trim());
         if (!principal.IsValid || principal.ApplicationId <= 0 || principal.SessionKeyId != kid ||
-            principal.PurchaseEnvironment is not ("sandbox" or "release") || principal.PurchasePackageId is not > 0 ||
-            principal.PurchasePackageId != GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.GetCurrentPackageId(context)) return denied;
+            principal.PurchaseEnvironment is not ("sandbox" or "release") || principal.PurchasePackageId is not > 0) return denied;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var policy = _options.FindForPackage(principal.ApplicationId, principal.PurchasePackageId);
         if (policy == null || policy.RequirePurchaseEnvelope || policy.Environment != principal.PurchaseEnvironment)
@@ -74,6 +73,8 @@ public sealed class PurchaseSessionSignatureResolver : ISignatureKeyResolver, IP
         var active = await _database.Queryable<SessionKeyEntity>().Where(k => k.ApplicationId == principal.ApplicationId && k.Kid == kid
             && k.IsEnabled == true && k.IsDeleted == false && k.ExpireTime > now && k.NotBeforeTime <= now).SingleAsync();
         if (active == null) return denied;
+        // 小游戏令牌声明的分包必须等于会话登录时绑定的分包；请求分包在控制器按同一会话再核对一次。
+        if (principal.PurchasePackageId != active.PackageId) return denied;
         var secret = SecretCrypto.Decrypt(active.Secret);
         if (string.IsNullOrEmpty(secret)) return denied;
         var signingKey = Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.ASCII.GetBytes("GameFrameX/PurchaseOrder/signature/v1")));

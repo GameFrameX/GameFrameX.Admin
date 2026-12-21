@@ -72,12 +72,18 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// 获取网页商城商品
     /// </summary>
     /// <returns></returns>
-    [HttpGet]
-    [ProducesResponseType(200, Type = typeof(GameWebShopResponse))]
-    public async Task<HttpJsonResultData<List<GameWebShopResponse>>> Get()
+    [HttpPost]
+    [ProducesResponseType(200, Type = typeof(List<GameWebShopResponse>))]
+    public async Task<HttpJsonResultData<List<GameWebShopResponse>>> Get([FromBody] GameWebShopListRequest request)
     {
-        var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext, PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext));
-        var list = await PRepository.AsQueryable().Where(g => g.IsUp && g.ApplicationId == applicationId).Select<GameWebShopResponse>().OrderByDescending(g => g.Weight).ToListAsync();
+        // 分包只从签名覆盖的请求体读取，必须属于已验签应用。
+        var applicationId = await PaymentPackageScope.RequireApplicationAsync(PRepository.AsSugarClient(), HttpContext, request.PackageId);
+        if (applicationId == null)
+        {
+            return GameApiResult.Error<List<GameWebShopResponse>>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
+        var list = await PRepository.AsQueryable().Where(g => g.IsUp && g.ApplicationId == applicationId.Value).Select<GameWebShopResponse>().OrderByDescending(g => g.Weight).ToListAsync();
         return HttpJsonResultData<List<GameWebShopResponse>>.Success(list);
     }
 
@@ -90,12 +96,16 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     [ProducesResponseType(200, Type = typeof(GameWebShopEntityBuyResponse))]
     public async Task<HttpJsonResultData<GameWebShopEntityBuyResponse>> Buy([FromBody] GameWebShopEntityBuyRequest input)
     {
-        var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext, areaId: input.AreaId);
-        var packageId = PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext);
-        if (!packageId.HasValue)
-            return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaCannotBuy, "缺少支付分包");
-        await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext, packageId, input.AreaId);
-        HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = packageId.Value;
+        // 包身份入口：分包只取签名覆盖的请求体，必须属于已验签应用且等于会话登录时绑定的分包。
+        var package = await PaymentPackageScope.RequireAsync(this, PRepository.AsSugarClient(), input.PackageId, input.AreaId);
+        if (package == null)
+        {
+            return GameApiResult.Error<GameWebShopEntityBuyResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
+        var applicationId = package.ApplicationId;
+        // 商城配置与回调地址只认服务端已核对的分包。
+        HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = input.PackageId;
         var role = await _roleService.GetByIdAsync(input.RoleId);
         //角色不存在
         if (role == null)
@@ -108,7 +118,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         {
             return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaNotFound, "区服不一致");
         }
-        await PlayerBusinessScope.RequireAsync(this, role.UserId, input.AreaId);
+        await PlayerBusinessScope.RequireAsync(this, role.UserId, input.AreaId, validatedIdentity: package.Identity);
 
         var gameAreaEntity = await _areaService.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == input.AreaId);
 
@@ -165,7 +175,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             postParams["out_trade_no"] = outTradeNo;
             // 下单前把配置地址规范化为能命中回调路由的完整地址：站点根地址自动补路由段（含当前分包段）、
             // 旧三段地址自动去段重建、无法识别的路径直接拒绝下单，避免网关回调打在无法命中的地址上导致不发货。
-            var notifyUrl = PublicCallbackNotifyUrlBuilder.Build(systemConfigParams.NotifyUrl, WebShopNotifyCallbackRoute, PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext));
+            var notifyUrl = PublicCallbackNotifyUrlBuilder.Build(systemConfigParams.NotifyUrl, WebShopNotifyCallbackRoute, input.PackageId);
             if (notifyUrl == null)
             {
                 return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaCannotBuy, "支付回调地址配置无效，无法构造完整支付回调路由");

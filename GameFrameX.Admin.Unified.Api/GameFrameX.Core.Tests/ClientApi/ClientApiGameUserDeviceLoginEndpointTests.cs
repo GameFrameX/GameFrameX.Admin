@@ -24,7 +24,7 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         var controller = CreateController(db);
         db.SeedUser(3001, "existing", deviceId: "known-device");
         var before = await Snapshot(db);
-        var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.DeviceLogin(new LoginDeviceRequest { DeviceId = deviceId }));
+        var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.DeviceLogin(new LoginDeviceRequest { PackageId = CommerceTestContext.PackageId, DeviceId = deviceId }));
         Assert.Equal(403, error.StatusCode);
         Assert.Equal(before, await Snapshot(db));
     }
@@ -37,7 +37,7 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         var user = db.SeedUser(3001, "existing", deviceId: "known-device");
         var token = await IssueActiveSourceAsync(db, user);
         controller.Request.Headers.Authorization = "Bearer " + token.Token;
-        var result = await controller.DeviceLogin(new LoginDeviceRequest { DeviceId = "known-device" });
+        var result = await controller.DeviceLogin(new LoginDeviceRequest { PackageId = CommerceTestContext.PackageId, DeviceId = "known-device" });
         var root = ClientApiResultReader.Read(result);
         var data = ClientApiResultReader.Data(root);
         Assert.Equal(0, ClientApiResultReader.Code(root));
@@ -64,7 +64,7 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         var token = await IssueActiveSourceAsync(db, user);
         controller.Request.Headers.Authorization = "Bearer " + token.Token;
         var before = await Snapshot(db);
-        var root = ClientApiResultReader.Read(await controller.DeviceLogin(new LoginDeviceRequest { DeviceId = "known-device" }));
+        var root = ClientApiResultReader.Read(await controller.DeviceLogin(new LoginDeviceRequest { PackageId = CommerceTestContext.PackageId, DeviceId = "known-device" }));
         Assert.Equal((int)code, ClientApiResultReader.Code(root));
         Assert.Equal(message, ClientApiResultReader.Message(root));
         Assert.Equal(before, await Snapshot(db));

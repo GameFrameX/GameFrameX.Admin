@@ -21,6 +21,11 @@ public sealed class GameWebShopEntityBuyRequest
     public long RoleId { get; set; }
 
     /// <summary>
+    /// 下单分包，必须大于 0、属于已验签应用且等于当前会话登录时绑定的分包；随请求体参与签名，缺失或不一致按 PackageIdentityRequired 拒绝
+    /// </summary>
+    public long PackageId { get; set; }
+
+    /// <summary>
     /// 支付方式
     /// </summary>
     public string Type { get; set; } = null!;

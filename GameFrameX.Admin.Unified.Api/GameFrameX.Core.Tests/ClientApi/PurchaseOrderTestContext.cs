@@ -5,6 +5,7 @@ using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Foundation.Http.Normalization;
 using Microsoft.Extensions.Options;
 
@@ -64,7 +65,7 @@ internal static class PurchaseOrderTestContext
 
     internal static async Task SeedAsync(ClientApiTestDb db)
     {
-        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GamePurchaseOrderEntity), typeof(GamePurchaseOrderPageSnapshotEntity));
+        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GamePurchaseOrderEntity), typeof(GamePurchaseOrderPageSnapshotEntity), typeof(GameAppPackageEntity));
         db.SeedAreaClassify(10);
         db.SeedArea(AreaId, 10);
         db.SeedArea(OtherAreaId, 10);
@@ -117,13 +118,15 @@ internal static class PurchaseOrderTestContext
         long userId = UserId)
     {
         var handler = http ?? new ClientApiRecordingHttpHandler();
+        // 直连下单的分包：会话绑定与请求体都指向它。
+        db.SeedPackage(CommerceTestContext.PackageId, "purchase.fixture");
         var controller = new GamePurchaseOrderController(
             db.Repository<GamePurchaseOrderEntity>(),
             payloadProviders ?? new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },
             Options.Create(options ?? new PurchaseOrderContractOptions { CursorSigningKeys = { CursorKey } }),
             clock ?? TimeProvider.System,
             new ClientApiTestHttpClientFactory(handler));
-        PlayerBusinessTestContext.Attach(controller, db, userId);
+        PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         return controller;
     }
 
@@ -150,6 +153,7 @@ internal static class PurchaseOrderTestContext
             CatalogVersion = catalogVersion,
             SeasonId = seasonId,
             DisplayAmountMinor = displayAmountMinor,
+            PackageId = CommerceTestContext.PackageId,
         };
     }
 

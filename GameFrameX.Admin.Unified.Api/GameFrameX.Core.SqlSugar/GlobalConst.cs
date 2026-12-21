@@ -9,7 +9,4 @@ public static class GlobalConst
 
     public const string SignatureHeader = "GameFrameX-Signature";
 
-    public const string PackageIdHeader = "GameFrameX-Package-Id";
-
-    public const string PackageNameHeader = "GameFrameX-Package-Name";
 }

@@ -59,7 +59,13 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserPayCreateResponse>> Create([FromBody] GameUserPayCreateRequest request)
     {
-        var applicationId = await RequireScopeAsync(request.UserId);
+        var scope = await RequireScopeAsync(request.UserId, request.PackageId);
+        if (scope == null)
+        {
+            return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
+        var applicationId = scope.Value;
         if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(_payOrderRepository.AsSugarClient(), applicationId))
         {
             return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
@@ -113,7 +119,13 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserPayVerifyResponse>> Verify([FromBody] GameUserPayVerifyRequest request)
     {
-        var applicationId = await RequireScopeAsync(request.UserId);
+        var scope = await RequireScopeAsync(request.UserId, request.PackageId);
+        if (scope == null)
+        {
+            return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
+        var applicationId = scope.Value;
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
         var order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.OrderId == request.OrderId && x.AccountId == accountId);
         var database = _payOrderRepository.AsSugarClient();
@@ -189,7 +201,13 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserPayQueryResponse>> Query([FromBody] GameUserPayQueryRequest request)
     {
-        var applicationId = await RequireScopeAsync(request.UserId);
+        var scope = await RequireScopeAsync(request.UserId, request.PackageId);
+        if (scope == null)
+        {
+            return GameApiResult.Error<GameUserPayQueryResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
+        var applicationId = scope.Value;
         GameOrderEntity? order = null;
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
         if (!string.IsNullOrEmpty(request.OrderId))
@@ -227,7 +245,13 @@ public class GameUserPayController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<object>> Report([FromBody] GameUserPayReportRequest request)
     {
-        var applicationId = await RequireScopeAsync(request.UserId);
+        var scope = await RequireScopeAsync(request.UserId, request.PackageId);
+        if (scope == null)
+        {
+            return GameApiResult.Error<object>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        }
+
+        var applicationId = scope.Value;
         return await ReportForApplicationAsync(request, applicationId);
     }
 
@@ -334,13 +358,16 @@ public class GameUserPayController : BaseController
         return changed == 1 ? HttpJsonResultData<object>.Success(null!) : GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
     }
 
-    /// <summary>请求携带分包时必须先与验签应用交叉核验，再允许玩家档案建立或订单读写。</summary>
-    private async Task<long> RequireScopeAsync(long userId)
+    /// <summary>请求体分包必须先与验签应用及会话绑定交叉核验，再允许玩家档案建立或订单读写。</summary>
+    private async Task<long?> RequireScopeAsync(long userId, long packageId)
     {
-        var packageId = PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext);
-        if (packageId.HasValue)
-            await new ApplicationRuntimeResolver(_payOrderRepository.AsSugarClient()).RequireAsync(HttpContext, packageId);
-        return await PlayerBusinessScope.RequireAsync(this, userId);
+        var package = await PaymentPackageScope.RequireAsync(this, _payOrderRepository.AsSugarClient(), packageId);
+        if (package == null)
+        {
+            return null;
+        }
+
+        return await PlayerBusinessScope.RequireAsync(this, userId, validatedIdentity: package.Identity);
     }
 
     /// <summary>旧支付协议不携带角色时，只允许映射到当前应用中唯一且区服归属一致的角色。</summary>

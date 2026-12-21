@@ -27,7 +27,7 @@ public sealed class ClientIdentityAttributionTests
         using var db = new ClientApiTestDb();
         db.SeedUser(41, "legacy");
         var controller = Create(db);
-        await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Login(new LoginGameUserEntityRequest { UserName = "legacy", Password = "password" }));
+        await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Login(new LoginGameUserEntityRequest { PackageId = 101, UserName = "legacy", Password = "password" }));
         Assert.Equal(0, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
         Assert.Equal(0, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
     }

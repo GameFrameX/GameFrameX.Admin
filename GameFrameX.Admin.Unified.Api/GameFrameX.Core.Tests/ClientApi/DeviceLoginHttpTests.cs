@@ -11,6 +11,7 @@ using GameFrameX.Core.Middleware;
 using GameFrameX.Core.SignatureAuth;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.App;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -97,6 +98,9 @@ public sealed class DeviceLoginHttpTests
     private static TestServer CreateServer(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
+        db.InitBusinessTables(typeof(GameAppPackageEntity));
+        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
+            db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");
         db.SeedUser(3001, "existing", deviceId: "known");
         var controller = new GameUserController(db.Repository<GameUserEntity>(),
             new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)),
@@ -133,7 +137,7 @@ public sealed class DeviceLoginHttpTests
     private static async Task<HttpResponseMessage> Send(HttpClient client, long applicationId, string action, string field, string value, string bearer)
     {
         var path = "/api/GameUser/" + action;
-        var body = JsonSerializer.Serialize(new Dictionary<string, string> { [field] = value });
+        var body = JsonSerializer.Serialize(new Dictionary<string, object> { [field] = value, ["PackageId"] = CommerceTestContext.PackageId });
         var kid = "player-test-" + applicationId;
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var nonce = Interlocked.Increment(ref _nonce).ToString(global::System.Globalization.CultureInfo.InvariantCulture);

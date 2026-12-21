@@ -6,6 +6,7 @@ using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Core.Enum;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.App;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
@@ -22,6 +23,7 @@ public sealed class ClientApiAccountEndpointTests
         {
             UserName = "guest-c108",
             Password = "password",
+            PackageId = CommerceTestContext.PackageId,
         });
 
         var root = ClientApiResultReader.Read(result);
@@ -45,6 +47,7 @@ public sealed class ClientApiAccountEndpointTests
         {
             UserName = "guest-c108",
             Password = "password",
+            PackageId = CommerceTestContext.PackageId,
         });
 
         var root = ClientApiResultReader.Read(result);
@@ -64,6 +67,7 @@ public sealed class ClientApiAccountEndpointTests
         {
             UserName = "guest-c108",
             Password = "wrong-password",
+            PackageId = CommerceTestContext.PackageId,
         });
 
         var root = ClientApiResultReader.Read(result);
@@ -192,6 +196,7 @@ public sealed class ClientApiAccountEndpointTests
         {
             UserName = "player@example.test",
             Password = "right-password",
+            PackageId = CommerceTestContext.PackageId,
         });
         Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(ok)));
 
@@ -200,6 +205,7 @@ public sealed class ClientApiAccountEndpointTests
         {
             UserName = "player@example.test",
             Password = "wrong-password",
+            PackageId = CommerceTestContext.PackageId,
         });
         Assert.Equal("账号或密码错误", ClientApiResultReader.Message(ClientApiResultReader.Read(bad)));
 
@@ -208,6 +214,7 @@ public sealed class ClientApiAccountEndpointTests
         {
             UserName = "nobody@example.test",
             Password = "anything",
+            PackageId = CommerceTestContext.PackageId,
         });
         Assert.Equal("账号或密码错误", ClientApiResultReader.Message(ClientApiResultReader.Read(none)));
     }
@@ -240,7 +247,9 @@ internal static class ClientIdentityTestContext
 
     public static void Attach(ClientApiTestDb db, Microsoft.AspNetCore.Mvc.Controller controller, string? action = null)
     {
-        db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
+        db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity));
+        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
+            db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");
         db.AttachContext(controller);
         if (action != null) controller.Request.Path = "/api/" + controller.GetType().Name.Replace("Controller", string.Empty) + "/" + action;
         // 使用真实持久化密钥验证签名；完整请求体和 MVC 绑定由 PostgreSQL HTTP 用例覆盖。

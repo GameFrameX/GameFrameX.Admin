@@ -17,6 +17,13 @@ public class SessionKeyEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
+    /// <summary>
+    /// 登录时请求体声明并经服务端核对的分包；之后的支付与准支付请求必须携带同一分包。
+    /// <para>可空列：启用前登录的会话与管理面手工密钥为 null；没有分包记录的会话不能下单，重新登录即可。</para>
+    /// </summary>
+    [SugarColumn(ColumnDescription = "登录绑定的分包Id", IsNullable = true)]
+    public long? PackageId { get; set; }
+
 
     /// <summary>
     /// Key ID（如 sess-app-1001-20260818120000-a1b2），进入信封 JSON 的 kid 字段。

@@ -28,4 +28,11 @@ public enum PaymentErrorCode
     /// </summary>
     [ErrorText("渠道退款失败", "Payment channel refund failed")]
     RefundChannelFailed = 70400004,
+
+    /// <summary>
+    /// 可信包身份不成立：请求体未带分包、分包不是大于 0 的整数、分包不存在/未启用/已删除或不属于已验签应用，
+    /// 或与登录会话（小游戏令牌）绑定的分包不一致；启用前登录、没有分包记录的会话同样按此码拒绝，需重新登录
+    /// </summary>
+    [ErrorText("分包标识缺失、不可信或与会话不一致", "Package identity is missing, untrusted or inconsistent with the session")]
+    PackageIdentityRequired = 70400007,
 }

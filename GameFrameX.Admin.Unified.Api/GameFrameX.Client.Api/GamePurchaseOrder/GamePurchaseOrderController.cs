@@ -2,6 +2,7 @@ using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Result;
@@ -75,20 +76,25 @@ public sealed class GamePurchaseOrderController : BaseController
         var database = _repository.AsSugarClient();
         var service = new PurchaseOrderService(database, _contractOptions, _clock);
         PurchaseOrderIntent intent;
-        PurchaseOrderCaller caller;
+        PurchaseOrderCaller? caller;
         try
         {
             intent = PurchaseOrderIntentParser.Parse(request);
-            caller = await PurchaseOrderPlayerScope.RequireAsync(this, database, intent.PlayerId, intent.AreaId);
+            caller = await PurchaseOrderPlayerScope.RequireAsync(this, database, intent.PlayerId, intent.AreaId, request.PackageId);
         }
         catch (PurchaseOrderException exception)
         {
             return Error(exception.Code);
         }
 
+        if (caller == null)
+        {
+            return PackageIdentityError();
+        }
+
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
-            (option.PackageId == null || option.PackageId == GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext))) ||
+            (option.PackageId == null || option.PackageId == request.PackageId)) ||
             policy == null || !policy.IsContractEnabled || !PurchaseOrderEnvironment.IsDefined(policy.Environment) ||
             (caller.PurchaseEnvironment != null && policy.Environment != caller.PurchaseEnvironment))
         {
@@ -186,7 +192,7 @@ public sealed class GamePurchaseOrderController : BaseController
     {
         var database = _repository.AsSugarClient();
         var service = new PurchaseOrderService(database, _contractOptions, _clock);
-        PurchaseOrderCaller caller;
+        PurchaseOrderCaller? caller;
         try
         {
             if (!string.Equals(request.ProtocolVersion, PurchaseOrderProtocolVersion.Current, StringComparison.Ordinal))
@@ -195,7 +201,7 @@ public sealed class GamePurchaseOrderController : BaseController
             }
 
             caller = await PurchaseOrderPlayerScope.RequireAsync(this, database,
-                PurchaseOrderPlayerScope.ReadCanonicalId(request.PlayerId), PurchaseOrderPlayerScope.ReadCanonicalId(request.AreaId));
+                PurchaseOrderPlayerScope.ReadCanonicalId(request.PlayerId), PurchaseOrderPlayerScope.ReadCanonicalId(request.AreaId), request.PackageId);
         }
         catch (PurchaseOrderException exception)
         {
@@ -208,9 +214,14 @@ public sealed class GamePurchaseOrderController : BaseController
             return Error(PurchaseOrderErrorCode.OrderNotFound);
         }
 
+        if (caller == null)
+        {
+            return PackageIdentityError();
+        }
+
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
-            (option.PackageId == null || option.PackageId == GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext))) ||
+            (option.PackageId == null || option.PackageId == request.PackageId)) ||
             policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment) ||
             (caller.PurchaseEnvironment != null && policy.Environment != caller.PurchaseEnvironment))
         {
@@ -241,7 +252,7 @@ public sealed class GamePurchaseOrderController : BaseController
     {
         var database = _repository.AsSugarClient();
         var service = new PurchaseOrderService(database, _contractOptions, _clock);
-        PurchaseOrderCaller caller;
+        PurchaseOrderCaller? caller;
         var limit = request.Limit ?? _contractOptions.DefaultPageLimit;
         try
         {
@@ -256,16 +267,21 @@ public sealed class GamePurchaseOrderController : BaseController
             }
 
             caller = await PurchaseOrderPlayerScope.RequireAsync(this, database,
-                PurchaseOrderPlayerScope.ReadCanonicalId(request.PlayerId), PurchaseOrderPlayerScope.ReadCanonicalId(request.AreaId));
+                PurchaseOrderPlayerScope.ReadCanonicalId(request.PlayerId), PurchaseOrderPlayerScope.ReadCanonicalId(request.AreaId), request.PackageId);
         }
         catch (PurchaseOrderException exception)
         {
             return Error<PurchaseOrderPageResponse>(exception.Code);
         }
 
+        if (caller == null)
+        {
+            return PackageIdentityError<PurchaseOrderPageResponse>();
+        }
+
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
-            (option.PackageId == null || option.PackageId == GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext))) ||
+            (option.PackageId == null || option.PackageId == request.PackageId)) ||
             policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment) ||
             (caller.PurchaseEnvironment != null && policy.Environment != caller.PurchaseEnvironment))
         {
@@ -386,5 +402,16 @@ public sealed class GamePurchaseOrderController : BaseController
     private HttpJsonResultData<PurchaseOrderSnapshotResponse> Error(PurchaseOrderErrorCode code)
     {
         return Error<PurchaseOrderSnapshotResponse>(code);
+    }
+
+    /// <summary>包身份不成立时的统一拒绝信封（请求体分包缺失、不可信或与会话绑定不一致）。</summary>
+    private static HttpJsonResultData<T> PackageIdentityError<T>()
+    {
+        return GameApiResult.Error<T>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+    }
+
+    private HttpJsonResultData<PurchaseOrderSnapshotResponse> PackageIdentityError()
+    {
+        return PackageIdentityError<PurchaseOrderSnapshotResponse>();
     }
 }

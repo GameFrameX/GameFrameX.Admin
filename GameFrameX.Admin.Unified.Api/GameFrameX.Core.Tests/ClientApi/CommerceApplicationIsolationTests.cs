@@ -36,16 +36,18 @@ public sealed class CommerceApplicationIsolationTests
 
     private const long User = 1001;
     private const long OtherApplication = 8_000_000_002;
+    private const long OwnPackage = 6001;
+    private const long ForeignPackage = 6002;
 
     [Fact]
     public async Task SharedPlayer_PayCreateQueryVerifyReport_AreIsolated_AndReplayDoesNotVerifyAgain()
     {
         using var db = Graph();
         var verifier = new ReceiptVerifier();
-        var a = Pay(db, verifier, db.TestApplication.Id);
-        var b = Pay(db, verifier, OtherApplication);
-        var first = Data(await a.Create(CreateRequest()));
-        var second = Data(await b.Create(CreateRequest()));
+        var a = Pay(db, verifier, db.TestApplication.Id, OwnPackage);
+        var b = Pay(db, verifier, OtherApplication, ForeignPackage);
+        var first = Data(await a.Create(CreateRequest(OwnPackage)));
+        var second = Data(await b.Create(CreateRequest(ForeignPackage)));
         var id = first.GetProperty("OrderId").GetString()!;
         var bId = second.GetProperty("OrderId").GetString()!;
         var aOrder = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == id);
@@ -56,16 +58,16 @@ public sealed class CommerceApplicationIsolationTests
         Assert.Equal(OtherApplication, bOrder.ApplicationId);
         Assert.Equal(2002, bOrder.AreaId);
         Assert.Equal("3002", bOrder.PlayerId);
-        Assert.Equal(60, Data(await b.Verify(new() { UserId = User, OrderId = id })).GetProperty("Rcode").GetInt32());
-        Assert.NotEqual(id, Data(await b.Query(new() { UserId = User, OrderId = id })).GetProperty("OrderId").GetString());
-        Assert.NotEqual(0, Code(await b.Report(new() { UserId = User, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 1 })));
+        Assert.Equal(60, Data(await b.Verify(new() { UserId = User, PackageId = ForeignPackage, OrderId = id })).GetProperty("Rcode").GetInt32());
+        Assert.NotEqual(id, Data(await b.Query(new() { UserId = User, PackageId = ForeignPackage, OrderId = id })).GetProperty("OrderId").GetString());
+        Assert.NotEqual(0, Code(await b.Report(new() { UserId = User, PackageId = ForeignPackage, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 1 })));
         Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == id).Status);
-        Assert.Equal(0, Data(await a.Verify(new() { UserId = User, OrderId = id })).GetProperty("Rcode").GetInt32());
-        Assert.Equal(0, Data(await a.Verify(new() { UserId = User, OrderId = id })).GetProperty("Rcode").GetInt32());
+        Assert.Equal(0, Data(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id })).GetProperty("Rcode").GetInt32());
+        Assert.Equal(0, Data(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id })).GetProperty("Rcode").GetInt32());
         Assert.Equal(1, verifier.Calls);
-        Assert.NotEqual(0, Code(await a.Report(new() { UserId = User, OrderId = id, ProductId = "gold", RealMoney = 650 })));
-        Assert.Equal(0, Code(await a.Report(new() { UserId = User, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 650, Currency = "CNY" })));
-        Assert.True(Data(await a.Query(new() { UserId = User, OrderId = id })).GetProperty("Paid").GetBoolean());
+        Assert.NotEqual(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, ProductId = "gold", RealMoney = 650 })));
+        Assert.Equal(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 650, Currency = "CNY" })));
+        Assert.True(Data(await a.Query(new() { UserId = User, PackageId = OwnPackage, OrderId = id })).GetProperty("Paid").GetBoolean());
         Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == bId).Status);
     }
 
@@ -74,14 +76,14 @@ public sealed class CommerceApplicationIsolationTests
     {
         using var db = Graph();
         var verifier = new ReceiptVerifier();
-        var a = Pay(db, verifier, db.TestApplication.Id);
-        var b = Pay(db, verifier, OtherApplication);
-        var ownId = Data(await a.Create(CreateRequest())).GetProperty("OrderId").GetString()!;
-        var foreignId = Data(await b.Create(CreateRequest())).GetProperty("OrderId").GetString()!;
+        var a = Pay(db, verifier, db.TestApplication.Id, OwnPackage);
+        var b = Pay(db, verifier, OtherApplication, ForeignPackage);
+        var ownId = Data(await a.Create(CreateRequest(OwnPackage))).GetProperty("OrderId").GetString()!;
+        var foreignId = Data(await b.Create(CreateRequest(ForeignPackage))).GetProperty("OrderId").GetString()!;
         db.MainDb.Updateable<GameOrderEntity>()
             .SetColumns(x => x.ProviderTransactionId == "foreign-apple-transaction")
             .Where(x => x.OrderId == foreignId).ExecuteCommand();
-        var root = ClientApiResultReader.Read(await a.Verify(new() { UserId = User, OrderId = ownId, PayChannel = 100, TransactionId = "foreign-apple-transaction" }));
+        var root = ClientApiResultReader.Read(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = ownId, PayChannel = 100, TransactionId = "foreign-apple-transaction" }));
         Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
         Assert.DoesNotContain(foreignId, ClientApiResultReader.Message(root));
         Assert.DoesNotContain("foreign-apple-transaction", ClientApiResultReader.Message(root));
@@ -93,13 +95,13 @@ public sealed class CommerceApplicationIsolationTests
     public async Task LegacyPay_RequiresUniqueRealRole_AndAuthenticatedApplication()
     {
         using var db = Graph();
-        var pay = Pay(db, new ReceiptVerifier(), db.TestApplication.Id);
+        var pay = Pay(db, new ReceiptVerifier(), db.TestApplication.Id, OwnPackage);
         db.SeedRole(3003, User, 2001);
-        var ambiguous = await Assert.ThrowsAsync<BadHttpRequestException>(() => pay.Create(CreateRequest()));
+        var ambiguous = await Assert.ThrowsAsync<BadHttpRequestException>(() => pay.Create(CreateRequest(OwnPackage)));
         Assert.Equal(403, ambiguous.StatusCode);
         Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
         pay.HttpContext.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
-        var missing = await Assert.ThrowsAsync<BadHttpRequestException>(() => pay.Create(CreateRequest()));
+        var missing = await Assert.ThrowsAsync<BadHttpRequestException>(() => pay.Create(CreateRequest(OwnPackage)));
         Assert.Equal(403, missing.StatusCode);
         Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
     }
@@ -116,16 +118,16 @@ public sealed class CommerceApplicationIsolationTests
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var a = Shop(db, handler, db.TestApplication.Id, 6001);
         var b = Shop(db, handler, OtherApplication, 6002);
-        Assert.Equal(5001, Data(await a.Get())[0].GetProperty("Id").GetInt64());
-        Assert.Equal(5002, Data(await b.Get())[0].GetProperty("Id").GetInt64());
-        Assert.NotEqual(0, Code(await b.Buy(new() { Id = 5001, AreaId = 2002, RoleId = 3002, Type = "alipay" })));
+        Assert.Equal(5001, Data(await a.Get(new GameWebShopListRequest { PackageId = OwnPackage }))[0].GetProperty("Id").GetInt64());
+        Assert.Equal(5002, Data(await b.Get(new GameWebShopListRequest { PackageId = ForeignPackage }))[0].GetProperty("Id").GetInt64());
+        Assert.NotEqual(0, Code(await b.Buy(new() { PackageId = ForeignPackage, Id = 5001, AreaId = 2002, RoleId = 3002, Type = "alipay" })));
         Assert.Empty(handler.RequestPaths);
         db.MainDb.Updateable<GameGoodsEntity>().SetColumns(x => x.ApplicationId == OtherApplication).Where(x => x.Id == 11).ExecuteCommand();
-        Assert.NotEqual(0, Code(await a.Buy(new() { Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay" })));
+        Assert.NotEqual(0, Code(await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay" })));
         Assert.Empty(handler.RequestPaths);
         Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
         db.MainDb.Updateable<GameGoodsEntity>().SetColumns(x => x.ApplicationId == db.TestApplication.Id).Where(x => x.Id == 11).ExecuteCommand();
-        var bought = await a.Buy(new() { Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay" });
+        var bought = await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay" });
         Assert.Equal(0, Code(bought));
         var orderId = Data(bought).GetProperty("OrderId").GetString()!;
         Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GameOrderEntity>().Single().ApplicationId);
@@ -153,14 +155,14 @@ public sealed class CommerceApplicationIsolationTests
         db.SeedRedeemCode(4003, "WRONG-CHANNEL", 2001, "[]", channelId: 5001);
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = new GameRedeemCodeController(db.Repository<GameRedeemCodeEntity>(), db.Repository<GameRedeemCodeUseRecordEntity>(), db.Repository<GameRedeemCodeChannelEntity>(), db.Repository<GameRedeemCodeChannelRoleUsageEntity>(), db.Repository<GameAreaEntity>(), new HttpClient(handler));
-        PlayerBusinessTestContext.Attach(controller, db, User);
-        Assert.NotEqual(0, Code(await controller.Consume(new() { AreaId = 2001, RoleId = 3001, Code = "OTHER" })));
-        Assert.NotEqual(0, Code(await controller.Consume(new() { AreaId = 2001, RoleId = 3002, Code = "OWN" })));
-        Assert.NotEqual(0, Code(await controller.Consume(new() { AreaId = 2001, RoleId = 3001, Code = "WRONG-CHANNEL" })));
-        await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Consume(new() { AreaId = 2002, RoleId = 3002, Code = "OTHER" }));
+        PlayerBusinessTestContext.Attach(controller, db, User, packageId: OwnPackage);
+        Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "OTHER" })));
+        Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3002, Code = "OWN" })));
+        Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "WRONG-CHANNEL" })));
+        await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Consume(new() { PackageId = OwnPackage, AreaId = 2002, RoleId = 3002, Code = "OTHER" }));
         Assert.Empty(handler.RequestPaths);
-        Assert.Equal(0, Code(await controller.Consume(new() { AreaId = 2001, RoleId = 3001, Code = "OWN" })));
-        Assert.NotEqual(0, Code(await controller.Consume(new() { AreaId = 2001, RoleId = 3001, Code = "OWN" })));
+        Assert.Equal(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "OWN" })));
+        Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "OWN" })));
         Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
         Assert.Equal(1, db.MainDb.Queryable<GameRedeemCodeEntity>().Single(x => x.Code == "OWN").UsedCount);
         Assert.Equal(0, db.MainDb.Queryable<GameRedeemCodeEntity>().Single(x => x.Code == "OTHER").UsedCount);
@@ -174,8 +176,8 @@ public sealed class CommerceApplicationIsolationTests
     {
         using var db = Graph();
         var verifier = new ReceiptVerifier();
-        var a = Pay(db, verifier, db.TestApplication.Id);
-        var b = Pay(db, verifier, OtherApplication);
+        var a = Pay(db, verifier, db.TestApplication.Id, OwnPackage);
+        var b = Pay(db, verifier, OtherApplication, ForeignPackage);
         var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
         using var host = await new HostBuilder().ConfigureWebHost(web =>
         {
@@ -225,22 +227,24 @@ public sealed class CommerceApplicationIsolationTests
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             return new HttpResult((int)response.StatusCode, document.RootElement.Clone());
         }
-        var created = await Send("Create", CreateRequest(), db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
+        var created = await Send("Create", CreateRequest(OwnPackage), db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.Equal(200, created.Status);
         Assert.Equal(0, ClientApiResultReader.Code(created.Root));
         var orderId = ClientApiResultReader.Data(created.Root).GetProperty("orderId").GetString()!;
-        var wrongIdentity = await Send("Verify", new { UserId = User, OrderId = orderId }, OtherApplication, a.Request.Headers.Authorization.ToString());
-        Assert.Equal(403, wrongIdentity.Status);
-        var foreign = await Send("Verify", new { UserId = User, OrderId = orderId }, OtherApplication, b.Request.Headers.Authorization.ToString());
+        var wrongIdentity = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, OtherApplication, a.Request.Headers.Authorization.ToString());
+        // 请求分包不属于签名应用：包身份不成立，按统一错误码拒绝。
+        Assert.Equal(200, wrongIdentity.Status);
+        Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(wrongIdentity.Root));
+        var foreign = await Send("Verify", new { UserId = User, PackageId = ForeignPackage, OrderId = orderId }, OtherApplication, b.Request.Headers.Authorization.ToString());
         Assert.Equal(60, ClientApiResultReader.Data(foreign.Root).GetProperty("rcode").GetInt32());
-        var verified = await Send("Verify", new { UserId = User, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
+        var verified = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.Equal(0, ClientApiResultReader.Data(verified.Root).GetProperty("rcode").GetInt32());
-        var replay = await Send("Verify", new { UserId = User, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
+        var replay = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.Equal(0, ClientApiResultReader.Data(replay.Root).GetProperty("rcode").GetInt32());
         Assert.Equal(1, verifier.Calls);
-        var query = await Send("Query", new { UserId = User, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
+        var query = await Send("Query", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.True(ClientApiResultReader.Data(query.Root).GetProperty("paid").GetBoolean());
-        var report = await Send("Report", new { UserId = User, OrderId = orderId, PayChannel = 7, RealMoney = 650, ProductId = "gold", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
+        var report = await Send("Report", new { UserId = User, PackageId = OwnPackage, OrderId = orderId, PayChannel = 7, RealMoney = 650, ProductId = "gold", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
         Assert.Equal(0, ClientApiResultReader.Code(report.Root));
         Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GameOrderEntity>().Single().ApplicationId);
         Assert.Equal(650, db.MainDb.Queryable<GameOrderEntity>().Single().RealMoney);
@@ -262,17 +266,17 @@ public sealed class CommerceApplicationIsolationTests
         return db;
     }
 
-    private static GameUserPayController Pay(ClientApiTestDb db, ReceiptVerifier verifier, long app) =>
-        PlayerBusinessTestContext.Attach(new GameUserPayController(db.Repository<GameOrderEntity>(), new FakeOptionsProvider(), verifier), db, User, app);
+    private static GameUserPayController Pay(ClientApiTestDb db, ReceiptVerifier verifier, long app, long package) =>
+        PlayerBusinessTestContext.Attach(new GameUserPayController(db.Repository<GameOrderEntity>(), new FakeOptionsProvider(), verifier), db, User, app, package);
 
     private static GameWebShopController Shop(ClientApiTestDb db, ClientApiRecordingHttpHandler handler, long app, long package)
     {
-        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GameWebShopOrderEntity>(), db.Repository<GameOrderEntity>(), db.Repository<SystemConfigEntity>()), db, User, app);
+        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GameWebShopOrderEntity>(), db.Repository<GameOrderEntity>(), db.Repository<SystemConfigEntity>()), db, User, app, package);
         result.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package;
         return result;
     }
 
-    private static GameUserPayCreateRequest CreateRequest() => new() { UserId = User, Sku = "gold", Amount = 650, Country = "CN", PayChannel = 7, Platform = 1 };
+    private static GameUserPayCreateRequest CreateRequest(long packageId) => new() { UserId = User, PackageId = packageId, Sku = "gold", Amount = 650, Country = "CN", PayChannel = 7, Platform = 1 };
     private static global::System.Text.Json.JsonElement Data<T>(T result) => ClientApiResultReader.Data(ClientApiResultReader.Read(result!));
     private static int Code<T>(T result) => ClientApiResultReader.Code(ClientApiResultReader.Read(result!));
     private static string WebConfig(string key) => JsonHelper.Serialize(new GameWebConfig { Sign = key, Pid = "1001", Type = "alipay", NotifyUrl = "https://client.example.test", ReturnUrl = "https://client.example.test/return", WebShopTitle = "Gift", WebShopSubTitle = "Gift", WebShopContent = "Gift" });

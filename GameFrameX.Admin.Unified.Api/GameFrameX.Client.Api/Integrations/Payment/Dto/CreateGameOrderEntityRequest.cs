@@ -21,6 +21,11 @@ public class CreateGameOrderEntityRequest : BaseAddRequest
     public long RoleId { get; set; }
 
     /// <summary>
+    /// 下单分包，必须大于 0、属于已验签应用且等于当前会话登录时绑定的分包；随请求体参与签名，缺失或不一致按 PackageIdentityRequired 拒绝
+    /// </summary>
+    public long PackageId { get; set; }
+
+    /// <summary>
     /// 区服
     /// </summary>
     public long AreaId { get; set; }

@@ -27,7 +27,9 @@ public sealed class ClientApiSessionKeyIssuer
     /// </summary>
     /// <param name="expireAtUnixSeconds">到期时间（Unix 秒），与 AccessToken ExpireTime 对齐。</param>
     /// <param name="applicationId">服务端确认的应用归属；不得使用零值或请求头猜测。</param>
-    public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds, long applicationId, string? sessionKeyId = null)
+    /// <param name="sessionKeyId">会话密钥标识；缺省时随机生成。</param>
+    /// <param name="packageId">登录请求体声明并已核对的分包，写入会话绑定；之后的支付请求必须携带同一分包。</param>
+    public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds, long applicationId, string? sessionKeyId = null, long? packageId = null)
     {
         if (applicationId <= 0) throw new BadHttpRequestException("缺少可信应用上下文", 403);
         var now = TimerHelper.UnixTimeSeconds();
@@ -43,6 +45,7 @@ public sealed class ClientApiSessionKeyIssuer
         {
             ApplicationId = applicationId,
             Kid = sessionKeyId ?? Guid.NewGuid().ToString("N"),
+            PackageId = packageId,
             Secret = GameFrameX.Core.Service.Business.SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = now,
             ExpireTime = expireAtUnixSeconds,

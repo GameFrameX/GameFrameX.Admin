@@ -4,6 +4,7 @@ using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Client.Api.Filter;
+using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Service;
@@ -141,6 +142,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> WeChatLogin([FromBody] LoginWeChatRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var entity = await PRepository.GetFirstAsync(m => m.WeChatId == input.WeChatId);
         if (entity == null)
             throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
@@ -155,7 +161,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var output = await CreateLoginOutputAsync(entity, "WeChat");
+        var output = await CreateLoginOutputAsync(entity, "WeChat", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -260,6 +266,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> QQLogin([FromBody] LoginQQRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var entity = await PRepository.GetFirstAsync(m => m.QqId == input.QQId);
         if (entity == null)
             throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
@@ -274,7 +285,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var output = await CreateLoginOutputAsync(entity, "QQ");
+        var output = await CreateLoginOutputAsync(entity, "QQ", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -380,6 +391,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> FacebookLogin([FromBody] LoginFacebookRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var entity = await PRepository.GetFirstAsync(m => m.FacebookId == input.FacebookId);
         if (entity == null)
             throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
@@ -394,7 +410,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var output = await CreateLoginOutputAsync(entity, "Facebook");
+        var output = await CreateLoginOutputAsync(entity, "Facebook", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -535,6 +551,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> EmailLogin([FromBody] LoginGameUserEntityRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var entity = await PRepository.GetFirstAsync(m => m.Email == input.UserName);
         if (entity == null)
         {
@@ -558,7 +579,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var output = await CreateLoginOutputAsync(entity, "Email");
+        var output = await CreateLoginOutputAsync(entity, "Email", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -667,13 +688,18 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> Register([FromBody] GameUserGuestRegisterEntityRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var isAny = await PRepository.IsAnyAsync(m => m.UserName == input.UserName);
         if (isAny)
         {
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountExists, "账号已存在");
         }
 
-        var output = await CreateLoginOutputAsync(() => RegisterIdentityAsync(PRepository, input, _gameUserPasswordService), "Guest");
+        var output = await CreateLoginOutputAsync(() => RegisterIdentityAsync(PRepository, input, _gameUserPasswordService), "Guest", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -686,6 +712,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> Login([FromBody] LoginGameUserEntityRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var entity = await PRepository.GetFirstAsync(m => m.UserName == input.UserName);
         if (entity == null)
         {
@@ -709,7 +740,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var output = await CreateLoginOutputAsync(entity, "Guest");
+        var output = await CreateLoginOutputAsync(entity, "Guest", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -723,6 +754,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> DeviceLogin([FromBody] LoginDeviceRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         if (string.IsNullOrWhiteSpace(input.DeviceId))
             throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
         var entity = await PRepository.GetFirstAsync(m => m.DeviceId == input.DeviceId);
@@ -740,7 +776,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var deviceLoginOutput = await CreateLoginOutputAsync(entity, "Device");
+        var deviceLoginOutput = await CreateLoginOutputAsync(entity, "Device", input.PackageId);
         deviceLoginOutput.IsNewRegister = false;
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(deviceLoginOutput);
     }
@@ -835,6 +871,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> AppleLogin([FromBody] AppleLoginRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var entity = await PRepository.GetFirstAsync(m => m.AppleId == input.AppleId);
         if (entity == null)
             throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
@@ -849,7 +890,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var output = await CreateLoginOutputAsync(entity, "Apple");
+        var output = await CreateLoginOutputAsync(entity, "Apple", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -954,6 +995,11 @@ public class GameUserController : BaseController<GameUserEntity>
     [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
     public async Task<HttpJsonResultData<GetGameUserEntityResponse>> GoogleLogin([FromBody] LoginGoogleRequest input)
     {
+        if (!await IsLoginPackageValidAsync(input.PackageId))
+        {
+            return PackageIdentityError();
+        }
+
         var entity = await PRepository.GetFirstAsync(m => m.GoogleId == input.GoogleId);
         if (entity == null)
             throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
@@ -968,7 +1014,7 @@ public class GameUserController : BaseController<GameUserEntity>
             return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
         }
 
-        var output = await CreateLoginOutputAsync(entity, "Google");
+        var output = await CreateLoginOutputAsync(entity, "Google", input.PackageId);
         return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
     }
 
@@ -1190,11 +1236,20 @@ public class GameUserController : BaseController<GameUserEntity>
         return entity;
     }
 
-    private Task<GetGameUserEntityResponse> CreateLoginOutputAsync(GameUserEntity entity, string provider)
-        => CreateLoginOutputAsync(() => Task.FromResult(entity), provider);
+    private Task<GetGameUserEntityResponse> CreateLoginOutputAsync(GameUserEntity entity, string provider, long packageId)
+        => CreateLoginOutputAsync(() => Task.FromResult(entity), provider, packageId);
+
+    /// <summary>登录入口的包身份核对：请求体分包必须大于 0 且属于已验签应用。</summary>
+    /// <remarks>Login entry package identity check: the package declared in the request body must be greater than zero and belong to the verified-signature application.</remarks>
+    private Task<bool> IsLoginPackageValidAsync(long packageId)
+        => PaymentPackageScope.IsApplicationPackageAsync(PRepository.Context, HttpContext, packageId);
+
+    /// <summary>包身份不成立时的统一拒绝信封（请求体分包缺失、不可信或与应用不一致）。</summary>
+    private static HttpJsonResultData<GetGameUserEntityResponse> PackageIdentityError()
+        => GameApiResult.Error<GetGameUserEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
 
     /// <summary>原子提交首次账号、应用档案和会话密钥；签发失败不占用注册身份。</summary>
-    private async Task<GetGameUserEntityResponse> CreateLoginOutputAsync(Func<Task<GameUserEntity>> getIdentity, string provider)
+    private async Task<GetGameUserEntityResponse> CreateLoginOutputAsync(Func<Task<GameUserEntity>> getIdentity, string provider, long packageId)
     {
         var database = PRepository.Context;
         var applicationId = await new ApplicationRuntimeResolver(database).RequireAsync(HttpContext);
@@ -1211,7 +1266,8 @@ public class GameUserController : BaseController<GameUserEntity>
                 await RequireActiveSourceSessionAsync(entity.Id, applicationId);
             await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
             var token = await _clientApiTokenIssuer.IssueAsync(entity, provider, applicationId, sessionKeyId);
-            var sessionKey = await _clientApiSessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId);
+            // 会话绑定登录分包：之后的支付与准支付请求必须携带同一分包。
+            var sessionKey = await _clientApiSessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId, packageId);
             var output = CreateAccountOutput(entity);
             output.AccessToken = token.Token;
             output.ExpireTime = token.ExpireTime;

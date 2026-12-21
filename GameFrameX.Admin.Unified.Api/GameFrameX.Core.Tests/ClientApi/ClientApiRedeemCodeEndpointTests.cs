@@ -24,6 +24,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-REDEEM",
             RoleId = 3001,
@@ -67,6 +68,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-REDEEM",
             RoleId = 3001,
@@ -101,6 +103,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-REDEEM",
             RoleId = 3001,
@@ -123,6 +126,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-REDEEM",
             RoleId = 3001,
@@ -150,6 +154,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-NO-CHANNEL",
             RoleId = 3001,
@@ -178,6 +183,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-LIMIT0",
             RoleId = 3001,
@@ -221,6 +227,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-LIMIT1-B",
             RoleId = 3001,
@@ -249,6 +256,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-ACC-A",
             RoleId = 3001,
@@ -295,6 +303,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-INC-B",
             RoleId = 3001,
@@ -330,12 +339,14 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var first = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-CROSS-A",
             RoleId = 3001,
         });
         var second = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-CROSS-B",
             RoleId = 3001,
@@ -373,6 +384,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var first = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-ROLE-A",
             RoleId = 3001,
@@ -380,6 +392,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
         CommerceTestContext.Attach(controller, db, 1002);
         var second = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-ROLE-B",
             RoleId = 3002,
@@ -406,6 +419,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
         var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             AreaId = 2001,
             Code = "C108-GHOST-CHANNEL",
             RoleId = 3001,

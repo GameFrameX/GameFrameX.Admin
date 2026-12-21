@@ -8,6 +8,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GameUser;
@@ -37,6 +38,8 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class ClientIdentityAttributionPostgresTests
 {
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
+    private long _packageA;
+    private long _packageB;
     public ClientIdentityAttributionPostgresTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
 
     [SkippableFact]
@@ -56,6 +59,9 @@ public sealed class ClientIdentityAttributionPostgresTests
             var a = new ApplicationEntity { Name = "identity-a", Code = "identity-a", IsEnabled = true };
             var b = new ApplicationEntity { Name = "identity-b", Code = "identity-b", IsEnabled = true };
             await database.Insertable(new[] { a, b }).ExecuteCommandAsync();
+            // 登录分包：每个应用一个启用分包，分包随请求体提交。
+            _packageA = await SeedPackageAsync(database, a.Id, "identity-a-package");
+            _packageB = await SeedPackageAsync(database, b.Id, "identity-b-package");
             await database.Insertable(new[] {
                 Fill(new ClientApiPolicyEntity { ApplicationId = a.Id, SigningKey = "identity-token-a", LifetimeMinutes = 60, IsEnabled = true }),
                 Fill(new ClientApiPolicyEntity { ApplicationId = b.Id, SigningKey = "identity-token-b", LifetimeMinutes = 60, IsEnabled = true })
@@ -65,7 +71,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                 Fill(new AppSignatureKeyEntity { ApplicationId = b.Id, Kid = "identity-b", Secret = "test-signature-b", IsEnabled = true })
             }).ExecuteCommandAsync();
             // 真实内部登记步骤，尚未执行 Register 的第二步认证、建档和签发。
-            var credentials = new GameFrameX.Client.Api.GameUser.Dto.GameUserGuestRegisterEntityRequest { UserName = "identity-registration", Password = "local-test-password" };
+            var credentials = new GameFrameX.Client.Api.GameUser.Dto.GameUserGuestRegisterEntityRequest { UserName = "identity-registration", Password = "local-test-password", PackageId = _packageA };
             var passwords = new GameUserPasswordService();
             var user = await GameUserController.RegisterIdentityAsync(new(database), credentials, passwords);
             var emailPassword = passwords.Hash(credentials.Password);
@@ -209,6 +215,9 @@ public sealed class ClientIdentityAttributionPostgresTests
             var a = new ApplicationEntity { Name = "identity-a", Code = "identity-a", IsEnabled = true };
             var b = new ApplicationEntity { Name = "identity-b", Code = "identity-b", IsEnabled = true };
             await database.Insertable(new[] { a, b }).ExecuteCommandAsync();
+            // 登录分包：每个应用一个启用分包，分包随请求体提交。
+            _packageA = await SeedPackageAsync(database, a.Id, "identity-a-package");
+            _packageB = await SeedPackageAsync(database, b.Id, "identity-b-package");
             await database.Insertable(new[] {
                 Fill(new ClientApiPolicyEntity { ApplicationId = a.Id, SigningKey = "identity-token-a", LifetimeMinutes = 60, IsEnabled = true }),
                 Fill(new ClientApiPolicyEntity { ApplicationId = b.Id, SigningKey = "identity-token-b", LifetimeMinutes = 60, IsEnabled = true })
@@ -455,10 +464,32 @@ public sealed class ClientIdentityAttributionPostgresTests
 
     private static long _nonce;
 
-    private static async Task<HttpResponseMessage> Send(HttpClient client, string action, object input, string? application, string? token = null)
+    /// <summary>为应用写入一个启用分包，返回分包主键（登录请求体按此提交）。</summary>
+    private static async Task<long> SeedPackageAsync(ISqlSugarClient database, long applicationId, string packageName)
+    {
+        var package = new GameAppPackageEntity
+        {
+            ApplicationId = applicationId,
+            Name = packageName,
+            PackageName = packageName,
+            PlatformCode = "ios",
+            PlatformName = "iOS",
+            ChannelCode = "official",
+            ChannelName = "Official",
+            IsEnabled = true,
+            IsDeleted = false,
+        };
+        await database.Insertable(package).ExecuteCommandAsync();
+        return package.Id;
+    }
+
+    private async Task<HttpResponseMessage> Send(HttpClient client, string action, object input, string? application, string? token = null)
     {
         var path = action.Contains('/') ? "/api/" + action : "/api/GameUser/" + action;
-        var body = JsonSerializer.SerializeToUtf8Bytes(input);
+        // 登录分包随请求体提交：按签名应用取对应分包。
+        var payload = JsonSerializer.SerializeToNode(input) as JsonObject ?? new JsonObject();
+        payload["PackageId"] = application switch { "a" => _packageA, "b" => _packageB, _ => 0L };
+        var body = JsonSerializer.SerializeToUtf8Bytes(payload);
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

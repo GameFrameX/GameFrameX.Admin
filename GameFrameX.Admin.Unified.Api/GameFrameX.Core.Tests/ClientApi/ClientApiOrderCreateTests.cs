@@ -29,7 +29,7 @@ public sealed class ClientApiOrderCreateTests
         var controller = CreateController(db, new TestPaymentChannelFactory(), handler);
         CommerceTestContext.Attach(controller, db);
 
-        var result = await controller.Create(new CreateGameOrderEntityRequest { RoleId = 3001, AreaId = 2001, Sku = 100003 });
+        var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 100003 });
 
         Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
         Assert.Empty(handler.RequestPaths);
@@ -49,6 +49,7 @@ public sealed class ClientApiOrderCreateTests
 
         var result = await controller.Create(new CreateGameOrderEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             RoleId = 3001,
             AreaId = 2001,
             PayChannel = "testpay",
@@ -81,7 +82,7 @@ public sealed class ClientApiOrderCreateTests
         var controller = CreateController(db, new TestPaymentChannelFactory(), gameServer);
         CommerceTestContext.Attach(controller, db);
 
-        var result = await controller.Create(new CreateGameOrderEntityRequest { RoleId = 3001, AreaId = 2001, Sku = 9001 });
+        var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 9001 });
 
         var root = ClientApiResultReader.Read(result);
         Assert.Equal(0, ClientApiResultReader.Code(root));
@@ -99,6 +100,7 @@ public sealed class ClientApiOrderCreateTests
 
         var result = await controller.Create(new CreateGameOrderEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             RoleId = 3001,
             AreaId = 2001,
             PayChannel = "testpay",
@@ -126,6 +128,7 @@ public sealed class ClientApiOrderCreateTests
 
         var result = await controller.Create(new CreateGameOrderEntityRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             RoleId = 3001,
             AreaId = 2001,
             PayChannel = "unknown",
@@ -158,11 +161,13 @@ public sealed class ClientApiOrderCreateTests
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")), handler);
         CommerceTestContext.Attach(controller, db);
-        var request = new CreateGameOrderEntityRequest { AreaId = 2001, RoleId = 3002, PayChannel = "testpay", Sku = 9001 };
+        var request = new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, AreaId = 2001, RoleId = 3002, PayChannel = "testpay", Sku = 9001 };
         Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request))));
         request.RoleId = 3001;
-        controller.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = 7002L;
-        await Assert.ThrowsAsync<Microsoft.AspNetCore.Http.BadHttpRequestException>(() => controller.Create(request));
+        // 跨应用分包按包身份不成立拒绝，不再回落为请求头/Items 取包。
+        request.PackageId = 7002;
+        var foreign = ClientApiResultReader.Read(await controller.Create(request));
+        Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(foreign));
         Assert.Empty(handler.RequestPaths);
         Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
     }

@@ -6,13 +6,16 @@ namespace GameFrameX.Core.Tests.ClientApi;
 
 internal static class CommerceTestContext
 {
+    /// <summary>测试夹具的分包主键（属于测试应用，支付请求与会话绑定都用它）。</summary>
+    internal const long PackageId = 7001;
+
     internal static void Attach(Controller controller, ClientApiTestDb db, long userId = 1001)
     {
         db.InitBusinessTables(typeof(GameAppPackageEntity));
-        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == 7001))
-            db.SeedPackage(7001, "commerce.fixture");
-        PlayerBusinessTestContext.Attach(controller, db, userId);
-        controller.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = 7001L;
+        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == PackageId))
+            db.SeedPackage(PackageId, "commerce.fixture");
+        PlayerBusinessTestContext.Attach(controller, db, userId, packageId: PackageId);
+        controller.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = PackageId;
     }
 
     internal static void UseForeignPackage(Controller controller, ClientApiTestDb db)

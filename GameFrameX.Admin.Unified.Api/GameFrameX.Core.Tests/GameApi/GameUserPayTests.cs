@@ -6,6 +6,7 @@ using GameFrameX.Core.Enum;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.ClientApiConfig;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Client.Api.GameUserPay.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
@@ -101,12 +102,12 @@ public sealed class GameUserPayTests
             Assert.Equal(OrderStatusEnum.Shipped, row.Status);
 
             var query = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
-                                                                                  new GameUserPayQueryRequest { UserId = 7002, OrderId = orderId, })));
+                                                                                  new GameUserPayQueryRequest { PackageId = CommerceTestContext.PackageId, UserId = 7002, OrderId = orderId, })));
             Assert.True(query.GetProperty("Paid").GetBoolean());
 
             // Verify 幂等：沙箱单已到账，不跑验真直接回 0
             var verify = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Verify(
-                                                                                   new GameUserPayVerifyRequest { UserId = 7002, OrderId = orderId, PayChannel = 100, })));
+                                                                                   new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7002, OrderId = orderId, PayChannel = 100, })));
             Assert.Equal(0, verify.GetProperty("Rcode").GetInt64());
             Assert.Equal(0, verifier.CallCount);
         }
@@ -162,7 +163,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, verifier, userId: 7101);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Verify(
-                                                                                 new GameUserPayVerifyRequest { UserId = 7101, OrderId = "pay_seed_v1", PayChannel = 100, ReceiptData = "receipt", TransactionId = "t1", })));
+                                                                                 new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7101, OrderId = "pay_seed_v1", PayChannel = 100, ReceiptData = "receipt", TransactionId = "t1", })));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
             Assert.Equal("pay_seed_v1", data.GetProperty("OrderId").GetString());
             Assert.Equal("sku.gold", data.GetProperty("ProductId").GetString());
@@ -189,7 +190,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, verifier, userId: 7102);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Verify(
-                                                                                 new GameUserPayVerifyRequest { UserId = 7102, OrderId = "pay_seed_v2", PayChannel = 7, PurchaseToken = "tok", })));
+                                                                                 new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7102, OrderId = "pay_seed_v2", PayChannel = 7, PurchaseToken = "tok", })));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
             Assert.Equal(0, verifier.CallCount);
         }
@@ -209,7 +210,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, verifier, userId: 7103);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Verify(
-                                                                                 new GameUserPayVerifyRequest { UserId = 7103, OrderId = "pay_seed_v3", PayChannel = 7, PurchaseToken = "tok", })));
+                                                                                 new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7103, OrderId = "pay_seed_v3", PayChannel = 7, PurchaseToken = "tok", })));
             Assert.Equal(7, data.GetProperty("Rcode").GetInt64());
 
             var row = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == "pay_seed_v3");
@@ -226,7 +227,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7104);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Verify(
-                                                                                 new GameUserPayVerifyRequest { UserId = 7104, OrderId = "pay_nope", PayChannel = 100, ReceiptData = "r", })));
+                                                                                 new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7104, OrderId = "pay_nope", PayChannel = 100, ReceiptData = "r", })));
             Assert.Equal(60, data.GetProperty("Rcode").GetInt64());
             Assert.Equal("pay_nope", data.GetProperty("OrderId").GetString());
         }
@@ -246,7 +247,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, verifier, userId: 7105);
 
             var root = ClientApiResultReader.Read(await controller.Verify(
-                                                      new GameUserPayVerifyRequest { UserId = 7105, OrderId = "pay_seed_v4", PayChannel = 66, }));
+                                                      new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7105, OrderId = "pay_seed_v4", PayChannel = 66, }));
             Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
             Assert.NotEqual(0, ClientApiResultReader.Code(root));
             Assert.Equal(1, verifier.CallCount);
@@ -275,7 +276,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, verifier, userId: 7106);
 
             var root = ClientApiResultReader.Read(await controller.Verify(
-                                                      new GameUserPayVerifyRequest { UserId = 7106, OrderId = "pay_dup_b", PayChannel = 100, TransactionId = "t-dup", }));
+                                                      new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7106, OrderId = "pay_dup_b", PayChannel = 100, TransactionId = "t-dup", }));
             //  跨订单幂等防重：信封错误拒绝，验真不执行，订单 B 不发货
             Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
             Assert.Equal(0, verifier.CallCount);
@@ -297,7 +298,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7201);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
-                                                                                 new GameUserPayQueryRequest { UserId = 7201, OrderId = "pay_q2", })));
+                                                                                 new GameUserPayQueryRequest { PackageId = CommerceTestContext.PackageId, UserId = 7201, OrderId = "pay_q2", })));
             Assert.Equal("pay_q2", data.GetProperty("OrderId").GetString());
             Assert.Equal("sku.gem", data.GetProperty("ProductId").GetString());
             Assert.Equal((int)OrderStatusEnum.Unpaid, data.GetProperty("Status").GetInt64());
@@ -319,7 +320,7 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7202);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
-                                                                                 new GameUserPayQueryRequest { UserId = 7202, ProductId = "sku.gold", })));
+                                                                                 new GameUserPayQueryRequest { PackageId = CommerceTestContext.PackageId, UserId = 7202, ProductId = "sku.gold", })));
             Assert.Equal("pay_p2", data.GetProperty("OrderId").GetString());
         }
     }
@@ -332,14 +333,14 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7204);
 
             var byOrderId = ClientApiResultReader.Read(await controller.Query(
-                                                           new GameUserPayQueryRequest { UserId = 7204, OrderId = "pay_missing", }));
+                                                           new GameUserPayQueryRequest { PackageId = CommerceTestContext.PackageId, UserId = 7204, OrderId = "pay_missing", }));
             Assert.Equal(0, ClientApiResultReader.Code(byOrderId));
             var data = ClientApiResultReader.Data(byOrderId);
             Assert.Equal(string.Empty, data.GetProperty("OrderId").GetString());
             Assert.False(data.GetProperty("Paid").GetBoolean());
 
             var byProductId = ClientApiResultReader.Read(await controller.Query(
-                                                             new GameUserPayQueryRequest { UserId = 7204, ProductId = "sku.none", }));
+                                                             new GameUserPayQueryRequest { PackageId = CommerceTestContext.PackageId, UserId = 7204, ProductId = "sku.none", }));
             Assert.Equal(0, ClientApiResultReader.Code(byProductId));
         }
     }
@@ -355,11 +356,11 @@ public sealed class GameUserPayTests
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7205);
 
             var unpaid = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
-                                                                                   new GameUserPayQueryRequest { UserId = 7205, OrderId = "pay_s1", })));
+                                                                                   new GameUserPayQueryRequest { PackageId = CommerceTestContext.PackageId, UserId = 7205, OrderId = "pay_s1", })));
             Assert.False(unpaid.GetProperty("Paid").GetBoolean());
 
             var shipped = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
-                                                                                    new GameUserPayQueryRequest { UserId = 7205, OrderId = "pay_s2", })));
+                                                                                    new GameUserPayQueryRequest { PackageId = CommerceTestContext.PackageId, UserId = 7205, OrderId = "pay_s2", })));
             Assert.True(shipped.GetProperty("Paid").GetBoolean());
         }
     }
@@ -491,6 +492,9 @@ public sealed class GameUserPayTests
     private static GameUserPayController CreateController(ClientApiTestDb db, FakePayReceiptVerifier verifier, bool withAppContext = false, long userId = 7001)
     {
         db.InitBusinessTables(typeof(GameOrderEntity), typeof(ClientApiPolicyEntity));
+        db.InitBusinessTables(typeof(GameAppPackageEntity));
+        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
+            db.SeedPackage(CommerceTestContext.PackageId, "pay.fixture");
         var accessor = new HttpContextAccessor();
         var controller = new GameUserPayController(CreatePayRepository(db), new ClientApiOptionsProvider(db.MainDb, accessor), verifier);
         db.InitBusinessTables(typeof(GameRoleEntity), typeof(GameAreaEntity));
@@ -501,7 +505,7 @@ public sealed class GameUserPayTests
         }
         if (!db.MainDb.Queryable<GameRoleEntity>().Any(x => x.Id == userId + 10000))
             db.SeedRole(userId + 10000, userId, 2001);
-        PlayerBusinessTestContext.Attach(controller, db, userId);
+        PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         accessor.HttpContext = controller.HttpContext;
 
         return controller;
@@ -527,6 +531,7 @@ public sealed class GameUserPayTests
         return new GameUserPayCreateRequest
         {
             UserId = userId,
+            PackageId = CommerceTestContext.PackageId,
             Sku = sku,
             PayChannel = payChannel,
             Platform = 1,
