@@ -33,6 +33,25 @@ namespace GameFrameX.Core.Tests.ClientApi;
 
 public sealed class ClientApiPaymentCallbackEndpointTests
 {
+    [Theory]
+    [InlineData("apple", true)]
+    [InlineData("xsolla", true)]
+    [InlineData("alipay", false)]
+    public async Task RegisteredEndpoint_UsesOriginalEffectivePackage(string channel, bool endpoint)
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7001, channel);
+        db.SeedPackage(6004, "payments.child");
+        db.SeedPackage(6002, "payments.other");
+        var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+        order.SourcePackageId = 6004;
+        order.EffectivePackageId = 6001;
+        order.PaymentConfigVersionId = 301;
+        Assert.Equal(endpoint, await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6001), order));
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6002), order));
+        Assert.Equal(6004, order.SourcePackageId);
+    }
+
     [Fact]
     public async Task CallbackCandidates_OnlyCurrentAndLiveOriginalOrders_RejectAmbiguousMerchants()
     {
@@ -123,6 +142,20 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             });
         }).StartAsync();
         using var client = host.GetTestClient();
+        foreach (var action in new[] { "NotifyAliPay", "NotifyApple", "NotifyGoogle", "NotifyWeChatPay", "NotifyXsolla", "NotifyGoodsDelivery", "NotifyWebShop" })
+        {
+            foreach (var url in new[] { $"/6001/{action}", $"/api/GameOrder/{action}/6001", $"/api/v1/GameOrder/{action}/6001",
+                         $"/api/{db.TestApplication.Id}/6001/{action}", $"/v1/{db.TestApplication.Id}/6001/{action}", $"/{action}/6001" })
+            {
+                using var rejected = await client.PostAsync(url, null);
+                Assert.Equal(404, (int)rejected.StatusCode);
+                if (action is "NotifyGoodsDelivery" or "NotifyWebShop")
+                {
+                    using var get = await client.GetAsync(url);
+                    Assert.Equal(404, (int)get.StatusCode);
+                }
+            }
+        }
         var query = QueryString.Create(CreateAliPayNotify(7001, "6.50", rsa).Select(x => new KeyValuePair<string, string?>(x.Key, x.Value)));
         async Task<int> Notify(long packageId)
         {

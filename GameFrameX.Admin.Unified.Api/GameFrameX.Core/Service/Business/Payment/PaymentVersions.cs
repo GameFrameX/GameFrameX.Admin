@@ -9,6 +9,7 @@ namespace GameFrameX.Core.Service.Business;
 /// <summary>支付配置写入事务中的版本发布和历史凭据核对。</summary>
 public static class PaymentVersions
 {
+    /// <summary>按渠道规范化身份字段，凭据轮换不改变商户。Xsolla 无独立身份字段，只以渠道分组。</summary>
     public static string Fingerprint(string channel, string json)
     {
         var fields = channel switch

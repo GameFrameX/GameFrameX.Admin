@@ -55,6 +55,20 @@ public sealed class GameUserPayTests
         Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_MissingOrUnreadableRole_RejectsBeforeInsert(bool unreadable)
+    {
+        using var db = new ClientApiTestDb();
+        var controller = CreateController(db, new FakePayReceiptVerifier());
+        if (unreadable) db.MainDb.Ado.ExecuteCommand("DROP TABLE game_role_entity");
+        else await db.MainDb.Deleteable<GameRoleEntity>().Where(r => r.UserId == 7001).ExecuteCommandAsync();
+        var result = await controller.Create(MakeCreate(7001, "sku.gold", 7));
+        Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.PaymentEnvironmentMismatch, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+        Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+    }
+
     [Fact]
     public async Task Create_RealPay_PersistsUnpaidOrder_NeedPayTrue()
     {

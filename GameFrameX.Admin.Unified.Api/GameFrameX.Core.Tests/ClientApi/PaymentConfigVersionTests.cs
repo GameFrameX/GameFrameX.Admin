@@ -41,6 +41,10 @@ public sealed class PaymentConfigVersionTests
             }
             await Publish();
             var source = new DatabaseMiniGameOptions(db.MainDb);
+            source.ValidateStartup();
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, null);
+            Assert.Throws<InvalidOperationException>(source.ValidateStartup);
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "offline-test-only");
             var original = source.FindPayment(app, 7001, "sandbox");
             Assert.NotNull(original);
             channel.MessagePushToken = "rotated-token";

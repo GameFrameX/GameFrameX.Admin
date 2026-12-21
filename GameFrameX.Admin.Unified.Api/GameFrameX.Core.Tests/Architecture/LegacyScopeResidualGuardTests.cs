@@ -28,7 +28,11 @@ public sealed class LegacyScopeResidualGuardTests
     {
         var repositoryRoot = GetGitRepositoryRoot();
         var whitelist = LoadWhitelist(GetWhitelistPath(repositoryRoot));
+        // 全量计数，诊断仅保留有限位置。超长压缩文件不能被每个匹配重复拼接进断言。
+        var contracts = LoadContracts(repositoryRoot);
+        long violationCount = 0;
         var violations = new List<string>();
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach (var file in EnumerateInScopeFiles(repositoryRoot))
         {
@@ -38,15 +42,21 @@ public sealed class LegacyScopeResidualGuardTests
             {
                 foreach (Match match in ResidualTokenRegex.Matches(lines[index]))
                 {
-                    if (!IsWhitelisted(relativePath, match.Value, whitelist))
+                    if (!IsWhitelisted(relativePath, match.Value, whitelist) &&
+                        !ConsumeContract(contracts, relativePath, index + 1, match.Value, lines[index]))
                     {
-                        violations.Add($"{relativePath}:{index + 1}: {match.Value} :: {lines[index].Trim()}");
+                        violationCount++;
+                        var group = $"{relativePath} {match.Value}";
+                        counts[group] = counts.GetValueOrDefault(group) + 1;
+                        if (violations.Count < 200)
+                            violations.Add($"{relativePath}:{index + 1}:{match.Index + 1}: {match.Value}");
                     }
                 }
             }
         }
 
-        Assert.True(violations.Count == 0, "发现未登记的 Tenant/AppId 残留：\n" + string.Join("\n", violations));
+        Assert.Empty(contracts);
+        Assert.True(violationCount == 0, $"发现 {violationCount} 处未登记的 Tenant/AppId 残留，最多显示 200 处：\n" + string.Join("\n", counts.OrderByDescending(x => x.Value).Take(100)) + "\n" + string.Join("\n", violations));
     }
 
     [Fact]
@@ -165,6 +175,55 @@ public sealed class LegacyScopeResidualGuardTests
             Assert.True(process.ExitCode == 0 && output.Length > 0, "git rev-parse --show-toplevel 执行失败");
             return output;
         }
+    }
+
+    // 精确位置只可消费一次。移动、改用途、改大小写、超量或已删除均失败。
+    private static Dictionary<string, int> LoadContracts(string root)
+    {
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var line in File.ReadLines(Path.Combine(Path.GetDirectoryName(GetWhitelistPath(root))!, "PaymentWireLocations.tsv")))
+        {
+            if (line.StartsWith("#", StringComparison.Ordinal)) continue;
+            var parts = line.Split('\t');
+            Assert.Equal(6, parts.Length);
+            Assert.False(string.IsNullOrWhiteSpace(parts[4]));
+            result.Add(ContractKey(parts[0], int.Parse(parts[1]), parts[2], parts[5]), int.Parse(parts[3]));
+        }
+        return result;
+    }
+
+    private static string ContractKey(string path, int line, string token, string source) =>
+        $"{path}\t{line}\t{token}\t{source.Trim()}";
+
+    private static bool ConsumeContract(Dictionary<string, int> remaining, string path, int line, string token, string source)
+    {
+        if (source.Length > 2048) return false;
+        var key = ContractKey(path, line, token, source);
+        if (!remaining.TryGetValue(key, out var count) || count <= 0) return false;
+        if (count == 1) remaining.Remove(key);
+        else remaining[key] = count - 1;
+        return true;
+    }
+
+    [Fact]
+    public void PaymentWireLocations_RejectMovedInternalExtraAndStaleUses()
+    {
+        var sites = LoadContracts(GetGitRepositoryRoot());
+        Assert.NotEmpty(sites);
+        foreach (var entry in sites.ToArray())
+        {
+            var fields = entry.Key.Split('\t');
+            var line = int.Parse(fields[1]);
+            Assert.False(ConsumeContract(sites, fields[0], line + 1, fields[2], fields[3]));
+            Assert.False(ConsumeContract(sites, fields[0], line, fields[2], "var appId = 1;"));
+            Assert.False(ConsumeContract(sites, fields[0], line, fields[2].ToUpperInvariant(), fields[3]));
+            Assert.False(ConsumeContract(sites, fields[0], line, fields[2], fields[3] + " appId"));
+            Assert.Contains(entry.Key, sites.Keys);
+            for (var i = 0; i < entry.Value; ++i)
+                Assert.True(ConsumeContract(sites, fields[0], line, fields[2], fields[3]));
+            Assert.False(ConsumeContract(sites, fields[0], line, fields[2], fields[3]));
+        }
+        Assert.Empty(sites);
     }
 
     private static string GetWhitelistPath(string repositoryRoot)

@@ -16,11 +16,11 @@ public interface IWeChatMiniGameSessionStore
     /// </remarks>
     /// <param name="applicationId">应用主键 / Application primary key</param>
     /// <param name="packageId">来源包</param>
-    /// <param name="appId">微信应用标识</param>
+    /// <param name="wechatApplicationId">微信应用标识</param>
     /// <param name="userId">玩家账号主键 / Player account primary key</param>
     /// <param name="cancellationToken">取消令牌 / Cancellation token</param>
     /// <returns>会话；不存在或已过期返回 null / Session, or null when absent or expired</returns>
-    Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string appId, long userId, CancellationToken cancellationToken);
+    Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string wechatApplicationId, long userId, CancellationToken cancellationToken);
 
     /// <summary>
     /// 保存（或更新）会话。
@@ -30,13 +30,13 @@ public interface IWeChatMiniGameSessionStore
     /// </remarks>
     /// <param name="applicationId">应用主键 / Application primary key</param>
     /// <param name="packageId">来源包</param>
-    /// <param name="appId">微信应用标识</param>
+    /// <param name="wechatApplicationId">微信应用标识</param>
     /// <param name="userId">玩家账号主键 / Player account primary key</param>
     /// <param name="openId">微信 openid / WeChat openid</param>
     /// <param name="sessionKey">明文 session_key（落库前加密） / Plain session key, encrypted before storage</param>
     /// <param name="unionId">微信 unionid / WeChat unionid</param>
     /// <param name="expiresAt">过期时刻 / Expiry time</param>
     /// <param name="cancellationToken">取消令牌 / Cancellation token</param>
-    Task SaveAsync(long applicationId, long packageId, string appId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
+    Task SaveAsync(long applicationId, long packageId, string wechatApplicationId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
         CancellationToken cancellationToken);
 }

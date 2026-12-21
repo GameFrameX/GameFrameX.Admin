@@ -22,7 +22,10 @@ public sealed class GamePaymentConfigVersionEntity : EntityBasic
     public long VersionNumber { get; set; }
     [SugarColumn(ColumnDataType = StaticConfig.CodeFirst_BigString)]
     public string ConfigJson { get; set; } = string.Empty;
+    /// <summary>渠道商户身份字段的摘要，用于分组验签，不含密钥，不能替代订单版本主键。</summary>
     public string MerchantFingerprint { get; set; } = string.Empty;
+    /// <summary>新版本切换成功的秒时间戳。旧版本仍服务于绑定它的原单。</summary>
     public long? SupersededTime { get; set; }
+    /// <summary>维护作废的秒时间戳。作废立即阻止原单与新单继续使用该凭据。</summary>
     public long? RevokedTime { get; set; }
 }

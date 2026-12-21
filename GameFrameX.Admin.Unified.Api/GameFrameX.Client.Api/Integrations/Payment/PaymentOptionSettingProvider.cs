@@ -172,11 +172,13 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     {
         var app = _database.Queryable<GameAppPackageEntity>().Single(p => p.Id == sourceId).ApplicationId;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var registeredEndpoint = channel is "apple" or "xsolla";
         var ids = current.Where(c => c.CurrentVersionId.HasValue).Select(c => c.CurrentVersionId!.Value).ToList();
         var versions = _database.Queryable<GamePaymentConfigVersionEntity>()
             .Where(v => v.ApplicationId == app && v.PayChannel == channel && v.RevokedTime == null && v.IsDeleted == false)
             .Where(v => ids.Contains(v.Id) || SqlFunc.Subqueryable<GameOrderEntity>().Where(o =>
-                o.ApplicationId == app && o.SourcePackageId == sourceId && o.EffectivePackageId == v.PackageId &&
+                o.ApplicationId == app && ((registeredEndpoint && o.EffectivePackageId == sourceId) ||
+                (!registeredEndpoint && o.SourcePackageId == sourceId)) && o.EffectivePackageId == v.PackageId &&
                 o.PaymentConfigVersionId == v.Id && o.PayChannel == channel && o.IsSandbox == v.IsSandbox &&
                 o.IsDeleted == false && o.Status != OrderStatusEnum.Voided &&
                 (o.Status != OrderStatusEnum.Unpaid || o.ExpiresAt > now)).Any())

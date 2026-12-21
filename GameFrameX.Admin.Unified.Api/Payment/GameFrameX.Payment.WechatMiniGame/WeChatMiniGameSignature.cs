@@ -113,19 +113,19 @@ public static class WeChatMiniGameSignature
 
     /// <summary>
     /// 解密安全模式消息体：AES-256-CBC，密钥为 EncodingAESKey 补 "=" 后 Base64 解码，明文结构为 random(16B) + msg_len(4B, 网络字节序) + msg + appid。
-    /// 解密后校验密文长度、消息填充、消息长度与 AppId，任一不符即拒绝。
+    /// 解密后校验密文长度、消息填充、消息长度与 微信应用标识，任一不符即拒绝。
     /// </summary>
     /// <remarks>
     /// Decrypts a safe mode message: AES-256-CBC with the key obtained by padding the EncodingAESKey with "=" and Base64-decoding it, and a plain structure of random(16B) + msg_len(4B, network byte order) + msg + appid.
-    /// The cipher length, message padding, message length and AppId are checked after decryption, and any mismatch is rejected.
+    /// The cipher length, message padding, message length and application identifier are checked after decryption, and any mismatch is rejected.
     /// </remarks>
     /// <param name="encodingAesKey">消息加解密密钥 / Message encoding AES key</param>
     /// <param name="encrypt">密文 Base64 / Base64 cipher text</param>
-    /// <param name="expectedAppId">期望的小程序 AppId；不匹配时拒绝 / Expected mini game AppId, rejected on mismatch</param>
+    /// <param name="expectedApplicationId">期望的小程序 微信应用标识；不匹配时拒绝 / Expected mini game 微信应用标识, rejected on mismatch</param>
     /// <returns>解密后的 JSON 文本 / Decrypted JSON text</returns>
-    /// <exception cref="FormatException">密钥或密文不是合法 Base64、密钥长度不是 32 字节，或解密后的长度、填充、消息长度、AppId 校验失败时抛出 / Thrown when the key or cipher text is not valid Base64, the key is not 32 bytes long, or the decrypted length, padding, message length or AppId check fails</exception>
+    /// <exception cref="FormatException">密钥或密文不是合法 Base64、密钥长度不是 32 字节，或解密后的长度、填充、消息长度、微信应用标识 校验失败时抛出 / Thrown when the key or cipher text is not valid Base64, the key is not 32 bytes long, or the decrypted length, padding, message length or 微信应用标识 check fails</exception>
     /// <exception cref="CryptographicException">密文长度不是 AES 块大小的整数倍、无法解密时抛出 / Thrown when the cipher length is not a multiple of the AES block size and the cipher cannot be decrypted</exception>
-    public static string DecryptPushMessage(string encodingAesKey, string encrypt, string expectedAppId)
+    public static string DecryptPushMessage(string encodingAesKey, string encrypt, string expectedApplicationId)
     {
         var key = Convert.FromBase64String(encodingAesKey.PadRight(encodingAesKey.Length + ((4 - encodingAesKey.Length % 4) % 4), '='));
         if (key.Length != 32)
@@ -147,12 +147,12 @@ public static class WeChatMiniGameSignature
         if (padding < 1 || padding > 32 || plain.AsSpan(plain.Length - padding).IndexOfAnyExcept(padding) >= 0)
             throw new FormatException("消息填充非法");
         int length = plain.Length - padding;
-        byte[] appId = Encoding.UTF8.GetBytes(expectedAppId);
-        if (length < 20 + appId.Length)
+        byte[] wechatApplicationId = Encoding.UTF8.GetBytes(expectedApplicationId);
+        if (length < 20 + wechatApplicationId.Length)
             throw new FormatException("消息长度非法");
         int messageLength = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(plain.AsSpan(16, 4));
-        if (messageLength != length - 20 - appId.Length || !plain.AsSpan(length - appId.Length, appId.Length).SequenceEqual(appId))
-            throw new FormatException("消息长度或 AppId 不匹配");
+        if (messageLength != length - 20 - wechatApplicationId.Length || !plain.AsSpan(length - wechatApplicationId.Length, wechatApplicationId.Length).SequenceEqual(wechatApplicationId))
+            throw new FormatException("消息长度或 微信应用标识 不匹配");
         return Encoding.UTF8.GetString(plain, 20, messageLength);
     }
 
@@ -162,12 +162,12 @@ public static class WeChatMiniGameSignature
     /// <remarks>
     /// Computes the payer digest: the upper-case SHA-256 hex of the application identifier and the openid joined with a colon.
     /// </remarks>
-    /// <param name="appId">小游戏 AppId / Mini-game AppId</param>
+    /// <param name="wechatApplicationId">小游戏 微信应用标识 / Mini-game 微信应用标识</param>
     /// <param name="openId">微信 openid / WeChat openid</param>
     /// <returns>付款人摘要 / Payer digest</returns>
-    public static string PayerDigest(string appId, string openId)
+    public static string PayerDigest(string wechatApplicationId, string openId)
     {
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(appId + ":" + openId)));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(wechatApplicationId + ":" + openId)));
     }
 
     private static string HexHmacSha256(string key, string message)

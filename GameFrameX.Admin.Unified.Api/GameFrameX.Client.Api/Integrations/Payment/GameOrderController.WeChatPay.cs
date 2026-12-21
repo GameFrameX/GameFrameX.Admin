@@ -51,7 +51,10 @@ public partial class GameOrderController
         var clients = new Dictionary<WechatPayOptionSetting, WechatTenpayClient>();
         WechatTenpayEvent? callbackEvent = null;
         var verified = new List<WechatPayOptionSetting>();
-        foreach (var setting in _paymentChannelFactory.GetOptionSettings("wechat").OfType<WechatPayOptionSetting>())
+        // 候选按版本倒序。每个商户仅用最新凭据验签一次，禁止旧版签名恢复信任。
+        var groups = _paymentChannelFactory.GetOptionSettings("wechat").OfType<WechatPayOptionSetting>()
+            .GroupBy(s => new { s.WechatPayAppId, s.WechatPayMerchantId }).ToList();
+        foreach (var setting in groups.Select(group => group.First()))
         {
             try
             {
@@ -88,11 +91,14 @@ public partial class GameOrderController
 
         // 仅允许已验签的同一商户组内，在解密失败后回试前代凭据。
         TransactionResource? resource = null;
-        foreach (var setting in verified)
+        var merchant = groups.Single(g => ReferenceEquals(g.First(), matchedSetting));
+        foreach (var setting in merchant)
         {
             try
             {
-                resource = clients[setting].DecryptEventResource<TransactionResource>(callbackEvent);
+                var decryptor = clients.TryGetValue(setting, out var existing) ? existing :
+                    await WechatTenpayClientFactory.GetClientAsync(setting);
+                resource = decryptor.DecryptEventResource<TransactionResource>(callbackEvent);
                 if (resource == null) continue;
                 matchedSetting = setting;
                 break;
@@ -103,7 +109,7 @@ public partial class GameOrderController
             }
         }
         if (resource == null) return WechatPayFail("回调资源解密失败");
-        var decryptable = verified.Where(s => s.WechatPayApiV3Secret == matchedSetting.WechatPayApiV3Secret);
+        var decryptable = merchant.Where(s => s.WechatPayApiV3Secret == matchedSetting.WechatPayApiV3Secret);
         if (CallbackVersions.Accept(HttpContext, decryptable) == null) return WechatPayFail("回调凭据不一致");
         if (resource.TradeState != "SUCCESS" || resource.Amount == null)
         {
@@ -159,9 +165,13 @@ public partial class GameOrderController
                                                     .ExecuteCommandAsync(cts.Token);
                 if (affectedRows <= 0)
                 {
-                    // P0-03 并发回调已被认领（Status 已流转），幂等返回避免重复发货
-                    LogHelper.Info($"微信支付订单已被并发回调认领，跳过发货 - orderId:{orderId}");
-                    return WechatPaySuccess();
+                    // 并发赢家可能在付款落库后中断。仅同一交易能继续原采购，重复投递由订单租约串行化。
+                    var paid = await PRepository.AsSugarClient().Queryable<GameOrderEntity>().FirstAsync(o => o.Id == orderId);
+                    if (paid == null || paid.ProviderTransactionId != resource.TransactionId)
+                        return WechatPayFail("交易归属不一致");
+                    if (paid.Status == OrderStatusEnum.Shipped) return WechatPaySuccess();
+                    if (paid.Status != OrderStatusEnum.NotShipped) return WechatPayFail("订单状态不允许发货");
+                    gameOrderEntity = paid;
                 }
             }
 

@@ -76,10 +76,10 @@ public sealed class WeChatMiniGameSignatureTests
     }
 
     [Fact]
-    public void DecryptPushMessage_RejectsForeignAppId_AndAcceptsOwnPayload()
+    public void DecryptPushMessage_RejectsForeignApplicationId_AndAcceptsOwnPayload()
     {
         // 构造安全模式密文：random(16B) + msg_len(4B) + msg + appid。
-        const string appId = "wxba5fad812f8e6fb9";
+        const string wechatApplicationId = "wxba5fad812f8e6fb9";
         var encodingAesKey = Convert.ToBase64String(Enumerable.Range(0, 32).Select(index => (byte)index).ToArray());
         var message = "{\"ToUserName\":\"gh_x\",\"MsgType\":\"event\"}";
         var plain = new byte[16];
@@ -90,7 +90,7 @@ public sealed class WeChatMiniGameSignatureTests
             Array.Reverse(length);
         }
 
-        var payload = plain.Concat(length).Concat(Encoding.UTF8.GetBytes(message)).Concat(Encoding.UTF8.GetBytes(appId)).ToArray();
+        var payload = plain.Concat(length).Concat(Encoding.UTF8.GetBytes(message)).Concat(Encoding.UTF8.GetBytes(wechatApplicationId)).ToArray();
         var key = Convert.FromBase64String(encodingAesKey.PadRight(encodingAesKey.Length + ((4 - encodingAesKey.Length % 4) % 4), '='));
         using var aes = Aes.Create();
         aes.Key = key;
@@ -102,7 +102,7 @@ public sealed class WeChatMiniGameSignatureTests
         using var encryptor = aes.CreateEncryptor();
         var cipher = encryptor.TransformFinalBlock(payload, 0, payload.Length);
 
-        var decrypted = WeChatMiniGameSignature.DecryptPushMessage(encodingAesKey, Convert.ToBase64String(cipher), appId);
+        var decrypted = WeChatMiniGameSignature.DecryptPushMessage(encodingAesKey, Convert.ToBase64String(cipher), wechatApplicationId);
 
         Assert.Equal(message, decrypted);
         Assert.Throws<FormatException>(() => WeChatMiniGameSignature.DecryptPushMessage(encodingAesKey, Convert.ToBase64String(cipher), "wxOTHERAPPID000000"));

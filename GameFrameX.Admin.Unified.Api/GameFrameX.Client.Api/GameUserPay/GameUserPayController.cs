@@ -66,50 +66,62 @@ public class GameUserPayController : BaseController
             return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
         }
 
-        var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
-        var enableSandbox = role.IsSandbox == true;
         var database = _payOrderRepository.AsSugarClient();
-        if (enableSandbox && await U2PurchaseSafetyGate.IsTargetApplicationAsync(database, applicationId) && U2PurchaseSafetyGate.IsAffectedProduct(request.Sku))
+        await database.Ado.BeginTranAsync();
+        var committed = false;
+        try
         {
-            return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported,
-                "该商品暂缓新购；已付订单、余额和已购权益仍保留，可在订单恢复后查询");
+            var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
+            if (role == null) return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+            var enableSandbox = role.IsSandbox == true;
+            if (enableSandbox && await U2PurchaseSafetyGate.IsTargetApplicationAsync(database, applicationId) && U2PurchaseSafetyGate.IsAffectedProduct(request.Sku))
+            {
+                return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported,
+                    "该商品暂缓新购；已付订单、余额和已购权益仍保留，可在订单恢复后查询");
+            }
+            var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, enableSandbox);
+            if (version == null) return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported, "未找到可用的分包支付版本");
+            var id = SnowFlakeIdHelper.Instance.NextId();
+            var entity = new GameOrderEntity
+            {
+                ApplicationId = applicationId,
+                SourcePackageId = request.PackageId,
+                EffectivePackageId = version.PackageId,
+                PaymentConfigVersionId = version.Id,
+                ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + new GamePurchaseOrderPolicyEntity().OrderPayableSeconds,
+                AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
+                PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
+                AreaId = role.AreaId,
+                Sku = 0,
+                ProductId = request.Sku,
+                PayChannel = request.PayChannel.ToString(CultureInfo.InvariantCulture),
+                Platform = request.Platform.ToString(CultureInfo.InvariantCulture),
+                Channel = request.Channel?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                SubChannel = string.Empty,
+                Country = request.Country!,
+                Amount = ToOrderAmount(request.Amount),
+                Content = string.Empty,
+                AdventureSuffix = string.Empty,
+                IsSandbox = enableSandbox,
+                Status = OrderStatusEnum.Unpaid,
+                Id = id,
+                OrderId = id.ToString(CultureInfo.InvariantCulture),
+            };
+            await _payOrderRepository.InsertAsync(entity);
+            await database.Ado.CommitTranAsync();
+            committed = true;
+            return HttpJsonResultData<GameUserPayCreateResponse>.Success(new GameUserPayCreateResponse
+            {
+                OrderId = entity.OrderId,
+                IsNeedPay = true,
+                Amount = request.Amount,
+                Sku = request.Sku,
+            });
         }
-        var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, enableSandbox);
-        if (version == null) return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported, "未找到可用的分包支付版本");
-        var id = SnowFlakeIdHelper.Instance.NextId();
-        var entity = new GameOrderEntity
+        finally
         {
-            ApplicationId = applicationId,
-            SourcePackageId = request.PackageId,
-            EffectivePackageId = version.PackageId,
-            PaymentConfigVersionId = version.Id,
-            ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + new GamePurchaseOrderPolicyEntity().OrderPayableSeconds,
-            AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
-            PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
-            AreaId = role.AreaId,
-            Sku = 0,
-            ProductId = request.Sku,
-            PayChannel = request.PayChannel.ToString(CultureInfo.InvariantCulture),
-            Platform = request.Platform.ToString(CultureInfo.InvariantCulture),
-            Channel = request.Channel?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-            SubChannel = string.Empty,
-            Country = request.Country!,
-            Amount = ToOrderAmount(request.Amount),
-            Content = string.Empty,
-            AdventureSuffix = string.Empty,
-            IsSandbox = enableSandbox,
-            Status = OrderStatusEnum.Unpaid,
-            Id = id,
-            OrderId = id.ToString(CultureInfo.InvariantCulture),
-        };
-        await _payOrderRepository.InsertAsync(entity);
-        return HttpJsonResultData<GameUserPayCreateResponse>.Success(new GameUserPayCreateResponse
-        {
-            OrderId = entity.OrderId,
-            IsNeedPay = true,
-            Amount = request.Amount,
-            Sku = request.Sku,
-        });
+            if (!committed) await database.Ado.RollbackTranAsync();
+        }
     }
 
     /// <summary>
@@ -311,6 +323,7 @@ public class GameUserPayController : BaseController
         if (order == null)
         {
             var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
+            if (role == null) return GameApiResult.Error<object>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
             var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, role.IsSandbox == true);
             if (version == null) return GameApiResult.Error<object>(PaymentErrorCode.PayChannelNotSupported, "未找到可用的分包支付版本");
             order = new GameOrderEntity
@@ -381,16 +394,22 @@ public class GameUserPayController : BaseController
     }
 
     /// <summary>旧支付协议不携带角色时，只允许映射到当前应用中唯一且区服归属一致的角色。</summary>
-    private async Task<GameRoleEntity> RequireUniqueRoleAsync(long applicationId, long userId)
+    private async Task<GameRoleEntity?> RequireUniqueRoleAsync(long applicationId, long userId)
     {
         var database = _payOrderRepository.AsSugarClient();
-        var roles = await database.Queryable<GameRoleEntity>()
-            .InnerJoin<GameAreaEntity>((role, area) => role.AreaId == area.Id)
-            .Where((role, area) => area.ApplicationId == applicationId && area.IsDeleted == false && area.IsEnabled == true && role.UserId == userId && role.IsDeleted == false)
-            .Select((role, area) => role).Take(2).ToListAsync();
-        if (roles.Count != 1)
-            throw new BadHttpRequestException("支付角色归属不可判定", StatusCodes.Status403Forbidden);
-        return roles[0];
+        try
+        {
+            var roles = await database.Queryable<GameRoleEntity>()
+                .InnerJoin<GameAreaEntity>((role, area) => role.AreaId == area.Id)
+                .Where((role, area) => area.ApplicationId == applicationId && area.IsDeleted == false && area.IsEnabled == true && role.UserId == userId && role.IsDeleted == false)
+                .Select((role, area) => role).Take(2).ToListAsync();
+            return roles.Count == 1 ? roles[0] : null;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            LogHelper.Warning($"支付角色读取失败 {error.GetType().Name}");
+            return null;
+        }
     }
 
     /// <summary>

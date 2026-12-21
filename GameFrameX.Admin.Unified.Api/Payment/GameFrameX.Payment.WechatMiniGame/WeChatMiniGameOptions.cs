@@ -4,11 +4,11 @@ namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 一个应用在某个交易环境下的微信小游戏虚拟支付配置。凭据只来自服务端配置，不进数据库、不下发客户端；
-/// 缺少 AppId、AppSecret、OfferId、ZoneId 或 AppKey，或未启用、应用主键不为正、环境不是 sandbox/release 时，该配置不可用，支付载荷签发阶段返回 null。
+/// 缺少 微信应用标识、AppSecret、OfferId、ZoneId 或 AppKey，或未启用、应用主键不为正、环境不是 sandbox/release 时，该配置不可用，支付载荷签发阶段返回 null。
 /// </summary>
 /// <remarks>
 /// WeChat mini-game virtual payment options of one application in one trade environment. Credentials come only from server-side configuration and never reach the database or the client.
-/// The options are unusable when AppId, AppSecret, OfferId, ZoneId or AppKey is missing, when the options are disabled, when the application primary key is not positive or when the environment is not sandbox or release,
+/// The options are unusable when application identifier, AppSecret, OfferId, ZoneId or AppKey is missing, when the options are disabled, when the application primary key is not positive or when the environment is not sandbox or release,
 /// in which case payment payload issuance returns null.
 /// </remarks>
 public sealed class WeChatMiniGameOptions
@@ -54,12 +54,12 @@ public sealed class WeChatMiniGameOptions
 
 
     /// <summary>
-    /// 小游戏 AppId；为空时该配置不可用。
+    /// 小游戏 微信应用标识；为空时该配置不可用。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the mini-game AppId; the options are unusable when it is empty.
+    /// Gets or sets the mini-game application identifier; the options are unusable when it is empty.
     /// </remarks>
-    /// <value>小游戏 AppId / Mini-game AppId</value>
+    /// <value>小游戏 微信应用标识 / Mini-game 微信应用标识</value>
     public string AppId { get; set; } = string.Empty;
 
     /// <summary>
@@ -154,10 +154,10 @@ public sealed class WeChatMiniGameOptions
     public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// 判断配置是否可用于签发载荷：已启用、应用主键为正、环境为 sandbox 或 release，且 AppId、AppSecret、OfferId、ZoneId、AppKey 均非空。
+    /// 判断配置是否可用于签发载荷：已启用、应用主键为正、环境为 sandbox 或 release，且 微信应用标识、AppSecret、OfferId、ZoneId、AppKey 均非空。
     /// </summary>
     /// <remarks>
-    /// Determines whether the options can be used to issue a payment payload: enabled, a positive application primary key, an environment of sandbox or release, and a non-empty AppId, AppSecret, OfferId, ZoneId and AppKey.
+    /// Determines whether the options can be used to issue a payment payload: enabled, a positive application primary key, an environment of sandbox or release, and a non-empty application identifier, AppSecret, OfferId, ZoneId and AppKey.
     /// </remarks>
     /// <returns>可用返回 <c>true</c>；否则返回 <c>false</c> / <c>true</c> when usable; otherwise <c>false</c></returns>
     public bool IsUsable()

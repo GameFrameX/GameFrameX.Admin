@@ -94,7 +94,21 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
             return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
         if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
             return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付");
-        var gameRoleEntity = await PRepository.AsSugarClient().Queryable<GameRoleEntity>().Where(u => u.Id == input.RoleId).FirstAsync();
+        var database = PRepository.AsSugarClient();
+        async Task<GameRoleEntity?> ReadRoleAsync()
+        {
+            try
+            {
+                return await database.Queryable<GameRoleEntity>().FirstAsync(r => r.Id == input.RoleId && r.IsDeleted == false);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                LogHelper.Warning($"支付角色读取失败 {error.GetType().Name}");
+                return null;
+            }
+        }
+
+        var gameRoleEntity = await ReadRoleAsync();
         if (gameRoleEntity == null || gameRoleEntity.IsDeleted != false || gameRoleEntity.AreaId != input.AreaId)
         {
             return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
@@ -202,7 +216,27 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         };
         // 先持久化原单，网关超时也保留同一订单供核实。网关返回后只能更新渠道订单号。
         entity.OrderId = entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var updatedEntity = await PRepository.InsertReturnEntityAsync(entity);
+        // 游戏服报价发生在事务外。角色或环境改变时拒绝旧报价，避免按错误凭据下单。
+        GameOrderEntity updatedEntity;
+        await database.Ado.BeginTranAsync();
+        try
+        {
+            var trusted = await ReadRoleAsync();
+            if (trusted == null || trusted.AreaId != input.AreaId || trusted.UserId != gameRoleEntity.UserId ||
+                (trusted.IsSandbox == true) != (entity.IsSandbox == true))
+            {
+                await database.Ado.RollbackTranAsync();
+                return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+            }
+            entity.IsSandbox = trusted.IsSandbox == true;
+            updatedEntity = await PRepository.InsertReturnEntityAsync(entity);
+            await database.Ado.CommitTranAsync();
+        }
+        catch
+        {
+            await database.Ado.RollbackTranAsync();
+            throw;
+        }
         // 使用策略模式处理订单创建
         var paymentResult = await paymentHandler.CreateOrderAsync(entityBase, input, gameRoleEntity, _httpClient, optionSetting);
         if (!paymentResult.IsSuccess)

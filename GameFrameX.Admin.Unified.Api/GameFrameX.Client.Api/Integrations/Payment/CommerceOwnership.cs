@@ -27,7 +27,16 @@ internal static class CommerceOwnership
     {
         if (order == null || order.ApplicationId <= 0) return false;
         var package = await CallbackPackageAsync(db, context);
-        if (package == null || package.ApplicationId != order.ApplicationId || package.Id != order.SourcePackageId) return false;
+        if (package == null || package.ApplicationId != order.ApplicationId) return false;
+        // 应用级通知只投递到登记包。以建单时的来源和生效包快照核对，避免商户切换后误拒原单。
+        if (order.PayChannel is "apple" or "xsolla")
+        {
+            if (package.Id != order.EffectivePackageId || order.SourcePackageId <= 0) return false;
+            if (order.SourcePackageId != package.Id && (order.PaymentConfigVersionId is not > 0 ||
+                !await db.Queryable<GameAppPackageEntity>().ClearFilter().AnyAsync(p =>
+                    p.Id == order.SourcePackageId && p.ApplicationId == order.ApplicationId))) return false;
+        }
+        else if (package.Id != order.SourcePackageId) return false;
         if (context.Items[typeof(CallbackVersions)] is CallbackVersions proof && !proof.Matches(order)) return false;
         if (order.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid && order.ExpiresAt > 0 &&
             order.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()) return false;

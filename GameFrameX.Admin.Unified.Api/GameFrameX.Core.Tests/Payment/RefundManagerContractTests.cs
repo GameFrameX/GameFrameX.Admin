@@ -129,6 +129,16 @@ public class RefundManagerContractTests
     }
 
     [Fact]
+    public async Task AppleWithoutBinding_RejectsUnsupportedBeforeReadingConfiguration()
+    {
+        var service = new GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderChannelRefundService(
+            new IRefundManager[] { new AppleRefundManager() }, null!, null!);
+        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() =>
+            service.RefundByOrderAsync(new GameFrameX.Entity.Business.Game.GameOrderEntity { PayChannel = "apple" }, "test"));
+        Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported, error.Code);
+    }
+
+    [Fact]
     public void RefundRequest_SerializesDescriptionField()
     {
         var refundRequest = new RefundRequest("管理后台发起退款");

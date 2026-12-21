@@ -89,7 +89,7 @@ public sealed class WeChatPurchaseSessionTests
             Assert.False(data.TryGetProperty("Environment", out _));
             var session = await db.MainDb.Queryable<GamePurchaseOrderWeChatSessionEntity>().SingleAsync();
             Assert.Equal(7001, session.PackageId);
-            Assert.Equal(packagePolicy.AppId, session.AppId);
+            Assert.Equal(packagePolicy.AppId, session.WechatApplicationId);
             var roles = data.GetProperty("Roles").EnumerateArray().ToArray();
             Assert.Contains(roles, role => role.GetProperty("PlayerId").GetString() == "3001" && role.GetProperty("AreaId").GetString() == "2001");
             Assert.DoesNotContain(roles, role => role.GetProperty("PlayerId").GetString() == PurchaseOrderTestContext.ForeignPlayerId.ToString());

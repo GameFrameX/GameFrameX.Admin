@@ -124,7 +124,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         var db = _users.AsSugarClient();
         var payer = WeChatMiniGameSignature.PayerDigest(options.AppId, identity.OpenId);
         var binding = await db.Queryable<GamePurchaseWeChatBindingEntity>().FirstAsync(row => row.ApplicationId == applicationId &&
-            row.WeChatAppId == options.AppId && row.PayerDigest == payer && row.IsEnabled == true && row.IsDeleted == false);
+            row.WeChatApplicationId == options.AppId && row.PayerDigest == payer && row.IsEnabled == true && row.IsDeleted == false);
         if (request.BindVerifiedAccount)
         {
             var bearer = Request.Headers.Authorization.ToString();
@@ -139,13 +139,13 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
                 try
                 {
                     binding = await db.Insertable(new GamePurchaseWeChatBindingEntity { ApplicationId = applicationId, UserId = account.UserId,
-                        WeChatAppId = options.AppId, PayerDigest = payer, VerificationSource = "code2Session+emailPassword",
+                        WeChatApplicationId = options.AppId, PayerDigest = payer, VerificationSource = "code2Session+emailPassword",
                         IsEnabled = true, IsDeleted = false }).ExecuteReturnEntityAsync();
                 }
                 catch (Exception exception) when (PurchaseOrderService.IsUniqueViolation(exception))
                 {
                     binding = await db.Queryable<GamePurchaseWeChatBindingEntity>().FirstAsync(row => row.ApplicationId == applicationId &&
-                        row.WeChatAppId == options.AppId && row.PayerDigest == payer && row.UserId == account.UserId &&
+                        row.WeChatApplicationId == options.AppId && row.PayerDigest == payer && row.UserId == account.UserId &&
                         row.IsEnabled == true && row.IsDeleted == false);
                 }
             }
@@ -205,7 +205,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     }
 
     /// <summary>
-    /// 道具直购发货推送验真：先校验微信消息推送签名（安全模式还要解密并核对 AppId），再校验 PayEventSig，
+    /// 道具直购发货推送验真：先校验微信消息推送签名（安全模式还要解密并核对 微信应用标识），再校验 PayEventSig，
     /// 最后把支付事实按官方字段落库。只有事实已持久记录才回包成功；未绑定或金额不符时按官方约定返回失败让微信重试，由对账补齐。
     /// 验签与载荷解析由渠道程序集的 WeChatMiniGameDeliveryPushVerifier 完成，本动作只做 HTTP 读写与落库。
     /// </summary>

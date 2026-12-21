@@ -54,6 +54,20 @@ public class GameOrderShipServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task VerifiedWechat_InterruptedBeforeDispatch_RecoversOnceDespiteCallbackReplay()
+    {
+        var id = await SeedOrderAsync(OrderStatusEnum.NotShipped);
+        await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+            { PayChannel = "wechat", PaymentConfigVersionId = 42, ProviderTransactionId = "verified" }).Where(o => o.Id == id).ExecuteCommandAsync();
+        await _service.RetryDueAsync(long.MaxValue, default);
+        Assert.Equal(1, _handler.Count("/game/api/req_player_send_item"));
+        await Task.WhenAll(_service.ShipAsync(id, true), _service.ShipAsync(id, true));
+        await _service.RetryDueAsync(long.MaxValue, default);
+        Assert.Equal(1, _handler.Count("/game/api/req_player_send_item"));
+        Assert.Equal(FulfillmentStatusEnum.Success, Assert.Single(await FulfillmentsAsync(id)).Status);
+    }
+
+    [Fact]
     public async Task VersionedOrder_OnlyThreeDueRetries_ThenManualReusesSameLedger()
     {
         var id = await SeedOrderAsync(OrderStatusEnum.NotShipped);

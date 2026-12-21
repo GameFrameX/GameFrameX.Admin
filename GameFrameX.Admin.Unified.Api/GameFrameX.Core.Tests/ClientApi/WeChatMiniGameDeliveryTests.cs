@@ -345,12 +345,12 @@ public sealed class WeChatMiniGameDeliveryTests
             _openId = openId;
         }
 
-        public Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string appId, long userId, CancellationToken cancellationToken)
+        public Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string wechatApplicationId, long userId, CancellationToken cancellationToken)
         {
             return Task.FromResult(_sessionKey == null ? null : new WeChatMiniGameSession { OpenId = _openId ?? string.Empty, SessionKey = _sessionKey });
         }
 
-        public Task SaveAsync(long applicationId, long packageId, string appId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
+        public Task SaveAsync(long applicationId, long packageId, string wechatApplicationId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
             CancellationToken cancellationToken)
         {
             return Task.CompletedTask;

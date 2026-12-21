@@ -44,6 +44,22 @@ public sealed class ClientApiWeChatPayCallbackTests
     private const string TestMerchantCertSerial = "C108-WECHAT-MERCHANT-SERIAL";
     private const string TestTransactionId = "4200001234567890123456789012";
 
+    [Fact]
+    public async Task SameMerchant_OldSignatureCannotRescueFailedCurrentSignature()
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7101);
+        using var current = WechatPayCallbackTestMaterial.Create();
+        using var previous = WechatPayCallbackTestMaterial.Create();
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        var controller = CreateController(db, handler, current.CreateOptionSetting(), previous.CreateOptionSetting());
+        AttachWechatCallback(controller, db, previous.BuildSuccessNotification(7101, 650));
+        var response = Assert.IsType<ContentResult>(await controller.NotifyWeChatPay());
+        Assert.Equal(500, response.StatusCode);
+        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Empty(handler.RequestPaths);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -197,7 +213,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     private static GameOrderController CreateController(
         ClientApiTestDb db,
         HttpMessageHandler handler,
-        WechatPayOptionSetting setting)
+        WechatPayOptionSetting setting, WechatPayOptionSetting? previous = null)
     {
         db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity));
 #pragma warning disable CS8625 // 测试桩：微信回调链路不使用 Google 验证服务，传 null 与其它渠道回调用例一致
@@ -207,7 +223,7 @@ public sealed class ClientApiWeChatPayCallbackTests
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
             new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler)),
-            new WechatCallbackPaymentFactory(setting),
+            new WechatCallbackPaymentFactory(setting, previous),
             new TestGooglePubSubPushAuthenticator(false),
             new TestGooglePlayPurchaseService(null));
 #pragma warning restore CS8625
@@ -417,9 +433,12 @@ public sealed class ClientApiWeChatPayCallbackTests
     {
         private readonly WechatPayOptionSetting _setting;
 
-        public WechatCallbackPaymentFactory(WechatPayOptionSetting setting)
+        private readonly WechatPayOptionSetting? _previous;
+
+        public WechatCallbackPaymentFactory(WechatPayOptionSetting setting, WechatPayOptionSetting? previous)
         {
             _setting = setting;
+            _previous = previous;
         }
 
         public IPaymentChannelHandler GetHandler(string channelName)
@@ -446,7 +465,8 @@ public sealed class ClientApiWeChatPayCallbackTests
 
         public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
         {
-            return IsSupported(channelName) ? new IPaymentOptionSetting[] { _setting, } : Array.Empty<IPaymentOptionSetting>();
+            if (!IsSupported(channelName)) return Array.Empty<IPaymentOptionSetting>();
+            return _previous == null ? new[] { _setting } : new[] { _setting, _previous };
         }
     }
 }

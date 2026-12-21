@@ -43,15 +43,15 @@ public class GameOrderChannelRefundService
             throw BusinessError.Oh(PaymentErrorCode.PayChannelNotSupported, $"channel={order.PayChannel}");
         }
 
+        if (!refundManager.SupportsProactiveRefund)
+        {
+            throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported, $"channel={channel}");
+        }
+
         var optionSetting = ResolveOptionSetting(channel, order);
         if (optionSetting == null)
         {
             throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing, $"channel={channel}, isSandbox={order.IsSandbox ?? false}");
-        }
-
-        if (!refundManager.SupportsProactiveRefund)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported, $"channel={channel}");
         }
 
         var context = BuildContext(channel, order, reason);

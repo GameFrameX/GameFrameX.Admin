@@ -15,6 +15,28 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
     private readonly ISqlSugarClient _db;
     public DatabaseMiniGameOptions(ISqlSugarClient db) => _db = db;
 
+    /// <summary>在开放登录前检查每个启用槽位的当前密文、版本归属与跨环境共享身份。错误不暴露凭据。</summary>
+    public void ValidateStartup()
+    {
+        var slots = _db.Queryable<GamePaymentConfigEntity>().ClearFilter()
+            .Where(c => c.PayChannel == "wechatminigame" && c.IsEnabled == true && c.IsDeleted == false).ToList();
+        foreach (var package in slots.GroupBy(c => new { c.ApplicationId, c.PackageId }))
+        {
+            var available = new PurchaseOrderContractOptions();
+            foreach (var slot in package)
+            {
+                var value = FindBound(slot.ApplicationId, slot.PackageId, slot.PackageId,
+                    slot.IsSandbox ? "sandbox" : "release", slot.CurrentVersionId);
+                if (value == null || value.ConfigId != slot.Id || !value.Enabled)
+                    throw new InvalidOperationException($"小游戏当前版本不可用，配置 {slot.Id}");
+                available.WeChatMiniGames.Add(value);
+            }
+            if (new WeChatMiniGameOptionsProvider(available).FindForPackage(package.Key.ApplicationId, package.Key.PackageId) == null)
+                throw new InvalidOperationException($"小游戏登录或推送凭据不一致，分包 {package.Key.PackageId}");
+        }
+    }
+
+    /// <summary>登录仅取得两个环境一致的共享身份，不能借此选择支付环境。</summary>
     public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId)
     {
         if (packageId is not > 0) return null;
@@ -22,12 +44,14 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         return new WeChatMiniGameOptionsProvider(available).FindForPackage(applicationId, packageId);
     }
 
+    /// <summary>仅新单按可信角色环境选取生效包当前支付版本。</summary>
     public WeChatMiniGameOptions? FindPayment(long applicationId, long packageId, string environment)
     {
         var available = Current(applicationId, packageId);
         return new WeChatMiniGameOptionsProvider(available).FindPayment(applicationId, packageId, environment);
     }
 
+    /// <summary>普通推送使用共享身份，原单仍在使用的旧凭据也参与验证。</summary>
     public IEnumerable<WeChatMiniGameOptions> PushCredentials(long applicationId, long packageId)
     {
         var current = FindForPackage(applicationId, packageId);
