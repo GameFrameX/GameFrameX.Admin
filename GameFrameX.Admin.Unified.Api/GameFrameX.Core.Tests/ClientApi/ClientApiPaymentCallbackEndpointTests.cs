@@ -357,7 +357,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedPackage(6001, "payments.fixture");
         db.SeedOrder(orderId, 3001, 2001, payChannel, OrderStatusEnum.Unpaid, 650, 9001, orderProviderId: providerOrderId);
-        db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => x.AccountId == "1001").Where(x => x.Id == orderId).ExecuteCommand();
+        db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => new GameOrderEntity { AccountId = "1001", SourcePackageId = 6001, EffectivePackageId = 6001 }).Where(x => x.Id == orderId).ExecuteCommand();
     }
 
     private static void AttachQuery(GameOrderController controller, ClientApiTestDb db, Dictionary<string, string> query)

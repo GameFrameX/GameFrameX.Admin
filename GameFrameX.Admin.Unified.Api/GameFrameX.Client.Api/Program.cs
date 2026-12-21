@@ -161,12 +161,13 @@ internal static class Program
         builder.Services.Configure<PurchaseOrderContractOptions>(builder.Configuration.GetSection(PurchaseOrderContractOptions.SectionName));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(services => services.GetRequiredService<Microsoft.Extensions.Options.IOptions<PurchaseOrderContractOptions>>().Value);
-        builder.Services.AddSingleton<IWeChatMiniGameOptionsSource>(services => services.GetRequiredService<PurchaseOrderContractOptions>());
+
         builder.Services.AddScoped<IWeChatMiniGameSessionStore, WeChatMiniGameSessionStore>();
         builder.Services.AddScoped<IPurchaseOrderChannelBinding, PurchaseOrderChannelBinding>();
         // 微信小游戏渠道程序集：配置读取 / 身份与订单查询客户端 / 支付载荷提供者 / 两个具名 HttpClient 由渠道自行注册；
         // 配置来源、会话持久化与订单绑定落库是宿主职责，已在上方登记
         builder.Services.AddWechatMiniGamePayment();
+        builder.Services.AddScoped<IWeChatMiniGameOptionsProvider, DatabaseMiniGameOptions>();
         builder.Services.AddHttpClient(nameof(PurchaseOrderFulfillmentClient)).RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         // 履约：支付确认、签名投递、对账与退款边界均为请求作用域服务；后台循环每轮新建作用域领取到期意图

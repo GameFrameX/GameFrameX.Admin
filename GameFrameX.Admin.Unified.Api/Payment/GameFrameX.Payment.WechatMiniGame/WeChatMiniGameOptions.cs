@@ -21,6 +21,9 @@ public sealed class WeChatMiniGameOptions
     /// </remarks>
     /// <value>应用主键 / Application primary key</value>
     public long ApplicationId { get; set; }
+    public long ConfigId { get; set; }
+    public long VersionId { get; set; }
+    public long EffectivePackageId { get; set; }
 
     /// <summary>
     /// 交易环境（release 或 sandbox），与订单环境一致才使用该配置；取其它值时该配置不可用。
@@ -85,7 +88,7 @@ public sealed class WeChatMiniGameOptions
     /// </remarks>
     /// <value>商户作用域 / Merchant scope</value>
     public string MerchantScope => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-        JsonHelper.SerializeToUtf8Bytes(new[] { AppId, OfferId }, System.Text.Json.JsonSerializerOptions.Default)));
+        JsonHelper.SerializeToUtf8Bytes(new[] { AppId, OfferId, PackageId?.ToString(System.Globalization.CultureInfo.InvariantCulture) }, System.Text.Json.JsonSerializerOptions.Default)));
 
     /// <summary>
     /// 虚拟支付 2.0 的分区 ID（zoneId）；为空时该配置不可用。

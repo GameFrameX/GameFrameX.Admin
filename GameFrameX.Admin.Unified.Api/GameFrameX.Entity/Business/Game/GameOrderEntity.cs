@@ -22,6 +22,9 @@ public class GameOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
+    /// <summary>不可变支付配置版本主键。</summary>
+    public long? PaymentConfigVersionId { get; set; }
+
     /// <summary>签名请求中的来源分包。</summary>
     public long SourcePackageId { get; set; }
 

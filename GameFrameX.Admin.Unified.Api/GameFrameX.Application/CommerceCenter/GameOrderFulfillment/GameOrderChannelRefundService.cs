@@ -84,13 +84,15 @@ public class GameOrderChannelRefundService
     }
 
     /// <summary>
-    /// 从主库解析渠道基础分包支付配置，IsSandbox 与订单匹配者优先。
+    /// 只使用原单绑定的商户版本和支付环境。
     /// </summary>
     private IPaymentOptionSetting? ResolveOptionSetting(string channel, Entity.Business.Game.GameOrderEntity order)
     {
         var isSandbox = order.IsSandbox ?? false;
-        var best = _db.Queryable<GamePaymentConfigEntity>().First(u => u.ApplicationId == order.ApplicationId &&
-            u.PackageId == order.EffectivePackageId && u.PayChannel == channel && u.IsSandbox == isSandbox);
+        if (order.PaymentConfigVersionId is not > 0) return null;
+        var best = _db.Queryable<GamePaymentConfigVersionEntity>().First(u => u.Id == order.PaymentConfigVersionId &&
+            u.ApplicationId == order.ApplicationId && u.PackageId == order.EffectivePackageId && u.RevokedTime == null &&
+            u.PayChannel == channel && u.IsSandbox == isSandbox);
         if (best == null)
         {
             return null;

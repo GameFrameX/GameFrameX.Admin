@@ -546,6 +546,7 @@ public sealed class GameUserPayTests
     {
         return new GameUserPayReportRequest
         {
+            PackageId = CommerceTestContext.PackageId,
             UserId = userId,
             OrderId = orderId,
             RealMoney = realMoney,

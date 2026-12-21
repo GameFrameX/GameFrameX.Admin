@@ -40,6 +40,9 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id", DefaultValue = "0")]
     public long ApplicationId { get; set; }
 
+    /// <summary>不可变支付配置版本主键。</summary>
+    public long? PaymentConfigVersionId { get; set; }
+
     /// <summary>实际提供支付配置的分包，继承时为母包。</summary>
     public long EffectivePackageId { get; set; }
 

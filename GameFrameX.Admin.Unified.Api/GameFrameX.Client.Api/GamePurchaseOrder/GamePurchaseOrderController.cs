@@ -1,3 +1,4 @@
+using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
@@ -28,6 +29,7 @@ public sealed class GamePurchaseOrderController : BaseController
 {
     private readonly SqlSugarRepository<GamePurchaseOrderEntity> _repository;
     private readonly IReadOnlyList<IPurchasePaymentPayloadProvider> _payloadProviders;
+    private readonly IWeChatMiniGameOptionsProvider _miniGame;
     private readonly PurchaseOrderContractOptions _contractOptions;
     private readonly TimeProvider _clock;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -48,8 +50,9 @@ public sealed class GamePurchaseOrderController : BaseController
         IEnumerable<IPurchasePaymentPayloadProvider> payloadProviders,
         IOptions<PurchaseOrderContractOptions> contractOptions,
         TimeProvider clock,
-        IHttpClientFactory httpClientFactory)
+        IHttpClientFactory httpClientFactory, IWeChatMiniGameOptionsProvider miniGame)
     {
+        _miniGame = miniGame;
         _repository = repository;
         _payloadProviders = payloadProviders.ToArray();
         _contractOptions = contractOptions.Value;
@@ -115,8 +118,7 @@ public sealed class GamePurchaseOrderController : BaseController
         else
         {
             var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
-            if (policy == null || !policy.IsContractEnabled || _contractOptions.WeChatMiniGames.Any(option =>
-                option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope && option.PackageId == request.PackageId))
+            if (policy == null || !policy.IsContractEnabled)
                 return Error(PurchaseOrderErrorCode.NotConfigured);
             PurchaseOrderCatalogItem item;
             try
@@ -130,7 +132,7 @@ public sealed class GamePurchaseOrderController : BaseController
 
             try
             {
-                order = await service.CreateAsync(scope, policy, intent, item, caller);
+                order = await service.CreateAsync(scope, policy, intent, item, caller, _miniGame);
             }
             catch (PurchaseOrderException exception)
             {

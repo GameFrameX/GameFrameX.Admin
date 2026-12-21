@@ -1,0 +1,71 @@
+using System.Text.Json;
+using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Core.Service.Business;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.App;
+using GameFrameX.Entity.Enum;
+
+namespace GameFrameX.Core.Tests.ClientApi;
+
+[Collection("MenuSeedCatalog")]
+public sealed class PaymentConfigVersionTests
+{
+    [Fact]
+    public async Task MerchantChange_PreservesEncryptedVersionAndOriginalPaymentKey()
+    {
+        var oldKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
+        try
+        {
+            using var db = new ClientApiTestDb();
+            db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
+            var package = db.SeedPackage(7001, "mini.game");
+            var app = package.ApplicationId;
+            var channel = WeChatMiniGameDeliveryTests.Options("sandbox", app);
+            var config = new GamePaymentConfigEntity { Id = 501, PackageId = 7001, ApplicationId = app,
+                PayChannel = "wechatminigame", IsSandbox = true, IsEnabled = true, IsDeleted = false, Remark = "" };
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, null);
+            Assert.Throws<InvalidOperationException>(() => PaymentConfigCrypto.EncryptConfigJson(config.PayChannel, JsonSerializer.Serialize(channel)));
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "offline-test-only");
+            async Task Publish()
+            {
+                var json = JsonSerializer.Serialize(channel);
+                config.ConfigJson = PaymentConfigCrypto.EncryptConfigJson(config.PayChannel, json);
+                Assert.True(SecretCrypto.IsEncrypted(config.ConfigJson));
+                var result = await db.MainDb.Ado.UseTranAsync(async () =>
+                {
+                    if (config.CurrentVersionId == null) await db.MainDb.Insertable(config).ExecuteCommandAsync();
+                    else await db.MainDb.Updateable(config).ExecuteCommandAsync();
+                    await PaymentVersions.PublishAsync(db.MainDb, config, json);
+                });
+                Assert.True(result.IsSuccess, result.ErrorMessage);
+            }
+            await Publish();
+            var source = new DatabaseMiniGameOptions(db.MainDb);
+            var original = source.FindPayment(app, 7001, "sandbox");
+            Assert.NotNull(original);
+            channel.AppKey = "second-key";
+            channel.OfferId = "second-merchant";
+            await Publish();
+            var current = source.FindPayment(app, 7001, "sandbox");
+            Assert.NotNull(current);
+            Assert.NotEqual(original.VersionId, current.VersionId);
+            Assert.Equal("second-key", current.AppKey);
+            Assert.Equal(original.AppKey, source.FindBound(app, 7001, 7001, "sandbox", original.VersionId)?.AppKey);
+            Assert.Null(source.FindBound(app, 7001, 7001, "release", original.VersionId));
+            Assert.Null(source.FindBound(app, 7001, 7002, "sandbox", original.VersionId));
+            package.PackageKind = PackageKindEnum.Master;
+            await db.MainDb.Updateable(package).ExecuteCommandAsync();
+            var child = db.SeedPackage(7002, "child");
+            child.ParentPackageId = 7001;
+            child.PackageKind = PackageKindEnum.Derived;
+            child.PaymentInheritanceMode = InheritanceModeEnum.Inherit;
+            await db.MainDb.Updateable(child).ExecuteCommandAsync();
+            Assert.Equal(7001, source.FindPayment(app, 7002, "sandbox")?.EffectivePackageId);
+            Assert.NotEqual(current.MerchantScope, source.FindPayment(app, 7002, "sandbox")?.MerchantScope);
+            child.PaymentInheritanceMode = InheritanceModeEnum.Disable;
+            await db.MainDb.Updateable(child).ExecuteCommandAsync();
+            Assert.Null(source.FindPayment(app, 7002, "sandbox"));
+        }
+        finally { Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, oldKey); }
+    }
+}

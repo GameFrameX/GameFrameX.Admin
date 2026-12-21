@@ -254,7 +254,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             _logger?.LogWarning("小游戏支付推送无法绑定原单，应用 {ApplicationId} 来源包 {PackageId}", app, sourcePackage);
             return DeliveryFailure("订单不匹配");
         }
-        var payment = _optionsProvider.FindPayment(app, sourcePackage, order.Environment);
+        var payment = _optionsProvider.FindBound(app, sourcePackage, order.EffectivePackageId, order.Environment, order.PaymentConfigVersionId);
         if (payment == null || payment.AppId != options.AppId || payment.MerchantScope != order.MerchantScope)
             return DeliveryFailure("订单商户不匹配");
         var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(payment, push.Message!);

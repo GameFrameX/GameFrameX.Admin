@@ -16,7 +16,9 @@ public static class ApplicationReferences
     };
 
     /// <summary>逐表列出归属规则，物理表名使用生产 SqlSugar 元数据。</summary>
-    public static IEnumerable<(string Table, bool Physical, string[] Packages)> Inventory(ISqlSugarClient db)
+    public sealed record Reference(string Table, bool Physical, string[] Packages);
+
+    public static IEnumerable<Reference> Inventory(ISqlSugarClient db)
     {
         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                      .Where(t => t.IsClass && !t.IsAbstract && t.IsDefined(typeof(SugarTable), false))
@@ -28,7 +30,7 @@ public static class ApplicationReferences
                 .Where(columns.Contains).ToArray();
             var app = columns.Contains("application_id");
             if (!app && packages.Length == 0) continue;
-            yield return (info.DbTableName, app && !Logical.Contains(type.Name) &&
+            yield return new Reference(info.DbTableName, app && !Logical.Contains(type.Name) &&
                 !OwnershipMigrationSchema.AuditEntityTypes.Contains(type), packages);
         }
     }
@@ -60,6 +62,10 @@ public static class ApplicationReferences
                 Constraint(table, "fk_business_" + column,
                     $"FOREIGN KEY (application_id, {column}) REFERENCES {package}(application_id, id) ON DELETE RESTRICT");
         }
+        Constraint("game_payment_config_version_entity", "fk_payment_config", "FOREIGN KEY (config_id) REFERENCES game_payment_config_entity(id) ON DELETE RESTRICT");
+        Constraint("game_payment_config_entity", "fk_current_version", "FOREIGN KEY (current_version_id) REFERENCES game_payment_config_version_entity(id) ON DELETE RESTRICT");
+        foreach (var order in new[] { "game_order_entity", "game_purchase_order_entity" })
+            Constraint(order, "fk_payment_version", "FOREIGN KEY (payment_config_version_id) REFERENCES game_payment_config_version_entity(id) ON DELETE RESTRICT");
         Console.WriteLine($"PostgreSQL 业务应用及分包已核验 {count} 项约束");
     }
 }

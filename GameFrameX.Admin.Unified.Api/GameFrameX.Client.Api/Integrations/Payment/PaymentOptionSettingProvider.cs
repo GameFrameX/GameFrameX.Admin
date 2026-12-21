@@ -19,6 +19,7 @@ namespace GameFrameX.Client.Api.Integrations.Payment;
 public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 {
     public const string PaymentIsSandboxKey = "PaymentIsSandbox";
+    internal const string BoundVersion = "PaymentConfigVersionId";
     public const string PackageIdKey = "PackageId";
 
     /// <summary>
@@ -72,7 +73,14 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var packageId = ResolveCurrentPackageId(context, _database);
         // 无有效分包时不能退回全局配置；应用配置必须与分包归属一致。
         if (!packageId.HasValue) return Array.Empty<IPaymentOptionSetting>();
-        return GetPaymentConfigs(normalizedChannel, packageId)
+        var configs = GetPaymentConfigs(normalizedChannel, packageId);
+        if (context != null && context.Items.ContainsKey(PaymentIsSandboxKey))
+        {
+            if (configs.Count == 1 && configs[0].CurrentVersionId is > 0)
+                context.Items[BoundVersion] = configs[0].CurrentVersionId;
+            else context.Items.Remove(BoundVersion);
+        }
+        return configs
                .Where(config => !string.IsNullOrWhiteSpace(config.ConfigJson))
                // ：支付配置读取边界字段级解密（起库内敏感字段密文；
                // DecryptConfigJson 自带密文→明文进程缓存；未注册渠道 schema 未知的字段原样透传）

@@ -218,7 +218,7 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
             "{\"AliPayAppId\":\"2021001\",\"AliPayMerchantPrivateKey\":\"plain-merchant-key\",\"AliPayGatewayUrl\":\"https://openapi.alipay.com/gateway.do\"}");
         _db.MainDb.Insertable(new GamePaymentConfigEntity
         {
-            ApplicationId = _db.TestApplication.Id, Id = 7701, PayChannel = "alipay", ConfigJson = configJson, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7701, PackageId = 7702, PayChannel = "alipay", ConfigJson = configJson, IsEnabled = true,
         }).ExecuteCommand();
 
         var package = _db.SeedPackage(7702, "pay.decrypt");

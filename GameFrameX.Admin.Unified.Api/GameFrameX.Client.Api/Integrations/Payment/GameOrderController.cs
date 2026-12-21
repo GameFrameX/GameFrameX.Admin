@@ -176,6 +176,9 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
             return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PayChannelNotSupported, "支付渠道配置未找到");
         }
 
+        if (HttpContext.Items.TryGetValue(PaymentOptionSettingProvider.BoundVersion, out var version) && version is long versionId)
+            entity.PaymentConfigVersionId = versionId;
+
         var entityBase = new GameOrderBase
         {
             Sku = entity.Sku.ToString(),

@@ -34,18 +34,17 @@ public sealed class WeChatMiniGameOrderLookup
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         var retryBefore = now - 900;
-        foreach (var options in _contract.Value.WeChatMiniGames.Where(option => option.EnableOrderLookup && option.IsUsable()))
         {
-            if (options.PackageId is not > 0 || _optionsProvider.FindPayment(options.ApplicationId, options.PackageId.Value, options.Environment) != options) continue;
-            var packageId = options.PackageId.Value;
             var orders = await _database.Queryable<GamePurchaseOrderEntity>().Where(order =>
-                    order.ApplicationId == options.ApplicationId && order.SourcePackageId == packageId && order.Environment == options.Environment &&
                     order.Channel == "wechatminigame" &&
                     order.PaymentState == PurchaseOrderPaymentState.PendingPayment && order.ExpiresAt <= now &&
                     (order.LastChannelQueryAt == null || order.LastChannelQueryAt < retryBefore))
                 .OrderBy(order => order.LastChannelQueryAt ?? 0).OrderBy(order => order.Id).Take(8).ToListAsync(cancellationToken);
             foreach (var order in orders)
             {
+                var options = _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId,
+                    order.Environment, order.PaymentConfigVersionId);
+                if (options == null || !options.EnableOrderLookup) continue;
                 var claimed = await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.LastChannelQueryAt == now)
                     .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
                         (row.LastChannelQueryAt == null || row.LastChannelQueryAt < retryBefore)).ExecuteCommandAsync(cancellationToken);

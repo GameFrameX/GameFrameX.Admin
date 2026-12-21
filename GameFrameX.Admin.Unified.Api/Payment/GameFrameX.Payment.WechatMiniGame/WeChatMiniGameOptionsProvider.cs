@@ -22,33 +22,6 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
         _source = source;
     }
 
-    /// <summary>
-    /// 读取指定应用与环境的配置；该应用与环境下的可用配置恰好一条时返回它，否则返回 null。
-    /// </summary>
-    /// <remarks>
-    /// Reads the options of the given application and environment; returns them when exactly one usable candidate exists, otherwise null.
-    /// </remarks>
-    /// <param name="applicationId">应用主键 / Application primary key</param>
-    /// <param name="environment">交易环境 / Trade environment</param>
-    /// <returns>配置；没有或多于一条可用配置时为 null / The options, or null when there is no or more than one usable candidate</returns>
-    public WeChatMiniGameOptions? Find(long applicationId, string environment)
-    {
-        return Unique(_source.WeChatMiniGames.Where(candidate => candidate.ApplicationId == applicationId && candidate.Environment == environment));
-    }
-
-    /// <summary>
-    /// 读取该应用任一环境的配置；该应用的可用配置恰好一条时返回它，否则返回 null。
-    /// </summary>
-    /// <remarks>
-    /// Reads the options of the application in any environment; returns them when exactly one usable candidate exists, otherwise null.
-    /// </remarks>
-    /// <param name="applicationId">应用主键 / Application primary key</param>
-    /// <returns>配置；没有或多于一条可用配置时为 null / The options, or null when there is no or more than one usable candidate</returns>
-    public WeChatMiniGameOptions? FindByApplication(long applicationId)
-    {
-        return Unique(_source.WeChatMiniGames.Where(candidate => candidate.ApplicationId == applicationId));
-    }
-
     /// <inheritdoc />
     public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId)
     {
@@ -77,6 +50,12 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
         if (packageId <= 0) return null;
         return Unique(_source.WeChatMiniGames.Where(x => x.ApplicationId == applicationId &&
             x.PackageId == packageId && x.Environment == environment));
+    }
+
+    public WeChatMiniGameOptions? FindBound(long applicationId, long source, long effective, string environment, long? versionId)
+    {
+        var value = FindPayment(applicationId, source, environment);
+        return value != null && value.VersionId == versionId && value.EffectivePackageId == effective ? value : null;
     }
 
     private static WeChatMiniGameOptions? Unique(IEnumerable<WeChatMiniGameOptions> candidates)

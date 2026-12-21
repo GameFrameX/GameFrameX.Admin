@@ -30,6 +30,8 @@ public sealed class WeChatMiniGameDeliveryTests
         {
             ApplicationId = applicationId,
             PackageId = CommerceTestContext.PackageId,
+            EffectivePackageId = CommerceTestContext.PackageId,
+            VersionId = environment == "sandbox" ? 801 : 802,
             Environment = environment,
             AppId = "wxba5fad812f8e6fb9",
             AppSecret = AppSecret,
@@ -186,6 +188,8 @@ public sealed class WeChatMiniGameDeliveryTests
             Id = 1,
             ApplicationId = ApplicationId,
             SourcePackageId = CommerceTestContext.PackageId,
+            EffectivePackageId = CommerceTestContext.PackageId,
+            PaymentConfigVersionId = 801,
             Environment = "sandbox",
             AccountId = "1001",
             PlayerId = "3001",
@@ -316,6 +320,12 @@ public sealed class WeChatMiniGameDeliveryTests
 
         public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId) =>
             _options?.PackageId == packageId ? FindByApplication(applicationId) : null;
+
+        public WeChatMiniGameOptions? FindPayment(long applicationId, long packageId, string environment) =>
+            FindForPackage(applicationId, packageId)?.Environment == environment ? _options : null;
+
+        public WeChatMiniGameOptions? FindBound(long applicationId, long source, long effective, string environment, long? versionId) =>
+            FindPayment(applicationId, source, environment)?.VersionId == versionId ? _options : null;
 
         public WeChatMiniGameOptions? FindByApplication(long applicationId)
         {

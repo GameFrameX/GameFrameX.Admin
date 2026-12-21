@@ -61,7 +61,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// <returns>包含 version、channel、mode、productId、outTradeNo、signData、paySig、signature 的 JSON 对象；渠道不可用时为 null / A JSON object holding version, channel, mode, productId, outTradeNo, signData, paySig and signature, or null when the channel is unavailable</returns>
     public async Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
-        var options = _optionsProvider.FindPayment(order.ApplicationId, order.SourcePackageId, order.Environment);
+        var options = _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId, order.Environment, order.PaymentConfigVersionId);
         if (options == null || !options.IsUsable())
         {
             return null;

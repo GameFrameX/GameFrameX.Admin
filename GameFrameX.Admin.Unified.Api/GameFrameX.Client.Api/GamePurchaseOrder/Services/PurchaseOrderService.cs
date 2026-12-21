@@ -118,7 +118,7 @@ public sealed class PurchaseOrderService
     /// <returns>新建或被并发赢家抢先创建的订单 / The created order, or the order a concurrent winner created first</returns>
     /// <exception cref="PurchaseOrderException">一次性权益的在途占位冲突时抛出 / Thrown when the in-flight placeholder of a one-time entitlement conflicts</exception>
     public async Task<GamePurchaseOrderEntity> CreateAsync(PurchaseOrderScope scope, GamePurchaseOrderPolicyEntity policy,
-        PurchaseOrderIntent intent, PurchaseOrderCatalogItem item, PurchaseOrderCaller caller)
+        PurchaseOrderIntent intent, PurchaseOrderCatalogItem item, PurchaseOrderCaller caller, GameFrameX.Payment.WechatMiniGame.IWeChatMiniGameOptionsProvider miniGame)
     {
         string? qualificationKey = null;
         var lockKey = scope.ApplicationId + "|" + scope.AccountId + "|" + intent.ClientRequestId;
@@ -168,12 +168,18 @@ public sealed class PurchaseOrderService
             {
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.OfferUnavailable);
             }
+            var payment = intent.Channel == "wechatminigame"
+                ? miniGame.FindPayment(scope.ApplicationId, scope.SourcePackageId, scope.Environment) : null;
+            if (intent.Channel == "wechatminigame" && (payment == null || payment.RequirePurchaseEnvelope ||
+                payment.VersionId <= 0 || payment.EffectivePackageId <= 0))
+                throw new PurchaseOrderException(PurchaseOrderErrorCode.NotConfigured);
             var publicOrderId = NewPublicOrderId(now);
             var gameOrder = await _database.Insertable(new GameOrderEntity
             {
                 ApplicationId = scope.ApplicationId,
                 SourcePackageId = scope.SourcePackageId,
-                EffectivePackageId = scope.SourcePackageId,
+                EffectivePackageId = payment?.EffectivePackageId ?? scope.SourcePackageId,
+                PaymentConfigVersionId = payment?.VersionId,
                 Status = OrderStatusEnum.Unpaid,
                 PlayerId = scope.PlayerId,
                 Amount = checked((uint)item.AmountMinor),
@@ -197,7 +203,8 @@ public sealed class PurchaseOrderService
             {
                 ApplicationId = scope.ApplicationId,
                 SourcePackageId = scope.SourcePackageId,
-                EffectivePackageId = scope.SourcePackageId,
+                EffectivePackageId = payment?.EffectivePackageId ?? scope.SourcePackageId,
+                PaymentConfigVersionId = payment?.VersionId,
                 Environment = scope.Environment,
                 AccountId = scope.AccountId,
                 PlayerId = scope.PlayerId,

@@ -41,6 +41,14 @@ public static class PaymentConfigCrypto
     /// <returns>敏感字段已加密的 ConfigJson（或无可加密内容时的原值）</returns>
     public static string EncryptConfigJson(string payChannel, string configJson)
     {
+        if (payChannel == "wechatminigame")
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable)) || SecretCrypto.IsEncrypted(configJson))
+                throw new InvalidOperationException("小游戏凭据缺少加密密钥或内容无效");
+            var cipher = SecretCrypto.Encrypt(configJson);
+            if (!SecretCrypto.IsEncrypted(cipher)) throw new InvalidOperationException("小游戏凭据加密失败");
+            return cipher!;
+        }
         return TransformSensitiveFields(payChannel, configJson, SecretCrypto.Encrypt);
     }
 
@@ -53,6 +61,12 @@ public static class PaymentConfigCrypto
     /// <returns>敏感字段为明文的 ConfigJson</returns>
     public static string DecryptConfigJson(string payChannel, string configJson)
     {
+        if (payChannel == "wechatminigame")
+        {
+            if (!SecretCrypto.IsEncrypted(configJson) || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable)))
+                throw new InvalidOperationException("小游戏凭据未加密或密钥不可用");
+            return SecretCrypto.Decrypt(configJson) ?? throw new InvalidOperationException("小游戏凭据解密失败");
+        }
         if (string.IsNullOrWhiteSpace(configJson) || !configJson.Contains(SecretCrypto.EncryptedPrefix, StringComparison.Ordinal))
         {
             return configJson;

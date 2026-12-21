@@ -65,7 +65,13 @@ public class GamePaymentConfigService
         entity.IsEnabled = true;
         // C371：校验通过后（明文形态）、落库之前做渠道 schema 驱动的敏感字段级加密
         entity.ConfigJson = PaymentConfigCrypto.EncryptConfigJson(payChannel, input.ConfigJson);
-        await Repository.InsertAsync(entity);
+        var transaction = await Repository.Context.Ado.UseTranAsync(async () =>
+        {
+            await Repository.InsertAsync(entity);
+            await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
+        });
+        if (!transaction.IsSuccess) throw BusinessError.Oh("支付配置发布失败，请核对商户身份及分包");
+        entity.ConfigJson = SensitiveFieldMask.MaskValue;
         return entity.Adapt<GamePaymentConfigResponse>();
     }
 
@@ -97,9 +103,11 @@ public class GamePaymentConfigService
         ValidateConfigJson(input.ConfigJson);
         // C371：校验通过后（明文形态）、落库之前加密；前端回传密文原值时幂等跳过（不换密文）
         entity.ConfigJson = PaymentConfigCrypto.EncryptConfigJson(payChannel, input.ConfigJson);
-        entity.RowVersion = input.RowVersion;
+        entity.RowVersion = input.RowVersion ?? entity.RowVersion;
 
-        await Repository.AsUpdateable(entity)
+        var transaction = await Repository.Context.Ado.UseTranAsync(async () =>
+        {
+            await Repository.AsUpdateable(entity)
                         .UpdateColumns(e => new
                         {
                             e.PackageId,
@@ -109,6 +117,9 @@ public class GamePaymentConfigService
                             e.Remark,
                         })
                         .ExecuteCommandWithOptLockAsync(true);
+            await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
+        });
+        if (!transaction.IsSuccess) throw BusinessError.Oh("版本发布失败，请刷新并核对配置维度");
     }
 
     /// <summary>

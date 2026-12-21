@@ -437,6 +437,8 @@ public sealed class ClientApiWebShopEndpointTests
         await db.MainDb.Insertable(new GameOrderEntity
         {
             ApplicationId = db.TestApplication.Id,
+            SourcePackageId = CommerceTestContext.PackageId,
+            EffectivePackageId = CommerceTestContext.PackageId,
             Id = 800000000000001,
             OrderId = orderId,
             PlayerId = "3001",

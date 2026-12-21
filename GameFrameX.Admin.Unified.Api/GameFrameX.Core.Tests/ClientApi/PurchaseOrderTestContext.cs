@@ -125,7 +125,12 @@ internal static class PurchaseOrderTestContext
             payloadProviders ?? new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },
             Options.Create(options ?? new PurchaseOrderContractOptions { CursorSigningKeys = { CursorKey } }),
             clock ?? TimeProvider.System,
-            new ClientApiTestHttpClientFactory(handler));
+            new ClientApiTestHttpClientFactory(handler),
+            new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new PurchaseOrderContractOptions
+            {
+                WeChatMiniGames = { WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
+                    WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id) }
+            }));
         PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         return controller;
     }

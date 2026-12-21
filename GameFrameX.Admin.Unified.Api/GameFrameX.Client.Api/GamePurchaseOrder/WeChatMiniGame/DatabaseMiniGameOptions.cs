@@ -1,0 +1,68 @@
+using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using System.Text.Json;
+using GameFrameX.Client.Api.Integrations.Payment;
+using GameFrameX.Core.Service.Business;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Business.Game.App;
+using GameFrameX.Payment.WechatMiniGame;
+using SqlSugar;
+
+namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+
+/// <summary>只按已验证应用与来源包读取共享身份。回查不重新选择商户或环境。</summary>
+public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
+{
+    private readonly ISqlSugarClient _db;
+    public DatabaseMiniGameOptions(ISqlSugarClient db) => _db = db;
+
+    public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId)
+    {
+        if (packageId is not > 0) return null;
+        var available = Current(applicationId, packageId.Value);
+        return new WeChatMiniGameOptionsProvider(available).FindForPackage(applicationId, packageId);
+    }
+
+    public WeChatMiniGameOptions? FindPayment(long applicationId, long packageId, string environment)
+    {
+        var available = Current(applicationId, packageId);
+        return new WeChatMiniGameOptionsProvider(available).FindPayment(applicationId, packageId, environment);
+    }
+
+    private PurchaseOrderContractOptions Current(long applicationId, long packageId)
+    {
+        var available = new PurchaseOrderContractOptions();
+        var source = _db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageId && x.ApplicationId == applicationId);
+        if (source == null) return available;
+        var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(_db, source);
+        if (effective == null) return available;
+        var slots = _db.Queryable<GamePaymentConfigEntity>().Where(x => x.ApplicationId == applicationId &&
+            x.PackageId == effective.Id && x.PayChannel == "wechatminigame" && x.IsEnabled == true && x.IsDeleted == false).ToList();
+        foreach (var slot in slots)
+        {
+            var item = FindBound(applicationId, packageId, effective.Id, slot.IsSandbox ? "sandbox" : "release", slot.CurrentVersionId);
+            if (item == null || item.ConfigId != slot.Id) return new PurchaseOrderContractOptions();
+            available.WeChatMiniGames.Add(item);
+        }
+        return available;
+    }
+
+    /// <summary>绑定版本可以已被替代，不能已作废。来源包单独进入商户作用域。</summary>
+    public WeChatMiniGameOptions? FindBound(long applicationId, long source, long effective, string environment, long? versionId)
+    {
+        if (versionId is not > 0 || source <= 0 || effective <= 0 || environment is not ("release" or "sandbox")) return null;
+        var sandbox = environment == "sandbox";
+        var row = _db.Queryable<GamePaymentConfigVersionEntity>().First(v => v.Id == versionId && v.ApplicationId == applicationId &&
+            v.PackageId == effective && v.PayChannel == "wechatminigame" && v.IsSandbox == sandbox && v.RevokedTime == null);
+        if (row == null) return null;
+        var plain = PaymentConfigCrypto.DecryptConfigJson(row.PayChannel, row.ConfigJson);
+        var value = JsonSerializer.Deserialize<WeChatMiniGameOptions>(plain, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        if (value == null || PaymentVersions.Fingerprint(row.PayChannel, plain) != row.MerchantFingerprint) return null;
+        value.ApplicationId = applicationId;
+        value.PackageId = source;
+        value.EffectivePackageId = effective;
+        value.VersionId = row.Id;
+        value.ConfigId = row.ConfigId;
+        value.Environment = environment;
+        return value.IsUsable() ? value : null;
+    }
+}

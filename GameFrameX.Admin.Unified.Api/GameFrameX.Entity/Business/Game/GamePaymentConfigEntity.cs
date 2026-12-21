@@ -15,6 +15,9 @@ public class GamePaymentConfigEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
+    /// <summary>不可变支付配置版本主键。</summary>
+    public long? CurrentVersionId { get; set; }
+
     /// <summary>提供支付配置的真实分包，必须与应用匹配。</summary>
     public long PackageId { get; set; }
 
