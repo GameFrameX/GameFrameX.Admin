@@ -40,6 +40,9 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id", DefaultValue = "0")]
     public long ApplicationId { get; set; }
 
+    /// <summary>签名请求与登录会话共同核验的来源分包。</summary>
+    public long SourcePackageId { get; set; }
+
     /// <summary>
     /// 下单时的服务端交易环境（release 或 sandbox）。
     /// </summary>

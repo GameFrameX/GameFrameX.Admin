@@ -12,14 +12,15 @@ public interface IWeChatMiniGameSessionStore
     /// 读取该账号在指定应用与环境下最近一次有效的会话。
     /// </summary>
     /// <remarks>
-    /// Reads the latest valid session of the account in the given application and environment.
+    /// Reads the latest valid session of the account in the given application, package and WeChat app.
     /// </remarks>
     /// <param name="applicationId">应用主键 / Application primary key</param>
-    /// <param name="environment">交易环境 / Trade environment</param>
+    /// <param name="packageId">来源包</param>
+    /// <param name="appId">微信应用标识</param>
     /// <param name="userId">玩家账号主键 / Player account primary key</param>
     /// <param name="cancellationToken">取消令牌 / Cancellation token</param>
     /// <returns>会话；不存在或已过期返回 null / Session, or null when absent or expired</returns>
-    Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, string environment, long userId, CancellationToken cancellationToken);
+    Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string appId, long userId, CancellationToken cancellationToken);
 
     /// <summary>
     /// 保存（或更新）会话。
@@ -28,13 +29,14 @@ public interface IWeChatMiniGameSessionStore
     /// Saves (or updates) a session.
     /// </remarks>
     /// <param name="applicationId">应用主键 / Application primary key</param>
-    /// <param name="environment">交易环境 / Trade environment</param>
+    /// <param name="packageId">来源包</param>
+    /// <param name="appId">微信应用标识</param>
     /// <param name="userId">玩家账号主键 / Player account primary key</param>
     /// <param name="openId">微信 openid / WeChat openid</param>
     /// <param name="sessionKey">明文 session_key（落库前加密） / Plain session key, encrypted before storage</param>
     /// <param name="unionId">微信 unionid / WeChat unionid</param>
     /// <param name="expiresAt">过期时刻 / Expiry time</param>
     /// <param name="cancellationToken">取消令牌 / Cancellation token</param>
-    Task SaveAsync(long applicationId, string environment, long userId, string openId, string sessionKey, string unionId, long expiresAt,
+    Task SaveAsync(long applicationId, long packageId, string appId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
         CancellationToken cancellationToken);
 }

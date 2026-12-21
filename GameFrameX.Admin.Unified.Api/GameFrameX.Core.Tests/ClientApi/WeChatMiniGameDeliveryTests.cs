@@ -29,6 +29,7 @@ public sealed class WeChatMiniGameDeliveryTests
         return new WeChatMiniGameOptions
         {
             ApplicationId = applicationId,
+            PackageId = CommerceTestContext.PackageId,
             Environment = environment,
             AppId = "wxba5fad812f8e6fb9",
             AppSecret = AppSecret,
@@ -115,7 +116,7 @@ public sealed class WeChatMiniGameDeliveryTests
     }
 
     [Fact]
-    public async Task DeliveryPush_UnknownOrder_IsParkedAsUnbound_AndAsksWeChatToRetry()
+    public async Task DeliveryPush_UnknownOrder_RejectsWithoutChoosingEnvironment_AndAsksWeChatToRetry()
     {
         using var db = new ClientApiTestDb();
         await PurchaseOrderTestContext.SeedAsync(db);
@@ -125,8 +126,8 @@ public sealed class WeChatMiniGameDeliveryTests
         var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
 
         Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-        var transaction = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync();
-        Assert.Equal(PurchaseOrderTransactionResult.Unbound, transaction.Result);
+        // 无法定位原单时没有可信环境，禁止写入带环境的支付交易记录。
+        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
         Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
     }
 
@@ -184,6 +185,7 @@ public sealed class WeChatMiniGameDeliveryTests
         {
             Id = 1,
             ApplicationId = ApplicationId,
+            SourcePackageId = CommerceTestContext.PackageId,
             Environment = "sandbox",
             AccountId = "1001",
             PlayerId = "3001",
@@ -312,6 +314,9 @@ public sealed class WeChatMiniGameDeliveryTests
             return _options != null && _options.ApplicationId == applicationId && _options.Environment == environment ? _options : null;
         }
 
+        public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId) =>
+            _options?.PackageId == packageId ? FindByApplication(applicationId) : null;
+
         public WeChatMiniGameOptions? FindByApplication(long applicationId)
         {
             return _options != null && _options.ApplicationId == applicationId ? _options : null;
@@ -329,12 +334,12 @@ public sealed class WeChatMiniGameDeliveryTests
             _openId = openId;
         }
 
-        public Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, string environment, long userId, CancellationToken cancellationToken)
+        public Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string appId, long userId, CancellationToken cancellationToken)
         {
             return Task.FromResult(_sessionKey == null ? null : new WeChatMiniGameSession { OpenId = _openId ?? string.Empty, SessionKey = _sessionKey });
         }
 
-        public Task SaveAsync(long applicationId, string environment, long userId, string openId, string sessionKey, string unionId, long expiresAt,
+        public Task SaveAsync(long applicationId, long packageId, string appId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
             CancellationToken cancellationToken)
         {
             return Task.CompletedTask;

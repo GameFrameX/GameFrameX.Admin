@@ -10,7 +10,6 @@ public sealed record ClientApiTokenValidationResponse(bool IsValid, long UserId,
 
     public string? Provider { get; init; }
     public long? PurchasePackageId { get; init; }
-    public string? PurchaseEnvironment { get; init; }
 
     public static readonly ClientApiTokenValidationResponse Fail = new(false, 0);
 }

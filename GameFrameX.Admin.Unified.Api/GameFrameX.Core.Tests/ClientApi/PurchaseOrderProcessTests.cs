@@ -57,8 +57,8 @@ public sealed class PurchaseOrderProcessTests
         var ticketPolicy = FakeOptionsProvider.WithTicketPolicy(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 900);
         var ticketKeys = new GameLoginTicketKeyResolver(db.MainDb, ticketPolicy, ClientIdentityTestContext.Accessor(db));
         var issuer = new GameLoginTicketIssuer(ticketKeys, ticketPolicy);
-        var loginTicket = await issuer.IssueAsync(new GameLoginTicketIssueContext(1001, 3001, 2001, "wss://fixture.invalid", db.TestApplication.Id, 7001, "sandbox"));
-        var secondTicket = await issuer.IssueAsync(new GameLoginTicketIssueContext(1001, 3004, 2001, "wss://fixture.invalid", db.TestApplication.Id, 7001, "sandbox"));
+        var loginTicket = await issuer.IssueAsync(new GameLoginTicketIssueContext(1001, 3001, 2001, "wss://fixture.invalid", db.TestApplication.Id, 7001));
+        var secondTicket = await issuer.IssueAsync(new GameLoginTicketIssueContext(1001, 3004, 2001, "wss://fixture.invalid", db.TestApplication.Id, 7001));
         var verificationKey = Assert.Single(await ticketKeys.GetPublicKeysAsync());
         var keys = PurchaseOrderFulfillmentCryptography.CreateKeyPair();
         var run = Guid.NewGuid().ToString("N");

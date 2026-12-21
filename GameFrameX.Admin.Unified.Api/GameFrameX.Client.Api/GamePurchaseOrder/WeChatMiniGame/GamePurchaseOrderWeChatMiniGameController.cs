@@ -38,6 +38,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     private readonly IWeChatMiniGameSessionStore _sessionStore;
     private readonly ClientApiTokenIssuer _tokenIssuer;
     private readonly ClientApiSessionKeyIssuer _sessionKeyIssuer;
+    private readonly ILogger<GamePurchaseOrderWeChatMiniGameController>? _logger;
     private readonly PurchaseOrderPaymentService _paymentService;
 
     /// <summary>
@@ -50,10 +51,12 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     /// <param name="tokenIssuer">访问令牌签发 / Access token issuer</param>
     /// <param name="sessionKeyIssuer">会话密钥签发 / Session key issuer</param>
     /// <param name="paymentService">支付确认服务 / Payment confirmation service</param>
+    /// <param name="logger">未验付通知审计日志。</param>
     public GamePurchaseOrderWeChatMiniGameController(SqlSugarRepository<GameUserEntity> users, IWeChatMiniGameIdentityClient identityClient,
         IWeChatMiniGameOptionsProvider optionsProvider, IWeChatMiniGameSessionStore sessionStore, ClientApiTokenIssuer tokenIssuer,
-        ClientApiSessionKeyIssuer sessionKeyIssuer, PurchaseOrderPaymentService paymentService)
+        ClientApiSessionKeyIssuer sessionKeyIssuer, PurchaseOrderPaymentService paymentService, ILogger<GamePurchaseOrderWeChatMiniGameController>? logger = null)
     {
+        _logger = logger;
         _users = users;
         _identityClient = identityClient;
         _optionsProvider = optionsProvider;
@@ -102,7 +105,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         }
 
         var options = _optionsProvider.FindForPackage(applicationId, packageId);
-        if (options == null || options.RequirePurchaseEnvelope || !options.IsUsable() || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
+        if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
             return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.NotConfigured, "微信小游戏虚拟支付未配置");
         }
@@ -165,17 +168,16 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
 
         var sessionKeyId = "u2-session-" + Guid.NewGuid().ToString("N");
         Response.Headers.CacheControl = "no-store";
-        var token = await _tokenIssuer.IssueAsync(user, "WeChatPurchase", applicationId, sessionKeyId, packageId, options.Environment);
+        var token = await _tokenIssuer.IssueAsync(user, "WeChatPurchase", applicationId, sessionKeyId, packageId);
         var sessionKey = await _sessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId, packageId);
         // 微信不告知 session_key 的确切有效期：按官方说明取保守值，过期后必须重新登录才能继续支付。
-        await _sessionStore.SaveAsync(applicationId, options.Environment, user.Id, identity.OpenId, identity.SessionKey, identity.UnionId,
+        await _sessionStore.SaveAsync(applicationId, packageId, options.AppId, user.Id, identity.OpenId, identity.SessionKey, identity.UnionId,
             token.ExpireTime, HttpContext.RequestAborted);
 
         return HttpJsonResultData<WeChatMiniGameLoginResponse>.Success(new WeChatMiniGameLoginResponse
         {
             ApplicationId = applicationId.ToString(CultureInfo.InvariantCulture),
-            Environment = options.Environment,
-            Roles = await RoleOptionsAsync(user.Id, applicationId, options.Environment),
+            Roles = await RoleOptionsAsync(user.Id, applicationId),
             AccessToken = token.Token,
             ExpireAt = token.ExpireTime,
             SessionKeyId = sessionKey.Kid,
@@ -184,7 +186,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         });
     }
 
-    private async Task<List<WeChatPurchaseRoleOption>> RoleOptionsAsync(long userId, long applicationId, string environment)
+    private async Task<List<WeChatPurchaseRoleOption>> RoleOptionsAsync(long userId, long applicationId)
     {
         var db = _users.AsSugarClient();
         var roles = await db.Queryable<GameRoleEntity>().Where(role => role.UserId == userId && role.IsDeleted == false &&
@@ -195,8 +197,8 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         foreach (var role in roles)
         {
             var policy = policies.FirstOrDefault(p => p.AreaId == role.AreaId) ?? policies.FirstOrDefault(p => p.AreaId == 0);
-            if (policy?.Environment != environment || string.IsNullOrWhiteSpace(policy.CatalogVersion)) continue;
-            result.Add(new WeChatPurchaseRoleOption { PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
+            if (policy == null || string.IsNullOrWhiteSpace(policy.CatalogVersion)) continue;
+            result.Add(new WeChatPurchaseRoleOption { IsSandbox = role.IsSandbox, PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
                 AreaId = role.AreaId.ToString(CultureInfo.InvariantCulture), CatalogVersion = policy.CatalogVersion });
         }
         return result;
@@ -226,14 +228,43 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             Request.Query["nonce"].ToString(), Request.Query["signature"].ToString(), Request.Query["msg_signature"].ToString());
         if (!push.Success) return DeliveryFailure(push.Failure!);
 
-        var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(options, push.Message!);
+        // 外层验签完成。此处只提取定位信息，支付事实仍须原单对应的 PayEventSig 完整核验。
+        string? orderId;
+        try
+        {
+            using var message = JsonDocument.Parse(push.Message!);
+            var root = message.RootElement;
+            if (root.GetProperty("Event").GetString() != WeChatMiniGameDeliveryEvents.InGameDeliveryEvent)
+                return DeliveryFailure("不支持的事件类型");
+            if (!root.TryGetProperty("MiniGame", out var miniGame)) return DeliveryFailure("缺少 MiniGame 节点");
+            using var payload = JsonDocument.Parse(miniGame.GetProperty("Payload").GetString() ?? "");
+            orderId = payload.RootElement.GetProperty("OutTradeNo").GetString();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            return DeliveryFailure("发货载荷解析失败");
+        }
+        if (string.IsNullOrWhiteSpace(orderId) || options.PackageId is not > 0) return DeliveryFailure("订单标识缺失");
+        var sourcePackage = options.PackageId.Value;
+        var app = options.ApplicationId;
+        var order = await _users.AsSugarClient().Queryable<GamePurchaseOrderEntity>().FirstAsync(x =>
+            x.ApplicationId == app && x.SourcePackageId == sourcePackage && x.PublicOrderId == orderId && x.Channel == "wechatminigame");
+        if (order == null)
+        {
+            _logger?.LogWarning("小游戏支付推送无法绑定原单，应用 {ApplicationId} 来源包 {PackageId}", app, sourcePackage);
+            return DeliveryFailure("订单不匹配");
+        }
+        var payment = _optionsProvider.FindPayment(app, sourcePackage, order.Environment);
+        if (payment == null || payment.AppId != options.AppId || payment.MerchantScope != order.MerchantScope)
+            return DeliveryFailure("订单商户不匹配");
+        var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(payment, push.Message!);
         if (!delivery.Success || delivery.Fact == null) return DeliveryFailure(delivery.Failure!);
 
         var applicationId = options.ApplicationId;
         var fact = new PurchaseOrderPaymentFact
         {
             Channel = "wechatminigame",
-            MerchantScope = options.MerchantScope,
+            MerchantScope = payment.MerchantScope,
             OutTradeNo = delivery.Fact.OutTradeNo,
             ProviderTransactionId = delivery.Fact.TransactionId,
             ProductId = delivery.Fact.ProductId,
@@ -281,7 +312,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             ? await database.Queryable<GameAppPackageEntity>().FirstAsync(row => row.Id == packageId && row.IsEnabled == true && row.IsDeleted == false)
             : null;
         var options = package == null ? null : _optionsProvider.FindForPackage(package.ApplicationId, packageId);
-        return options != null && options.IsUsable() && !string.IsNullOrEmpty(options.MessagePushToken) ? options : null;
+        return options != null && !string.IsNullOrEmpty(options.MessagePushToken) ? options : null;
     }
 
     private static IActionResult DeliverySuccess()

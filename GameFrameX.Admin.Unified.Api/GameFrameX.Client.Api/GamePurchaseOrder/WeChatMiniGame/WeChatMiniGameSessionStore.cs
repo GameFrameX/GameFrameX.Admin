@@ -22,11 +22,11 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
     }
 
     /// <inheritdoc />
-    public async Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, string environment, long userId, CancellationToken cancellationToken)
+    public async Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string appId, long userId, CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var row = await _database.Queryable<GamePurchaseOrderWeChatSessionEntity>()
-            .Where(session => session.ApplicationId == applicationId && session.Environment == environment && session.UserId == userId)
+            .Where(session => session.ApplicationId == applicationId && session.PackageId == packageId && session.AppId == appId && session.UserId == userId)
             .OrderByDescending(session => session.ExpiresAt)
             .FirstAsync(cancellationToken);
         if (row == null || row.ExpiresAt <= now)
@@ -45,13 +45,13 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(long applicationId, string environment, long userId, string openId, string sessionKey, string unionId, long expiresAt,
+    public async Task SaveAsync(long applicationId, long packageId, string appId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
         CancellationToken cancellationToken)
     {
         var cipherText = SecretCrypto.Encrypt(sessionKey) ?? string.Empty;
         if (!SecretCrypto.IsEncrypted(cipherText) || cipherText == sessionKey) throw new InvalidOperationException("渠道会话加密未配置");
         Task<GamePurchaseOrderWeChatSessionEntity> FindAsync() => _database.Queryable<GamePurchaseOrderWeChatSessionEntity>()
-            .Where(session => session.ApplicationId == applicationId && session.Environment == environment && session.OpenId == openId)
+            .Where(session => session.ApplicationId == applicationId && session.PackageId == packageId && session.AppId == appId && session.OpenId == openId)
             .FirstAsync(cancellationToken);
         var existing = await FindAsync();
         if (existing != null)
@@ -70,7 +70,8 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
             await _database.Insertable(new GamePurchaseOrderWeChatSessionEntity
             {
                 ApplicationId = applicationId,
-                Environment = environment,
+                PackageId = packageId,
+                AppId = appId,
                 UserId = userId,
                 OpenId = openId,
                 SessionKeyCipherText = cipherText,

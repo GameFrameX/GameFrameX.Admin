@@ -61,7 +61,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// <returns>包含 version、channel、mode、productId、outTradeNo、signData、paySig、signature 的 JSON 对象；渠道不可用时为 null / A JSON object holding version, channel, mode, productId, outTradeNo, signData, paySig and signature, or null when the channel is unavailable</returns>
     public async Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
-        var options = _optionsProvider.Find(order.ApplicationId, order.Environment);
+        var options = _optionsProvider.FindPayment(order.ApplicationId, order.SourcePackageId, order.Environment);
         if (options == null || !options.IsUsable())
         {
             return null;
@@ -74,7 +74,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
             return null;
         }
 
-        var session = await _sessionStore.FindLatestAsync(order.ApplicationId, order.Environment, userId, cancellationToken);
+        var session = await _sessionStore.FindLatestAsync(order.ApplicationId, order.SourcePackageId, options.AppId, userId, cancellationToken);
         // 仅支持人民币；没有有效会话或 openid 时无法计算用户登录态签名。
         if (session == null || string.IsNullOrEmpty(session.OpenId) || string.IsNullOrEmpty(session.SessionKey) || order.Currency != "CNY")
         {

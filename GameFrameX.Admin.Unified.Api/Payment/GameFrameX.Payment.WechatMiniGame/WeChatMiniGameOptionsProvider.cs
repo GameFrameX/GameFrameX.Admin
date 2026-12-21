@@ -49,23 +49,34 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
         return Unique(_source.WeChatMiniGames.Where(candidate => candidate.ApplicationId == applicationId));
     }
 
-    /// <summary>
-    /// 按应用与分包读取配置：应用的可用配置恰好一条且未绑定分包时直接返回它；
-    /// 否则分包主键大于 0 时返回绑定该分包的唯一可用配置，其余情况返回 null。
-    /// </summary>
-    /// <remarks>
-    /// Resolves the options by application and package before any provider data is accepted: when the application has exactly one usable candidate that is not bound to a package, it is returned directly;
-    /// otherwise, a package primary key greater than 0 returns the single usable candidate bound to that package, and every other case returns null.
-    /// </remarks>
-    /// <param name="applicationId">应用主键 / Application primary key</param>
-    /// <param name="packageId">后台分包主键，可为 null / Admin package primary key, may be null</param>
-    /// <returns>配置；无法唯一确定时为 null / The options, or null when they cannot be determined uniquely</returns>
+    /// <inheritdoc />
     public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId)
     {
-        var scoped = _source.WeChatMiniGames.Where(candidate => candidate.ApplicationId == applicationId && candidate.IsUsable()).ToArray();
-        // 应用只有一条未绑定分包的可用配置时直接使用；否则按分包精确匹配。
-        if (scoped.Length == 1 && scoped[0].PackageId == null) return scoped[0];
-        return packageId is > 0 ? Unique(scoped.Where(candidate => candidate.PackageId == packageId)) : null;
+        if (packageId is not > 0) return null;
+        var rows = _source.WeChatMiniGames.Where(x => x.ApplicationId == applicationId &&
+            x.PackageId == packageId && x.Enabled).ToArray();
+        if (rows.Length == 0) return null;
+        var first = rows[0];
+        if (string.IsNullOrWhiteSpace(first.AppId) || string.IsNullOrWhiteSpace(first.AppSecret) ||
+            rows.Any(x => x.AppId != first.AppId || x.AppSecret != first.AppSecret ||
+                x.MessagePushToken != first.MessagePushToken || x.MessagePushEncodingAesKey != first.MessagePushEncodingAesKey ||
+                x.RequirePurchaseEnvelope != first.RequirePurchaseEnvelope)) return null;
+
+        // 只投影共享凭据，调用方拿不到任何环境的支付密钥。
+        return new WeChatMiniGameOptions
+        {
+            ApplicationId = applicationId, PackageId = packageId, AppId = first.AppId, AppSecret = first.AppSecret,
+            MessagePushToken = first.MessagePushToken, MessagePushEncodingAesKey = first.MessagePushEncodingAesKey,
+            RequirePurchaseEnvelope = first.RequirePurchaseEnvelope,
+        };
+    }
+
+    /// <inheritdoc />
+    public WeChatMiniGameOptions? FindPayment(long applicationId, long packageId, string environment)
+    {
+        if (packageId <= 0) return null;
+        return Unique(_source.WeChatMiniGames.Where(x => x.ApplicationId == applicationId &&
+            x.PackageId == packageId && x.Environment == environment));
     }
 
     private static WeChatMiniGameOptions? Unique(IEnumerable<WeChatMiniGameOptions> candidates)

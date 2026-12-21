@@ -17,6 +17,9 @@ public sealed record PurchaseOrderScope
     /// </remarks>
     public long ApplicationId { get; init; }
 
+    /// <summary>签名请求与登录会话共同核验的来源分包。</summary>
+    public long SourcePackageId { get; init; }
+
     /// <summary>
     /// 账号的十进制字符串。
     /// </summary>
@@ -58,8 +61,6 @@ public sealed record PurchaseOrderScope
 /// </remarks>
 public sealed record PurchaseOrderCaller
 {
-    /// <summary>微信购买会话签发时冻结的渠道环境。</summary>
-    public string? PurchaseEnvironment { get; init; }
     /// <summary>
     /// 应用主键。
     /// </summary>
@@ -67,6 +68,9 @@ public sealed record PurchaseOrderCaller
     /// Application primary key.
     /// </remarks>
     public long ApplicationId { get; init; }
+
+    /// <summary>签名请求与登录会话共同核验的来源分包。</summary>
+    public long SourcePackageId { get; init; }
 
     /// <summary>
     /// 账号主键。
@@ -113,6 +117,7 @@ public sealed record PurchaseOrderCaller
         return new PurchaseOrderScope
         {
             ApplicationId = ApplicationId,
+            SourcePackageId = SourcePackageId,
             AccountId = UserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             PlayerId = PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             AreaId = AreaId,

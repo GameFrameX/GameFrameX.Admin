@@ -8,7 +8,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "玩家直连订单微信小游戏会话")]
 [BusinessTable]
-[SugarIndex("ux_game_purchase_order_wechat_session", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(OpenId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_purchase_order_wechat_session", nameof(ApplicationId), OrderByType.Asc, nameof(PackageId), OrderByType.Asc, nameof(AppId), OrderByType.Asc, nameof(OpenId), OrderByType.Asc, true)]
 [SugarIndex("idx_game_purchase_order_wechat_session_user", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc)]
 public sealed class GamePurchaseOrderWeChatSessionEntity : EntityBasic
 {
@@ -19,10 +19,13 @@ public sealed class GamePurchaseOrderWeChatSessionEntity : EntityBasic
     public long ApplicationId { get; set; }
 
     /// <summary>
-    /// 交易环境（release 或 sandbox）。
+    /// 登录时核验的来源包。
     /// </summary>
-    [SugarColumn(ColumnDescription = "交易环境", Length = EntityStringLength.Length256)]
-    public string Environment { get; set; } = null!;
+    public long PackageId { get; set; }
+
+    /// <summary>提供登录凭据的微信应用。</summary>
+    [SugarColumn(ColumnDescription = "微信应用", Length = EntityStringLength.Length256)]
+    public string AppId { get; set; } = null!;
 
     /// <summary>
     /// 玩家账号主键。

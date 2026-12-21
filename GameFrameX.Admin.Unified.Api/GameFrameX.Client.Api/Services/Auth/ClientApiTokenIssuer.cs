@@ -33,7 +33,7 @@ public sealed class ClientApiTokenIssuer
     /// <summary>
     /// 为登录后的游戏账号签发 Client API 访问令牌。
     /// </summary>
-    public async Task<ClientApiTokenResponse> IssueAsync(GameUserEntity user, string provider, long applicationId = 0, string? sessionKeyId = null, long? purchasePackageId = null, string? purchaseEnvironment = null)
+    public async Task<ClientApiTokenResponse> IssueAsync(GameUserEntity user, string provider, long applicationId = 0, string? sessionKeyId = null, long? purchasePackageId = null)
     {
         var policy = await _optionsProvider.GetTokenPolicyAsync();
         var signingKey = policy.SigningKey
@@ -61,10 +61,9 @@ public sealed class ClientApiTokenIssuer
             SigningCredentials = CreateSigningCredentials(signingKey, "client-api-hmac-v1"),
         };
 
-        if (purchasePackageId is > 0 && purchaseEnvironment is "release" or "sandbox")
+        if (purchasePackageId is > 0)
         {
             descriptor.Subject.AddClaim(new Claim("purchasePackageId", purchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            descriptor.Subject.AddClaim(new Claim("purchaseEnvironment", purchaseEnvironment));
         }
         return new ClientApiTokenResponse(_handler.CreateToken(descriptor), TimerHelper.DateTimeToSeconds(expiresAt.UtcDateTime, true));
     }
@@ -140,8 +139,7 @@ public sealed class ClientApiTokenIssuer
         return tokenUse == ClientApiAccessTokenUse && long.TryParse(userIdText, out var userId)
                    ? new ClientApiTokenValidationResponse(true, userId, applicationId) { SessionKeyId = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Jti)?.Value,
                        Provider = claims.FirstOrDefault(c => c.Type == "provider")?.Value,
-                       PurchasePackageId = long.TryParse(claims.FirstOrDefault(c => c.Type == "purchasePackageId")?.Value, out var pkg) ? pkg : null,
-                       PurchaseEnvironment = claims.FirstOrDefault(c => c.Type == "purchaseEnvironment")?.Value }
+                       PurchasePackageId = long.TryParse(claims.FirstOrDefault(c => c.Type == "purchasePackageId")?.Value, out var pkg) ? pkg : null }
                    : ClientApiTokenValidationResponse.Fail;
     }
 

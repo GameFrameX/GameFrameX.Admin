@@ -22,6 +22,24 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class WeChatPurchaseSessionTests
 {
     [Fact]
+    public void SharedIdentity_DoesNotSelectPaymentEnvironment_AndRejectsCredentialConflict()
+    {
+        var sandbox = WeChatMiniGameDeliveryTests.Options();
+        var release = WeChatMiniGameDeliveryTests.Options("release");
+        release.AppKey = "different-payment-key";
+        var provider = new WeChatMiniGameOptionsProvider(new PurchaseOrderContractOptions { WeChatMiniGames = { sandbox, release } });
+        var shared = provider.FindForPackage(sandbox.ApplicationId, sandbox.PackageId);
+        Assert.NotNull(shared);
+        Assert.Equal(sandbox.AppId, shared.AppId);
+        Assert.True(string.IsNullOrEmpty(shared.AppKey));
+        Assert.True(string.IsNullOrEmpty(shared.Environment));
+        Assert.Null(provider.FindForPackage(sandbox.ApplicationId, 7002));
+        Assert.Same(release, provider.FindPayment(sandbox.ApplicationId, 7001, "release"));
+        release.MessagePushToken = "mismatch";
+        Assert.Null(provider.FindForPackage(sandbox.ApplicationId, 7001));
+    }
+
+    [Fact]
     public async Task VerifiedLogin_MintsBoundSession_OnlySignedOwnerCanUseOrderRoute()
     {
         var prior = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
@@ -68,7 +86,10 @@ public sealed class WeChatPurchaseSessionTests
             Assert.Equal(0, ClientApiResultReader.Code(result));
             var data = ClientApiResultReader.Data(result);
             Assert.Equal(db.TestApplication.Id.ToString(),data.GetProperty("ApplicationId").GetString());
-            Assert.Equal("sandbox",data.GetProperty("Environment").GetString());
+            Assert.False(data.TryGetProperty("Environment", out _));
+            var session = await db.MainDb.Queryable<GamePurchaseOrderWeChatSessionEntity>().SingleAsync();
+            Assert.Equal(7001, session.PackageId);
+            Assert.Equal(packagePolicy.AppId, session.AppId);
             var roles = data.GetProperty("Roles").EnumerateArray().ToArray();
             Assert.Contains(roles, role => role.GetProperty("PlayerId").GetString() == "3001" && role.GetProperty("AreaId").GetString() == "2001");
             Assert.DoesNotContain(roles, role => role.GetProperty("PlayerId").GetString() == PurchaseOrderTestContext.ForeignPlayerId.ToString());

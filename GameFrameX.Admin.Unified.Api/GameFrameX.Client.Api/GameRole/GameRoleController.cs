@@ -324,16 +324,8 @@ public class GameRoleController : BaseController<GameRoleEntity>
         await TryRefreshPlayerInfo(entity, gameAreaEntity);
 
         var routeTarget = BuildRouteTarget(gameAreaEntity);
-        if (tokenValidation.PurchaseEnvironment != null)
-        {
-            var policy = await PRepository.AsSugarClient().Queryable<GamePurchaseOrderPolicyEntity>()
-                .Where(row => row.ApplicationId == applicationId && (row.AreaId == input.AreaId || row.AreaId == 0))
-                .OrderByDescending(row => row.AreaId).FirstAsync();
-            if (policy?.Environment != tokenValidation.PurchaseEnvironment)
-                return GameApiResult.Error<GameLoginTicketResponse>(AuthErrorCode.AuthorizeInvalid, "订单会话与目标不匹配");
-        }
         var ticket = await _gameLoginTicketIssuer.IssueAsync(new GameLoginTicketIssueContext(user.Id, entity.Id, input.AreaId, routeTarget,
-            tokenValidation.ApplicationId, tokenValidation.PurchasePackageId, tokenValidation.PurchaseEnvironment));
+            tokenValidation.ApplicationId, tokenValidation.PurchasePackageId));
         var output = new GameLoginTicketResponse
         {
             Player = result,

@@ -56,9 +56,9 @@ public sealed class GameLoginTicketIssuer
             SigningCredentials = signingKey.SigningCredentials,
         };
 
-        if (context.PurchaseApplicationId is > 0 && context.PurchasePackageId is > 0 && context.PurchaseEnvironment is "release" or "sandbox")
+        if (context.PurchaseApplicationId is > 0 && context.PurchasePackageId is > 0)
         {
-            descriptor.Subject.AddClaim(new Claim("purchaseTarget", $"{context.PurchaseApplicationId}:{context.AreaId}:{context.PurchaseEnvironment}"));
+            descriptor.Subject.AddClaim(new Claim("purchaseTarget", $"{context.PurchaseApplicationId}:{context.AreaId}:{context.PurchasePackageId}"));
             descriptor.Subject.AddClaim(new Claim("purchasePackage", context.PurchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             var maxExpiry = now.AddMinutes(5).UtcDateTime;
             if (descriptor.Expires == null || descriptor.Expires > maxExpiry) descriptor.Expires = maxExpiry;

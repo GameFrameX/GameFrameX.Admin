@@ -182,6 +182,7 @@ public sealed class PurchaseOrderService
             var order = await _database.Insertable(new GamePurchaseOrderEntity
             {
                 ApplicationId = scope.ApplicationId,
+                SourcePackageId = scope.SourcePackageId,
                 Environment = scope.Environment,
                 AccountId = scope.AccountId,
                 PlayerId = scope.PlayerId,
@@ -381,7 +382,7 @@ public sealed class PurchaseOrderService
     {
         return _database.Queryable<GamePurchaseOrderEntity>()
             .Where(order => order.ApplicationId == scope.ApplicationId
-                            && order.Environment == scope.Environment
+                            && order.SourcePackageId == scope.SourcePackageId && order.Environment == scope.Environment
                             && order.AccountId == scope.AccountId
                             && order.PlayerId == scope.PlayerId
                             && order.AreaId == scope.AreaId);

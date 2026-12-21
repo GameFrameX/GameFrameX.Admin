@@ -89,8 +89,8 @@ internal static class PurchaseOrderPlayerScope
 
         return new PurchaseOrderCaller
         {
-            PurchaseEnvironment = identity.PurchaseEnvironment,
             ApplicationId = applicationId,
+            SourcePackageId = packageId,
             UserId = identity.UserId,
             PlayerId = playerId,
             AreaId = areaId,

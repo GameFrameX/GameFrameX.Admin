@@ -36,9 +36,10 @@ public sealed class WeChatMiniGameOrderLookup
         var retryBefore = now - 900;
         foreach (var options in _contract.Value.WeChatMiniGames.Where(option => option.EnableOrderLookup && option.IsUsable()))
         {
-            if (_optionsProvider.Find(options.ApplicationId, options.Environment) != options) continue;
+            if (options.PackageId is not > 0 || _optionsProvider.FindPayment(options.ApplicationId, options.PackageId.Value, options.Environment) != options) continue;
+            var packageId = options.PackageId.Value;
             var orders = await _database.Queryable<GamePurchaseOrderEntity>().Where(order =>
-                    order.ApplicationId == options.ApplicationId && order.Environment == options.Environment &&
+                    order.ApplicationId == options.ApplicationId && order.SourcePackageId == packageId && order.Environment == options.Environment &&
                     order.Channel == "wechatminigame" &&
                     order.PaymentState == PurchaseOrderPaymentState.PendingPayment && order.ExpiresAt <= now &&
                     (order.LastChannelQueryAt == null || order.LastChannelQueryAt < retryBefore))
@@ -78,7 +79,7 @@ public sealed class WeChatMiniGameOrderLookup
     {
         if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)) return new Observation("accountUnavailable");
         if (order.MerchantScope != options.MerchantScope) return new Observation("merchantUnavailable");
-        var session = await _sessions.FindLatestAsync(order.ApplicationId, order.Environment, userId, cancellationToken);
+        var session = await _sessions.FindLatestAsync(order.ApplicationId, order.SourcePackageId, options.AppId, userId, cancellationToken);
         if (session == null || string.IsNullOrEmpty(session.SessionKey) || string.IsNullOrEmpty(session.OpenId) ||
             WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId) != order.ChannelPayerDigest) return new Observation("payerUnavailable");
         var response = await _client.QueryAsync(options, session, order.PublicOrderId, cancellationToken);

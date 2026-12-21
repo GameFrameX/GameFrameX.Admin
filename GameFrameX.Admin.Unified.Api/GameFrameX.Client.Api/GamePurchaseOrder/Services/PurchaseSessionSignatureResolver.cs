@@ -65,10 +65,10 @@ public sealed class PurchaseSessionSignatureResolver : ISignatureKeyResolver, IP
         if (!bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return denied;
         var principal = await _tokens.ValidateAsync(bearer[7..].Trim());
         if (!principal.IsValid || principal.ApplicationId <= 0 || principal.SessionKeyId != kid ||
-            principal.PurchaseEnvironment is not ("sandbox" or "release") || principal.PurchasePackageId is not > 0) return denied;
+            principal.PurchasePackageId is not > 0) return denied;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var policy = _options.FindForPackage(principal.ApplicationId, principal.PurchasePackageId);
-        if (policy == null || policy.RequirePurchaseEnvelope || policy.Environment != principal.PurchaseEnvironment)
+        if (policy == null || policy.RequirePurchaseEnvelope)
             return denied;
         var active = await _database.Queryable<SessionKeyEntity>().Where(k => k.ApplicationId == principal.ApplicationId && k.Kid == kid
             && k.IsEnabled == true && k.IsDeleted == false && k.ExpireTime > now && k.NotBeforeTime <= now).SingleAsync();

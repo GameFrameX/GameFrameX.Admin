@@ -26,8 +26,6 @@ public sealed class WeChatMiniGameLoginResponse
 {
     /// <summary>已验证的应用主键。</summary>
     public string ApplicationId { get; set; } = "";
-    /// <summary>由可信包和渠道配置确定的环境。</summary>
-    public string Environment { get; set; } = "";
     /// <summary>当前账号在应用中的购买角色。</summary>
     public List<WeChatPurchaseRoleOption> Roles { get; set; } = new();
 

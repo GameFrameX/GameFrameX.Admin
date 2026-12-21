@@ -95,8 +95,7 @@ public sealed class GamePurchaseOrderController : BaseController
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
             (option.PackageId == null || option.PackageId == request.PackageId)) ||
-            policy == null || !policy.IsContractEnabled || !PurchaseOrderEnvironment.IsDefined(policy.Environment) ||
-            (caller.PurchaseEnvironment != null && policy.Environment != caller.PurchaseEnvironment))
+            policy == null || !policy.IsContractEnabled || !PurchaseOrderEnvironment.IsDefined(policy.Environment))
         {
             return Error(PurchaseOrderErrorCode.NotConfigured);
         }
@@ -222,8 +221,7 @@ public sealed class GamePurchaseOrderController : BaseController
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
             (option.PackageId == null || option.PackageId == request.PackageId)) ||
-            policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment) ||
-            (caller.PurchaseEnvironment != null && policy.Environment != caller.PurchaseEnvironment))
+            policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment))
         {
             return Error(PurchaseOrderErrorCode.OrderNotFound);
         }
@@ -282,8 +280,7 @@ public sealed class GamePurchaseOrderController : BaseController
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
             (option.PackageId == null || option.PackageId == request.PackageId)) ||
-            policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment) ||
-            (caller.PurchaseEnvironment != null && policy.Environment != caller.PurchaseEnvironment))
+            policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment))
         {
             return Error<PurchaseOrderPageResponse>(PurchaseOrderErrorCode.NotConfigured);
         }

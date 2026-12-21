@@ -25,6 +25,7 @@ internal static class PurchasePaymentOrderMapper
         {
             Id = order.Id,
             ApplicationId = order.ApplicationId,
+            SourcePackageId = order.SourcePackageId,
             Environment = order.Environment,
             AccountId = order.AccountId,
             Currency = order.Currency,

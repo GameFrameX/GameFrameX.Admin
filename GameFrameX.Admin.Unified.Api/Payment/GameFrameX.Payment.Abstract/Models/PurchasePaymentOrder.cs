@@ -34,6 +34,9 @@ public sealed class PurchasePaymentOrder
     /// <value>所属应用 ID / Owning application ID</value>
     public long ApplicationId { get; init; }
 
+    /// <summary>签名请求与登录会话共同核验的来源分包。</summary>
+    public long SourcePackageId { get; init; }
+
     /// <summary>
     /// 下单时的服务端交易环境（release 或 sandbox）。
     /// </summary>

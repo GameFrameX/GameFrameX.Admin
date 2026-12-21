@@ -29,14 +29,13 @@ public interface IWeChatMiniGameOptionsProvider
     /// <returns>配置；该应用的可用配置不是恰好一条时为 null / The options, or null when the application does not have exactly one usable candidate</returns>
     WeChatMiniGameOptions? FindByApplication(long applicationId);
 
-    /// <summary>
-    /// 在接受任何渠道数据之前，按已验证的应用与分包确定配置。默认实现忽略分包，直接按应用读取。
-    /// </summary>
-    /// <remarks>
-    /// Resolves the options by the verified application and package before any provider data is accepted. The default implementation ignores the package and reads by application.
-    /// </remarks>
-    /// <param name="applicationId">应用主键 / Application primary key</param>
-    /// <param name="packageId">后台分包主键，可为 null / Admin package primary key, may be null</param>
-    /// <returns>配置；无法唯一确定时为 null / The options, or null when they cannot be determined uniquely</returns>
-    WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId) => FindByApplication(applicationId);
+    /// <summary>只提供来源包的共享登录及消息凭据，不能用返回值选择支付环境。</summary>
+    WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId);
+
+    /// <summary>按订单上绑定的来源包和环境获取支付凭据。</summary>
+    WeChatMiniGameOptions? FindPayment(long applicationId, long packageId, string environment)
+    {
+        var options = Find(applicationId, environment);
+        return packageId > 0 && options?.PackageId == packageId ? options : null;
+    }
 }
