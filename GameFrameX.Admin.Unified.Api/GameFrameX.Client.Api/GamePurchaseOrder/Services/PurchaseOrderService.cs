@@ -96,9 +96,11 @@ public sealed class PurchaseOrderService
     /// <returns>已存在的订单；不存在返回 null / Existing order, or null when absent</returns>
     public async Task<GamePurchaseOrderEntity?> FindByRequestKeyAsync(PurchaseOrderScope scope, string clientRequestId)
     {
-        return await ScopeQuery(scope)
-            .Where(order => order.ClientRequestId == clientRequestId)
-            .FirstAsync();
+        var existing = await _database.Queryable<GamePurchaseOrderEntity>().FirstAsync(order => order.ApplicationId == scope.ApplicationId &&
+            order.AccountId == scope.AccountId && order.ClientRequestId == clientRequestId);
+        if (existing != null && (existing.SourcePackageId != scope.SourcePackageId || existing.PlayerId != scope.PlayerId || existing.AreaId != scope.AreaId))
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+        return existing;
     }
 
     /// <summary>
@@ -118,13 +120,8 @@ public sealed class PurchaseOrderService
     public async Task<GamePurchaseOrderEntity> CreateAsync(PurchaseOrderScope scope, GamePurchaseOrderPolicyEntity policy,
         PurchaseOrderIntent intent, PurchaseOrderCatalogItem item, PurchaseOrderCaller caller)
     {
-        var qualificationKey = item.OncePerSeason ? PurchaseOrderCanonicalJson.Sha256Hex(JsonHelper.Serialize(new[]
-        {
-            scope.ApplicationId.ToString(System.Globalization.CultureInfo.InvariantCulture), scope.Environment,
-            scope.AccountId, scope.PlayerId, scope.AreaId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            item.ExclusivityGroup, intent.SeasonId
-        }, JsonSerializerOptions.Default)) : null;
-        var lockKey = scope.ApplicationId + "|" + scope.Environment + "|" + scope.AccountId + "|" + intent.ClientRequestId;
+        string? qualificationKey = null;
+        var lockKey = scope.ApplicationId + "|" + scope.AccountId + "|" + intent.ClientRequestId;
         await _database.Ado.BeginTranAsync();
         try
         {
@@ -142,6 +139,21 @@ public sealed class PurchaseOrderService
                 return existing;
             }
 
+            // 锁内再次确认幂等命中后才判定新单环境。不存在或读取失败不能当作正式角色。
+            var role = await _database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == caller.PlayerId &&
+                x.AreaId == caller.AreaId && x.UserId == caller.UserId && x.IsDeleted == false);
+            if (role == null) throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+            scope = caller.WithEnvironment(role.IsSandbox == true ? PurchaseOrderEnvironment.Sandbox : PurchaseOrderEnvironment.Release);
+            if (await U2PurchaseSafetyGate.IsTargetApplicationAsync(_database, caller.ApplicationId) &&
+                U2PurchaseSafetyGate.BlocksNewPurchase(item, scope.Environment))
+                throw new PurchaseOrderException(PurchaseOrderErrorCode.PurchasePaused);
+
+            qualificationKey = item.OncePerSeason ? PurchaseOrderCanonicalJson.Sha256Hex(JsonHelper.Serialize(new[]
+            {
+                scope.ApplicationId.ToString(System.Globalization.CultureInfo.InvariantCulture), scope.Environment,
+                scope.AccountId, scope.PlayerId, scope.AreaId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                item.ExclusivityGroup, intent.SeasonId
+            }, JsonSerializerOptions.Default)) : null;
             if (item.OncePerSeason)
             {
                 await RequireNoInFlightExclusiveAsync(scope, item, intent);
@@ -312,7 +324,7 @@ public sealed class PurchaseOrderService
                 var snapshot = await _database.Insertable(new GamePurchaseOrderPageSnapshotEntity
                 {
                     ApplicationId = scope.ApplicationId,
-                    Environment = scope.Environment,
+                    SourcePackageId = scope.SourcePackageId,
                     AccountId = scope.AccountId,
                     PlayerId = scope.PlayerId,
                     AreaId = scope.AreaId,
@@ -343,7 +355,7 @@ public sealed class PurchaseOrderService
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidCursor);
             }
 
-            if (snapshot.ApplicationId != scope.ApplicationId || snapshot.Environment != scope.Environment
+            if (snapshot.ApplicationId != scope.ApplicationId || snapshot.SourcePackageId != scope.SourcePackageId
                 || snapshot.AccountId != scope.AccountId || snapshot.PlayerId != scope.PlayerId || snapshot.AreaId != scope.AreaId)
             {
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidCursor);
@@ -385,7 +397,7 @@ public sealed class PurchaseOrderService
     {
         return _database.Queryable<GamePurchaseOrderEntity>()
             .Where(order => order.ApplicationId == scope.ApplicationId
-                            && order.SourcePackageId == scope.SourcePackageId && order.Environment == scope.Environment
+                            && order.SourcePackageId == scope.SourcePackageId
                             && order.AccountId == scope.AccountId
                             && order.PlayerId == scope.PlayerId
                             && order.AreaId == scope.AreaId);

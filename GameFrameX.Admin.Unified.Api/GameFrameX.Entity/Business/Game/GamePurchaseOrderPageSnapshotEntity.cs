@@ -23,14 +23,8 @@ public sealed class GamePurchaseOrderPageSnapshotEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id", DefaultValue = "0")]
     public long ApplicationId { get; set; }
 
-    /// <summary>
-    /// 快照建立时的交易环境。
-    /// </summary>
-    /// <remarks>
-    /// Trade environment when the snapshot was built.
-    /// </remarks>
-    [SugarColumn(ColumnDescription = "交易环境", Length = EntityStringLength.Length256)]
-    public string Environment { get; set; } = null!;
+    /// <summary>分页固定在同一来源包，允许同一角色跨白名单变更查看原单。</summary>
+    public long SourcePackageId { get; set; }
 
     /// <summary>
     /// 请求分页的账号。

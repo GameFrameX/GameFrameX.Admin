@@ -71,14 +71,14 @@ public class GameUserPayController : BaseController
             return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
         }
 
-        var enableSandbox = await IsSandboxRechargeEnabledAsync();
+        var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
+        var enableSandbox = role.IsSandbox == true;
         var database = _payOrderRepository.AsSugarClient();
         if (enableSandbox && await U2PurchaseSafetyGate.IsTargetApplicationAsync(database, applicationId) && U2PurchaseSafetyGate.IsAffectedProduct(request.Sku))
         {
             return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported,
                 "该商品暂缓新购；已付订单、余额和已购权益仍保留，可在订单恢复后查询");
         }
-        var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
         var entity = new GameOrderEntity
         {
             ApplicationId = applicationId,
@@ -129,7 +129,7 @@ public class GameUserPayController : BaseController
 
         var applicationId = scope.Value;
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
-        var order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.OrderId == request.OrderId && x.AccountId == accountId);
+        var order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.OrderId == request.OrderId && x.AccountId == accountId);
         var database = _payOrderRepository.AsSugarClient();
         if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(database, applicationId))
             return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
@@ -214,12 +214,12 @@ public class GameUserPayController : BaseController
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
         if (!string.IsNullOrEmpty(request.OrderId))
         {
-            order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.OrderId == request.OrderId && x.AccountId == accountId);
+            order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.OrderId == request.OrderId && x.AccountId == accountId);
         }
         else if (!string.IsNullOrEmpty(request.ProductId))
         {
             order = await _payOrderRepository.AsQueryable()
-                .Where(x => x.ApplicationId == applicationId && x.AccountId == accountId && x.ProductId == request.ProductId)
+                .Where(x => x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.AccountId == accountId && x.ProductId == request.ProductId)
                 .OrderByDescending(x => x.Id).FirstAsync();
         }
 
@@ -329,6 +329,7 @@ public class GameUserPayController : BaseController
                 Content = string.Empty,
                 AdventureSuffix = string.Empty,
                 Status = OrderStatusEnum.Unpaid,
+                IsSandbox = role.IsSandbox == true,
                 ReportKey = request.OrderId,
                 OrderId = request.OrderId,
             };
@@ -348,7 +349,7 @@ public class GameUserPayController : BaseController
     {
         var channel = request.PayChannel.ToString(CultureInfo.InvariantCulture);
         var account = request.UserId.ToString(CultureInfo.InvariantCulture);
-        if (order.ApplicationId != applicationId || order.AccountId != account || order.PayChannel != channel
+        if (order.ApplicationId != applicationId || order.SourcePackageId != request.PackageId || order.AccountId != account || order.PayChannel != channel
             || (order.ReportKey != null && order.ReportKey != request.OrderId)
             || !await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
             return GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
@@ -385,15 +386,6 @@ public class GameUserPayController : BaseController
         if (roles.Count != 1)
             throw new BadHttpRequestException("支付角色归属不可判定", StatusCodes.Status403Forbidden);
         return roles[0];
-    }
-
-    /// <summary>
-    /// 从主库策略读取服务端权威沙箱充值发货开关。
-    /// </summary>
-    private async Task<bool> IsSandboxRechargeEnabledAsync()
-    {
-        var policy = await _optionsProvider.GetOrderPolicyAsync();
-        return policy.EnableSandBoxRecharge;
     }
 
     /// <summary>

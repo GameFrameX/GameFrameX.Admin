@@ -12,9 +12,9 @@ namespace GameFrameX.Entity.Business.Game;
 /// </remarks>
 [SugarTable(null, "玩家直连订单")]
 [BusinessTable]
-// 一次购买意图只允许一单：同应用、同环境、同账号、同客户端请求键唯一。
+// 一次购买意图只允许一单：同应用、同账号、同客户端请求键唯一。
 [SugarIndex("ux_game_purchase_order_qualification", nameof(QualificationKey), OrderByType.Asc, true)]
-[SugarIndex("ux_game_purchase_order_request", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(AccountId), OrderByType.Asc, nameof(ClientRequestId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_purchase_order_request", nameof(ApplicationId), OrderByType.Asc, nameof(AccountId), OrderByType.Asc, nameof(ClientRequestId), OrderByType.Asc, true)]
 // 公开单号在应用内唯一，渠道通知与玩家查询都以它定位。
 [SugarIndex("ux_game_purchase_order_public_id", nameof(ApplicationId), OrderByType.Asc, nameof(PublicOrderId), OrderByType.Asc, true)]
 // 与既有订单表一对一映射，保证运营视图与渠道账本复用。

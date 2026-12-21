@@ -100,7 +100,7 @@ public sealed class PurchaseOrderQueryTests
     }
 
     [Fact]
-    public async Task QueryOrder_OtherEnvironment_ReturnsOrderNotFound()
+    public async Task QueryOrder_PolicyEnvironmentChange_PreservesOrder()
     {
         using var db = new ClientApiTestDb();
         await PurchaseOrderTestContext.SeedAsync(db);
@@ -113,7 +113,7 @@ public sealed class PurchaseOrderQueryTests
 
         var root = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId)));
 
-        Assert.Equal((int)PurchaseOrderErrorCode.OrderNotFound, ClientApiResultReader.Code(root));
+        Assert.Equal(0, ClientApiResultReader.Code(root));
     }
 
     [Fact]

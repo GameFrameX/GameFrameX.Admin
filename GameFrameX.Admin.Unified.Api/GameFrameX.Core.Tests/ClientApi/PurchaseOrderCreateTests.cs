@@ -13,6 +13,26 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class PurchaseOrderCreateTests
 {
     [Theory]
+    [InlineData(null, "release")]
+    [InlineData(false, "release")]
+    [InlineData(true, "sandbox")]
+    public async Task OnlyTrustedTrue_SelectsSandboxAndReplayRetainsOriginalEnvironment(bool? flag, string expected)
+    {
+        using var db = new ClientApiTestDb();
+        await PurchaseOrderTestContext.SeedAsync(db);
+        var controller = PurchaseOrderTestContext.CreateController(db);
+        var role = await db.MainDb.Queryable<GameRoleEntity>().SingleAsync(x => x.Id == PurchaseOrderTestContext.PlayerId);
+        role.IsSandbox = flag;
+        await db.MainDb.Updateable(role).ExecuteCommandAsync();
+        var request = PurchaseOrderTestContext.Create();
+        var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
+        role.IsSandbox = flag != true;
+        await db.MainDb.Updateable(role).ExecuteCommandAsync();
+        Assert.Equal(id, PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request)));
+        Assert.Equal(expected, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync()).Environment);
+    }
+
+    [Theory]
     [InlineData("100121", "offer_AdvancedBattlePass")]
     [InlineData("100122", "offer_AdvancedBattlePassAndLevels")]
     public async Task U2AffectedBattlePass_NewOrderIsRejectedBeforePersistenceOrPayload(string productId, string offerKey)

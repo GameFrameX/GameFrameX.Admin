@@ -69,7 +69,7 @@ internal static class PurchaseOrderTestContext
         db.SeedAreaClassify(10);
         db.SeedArea(AreaId, 10);
         db.SeedArea(OtherAreaId, 10);
-        db.SeedRole(PlayerId, UserId, AreaId);
+        db.SeedRole(PlayerId, UserId, AreaId, isSandbox: true);
         db.SeedRole(OtherAreaPlayerId, UserId, OtherAreaId);
         db.SeedUser(ForeignUserId, "player-" + ForeignUserId);
         db.SeedRole(ForeignPlayerId, ForeignUserId, AreaId);

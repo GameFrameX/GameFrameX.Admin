@@ -211,7 +211,7 @@ public sealed class PurchaseOrderListPendingTests
     }
 
     [Fact]
-    public async Task ListPending_ScopesToOwnRoleAreaAndEnvironment()
+    public async Task ListPending_ScopesToOwnRoleAreaAcrossEnvironments()
     {
         using var db = new ClientApiTestDb();
         await PurchaseOrderTestContext.SeedAsync(db);
@@ -228,7 +228,7 @@ public sealed class PurchaseOrderListPendingTests
 
         var page = await PageAsync(controller, List(limit: 10));
 
-        Assert.Equal(new[] { own[1] }, page.Ids);
+        Assert.Equal(new[] { own[1], own[0] }, page.Ids);
     }
 
     [Fact]

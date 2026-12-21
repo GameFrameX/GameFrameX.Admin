@@ -114,7 +114,7 @@ public sealed class GameUserPayTests
     }
 
     [Fact]
-    public async Task Create_MainPolicyChange_ControlsSandboxRecharge()
+    public async Task Create_MainPolicyChange_DoesNotOverrideRole()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -126,13 +126,13 @@ public sealed class GameUserPayTests
             var first = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(MakeCreate(7003, "sku.a"))));
             Assert.True(first.GetProperty("IsNeedPay").GetBoolean());
 
-            // 更新策略后重建请求级 provider，验证开启沙箱直发。
+            // 修改应用策略不改变角色白名单。
             var appRow = db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
             appRow.EnableSandBoxRecharge = true;
             await policyRepository.UpdateAsync(appRow);
             var secondController = CreateController(db, new FakePayReceiptVerifier(), true, 7003);
             var second = ClientApiResultReader.Data(ClientApiResultReader.Read(await secondController.Create(MakeCreate(7003, "sku.a"))));
-            Assert.False(second.GetProperty("IsNeedPay").GetBoolean());
+            Assert.True(second.GetProperty("IsNeedPay").GetBoolean());
         }
     }
 
@@ -504,7 +504,7 @@ public sealed class GameUserPayTests
             db.SeedArea(2001, 10);
         }
         if (!db.MainDb.Queryable<GameRoleEntity>().Any(x => x.Id == userId + 10000))
-            db.SeedRole(userId + 10000, userId, 2001);
+            db.SeedRole(userId + 10000, userId, 2001, isSandbox: userId is 7002 or 7401);
         PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         accessor.HttpContext = controller.HttpContext;
 
@@ -565,6 +565,8 @@ public sealed class GameUserPayTests
         {
             Id = id,
             ApplicationId = db.TestApplication.Id,
+            SourcePackageId = CommerceTestContext.PackageId,
+            EffectivePackageId = CommerceTestContext.PackageId,
             AccountId = userId.ToString(),
             PlayerId = (userId + 10000).ToString(),
             AreaId = 2001,

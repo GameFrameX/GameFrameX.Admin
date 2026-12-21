@@ -92,16 +92,16 @@ public sealed class GamePurchaseOrderController : BaseController
             return PackageIdentityError();
         }
 
-        var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
-        if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
-            (option.PackageId == null || option.PackageId == request.PackageId)) ||
-            policy == null || !policy.IsContractEnabled || !PurchaseOrderEnvironment.IsDefined(policy.Environment))
+        var scope = caller.WithEnvironment(string.Empty);
+        GamePurchaseOrderEntity? existing;
+        try
         {
-            return Error(PurchaseOrderErrorCode.NotConfigured);
+            existing = await service.FindByRequestKeyAsync(scope, intent.ClientRequestId);
         }
-
-        var scope = caller.WithEnvironment(policy.Environment);
-        var existing = await service.FindByRequestKeyAsync(scope, intent.ClientRequestId);
+        catch (PurchaseOrderException exception)
+        {
+            return Error(exception.Code);
+        }
         GamePurchaseOrderEntity order;
         if (existing != null)
         {
@@ -114,6 +114,10 @@ public sealed class GamePurchaseOrderController : BaseController
         }
         else
         {
+            var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
+            if (policy == null || !policy.IsContractEnabled || _contractOptions.WeChatMiniGames.Any(option =>
+                option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope && option.PackageId == request.PackageId))
+                return Error(PurchaseOrderErrorCode.NotConfigured);
             PurchaseOrderCatalogItem item;
             try
             {
@@ -123,10 +127,6 @@ public sealed class GamePurchaseOrderController : BaseController
             {
                 return Error(exception.Code);
             }
-
-            if (await U2PurchaseSafetyGate.IsTargetApplicationAsync(database, caller.ApplicationId) &&
-                U2PurchaseSafetyGate.BlocksNewPurchase(item, policy.Environment))
-                return Error(PurchaseOrderErrorCode.PurchasePaused);
 
             try
             {
@@ -218,15 +218,8 @@ public sealed class GamePurchaseOrderController : BaseController
             return PackageIdentityError();
         }
 
-        var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
-        if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
-            (option.PackageId == null || option.PackageId == request.PackageId)) ||
-            policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment))
-        {
-            return Error(PurchaseOrderErrorCode.OrderNotFound);
-        }
 
-        var order = await service.FindVisibleAsync(caller.WithEnvironment(policy.Environment), request.OrderId);
+        var order = await service.FindVisibleAsync(caller.WithEnvironment(string.Empty), request.OrderId);
         if (order == null)
         {
             return Error(PurchaseOrderErrorCode.OrderNotFound);
@@ -277,17 +270,10 @@ public sealed class GamePurchaseOrderController : BaseController
             return PackageIdentityError<PurchaseOrderPageResponse>();
         }
 
-        var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
-        if (_contractOptions.WeChatMiniGames.Any(option => option.ApplicationId == caller.ApplicationId && option.RequirePurchaseEnvelope &&
-            (option.PackageId == null || option.PackageId == request.PackageId)) ||
-            policy == null || !PurchaseOrderEnvironment.IsDefined(policy.Environment))
-        {
-            return Error<PurchaseOrderPageResponse>(PurchaseOrderErrorCode.NotConfigured);
-        }
 
         try
         {
-            var page = await service.ListPendingAsync(caller.WithEnvironment(policy.Environment), request.Cursor, limit);
+            var page = await service.ListPendingAsync(caller.WithEnvironment(string.Empty), request.Cursor, limit);
             return HttpJsonResultData<PurchaseOrderPageResponse>.Success(new PurchaseOrderPageResponse
             {
                 AsOf = page.AsOf,
