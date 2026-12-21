@@ -22,6 +22,12 @@ public class GameOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
+    /// <summary>签名请求中的来源分包。</summary>
+    public long SourcePackageId { get; set; }
+
+    /// <summary>实际提供支付配置的分包，继承时为母包。</summary>
+    public long EffectivePackageId { get; set; }
+
 
     /// <summary>
     /// 订单状态

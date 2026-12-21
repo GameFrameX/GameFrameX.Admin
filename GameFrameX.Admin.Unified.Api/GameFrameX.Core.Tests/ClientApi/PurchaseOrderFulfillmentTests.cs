@@ -561,6 +561,7 @@ public sealed class PurchaseOrderFulfillmentTests
         var controller = new GameFrameX.Client.Api.GameUserPay.GameUserPayController(
             fixture.Db.Repository<GameOrderEntity>(), FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60), new NoReceiptVerifier());
         PlayerBusinessTestContext.Attach(controller, fixture.Db, PurchaseOrderTestContext.UserId, packageId: CommerceTestContext.PackageId);
+        fixture.Db.SeedPackage(CommerceTestContext.PackageId, "legacy-entry");
         var create = new GameFrameX.Client.Api.GameUserPay.Dto.GameUserPayCreateRequest { UserId = PurchaseOrderTestContext.UserId, PackageId = CommerceTestContext.PackageId, Sku = "sku.gold", Amount = 990 };
 
         var closed = ClientApiResultReader.Read(await controller.Create(create));

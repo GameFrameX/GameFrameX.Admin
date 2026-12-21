@@ -40,7 +40,7 @@ public sealed class PaymentOptionSettingDecryptClosureTests
                 "{\"AliPayAppId\":\"2021001\",\"AliPayMerchantPrivateKey\":\"plain-merchant-key\",\"AliPayGatewayUrl\":\"https://openapi.alipay.com/gateway.do\"}");
             fixture.Insert(new GamePaymentConfigEntity
             {
-                ApplicationId = fixture.ApplicationId, Id = 1900000004201, IsEnabled = true, PayChannel = "alipay", ConfigJson = configJson,
+                ApplicationId = fixture.ApplicationId, PackageId = package.Id, Id = 1900000004201, IsEnabled = true, PayChannel = "alipay", ConfigJson = configJson,
             });
 
             var httpContext = new DefaultHttpContext();

@@ -15,6 +15,10 @@ public class GameAppPackageEntity : EntityBasicSelect
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
+    /// <summary>支付配置独立采用关闭、自有或同应用一层全量继承模式。</summary>
+    [SugarColumn(DefaultValue = "2")]
+    public InheritanceModeEnum PaymentInheritanceMode { get; set; } = InheritanceModeEnum.Override;
+
     public GameAppPackageEntity()
     {
         IsEnabled = true;

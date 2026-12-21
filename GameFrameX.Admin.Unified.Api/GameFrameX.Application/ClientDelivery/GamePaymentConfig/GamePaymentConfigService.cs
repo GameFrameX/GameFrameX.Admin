@@ -37,7 +37,7 @@ public class GamePaymentConfigService
                          .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                       u.PayChannel.Contains(searchKey) ||
                                       u.Remark.Contains(searchKey))
-                         .WhereIF(input.PackageId.HasValue, u => u.PackageIdNormalized == input.PackageId.Value)
+                         .WhereIF(input.PackageId.HasValue, u => u.PackageId == input.PackageId.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel == NormalizeChannel(input.PayChannel))
                          .WhereIF(input.IsSandbox.HasValue, u => u.IsSandbox == input.IsSandbox.Value)
                          .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
@@ -53,6 +53,7 @@ public class GamePaymentConfigService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/add");
         ValidateConfigJson(input.ConfigJson);
         var payChannel = NormalizeChannel(input.PayChannel);
+        if (input.PackageId is not > 0) throw BusinessError.Oh("必须指定有效分包");
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox);
@@ -83,6 +84,7 @@ public class GamePaymentConfigService
         }
 
         var payChannel = NormalizeChannel(input.PayChannel);
+        if (input.PackageId is not > 0) throw BusinessError.Oh("必须指定有效分包");
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox, input.Id);
@@ -101,7 +103,6 @@ public class GamePaymentConfigService
                         .UpdateColumns(e => new
                         {
                             e.PackageId,
-                            e.PackageIdNormalized,
                             e.PayChannel,
                             e.IsSandbox,
                             e.ConfigJson,
@@ -163,28 +164,27 @@ public class GamePaymentConfigService
 
     public static PaymentConfigScope BuildScope(long? packageId)
     {
-        var normalizedPackageId = NormalizeNullableId(packageId);
-        return new PaymentConfigScope(normalizedPackageId == 0 ? null : normalizedPackageId, normalizedPackageId);
+        if (packageId is not > 0) throw new ArgumentOutOfRangeException(nameof(packageId), "分包必须为正整数");
+        return new PaymentConfigScope(packageId.Value);
     }
 
     public static Entity.Business.Game.GamePaymentConfigEntity? PickBestConfig(
         IEnumerable<Entity.Business.Game.GamePaymentConfigEntity> configs,
         long? packageId)
     {
-        var scope = BuildScope(packageId);
-        return configs.OrderByDescending(config => GetScopePriority(config, scope))
-                      .ThenByDescending(config => config.Id)
-                      .FirstOrDefault(config => GetScopePriority(config, scope) > 0);
+        if (packageId is not > 0) return null;
+        var matches = configs.Where(c => c.PackageId == packageId).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
     }
 
     private async Task CheckUniqueAsync(long? packageId, string payChannel, bool isSandbox, long? excludeId = null)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
             excludeId.HasValue ? "api/gamePaymentConfig/update" : "api/gamePaymentConfig/add");
-        var packageIdNormalized = BuildScope(packageId).PackageIdNormalized;
+        var slotPackageId = BuildScope(packageId).PackageId;
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
                                      .Where(x => x.ApplicationId == applicationId)
-                                     .Where(x => x.PackageIdNormalized == packageIdNormalized &&
+                                     .Where(x => x.PackageId == slotPackageId &&
                                                  x.PayChannel == payChannel && x.IsSandbox == isSandbox)
                                      .WhereIF(excludeId.HasValue, x => x.Id != excludeId.Value)
                                      .AnyAsync();
@@ -196,7 +196,7 @@ public class GamePaymentConfigService
 
     private async Task ValidateScopeAsync(long? packageId, long applicationId)
     {
-        if (packageId.HasValue && !await _packageRepository.IsAnyAsync(u => u.Id == packageId.Value && u.ApplicationId == applicationId && u.IsEnabled == true))
+        if (packageId.HasValue && !await _packageRepository.IsAnyAsync(u => u.Id == packageId.Value && u.ApplicationId == applicationId && u.IsEnabled == true && u.PaymentInheritanceMode == GameFrameX.Entity.Enum.InheritanceModeEnum.Override))
         {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
@@ -205,23 +205,6 @@ public class GamePaymentConfigService
     private static void ApplyScope(Entity.Business.Game.GamePaymentConfigEntity entity, PaymentConfigScope scope)
     {
         entity.PackageId = scope.PackageId;
-        entity.PackageIdNormalized = scope.PackageIdNormalized;
-    }
-
-    private static long NormalizeNullableId(long? id)
-    {
-        var idValue = id.GetValueOrDefault();
-        return idValue > 0 ? idValue : 0;
-    }
-
-    private static int GetScopePriority(Entity.Business.Game.GamePaymentConfigEntity config, PaymentConfigScope scope)
-    {
-        if (scope.PackageIdNormalized > 0 && config.PackageIdNormalized == scope.PackageIdNormalized)
-        {
-            return 2;
-        }
-
-        return config.PackageIdNormalized == 0 ? 1 : 0;
     }
 
     private static string NormalizeChannel(string payChannel)

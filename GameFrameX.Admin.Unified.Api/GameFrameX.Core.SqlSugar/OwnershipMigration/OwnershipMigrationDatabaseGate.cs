@@ -114,10 +114,12 @@ public static class OwnershipMigrationDatabaseGate
                 if (Tables(db).Length != 0)
                     throw new InvalidOperationException("旧库或未完成库禁止普通启动；请先使用 OwnershipMigration=simulate/apply/verify 维护入口。");
                 initialize(db);
+                ApplicationReferences.Ensure(db, true);
                 MarkCompleted(db, 0, "fresh-install");
             }
             else if (new OwnershipMigrationSchema().Verify(db).HasBlockingDifferences)
                 throw new InvalidOperationException("已完成库的归属结构不完整，禁止启动和自动修补。");
+            else ApplicationReferences.Ensure(db, false);
             db.Ado.CommitTran();
         }
         catch { db.Ado.RollbackTran(); throw; }

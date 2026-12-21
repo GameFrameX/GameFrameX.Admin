@@ -19,8 +19,8 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
     [Fact]
     public void NoHttpContext_DoesNotExposePaymentConfiguration()
     {
-        Seed(1, false, 0, "production");
-        Seed(2, true, 0, "sandbox");
+        Seed(1, false, 20, "production");
+        Seed(2, true, 20, "sandbox");
         var settings = Provider(null).GetOptionSettings<ApplePaymentOptionSetting>("apple").ToList();
         Assert.Empty(settings);
     }
@@ -28,16 +28,17 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
     [Theory]
     [InlineData("sandbox", true)]
     [InlineData("production", false)]
-    public void Environment_SelectsOnlyRequestedConfiguration(string environment, bool sandbox)
+    public void Environment_UsesServerValueAndIgnoresContradictoryHeader(string environment, bool sandbox)
     {
-        Seed(1, false, 0, "production");
-        Seed(2, true, 0, "sandbox");
+        Seed(1, false, 20, "production");
+        Seed(2, true, 20, "sandbox");
         var context = new DefaultHttpContext();
         _database.SeedPackage(20, "payment.environment");
         context.Items[PaymentOptionSettingProvider.PackageIdKey] = 20L;
         context.Request.Headers["GameFrameX-Payment-Env"] = environment;
+        context.Items[PaymentOptionSettingProvider.PaymentIsSandboxKey] = !sandbox;
         var setting = Assert.Single(Provider(context).GetOptionSettings<ApplePaymentOptionSetting>("apple"));
-        Assert.Equal(sandbox ? "sandbox" : "production", setting.ApplePaymentSharedSecret);
+        Assert.Equal(!sandbox ? "sandbox" : "production", setting.ApplePaymentSharedSecret);
     }
 
     [Fact]
@@ -45,7 +46,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
     {
         var package = _database.SeedPackage(20, "com.example.package");
         _database.SeedPackage(30, "com.example.other");
-        Seed(1, false, 0, "default");
+
         Seed(2, false, 20, "package");
         Seed(3, false, 30, "other");
         var context = new DefaultHttpContext();
@@ -61,7 +62,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
     public void DisabledConfiguration_IsNeverReturned()
     {
         _database.SeedPackage(20, "payment.disabled");
-        Seed(1, false, 0, "disabled");
+        Seed(1, false, 20, "disabled");
         _database.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 1).ExecuteCommand();
         Assert.Empty(Provider(_database.CreateHttpContext(20)).GetOptionSettings("apple"));
     }
@@ -72,8 +73,8 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         _database.SeedPackage(20, "payment.a");
         _database.SeedApplication(8_000_000_002, "payment-b");
         _database.SeedPackage(30, "payment.b", 8_000_000_002);
-        Seed(1, false, 0, "application-a");
-        Seed(2, false, 0, "application-b", 8_000_000_002);
+        Seed(1, false, 20, "application-a");
+        Seed(2, false, 30, "application-b", 8_000_000_002);
         var context = _database.CreateHttpContext(20);
         Assert.Equal("application-a", Assert.Single(Provider(context).GetOptionSettings<ApplePaymentOptionSetting>("apple")).ApplePaymentSharedSecret);
         context.Items[PaymentOptionSettingProvider.PackageIdKey] = 30L;
@@ -88,7 +89,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         _database.SeedPackage(30, "payment.b", 8_000_000_002);
         _database.InitBusinessTables(typeof(AppSignatureKeyEntity));
         _database.MainDb.Insertable(new AppSignatureKeyEntity { Kid = "payment-test", Secret = "test-key", ApplicationId = _database.TestApplication.Id, IsEnabled = true, IsDeleted = false }).ExecuteCommand();
-        Seed(1, false, 0, "application-a");
+        Seed(1, false, 20, "application-a");
         var context = _database.CreateHttpContext();
         var key = _database.MainDb.Queryable<AppSignatureKeyEntity>().Single(x => x.Kid == "payment-test");
         context.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new GameFrameX.Core.Middleware.VerifiedSignatureKey(key.Id, key.ApplicationId, key.Kid);
@@ -113,7 +114,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         _database.MainDb.Insertable(new GamePaymentConfigEntity
         {
             ApplicationId = applicationId ?? _database.TestApplication.Id,
-            Id = id, PayChannel = "apple", IsSandbox = sandbox, PackageIdNormalized = packageId,
+            Id = id, PayChannel = "apple", IsSandbox = sandbox, PackageId = packageId,
             ConfigJson = "{\"ApplePaymentSharedSecret\":\"" + secret + "\"}", IsEnabled = true,
         }).ExecuteCommand();
     }

@@ -158,7 +158,7 @@ public class GameAreaEntity : EntityBasicSelect
     /// 包id。可选访问策略。
     /// </summary>
     [SugarColumn(ColumnDescription = "包id")]
-    public long? PackageId { get; set; } = 0;
+    public long? PackageId { get; set; }
 
     /// <summary>
     /// 运行参数

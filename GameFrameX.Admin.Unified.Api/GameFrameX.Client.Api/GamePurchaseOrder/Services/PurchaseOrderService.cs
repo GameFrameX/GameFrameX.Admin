@@ -160,6 +160,8 @@ public sealed class PurchaseOrderService
             var gameOrder = await _database.Insertable(new GameOrderEntity
             {
                 ApplicationId = scope.ApplicationId,
+                SourcePackageId = scope.SourcePackageId,
+                EffectivePackageId = scope.SourcePackageId,
                 Status = OrderStatusEnum.Unpaid,
                 PlayerId = scope.PlayerId,
                 Amount = checked((uint)item.AmountMinor),
@@ -183,6 +185,7 @@ public sealed class PurchaseOrderService
             {
                 ApplicationId = scope.ApplicationId,
                 SourcePackageId = scope.SourcePackageId,
+                EffectivePackageId = scope.SourcePackageId,
                 Environment = scope.Environment,
                 AccountId = scope.AccountId,
                 PlayerId = scope.PlayerId,

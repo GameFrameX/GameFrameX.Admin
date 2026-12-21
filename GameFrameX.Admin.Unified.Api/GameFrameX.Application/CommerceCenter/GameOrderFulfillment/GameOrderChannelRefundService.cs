@@ -89,33 +89,8 @@ public class GameOrderChannelRefundService
     private IPaymentOptionSetting? ResolveOptionSetting(string channel, Entity.Business.Game.GameOrderEntity order)
     {
         var isSandbox = order.IsSandbox ?? false;
-        var configs = _db.Queryable<GamePaymentConfigEntity>()
-                         .Where(u => u.PayChannel == channel && u.IsEnabled == true && u.IsDeleted == false
-                                     && u.ApplicationId == order.ApplicationId && u.ApplicationId > 0)
-                         .Where(u => u.PackageIdNormalized == 0)
-                         .OrderByDescending(u => u.Id)
-                         .ToList();
-
-        GamePaymentConfigEntity? sandboxMatched = null;
-        GamePaymentConfigEntity? environmentFallback = null;
-        foreach (var config in configs)
-        {
-            if (string.IsNullOrWhiteSpace(config.ConfigJson))
-            {
-                continue;
-            }
-
-            if (config.IsSandbox == isSandbox)
-            {
-                sandboxMatched ??= config;
-            }
-            else
-            {
-                environmentFallback ??= config;
-            }
-        }
-
-        var best = sandboxMatched ?? environmentFallback;
+        var best = _db.Queryable<GamePaymentConfigEntity>().First(u => u.ApplicationId == order.ApplicationId &&
+            u.PackageId == order.EffectivePackageId && u.PayChannel == channel && u.IsSandbox == isSandbox);
         if (best == null)
         {
             return null;
@@ -129,7 +104,7 @@ public class GameOrderChannelRefundService
 
         try
         {
-            return JsonHelper.Deserialize(best.ConfigJson, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
+            return JsonHelper.Deserialize(GameFrameX.Core.Service.Business.PaymentConfigCrypto.DecryptConfigJson(channel, best.ConfigJson), optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
         catch (JsonException ex)
         {

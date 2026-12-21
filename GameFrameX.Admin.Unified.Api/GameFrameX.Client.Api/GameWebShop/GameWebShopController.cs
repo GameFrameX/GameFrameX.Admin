@@ -496,6 +496,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         var order = new GameOrderEntity
         {
             ApplicationId = shop.ApplicationId,
+            SourcePackageId = input.PackageId,
+            EffectivePackageId = input.PackageId,
             Sku = input.Id,
             AreaId = input.AreaId,
             OrderId = outTradeNo,

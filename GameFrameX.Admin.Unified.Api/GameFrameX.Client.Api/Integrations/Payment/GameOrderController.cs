@@ -1,3 +1,4 @@
+using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Client.Api.GamePurchaseOrder.Services;
 using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.Services.PayVerification;
@@ -138,6 +139,11 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         entity.Content = JsonHelper.Serialize(resultData.Data);
         // 创建成功
         entity.Status = OrderStatusEnum.Unpaid;
+        var source = await PRepository.AsSugarClient().Queryable<GameAppPackageEntity>().FirstAsync(x => x.Id == input.PackageId);
+        var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(PRepository.AsSugarClient(), source);
+        if (effective == null) return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+        entity.SourcePackageId = input.PackageId;
+        entity.EffectivePackageId = effective.Id;
         entity.IsSandbox = gameRoleEntity.IsSandbox ?? false;
         HttpContext.Items[PaymentOptionSettingProvider.PaymentIsSandboxKey] = entity.IsSandbox.Value;
 

@@ -7,13 +7,12 @@ namespace GameFrameX.Core.Tests.PayConfig;
 public class PaymentConfigScopeTests
 {
     [Theory]
-    [InlineData(null, 0)]
-    [InlineData(0L, 0)]
-    [InlineData(200L, 200)]
-    public void BuildScope_NormalizesPackage(long? packageId, long expectedPackageId)
+    [InlineData(null)]
+    [InlineData(0L)]
+    [InlineData(-1L)]
+    public void BuildScope_RejectsInvalidPackage(long? packageId)
     {
-        var scope = GamePaymentConfigService.BuildScope(packageId);
-        Assert.Equal(expectedPackageId, scope.PackageIdNormalized);
+        Assert.Throws<ArgumentOutOfRangeException>(() => GamePaymentConfigService.BuildScope(packageId));
     }
 
     [Fact]
@@ -28,21 +27,21 @@ public class PaymentConfigScopeTests
     {
         var configs = new[]
         {
-            new GamePaymentConfigEntity { Id = 1, PayChannel = "apple", PackageIdNormalized = 0 },
-            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 200, PackageIdNormalized = 200 },
+            new GamePaymentConfigEntity { Id = 1, PayChannel = "apple", PackageId = 0 },
+            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 200 },
         };
         Assert.Equal(2, GamePaymentConfigService.PickBestConfig(configs, 200)?.Id);
     }
 
     [Fact]
-    public void PickBestConfig_FallsBackToDefaultAndExcludesOtherPackage()
+    public void PickBestConfig_RejectsDefaultAndOtherPackage()
     {
         var configs = new[]
         {
-            new GamePaymentConfigEntity { Id = 1, PayChannel = "apple", PackageIdNormalized = 0 },
-            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 300, PackageIdNormalized = 300 },
+            new GamePaymentConfigEntity { Id = 1, PayChannel = "apple", PackageId = 0 },
+            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 300 },
         };
-        Assert.Equal(1, GamePaymentConfigService.PickBestConfig(configs, 200)?.Id);
+        Assert.Null(GamePaymentConfigService.PickBestConfig(configs, 200));
     }
 
     [Fact]

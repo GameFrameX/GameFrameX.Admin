@@ -10,15 +10,8 @@ public class GamePaymentConfigResponse : IBasePageResponse<Entity.Business.Game.
     /// </summary>
     public long Id { get; set; }
 
-    /// <summary>
-    /// 分包ID。空表示默认配置。
-    /// </summary>
-    public long? PackageId { get; set; }
-
-    /// <summary>
-    /// 分包ID归一化值，空按0参与唯一性判断。
-    /// </summary>
-    public long PackageIdNormalized { get; set; }
+    /// <summary>支付配置所属分包。</summary>
+    public long PackageId { get; set; }
 
     /// <summary>
     /// 支付渠道

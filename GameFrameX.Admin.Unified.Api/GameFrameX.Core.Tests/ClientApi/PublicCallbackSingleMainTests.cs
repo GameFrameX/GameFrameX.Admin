@@ -30,7 +30,7 @@ public sealed class PublicCallbackSingleMainTests
             {
                 ApplicationId = database.TestApplication.Id,
                 Id = 1900000005101,
-                PackageIdNormalized = 0,
+                PackageId = 7001,
                 PayChannel = channel,
                 IsSandbox = false,
                 IsEnabled = true,

@@ -8,23 +8,15 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarTable(null, "游戏支付配置")]
 [BusinessTable]
 [IncrementTable]
+[SugarIndex("ux_game_payment_config_slot", nameof(ApplicationId), OrderByType.Asc, nameof(PackageId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(IsSandbox), OrderByType.Asc, true)]
 public class GamePaymentConfigEntity : EntityBasic
 {
-    /// <summary>支付配置所属应用，空分包仅表示本应用默认配置。</summary>
+    /// <summary>支付配置所属应用。</summary>
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
-    /// <summary>
-    /// 分包ID。空表示应用默认配置。
-    /// </summary>
-    [SugarColumn(ColumnDescription = "分包ID", IsNullable = true)]
-    public long? PackageId { get; set; }
-
-    /// <summary>
-    /// 分包ID归一化值，空按0参与唯一性判断。
-    /// </summary>
-    [SugarColumn(ColumnDescription = "分包ID归一化值", DefaultValue = "0")]
-    public long PackageIdNormalized { get; set; }
+    /// <summary>提供支付配置的真实分包，必须与应用匹配。</summary>
+    public long PackageId { get; set; }
 
     /// <summary>
     /// 支付渠道

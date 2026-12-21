@@ -1,3 +1,4 @@
+using GameFrameX.Entity.Enum;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Entity.Business.Game.App;
 using System.Text.Json;
@@ -118,15 +119,16 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var context = _httpContextAccessor.HttpContext;
         var db = _database;
         var environments = GetRequestedEnvironments(context);
-        var hasPackageId = packageId.HasValue;
         var packageIdValue = packageId.GetValueOrDefault();
         var package = db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageIdValue && x.IsEnabled == true && x.IsDeleted == false);
         if (package == null || package.ApplicationId <= 0) return new List<GamePaymentConfigEntity>();
         var applicationId = package.ApplicationId;
+        var effective = ResolveEffectivePackage(db, package);
+        if (effective == null) return new List<GamePaymentConfigEntity>();
+        var effectiveId = effective.Id;
         var query = db.Queryable<GamePaymentConfigEntity>()
                       .Where(u => u.ApplicationId == applicationId && u.PayChannel == channelName && u.IsEnabled == true &&
-                                  (u.PackageIdNormalized == 0 ||
-                                   (hasPackageId && u.PackageIdNormalized == packageIdValue)));
+                                  u.IsDeleted == false && u.PackageId == effectiveId);
         if (environments.Length == 1)
         {
             var isSandbox = environments[0];
@@ -135,7 +137,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 
         return query.ToList()
                     .GroupBy(u => u.IsSandbox)
-                    .Select(group => GamePaymentConfigService.PickBestConfig(group, packageId))
+                    .Select(group => GamePaymentConfigService.PickBestConfig(group, effectiveId))
                     .OfType<GamePaymentConfigEntity>()
                     .OrderBy(u => u.IsSandbox)
                     .ToList();
@@ -266,28 +268,8 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
             return new[] { sandboxFromContext, };
         }
 
-        var envText = context.Request.Query["env"].FirstOrDefault() ??
-                      context.Request.Headers["GameFrameX-Payment-Env"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(envText))
-        {
-            return NormalizeEnvironment(envText) switch
-            {
-                "sandbox" => new[] { true, },
-                "prod"    => new[] { false, },
-                _         => new[] { false, true, },
-            };
-        }
-
-        var sandboxText = context.Request.Headers["GameFrameX-Is-Sandbox"].FirstOrDefault();
-        if (bool.TryParse(sandboxText, out var sandboxFromHeader))
-        {
-            return new[] { sandboxFromHeader, };
-        }
-
-        sandboxText = context.Request.Query["isSandbox"].FirstOrDefault();
-        return bool.TryParse(sandboxText, out var sandboxFromQuery)
-                   ? new[] { sandboxFromQuery, }
-                   : new[] { false, true, };
+        // 回调在尚未定位原单前保留两种候选，外部请求不能筛选环境。
+        return new[] { false, true };
     }
 
     private static string? NormalizeChannel(string channelName)
@@ -295,19 +277,17 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         return channelName?.Trim().ToLowerInvariant();
     }
 
-    private static string NormalizeEnvironment(string env)
+    /// <summary>关闭优先，继承时禁止任何自有槽位，母包必须同应用且直接提供配置。</summary>
+    internal static GameAppPackageEntity? ResolveEffectivePackage(ISqlSugarClient db, GameAppPackageEntity source)
     {
-        return env.Trim().ToLowerInvariant() switch
-        {
-            "production" => "prod",
-            "prod"       => "prod",
-            "false"      => "prod",
-            "0"          => "prod",
-            "sandbox"    => "sandbox",
-            "test"       => "sandbox",
-            "true"       => "sandbox",
-            "1"          => "sandbox",
-            _            => string.Empty,
-        };
+        if (!PackageMatchesScope(source)) return null;
+        if (source.PaymentInheritanceMode == InheritanceModeEnum.Override) return source;
+        if (source.PaymentInheritanceMode != InheritanceModeEnum.Inherit || source.PackageKind != PackageKindEnum.Derived ||
+            source.ParentPackageId is not > 0 || source.ParentPackageId == source.Id ||
+            db.Queryable<GamePaymentConfigEntity>().ClearFilter().Any(x => x.PackageId == source.Id)) return null;
+        var parentId = source.ParentPackageId.Value;
+        return db.Queryable<GameAppPackageEntity>().First(x => x.Id == parentId && x.ApplicationId == source.ApplicationId &&
+            x.IsEnabled == true && x.IsDeleted == false && x.PackageKind == PackageKindEnum.Master &&
+            x.PaymentInheritanceMode == InheritanceModeEnum.Override && x.ParentPackageId == null);
     }
 }

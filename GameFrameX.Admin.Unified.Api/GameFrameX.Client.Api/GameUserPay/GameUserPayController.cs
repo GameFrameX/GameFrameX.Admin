@@ -82,6 +82,8 @@ public class GameUserPayController : BaseController
         var entity = new GameOrderEntity
         {
             ApplicationId = applicationId,
+            SourcePackageId = request.PackageId,
+            EffectivePackageId = request.PackageId,
             AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
             PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
             AreaId = role.AreaId,
@@ -311,6 +313,8 @@ public class GameUserPayController : BaseController
             order = new GameOrderEntity
             {
                 ApplicationId = applicationId,
+                SourcePackageId = request.PackageId,
+                EffectivePackageId = request.PackageId,
                 AccountId = request.UserId.ToString(CultureInfo.InvariantCulture),
                 PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
                 AreaId = role.AreaId,
