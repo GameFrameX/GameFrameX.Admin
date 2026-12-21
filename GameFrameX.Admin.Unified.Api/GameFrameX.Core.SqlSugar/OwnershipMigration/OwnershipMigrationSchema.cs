@@ -184,7 +184,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         var revisionInstalled = AuthorizationRevisionSchema.Install(db);
         var differences = Verify(db).Differences;
         if (!differences.Any(item => item.Code is "schema_operational_index" || item.Code == "schema_column_missing"
-            && (FulfillmentEvidenceColumns.Contains(item.Key) || new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key))
+            && (item.Key == EndpointChildrenColumn || FulfillmentEvidenceColumns.Contains(item.Key) || new[] { "audit_super_admin", "audit_sources", "report_key", "submitted_by", "instruction_version" }.Contains(item.Key))
             || item.Code == "schema_index_mismatch" && item.Key == "ux_game_order_report_key")) return QuarantineUnattributedMail(db) > 0 || revisionInstalled;
         PrepareOperationalColumns(db);
         var table = Table(db, typeof(GameOrderEntity));
@@ -198,6 +198,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         return true;
     }
 
+    private const string EndpointChildrenColumn = "authorized_child_package_ids_json";
     private static readonly string[] FulfillmentEvidenceColumns = { "dispatch_protocol", "receiver_receipt", "explicit_retry" };
 
     private static void PrepareOperationalColumns(ISqlSugarClient db)
@@ -207,6 +208,9 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             AddColumn(db, typeof(FileEntity), "audit_super_admin");
             AddColumn(db, typeof(FileEntity), "audit_sources");
         }
+        // 旧版本没有登记时快照。只补可空列，禁止根据今天的继承关系追授旧订单。
+        if (Exists(db, Table(db, typeof(GamePaymentConfigVersionEntity))))
+            AddColumn(db, typeof(GamePaymentConfigVersionEntity), EndpointChildrenColumn);
         var orders = Table(db, typeof(GameOrderEntity));
         if (Exists(db, orders))
         {
@@ -276,6 +280,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
             if (AuditEntityTypes.Contains(type)) expectedNames.AddRange(new[] { "source_module", "event_scope" });
             if (type == typeof(FileEntity)) expectedNames.AddRange(new[] { "file_scope", "source_module", "owner_user_id", "audit_super_admin", "audit_sources" });
             if (type == typeof(GameOrderEntity)) expectedNames.Add("report_key");
+            if (type == typeof(GamePaymentConfigVersionEntity)) expectedNames.Add(EndpointChildrenColumn);
             if (type == typeof(GameOrderFulfillmentEntity))
             {
                 expectedNames.AddRange(FulfillmentEvidenceColumns);

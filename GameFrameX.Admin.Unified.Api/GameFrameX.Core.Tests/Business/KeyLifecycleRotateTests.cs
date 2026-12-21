@@ -215,4 +215,19 @@ public sealed class KeyLifecycleRotateTests : IDisposable
 
         return directory.FullName;
     }
+
+    [Fact]
+    public async Task TicketKeyRotate_OneSecondOldRequestIsWithinLimitAtValidation()
+    {
+        var oldKey = SeedActiveTicketKey();
+        // 模拟请求创建后一秒才开始处理。截止时刻相对创建超一秒，相对服务端校验已在上限内。
+        var created = TimerHelper.UnixTimeSeconds() - 1;
+        var deadline = created + GameLoginTicketKeyService.OldKeyMaxExpireSeconds + 1;
+        await _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(
+            new GameLoginTicketKeyRotateRequest { OldKeyExpireTime = deadline }));
+        var stored = _db.MainDb.Queryable<GameLoginTicketKeyEntity>().Single(row => row.Id == oldKey.Id);
+        Assert.Equal(deadline, stored.ExpireTime);
+        Assert.True(stored.RotatedTime > created);
+        Assert.True(deadline - stored.RotatedTime <= GameLoginTicketKeyService.OldKeyMaxExpireSeconds);
+    }
 }

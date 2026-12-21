@@ -81,6 +81,9 @@ public static class PaymentVersions
             Id = GameFrameX.Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(),
             ConfigId = config.Id, ApplicationId = config.ApplicationId, PackageId = config.PackageId,
             PayChannel = config.PayChannel, IsSandbox = config.IsSandbox, VersionNumber = number,
+            AuthorizedChildPackageIdsJson = latest == null
+                ? await CaptureEndpointChildrenAsync(db, config)
+                : latest.AuthorizedChildPackageIdsJson,
             ConfigJson = config.ConfigJson, MerchantFingerprint = Fingerprint(config.PayChannel, plain), CreatedTime = now
         };
         await db.Insertable(version).ExecuteCommandAsync();
@@ -88,6 +91,24 @@ public static class PaymentVersions
             .Where(c => c.Id == config.Id && c.CurrentVersionId == previous).ExecuteCommandAsync();
         if (changed != 1) throw new InvalidOperationException("版本指针已变更");
         config.CurrentVersionId = version.Id;
+    }
+
+    /// <summary>首次登记端点时固化有效的一层继承关系。普通凭据轮换不得扩大授权。</summary>
+    private static async Task<string?> CaptureEndpointChildrenAsync(ISqlSugarClient db, GamePaymentConfigEntity config)
+    {
+        if (config.PayChannel is not ("apple" or "xsolla")) return null;
+        var children = await db.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>().ClearFilter()
+            .Where(child => child.ApplicationId == config.ApplicationId && child.ParentPackageId == config.PackageId &&
+                child.PackageKind == PackageKindEnum.Derived && child.PlatformInheritanceMode == InheritanceModeEnum.Inherit &&
+                child.IsEnabled == true && child.IsDeleted == false &&
+                SqlFunc.Subqueryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>().Where(parent =>
+                    parent.Id == config.PackageId && parent.ApplicationId == config.ApplicationId &&
+                    parent.IsEnabled == true && parent.IsDeleted == false && parent.ParentPackageId == null &&
+                    parent.PackageKind != PackageKindEnum.Derived && parent.PlatformInheritanceMode == InheritanceModeEnum.Override).Any() &&
+                !SqlFunc.Subqueryable<GamePaymentConfigEntity>().Where(own =>
+                    own.PackageId == child.Id && own.IsDeleted == false).Any())
+            .OrderBy(child => child.Id).Select(child => child.Id).ToListAsync();
+        return JsonSerializer.Serialize(children);
     }
 
     /// <summary>供已授权的维护事务使用。停用并清空当前指针，不改写或删除历史凭据。</summary>

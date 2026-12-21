@@ -84,4 +84,33 @@ public sealed class ApplicationReferencesTests
         Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_purchase_order_we_chat_session_entity' and column_name='environment'"));
         Assert.Equal(2, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_purchase_order_we_chat_session_entity' and column_name in ('package_id','app_id')"));
     }
+
+    [SkippableFact]
+    public void PaymentVersionUpgrade_AddsNullableSnapshotWithoutGrantingHistoricalAccess()
+    {
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var instance, out var reason), reason);
+        using var owned = instance!;
+        var config = new ConnectionConfig { ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = owned.ConnectionString };
+        OwnershipMigrationDatabaseGate.EnsureReady(config);
+        using var db = OwnershipMigrationDatabaseGate.Open(config);
+        const string column = "authorized_child_package_ids_json";
+        const string table = "game_payment_config_version_entity";
+        var schema = new OwnershipMigrationSchema();
+        db.Ado.ExecuteCommand($"ALTER TABLE {table} DROP COLUMN {column}");
+        Assert.Contains(schema.Verify(db).Differences, difference => difference.Key == column);
+        db.Ado.BeginTran();
+        try
+        {
+            Assert.True(schema.UpgradeOperationalSchema(db));
+            db.Ado.CommitTran();
+        }
+        catch
+        {
+            db.Ado.RollbackTran();
+            throw;
+        }
+        Assert.DoesNotContain(schema.Verify(db).Differences, difference => difference.Key == column);
+        Assert.Equal(1, db.Ado.GetInt($"SELECT count(*) FROM information_schema.columns WHERE table_name='{table}' " +
+            $"AND column_name='{column}' AND is_nullable='YES' AND column_default IS NULL"));
+    }
 }

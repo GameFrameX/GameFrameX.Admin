@@ -71,13 +71,13 @@ public class WechatPayOptionSetting : IPaymentOptionSetting
 
     /// <summary>
     /// 获取或设置支付结果回调通知地址，即下单参数 <c>notify_url</c>。运行期由 PaymentOptionSettingProvider 按当前公开回调端点
-    /// （api/GameOrder/NotifyWeChatPay/{packageId}）自动补全路由段：配置时只需填写站点根地址；
-    /// 完整路由地址可直接使用；旧「租户/应用/分包」三段地址不再重建，无法识别的地址下单时拒绝。
+    /// （应用标识 / 分包标识 / NotifyWeChatPay）自动补全路由段：配置时只需填写站点根地址；
+    /// 完整路由地址可直接使用。下单时拒绝无法识别的旧地址。
     /// </summary>
     /// <remarks>
     /// Gets or sets the payment result callback URL, sent as the order parameter <c>notify_url</c>. At run time PaymentOptionSettingProvider appends the route segment
-    /// of the current public callback endpoint (api/GameOrder/NotifyWeChatPay/{packageId}), so only the site root address has to be configured;
-    /// a complete route address is used as is; the legacy three-segment "tenant/app/package" address is no longer rebuilt, and an unrecognized address is rejected when the order is created.
+    /// of the current public callback endpoint (application ID / package ID / NotifyWeChatPay), so only the site root address has to be configured;
+    /// a complete route is used as supplied. Unrecognized legacy addresses are rejected at order creation.
     /// </remarks>
     /// <value>回调通知地址 / Callback notification URL</value>
     [PaymentField(Label = "回调通知地址", Required = true, Help = "填写站点根地址即可，系统自动追加回调路由段（含分包标识）")]

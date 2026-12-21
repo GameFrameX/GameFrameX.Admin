@@ -72,7 +72,7 @@ public class Startup
         services.AddSqlSugar(configuration, webHostEnvironment, cache, httpContextAccessor);
         // 支付配置 schema 提供器（供 GamePaymentConfigService 在 admin 主机解析）
         services.AddScoped<IPaymentConfigSchemaProvider, PaymentConfigSchemaProvider>();
-        // 渠道退款管理器：四渠道统一 IRefundManager 契约；Payment.* 工程不在自动扫描范围，须显式注册
+        // 仅注册已接入的四个退款适配器。微信暂无适配器，退款与查询均由路由服务返回 RefundNotSupported。
         services.AddScoped<IRefundManager, GameFrameX.Payment.Xsolla.Refund.XsollaRefundManager>();
         services.AddScoped<IRefundManager, GameFrameX.Payment.Apple.Refund.AppleRefundManager>();
         services.AddScoped<IRefundManager, GameFrameX.Payment.Google.Refund.GoogleRefundManager>();

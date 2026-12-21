@@ -18,10 +18,10 @@ namespace GameFrameX.Payment.AliPay;
 public class AliPayOptionSetting : IPaymentOptionSetting
 {
     /// <summary>
-    /// 获取或设置支付宝应用 ID，对应开放平台请求的 <c>app_id</c>。
+    /// 获取或设置支付宝开放平台分配的应用标识，用于请求和支付通知的身份核对。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the Alipay application ID, sent as <c>app_id</c> in Open Platform requests.
+    /// Gets or sets the application identifier assigned by Alipay for requests and payment notifications.
     /// </remarks>
     /// <value>支付宝应用 ID / Alipay application ID</value>
     [PaymentField(Label = "应用 ID", Required = true, MerchantIdentity = true)]
@@ -68,13 +68,13 @@ public class AliPayOptionSetting : IPaymentOptionSetting
 
     /// <summary>
     /// 获取或设置异步通知地址，即支付宝支付结果通知的 <c>notify_url</c>。运行期由 PaymentOptionSettingProvider 按当前公开回调端点
-    /// （api/GameOrder/NotifyAliPay/{packageId}）自动补全路由段：配置时只需填写站点根地址；
-    /// 完整路由地址可直接使用；旧「租户/应用/分包」三段地址不再重建，无法识别的地址下单时拒绝。
+    /// （应用标识 / 分包标识 / NotifyAliPay）自动补全路由段：配置时只需填写站点根地址；
+    /// 完整路由地址可直接使用。下单时拒绝无法识别的旧地址。
     /// </summary>
     /// <remarks>
     /// Gets or sets the asynchronous notification URL, sent to Alipay as <c>notify_url</c>. At run time PaymentOptionSettingProvider appends the route segment
-    /// of the current public callback endpoint (api/GameOrder/NotifyAliPay/{packageId}), so only the site root address has to be configured;
-    /// a complete route address is used as is; the legacy three-segment "tenant/app/package" address is no longer rebuilt, and an unrecognized address is rejected when the order is created.
+    /// of the current public callback endpoint (application ID / package ID / NotifyAliPay), so only the site root address has to be configured;
+    /// a complete route is used as supplied. Unrecognized legacy addresses are rejected at order creation.
     /// </remarks>
     /// <value>异步通知地址 / Asynchronous notification URL</value>
     [PaymentField(Label = "异步通知地址", Help = "填写站点根地址即可，系统自动追加回调路由段（含分包标识）")]

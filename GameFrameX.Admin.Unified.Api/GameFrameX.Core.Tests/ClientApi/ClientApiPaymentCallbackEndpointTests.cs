@@ -41,12 +41,12 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     {
         using var db = new ClientApiTestDb();
         SeedOrderGraph(db, 7001, channel);
-        db.SeedPackage(6004, "payments.child");
+        SeedInheritingChild(db, 6004);
         db.SeedPackage(6002, "payments.other");
         var order = db.MainDb.Queryable<GameOrderEntity>().Single();
         order.SourcePackageId = 6004;
         order.EffectivePackageId = 6001;
-        order.PaymentConfigVersionId = 301;
+        order.PaymentConfigVersionId = endpoint ? await RegisterEndpointAsync(db, channel) : 301;
         Assert.Equal(endpoint, await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6001), order));
         Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6002), order));
         Assert.Equal(6004, order.SourcePackageId);
@@ -701,7 +701,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     {
         using var db = new ClientApiTestDb();
         SeedOrderGraph(db, 7001, "apple");
-        db.SeedPackage(6004, "payments.child");
+        SeedInheritingChild(db, 6004);
         db.SeedPackage(6002, "payments.other");
         db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
         var app = db.TestApplication.Id;
@@ -907,5 +907,99 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             }
             return controller;
         }
+    }
+
+    [Theory]
+    [InlineData("apple")]
+    [InlineData("xsolla")]
+    public async Task RegisteredEndpoint_RotationCannotAuthorizeLaterChild(string channel)
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7001, channel);
+        SeedInheritingChild(db, 6004);
+        db.SeedPackage(6002, "payments.other");
+        var original = await RegisterEndpointAsync(db, channel);
+        SeedInheritingChild(db, 6005);
+        // 已登记子包换母包不撤销旧单。后来新增的同应用子包不得借轮换自动获权。
+        var child = db.SeedPackage(6004, "payments.child.6004");
+        child.ParentPackageId = 6002;
+        await db.MainDb.Updateable(child).ExecuteCommandAsync();
+        var rotated = await RegisterEndpointAsync(db, channel);
+        Assert.NotEqual(original, rotated);
+        var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+        order.IsSandbox = false;
+        order.SourcePackageId = 6004;
+        order.PaymentConfigVersionId = original;
+        Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6001), order));
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6002), order));
+        order.SourcePackageId = 6005;
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6001), order));
+        order.PaymentConfigVersionId = rotated;
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6001), order));
+        order.SourcePackageId = 6002;
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6001), order));
+        order.SourcePackageId = 6001;
+        Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(6001), order));
+    }
+
+    [SkippableTheory]
+    [InlineData("apple")]
+    [InlineData("xsolla")]
+    public async Task RegisteredEndpoint_Postgres_RequiresOriginalAuthorization(string channel)
+    {
+        Skip.IfNot(SqlSugar.PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
+        using var database = pg!;
+        using var db = new ClientApiTestDb(database);
+        SeedOrderGraph(db, 7001, channel);
+        db.SeedPackage(101, "registered.parent");
+        db.SeedPackage(102, "registered.other");
+        SeedInheritingChild(db, 104, 101);
+        var original = await RegisterEndpointAsync(db, channel, 101);
+        SeedInheritingChild(db, 105, 101);
+        var rotated = await RegisterEndpointAsync(db, channel, 101);
+        var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+        order.IsSandbox = false;
+        order.EffectivePackageId = 101;
+        order.SourcePackageId = 104;
+        order.PaymentConfigVersionId = original;
+        Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(101), order));
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(102), order));
+        order.PaymentConfigVersionId = rotated;
+        Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(101), order));
+        order.SourcePackageId = 105;
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(101), order));
+        order.SourcePackageId = 104;
+        foreach (var invalid in new string?[] { null, "[]", "invalid" })
+        {
+            await db.MainDb.Updateable<GamePaymentConfigVersionEntity>()
+                .SetColumns(v => new GamePaymentConfigVersionEntity { AuthorizedChildPackageIdsJson = invalid })
+                .Where(v => v.Id == rotated).ExecuteCommandAsync();
+            Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, db.CreateHttpContext(101), order));
+        }
+    }
+
+    private static void SeedInheritingChild(ClientApiTestDb db, long id, long parent = 6001)
+    {
+        var child = db.SeedPackage(id, $"payments.child.{id}");
+        child.ParentPackageId = parent;
+        child.PlatformInheritanceMode = InheritanceModeEnum.Inherit;
+        child.PackageKind = PackageKindEnum.Derived;
+        db.MainDb.Updateable(child).ExecuteCommand();
+    }
+
+    private static async Task<long> RegisterEndpointAsync(ClientApiTestDb db, string channel, long parent = 6001)
+    {
+        db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
+        var config = db.MainDb.Queryable<GamePaymentConfigEntity>().First() ??
+            new GamePaymentConfigEntity { Id = 301, ApplicationId = db.TestApplication.Id, PackageId = parent,
+                PayChannel = channel, IsEnabled = true, IsDeleted = false, Remark = "" };
+        config.ConfigJson = JsonSerializer.Serialize(new { ApplePaymentBundleId = "fixture.bundle" });
+        var transaction = await db.MainDb.Ado.UseTranAsync(async () =>
+        {
+            if (config.CurrentVersionId == null) await db.MainDb.Insertable(config).ExecuteCommandAsync();
+            await PaymentVersions.PublishAsync(db.MainDb, config, config.ConfigJson);
+        });
+        Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
+        return config.CurrentVersionId!.Value;
     }
 }

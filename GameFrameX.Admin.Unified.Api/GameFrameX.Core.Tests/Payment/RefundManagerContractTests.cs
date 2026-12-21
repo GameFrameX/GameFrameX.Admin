@@ -138,6 +138,28 @@ public class RefundManagerContractTests
         Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported, error.Code);
     }
 
+    [Theory]
+    [InlineData("wechat", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported)]
+    [InlineData(" WeChat ", true, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported)]
+    [InlineData("google", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported)]
+    [InlineData("unknown", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.PayChannelNotSupported)]
+    [InlineData("unknown", true, GameFrameX.Core.Enum.Errors.PaymentErrorCode.PayChannelNotSupported)]
+    [InlineData("alipay", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundConfigMissing)]
+    public async Task MissingBinding_ChecksCapabilityBeforeConfiguration(string channel, bool query,
+        GameFrameX.Core.Enum.Errors.PaymentErrorCode expected)
+    {
+        var service = new GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderChannelRefundService(
+            new IRefundManager[] { new AppleRefundManager(), new GoogleRefundManager(), new XsollaRefundManager(), new AliPayRefundManager() },
+            null!, null!);
+        var order = new GameFrameX.Entity.Business.Game.GameOrderEntity { PayChannel = channel };
+        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
+        {
+            if (query) await service.QueryByOrderAsync(order);
+            else await service.RefundByOrderAsync(order, "test");
+        });
+        Assert.Equal((int)expected, error.Code);
+    }
+
     [Fact]
     public void RefundRequest_SerializesDescriptionField()
     {

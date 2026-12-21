@@ -38,10 +38,7 @@ public class GameOrderChannelRefundService
     public async Task RefundByOrderAsync(Entity.Business.Game.GameOrderEntity order, string reason)
     {
         var channel = NormalizeChannel(order.PayChannel);
-        if (string.IsNullOrEmpty(channel) || !_refundManagers.TryGetValue(channel, out var refundManager))
-        {
-            throw BusinessError.Oh(PaymentErrorCode.PayChannelNotSupported, $"channel={order.PayChannel}");
-        }
+        var refundManager = RequireRefundManager(channel);
 
         if (!refundManager.SupportsProactiveRefund)
         {
@@ -68,10 +65,7 @@ public class GameOrderChannelRefundService
     public async Task<PaymentChannelRefundQueryResponse> QueryByOrderAsync(Entity.Business.Game.GameOrderEntity order)
     {
         var channel = NormalizeChannel(order.PayChannel);
-        if (string.IsNullOrEmpty(channel) || !_refundManagers.TryGetValue(channel, out var refundManager))
-        {
-            throw BusinessError.Oh(PaymentErrorCode.PayChannelNotSupported, $"channel={order.PayChannel}");
-        }
+        var refundManager = RequireRefundManager(channel);
 
         var optionSetting = ResolveOptionSetting(channel, order);
         if (optionSetting == null)
@@ -81,6 +75,16 @@ public class GameOrderChannelRefundService
 
         var context = BuildContext(channel, order, string.Empty);
         return await refundManager.QueryRefundAsync(context, optionSetting, _httpClientFactory.CreateClient());
+    }
+
+    /// <summary>已接入支付但没有退款适配器的渠道，先于订单配置返回能力不足。</summary>
+    private IRefundManager RequireRefundManager(string channel)
+    {
+        if (_refundManagers.TryGetValue(channel, out var manager)) return manager;
+        // 渠道注册表按已加载程序集建立。微信没有管理器，能力判定不应依赖主机加载顺序。
+        var code = channel == "wechat" || PaymentChannelRegistry.TryGet(channel, out _)
+            ? PaymentErrorCode.RefundNotSupported : PaymentErrorCode.PayChannelNotSupported;
+        throw BusinessError.Oh(code, $"channel={channel}");
     }
 
     /// <summary>

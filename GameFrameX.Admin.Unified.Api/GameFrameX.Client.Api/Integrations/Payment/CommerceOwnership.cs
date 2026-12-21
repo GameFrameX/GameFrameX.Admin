@@ -28,19 +28,44 @@ internal static class CommerceOwnership
         if (order == null || order.ApplicationId <= 0) return false;
         var package = await CallbackPackageAsync(db, context);
         if (package == null || package.ApplicationId != order.ApplicationId) return false;
-        // 应用级通知只投递到登记包。以建单时的来源和生效包快照核对，避免商户切换后误拒原单。
+        // 订单来源必须在登记时获权。后续换母包或增设子包均不能改写旧授权。
         if (order.PayChannel is "apple" or "xsolla")
         {
             if (package.Id != order.EffectivePackageId || order.SourcePackageId <= 0) return false;
-            if (order.SourcePackageId != package.Id && (order.PaymentConfigVersionId is not > 0 ||
-                !await db.Queryable<GameAppPackageEntity>().ClearFilter().AnyAsync(p =>
-                    p.Id == order.SourcePackageId && p.ApplicationId == order.ApplicationId))) return false;
+            if (order.SourcePackageId != package.Id && !await IsRegisteredChildAsync(db, order))
+            {
+                GameFrameX.Foundation.Logger.LogHelper.Warning($"应用级回调来源未获登记授权，订单 {order.Id}");
+                return false;
+            }
         }
         else if (package.Id != order.SourcePackageId) return false;
         if (context.Items[typeof(CallbackVersions)] is CallbackVersions proof && !proof.Matches(order)) return false;
         if (order.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid && order.ExpiresAt > 0 &&
             order.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()) return false;
         return await OrderFactsMatchAsync(db, order);
+    }
+
+    private static async Task<bool> IsRegisteredChildAsync(ISqlSugarClient db, GameOrderEntity order)
+    {
+        if (order.PaymentConfigVersionId is not > 0) return false;
+        var sandbox = order.IsSandbox == true;
+        var snapshot = await db.Queryable<GamePaymentConfigVersionEntity>().ClearFilter()
+            .Where(v => v.Id == order.PaymentConfigVersionId && v.ApplicationId == order.ApplicationId &&
+                v.PackageId == order.EffectivePackageId && v.PayChannel == order.PayChannel &&
+                v.IsSandbox == sandbox && v.RevokedTime == null)
+            .Select(v => v.AuthorizedChildPackageIdsJson).FirstAsync();
+        if (string.IsNullOrWhiteSpace(snapshot)) return false;
+        try
+        {
+            if (System.Text.Json.JsonSerializer.Deserialize<long[]>(snapshot)?.Contains(order.SourcePackageId) != true)
+                return false;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+        return await db.Queryable<GameAppPackageEntity>().ClearFilter().AnyAsync(p =>
+            p.Id == order.SourcePackageId && p.ApplicationId == order.ApplicationId);
     }
 
     /// <summary>核验已持久化订单的应用、区服、角色和全局账号关联，拒绝孤立或冲突的历史记录。</summary>
