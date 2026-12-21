@@ -9,8 +9,11 @@ using GameFrameX.Payment.Abstract;
 namespace GameFrameX.Payment.Google.Models.CreateOrder;
 
 /// <summary>
-/// 表示 Google 支付创建订单的结果。
+/// Google 支付创建订单的结果。不新增字段，直接沿用基类的玩家、商品与待支付标记。
 /// </summary>
+/// <remarks>
+/// The result of creating a Google order. It adds no fields and reuses the player, product and payment-pending flag of the base class.
+/// </remarks>
 public class GoogleCreateOrderResponse : BaseCreateOrderResponse
 {
 }

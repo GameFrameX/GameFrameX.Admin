@@ -14,21 +14,36 @@ using GameFrameX.Foundation.Logger;
 namespace GameFrameX.Payment.Google;
 
 /// <summary>
-/// Google Play API 管理器，用于验证应用内购买
+/// Google Play API 管理器：以服务账号鉴权封装 Android Publisher API，提供应用内购买的查询、确认、消耗状态检查与已作废交易查询。
+/// 服务在进程内只初始化一次，之后的调用沿用首次初始化的服务。
 /// </summary>
+/// <remarks>
+/// Google Play API manager: wraps the Android Publisher API with service account authentication and provides in-app purchase look-up, acknowledgement,
+/// consumption state checks and voided purchase queries. The service is initialized once per process and later calls reuse it.
+/// </remarks>
 public static partial class GooglePlayApiManager
 {
     /// <summary>
-    /// Google Play 服务，用于与 Android Publisher API 进行交互。
+    /// 与 Android Publisher API 交互的服务，首次初始化后才有值。
     /// </summary>
+    /// <remarks>
+    /// The service that talks to the Android Publisher API; it has a value only after the first initialization.
+    /// </remarks>
     private static AndroidPublisherService _androidPublisherService = null!;
 
     private static GooglePaymentOptionSetting _settings = null!;
 
     /// <summary>
-    /// 自动初始化 <see cref="AndroidPublisherService"/>。
+    /// 用支付配置里的服务账号密钥初始化 <see cref="AndroidPublisherService"/>。已初始化时直接返回并忽略传入的配置；
+    /// 服务账号密钥缺失时拒绝初始化，不会回退到任何本地凭证文件。
     /// </summary>
-    /// <exception cref="InvalidOperationException">当初始化失败时抛出。</exception>
+    /// <remarks>
+    /// Initializes the <see cref="AndroidPublisherService"/> with the service account key from the option setting. It returns immediately and ignores the
+    /// given setting when already initialized; a missing service account key fails the initialization and never falls back to any local credential file.
+    /// </remarks>
+    /// <param name="settings">包含服务账号密钥 JSON 的支付配置；不能为 null / Payment option setting that carries the service account key JSON; must not be null</param>
+    /// <exception cref="ArgumentNullException">当 <paramref name="settings"/> 为 null 时抛出 / Thrown when <paramref name="settings"/> is null</exception>
+    /// <exception cref="InvalidOperationException">当服务账号密钥缺失、密钥内容无法加载或服务创建失败时抛出 / Thrown when the service account key is missing, cannot be loaded or the service cannot be created</exception>
     public static async Task InitializeAsync(GooglePaymentOptionSetting settings)
     {
         if (_androidPublisherService != null)
@@ -49,7 +64,7 @@ public static partial class GooglePlayApiManager
                     throw new InvalidOperationException("Google Play 服务账号凭证缺失：请在支付渠道配置中填入服务账号 JSON（GooglePaymentServiceAccountKey）。已移除从产物目录读取明文凭证文件的回退路径。");
                 }
 
-                // 从支付渠道配置注入的 JSON 内容加载服务账号密钥
+                // 服务账号 JSON 全文来自支付渠道运行时配置，授予 Android Publisher 作用域。
                 credential = CredentialFactory
                              .FromJson<ServiceAccountCredential>(serviceAccountKeyJson)
                              .ToGoogleCredential()
@@ -77,12 +92,15 @@ public static partial class GooglePlayApiManager
     }
 
     /// <summary>
-    /// 验证应用内购买
+    /// 查询应用内购买。Google 接口调用失败时记录错误日志并返回 null，不抛出；须先完成初始化。
     /// </summary>
-    /// <param name="packageName">应用包名</param>
-    /// <param name="productId">产品ID</param>
-    /// <param name="purchaseToken">购买令牌</param>
-    /// <returns>购买信息</returns>
+    /// <remarks>
+    /// Queries an in-app purchase. A failed Google API call is logged and returns null instead of throwing; the service must have been initialized first.
+    /// </remarks>
+    /// <param name="packageName">应用包名 / Application package name</param>
+    /// <param name="productId">产品 ID / Product ID</param>
+    /// <param name="purchaseToken">购买令牌 / Purchase token</param>
+    /// <returns>购买信息；接口调用失败时为 null / The purchase information, or null when the API call fails</returns>
     public static async Task<ProductPurchase> VerifyPurchaseAsync(string packageName, string productId, string purchaseToken)
     {
         try
@@ -102,12 +120,16 @@ public static partial class GooglePlayApiManager
     }
 
     /// <summary>
-    /// 确认购买
+    /// 确认购买。Google 接口调用失败时记录错误日志并返回 false，不抛出。
     /// </summary>
-    /// <param name="packageName">应用包名</param>
-    /// <param name="productId">产品ID</param>
-    /// <param name="purchaseToken">购买令牌</param>
-    /// <param name="developerPayload">开发者载荷（可选）</param>
+    /// <remarks>
+    /// Acknowledges a purchase. A failed Google API call is logged and returns false instead of throwing.
+    /// </remarks>
+    /// <param name="packageName">应用包名 / Application package name</param>
+    /// <param name="productId">产品 ID / Product ID</param>
+    /// <param name="purchaseToken">购买令牌 / Purchase token</param>
+    /// <param name="developerPayload">开发者载荷，可为 null / Developer payload, may be null</param>
+    /// <returns>确认成功返回 <c>true</c>；失败返回 <c>false</c> / <c>true</c> when the acknowledgement succeeds; otherwise <c>false</c></returns>
     public static async Task<bool> AcknowledgePurchaseAsync(string packageName, string productId, string purchaseToken, string? developerPayload = null)
     {
         try
@@ -130,17 +152,22 @@ public static partial class GooglePlayApiManager
     }
 
     /// <summary>
-    /// 消耗购买（对于消耗性商品）
+    /// 检查消耗型商品是否已被消耗。服务端不执行消耗（消耗由客户端 SDK 完成），只查询购买并判断消耗状态；
+    /// 查询失败或发生异常时返回 false，不抛出。
     /// </summary>
-    /// <param name="packageName">应用包名</param>
-    /// <param name="productId">产品ID</param>
-    /// <param name="purchaseToken">购买令牌</param>
+    /// <remarks>
+    /// Checks whether a consumable product has been consumed. The server does not consume the purchase itself (the client SDK does) but queries it and inspects the consumption state;
+    /// a failed look-up or an exception returns false instead of throwing.
+    /// </remarks>
+    /// <param name="packageName">应用包名 / Application package name</param>
+    /// <param name="productId">产品 ID / Product ID</param>
+    /// <param name="purchaseToken">购买令牌 / Purchase token</param>
+    /// <returns>已消耗返回 <c>true</c>；未消耗、查询失败或异常返回 <c>false</c> / <c>true</c> when consumed; otherwise <c>false</c>, including a failed look-up or an exception</returns>
     public static async Task<bool> ConsumePurchaseAsync(string packageName, string productId, string purchaseToken)
     {
         try
         {
-            // 注意：Google Play API v3 中消耗购买需要通过客户端SDK完成
-            // 这里只是验证购买状态
+            // Google Play API v3 中消耗购买只能由客户端 SDK 完成，这里只核对消耗状态。
             var purchase = await VerifyPurchaseAsync(packageName, productId, purchaseToken);
 
             if (purchase.ConsumptionState != 1) // 1 表示已消耗
@@ -158,10 +185,13 @@ public static partial class GooglePlayApiManager
     }
 
     /// <summary>
-    /// 验证购买状态是否有效
+    /// 判断购买状态是否有效：只有已购买（状态 0）有效，已取消与待处理均无效。
     /// </summary>
-    /// <param name="purchase">购买信息</param>
-    /// <returns>是否有效</returns>
+    /// <remarks>
+    /// Determines whether the purchase state is valid: only purchased (state 0) is valid, while cancelled and pending are invalid.
+    /// </remarks>
+    /// <param name="purchase">购买信息，可为 null / Purchase information, may be null</param>
+    /// <returns>有效返回 <c>true</c>；无效或购买信息为 null 返回 <c>false</c> / <c>true</c> when valid; otherwise <c>false</c>, including a null purchase</returns>
     public static bool IsPurchaseValid(ProductPurchase purchase)
     {
         if (purchase == null)
@@ -174,10 +204,13 @@ public static partial class GooglePlayApiManager
     }
 
     /// <summary>
-    /// 检查购买是否需要确认
+    /// 判断购买是否尚未确认（确认状态为 0）。
     /// </summary>
-    /// <param name="purchase">购买信息</param>
-    /// <returns>是否需要确认</returns>
+    /// <remarks>
+    /// Determines whether a purchase has not been acknowledged yet (acknowledgement state 0).
+    /// </remarks>
+    /// <param name="purchase">购买信息，可为 null / Purchase information, may be null</param>
+    /// <returns>尚未确认返回 <c>true</c>；已确认或购买信息为 null 返回 <c>false</c> / <c>true</c> when not yet acknowledged; otherwise <c>false</c>, including a null purchase</returns>
     public static bool RequiresAcknowledgement(ProductPurchase purchase)
     {
         if (purchase == null)
@@ -190,10 +223,13 @@ public static partial class GooglePlayApiManager
     }
 
     /// <summary>
-    /// 检查购买是否已被消耗
+    /// 判断购买是否已被消耗（消耗状态为 1）。
     /// </summary>
-    /// <param name="purchase">购买信息</param>
-    /// <returns>是否已消耗</returns>
+    /// <remarks>
+    /// Determines whether a purchase has been consumed (consumption state 1).
+    /// </remarks>
+    /// <param name="purchase">购买信息，可为 null / Purchase information, may be null</param>
+    /// <returns>已消耗返回 <c>true</c>；未消耗或购买信息为 null 返回 <c>false</c> / <c>true</c> when consumed; otherwise <c>false</c>, including a null purchase</returns>
     public static bool IsConsumed(ProductPurchase purchase)
     {
         if (purchase == null)
@@ -208,8 +244,11 @@ public static partial class GooglePlayApiManager
     /// <summary>
     /// 处理 Google API 异常，记录详细的错误信息和解决方案提示。
     /// </summary>
-    /// <param name="ex">捕获到的 <see cref="Exception"/> 异常。</param>
-    /// <param name="purchaseToken">发生异常时所操作的购买令牌。</param>
+    /// <remarks>
+    /// Handles a Google API exception by logging the detailed error and troubleshooting hints.
+    /// </remarks>
+    /// <param name="ex">捕获到的 <see cref="Exception"/> 异常 / The caught <see cref="Exception"/></param>
+    /// <param name="purchaseToken">发生异常时所操作的购买令牌 / Purchase token being operated on when the exception occurred</param>
     private static void HandleGoogleApiException(Exception ex, string purchaseToken)
     {
         LogHelper.Error($"验证 Google Play 购买失败，令牌: {purchaseToken}. 错误: {ex.Message}");

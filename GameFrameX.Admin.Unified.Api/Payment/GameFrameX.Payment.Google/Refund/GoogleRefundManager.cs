@@ -11,31 +11,50 @@ using GameFrameX.Payment.Google.Option;
 namespace GameFrameX.Payment.Google.Refund;
 
 /// <summary>
-/// Google Play 退款管理器。
-/// <para>官方能力：Android Publisher API 无商家主动退款端点（退款在 Google Play Console 或由 Google 支持处理）——
-/// RefundAsync 显式失败（不静默缺失）；退款状态查询走 purchases.voidedpurchases.list（<see cref="GooglePlayApiManager.GetVoidedPurchasesAsync"/>）。</para>
+/// Google Play 退款管理器。Android Publisher API 没有商家主动退款端点（退款在 Google Play Console 或由 Google 支持处理），
+/// 因此主动退款与消费信息上报都返回显式失败结果；退款状态通过已作废交易查询判断。
 /// </summary>
+/// <remarks>
+/// Google Play refund manager. The Android Publisher API has no merchant-initiated refund endpoint (refunds are handled in the Google Play Console or by Google support),
+/// so proactive refunds and consumption information reports both return an explicit failure result; the refund status is derived from the voided purchase query.
+/// </remarks>
 public sealed class GoogleRefundManager : IRefundManager
 {
     /// <summary>
-    /// 渠道名称（与 GooglePaymentOptionSetting 的 [PaymentChannel("google")] 对齐）。
+    /// 支付渠道名称，固定为 "google"，与 <see cref="GooglePaymentOptionSetting"/> 上的渠道标注一致。
     /// </summary>
+    /// <remarks>
+    /// Gets the payment channel name, which is fixed to "google" and aligned with the channel attribute on <see cref="GooglePaymentOptionSetting"/>.
+    /// </remarks>
+    /// <value>支付渠道名称 / Payment channel name</value>
     public string ChannelName
     {
         get { return "google"; }
     }
 
     /// <summary>
-    /// Google Play 官方未提供商家主动退款 API。
+    /// 是否支持商家主动发起退款。Google Play 官方未提供退款接口，固定为 false。
     /// </summary>
+    /// <remarks>
+    /// Gets a value indicating whether merchant-initiated refunds are supported. Google Play offers no refund API, so this is always false.
+    /// </remarks>
+    /// <value>固定为 <c>false</c> / Always <c>false</c></value>
     public bool SupportsProactiveRefund
     {
         get { return false; }
     }
 
     /// <summary>
-    /// 商家主动退款：官方无 API，显式失败。
+    /// 发起商家主动退款。Google Play 官方无退款接口，始终返回携带说明的失败结果，不调用任何接口。
     /// </summary>
+    /// <remarks>
+    /// Initiates a merchant refund. Google Play offers no refund API, so this always returns a failed result carrying an explanation and calls no API.
+    /// </remarks>
+    /// <param name="context">渠道退款入参聚合；不能为 null / Refund input aggregate; must not be null</param>
+    /// <param name="optionSetting">渠道支付配置，当前实现未使用 / Channel option setting, currently unused</param>
+    /// <param name="httpClient">HTTP 客户端，当前实现未使用 / HTTP client, currently unused</param>
+    /// <returns>始终为失败的退款发起结果 / Always a failed refund initiation result</returns>
+    /// <exception cref="ArgumentNullException">当 <paramref name="context"/> 为 null 时抛出 / Thrown when <paramref name="context"/> is null</exception>
     public Task<PaymentChannelRefundResponse> RefundAsync(RefundOrderContext context, IPaymentOptionSetting optionSetting, HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -45,9 +64,22 @@ public sealed class GoogleRefundManager : IRefundManager
     }
 
     /// <summary>
-    /// 查询 Google 已作废（退款）交易：voided purchases 仅支持按 purchaseToken 匹配；
-    /// 订单侧 ProviderTransactionId 持久化的是 Google 订单号（GPA.*），未持久化 purchaseToken 时无法精确判断，查询结果会如实注明口径。
+    /// 查询 Google 侧退款状态：拉取应用的已作废交易，与 <see cref="RefundOrderContext.TransactionId"/> 逐条比较购买令牌，命中则归一为
+    /// <see cref="RefundChannelStatusEnum.Refunded"/>，未命中归一为 <see cref="RefundChannelStatusEnum.None"/> 并在原始响应里注明口径。
+    /// 比较只针对购买令牌：传入 Google 订单号时不会命中，结果只代表“未按购买令牌命中”，不代表确定未退款。
+    /// 配置类型不符、包名缺失或查询异常都返回失败结果，不抛出。
     /// </summary>
+    /// <remarks>
+    /// Queries the refund status on the Google side: the voided purchases of the application are fetched and each purchase token is compared with <see cref="RefundOrderContext.TransactionId"/>.
+    /// A hit is normalized to <see cref="RefundChannelStatusEnum.Refunded"/>; no hit is normalized to <see cref="RefundChannelStatusEnum.None"/> with the comparison rule stated in the raw response.
+    /// The comparison only covers purchase tokens: a Google order number never hits, so the result means "no hit by purchase token" rather than "certainly not refunded".
+    /// A wrong option setting type, a missing package name or a query failure returns a failed result instead of throwing.
+    /// </remarks>
+    /// <param name="context">渠道退款入参聚合，使用其中的渠道交易号；不能为 null / Refund input aggregate whose channel transaction ID is used; must not be null</param>
+    /// <param name="optionSetting">渠道支付配置，必须是 <see cref="GooglePaymentOptionSetting"/>；不能为 null / Channel option setting, which must be a <see cref="GooglePaymentOptionSetting"/>; must not be null</param>
+    /// <param name="httpClient">HTTP 客户端，当前实现未使用 / HTTP client, currently unused</param>
+    /// <returns>退款状态查询结果；失败时携带错误消息 / The refund status query result, which carries the error message on failure</returns>
+    /// <exception cref="ArgumentNullException">当 <paramref name="context"/> 或 <paramref name="optionSetting"/> 为 null 时抛出 / Thrown when <paramref name="context"/> or <paramref name="optionSetting"/> is null</exception>
     public async Task<PaymentChannelRefundQueryResponse> QueryRefundAsync(RefundOrderContext context, IPaymentOptionSetting optionSetting, HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(optionSetting);
@@ -70,6 +102,7 @@ public sealed class GoogleRefundManager : IRefundManager
 
             foreach (var voidedPurchase in voidedPurchases)
             {
+                // 只能按购买令牌匹配：已作废交易不含可用于比对的其它订单标识。
                 if (voidedPurchase.PurchaseToken == context.TransactionId)
                 {
                     return PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.Refunded,
@@ -87,8 +120,15 @@ public sealed class GoogleRefundManager : IRefundManager
     }
 
     /// <summary>
-    /// Google Play 无消费信息上报能力，显式失败。
+    /// 发送消费信息。Google Play 不提供该能力，始终返回携带说明的失败结果，不调用任何接口。
     /// </summary>
+    /// <remarks>
+    /// Sends consumption information. Google Play does not offer this capability, so this always returns a failed result carrying an explanation and calls no API.
+    /// </remarks>
+    /// <param name="context">渠道退款入参聚合，当前实现未使用 / Refund input aggregate, currently unused</param>
+    /// <param name="optionSetting">渠道支付配置，当前实现未使用 / Channel option setting, currently unused</param>
+    /// <param name="httpClient">HTTP 客户端，当前实现未使用 / HTTP client, currently unused</param>
+    /// <returns>始终为失败的消费信息上报结果 / Always a failed consumption information report result</returns>
     public Task<PaymentChannelRefundResponse> SendConsumptionInformationAsync(RefundOrderContext context, IPaymentOptionSetting optionSetting, HttpClient httpClient)
     {
         return Task.FromResult(PaymentChannelRefundResponse.Fail("Google Play 不支持消费信息上报（该能力仅 Apple App Store Server API 提供）"));

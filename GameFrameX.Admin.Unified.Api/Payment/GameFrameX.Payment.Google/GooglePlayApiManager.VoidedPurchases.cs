@@ -9,18 +9,26 @@ using Google.Apis.AndroidPublisher.v3.Data;
 namespace GameFrameX.Payment.Google;
 
 /// <summary>
-/// Google Play 已作废（退款/取消）交易查询：Android Publisher API purchases.voidedpurchases.list 封装。
+/// Google Play 已作废（退款/取消）交易查询：封装 Android Publisher API 的 purchases.voidedpurchases.list。
 /// </summary>
+/// <remarks>
+/// Voided (refunded or cancelled) purchase queries for Google Play: wraps the purchases.voidedpurchases.list endpoint of the Android Publisher API.
+/// </remarks>
 public static partial class GooglePlayApiManager
 {
     /// <summary>
-    /// 查询已作废（退款/取消）交易列表（官方唯一的退款状态查询端点；Google 无商家主动退款 API）。
+    /// 查询已作废（退款/取消）交易列表。这是 Google 官方唯一的退款状态查询端点，Google 未提供商家主动退款接口；
+    /// 只返回单页结果，不做翻页，须先调用 <see cref="InitializeAsync"/> 完成初始化。
     /// </summary>
-    /// <param name="packageName">应用包名</param>
-    /// <param name="startTimeUnixMilliseconds">过滤起始时间（Unix 毫秒，可选；不传则查全量）</param>
-    /// <param name="endTimeUnixMilliseconds">过滤结束时间（Unix 毫秒，可选）</param>
-    /// <param name="maxResults">单页最大条数（默认 100）</param>
-    /// <returns>已作废交易列表（无则空列表）；需先 <see cref="InitializeAsync"/> 初始化服务</returns>
+    /// <remarks>
+    /// Queries the list of voided (refunded or cancelled) purchases. This is the only official refund status endpoint of Google, which offers no merchant-initiated refund API.
+    /// Only one page is returned and no paging is performed; <see cref="InitializeAsync"/> must have been called first.
+    /// </remarks>
+    /// <param name="packageName">应用包名 / Application package name</param>
+    /// <param name="startTimeUnixMilliseconds">过滤起始时间（Unix 毫秒，可选）；为 null 时不限起始时间 / Filter start time (Unix milliseconds, optional); no start limit when null</param>
+    /// <param name="endTimeUnixMilliseconds">过滤结束时间（Unix 毫秒，可选）；为 null 时不限结束时间 / Filter end time (Unix milliseconds, optional); no end limit when null</param>
+    /// <param name="maxResults">单页最大条数，默认 100 / Maximum number of results per page, 100 by default</param>
+    /// <returns>已作废交易列表；没有数据时为空列表。接口调用失败时异常直接向上抛出 / The list of voided purchases, or an empty list when there is none. API failures propagate to the caller</returns>
     public static async Task<IList<VoidedPurchase>> GetVoidedPurchasesAsync(string packageName, long? startTimeUnixMilliseconds = null, long? endTimeUnixMilliseconds = null, int maxResults = 100)
     {
         var request = _androidPublisherService.Purchases.Voidedpurchases.List(packageName);
