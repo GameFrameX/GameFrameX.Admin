@@ -181,6 +181,19 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         return proof.Options.Keys.ToList();
     }
 
+    internal static IPaymentOptionSetting? ForOriginalOrder(ISqlSugarClient database, GameOrderEntity order, string channel)
+    {
+        if (order.PaymentConfigVersionId is not > 0) return null;
+        var version = database.Queryable<GamePaymentConfigVersionEntity>().ClearFilter()
+            .First(v => v.Id == order.PaymentConfigVersionId && v.ApplicationId == order.ApplicationId &&
+                v.PackageId == order.EffectivePackageId && v.PayChannel == channel && v.IsSandbox == order.IsSandbox &&
+                v.RevokedTime == null && v.IsDeleted == false);
+        if (version == null) return null;
+        var plain = PaymentConfigCrypto.DecryptConfigJson(channel, version.ConfigJson);
+        return PaymentVersions.Fingerprint(channel, plain) == version.MerchantFingerprint
+            ? DeserializeOptionSetting(channel, plain) : null;
+    }
+
     private static IPaymentOptionSetting? DeserializeOptionSetting(string channelName, string configJson)
     {
         var optionType = PaymentChannelRegistry.GetOptionType(channelName);

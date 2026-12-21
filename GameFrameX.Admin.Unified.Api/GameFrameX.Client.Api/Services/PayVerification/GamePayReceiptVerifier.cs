@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Integrations.Payment;
 using System.Globalization;
 using System.Text.Json;
 using GameFrameX.Client.Api.GameUserPay.Dto;
@@ -19,6 +20,7 @@ namespace GameFrameX.Client.Api.Services.PayVerification;
 public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
 {
     private readonly IPaymentChannelFactory _paymentChannelFactory;
+    private readonly Func<GameOrderEntity, string, IPaymentOptionSetting?> _originalSetting;
     private readonly IHttpClientFactory _httpClientFactory;
 
     /// <summary>
@@ -26,10 +28,17 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     /// </summary>
     /// <param name="paymentChannelFactory">支付渠道工厂</param>
     /// <param name="httpClientFactory">HTTP 客户端工厂（渠道验真外呼）</param>
-    public GamePayReceiptVerifier(IPaymentChannelFactory paymentChannelFactory, IHttpClientFactory httpClientFactory)
+    public GamePayReceiptVerifier(IPaymentChannelFactory paymentChannelFactory, IHttpClientFactory httpClientFactory, SqlSugar.ISqlSugarClient database)
+        : this(paymentChannelFactory, httpClientFactory)
+    {
+        _originalSetting = (order, channel) => PaymentOptionSettingProvider.ForOriginalOrder(database, order, channel);
+    }
+
+    internal GamePayReceiptVerifier(IPaymentChannelFactory paymentChannelFactory, IHttpClientFactory httpClientFactory)
     {
         _paymentChannelFactory = paymentChannelFactory;
         _httpClientFactory = httpClientFactory;
+        _originalSetting = (_, channel) => paymentChannelFactory.GetOptionSetting(channel);
     }
 
     /// <summary>
@@ -54,7 +63,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             return GamePayVerifyResponse.Rejected("支付渠道处理器未注册: " + channelName);
         }
 
-        var optionSetting = _paymentChannelFactory.GetOptionSetting(channelName);
+        var optionSetting = _originalSetting(order, channelName);
         if (optionSetting == null)
         {
             return GamePayVerifyResponse.Rejected("支付渠道配置未加载: " + channelName);
@@ -85,7 +94,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                     ReceiptData = request.ReceiptData,
                     TransactionId = request.TransactionId,
                     ExpectedProductId = string.IsNullOrWhiteSpace(request.ProductId) ? null : request.ProductId,
-                    IsSandbox = false,
+                    IsSandbox = order.IsSandbox == true,
                 };
             }
             else if (!string.IsNullOrEmpty(request.TransactionId))
@@ -115,7 +124,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                     ReceiptData = string.Empty,
                     TransactionId = request.TransactionId,
                     ExpectedProductId = string.IsNullOrWhiteSpace(request.ProductId) ? null : request.ProductId,
-                    IsSandbox = false,
+                    IsSandbox = order.IsSandbox == true,
                 };
             }
             else
@@ -136,7 +145,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                 ProductId = string.IsNullOrWhiteSpace(request.ProductId) ? productId : request.ProductId,
                 OrderId = order.OrderId,
                 UserId = order.PlayerId,
-                IsSandbox = false,
+                IsSandbox = order.IsSandbox == true,
             };
         }
 
@@ -149,7 +158,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             OrderId = order.OrderId,
             Country = order.Country ?? string.Empty,
             Amount = order.Amount,
-            IsSandbox = false,
+            IsSandbox = order.IsSandbox == true,
         };
         using (var httpClient = _httpClientFactory.CreateClient())
         {
@@ -196,7 +205,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     /// <summary>
     /// 旧协议渠道号 → 渠道名（PaymentChannelRegistry 同名口径）
     /// </summary>
-    private static string MapChannelName(string payChannel)
+    internal static string MapChannelName(string payChannel)
     {
         if (!int.TryParse(payChannel, NumberStyles.Integer, CultureInfo.InvariantCulture, out var legacyPayChannel))
         {

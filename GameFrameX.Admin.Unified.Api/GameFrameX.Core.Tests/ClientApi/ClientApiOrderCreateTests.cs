@@ -46,6 +46,7 @@ public sealed class ClientApiOrderCreateTests
         var factory = new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay"));
         var controller = CreateController(db, factory);
         CommerceTestContext.Attach(controller, db);
+        controller.HttpContext.Items[GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.BoundVersion] = 991L;
 
         var result = await controller.Create(new CreateGameOrderEntityRequest
         {
@@ -67,6 +68,8 @@ public sealed class ClientApiOrderCreateTests
         Assert.Equal("provider-order-1", data.GetProperty("OrderId").GetString());
         Assert.Equal(OrderStatusEnum.Unpaid, saved.Status);
         Assert.Equal(650u, saved.Amount);
+        Assert.Equal(991L, saved.PaymentConfigVersionId);
+        Assert.Equal(saved.Id.ToString(), saved.OrderId);
     }
 
     [Fact]

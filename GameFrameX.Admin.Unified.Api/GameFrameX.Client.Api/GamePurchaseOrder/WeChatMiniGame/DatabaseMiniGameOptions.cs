@@ -55,7 +55,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
             v.PackageId == effective && v.PayChannel == "wechatminigame" && v.IsSandbox == sandbox && v.RevokedTime == null);
         if (row == null) return null;
         var plain = PaymentConfigCrypto.DecryptConfigJson(row.PayChannel, row.ConfigJson);
-        var value = JsonSerializer.Deserialize<WeChatMiniGameOptions>(plain, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var value = JsonSerializer.Deserialize<WeChatMiniGameOptions>(plain, JsonSerializerOptions.Web);
         if (value == null || PaymentVersions.Fingerprint(row.PayChannel, plain) != row.MerchantFingerprint) return null;
         value.ApplicationId = applicationId;
         value.PackageId = source;

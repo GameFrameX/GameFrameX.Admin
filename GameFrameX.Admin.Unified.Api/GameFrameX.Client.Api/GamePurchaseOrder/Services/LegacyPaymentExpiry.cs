@@ -51,7 +51,7 @@ internal sealed class LegacyPaymentExpiry
             var plain = PaymentConfigCrypto.DecryptConfigJson(version.PayChannel, version.ConfigJson);
             if (PaymentVersions.Fingerprint(version.PayChannel, plain) != version.MerchantFingerprint)
                 throw new InvalidOperationException("原商户不匹配");
-            var setting = JsonSerializer.Deserialize<XsollaPayOptionSetting>(plain, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            var setting = JsonSerializer.Deserialize<XsollaPayOptionSetting>(plain, JsonSerializerOptions.Web)
                 ?? throw new InvalidOperationException("缺少原商户配置");
             var external = order.Id.ToString(CultureInfo.InvariantCulture);
             using var client = clients.CreateClient();
