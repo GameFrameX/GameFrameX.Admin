@@ -7,25 +7,33 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The definition of an image with its alternative text.
-/// <para>带有替代文本的图像定义。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/uploadmessageimage</para>
+/// 带有替代文本的图像定义。
 /// </summary>
+/// <remarks>
+/// The definition of an image with its alternative text.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/uploadmessageimage</para>
+/// </remarks>
 public class UploadMessageImage
 {
     /// <summary>
-    /// The unique identifier of an image.
-    /// <para>图像的唯一标识符。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/imageidentifier</para>
+    /// 图像的唯一标识符。
     /// </summary>
+    /// <remarks>
+    /// The unique identifier of an image.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/imageidentifier</para>
+    /// </remarks>
+    /// <value>图像的唯一标识符 / The unique identifier of an image</value>
     public string ImageIdentifier { get; set; } = null!;
 
     /// <summary>
+    /// 您为相应图像提供的替代文本。
+    /// 最大长度：150 个字符
+    /// </summary>
+    /// <remarks>
     /// The alternative text you provide for the corresponding image.
     /// Maximum length: 150 characters
-    /// <para>您为相应图像提供的替代文本。</para>
-    /// <para>最大长度：150 个字符</para>
     /// <para>https://developer.apple.com/documentation/retentionmessaging/alttext</para>
-    /// </summary>
+    /// </remarks>
+    /// <value>您为相应图像提供的替代文本 / The alternative text you provide for the corresponding image</value>
     public string AltText { get; set; } = null!;
 }

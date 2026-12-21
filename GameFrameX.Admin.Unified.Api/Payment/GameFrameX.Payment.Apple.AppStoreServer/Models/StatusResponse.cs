@@ -7,37 +7,51 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that contains the status of an auto-renewable subscription.
-/// <para>包含自动续期订阅状态的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/statusresponse</para>
+/// 包含自动续期订阅状态的响应。
 /// </summary>
+/// <remarks>
+/// A response that contains the status of an auto-renewable subscription.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/statusresponse</para>
+/// </remarks>
 public class StatusResponse
 {
     /// <summary>
-    /// The server environment, either sandbox or production.
-    /// <para>服务器环境，沙盒或生产环境。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/environment</para>
+    /// 服务器环境，沙盒或生产环境。
     /// </summary>
+    /// <remarks>
+    /// The server environment, either sandbox or production.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/environment</para>
+    /// </remarks>
+    /// <value>服务器环境，沙盒或生产环境 / The server environment, either sandbox or production</value>
     public ApplePayEnvironment? Environment { get; set; }
 
     /// <summary>
-    /// The identifier of the app that the subscription belongs to.
-    /// <para>订阅所属应用的标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/bundleid</para>
+    /// 订阅所属应用的标识符。
     /// </summary>
+    /// <remarks>
+    /// The identifier of the app that the subscription belongs to.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/bundleid</para>
+    /// </remarks>
+    /// <value>订阅所属应用的标识符 / The identifier of the app that the subscription belongs to</value>
     public string? BundleId { get; set; }
 
     /// <summary>
-    /// The unique identifier of the app that the subscription belongs to.
-    /// <para>订阅所属应用的唯一标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/appappleid</para>
+    /// 订阅所属应用的唯一标识符。
     /// </summary>
+    /// <remarks>
+    /// The unique identifier of the app that the subscription belongs to.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/appappleid</para>
+    /// </remarks>
+    /// <value>订阅所属应用的唯一标识符 / The unique identifier of the app that the subscription belongs to</value>
     public long? AppAppleId { get; set; }
 
     /// <summary>
-    /// A list of subscription groups that contain the subscription.
-    /// <para>包含订阅的订阅组列表。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/subscriptiongroupidentifieritem</para>
+    /// 包含订阅的订阅组列表。
     /// </summary>
+    /// <remarks>
+    /// A list of subscription groups that contain the subscription.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/subscriptiongroupidentifieritem</para>
+    /// </remarks>
+    /// <value>包含订阅的订阅组列表 / A list of subscription groups that contain the subscription</value>
     public List<SubscriptionGroupIdentifierItem>? Data { get; set; }
 }

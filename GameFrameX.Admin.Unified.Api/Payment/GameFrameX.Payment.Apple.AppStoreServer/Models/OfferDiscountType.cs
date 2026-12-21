@@ -9,34 +9,44 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The payment mode for a discount offer on an In-App Purchase.
-/// <para>应用内购买折扣优惠的支付模式。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/offerdiscounttype</para>
+/// 应用内购买折扣优惠的支付模式。
 /// </summary>
+/// <remarks>
+/// The payment mode for a discount offer on an In-App Purchase.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/offerdiscounttype</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OfferDiscountType
 {
     /// <summary>
-    /// A payment mode of a product discount that indicates a free trial.
-    /// <para>指示免费试用的产品折扣支付模式。</para>
+    /// 指示免费试用的产品折扣支付模式。
     /// </summary>
+    /// <remarks>
+    /// A payment mode of a product discount that indicates a free trial.
+    /// </remarks>
     FREE_TRIAL,
 
     /// <summary>
-    /// A payment mode of a product discount that customers pay over a single or multiple billing periods.
-    /// <para>客户在一个或多个计费周期内支付的产品折扣支付模式。</para>
+    /// 客户在一个或多个计费周期内支付的产品折扣支付模式。
     /// </summary>
+    /// <remarks>
+    /// A payment mode of a product discount that customers pay over a single or multiple billing periods.
+    /// </remarks>
     PAY_AS_YOU_GO,
 
     /// <summary>
-    /// A payment mode of a product discount that customers pay up front.
-    /// <para>客户预付的产品折扣支付模式。</para>
+    /// 客户预付的产品折扣支付模式。
     /// </summary>
+    /// <remarks>
+    /// A payment mode of a product discount that customers pay up front.
+    /// </remarks>
     PAY_UP_FRONT,
 
     /// <summary>
-    /// A payment mode of a product discount that customers pay once.
-    /// <para>客户一次性支付的产品折扣支付模式。</para>
+    /// 客户一次性支付的产品折扣支付模式。
     /// </summary>
+    /// <remarks>
+    /// A payment mode of a product discount that customers pay once.
+    /// </remarks>
     ONE_TIME,
 }

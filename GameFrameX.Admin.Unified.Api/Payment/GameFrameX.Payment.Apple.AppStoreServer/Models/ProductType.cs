@@ -9,37 +9,47 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// An optional filter that indicates the product type to include in the transaction history.
-/// <para>指示要包含在交易历史记录中的产品类型的可选过滤器。</para>
+/// 指示要包含在交易历史记录中的产品类型的可选过滤器。
 /// </summary>
+/// <remarks>
+/// An optional filter that indicates the product type to include in the transaction history.
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ProductType
 {
     /// <summary>
-    /// An auto-renewable subscription.
-    /// <para>自动续期订阅。</para>
+    /// 自动续期订阅。
     /// </summary>
+    /// <remarks>
+    /// An auto-renewable subscription.
+    /// </remarks>
     [JsonStringEnumMemberName("AUTO_RENEWABLE")]
     AUTO_RENEWABLE,
 
     /// <summary>
-    /// A non-renewable subscription.
-    /// <para>非续期订阅。</para>
+    /// 非续期订阅。
     /// </summary>
+    /// <remarks>
+    /// A non-renewable subscription.
+    /// </remarks>
     [JsonStringEnumMemberName("NON_RENEWABLE")]
     NON_RENEWABLE,
 
     /// <summary>
-    /// A consumable in-app purchase.
-    /// <para>消耗型应用内购买。</para>
+    /// 消耗型应用内购买。
     /// </summary>
+    /// <remarks>
+    /// A consumable in-app purchase.
+    /// </remarks>
     [JsonStringEnumMemberName("CONSUMABLE")]
     CONSUMABLE,
 
     /// <summary>
-    /// A non-consumable in-app purchase.
-    /// <para>非消耗型应用内购买。</para>
+    /// 非消耗型应用内购买。
     /// </summary>
+    /// <remarks>
+    /// A non-consumable in-app purchase.
+    /// </remarks>
     [JsonStringEnumMemberName("NON_CONSUMABLE")]
     NON_CONSUMABLE,
 }

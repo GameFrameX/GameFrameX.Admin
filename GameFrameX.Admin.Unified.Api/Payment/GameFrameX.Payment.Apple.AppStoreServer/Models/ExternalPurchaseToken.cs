@@ -7,37 +7,51 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The payload data that contains an external purchase token.
-/// <para>包含外部购买令牌的负载数据。</para>
-/// <para>https://developer.apple.com/documentation/appstoreservernotifications/externalpurchasetoken</para>
+/// 包含外部购买令牌的负载数据。
 /// </summary>
+/// <remarks>
+/// The payload data that contains an external purchase token.
+/// <para>https://developer.apple.com/documentation/appstoreservernotifications/externalpurchasetoken</para>
+/// </remarks>
 public class ExternalPurchaseToken
 {
     /// <summary>
-    /// The field of an external purchase token that uniquely identifies the token.
-    /// <para>唯一标识令牌的外部购买令牌字段。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/externalpurchaseid</para>
+    /// 唯一标识令牌的外部购买令牌字段。
     /// </summary>
+    /// <remarks>
+    /// The field of an external purchase token that uniquely identifies the token.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/externalpurchaseid</para>
+    /// </remarks>
+    /// <value>唯一标识令牌的外部购买令牌字段 / The field of an external purchase token that uniquely identifies the token</value>
     public string ExternalPurchaseId { get; set; } = null!;
 
     /// <summary>
-    /// The field of an external purchase token that contains the UNIX date, in milliseconds, when the system created the token.
-    /// <para>包含系统创建令牌时的 UNIX 日期（以毫秒为单位）的外部购买令牌字段。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/tokencreationdate</para>
+    /// 包含系统创建令牌时的 UNIX 日期（以毫秒为单位）的外部购买令牌字段。
     /// </summary>
+    /// <remarks>
+    /// The field of an external purchase token that contains the UNIX date, in milliseconds, when the system created the token.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/tokencreationdate</para>
+    /// </remarks>
+    /// <value>包含系统创建令牌时的 UNIX 日期（以毫秒为单位）的外部购买令牌字段 / The field of an external purchase token that contains the UNIX date, in milliseconds, when the system created the token</value>
     public long? TokenCreationDate { get; set; }
 
     /// <summary>
-    /// The unique identifier of an app in the App Store.
-    /// <para>App Store 中应用的唯一标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/appappleid</para>
+    /// App Store 中应用的唯一标识符。
     /// </summary>
+    /// <remarks>
+    /// The unique identifier of an app in the App Store.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/appappleid</para>
+    /// </remarks>
+    /// <value>App Store 中应用的唯一标识符 / The unique identifier of an app in the App Store</value>
     public long? AppAppleId { get; set; }
 
     /// <summary>
-    /// The bundle identifier of an app.
-    /// <para>应用的 Bundle ID。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleid</para>
+    /// 应用的 Bundle ID。
     /// </summary>
+    /// <remarks>
+    /// The bundle identifier of an app.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleid</para>
+    /// </remarks>
+    /// <value>应用的 Bundle ID / The bundle identifier of an app</value>
     public string BundleId { get; set; } = null!;
 }

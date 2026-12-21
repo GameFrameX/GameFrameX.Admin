@@ -7,57 +7,75 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A value that indicates the amount of time that the customer used the app.
-/// <para>指示客户使用应用的时间量的值。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/playtime</para>
+/// 指示客户使用应用的时间量的值。
 /// </summary>
+/// <remarks>
+/// A value that indicates the amount of time that the customer used the app.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/playtime</para>
+/// </remarks>
 public enum PlayTime
 {
     /// <summary>
-    /// The play time is undeclared.
-    /// <para>使用时间未声明。</para>
+    /// 使用时间未声明。
     /// </summary>
+    /// <remarks>
+    /// The play time is undeclared.
+    /// </remarks>
     UNDECLARED = 0,
 
     /// <summary>
-    /// The play time is between 0 and 5 minutes.
-    /// <para>使用时间在 0 到 5 分钟之间。</para>
+    /// 使用时间在 0 到 5 分钟之间。
     /// </summary>
+    /// <remarks>
+    /// The play time is between 0 and 5 minutes.
+    /// </remarks>
     ZERO_TO_FIVE_MINUTES = 1,
 
     /// <summary>
-    /// The play time is between 5 and 60 minutes.
-    /// <para>使用时间在 5 到 60 分钟之间。</para>
+    /// 使用时间在 5 到 60 分钟之间。
     /// </summary>
+    /// <remarks>
+    /// The play time is between 5 and 60 minutes.
+    /// </remarks>
     FIVE_TO_SIXTY_MINUTES = 2,
 
     /// <summary>
-    /// The play time is between 1 and 6 hours.
-    /// <para>使用时间在 1 到 6 小时之间。</para>
+    /// 使用时间在 1 到 6 小时之间。
     /// </summary>
+    /// <remarks>
+    /// The play time is between 1 and 6 hours.
+    /// </remarks>
     ONE_TO_SIX_HOURS = 3,
 
     /// <summary>
-    /// The play time is between 6 and 24 hours.
-    /// <para>使用时间在 6 到 24 小时之间。</para>
+    /// 使用时间在 6 到 24 小时之间。
     /// </summary>
+    /// <remarks>
+    /// The play time is between 6 and 24 hours.
+    /// </remarks>
     SIX_HOURS_TO_TWENTY_FOUR_HOURS = 4,
 
     /// <summary>
-    /// The play time is between 1 and 4 days.
-    /// <para>使用时间在 1 到 4 天之间。</para>
+    /// 使用时间在 1 到 4 天之间。
     /// </summary>
+    /// <remarks>
+    /// The play time is between 1 and 4 days.
+    /// </remarks>
     ONE_DAY_TO_FOUR_DAYS = 5,
 
     /// <summary>
-    /// The play time is between 4 and 16 days.
-    /// <para>使用时间在 4 到 16 天之间。</para>
+    /// 使用时间在 4 到 16 天之间。
     /// </summary>
+    /// <remarks>
+    /// The play time is between 4 and 16 days.
+    /// </remarks>
     FOUR_DAYS_TO_SIXTEEN_DAYS = 6,
 
     /// <summary>
-    /// The play time is over 16 days.
-    /// <para>使用时间超过 16 天。</para>
+    /// 使用时间超过 16 天。
     /// </summary>
+    /// <remarks>
+    /// The play time is over 16 days.
+    /// </remarks>
     OVER_SIXTEEN_DAYS = 7,
 }

@@ -7,44 +7,61 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The request body that contains subscription-renewal-extension data to apply for all eligible active subscribers.
-/// <para>包含用于申请所有符合条件的活跃订阅者的订阅续期延长数据的请求体。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/massextendrenewaldaterequest</para>
+/// 包含用于申请所有符合条件的活跃订阅者的订阅续期延长数据的请求体。
 /// </summary>
+/// <remarks>
+/// The request body that contains subscription-renewal-extension data to apply for all eligible active subscribers.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/massextendrenewaldaterequest</para>
+/// </remarks>
 public sealed class MassExtendRenewalDateRequest
 {
     /// <summary>
-    /// The number of days to extend the subscription renewal date.
-    /// <para>延长订阅续期日期的天数。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendbydays</para>
+    /// 延长订阅续期日期的天数。
     /// </summary>
+    /// <remarks>
+    /// The number of days to extend the subscription renewal date.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendbydays</para>
+    /// </remarks>
+    /// <value>延长订阅续期日期的天数 / The number of days to extend the subscription renewal date</value>
     public int? ExtendByDays { get; set; }
 
     /// <summary>
-    /// The reason code for the subscription-renewal-date extension.
-    /// <para>订阅续期日期延长的原因代码。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendreasoncode</para>
+    /// 订阅续期日期延长的原因代码。
     /// </summary>
+    /// <remarks>
+    /// The reason code for the subscription-renewal-date extension.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendreasoncode</para>
+    /// </remarks>
+    /// <value>订阅续期日期延长的原因代码 / The reason code for the subscription-renewal-date extension</value>
     public ExtendReasonCode? ExtendReasonCode { get; set; }
 
     /// <summary>
-    /// A string that contains a unique identifier you provide to track each subscription-renewal-date extension request.
-    /// <para>包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// 包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串。
     /// </summary>
+    /// <remarks>
+    /// A string that contains a unique identifier you provide to track each subscription-renewal-date extension request.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// </remarks>
+    /// <value>包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串 / A string that contains a unique identifier you provide to track each subscription-renewal-date extension request</value>
     public string? RequestIdentifier { get; set; }
 
     /// <summary>
-    /// A list of storefront country codes you provide to limit the storefronts for a subscription-renewal-date extension.
-    /// <para>您提供的店面国家/地区代码列表，用于限制订阅续期日期延长的店面。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/storefrontcountrycodes</para>
+    /// 您提供的店面国家/地区代码列表，用于限制订阅续期日期延长的店面。
     /// </summary>
+    /// <remarks>
+    /// A list of storefront country codes you provide to limit the storefronts for a subscription-renewal-date extension.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/storefrontcountrycodes</para>
+    /// </remarks>
+    /// <value>您提供的店面国家/地区代码列表，用于限制订阅续期日期延长的店面 / A list of storefront country codes you provide to limit the storefronts for a subscription-renewal-date extension</value>
     public List<string>? StorefrontCountryCodes { get; set; }
 
     /// <summary>
-    /// The unique identifier for the product, that you create in App Store Connect.
-    /// <para>您在 App Store Connect 中创建的产品的唯一标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/productid</para>
+    /// 您在 App Store Connect 中创建的产品的唯一标识符。
     /// </summary>
+    /// <remarks>
+    /// The unique identifier for the product, that you create in App Store Connect.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/productid</para>
+    /// </remarks>
+    /// <value>您在 App Store Connect 中创建的产品的唯一标识符 / The unique identifier for the product, that you create in App Store Connect</value>
     public string? ProductId { get; set; }
 }

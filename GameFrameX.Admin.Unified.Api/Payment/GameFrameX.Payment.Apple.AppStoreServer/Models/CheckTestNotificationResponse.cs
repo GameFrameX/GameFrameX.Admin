@@ -7,23 +7,31 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that contains the contents of the test notification sent by the App Store server and the result from your server.
-/// <para>包含 App Store 服务器发送的测试通知内容以及您服务器结果的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/checktestnotificationresponse</para>
+/// 包含 App Store 服务器发送的测试通知内容以及您服务器结果的响应。
 /// </summary>
+/// <remarks>
+/// A response that contains the contents of the test notification sent by the App Store server and the result from your server.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/checktestnotificationresponse</para>
+/// </remarks>
 public class CheckTestNotificationResponse
 {
     /// <summary>
-    /// A cryptographically signed payload, in JSON Web Signature (JWS) format, containing the response body for a version 2 notification.
-    /// <para>包含版本 2 通知响应主体的加密签名负载，采用 JSON Web 签名 (JWS) 格式。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedpayload</para>
+    /// 包含版本 2 通知响应主体的加密签名负载，采用 JSON Web 签名 (JWS) 格式。
     /// </summary>
+    /// <remarks>
+    /// A cryptographically signed payload, in JSON Web Signature (JWS) format, containing the response body for a version 2 notification.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedpayload</para>
+    /// </remarks>
+    /// <value>包含版本 2 通知响应主体的加密签名负载，采用 JSON Web 签名 (JWS) 格式 / A cryptographically signed payload, in JSON Web Signature (JWS) format, containing the response body for a version 2 notification</value>
     public string SignedPayload { get; set; } = null!;
 
     /// <summary>
-    /// An array of information the App Store server records for its attempts to send the TEST notification to your server. The array may contain a maximum of six sendAttemptItem objects.
-    /// <para>App Store 服务器记录的向您的服务器发送 TEST 通知的尝试信息数组。该数组最多包含六个 sendAttemptItem 对象。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptitem</para>
+    /// App Store 服务器记录的向您的服务器发送 TEST 通知的尝试信息数组。该数组最多包含六个 sendAttemptItem 对象。
     /// </summary>
+    /// <remarks>
+    /// An array of information the App Store server records for its attempts to send the TEST notification to your server. The array may contain a maximum of six sendAttemptItem objects.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptitem</para>
+    /// </remarks>
+    /// <value>App Store 服务器记录的向您的服务器发送 TEST 通知的尝试信息数组。该数组最多包含六个 sendAttemptItem 对象 / An array of information the App Store server records for its attempts to send the TEST notification to your server. The array may contain a maximum of six sendAttemptItem objects</value>
     public List<SendAttemptItem> SendAttempts { get; set; } = null!;
 }

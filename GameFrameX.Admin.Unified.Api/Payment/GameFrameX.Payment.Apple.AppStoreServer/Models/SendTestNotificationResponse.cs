@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that contains the test notification token.
-/// <para>包含测试通知令牌的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/sendtestnotificationresponse</para>
+/// 包含测试通知令牌的响应。
 /// </summary>
+/// <remarks>
+/// A response that contains the test notification token.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/sendtestnotificationresponse</para>
+/// </remarks>
 public class SendTestNotificationResponse
 {
     /// <summary>
-    /// A unique identifier for a notification test that the App Store server sets.
-    /// <para>App Store 服务器设置的通知测试的唯一标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/testnotificationtoken</para>
+    /// App Store 服务器设置的通知测试的唯一标识符。
     /// </summary>
+    /// <remarks>
+    /// A unique identifier for a notification test that the App Store server sets.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/testnotificationtoken</para>
+    /// </remarks>
+    /// <value>App Store 服务器设置的通知测试的唯一标识符 / A unique identifier for a notification test that the App Store server sets</value>
     public string? TestNotificationToken { get; set; }
 }

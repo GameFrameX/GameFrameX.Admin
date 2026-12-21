@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The response body the App Store server sends to your notification endpoint.
-/// <para>App Store 服务器发送到您的通知端点的响应体。</para>
-/// <para>https://developer.apple.com/documentation/appstoreservernotifications/responsebodyv2</para>
+/// App Store 服务器发送到您的通知端点的响应体。
 /// </summary>
+/// <remarks>
+/// The response body the App Store server sends to your notification endpoint.
+/// <para>https://developer.apple.com/documentation/appstoreservernotifications/responsebodyv2</para>
+/// </remarks>
 public class ResponseBodyV2
 {
     /// <summary>
-    /// The payload in JSON Web Signature (JWS) format, signed by the App Store.
-    /// <para>由 App Store 签名的 JSON Web 签名 (JWS) 格式的负载。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedpayload</para>
+    /// 由 App Store 签名的 JSON Web 签名 (JWS) 格式的负载。
     /// </summary>
+    /// <remarks>
+    /// The payload in JSON Web Signature (JWS) format, signed by the App Store.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedpayload</para>
+    /// </remarks>
+    /// <value>由 App Store 签名的 JSON Web 签名 (JWS) 格式的负载 / The payload in JSON Web Signature (JWS) format, signed by the App Store</value>
     public string? SignedPayload { get; set; }
 }

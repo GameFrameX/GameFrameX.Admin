@@ -7,23 +7,31 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A message identifier and status information for a message.
-/// <para>消息的标识符和状态信息。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/getmessagelistresponseitem</para>
+/// 消息的标识符和状态信息。
 /// </summary>
+/// <remarks>
+/// A message identifier and status information for a message.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/getmessagelistresponseitem</para>
+/// </remarks>
 public class GetMessageListResponseItem
 {
     /// <summary>
-    /// The identifier of the message.
-    /// <para>消息的标识符。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/messageidentifier</para>
+    /// 消息的标识符。
     /// </summary>
+    /// <remarks>
+    /// The identifier of the message.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/messageidentifier</para>
+    /// </remarks>
+    /// <value>消息的标识符 / The identifier of the message</value>
     public string MessageIdentifier { get; set; } = null!;
 
     /// <summary>
-    /// The status of the message.
-    /// <para>消息的状态。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/messagestate</para>
+    /// 消息的状态。
     /// </summary>
+    /// <remarks>
+    /// The status of the message.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/messagestate</para>
+    /// </remarks>
+    /// <value>消息的状态 / The status of the message</value>
     public MessageState? MessageState { get; set; }
 }

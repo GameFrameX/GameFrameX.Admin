@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The request body that contains the default configuration information.
-/// <para>包含默认配置信息的请求体。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/defaultconfigurationrequest</para>
+/// 包含默认配置信息的请求体。
 /// </summary>
+/// <remarks>
+/// The request body that contains the default configuration information.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/defaultconfigurationrequest</para>
+/// </remarks>
 public sealed class DefaultConfigurationRequest
 {
     /// <summary>
-    /// The message identifier of the message to configure as a default message.
-    /// <para>配置为默认消息的消息标识符。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/messageidentifier</para>
+    /// 配置为默认消息的消息标识符。
     /// </summary>
+    /// <remarks>
+    /// The message identifier of the message to configure as a default message.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/messageidentifier</para>
+    /// </remarks>
+    /// <value>配置为默认消息的消息标识符 / The message identifier of the message to configure as a default message</value>
     public string? MessageIdentifier { get; set; }
 }

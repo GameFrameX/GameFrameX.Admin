@@ -7,27 +7,35 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The platform on which the customer consumed the in-app purchase.
-/// <para>客户消耗应用内购买的平台。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/platform</para>
+/// 客户消耗应用内购买的平台。
 /// </summary>
+/// <remarks>
+/// The platform on which the customer consumed the in-app purchase.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/platform</para>
+/// </remarks>
 public enum Platform
 {
     /// <summary>
-    /// The platform is undeclared.
-    /// <para>平台未声明。</para>
+    /// 平台未声明。
     /// </summary>
+    /// <remarks>
+    /// The platform is undeclared.
+    /// </remarks>
     UNDECLARED = 0,
 
     /// <summary>
-    /// The platform is Apple.
-    /// <para>Apple 平台。</para>
+    /// Apple 平台。
     /// </summary>
+    /// <remarks>
+    /// The platform is Apple.
+    /// </remarks>
     APPLE = 1,
 
     /// <summary>
-    /// The platform is non-Apple.
-    /// <para>非 Apple 平台。</para>
+    /// 非 Apple 平台。
     /// </summary>
+    /// <remarks>
+    /// The platform is non-Apple.
+    /// </remarks>
     NON_APPLE = 2,
 }

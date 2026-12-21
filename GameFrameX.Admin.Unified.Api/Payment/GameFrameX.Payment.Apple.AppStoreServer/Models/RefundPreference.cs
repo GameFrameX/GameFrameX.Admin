@@ -9,28 +9,36 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A value that indicates your preferred outcome for the refund request.
-/// <para>指示您对退款请求的首选结果的值。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/refundpreference</para>
+/// 指示您对退款请求的首选结果的值。
 /// </summary>
+/// <remarks>
+/// A value that indicates your preferred outcome for the refund request.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/refundpreference</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RefundPreference
 {
     /// <summary>
-    /// Decline the refund request.
-    /// <para>拒绝退款请求。</para>
+    /// 拒绝退款请求。
     /// </summary>
+    /// <remarks>
+    /// Decline the refund request.
+    /// </remarks>
     DECLINE,
 
     /// <summary>
-    /// Grant the refund request.
-    /// <para>同意退款请求。</para>
+    /// 同意退款请求。
     /// </summary>
+    /// <remarks>
+    /// Grant the refund request.
+    /// </remarks>
     GRANT_FULL,
 
     /// <summary>
-    /// Grant the refund request.
-    /// <para>同意退款请求。</para>
+    /// 同意退款请求。
     /// </summary>
+    /// <remarks>
+    /// Grant the refund request.
+    /// </remarks>
     GRANT_PRORATED,
 }

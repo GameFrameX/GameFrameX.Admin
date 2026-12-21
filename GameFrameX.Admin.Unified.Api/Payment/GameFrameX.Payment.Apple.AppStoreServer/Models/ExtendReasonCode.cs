@@ -7,33 +7,43 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The code of the reason for the subscription-renewal-date extension.
-/// <para>延长订阅续期日期的原因代码。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/extendreasoncode</para>
+/// 延长订阅续期日期的原因代码。
 /// </summary>
+/// <remarks>
+/// The code of the reason for the subscription-renewal-date extension.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/extendreasoncode</para>
+/// </remarks>
 public enum ExtendReasonCode
 {
     /// <summary>
-    /// Undeclared; no information provided.
-    /// <para>未声明；未提供信息。</para>
+    /// 未声明；未提供信息。
     /// </summary>
+    /// <remarks>
+    /// Undeclared; no information provided.
+    /// </remarks>
     UNDECLARED = 0,
 
     /// <summary>
-    /// The customer canceled the subscription because of a service issue or outage.
-    /// <para>客户因服务问题或中断而取消订阅。</para>
+    /// 客户因服务问题或中断而取消订阅。
     /// </summary>
+    /// <remarks>
+    /// The customer canceled the subscription because of a service issue or outage.
+    /// </remarks>
     CUSTOMER_SATISFACTION = 1,
 
     /// <summary>
-    /// The customer canceled the subscription for another reason.
-    /// <para>客户因其他原因取消订阅。</para>
+    /// 客户因其他原因取消订阅。
     /// </summary>
+    /// <remarks>
+    /// The customer canceled the subscription for another reason.
+    /// </remarks>
     OTHER = 2,
 
     /// <summary>
-    /// The customer canceled the subscription because of a service issue or outage.
-    /// <para>客户因服务问题或中断而取消订阅。</para>
+    /// 客户因服务问题或中断而取消订阅。
     /// </summary>
+    /// <remarks>
+    /// The customer canceled the subscription because of a service issue or outage.
+    /// </remarks>
     SERVICE_ISSUE_OR_OUTAGE = 3,
 }

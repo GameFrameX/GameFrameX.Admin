@@ -9,23 +9,29 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// An optional sort order for the transaction history records.
-/// <para>交易历史记录的可选排序顺序。</para>
+/// 交易历史记录的可选排序顺序。
 /// </summary>
+/// <remarks>
+/// An optional sort order for the transaction history records.
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum Order
 {
     /// <summary>
-    /// Ascending order.
-    /// <para>升序。</para>
+    /// 升序。
     /// </summary>
+    /// <remarks>
+    /// Ascending order.
+    /// </remarks>
     [JsonStringEnumMemberName("ASCENDING")]
     ASCENDING,
 
     /// <summary>
-    /// Descending order.
-    /// <para>降序。</para>
+    /// 降序。
     /// </summary>
+    /// <remarks>
+    /// Descending order.
+    /// </remarks>
     [JsonStringEnumMemberName("DESCENDING")]
     DESCENDING,
 }

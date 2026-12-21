@@ -9,28 +9,36 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The approval state of an image.
-/// <para>图像的审批状态。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/imagestate</para>
+/// 图像的审批状态。
 /// </summary>
+/// <remarks>
+/// The approval state of an image.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/imagestate</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ImageState
 {
     /// <summary>
-    /// The image is pending review.
-    /// <para>等待审核。</para>
+    /// 等待审核。
     /// </summary>
+    /// <remarks>
+    /// The image is pending review.
+    /// </remarks>
     PENDING_REVIEW,
 
     /// <summary>
-    /// The image is approved.
-    /// <para>已批准。</para>
+    /// 已批准。
     /// </summary>
+    /// <remarks>
+    /// The image is approved.
+    /// </remarks>
     APPROVED,
 
     /// <summary>
-    /// The image is rejected.
-    /// <para>已拒绝。</para>
+    /// 已拒绝。
     /// </summary>
+    /// <remarks>
+    /// The image is rejected.
+    /// </remarks>
     REJECTED,
 }

@@ -7,30 +7,41 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that contains a list of refunded transactions for a user.
-/// <para>包含用户已退款交易列表的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/refundhistoryresponse</para>
+/// 包含用户已退款交易列表的响应。
 /// </summary>
+/// <remarks>
+/// A response that contains a list of refunded transactions for a user.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/refundhistoryresponse</para>
+/// </remarks>
 public class RefundHistoryResponse
 {
     /// <summary>
-    /// A list of up to 20 JWS transactions, or an empty array if the customer hasn't received any refunds in your app. The transactions are sorted in ascending order by revocationDate.
-    /// <para>最多 20 个 JWS 交易的列表，如果客户在您的应用中未收到任何退款，则为空数组。交易按 revocationDate 升序排序。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/signedtransactions</para>
+    /// 最多 20 个 JWS 交易的列表，如果客户在您的应用中未收到任何退款，则为空数组。交易按 revocationDate 升序排序。
     /// </summary>
+    /// <remarks>
+    /// A list of up to 20 JWS transactions, or an empty array if the customer hasn't received any refunds in your app. The transactions are sorted in ascending order by revocationDate.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/signedtransactions</para>
+    /// </remarks>
+    /// <value>最多 20 个 JWS 交易的列表，如果客户在您的应用中未收到任何退款，则为空数组。交易按 revocationDate 升序排序 / A list of up to 20 JWS transactions, or an empty array if the customer hasn't received any refunds in your app. The transactions are sorted in ascending order by revocationDate</value>
     public List<string>? SignedTransactions { get; set; }
 
     /// <summary>
-    /// A token you use in a query to request the next set of transactions for the customer.
-    /// <para>您在查询中使用的令牌，用于请求客户的下一组交易。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/revision</para>
+    /// 您在查询中使用的令牌，用于请求客户的下一组交易。
     /// </summary>
+    /// <remarks>
+    /// A token you use in a query to request the next set of transactions for the customer.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/revision</para>
+    /// </remarks>
+    /// <value>您在查询中使用的令牌，用于请求客户的下一组交易 / A token you use in a query to request the next set of transactions for the customer</value>
     public string? Revision { get; set; }
 
     /// <summary>
-    /// A Boolean value indicating whether the App Store has more transaction data.
-    /// <para>一个布尔值，指示 App Store 是否有更多交易数据。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/hasmore</para>
+    /// 一个布尔值，指示 App Store 是否有更多交易数据。
     /// </summary>
+    /// <remarks>
+    /// A Boolean value indicating whether the App Store has more transaction data.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/hasmore</para>
+    /// </remarks>
+    /// <value>一个布尔值，指示 App Store 是否有更多交易数据 / A Boolean value indicating whether the App Store has more transaction data</value>
     public bool? HasMore { get; set; }
 }

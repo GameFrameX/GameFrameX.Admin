@@ -7,21 +7,27 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The reason for a refunded transaction.
-/// <para>退款交易的原因。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/revocationreason</para>
+/// 退款交易的原因。
 /// </summary>
+/// <remarks>
+/// The reason for a refunded transaction.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/revocationreason</para>
+/// </remarks>
 public enum RevocationReason
 {
     /// <summary>
-    /// The App Store refunded the transaction on behalf of the customer for other reasons, for example, an accidental purchase.
-    /// <para>App Store 代表客户出于其他原因（例如意外购买）退款了交易。</para>
+    /// App Store 代表客户出于其他原因（例如意外购买）退款了交易。
     /// </summary>
+    /// <remarks>
+    /// The App Store refunded the transaction on behalf of the customer for other reasons, for example, an accidental purchase.
+    /// </remarks>
     REFUNDED_FOR_OTHER_REASON = 0,
 
     /// <summary>
-    /// The App Store refunded the transaction on behalf of the customer due to an actual or perceived issue within your app.
-    /// <para>由于您的应用内存在实际或感知到的问题，App Store 代表客户退款了交易。</para>
+    /// 由于您的应用内存在实际或感知到的问题，App Store 代表客户退款了交易。
     /// </summary>
+    /// <remarks>
+    /// The App Store refunded the transaction on behalf of the customer due to an actual or perceived issue within your app.
+    /// </remarks>
     REFUNDED_DUE_TO_ISSUE = 1,
 }

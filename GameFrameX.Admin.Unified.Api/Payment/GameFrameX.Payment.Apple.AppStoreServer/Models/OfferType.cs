@@ -7,33 +7,43 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The type of offer.
-/// <para>优惠类型。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/offertype</para>
+/// 优惠类型。
 /// </summary>
+/// <remarks>
+/// The type of offer.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/offertype</para>
+/// </remarks>
 public enum OfferType
 {
     /// <summary>
-    /// An introductory offer.
-    /// <para>推介优惠。</para>
+    /// 推介优惠。
     /// </summary>
+    /// <remarks>
+    /// An introductory offer.
+    /// </remarks>
     INTRODUCTORY_OFFER = 1,
 
     /// <summary>
-    /// A promotional offer.
-    /// <para>促销优惠。</para>
+    /// 促销优惠。
     /// </summary>
+    /// <remarks>
+    /// A promotional offer.
+    /// </remarks>
     PROMOTIONAL_OFFER = 2,
 
     /// <summary>
-    /// An offer with a subscription offer code.
-    /// <para>带有订阅优惠代码的优惠。</para>
+    /// 带有订阅优惠代码的优惠。
     /// </summary>
+    /// <remarks>
+    /// An offer with a subscription offer code.
+    /// </remarks>
     OFFER_CODE = 3,
 
     /// <summary>
-    /// A win-back offer.
-    /// <para>赢回优惠。</para>
+    /// 赢回优惠。
     /// </summary>
+    /// <remarks>
+    /// A win-back offer.
+    /// </remarks>
     WIN_BACK_OFFER = 4,
 }

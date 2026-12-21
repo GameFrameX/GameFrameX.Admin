@@ -7,23 +7,31 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The success or error information the App Store server records when it attempts to send a server notification to your server.
-/// <para>App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptitem</para>
+/// App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息。
 /// </summary>
+/// <remarks>
+/// The success or error information the App Store server records when it attempts to send a server notification to your server.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptitem</para>
+/// </remarks>
 public class SendAttemptItem
 {
     /// <summary>
-    /// The date the App Store server attempts to send a notification.
-    /// <para>App Store 服务器尝试发送通知的日期。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/attemptdate</para>
+    /// App Store 服务器尝试发送通知的日期。
     /// </summary>
+    /// <remarks>
+    /// The date the App Store server attempts to send a notification.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/attemptdate</para>
+    /// </remarks>
+    /// <value>App Store 服务器尝试发送通知的日期 / The date the App Store server attempts to send a notification</value>
     public long? AttemptDate { get; set; }
 
     /// <summary>
-    /// The success or error information the App Store server records when it attempts to send a server notification to your server.
-    /// <para>App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptresult</para>
+    /// App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息。
     /// </summary>
+    /// <remarks>
+    /// The success or error information the App Store server records when it attempts to send a server notification to your server.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptresult</para>
+    /// </remarks>
+    /// <value>App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息 / The success or error information the App Store server records when it attempts to send a server notification to your server</value>
     public SendAttemptResult? SendAttemptResult { get; set; }
 }

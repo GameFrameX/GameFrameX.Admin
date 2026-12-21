@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The request body that contains an app account token value.
-/// <para>包含应用帐户令牌值的请求体。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/updateappaccounttokenrequest</para>
+/// 包含应用帐户令牌值的请求体。
 /// </summary>
+/// <remarks>
+/// The request body that contains an app account token value.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/updateappaccounttokenrequest</para>
+/// </remarks>
 public class UpdateAppAccountTokenRequest
 {
     /// <summary>
-    /// The UUID that an app optionally generates to map a customer's in-app purchase with its resulting App Store transaction.
-    /// <para>应用可选生成的 UUID，用于将客户的应用内购买与其产生的 App Store 交易映射。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/appaccounttoken</para>
+    /// 应用可选生成的 UUID，用于将客户的应用内购买与其产生的 App Store 交易映射。
     /// </summary>
+    /// <remarks>
+    /// The UUID that an app optionally generates to map a customer's in-app purchase with its resulting App Store transaction.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/appaccounttoken</para>
+    /// </remarks>
+    /// <value>应用可选生成的 UUID，用于将客户的应用内购买与其产生的 App Store 交易映射 / The UUID that an app optionally generates to map a customer's in-app purchase with its resulting App Store transaction</value>
     public string AppAccountToken { get; set; } = null!;
 }

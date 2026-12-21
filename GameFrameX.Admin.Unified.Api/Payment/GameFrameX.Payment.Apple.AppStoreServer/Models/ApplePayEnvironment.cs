@@ -9,34 +9,44 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The server environment, either sandbox or production.
-/// <para>服务器环境，沙盒或生产环境。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/environment</para>
+/// 服务器环境，沙盒或生产环境。
 /// </summary>
+/// <remarks>
+/// The server environment, either sandbox or production.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/environment</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ApplePayEnvironment
 {
     /// <summary>
-    /// Sandbox
-    /// <para>沙盒环境</para>
+    /// 沙盒环境
     /// </summary>
+    /// <remarks>
+    /// Sandbox
+    /// </remarks>
     Sandbox,
 
     /// <summary>
-    /// Production
-    /// <para>生产环境</para>
+    /// 生产环境
     /// </summary>
+    /// <remarks>
+    /// Production
+    /// </remarks>
     Production,
 
     /// <summary>
-    /// Xcode
-    /// <para>Xcode 环境</para>
+    /// Xcode 环境
     /// </summary>
+    /// <remarks>
+    /// Xcode
+    /// </remarks>
     Xcode,
 
     /// <summary>
-    /// LocalTesting
-    /// <para>本地测试环境</para>
+    /// 本地测试环境
     /// </summary>
+    /// <remarks>
+    /// LocalTesting
+    /// </remarks>
     LocalTesting,
 }

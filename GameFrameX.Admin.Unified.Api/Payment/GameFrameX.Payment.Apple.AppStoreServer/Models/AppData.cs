@@ -7,37 +7,51 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The object that contains the app metadata and signed app transaction information.
-/// <para>包含应用元数据和签名应用交易信息的对象。</para>
-/// <para>https://developer.apple.com/documentation/appstoreservernotifications/appdata</para>
+/// 包含应用元数据和签名应用交易信息的对象。
 /// </summary>
+/// <remarks>
+/// The object that contains the app metadata and signed app transaction information.
+/// <para>https://developer.apple.com/documentation/appstoreservernotifications/appdata</para>
+/// </remarks>
 public class AppData
 {
     /// <summary>
-    /// The unique identifier of the app that the notification applies to.
-    /// <para>通知适用的应用的唯一标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/appappleid</para>
+    /// 通知适用的应用的唯一标识符。
     /// </summary>
+    /// <remarks>
+    /// The unique identifier of the app that the notification applies to.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/appappleid</para>
+    /// </remarks>
+    /// <value>通知适用的应用的唯一标识符 / The unique identifier of the app that the notification applies to</value>
     public long? AppAppleId { get; set; }
 
     /// <summary>
-    /// The bundle identifier of the app.
-    /// <para>应用的 Bundle ID。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleid</para>
+    /// 应用的 Bundle ID。
     /// </summary>
+    /// <remarks>
+    /// The bundle identifier of the app.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleid</para>
+    /// </remarks>
+    /// <value>应用的 Bundle ID / The bundle identifier of the app</value>
     public string BundleId { get; set; } = null!;
 
     /// <summary>
-    /// The server environment that the notification applies to, either sandbox or production.
-    /// <para>通知适用的服务器环境，沙盒或生产环境。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/environment</para>
+    /// 通知适用的服务器环境，沙盒或生产环境。
     /// </summary>
+    /// <remarks>
+    /// The server environment that the notification applies to, either sandbox or production.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/environment</para>
+    /// </remarks>
+    /// <value>通知适用的服务器环境，沙盒或生产环境 / The server environment that the notification applies to, either sandbox or production</value>
     public ApplePayEnvironment? Environment { get; set; }
 
     /// <summary>
-    /// App transaction information signed by the App Store, in JSON Web Signature (JWS) format.
-    /// <para>由 App Store 签名的应用交易信息，采用 JSON Web 签名 (JWS) 格式。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/jwsapptransaction</para>
+    /// 由 App Store 签名的应用交易信息，采用 JSON Web 签名 (JWS) 格式。
     /// </summary>
+    /// <remarks>
+    /// App transaction information signed by the App Store, in JSON Web Signature (JWS) format.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/jwsapptransaction</para>
+    /// </remarks>
+    /// <value>由 App Store 签名的应用交易信息，采用 JSON Web 签名 (JWS) 格式 / App transaction information signed by the App Store, in JSON Web Signature (JWS) format</value>
     public string SignedAppTransactionInfo { get; set; } = null!;
 }

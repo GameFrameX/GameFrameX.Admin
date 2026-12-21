@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The response body for the Get Message List endpoint.
-/// <para>获取消息列表端点的响应体。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/getmessagelistresponse</para>
+/// 获取消息列表端点的响应体。
 /// </summary>
+/// <remarks>
+/// The response body for the Get Message List endpoint.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/getmessagelistresponse</para>
+/// </remarks>
 public class GetMessageListResponse
 {
     /// <summary>
-    /// An array of all message identifiers and their message state.
-    /// <para>所有消息标识符及其消息状态的数组。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/getmessagelistresponseitem</para>
+    /// 所有消息标识符及其消息状态的数组。
     /// </summary>
+    /// <remarks>
+    /// An array of all message identifiers and their message state.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/getmessagelistresponseitem</para>
+    /// </remarks>
+    /// <value>所有消息标识符及其消息状态的数组 / An array of all message identifiers and their message state</value>
     public List<GetMessageListResponseItem> MessageIdentifiers { get; set; } = null!;
 }

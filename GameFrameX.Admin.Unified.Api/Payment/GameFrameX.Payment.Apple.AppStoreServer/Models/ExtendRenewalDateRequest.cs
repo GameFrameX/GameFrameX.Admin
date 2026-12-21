@@ -7,30 +7,41 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The request body that contains subscription-renewal-extension data for an individual subscription.
-/// <para>包含单个订阅的订阅续期延长数据的请求体。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/extendrenewaldaterequest</para>
+/// 包含单个订阅的订阅续期延长数据的请求体。
 /// </summary>
+/// <remarks>
+/// The request body that contains subscription-renewal-extension data for an individual subscription.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/extendrenewaldaterequest</para>
+/// </remarks>
 public class ExtendRenewalDateRequest
 {
     /// <summary>
-    /// The number of days to extend the subscription renewal date.
-    /// <para>延长订阅续期日期的天数。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendbydays</para>
+    /// 延长订阅续期日期的天数。
     /// </summary>
+    /// <remarks>
+    /// The number of days to extend the subscription renewal date.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendbydays</para>
+    /// </remarks>
+    /// <value>延长订阅续期日期的天数 / The number of days to extend the subscription renewal date</value>
     public int? ExtendByDays { get; set; }
 
     /// <summary>
-    /// The reason code for the subscription date extension.
-    /// <para>订阅日期延长的原因代码。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendreasoncode</para>
+    /// 订阅日期延长的原因代码。
     /// </summary>
+    /// <remarks>
+    /// The reason code for the subscription date extension.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/extendreasoncode</para>
+    /// </remarks>
+    /// <value>订阅日期延长的原因代码 / The reason code for the subscription date extension</value>
     public ExtendReasonCode? ExtendReasonCode { get; set; }
 
     /// <summary>
-    /// A string that contains a unique identifier you provide to track each request.
-    /// <para>包含您提供的用于跟踪每个请求的唯一标识符的字符串。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// 包含您提供的用于跟踪每个请求的唯一标识符的字符串。
     /// </summary>
+    /// <remarks>
+    /// A string that contains a unique identifier you provide to track each request.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// </remarks>
+    /// <value>包含您提供的用于跟踪每个请求的唯一标识符的字符串 / A string that contains a unique identifier you provide to track each request</value>
     public string? RequestIdentifier { get; set; }
 }

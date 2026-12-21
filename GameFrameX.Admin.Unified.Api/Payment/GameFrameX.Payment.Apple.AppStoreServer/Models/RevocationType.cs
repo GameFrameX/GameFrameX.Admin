@@ -9,28 +9,36 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The type of the refund or revocation that applies to the transaction.
-/// <para>适用于交易的退款或撤销类型。</para>
-/// <para>https://developer.apple.com/documentation/appstoreservernotifications/revocationtype</para>
+/// 适用于交易的退款或撤销类型。
 /// </summary>
+/// <remarks>
+/// The type of the refund or revocation that applies to the transaction.
+/// <para>https://developer.apple.com/documentation/appstoreservernotifications/revocationtype</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RevocationType
 {
     /// <summary>
-    /// The App Store refunded the transaction in full.
-    /// <para>App Store 全额退款了交易。</para>
+    /// App Store 全额退款了交易。
     /// </summary>
+    /// <remarks>
+    /// The App Store refunded the transaction in full.
+    /// </remarks>
     REFUND_FULL,
 
     /// <summary>
-    /// The App Store refunded the transaction in part.
-    /// <para>App Store 部分退款了交易。</para>
+    /// App Store 部分退款了交易。
     /// </summary>
+    /// <remarks>
+    /// The App Store refunded the transaction in part.
+    /// </remarks>
     REFUND_PRORATED,
 
     /// <summary>
-    /// The App Store revoked the transaction because the user revoked family sharing.
-    /// <para>由于用户撤销了家庭共享，App Store 撤销了交易。</para>
+    /// 由于用户撤销了家庭共享，App Store 撤销了交易。
     /// </summary>
+    /// <remarks>
+    /// The App Store revoked the transaction because the user revoked family sharing.
+    /// </remarks>
     FAMILY_REVOKE,
 }

@@ -7,34 +7,44 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A value that indicates your preferred outcome for the refund request.
-/// <para>指示您对退款请求的首选结果的值。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/refundpreferencev1</para>
+/// 指示您对退款请求的首选结果的值。
 /// </summary>
+/// <remarks>
+/// A value that indicates your preferred outcome for the refund request.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/refundpreferencev1</para>
+/// </remarks>
 [Obsolete("Use RefundPreference instead.")]
 public enum RefundPreferenceV1
 {
     /// <summary>
-    /// No preference.
-    /// <para>无偏好。</para>
+    /// 无偏好。
     /// </summary>
+    /// <remarks>
+    /// No preference.
+    /// </remarks>
     UNDECLARED = 0,
 
     /// <summary>
-    /// Prefer grant.
-    /// <para>倾向于同意。</para>
+    /// 倾向于同意。
     /// </summary>
+    /// <remarks>
+    /// Prefer grant.
+    /// </remarks>
     PREFER_GRANT = 1,
 
     /// <summary>
-    /// Prefer decline.
-    /// <para>倾向于拒绝。</para>
+    /// 倾向于拒绝。
     /// </summary>
+    /// <remarks>
+    /// Prefer decline.
+    /// </remarks>
     PREFER_DECLINE = 2,
 
     /// <summary>
-    /// No preference.
-    /// <para>无偏好。</para>
+    /// 无偏好。
     /// </summary>
+    /// <remarks>
+    /// No preference.
+    /// </remarks>
     NO_PREFERENCE = 3,
 }

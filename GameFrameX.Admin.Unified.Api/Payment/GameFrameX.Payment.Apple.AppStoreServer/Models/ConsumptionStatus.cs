@@ -7,33 +7,43 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A value that indicates the extent to which the customer consumed the in-app purchase.
-/// <para>指示客户消费应用内购买程度的值。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/consumptionstatus</para>
+/// 指示客户消费应用内购买程度的值。
 /// </summary>
+/// <remarks>
+/// A value that indicates the extent to which the customer consumed the in-app purchase.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/consumptionstatus</para>
+/// </remarks>
 public enum ConsumptionStatus
 {
     /// <summary>
-    /// Undeclared
-    /// <para>未声明</para>
+    /// 未声明
     /// </summary>
+    /// <remarks>
+    /// Undeclared
+    /// </remarks>
     UNDECLARED = 0,
 
     /// <summary>
-    /// Not consumed
-    /// <para>未消费</para>
+    /// 未消费
     /// </summary>
+    /// <remarks>
+    /// Not consumed
+    /// </remarks>
     NOT_CONSUMED = 1,
 
     /// <summary>
-    /// Partially consumed
-    /// <para>部分消费</para>
+    /// 部分消费
     /// </summary>
+    /// <remarks>
+    /// Partially consumed
+    /// </remarks>
     PARTIALLY_CONSUMED = 2,
 
     /// <summary>
-    /// Fully consumed
-    /// <para>完全消费</para>
+    /// 完全消费
     /// </summary>
+    /// <remarks>
+    /// Fully consumed
+    /// </remarks>
     FULLY_CONSUMED = 3,
 }

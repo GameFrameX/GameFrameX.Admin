@@ -7,39 +7,51 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The status of an auto-renewable subscription.
-/// <para>自动续期订阅的状态。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/status</para>
+/// 自动续期订阅的状态。
 /// </summary>
+/// <remarks>
+/// The status of an auto-renewable subscription.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/status</para>
+/// </remarks>
 public enum Status
 {
     /// <summary>
-    /// The subscription is active.
-    /// <para>订阅处于活动状态。</para>
+    /// 订阅处于活动状态。
     /// </summary>
+    /// <remarks>
+    /// The subscription is active.
+    /// </remarks>
     ACTIVE = 1,
 
     /// <summary>
-    /// The subscription is expired.
-    /// <para>订阅已过期。</para>
+    /// 订阅已过期。
     /// </summary>
+    /// <remarks>
+    /// The subscription is expired.
+    /// </remarks>
     EXPIRED = 2,
 
     /// <summary>
-    /// The subscription is in a billing retry period.
-    /// <para>订阅处于计费重试期。</para>
+    /// 订阅处于计费重试期。
     /// </summary>
+    /// <remarks>
+    /// The subscription is in a billing retry period.
+    /// </remarks>
     BILLING_RETRY = 3,
 
     /// <summary>
-    /// The subscription is in a billing grace period.
-    /// <para>订阅处于计费宽限期。</para>
+    /// 订阅处于计费宽限期。
     /// </summary>
+    /// <remarks>
+    /// The subscription is in a billing grace period.
+    /// </remarks>
     BILLING_GRACE_PERIOD = 4,
 
     /// <summary>
-    /// The subscription is revoked.
-    /// <para>订阅已被撤销。</para>
+    /// 订阅已被撤销。
     /// </summary>
+    /// <remarks>
+    /// The subscription is revoked.
+    /// </remarks>
     REVOKED = 5,
 }

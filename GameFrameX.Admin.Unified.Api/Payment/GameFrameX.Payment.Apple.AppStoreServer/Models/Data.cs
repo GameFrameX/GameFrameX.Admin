@@ -7,65 +7,91 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The app information that the notification data contains.
-/// <para>通知数据包含的应用信息。</para>
-/// <para>https://developer.apple.com/documentation/appstoreservernotifications/data</para>
+/// 通知数据包含的应用信息。
 /// </summary>
+/// <remarks>
+/// The app information that the notification data contains.
+/// <para>https://developer.apple.com/documentation/appstoreservernotifications/data</para>
+/// </remarks>
 public class Data
 {
     /// <summary>
-    /// The unique identifier of the app that the notification applies to.
-    /// <para>通知适用的应用的唯一标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/appappleid</para>
+    /// 通知适用的应用的唯一标识符。
     /// </summary>
+    /// <remarks>
+    /// The unique identifier of the app that the notification applies to.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/appappleid</para>
+    /// </remarks>
+    /// <value>通知适用的应用的唯一标识符 / The unique identifier of the app that the notification applies to</value>
     public long? AppAppleId { get; set; }
 
     /// <summary>
-    /// The bundle identifier of the app.
-    /// <para>应用的 Bundle ID。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleid</para>
+    /// 应用的 Bundle ID。
     /// </summary>
+    /// <remarks>
+    /// The bundle identifier of the app.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleid</para>
+    /// </remarks>
+    /// <value>应用的 Bundle ID / The bundle identifier of the app</value>
     public string BundleId { get; set; } = null!;
 
     /// <summary>
-    /// The version of the build that identifies an iteration of the bundle.
-    /// <para>标识 bundle 迭代的版本号。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleversion</para>
+    /// 标识 bundle 迭代的版本号。
     /// </summary>
+    /// <remarks>
+    /// The version of the build that identifies an iteration of the bundle.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/bundleversion</para>
+    /// </remarks>
+    /// <value>标识 bundle 迭代的版本号 / The version of the build that identifies an iteration of the bundle</value>
     public string BundleVersion { get; set; } = null!;
 
     /// <summary>
-    /// The server environment that the notification applies to, either sandbox or production.
-    /// <para>通知适用的服务器环境，沙盒或生产环境。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/environment</para>
+    /// 通知适用的服务器环境，沙盒或生产环境。
     /// </summary>
+    /// <remarks>
+    /// The server environment that the notification applies to, either sandbox or production.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/environment</para>
+    /// </remarks>
+    /// <value>通知适用的服务器环境，沙盒或生产环境 / The server environment that the notification applies to, either sandbox or production</value>
     public ApplePayEnvironment? Environment { get; set; }
 
     /// <summary>
-    /// Subscription renewal information, signed by the App Store, in JSON Web Signature (JWS) format.
-    /// <para>App Store 签名的订阅续期信息，采用 JSON Web Signature (JWS) 格式。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedrenewalinfo</para>
+    /// App Store 签名的订阅续期信息，采用 JSON Web Signature (JWS) 格式。
     /// </summary>
+    /// <remarks>
+    /// Subscription renewal information, signed by the App Store, in JSON Web Signature (JWS) format.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedrenewalinfo</para>
+    /// </remarks>
+    /// <value>App Store 签名的订阅续期信息，采用 JSON Web Signature (JWS) 格式 / Subscription renewal information, signed by the App Store, in JSON Web Signature (JWS) format</value>
     public string SignedRenewalInfo { get; set; } = null!;
 
     /// <summary>
-    /// Transaction information, signed by the App Store, in JSON Web Signature (JWS) format.
-    /// <para>App Store 签名的交易信息，采用 JSON Web Signature (JWS) 格式。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedtransactioninfo</para>
+    /// App Store 签名的交易信息，采用 JSON Web Signature (JWS) 格式。
     /// </summary>
+    /// <remarks>
+    /// Transaction information, signed by the App Store, in JSON Web Signature (JWS) format.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedtransactioninfo</para>
+    /// </remarks>
+    /// <value>App Store 签名的交易信息，采用 JSON Web Signature (JWS) 格式 / Transaction information, signed by the App Store, in JSON Web Signature (JWS) format</value>
     public string SignedTransactionInfo { get; set; } = null!;
 
     /// <summary>
-    /// The status of an auto-renewable subscription as of the time the App Store signs the notification.
-    /// <para>App Store 签署通知时自动续期订阅的状态。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/status</para>
+    /// App Store 签署通知时自动续期订阅的状态。
     /// </summary>
+    /// <remarks>
+    /// The status of an auto-renewable subscription as of the time the App Store signs the notification.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/status</para>
+    /// </remarks>
+    /// <value>App Store 签署通知时自动续期订阅的状态 / The status of an auto-renewable subscription as of the time the App Store signs the notification</value>
     public Status? Status { get; set; }
 
     /// <summary>
-    /// The reason the customer requested the refund.
-    /// <para>客户申请退款的原因。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/consumptionrequestreason</para>
+    /// 客户申请退款的原因。
     /// </summary>
+    /// <remarks>
+    /// The reason the customer requested the refund.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/consumptionrequestreason</para>
+    /// </remarks>
+    /// <value>客户申请退款的原因 / The reason the customer requested the refund</value>
     public ConsumptionRequestReason? ConsumptionRequestReason { get; set; }
 }

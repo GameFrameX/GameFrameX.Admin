@@ -7,23 +7,31 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// An image identifier and state information for an image.
-/// <para>图像标识符和图像的状态信息。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/getimagelistresponseitem</para>
+/// 图像标识符和图像的状态信息。
 /// </summary>
+/// <remarks>
+/// An image identifier and state information for an image.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/getimagelistresponseitem</para>
+/// </remarks>
 public class GetImageListResponseItem
 {
     /// <summary>
-    /// The identifier of the image.
-    /// <para>图像的标识符。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/imageidentifier</para>
+    /// 图像的标识符。
     /// </summary>
+    /// <remarks>
+    /// The identifier of the image.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/imageidentifier</para>
+    /// </remarks>
+    /// <value>图像的标识符 / The identifier of the image</value>
     public string ImageIdentifier { get; set; } = null!;
 
     /// <summary>
-    /// The current state of the image.
-    /// <para>图像的当前状态。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/imagestate</para>
+    /// 图像的当前状态。
     /// </summary>
+    /// <remarks>
+    /// The current state of the image.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/imagestate</para>
+    /// </remarks>
+    /// <value>图像的当前状态 / The current state of the image</value>
     public ImageState? ImageState { get; set; }
 }

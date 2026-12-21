@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that indicates the server successfully received the subscription-renewal-date extension request.
-/// <para>指示服务器已成功接收订阅续期日期延长请求的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/massextendrenewaldateresponse</para>
+/// 指示服务器已成功接收订阅续期日期延长请求的响应。
 /// </summary>
+/// <remarks>
+/// A response that indicates the server successfully received the subscription-renewal-date extension request.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/massextendrenewaldateresponse</para>
+/// </remarks>
 public class MassExtendRenewalDateResponse
 {
     /// <summary>
-    /// A string that contains a unique identifier you provide to track each subscription-renewal-date extension request.
-    /// <para>包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// 包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串。
     /// </summary>
+    /// <remarks>
+    /// A string that contains a unique identifier you provide to track each subscription-renewal-date extension request.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// </remarks>
+    /// <value>包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串 / A string that contains a unique identifier you provide to track each subscription-renewal-date extension request</value>
     public string? RequestIdentifier { get; set; }
 }

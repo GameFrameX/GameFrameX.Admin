@@ -9,22 +9,28 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The cause of a purchase transaction, which indicates whether it’s a customer’s purchase or a renewal for an auto-renewable subscription that the system initiates.
-/// <para>购买交易的原因，指示是客户购买还是系统发起的自动续期订阅的续期。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/transactionreason</para>
+/// 购买交易的原因，指示是客户购买还是系统发起的自动续期订阅的续期。
 /// </summary>
+/// <remarks>
+/// The cause of a purchase transaction, which indicates whether it’s a customer’s purchase or a renewal for an auto-renewable subscription that the system initiates.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/transactionreason</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TransactionReason
 {
     /// <summary>
-    /// The customer initiated the purchase.
-    /// <para>客户发起了购买。</para>
+    /// 客户发起了购买。
     /// </summary>
+    /// <remarks>
+    /// The customer initiated the purchase.
+    /// </remarks>
     PURCHASE,
 
     /// <summary>
-    /// The system initiated the purchase because of an auto-renewable subscription renewal.
-    /// <para>由于自动续期订阅续期，系统发起了购买。</para>
+    /// 由于自动续期订阅续期，系统发起了购买。
     /// </summary>
+    /// <remarks>
+    /// The system initiated the purchase because of an auto-renewable subscription renewal.
+    /// </remarks>
     RENEWAL,
 }

@@ -7,44 +7,61 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that indicates the current status of a request to extend the subscription renewal date to all eligible subscribers.
-/// <para>指示向所有符合条件的订阅者延长订阅续期日期的请求的当前状态的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/massextendrenewaldatestatusresponse</para>
+/// 指示向所有符合条件的订阅者延长订阅续期日期的请求的当前状态的响应。
 /// </summary>
+/// <remarks>
+/// A response that indicates the current status of a request to extend the subscription renewal date to all eligible subscribers.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/massextendrenewaldatestatusresponse</para>
+/// </remarks>
 public class MassExtendRenewalDateStatusResponse
 {
     /// <summary>
-    /// A string that contains a unique identifier you provide to track each subscription-renewal-date extension request.
-    /// <para>包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// 包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串。
     /// </summary>
+    /// <remarks>
+    /// A string that contains a unique identifier you provide to track each subscription-renewal-date extension request.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/requestidentifier</para>
+    /// </remarks>
+    /// <value>包含您提供的用于跟踪每个订阅续期日期延长请求的唯一标识符的字符串 / A string that contains a unique identifier you provide to track each subscription-renewal-date extension request</value>
     public string? RequestIdentifier { get; set; }
 
     /// <summary>
-    /// A Boolean value that indicates whether the App Store completed the request to extend a subscription renewal date to active subscribers.
-    /// <para>指示 App Store 是否已完成向活跃订阅者延长订阅续期日期的请求的布尔值。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/complete</para>
+    /// 指示 App Store 是否已完成向活跃订阅者延长订阅续期日期的请求的布尔值。
     /// </summary>
+    /// <remarks>
+    /// A Boolean value that indicates whether the App Store completed the request to extend a subscription renewal date to active subscribers.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/complete</para>
+    /// </remarks>
+    /// <value>指示 App Store 是否已完成向活跃订阅者延长订阅续期日期的请求的布尔值 / A Boolean value that indicates whether the App Store completed the request to extend a subscription renewal date to active subscribers</value>
     public bool? Complete { get; set; }
 
     /// <summary>
-    /// The UNIX time, in milliseconds, that the App Store completes a request to extend a subscription renewal date for eligible subscribers.
-    /// <para>App Store 完成向符合条件的订阅者延长订阅续期日期请求的 UNIX 时间（以毫秒为单位）。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/completedate</para>
+    /// App Store 完成向符合条件的订阅者延长订阅续期日期请求的 UNIX 时间（以毫秒为单位）。
     /// </summary>
+    /// <remarks>
+    /// The UNIX time, in milliseconds, that the App Store completes a request to extend a subscription renewal date for eligible subscribers.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/completedate</para>
+    /// </remarks>
+    /// <value>App Store 完成向符合条件的订阅者延长订阅续期日期请求的 UNIX 时间（以毫秒为单位） / The UNIX time, in milliseconds, that the App Store completes a request to extend a subscription renewal date for eligible subscribers</value>
     public long? CompleteDate { get; set; }
 
     /// <summary>
-    /// The count of subscriptions that successfully receive a subscription-renewal-date extension.
-    /// <para>成功接收订阅续期日期延长的订阅计数。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/succeededcount</para>
+    /// 成功接收订阅续期日期延长的订阅计数。
     /// </summary>
+    /// <remarks>
+    /// The count of subscriptions that successfully receive a subscription-renewal-date extension.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/succeededcount</para>
+    /// </remarks>
+    /// <value>成功接收订阅续期日期延长的订阅计数 / The count of subscriptions that successfully receive a subscription-renewal-date extension</value>
     public long? SucceededCount { get; set; }
 
     /// <summary>
-    /// The count of subscriptions that fail to receive a subscription-renewal-date extension.
-    /// <para>未能接收订阅续期日期延长的订阅计数。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/failedcount</para>
+    /// 未能接收订阅续期日期延长的订阅计数。
     /// </summary>
+    /// <remarks>
+    /// The count of subscriptions that fail to receive a subscription-renewal-date extension.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/failedcount</para>
+    /// </remarks>
+    /// <value>未能接收订阅续期日期延长的订阅计数 / The count of subscriptions that fail to receive a subscription-renewal-date extension</value>
     public long? FailedCount { get; set; }
 }

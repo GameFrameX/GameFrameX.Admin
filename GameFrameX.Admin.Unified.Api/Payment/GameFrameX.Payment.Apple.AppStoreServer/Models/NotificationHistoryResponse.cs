@@ -7,30 +7,41 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that contains the App Store Server Notifications history for your app.
-/// <para>包含应用的 App Store 服务器通知历史记录的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/notificationhistoryresponse</para>
+/// 包含应用的 App Store 服务器通知历史记录的响应。
 /// </summary>
+/// <remarks>
+/// A response that contains the App Store Server Notifications history for your app.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/notificationhistoryresponse</para>
+/// </remarks>
 public class NotificationHistoryResponse
 {
     /// <summary>
-    /// A pagination token that you return to the endpoint on a subsequent call to receive the next set of results.
-    /// <para>分页标记，您在后续调用中将其返回给端点以接收下一组结果。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/paginationtoken</para>
+    /// 分页标记，您在后续调用中将其返回给端点以接收下一组结果。
     /// </summary>
+    /// <remarks>
+    /// A pagination token that you return to the endpoint on a subsequent call to receive the next set of results.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/paginationtoken</para>
+    /// </remarks>
+    /// <value>分页标记，您在后续调用中将其返回给端点以接收下一组结果 / A pagination token that you return to the endpoint on a subsequent call to receive the next set of results</value>
     public string? PaginationToken { get; set; }
 
     /// <summary>
-    /// A Boolean value indicating whether the App Store has more transaction data.
-    /// <para>一个布尔值，指示 App Store 是否有更多交易数据。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/hasmore</para>
+    /// 一个布尔值，指示 App Store 是否有更多交易数据。
     /// </summary>
+    /// <remarks>
+    /// A Boolean value indicating whether the App Store has more transaction data.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/hasmore</para>
+    /// </remarks>
+    /// <value>一个布尔值，指示 App Store 是否有更多交易数据 / A Boolean value indicating whether the App Store has more transaction data</value>
     public bool? HasMore { get; set; }
 
     /// <summary>
-    /// An array of App Store server notification history records.
-    /// <para>App Store 服务器通知历史记录数组。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/notificationhistoryresponseitem</para>
+    /// App Store 服务器通知历史记录数组。
     /// </summary>
+    /// <remarks>
+    /// An array of App Store server notification history records.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/notificationhistoryresponseitem</para>
+    /// </remarks>
+    /// <value>App Store 服务器通知历史记录数组 / An array of App Store server notification history records</value>
     public List<NotificationHistoryResponseItem>? NotificationHistory { get; set; }
 }

@@ -7,23 +7,31 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The App Store server notification history record, including the signed notification payload and the result of the server’s first send attempt.
-/// <para>App Store 服务器通知历史记录项，包括签名的通知负载和服务器首次发送尝试的结果。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/notificationhistoryresponseitem</para>
+/// App Store 服务器通知历史记录项，包括签名的通知负载和服务器首次发送尝试的结果。
 /// </summary>
+/// <remarks>
+/// The App Store server notification history record, including the signed notification payload and the result of the server’s first send attempt.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/notificationhistoryresponseitem</para>
+/// </remarks>
 public class NotificationHistoryResponseItem
 {
     /// <summary>
-    /// A cryptographically signed payload, in JSON Web Signature (JWS) format, containing the response body for a version 2 notification.
-    /// <para>JSON Web Signature (JWS) 格式的加密签名负载，包含版本 2 通知的响应体。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedpayload</para>
+    /// JSON Web Signature (JWS) 格式的加密签名负载，包含版本 2 通知的响应体。
     /// </summary>
+    /// <remarks>
+    /// A cryptographically signed payload, in JSON Web Signature (JWS) format, containing the response body for a version 2 notification.
+    /// <para>https://developer.apple.com/documentation/appstoreservernotifications/signedpayload</para>
+    /// </remarks>
+    /// <value>JSON Web Signature (JWS) 格式的加密签名负载，包含版本 2 通知的响应体 / A cryptographically signed payload, in JSON Web Signature (JWS) format, containing the response body for a version 2 notification</value>
     public string? SignedPayload { get; set; }
 
     /// <summary>
-    /// An array of information the App Store server records for its attempts to send a notification to your server. The maximum number of entries in the array is six.
-    /// <para>App Store 服务器记录的向您的服务器发送通知的尝试信息的数组。数组中的最大条目数为 6。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptitem</para>
+    /// App Store 服务器记录的向您的服务器发送通知的尝试信息的数组。数组中的最大条目数为 6。
     /// </summary>
+    /// <remarks>
+    /// An array of information the App Store server records for its attempts to send a notification to your server. The maximum number of entries in the array is six.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptitem</para>
+    /// </remarks>
+    /// <value>App Store 服务器记录的向您的服务器发送通知的尝试信息的数组。数组中的最大条目数为 6 / An array of information the App Store server records for its attempts to send a notification to your server. The maximum number of entries in the array is six</value>
     public List<SendAttemptItem>? SendAttempts { get; set; }
 }

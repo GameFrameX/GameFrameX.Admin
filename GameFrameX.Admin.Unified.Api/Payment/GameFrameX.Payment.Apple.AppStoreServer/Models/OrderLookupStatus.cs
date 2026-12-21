@@ -7,21 +7,27 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A value that indicates whether the order ID in the request is valid for your app.
-/// <para>指示请求中的订单 ID 对您的应用是否有效的值。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/orderlookupstatus</para>
+/// 指示请求中的订单 ID 对您的应用是否有效的值。
 /// </summary>
+/// <remarks>
+/// A value that indicates whether the order ID in the request is valid for your app.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/orderlookupstatus</para>
+/// </remarks>
 public enum OrderLookupStatus
 {
     /// <summary>
-    /// The order ID is valid.
-    /// <para>订单 ID 有效。</para>
+    /// 订单 ID 有效。
     /// </summary>
+    /// <remarks>
+    /// The order ID is valid.
+    /// </remarks>
     VALID = 0,
 
     /// <summary>
-    /// The order ID is invalid.
-    /// <para>订单 ID 无效。</para>
+    /// 订单 ID 无效。
     /// </summary>
+    /// <remarks>
+    /// The order ID is invalid.
+    /// </remarks>
     INVALID = 1,
 }

@@ -9,76 +9,100 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The success or error information the App Store server records when it attempts to send a server notification to your server.
-/// <para>App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptresult</para>
+/// App Store 服务器尝试向您的服务器发送服务器通知时记录的成功或错误信息。
 /// </summary>
+/// <remarks>
+/// The success or error information the App Store server records when it attempts to send a server notification to your server.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/sendattemptresult</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SendAttemptResult
 {
     /// <summary>
-    /// Success.
-    /// <para>成功。</para>
+    /// 成功。
     /// </summary>
+    /// <remarks>
+    /// Success.
+    /// </remarks>
     SUCCESS,
 
     /// <summary>
-    /// Timed out.
-    /// <para>超时。</para>
+    /// 超时。
     /// </summary>
+    /// <remarks>
+    /// Timed out.
+    /// </remarks>
     TIMED_OUT,
 
     /// <summary>
-    /// TLS issue.
-    /// <para>TLS 问题。</para>
+    /// TLS 问题。
     /// </summary>
+    /// <remarks>
+    /// TLS issue.
+    /// </remarks>
     TLS_ISSUE,
 
     /// <summary>
-    /// Circular redirect.
-    /// <para>循环重定向。</para>
+    /// 循环重定向。
     /// </summary>
+    /// <remarks>
+    /// Circular redirect.
+    /// </remarks>
     CIRCULAR_REDIRECT,
 
     /// <summary>
-    /// No response.
-    /// <para>无响应。</para>
+    /// 无响应。
     /// </summary>
+    /// <remarks>
+    /// No response.
+    /// </remarks>
     NO_RESPONSE,
 
     /// <summary>
-    /// Socket issue.
-    /// <para>Socket 问题。</para>
+    /// Socket 问题。
     /// </summary>
+    /// <remarks>
+    /// Socket issue.
+    /// </remarks>
     SOCKET_ISSUE,
 
     /// <summary>
-    /// Unsupported charset.
-    /// <para>不支持的字符集。</para>
+    /// 不支持的字符集。
     /// </summary>
+    /// <remarks>
+    /// Unsupported charset.
+    /// </remarks>
     UNSUPPORTED_CHARSET,
 
     /// <summary>
-    /// Invalid response.
-    /// <para>无效响应。</para>
+    /// 无效响应。
     /// </summary>
+    /// <remarks>
+    /// Invalid response.
+    /// </remarks>
     INVALID_RESPONSE,
 
     /// <summary>
-    /// Premature close.
-    /// <para>连接过早关闭。</para>
+    /// 连接过早关闭。
     /// </summary>
+    /// <remarks>
+    /// Premature close.
+    /// </remarks>
     PREMATURE_CLOSE,
 
     /// <summary>
-    /// Unsuccessful HTTP response code.
-    /// <para>不成功的 HTTP 响应代码。</para>
+    /// 不成功的 HTTP 响应代码。
     /// </summary>
+    /// <remarks>
+    /// Unsuccessful HTTP response code.
+    /// </remarks>
     UNSUCCESSFUL_HTTP_RESPONSE_CODE,
 
     /// <summary>
-    /// Other.
-    /// <para>其他。</para>
+    /// 其他。
     /// </summary>
+    /// <remarks>
+    /// Other.
+    /// </remarks>
     OTHER,
 }

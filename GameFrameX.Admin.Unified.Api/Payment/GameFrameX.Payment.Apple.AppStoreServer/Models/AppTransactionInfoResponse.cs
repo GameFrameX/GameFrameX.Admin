@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that contains signed app transaction information for a customer.
-/// <para>包含客户签名应用交易信息的响应。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/apptransactioninforesponse</para>
+/// 包含客户签名应用交易信息的响应。
 /// </summary>
+/// <remarks>
+/// A response that contains signed app transaction information for a customer.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/apptransactioninforesponse</para>
+/// </remarks>
 public class AppTransactionInfoResponse
 {
     /// <summary>
-    /// A customer’s app transaction information, signed by Apple, in JSON Web Signature (JWS) format.
-    /// <para>客户的应用交易信息，由 Apple 签名，采用 JSON Web 签名 (JWS) 格式。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/jwsapptransaction</para>
+    /// 客户的应用交易信息，由 Apple 签名，采用 JSON Web 签名 (JWS) 格式。
     /// </summary>
+    /// <remarks>
+    /// A customer’s app transaction information, signed by Apple, in JSON Web Signature (JWS) format.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/jwsapptransaction</para>
+    /// </remarks>
+    /// <value>客户的应用交易信息，由 Apple 签名，采用 JSON Web 签名 (JWS) 格式 / A customer’s app transaction information, signed by Apple, in JSON Web Signature (JWS) format</value>
     public string SignedAppTransactionInfo { get; set; } = null!;
 }

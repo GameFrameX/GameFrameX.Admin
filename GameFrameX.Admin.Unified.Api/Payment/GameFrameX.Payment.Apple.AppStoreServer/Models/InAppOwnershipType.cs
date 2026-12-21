@@ -9,22 +9,28 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The relationship of the user with the family-shared purchase to which they have access.
-/// <para>用户与其有权访问的家庭共享购买项目的关系。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/inappownershiptype</para>
+/// 用户与其有权访问的家庭共享购买项目的关系。
 /// </summary>
+/// <remarks>
+/// The relationship of the user with the family-shared purchase to which they have access.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/inappownershiptype</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum InAppOwnershipType
 {
     /// <summary>
-    /// The transaction belongs to a family member who benefits from the service.
-    /// <para>交易属于受益于该服务的家庭成员。</para>
+    /// 交易属于受益于该服务的家庭成员。
     /// </summary>
+    /// <remarks>
+    /// The transaction belongs to a family member who benefits from the service.
+    /// </remarks>
     FAMILY_SHARED,
 
     /// <summary>
-    /// The transaction belongs to the purchaser.
-    /// <para>交易属于购买者。</para>
+    /// 交易属于购买者。
     /// </summary>
+    /// <remarks>
+    /// The transaction belongs to the purchaser.
+    /// </remarks>
     PURCHASED,
 }

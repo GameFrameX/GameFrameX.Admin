@@ -9,40 +9,52 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A value that indicates whether the app successfully delivered an In-App Purchase that works properly.
-/// <para>指示应用是否成功交付了正常工作的应用内购买项目的值。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/deliverystatus</para>
+/// 指示应用是否成功交付了正常工作的应用内购买项目的值。
 /// </summary>
+/// <remarks>
+/// A value that indicates whether the app successfully delivered an In-App Purchase that works properly.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/deliverystatus</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DeliveryStatus
 {
     /// <summary>
-    /// The app delivered the consumable content and it’s working properly.
-    /// <para>应用已交付消耗型内容，且工作正常。</para>
+    /// 应用已交付消耗型内容，且工作正常。
     /// </summary>
+    /// <remarks>
+    /// The app delivered the consumable content and it’s working properly.
+    /// </remarks>
     DELIVERED = 0,
 
     /// <summary>
-    /// The app didn’t deliver the consumable content because of a quality issue.
-    /// <para>由于质量问题，应用未交付消耗型内容。</para>
+    /// 由于质量问题，应用未交付消耗型内容。
     /// </summary>
+    /// <remarks>
+    /// The app didn’t deliver the consumable content because of a quality issue.
+    /// </remarks>
     UNDELIVERED_QUALITY_ISSUE = 1,
 
     /// <summary>
-    /// The app delivered the wrong item.
-    /// <para>应用交付了错误的物品。</para>
+    /// 应用交付了错误的物品。
     /// </summary>
+    /// <remarks>
+    /// The app delivered the wrong item.
+    /// </remarks>
     UNDELIVERED_WRONG_ITEM = 2,
 
     /// <summary>
-    /// The app didn’t deliver the consumable content because of a server outage.
-    /// <para>由于服务器中断，应用未交付消耗型内容。</para>
+    /// 由于服务器中断，应用未交付消耗型内容。
     /// </summary>
+    /// <remarks>
+    /// The app didn’t deliver the consumable content because of a server outage.
+    /// </remarks>
     UNDELIVERED_SERVER_OUTAGE = 3,
 
     /// <summary>
-    /// The app didn’t deliver the consumable content for other reasons.
-    /// <para>由于其他原因，应用未交付消耗型内容。</para>
+    /// 由于其他原因，应用未交付消耗型内容。
     /// </summary>
+    /// <remarks>
+    /// The app didn’t deliver the consumable content for other reasons.
+    /// </remarks>
     UNDELIVERED_OTHER = 5,
 }

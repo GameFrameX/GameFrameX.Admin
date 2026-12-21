@@ -7,34 +7,45 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The request body for uploading a message, which includes the message text and an optional image reference.
-/// <para>用于上传消息的请求体，其中包括消息文本和可选图像引用。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/uploadmessagerequestbody</para>
+/// 用于上传消息的请求体，其中包括消息文本和可选图像引用。
 /// </summary>
+/// <remarks>
+/// The request body for uploading a message, which includes the message text and an optional image reference.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/uploadmessagerequestbody</para>
+/// </remarks>
 public class UploadMessageRequestBody
 {
     /// <summary>
+    /// 系统向客户显示的保留消息的标题文本。
+    /// 最大长度：66 个字符
+    /// </summary>
+    /// <remarks>
     /// The header text of the retention message that the system displays to customers.
     /// Maximum length: 66 characters
-    /// <para>系统向客户显示的保留消息的标题文本。</para>
-    /// <para>最大长度：66 个字符</para>
     /// <para>https://developer.apple.com/documentation/retentionmessaging/header</para>
-    /// </summary>
+    /// </remarks>
+    /// <value>系统向客户显示的保留消息的标题文本 / The header text of the retention message that the system displays to customers</value>
     public string Header { get; set; } = null!;
 
     /// <summary>
+    /// 系统向客户显示的保留消息的正文文本。
+    /// 最大长度：144 个字符
+    /// </summary>
+    /// <remarks>
     /// The body text of the retention message that the system displays to customers.
     /// Maximum length: 144 characters
-    /// <para>系统向客户显示的保留消息的正文文本。</para>
-    /// <para>最大长度：144 个字符</para>
     /// <para>https://developer.apple.com/documentation/retentionmessaging/body</para>
-    /// </summary>
+    /// </remarks>
+    /// <value>系统向客户显示的保留消息的正文文本 / The body text of the retention message that the system displays to customers</value>
     public string Body { get; set; } = null!;
 
     /// <summary>
-    /// The optional image identifier and its alternative text to appear as part of a text-based message with an image.
-    /// <para>可选图像标识符及其替代文本，作为带有图像的基于文本的消息的一部分出现。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/uploadmessageimage</para>
+    /// 可选图像标识符及其替代文本，作为带有图像的基于文本的消息的一部分出现。
     /// </summary>
+    /// <remarks>
+    /// The optional image identifier and its alternative text to appear as part of a text-based message with an image.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/uploadmessageimage</para>
+    /// </remarks>
+    /// <value>可选图像标识符及其替代文本，作为带有图像的基于文本的消息的一部分出现 / The optional image identifier and its alternative text to appear as part of a text-based message with an image</value>
     public UploadMessageImage? Image { get; set; }
 }

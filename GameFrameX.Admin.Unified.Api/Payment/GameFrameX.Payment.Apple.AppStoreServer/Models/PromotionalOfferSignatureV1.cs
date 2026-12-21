@@ -7,52 +7,75 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The promotional offer signature you generate using an earlier signature version.
-/// <para>您使用早期签名版本生成的促销优惠签名。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/promotionaloffersignaturev1</para>
+/// 您使用早期签名版本生成的促销优惠签名。
 /// </summary>
+/// <remarks>
+/// The promotional offer signature you generate using an earlier signature version.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/promotionaloffersignaturev1</para>
+/// </remarks>
 public class PromotionalOfferSignatureV1
 {
     /// <summary>
-    /// The Base64-encoded cryptographic signature you generate using the offer parameters.
-    /// <para>您使用优惠参数生成的 Base64 编码的加密签名。</para>
+    /// 您使用优惠参数生成的 Base64 编码的加密签名。
     /// </summary>
+    /// <remarks>
+    /// The Base64-encoded cryptographic signature you generate using the offer parameters.
+    /// </remarks>
+    /// <value>您使用优惠参数生成的 Base64 编码的加密签名 / The Base64-encoded cryptographic signature you generate using the offer parameters</value>
     public string EncodedSignature { get; set; } = null!;
 
     /// <summary>
-    /// The subscription's product identifier.
-    /// <para>订阅的产品标识符。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/productid</para>
+    /// 订阅的产品标识符。
     /// </summary>
+    /// <remarks>
+    /// The subscription's product identifier.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/productid</para>
+    /// </remarks>
+    /// <value>订阅的产品标识符 / The subscription's product identifier</value>
     public string ProductId { get; set; } = null!;
 
     /// <summary>
-    /// A one-time-use UUID antireplay value you generate.
-    /// <para>您生成的一次性使用 UUID 反重放值。</para>
+    /// 您生成的一次性使用 UUID 反重放值。
     /// </summary>
+    /// <remarks>
+    /// A one-time-use UUID antireplay value you generate.
+    /// </remarks>
+    /// <value>您生成的一次性使用 UUID 反重放值 / A one-time-use UUID antireplay value you generate</value>
     public string Nonce { get; set; } = null!;
 
     /// <summary>
-    /// The UNIX time, in milliseconds, when you generate the signature.
-    /// <para>您生成签名时的 UNIX 时间（以毫秒为单位）。</para>
+    /// 您生成签名时的 UNIX 时间（以毫秒为单位）。
     /// </summary>
+    /// <remarks>
+    /// The UNIX time, in milliseconds, when you generate the signature.
+    /// </remarks>
+    /// <value>您生成签名时的 UNIX 时间（以毫秒为单位） / The UNIX time, in milliseconds, when you generate the signature</value>
     public long Timestamp { get; set; }
 
     /// <summary>
-    /// A string that identifies the private key you use to generate the signature.
-    /// <para>标识您用于生成签名的私钥的字符串。</para>
+    /// 标识您用于生成签名的私钥的字符串。
     /// </summary>
+    /// <remarks>
+    /// A string that identifies the private key you use to generate the signature.
+    /// </remarks>
+    /// <value>标识您用于生成签名的私钥的字符串 / A string that identifies the private key you use to generate the signature</value>
     public string KeyId { get; set; } = null!;
 
     /// <summary>
-    /// The subscription offer identifier that you set up in App Store Connect.
-    /// <para>您在 App Store Connect 中设置的订阅优惠标识符。</para>
+    /// 您在 App Store Connect 中设置的订阅优惠标识符。
     /// </summary>
+    /// <remarks>
+    /// The subscription offer identifier that you set up in App Store Connect.
+    /// </remarks>
+    /// <value>您在 App Store Connect 中设置的订阅优惠标识符 / The subscription offer identifier that you set up in App Store Connect</value>
     public string OfferIdentifier { get; set; } = null!;
 
     /// <summary>
-    /// A UUID that you provide to associate with the transaction if the customer accepts the promotional offer.
-    /// <para>如果客户接受促销优惠，您提供的用于关联交易的 UUID。</para>
+    /// 如果客户接受促销优惠，您提供的用于关联交易的 UUID。
     /// </summary>
+    /// <remarks>
+    /// A UUID that you provide to associate with the transaction if the customer accepts the promotional offer.
+    /// </remarks>
+    /// <value>如果客户接受促销优惠，您提供的用于关联交易的 UUID / A UUID that you provide to associate with the transaction if the customer accepts the promotional offer</value>
     public string? AppAccountToken { get; set; }
 }

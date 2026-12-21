@@ -7,39 +7,51 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The status of a customer’s account within your app.
-/// <para>您应用中客户帐户的状态。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/userstatus</para>
+/// 您应用中客户帐户的状态。
 /// </summary>
+/// <remarks>
+/// The status of a customer’s account within your app.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/userstatus</para>
+/// </remarks>
 public enum UserStatus
 {
     /// <summary>
-    /// Undeclared status.
-    /// <para>未声明状态。</para>
+    /// 未声明状态。
     /// </summary>
+    /// <remarks>
+    /// Undeclared status.
+    /// </remarks>
     UNDECLARED = 0,
 
     /// <summary>
-    /// The account is active.
-    /// <para>帐户处于活动状态。</para>
+    /// 帐户处于活动状态。
     /// </summary>
+    /// <remarks>
+    /// The account is active.
+    /// </remarks>
     ACTIVE = 1,
 
     /// <summary>
-    /// The account is suspended.
-    /// <para>帐户已暂停。</para>
+    /// 帐户已暂停。
     /// </summary>
+    /// <remarks>
+    /// The account is suspended.
+    /// </remarks>
     SUSPENDED = 2,
 
     /// <summary>
-    /// The account is terminated.
-    /// <para>帐户已终止。</para>
+    /// 帐户已终止。
     /// </summary>
+    /// <remarks>
+    /// The account is terminated.
+    /// </remarks>
     TERMINATED = 3,
 
     /// <summary>
-    /// The account has limited access.
-    /// <para>帐户访问受限。</para>
+    /// 帐户访问受限。
     /// </summary>
+    /// <remarks>
+    /// The account has limited access.
+    /// </remarks>
     LIMITED_ACCESS = 4,
 }

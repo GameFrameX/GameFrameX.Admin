@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A message identifier you provide in a real-time response to your Get Retention Message endpoint.
-/// <para>您在对“获取保留消息”端点的实时响应中提供的消息标识符。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/message</para>
+/// 您在对“获取保留消息”端点的实时响应中提供的消息标识符。
 /// </summary>
+/// <remarks>
+/// A message identifier you provide in a real-time response to your Get Retention Message endpoint.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/message</para>
+/// </remarks>
 public class Message
 {
     /// <summary>
-    /// The identifier of the message to display to the customer.
-    /// <para>要向客户显示的消息的标识符。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/messageidentifier</para>
+    /// 要向客户显示的消息的标识符。
     /// </summary>
+    /// <remarks>
+    /// The identifier of the message to display to the customer.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/messageidentifier</para>
+    /// </remarks>
+    /// <value>要向客户显示的消息的标识符 / The identifier of the message to display to the customer</value>
     public string? MessageIdentifier { get; set; }
 }

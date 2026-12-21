@@ -7,16 +7,21 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A response that contains status information for all images.
-/// <para>包含所有图像状态信息的响应。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/getimagelistresponse</para>
+/// 包含所有图像状态信息的响应。
 /// </summary>
+/// <remarks>
+/// A response that contains status information for all images.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/getimagelistresponse</para>
+/// </remarks>
 public class GetImageListResponse
 {
     /// <summary>
-    /// An array of all image identifiers and their image state.
-    /// <para>所有图像标识符及其图像状态的数组。</para>
-    /// <para>https://developer.apple.com/documentation/retentionmessaging/getimagelistresponseitem</para>
+    /// 所有图像标识符及其图像状态的数组。
     /// </summary>
+    /// <remarks>
+    /// An array of all image identifiers and their image state.
+    /// <para>https://developer.apple.com/documentation/retentionmessaging/getimagelistresponseitem</para>
+    /// </remarks>
+    /// <value>所有图像标识符及其图像状态的数组 / An array of all image identifiers and their image state</value>
     public List<GetImageListResponseItem> ImageIdentifiers { get; set; } = null!;
 }

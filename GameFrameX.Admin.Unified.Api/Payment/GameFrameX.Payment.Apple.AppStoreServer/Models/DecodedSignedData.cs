@@ -7,15 +7,20 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// A decoded payload containing signed data.
-/// <para>包含签名数据的解码负载。</para>
+/// 包含签名数据的解码负载。
 /// </summary>
+/// <remarks>
+/// A decoded payload containing signed data.
+/// </remarks>
 public class DecodedSignedData
 {
     /// <summary>
-    /// The UNIX time, in milliseconds, that the App Store signed the JSON Web Signature data.
-    /// <para>App Store 签署 JSON Web Signature 数据的时间（UNIX 时间，单位为毫秒）。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/signeddate</para>
+    /// App Store 签署 JSON Web Signature 数据的时间（UNIX 时间，单位为毫秒）。
     /// </summary>
+    /// <remarks>
+    /// The UNIX time, in milliseconds, that the App Store signed the JSON Web Signature data.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/signeddate</para>
+    /// </remarks>
+    /// <value>App Store 签署 JSON Web Signature 数据的时间（UNIX 时间，单位为毫秒） / The UNIX time, in milliseconds, that the App Store signed the JSON Web Signature data</value>
     public long? SignedDate { get; set; }
 }

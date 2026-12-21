@@ -9,38 +9,48 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The type of in-app purchase products you can offer in your app.
-/// <para>您可以在应用中提供的应用内购买产品类型。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/type</para>
+/// 您可以在应用中提供的应用内购买产品类型。
 /// </summary>
+/// <remarks>
+/// The type of in-app purchase products you can offer in your app.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/type</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum Type
 {
     /// <summary>
-    /// An auto-renewable subscription.
-    /// <para>自动续期订阅。</para>
+    /// 自动续期订阅。
     /// </summary>
+    /// <remarks>
+    /// An auto-renewable subscription.
+    /// </remarks>
     [JsonStringEnumMemberName("Auto-Renewable Subscription")]
     AutoRenewableSubscription,
 
     /// <summary>
-    /// A non-consumable in-app purchase.
-    /// <para>非消耗型应用内购买。</para>
+    /// 非消耗型应用内购买。
     /// </summary>
+    /// <remarks>
+    /// A non-consumable in-app purchase.
+    /// </remarks>
     [JsonStringEnumMemberName("Non-Consumable")]
     NonConsumable,
 
     /// <summary>
-    /// A consumable in-app purchase.
-    /// <para>消耗型应用内购买。</para>
+    /// 消耗型应用内购买。
     /// </summary>
+    /// <remarks>
+    /// A consumable in-app purchase.
+    /// </remarks>
     [JsonStringEnumMemberName("Consumable")]
     Consumable,
 
     /// <summary>
-    /// A non-renewing subscription.
-    /// <para>非续期订阅。</para>
+    /// 非续期订阅。
     /// </summary>
+    /// <remarks>
+    /// A non-renewing subscription.
+    /// </remarks>
     [JsonStringEnumMemberName("Non-Renewing Subscription")]
     NonRenewingSubscription,
 }

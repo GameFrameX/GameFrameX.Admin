@@ -7,23 +7,31 @@
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// Information for a subscription group.
-/// <para>订阅组的信息。</para>
-/// <para>https://developer.apple.com/documentation/appstoreserverapi/subscriptiongroupidentifieritem</para>
+/// 订阅组的信息。
 /// </summary>
+/// <remarks>
+/// Information for a subscription group.
+/// <para>https://developer.apple.com/documentation/appstoreserverapi/subscriptiongroupidentifieritem</para>
+/// </remarks>
 public class SubscriptionGroupIdentifierItem
 {
     /// <summary>
-    /// The identifier of the subscription group that the subscription belongs to.
-    /// <para>订阅所属订阅组的标识符。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/subscriptiongroupidentifier</para>
+    /// 订阅所属订阅组的标识符。
     /// </summary>
+    /// <remarks>
+    /// The identifier of the subscription group that the subscription belongs to.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/subscriptiongroupidentifier</para>
+    /// </remarks>
+    /// <value>订阅所属订阅组的标识符 / The identifier of the subscription group that the subscription belongs to</value>
     public string? SubscriptionGroupIdentifier { get; set; }
 
     /// <summary>
-    /// A list of the latest transaction information for each unique subscription identifier in the subscription group.
-    /// <para>订阅组中每个唯一订阅标识符的最新交易信息列表。</para>
-    /// <para>https://developer.apple.com/documentation/appstoreserverapi/lasttransactionsitem</para>
+    /// 订阅组中每个唯一订阅标识符的最新交易信息列表。
     /// </summary>
+    /// <remarks>
+    /// A list of the latest transaction information for each unique subscription identifier in the subscription group.
+    /// <para>https://developer.apple.com/documentation/appstoreserverapi/lasttransactionsitem</para>
+    /// </remarks>
+    /// <value>订阅组中每个唯一订阅标识符的最新交易信息列表 / A list of the latest transaction information for each unique subscription identifier in the subscription group</value>
     public List<LastTransactionsItem>? LastTransactions { get; set; }
 }

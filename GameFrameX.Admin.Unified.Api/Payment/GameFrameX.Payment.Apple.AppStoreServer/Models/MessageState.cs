@@ -9,28 +9,36 @@ using System.Text.Json.Serialization;
 namespace GameFrameX.Payment.Apple.AppStoreServer.Models;
 
 /// <summary>
-/// The approval state of a message.
-/// <para>消息的审批状态。</para>
-/// <para>https://developer.apple.com/documentation/retentionmessaging/messagestate</para>
+/// 消息的审批状态。
 /// </summary>
+/// <remarks>
+/// The approval state of a message.
+/// <para>https://developer.apple.com/documentation/retentionmessaging/messagestate</para>
+/// </remarks>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum MessageState
 {
     /// <summary>
-    /// The message is pending review.
-    /// <para>等待审核。</para>
+    /// 等待审核。
     /// </summary>
+    /// <remarks>
+    /// The message is pending review.
+    /// </remarks>
     PENDING_REVIEW,
 
     /// <summary>
-    /// The message is approved.
-    /// <para>已批准。</para>
+    /// 已批准。
     /// </summary>
+    /// <remarks>
+    /// The message is approved.
+    /// </remarks>
     APPROVED,
 
     /// <summary>
-    /// The message is rejected.
-    /// <para>已拒绝。</para>
+    /// 已拒绝。
     /// </summary>
+    /// <remarks>
+    /// The message is rejected.
+    /// </remarks>
     REJECTED,
 }
