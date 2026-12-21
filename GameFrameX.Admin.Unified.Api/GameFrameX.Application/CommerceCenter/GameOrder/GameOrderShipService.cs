@@ -67,6 +67,11 @@ public partial class GameOrderShipService
                 LogHelper.Warning($"订单缺少验付交易号，拒绝投递 {orderId}");
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail("缺少验付交易号");
             }
+            if (prior?.Status is FulfillmentStatusEnum.AwaitingConfirmation or FulfillmentStatusEnum.Pending)
+            {
+                // 渠道回放只按原发货标识查询。已持有订单租约，不能再次领取或直接重新投递。
+                return await ReconcileUnderLeaseAsync(orderId);
+            }
             if (prior?.Status == FulfillmentStatusEnum.Failed)
             {
                 if (!explicitRetry || (operatorId > 0 ? prior.RejectionCount is not >= 4 :
@@ -135,6 +140,12 @@ public partial class GameOrderShipService
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> ReconcilePurchaseAsync(long orderId)
     {
         await using var lease = await AcquireDatabaseLeaseAsync(orderId);
+        return await ReconcileUnderLeaseAsync(orderId);
+    }
+
+    /// <summary>调用方持有原订单租约。仅匹配的终局回执可改变采购账本。</summary>
+    private async Task<HttpJsonResultData<BaseOperationAckResponse>> ReconcileUnderLeaseAsync(long orderId)
+    {
         var order = await GetOrderAsync(orderId);
         var ledger = await InSettlementAsync(orderId, ReadPurchaseAsync);
         if (ledger == null) return HttpJsonResultData<BaseOperationAckResponse>.Fail("缺少采购发放意图");

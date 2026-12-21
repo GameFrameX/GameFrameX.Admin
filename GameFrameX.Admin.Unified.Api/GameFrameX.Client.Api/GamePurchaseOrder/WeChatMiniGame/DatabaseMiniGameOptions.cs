@@ -20,19 +20,31 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
     {
         var slots = _db.Queryable<GamePaymentConfigEntity>().ClearFilter()
             .Where(c => c.PayChannel == "wechatminigame" && c.IsEnabled == true && c.IsDeleted == false).ToList();
+        var owners = new Dictionary<long, HashSet<string>>();
         foreach (var package in slots.GroupBy(c => new { c.ApplicationId, c.PackageId }))
         {
+            if (package.Key.ApplicationId <= 0 || package.Key.PackageId <= 0 || package.GroupBy(c => c.IsSandbox).Any(g => g.Count() > 1))
+                throw new InvalidOperationException("小游戏分包或支付环境槽位无效");
             var available = new PurchaseOrderContractOptions();
             foreach (var slot in package)
             {
+                var latest = _db.Queryable<GamePaymentConfigVersionEntity>().ClearFilter()
+                    .Where(v => v.ConfigId == slot.Id).OrderByDescending(v => v.VersionNumber).First();
+                if (latest == null || latest.VersionNumber <= 0 || latest.Id != slot.CurrentVersionId || latest.SupersededTime != null)
+                    throw new InvalidOperationException($"小游戏配置版本无效或回退，配置 {slot.Id}");
                 var value = FindBound(slot.ApplicationId, slot.PackageId, slot.PackageId,
                     slot.IsSandbox ? "sandbox" : "release", slot.CurrentVersionId);
                 if (value == null || value.ConfigId != slot.Id || !value.Enabled)
                     throw new InvalidOperationException($"小游戏当前版本不可用，配置 {slot.Id}");
                 available.WeChatMiniGames.Add(value);
             }
-            if (new WeChatMiniGameOptionsProvider(available).FindForPackage(package.Key.ApplicationId, package.Key.PackageId) == null)
+            var shared = new WeChatMiniGameOptionsProvider(available).FindForPackage(package.Key.ApplicationId, package.Key.PackageId);
+            if (shared == null)
                 throw new InvalidOperationException($"小游戏登录或推送凭据不一致，分包 {package.Key.PackageId}");
+            if (!owners.TryGetValue(package.Key.ApplicationId, out var identifiers))
+                owners[package.Key.ApplicationId] = identifiers = new HashSet<string>(StringComparer.Ordinal);
+            if (!identifiers.Add(shared.AppId))
+                throw new InvalidOperationException($"同一小游戏身份不能绑定多个分包，分包 {package.Key.PackageId}");
         }
     }
 

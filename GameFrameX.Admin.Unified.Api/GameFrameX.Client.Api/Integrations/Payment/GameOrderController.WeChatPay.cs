@@ -148,6 +148,9 @@ public partial class GameOrderController
                 return WechatPayFail("角色不存在");
             }
 
+            if (gameOrderEntity.Status != OrderStatusEnum.Unpaid &&
+                gameOrderEntity.ProviderTransactionId != resource.TransactionId)
+                return WechatPayFail("交易归属不一致");
             gameOrderEntity.OrderId = orderId.ToString();
             if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
             {

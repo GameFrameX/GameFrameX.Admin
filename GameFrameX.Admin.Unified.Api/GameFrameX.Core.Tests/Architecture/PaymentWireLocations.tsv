@@ -1,6 +1,7 @@
 # 路径	行	区分大小写的标识	精确次数	契约依据与用途	完整语句
 GameFrameX.Admin.Unified.Api/GameFrameX.Application/ClientDelivery/GamePaymentConfig/MiniGameCredentialSchema.cs	19	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	Field("AppId"), Field("AppSecret", "secret"), Field("OfferId"), Field("ZoneId"),
-GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GamePurchaseOrder/WeChatMiniGame/DatabaseMiniGameOptions.cs	72	AppId	2	C424 D10 微信小游戏原生应用字段及其凭据序列化	ApplicationId = applicationId, PackageId = packageId, AppId = bound.AppId,
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GamePurchaseOrder/WeChatMiniGame/DatabaseMiniGameOptions.cs	46	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	if (!identifiers.Add(shared.AppId))
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GamePurchaseOrder/WeChatMiniGame/DatabaseMiniGameOptions.cs	84	AppId	2	C424 D10 微信小游戏原生应用字段及其凭据序列化	ApplicationId = applicationId, PackageId = packageId, AppId = bound.AppId,
 GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GamePurchaseOrder/WeChatMiniGame/GamePurchaseOrderWeChatMiniGameController.cs	125	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	var payer = WeChatMiniGameSignature.PayerDigest(options.AppId, identity.OpenId);
 GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GamePurchaseOrder/WeChatMiniGame/GamePurchaseOrderWeChatMiniGameController.cs	127	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	row.WeChatApplicationId == options.AppId && row.PayerDigest == payer && row.IsEnabled == true && row.IsDeleted == false);
 GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GamePurchaseOrder/WeChatMiniGame/GamePurchaseOrderWeChatMiniGameController.cs	142	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	WeChatApplicationId = options.AppId, PayerDigest = payer, VerificationSource = "code2Session+emailPassword",

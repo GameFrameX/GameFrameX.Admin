@@ -68,6 +68,21 @@ public sealed class PaymentConfigVersionTests
             {
                 await db.MainDb.Ado.RollbackTranAsync();
             }
+            await db.MainDb.Ado.BeginTranAsync();
+            try
+            {
+                var duplicate = new GamePaymentConfigEntity { Id = 503, PackageId = 7003, ApplicationId = app,
+                    PayChannel = "wechatminigame", IsSandbox = true, IsEnabled = true, IsDeleted = false, Remark = "",
+                    ConfigJson = config.ConfigJson };
+                db.SeedPackage(7003, "mini.duplicate");
+                await db.MainDb.Insertable(duplicate).ExecuteCommandAsync();
+                await PaymentVersions.PublishAsync(db.MainDb, duplicate, JsonSerializer.Serialize(channel));
+                Assert.Contains("多个分包", Assert.Throws<InvalidOperationException>(source.ValidateStartup).Message);
+            }
+            finally
+            {
+                await db.MainDb.Ado.RollbackTranAsync();
+            }
             var original = source.FindPayment(app, 7001, "sandbox");
             Assert.NotNull(original);
             channel.MessagePushToken = "rotated-token";

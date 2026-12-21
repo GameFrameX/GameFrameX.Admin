@@ -68,6 +68,27 @@ public class GameOrderShipServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task VerifiedWechat_ReplayOfUnknownReceiptOnlyQueriesOriginalKey()
+    {
+        var id = await SeedOrderAsync(OrderStatusEnum.NotShipped);
+        await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+            { PayChannel = "wechat", PaymentConfigVersionId = 42, ProviderTransactionId = "confirmed" }).Where(o => o.Id == id).ExecuteCommandAsync();
+        _handler.EnqueueFail("/game/api/req_player_send_item");
+        Assert.False((await _service.ShipAsync(id, true)).IsSuccess);
+        var key = Assert.Single(await FulfillmentsAsync(id)).IdempotencyKey;
+        await _db.Updateable<GameOrderFulfillmentEntity>().SetColumns(row => new GameOrderFulfillmentEntity
+            { Status = FulfillmentStatusEnum.AwaitingConfirmation, ExplicitRetry = false, NextRetryAt = null, RejectionCount = null })
+            .Where(row => row.OrderId == id).ExecuteCommandAsync();
+        Assert.False((await _service.ShipAsync(id, true)).IsSuccess);
+        await _service.RetryDueAsync(long.MaxValue, default);
+        Assert.Equal(1, _handler.Count("/game/api/query_player_send_item"));
+        Assert.Equal(1, _handler.Count("/game/api/req_player_send_item"));
+        var original = Assert.Single(await FulfillmentsAsync(id));
+        Assert.Equal(key, original.IdempotencyKey);
+        Assert.Equal(FulfillmentStatusEnum.AwaitingConfirmation, original.Status);
+    }
+
+    [Fact]
     public async Task VersionedOrder_OnlyThreeDueRetries_ThenManualReusesSameLedger()
     {
         var id = await SeedOrderAsync(OrderStatusEnum.NotShipped);
