@@ -37,6 +37,25 @@ public static class PaymentVersions
     {
         if (db.Ado.Transaction == null || config.Id <= 0 || config.ApplicationId <= 0 || config.PackageId <= 0)
             throw new InvalidOperationException("发布版本必须有可信配置和事务");
+        if (config.PayChannel == "wechatminigame")
+        {
+            if (!SecretCrypto.IsEncrypted(config.ConfigJson)) throw new InvalidOperationException("小游戏支付配置必须加密");
+            var other = await db.Queryable<GamePaymentConfigEntity>().ClearFilter().SingleAsync(c =>
+                c.ApplicationId == config.ApplicationId && c.PackageId == config.PackageId && c.PayChannel == config.PayChannel &&
+                c.IsSandbox != config.IsSandbox && c.IsDeleted == false && c.IsEnabled == true);
+            if (other != null)
+            {
+                using var existing = JsonDocument.Parse(PaymentConfigCrypto.DecryptConfigJson(config.PayChannel, other.ConfigJson));
+                using var incoming = JsonDocument.Parse(plain);
+                foreach (var field in new[] { "AppId", "AppSecret", "MessagePushToken", "MessagePushEncodingAesKey", "RequirePurchaseEnvelope" })
+                {
+                    if (!existing.RootElement.TryGetProperty(field, out var previousField) ||
+                        !incoming.RootElement.TryGetProperty(field, out var nextField) ||
+                        !JsonElement.DeepEquals(previousField, nextField))
+                        throw new InvalidOperationException("小游戏两种环境必须使用相同登录和推送凭据");
+                }
+            }
+        }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var previous = config.CurrentVersionId;
         long number = 1;

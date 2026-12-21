@@ -28,6 +28,29 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         return new WeChatMiniGameOptionsProvider(available).FindPayment(applicationId, packageId, environment);
     }
 
+    public IEnumerable<WeChatMiniGameOptions> PushCredentials(long applicationId, long packageId)
+    {
+        var current = FindForPackage(applicationId, packageId);
+        if (current != null) yield return current;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var versions = _db.Queryable<GamePaymentConfigVersionEntity>()
+            .Where(v => v.ApplicationId == applicationId && v.PayChannel == "wechatminigame" && v.RevokedTime == null && v.IsDeleted == false)
+            .Where(v => SqlFunc.Subqueryable<GamePurchaseOrderEntity>().Where(o =>
+                o.ApplicationId == applicationId && o.SourcePackageId == packageId && o.EffectivePackageId == v.PackageId &&
+                o.PaymentConfigVersionId == v.Id && o.Channel == "wechatminigame" && o.IsDeleted == false &&
+                (o.PaidAt != null || o.ExpiresAt > now)).Any()).ToList();
+        foreach (var row in versions)
+        {
+            var bound = FindBound(applicationId, packageId, row.PackageId, row.IsSandbox ? "sandbox" : "release", row.Id);
+            if (bound == null) continue;
+            yield return new WeChatMiniGameOptions
+            {
+                ApplicationId = applicationId, PackageId = packageId, AppId = bound.AppId,
+                MessagePushToken = bound.MessagePushToken, MessagePushEncodingAesKey = bound.MessagePushEncodingAesKey
+            };
+        }
+    }
+
     private PurchaseOrderContractOptions Current(long applicationId, long packageId)
     {
         var available = new PurchaseOrderContractOptions();
@@ -52,7 +75,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         if (versionId is not > 0 || source <= 0 || effective <= 0 || environment is not ("release" or "sandbox")) return null;
         var sandbox = environment == "sandbox";
         var row = _db.Queryable<GamePaymentConfigVersionEntity>().First(v => v.Id == versionId && v.ApplicationId == applicationId &&
-            v.PackageId == effective && v.PayChannel == "wechatminigame" && v.IsSandbox == sandbox && v.RevokedTime == null);
+            v.PackageId == effective && v.PayChannel == "wechatminigame" && v.IsSandbox == sandbox && v.RevokedTime == null && v.IsDeleted == false);
         if (row == null) return null;
         var plain = PaymentConfigCrypto.DecryptConfigJson(row.PayChannel, row.ConfigJson);
         var value = JsonSerializer.Deserialize<WeChatMiniGameOptions>(plain, JsonSerializerOptions.Web);

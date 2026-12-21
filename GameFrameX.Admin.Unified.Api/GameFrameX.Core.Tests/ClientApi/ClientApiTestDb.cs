@@ -420,13 +420,15 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", OrderStatusEnum status = OrderStatusEnum.Unpaid, decimal amount = 100m, long sku = 1, string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false)
+    public GameOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", OrderStatusEnum status = OrderStatusEnum.Unpaid, decimal amount = 100m, long sku = 1, string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
     {
         InitBusinessTables(typeof(GameOrderEntity));
         var entity = WithBasic(new GameOrderEntity
         {
             Id = orderId,
             ApplicationId = AreaApplication(areaId),
+            SourcePackageId = packageId,
+            EffectivePackageId = packageId,
             Status = status,
             PlayerId = roleId.ToString(),
             Amount = (uint)amount,

@@ -359,7 +359,7 @@ public sealed class PurchaseOrderCreateTests
     }
 
     [Fact]
-    public async Task CreateOrder_ForeignRole_ReturnsScopeMismatch()
+    public async Task CreateOrder_ForeignRole_RejectsUntrustedEnvironment()
     {
         using var db = new ClientApiTestDb();
         await PurchaseOrderTestContext.SeedAsync(db);
@@ -367,7 +367,7 @@ public sealed class PurchaseOrderCreateTests
 
         var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(playerId: "3003")));
 
-        Assert.Equal((int)PurchaseOrderErrorCode.ScopeMismatch, ClientApiResultReader.Code(root));
+        Assert.Equal((int)PaymentErrorCode.PaymentEnvironmentMismatch, ClientApiResultReader.Code(root));
         Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
     }
 

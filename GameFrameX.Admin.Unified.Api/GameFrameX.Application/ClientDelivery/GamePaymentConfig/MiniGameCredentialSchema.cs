@@ -19,7 +19,7 @@ internal static class MiniGameCredentialSchema
             Field("AppId"), Field("AppSecret", "secret"), Field("OfferId"), Field("ZoneId"),
             Field("AppKey", "secret"), Field("Platform", "text", "android"),
             Field("MessagePushToken", "secret"), Field("MessagePushEncodingAesKey", "secret"),
-            Field("RequirePurchaseEnvelope", "bool", true), Field("EnableOrderLookup", "bool", true)
+            Field("RequirePurchaseEnvelope", "bool", false), Field("EnableOrderLookup", "bool", true)
         }
     };
 

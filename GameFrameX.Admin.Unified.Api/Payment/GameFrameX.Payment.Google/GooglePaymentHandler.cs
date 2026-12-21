@@ -108,16 +108,16 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
 
             var packageName = !string.IsNullOrEmpty(googleTransactionData.PackageName) ? googleTransactionData.PackageName : googlePayOptionSetting.GooglePaymentPackageName;
 
-            if (string.IsNullOrEmpty(packageName))
+            if (string.IsNullOrEmpty(packageName) || packageName != googlePayOptionSetting.GooglePaymentPackageName)
             {
                 return PaymentChannelVerifyReceiptResponse.Fail("应用包名不能为空");
             }
 
-            // 进程内只初始化一次 Android Publisher 服务，重复调用直接返回。
-            await GooglePlayApiManager.InitializeAsync(googlePayOptionSetting);
+            // 使用当前订单绑定的服务账号。
+            using var publisher = new GooglePlayApiManager(googlePayOptionSetting);
 
             // Google 接口调用失败时返回 null，按未找到购买处理。
-            var purchase = await GooglePlayApiManager.VerifyPurchaseAsync(packageName, googleTransactionData.ProductId, googleTransactionData.PurchaseToken);
+            var purchase = await publisher.VerifyPurchaseAsync(packageName, googleTransactionData.ProductId, googleTransactionData.PurchaseToken);
 
             if (purchase == null)
             {
@@ -125,7 +125,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
             }
 
             // 购买状态必须是 0（已购买），已取消或待处理均拒绝。
-            if (!GooglePlayApiManager.IsPurchaseValid(purchase))
+            if (!GooglePlayApiManager.IsPurchaseValid(purchase) || googleTransactionData.IsSandbox != (purchase.PurchaseType is 0))
             {
                 return PaymentChannelVerifyReceiptResponse.Fail($"购买状态无效: {purchase.PurchaseState}");
             }

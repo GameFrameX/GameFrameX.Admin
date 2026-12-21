@@ -215,8 +215,12 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     [HttpPost("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery")]
     public async Task<IActionResult> NotifyGoodsDelivery()
     {
-        var options = await ResolvePushOptionsAsync();
-        if (options == null) return DeliveryFailure("微信小游戏消息推送未配置");
+        var package = await ResolvePushPackageAsync();
+        if (package == null) return NotFound();
+        var credentials = _optionsProvider.PushCredentials(package.ApplicationId, package.Id)
+            .Where(c => !string.IsNullOrWhiteSpace(c.MessagePushToken))
+            .DistinctBy(c => new { c.AppId, c.MessagePushToken, c.MessagePushEncodingAesKey }).ToList();
+        if (credentials.Count == 0) return NotFound();
 
         string body;
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
@@ -224,9 +228,17 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             body = await reader.ReadToEndAsync(HttpContext.RequestAborted);
         }
 
-        var push = WeChatMiniGameDeliveryPushVerifier.VerifyPush(options, body, Request.Query["timestamp"].ToString(),
-            Request.Query["nonce"].ToString(), Request.Query["signature"].ToString(), Request.Query["msg_signature"].ToString());
-        if (!push.Success) return DeliveryFailure(push.Failure!);
+        var attempts = credentials.Select(c => new
+        {
+            Options = c,
+            Push = WeChatMiniGameDeliveryPushVerifier.VerifyPush(c, body, Request.Query["timestamp"].ToString(),
+                Request.Query["nonce"].ToString(), Request.Query["signature"].ToString(), Request.Query["msg_signature"].ToString())
+        }).ToList();
+        if (attempts.Count == 1 && !attempts[0].Push.Success) return DeliveryFailure(attempts[0].Push.Failure!);
+        var matches = attempts.Where(m => m.Push.Success).ToList();
+        if (matches.Count != 1) return DeliveryFailure("消息推送凭据无法唯一确定");
+        var options = matches[0].Options;
+        var push = matches[0].Push;
 
         // 外层验签完成。此处只提取定位信息，支付事实仍须原单对应的 PayEventSig 完整核验。
         string? orderId;
@@ -255,7 +267,8 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             return DeliveryFailure("订单不匹配");
         }
         var payment = _optionsProvider.FindBound(app, sourcePackage, order.EffectivePackageId, order.Environment, order.PaymentConfigVersionId);
-        if (payment == null || payment.AppId != options.AppId || payment.MerchantScope != order.MerchantScope)
+        if (payment == null || payment.AppId != options.AppId || payment.MessagePushToken != options.MessagePushToken ||
+            payment.MessagePushEncodingAesKey != options.MessagePushEncodingAesKey || payment.MerchantScope != order.MerchantScope)
             return DeliveryFailure("订单商户不匹配");
         var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(payment, push.Message!);
         if (!delivery.Success || delivery.Fact == null) return DeliveryFailure(delivery.Failure!);
@@ -291,7 +304,8 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     [HttpGet("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery")]
     public async Task<IActionResult> VerifyGoodsDeliveryUrl()
     {
-        var options = await ResolvePushOptionsAsync();
+        var package = await ResolvePushPackageAsync();
+        var options = package == null ? null : _optionsProvider.FindForPackage(package.ApplicationId, package.Id);
         var timestamp = Request.Query["timestamp"].ToString();
         var nonce = Request.Query["nonce"].ToString();
         var echo = Request.Query["echostr"].ToString();
@@ -302,7 +316,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         return Content(echo, "text/plain", Encoding.UTF8);
     }
 
-    private async Task<WeChatMiniGameOptions?> ResolvePushOptionsAsync()
+    private async Task<GameAppPackageEntity?> ResolvePushPackageAsync()
     {
         var database = _users.AsSugarClient();
         var packageId = HttpContext.Request.RouteValues.TryGetValue("packageId", out var route) && long.TryParse(route?.ToString(), out var parsed)
@@ -311,8 +325,9 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         var package = packageId > 0
             ? await database.Queryable<GameAppPackageEntity>().FirstAsync(row => row.Id == packageId && row.IsEnabled == true && row.IsDeleted == false)
             : null;
-        var options = package == null ? null : _optionsProvider.FindForPackage(package.ApplicationId, packageId);
-        return options != null && !string.IsNullOrEmpty(options.MessagePushToken) ? options : null;
+        if (HttpContext.Request.RouteValues.TryGetValue("appId", out var app) &&
+            (!long.TryParse(app?.ToString(), out var id) || package?.ApplicationId != id)) return null;
+        return package;
     }
 
     private static IActionResult DeliverySuccess()

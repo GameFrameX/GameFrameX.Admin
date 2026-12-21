@@ -38,8 +38,8 @@
             {{ getAreaName(data.areaId) }}
           </template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
-          <template #body-isSandBox="{ data }">
-            <Tag v-if="data.isSandBox" :value="t('message.gameBusiness.yes')" severity="danger" />
+          <template #body-isSandbox="{ data }">
+            <Tag v-if="data.isSandbox" :value="t('message.gameBusiness.yes')" severity="danger" />
             <Tag v-else :value="t('message.gameBusiness.no')" />
           </template>
           <template #body-lastLoginTime="{ data }">{{ formatUnix(data.lastLoginTime) }}</template>
@@ -73,7 +73,7 @@ const searchFields = computed(() => [
   { key: 'userId', label: t('message.gameBusiness.user.userId'), type: 'input', placeholder: t('message.gameBusiness.role.pleaseEnterUserId') },
   { key: 'Id', label: t('message.gameBusiness.redeemcode.playerId'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId') },
   { key: 'areaId', label: t('message.gameBusiness.role.areaName'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
-  { key: 'isSandBox', label: t('message.gameBusiness.role.sandboxUser'), type: 'switch', advanced: true },
+  { key: 'isSandbox', label: t('message.gameBusiness.role.sandboxUser'), type: 'switch', advanced: true },
   { key: 'rechargeMin', label: t('message.gameBusiness.role.rechargeRange'), type: 'input', advanced: true },
   { key: 'name', label: t('message.gameBusiness.role.roleName'), type: 'input', placeholder: t('message.gameBusiness.role.pleaseEnterRoleName'), advanced: true },
   { key: 'registerTime', label: t('message.gameBusiness.role.registerTimeRange'), type: 'dateRange', placeholder: t('message.gameBusiness.startTime'), advanced: true },
@@ -138,7 +138,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'createdTime', header: t('common.label.createTime'), width: '140px', bodyKey: 'createdTime'},
   {field: 'allRecharge', header: t('message.gameBusiness.role.allRecharge'), width: '140px'},
   {field: 'currentLevelConfigId', header: t('message.gameBusiness.role.currentLevel'), width: '140px'},
-  {field: 'isSandBox', header: t('message.gameBusiness.role.sandboxUser'), width: '105px', bodyKey: 'isSandBox'},
+  {field: 'isSandbox', header: t('message.gameBusiness.role.sandboxUser'), width: '105px', bodyKey: 'isSandbox'},
   {field: 'lastLoginTime', header: t('message.gameBusiness.role.lastLoginTime'), width: '200px', bodyKey: 'lastLoginTime'},
 ])
 
@@ -152,14 +152,14 @@ const customActions: CrudAction[] = [
     label: t('message.gameBusiness.role.setToNonSandbox'),
     icon: 'fa-solid fa-pen-to-square',
     onClick: onUnSandBoxGameRoleEntity,
-    visible: (row: any) => !!row.isSandBox,
+    visible: (row: any) => !!row.isSandbox,
   },
   {
     auth: 'updateToSandBox',
     label: t('message.gameBusiness.role.setToSandbox'),
     icon: 'fa-solid fa-pen-to-square',
     onClick: onSandBoxGameRoleEntity,
-    visible: (row: any) => !row.isSandBox,
+    visible: (row: any) => !row.isSandbox,
   },
   {
     auth: 'sync',

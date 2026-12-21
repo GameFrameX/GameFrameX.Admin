@@ -97,8 +97,8 @@ public sealed class GoogleRefundManager : IRefundManager
 
         try
         {
-            await GooglePlayApiManager.InitializeAsync(settings);
-            var voidedPurchases = await GooglePlayApiManager.GetVoidedPurchasesAsync(settings.GooglePaymentPackageName);
+            using var publisher = new GooglePlayApiManager(settings);
+            var voidedPurchases = await publisher.GetVoidedPurchasesAsync(settings.GooglePaymentPackageName);
 
             foreach (var voidedPurchase in voidedPurchases)
             {

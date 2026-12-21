@@ -299,7 +299,10 @@ public sealed class ClientApiWeChatPayCallbackTests
                 MerchantCertificatePrivateKey = setting.WechatPayCertificatePrivateKey,
                 PlatformCertificateManager = manager,
             });
-            _cacheKey = $"{setting.WechatPayMerchantId}|{setting.WechatPayAppId}|{setting.WechatPayCertificateSerialNumber}";
+            var material = JsonSerializer.SerializeToUtf8Bytes(new[] { setting.WechatPayMerchantId,
+                setting.WechatPayAppId, setting.WechatPayCertificateSerialNumber, setting.WechatPayApiV3Secret,
+                setting.WechatPayCertificatePrivateKey });
+            _cacheKey = Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(material));
             ClientCache[_cacheKey] = client;
         }
 
@@ -307,6 +310,9 @@ public sealed class ClientApiWeChatPayCallbackTests
         {
             var resourcePlain = JsonSerializer.Serialize(new
             {
+                appid = WechatApplicationId,
+                mchid = TestMerchantId,
+                attach = orderId.ToString(),
                 out_trade_no = orderId.ToString(),
                 transaction_id = TestTransactionId,
                 trade_state = "SUCCESS",

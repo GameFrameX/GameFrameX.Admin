@@ -35,6 +35,24 @@ public class GameOrderShipServiceTests : IDisposable
         _service = new GameOrderShipService(_db, new TestHttpClientFactory(_handler));
     }
 
+    [Theory]
+    [InlineData(OrderStatusEnum.Unpaid, 100, OrderStatusEnum.Voided)]
+    [InlineData(OrderStatusEnum.Unpaid, 101, OrderStatusEnum.Unpaid)]
+    [InlineData(OrderStatusEnum.NotShipped, 99, OrderStatusEnum.NotShipped)]
+    [InlineData(OrderStatusEnum.Shipped, 99, OrderStatusEnum.Shipped)]
+    public async Task Expiry_ClosesOnlyUnpaidAtOwnDeadline(OrderStatusEnum initial, long expires, OrderStatusEnum expected)
+    {
+        _db.CodeFirst.InitTables<GamePurchaseOrderEntity, GamePaymentConfigVersionEntity>();
+        var id = await SeedOrderAsync(initial);
+        await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+            { PaymentConfigVersionId = 42, ExpiresAt = expires }).Where(o => o.Id == id).ExecuteCommandAsync();
+        var expiry = new GameFrameX.Client.Api.GamePurchaseOrder.Services.LegacyPaymentExpiry(_db, new TestHttpClientFactory(_handler), _service);
+        await expiry.RunAsync(100, default);
+        await expiry.RunAsync(100, default);
+        Assert.Equal(expected, (await _db.Queryable<GameOrderEntity>().SingleAsync(o => o.Id == id)).Status);
+        Assert.Empty(await FulfillmentsAsync(id));
+    }
+
     [Fact]
     public async Task VersionedOrder_OnlyThreeDueRetries_ThenManualReusesSameLedger()
     {

@@ -295,6 +295,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         var transactionJws = appleMaterial.Sign(new JWSTransactionDecodedPayload
         {
             TransactionId = "apple-transaction-1",
+            BundleId = "com.gameframex.c108",
             OriginalTransactionId = "apple-original-1",
             AppAccountToken = appAccountToken,
             ProductId = "9001",
@@ -524,7 +525,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["google"] = new IPaymentOptionSetting[] { new GooglePaymentOptionSetting { GooglePaymentPubSubPushAudience = "audience", GooglePaymentPubSubPushServiceAccountEmail = "push@example.test", }, },
+                ["google"] = new IPaymentOptionSetting[] { new GooglePaymentOptionSetting { GooglePaymentPackageName = "com.gameframex.c108", GooglePaymentPubSubPushAudience = "audience", GooglePaymentPubSubPushServiceAccountEmail = "push@example.test", }, },
             });
         }
 
@@ -532,7 +533,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["apple"] = new IPaymentOptionSetting[] { new ApplePaymentOptionSetting { ApplePaymentRootCertificate = rootCertificatePem, ApplePaymentEnvironment = "production", }, },
+                ["apple"] = new IPaymentOptionSetting[] { new ApplePaymentOptionSetting { ApplePaymentBundleId = "com.gameframex.c108", ApplePaymentRootCertificate = rootCertificatePem, ApplePaymentEnvironment = "production", }, },
             });
         }
 

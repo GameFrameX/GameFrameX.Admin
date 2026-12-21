@@ -33,8 +33,11 @@ public sealed class PurchaseOrderException : Exception
     /// <summary>支付边界可区分包归属冲突与角色授权失败。</summary>
     public PaymentErrorCode? PaymentCode { get; }
 
-    public PurchaseOrderException(PaymentErrorCode code) : this(PurchaseOrderErrorCode.ScopeMismatch)
+    public string? Reason { get; }
+
+    public PurchaseOrderException(PaymentErrorCode code, string? reason = null) : this(PurchaseOrderErrorCode.ScopeMismatch)
     {
         PaymentCode = code;
+        Reason = reason;
     }
 }

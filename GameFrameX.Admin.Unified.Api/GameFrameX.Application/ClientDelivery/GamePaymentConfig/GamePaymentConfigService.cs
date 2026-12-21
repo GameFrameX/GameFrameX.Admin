@@ -37,6 +37,7 @@ public class GamePaymentConfigService
     }
 
     /// <summary>移除前复核所有版本的订单引用，和分包模式变更串行化。</summary>
+    [DisplayName("移除支付配置")]
     [HttpPost(CrudActionRoutes.Delete)]
     [ApiDescriptionSettings(Name = "Delete")]
     public override async Task DeleteAsync(BaseDeleteRequest input)

@@ -12,6 +12,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class WeChatMiniGameQueryTests
 {
     [Theory]
+    [InlineData("openid-1", "lookupDisabled", 0)]
     [InlineData("openid-1", "paidAwaitingAmountEvidence", 2)]
     [InlineData("other-player", "payerUnavailable", 0)]
     public async Task Lookup_RecordsEvidenceOnce_AndWaitsForVerifiedNotification(string openId, string observation, int requests)
@@ -28,14 +29,19 @@ public sealed class WeChatMiniGameQueryTests
         var lookup = new WeChatMiniGameOrderLookup(db.MainDb, contract, new WeChatMiniGameOptionsProvider(contract.Value),
             new WeChatMiniGameDeliveryTests.StubSessionStore("fixture-session", openId), new WeChatMiniGameHttpOrderQueryClient(
                 new ClientApiTestHttpClientFactory(http), "https://offline.invalid"), TimeProvider.System);
-        await lookup.RunAsync(default);
-        Assert.Empty(http.RequestUris);
-        channel.EnableOrderLookup = true;
+        channel.EnableOrderLookup = observation != "lookupDisabled";
         await lookup.RunAsync(default);
         await lookup.RunAsync(default);
         var stored = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
         Assert.Equal(requests, http.RequestUris.Count);
         Assert.Equal(observation, stored.ChannelQueryObservation);
+        if (!channel.EnableOrderLookup)
+        {
+            Assert.Equal(PurchaseOrderPaymentState.ClosedUnpaid, stored.PaymentState);
+            Assert.Empty(http.RequestUris);
+            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            return;
+        }
         Assert.Equal("fixture-review", stored.PaymentReviewOwner);
         Assert.Equal(91, stored.PaymentReviewDueAt);
         Assert.Equal(requests > 0 ? "fixture-observed-transaction" : null, stored.ObservedChannelTransactionId);

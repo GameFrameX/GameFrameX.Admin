@@ -13,7 +13,7 @@
     @reloadTable="emit('reloadTable')"
   >
     <template #default="{ ruleForm }">
-      <FormLabel name="packageId">{{ t('message.client.packageName') }}</FormLabel>
+      <FormLabel name="packageId" required>{{ t('message.client.packageName') }}</FormLabel>
       <FormField name="packageId" v-slot="{ props: fProps, invalid, error }">
         <Select v-bind="fProps" v-model="ruleForm.packageId" filter class="w-full"
                 :disabled="!!ruleForm.id" :options="Object.entries(props.packageMap).map(([value, label]) => ({value, label}))"
@@ -28,7 +28,7 @@
       </div>
       <Message v-if="ruleForm.id" severity="info">保存将发布新版本，请重新填写完整配置。原订单继续使用原版本。</Message>
 
-      <FormLabel name="payChannel">支付渠道</FormLabel>
+      <FormLabel name="payChannel" required>支付渠道</FormLabel>
       <FormField name="payChannel" v-slot="{ props: fProps, invalid, error }">
         <FieldHelp name="payChannel" :label="t('message.gameBusiness.order.payChannel')" kind="select">
           <Select
@@ -241,26 +241,9 @@ const onChannelChange = async (form: any) => {
   applyDefaults(form, next)
 }
 
-const beforeOpen = async (form: any, isEditor: boolean) => {
-  const next = await loadSchema(form.payChannel)
-  if (isEditor && form.configJson) {
-    try {
-      const parsed = JSON.parse(form.configJson)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        next?.fields.forEach((field) => {
-          if (parsed[field.key] !== undefined) {
-            form[field.key] = parsed[field.key]
-          } else {
-            form[field.key] = defaultValue(field)
-          }
-        })
-      }
-    } catch (error: any) {
-      showError(`支付配置 JSON 解析失败：${error.message}`)
-    }
-  } else {
-    applyDefaults(form, next)
-  }
+const beforeOpen = async (form: any) => {
+  // 历史凭据只允许查看元数据，新版本必须重新填写完整配置。
+  applyDefaults(form, await loadSchema(form.payChannel))
   return form
 }
 
@@ -275,7 +258,7 @@ const beforeSubmit = (form: any) => {
     showError('请选择支付渠道')
     return false
   }
-  if (!schema.value || schema.value.fields.length === 0) {
+  if (!schema.value || schema.value.channel !== form.payChannel || schema.value.fields.length === 0) {
     showError('请选择支付渠道')
     return false
   }

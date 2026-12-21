@@ -14,7 +14,7 @@ namespace GameFrameX.Payment.Google;
 /// <remarks>
 /// Voided (refunded or cancelled) purchase queries for Google Play: wraps the purchases.voidedpurchases.list endpoint of the Android Publisher API.
 /// </remarks>
-public static partial class GooglePlayApiManager
+public sealed partial class GooglePlayApiManager
 {
     /// <summary>
     /// 查询已作废（退款/取消）交易列表。这是 Google 官方唯一的退款状态查询端点，Google 未提供商家主动退款接口；
@@ -29,7 +29,7 @@ public static partial class GooglePlayApiManager
     /// <param name="endTimeUnixMilliseconds">过滤结束时间（Unix 毫秒，可选）；为 null 时不限结束时间 / Filter end time (Unix milliseconds, optional); no end limit when null</param>
     /// <param name="maxResults">单页最大条数，默认 100 / Maximum number of results per page, 100 by default</param>
     /// <returns>已作废交易列表；没有数据时为空列表。接口调用失败时异常直接向上抛出 / The list of voided purchases, or an empty list when there is none. API failures propagate to the caller</returns>
-    public static async Task<IList<VoidedPurchase>> GetVoidedPurchasesAsync(string packageName, long? startTimeUnixMilliseconds = null, long? endTimeUnixMilliseconds = null, int maxResults = 100)
+    public async Task<IList<VoidedPurchase>> GetVoidedPurchasesAsync(string packageName, long? startTimeUnixMilliseconds = null, long? endTimeUnixMilliseconds = null, int maxResults = 100)
     {
         var request = _androidPublisherService.Purchases.Voidedpurchases.List(packageName);
         request.MaxResults = maxResults;

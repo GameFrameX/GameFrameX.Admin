@@ -2,7 +2,7 @@ using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.Exceptions;
-using GameFrameX.Entity.Business.Game.App;
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Foundation.Logger;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Abstract.Models;
@@ -37,7 +37,7 @@ public class GameOrderChannelRefundService
     /// <exception cref="BusinessException">渠道未注册（PayChannelNotSupported）/ 配置缺失（RefundConfigMissing）/ 不支持主动退款（RefundNotSupported）/ 渠道返回失败（RefundChannelFailed）</exception>
     public async Task RefundByOrderAsync(Entity.Business.Game.GameOrderEntity order, string reason)
     {
-        var channel = (order.PayChannel ?? string.Empty).Trim().ToLowerInvariant();
+        var channel = NormalizeChannel(order.PayChannel);
         if (string.IsNullOrEmpty(channel) || !_refundManagers.TryGetValue(channel, out var refundManager))
         {
             throw BusinessError.Oh(PaymentErrorCode.PayChannelNotSupported, $"channel={order.PayChannel}");
@@ -67,7 +67,7 @@ public class GameOrderChannelRefundService
     /// </summary>
     public async Task<PaymentChannelRefundQueryResponse> QueryByOrderAsync(Entity.Business.Game.GameOrderEntity order)
     {
-        var channel = (order.PayChannel ?? string.Empty).Trim().ToLowerInvariant();
+        var channel = NormalizeChannel(order.PayChannel);
         if (string.IsNullOrEmpty(channel) || !_refundManagers.TryGetValue(channel, out var refundManager))
         {
             throw BusinessError.Oh(PaymentErrorCode.PayChannelNotSupported, $"channel={order.PayChannel}");
@@ -86,12 +86,20 @@ public class GameOrderChannelRefundService
     /// <summary>
     /// 只使用原单绑定的商户版本和支付环境。
     /// </summary>
+    private static string NormalizeChannel(string? channel) => channel?.Trim().ToLowerInvariant() switch
+    {
+        "100" => "apple",
+        "7" => "google",
+        "66" => "amazon",
+        var name => name ?? string.Empty
+    };
+
     private IPaymentOptionSetting? ResolveOptionSetting(string channel, Entity.Business.Game.GameOrderEntity order)
     {
         var isSandbox = order.IsSandbox ?? false;
-        if (order.PaymentConfigVersionId is not > 0) return null;
+        if (order.PaymentConfigVersionId is not > 0 || order.IsSandbox == null) return null;
         var best = _db.Queryable<GamePaymentConfigVersionEntity>().First(u => u.Id == order.PaymentConfigVersionId &&
-            u.ApplicationId == order.ApplicationId && u.PackageId == order.EffectivePackageId && u.RevokedTime == null &&
+            u.ApplicationId == order.ApplicationId && u.PackageId == order.EffectivePackageId && u.RevokedTime == null && u.IsDeleted == false &&
             u.PayChannel == channel && u.IsSandbox == isSandbox);
         if (best == null)
         {
@@ -106,11 +114,13 @@ public class GameOrderChannelRefundService
 
         try
         {
-            return JsonHelper.Deserialize(GameFrameX.Core.Service.Business.PaymentConfigCrypto.DecryptConfigJson(channel, best.ConfigJson), optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
+            var plain = PaymentConfigCrypto.DecryptConfigJson(channel, best.ConfigJson);
+            if (PaymentVersions.Fingerprint(channel, plain) != best.MerchantFingerprint) return null;
+            return JsonHelper.Deserialize(plain, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or System.Security.Cryptography.CryptographicException)
         {
-            LogHelper.Error($"渠道支付配置JSON解析失败 - channel:{channel}, error:{ex.Message}");
+            LogHelper.Error($"渠道原单凭据不可用 - channel:{channel}, type:{ex.GetType().Name}");
             return null;
         }
     }

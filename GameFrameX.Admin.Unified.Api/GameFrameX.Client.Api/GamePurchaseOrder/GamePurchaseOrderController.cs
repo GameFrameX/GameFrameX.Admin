@@ -87,7 +87,7 @@ public sealed class GamePurchaseOrderController : BaseController
         }
         catch (PurchaseOrderException exception)
         {
-            return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, ErrorLocalizer.Localize(code)) : Error(exception.Code);
+            return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, exception.Reason ?? ErrorLocalizer.Localize(code)) : Error(exception.Code);
         }
 
         if (caller == null)
@@ -103,7 +103,7 @@ public sealed class GamePurchaseOrderController : BaseController
         }
         catch (PurchaseOrderException exception)
         {
-            return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, ErrorLocalizer.Localize(code)) : Error(exception.Code);
+            return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, exception.Reason ?? ErrorLocalizer.Localize(code)) : Error(exception.Code);
         }
         GamePurchaseOrderEntity order;
         if (existing != null)
@@ -127,7 +127,7 @@ public sealed class GamePurchaseOrderController : BaseController
             }
             catch (PurchaseOrderException exception)
             {
-                return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, ErrorLocalizer.Localize(code)) : Error(exception.Code);
+                return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, exception.Reason ?? ErrorLocalizer.Localize(code)) : Error(exception.Code);
             }
 
             try
@@ -136,7 +136,7 @@ public sealed class GamePurchaseOrderController : BaseController
             }
             catch (PurchaseOrderException exception)
             {
-                return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, ErrorLocalizer.Localize(code)) : Error(exception.Code);
+                return exception.PaymentCode is { } code ? GameApiResult.Error<PurchaseOrderSnapshotResponse>(code, exception.Reason ?? ErrorLocalizer.Localize(code)) : Error(exception.Code);
             }
 
             if (order.IntentDigest != intent.Digest)

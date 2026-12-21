@@ -88,6 +88,10 @@ public partial class GameOrderController
                         }
 
                         transactionPayloadJson = AppleJwsVerifier.VerifyAndDecode(candidatePayload.Data.SignedTransactionInfo, candidate.ApplePaymentRootCertificate);
+                        var signedTransaction = JsonHelper.Deserialize<JWSTransactionDecodedPayload>(transactionPayloadJson);
+                        if (string.IsNullOrWhiteSpace(candidate.ApplePaymentBundleId) ||
+                            candidatePayload.Data.BundleId != candidate.ApplePaymentBundleId ||
+                            signedTransaction?.BundleId != candidate.ApplePaymentBundleId) continue;
                         applePaymentOptionSetting = candidate;
                         applePayNotificationPayload = candidatePayload;
                         verified.Add(candidate);

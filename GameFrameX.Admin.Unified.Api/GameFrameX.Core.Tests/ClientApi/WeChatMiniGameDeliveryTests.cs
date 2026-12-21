@@ -181,7 +181,7 @@ public sealed class WeChatMiniGameDeliveryTests
             .SingleAsync(row => row.PublicOrderId == data.GetProperty("OrderId").GetString());
     }
 
-    private static GamePurchaseOrderEntity NewOrder()
+    internal static GamePurchaseOrderEntity NewOrder()
     {
         return new GamePurchaseOrderEntity
         {

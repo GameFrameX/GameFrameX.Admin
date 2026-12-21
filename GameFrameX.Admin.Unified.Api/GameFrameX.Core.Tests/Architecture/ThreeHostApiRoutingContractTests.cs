@@ -105,7 +105,7 @@ public sealed class ThreeHostApiRoutingContractTests
     [Theory]
     [InlineData(typeof(GameUserController), nameof(GameUserController.WeChatLogin), "POST", null)]
     [InlineData(typeof(GameAnnouncementController), nameof(GameAnnouncementController.List), "GET", null)]
-    [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "{packageId:long?}")]
+    [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
     [InlineData(typeof(GameOrderController), nameof(GameOrderController.Create), "POST", null)]
     [InlineData(typeof(GameLoginTicketKeyController), nameof(GameLoginTicketKeyController.PublicKeys), "GET", null)]
     [InlineData(typeof(FeatureSwitchSyncController), nameof(FeatureSwitchSyncController.Sync), "POST", null)]

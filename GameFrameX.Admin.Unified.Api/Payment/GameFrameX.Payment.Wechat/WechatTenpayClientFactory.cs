@@ -44,7 +44,11 @@ public static class WechatTenpayClientFactory
     /// <exception cref="NullReferenceException">当 <paramref name="settings"/> 为 null 时抛出 / Thrown when <paramref name="settings"/> is null</exception>
     public static async Task<WechatTenpayClient> GetClientAsync(WechatPayOptionSetting settings)
     {
-        var cacheKey = $"{settings.WechatPayMerchantId}|{settings.WechatPayAppId}|{settings.WechatPayCertificateSerialNumber}";
+        // 同一商户可只轮换 APIv3 密钥，避免复用旧密钥或把凭据写入日志。
+        var material = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new[] { settings.WechatPayMerchantId,
+            settings.WechatPayAppId, settings.WechatPayCertificateSerialNumber, settings.WechatPayApiV3Secret,
+            settings.WechatPayCertificatePrivateKey });
+        var cacheKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(material));
         var client = ClientCache.GetOrAdd(cacheKey, _ => CreateClient(settings));
 
         await EnsurePlatformCertificatesAsync(cacheKey, client, settings.WechatPayApiV3Secret);

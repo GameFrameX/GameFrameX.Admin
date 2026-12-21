@@ -1,3 +1,5 @@
+using GameFrameX.Client.Api.Integrations.Payment;
+using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -142,9 +144,25 @@ public sealed class PurchaseOrderService
             }
 
             // 锁内再次确认幂等命中后才判定新单环境。不存在或读取失败不能当作正式角色。
-            var role = await _database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == caller.PlayerId &&
-                x.AreaId == caller.AreaId && x.UserId == caller.UserId && x.IsDeleted == false);
-            if (role == null) throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+            var source = await _database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == caller.SourcePackageId && p.ApplicationId == caller.ApplicationId);
+            if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) throw new PurchaseOrderException(PaymentErrorCode.PackageIdentityRequired);
+            if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
+                throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付");
+            GameRoleEntity? role;
+            try
+            {
+                role = await _database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == caller.PlayerId &&
+                    x.UserId == caller.UserId && x.IsDeleted == false);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                LogHelper.Warning($"角色环境读取失败 role={caller.PlayerId} type={error.GetType().Name}");
+                throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+            }
+            if (role == null) throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+            if (role.AreaId != caller.AreaId) throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+            var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(_database, source, out var reason);
+            if (effective == null) throw new PurchaseOrderException(PaymentErrorCode.PaymentInheritRejected, reason);
             scope = caller.WithEnvironment(role.IsSandbox == true ? PurchaseOrderEnvironment.Sandbox : PurchaseOrderEnvironment.Release);
             if (await U2PurchaseSafetyGate.IsTargetApplicationAsync(_database, caller.ApplicationId) &&
                 U2PurchaseSafetyGate.BlocksNewPurchase(item, scope.Environment))
@@ -173,8 +191,9 @@ public sealed class PurchaseOrderService
             var payment = intent.Channel == "wechatminigame"
                 ? miniGame.FindPayment(scope.ApplicationId, scope.SourcePackageId, scope.Environment) : null;
             if (intent.Channel == "wechatminigame" && (payment == null || payment.RequirePurchaseEnvelope ||
-                payment.VersionId <= 0 || payment.EffectivePackageId <= 0))
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.NotConfigured);
+                payment.VersionId <= 0 || payment.EffectivePackageId != effective.Id))
+                throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing,
+                    PaymentOptionSettingProvider.MissingReason(_database, source, intent.Channel, role.IsSandbox == true));
             var publicOrderId = NewPublicOrderId(now);
             var gameOrder = await _database.Insertable(new GameOrderEntity
             {

@@ -35,6 +35,7 @@ public sealed class RefundRequest
     /// Gets or sets the refund description.
     /// </remarks>
     /// <value>退款说明 / Refund description</value>
+    [System.Text.Json.Serialization.JsonPropertyName("description")]
     public string Description { get; set; }
 
     /// <summary>

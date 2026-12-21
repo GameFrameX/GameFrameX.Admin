@@ -105,6 +105,11 @@ public partial class GameOrderController
                     // 处理一次性购买
                     using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                     var oneTimeProductNotification = googleWebHookInputGooglePlayNotification.OneTimeProductNotification;
+                    googlePaymentOptionSettings = googlePaymentOptionSettings.Where(setting =>
+                        !string.IsNullOrWhiteSpace(setting.GooglePaymentPackageName) &&
+                        setting.GooglePaymentPackageName == googleWebHookInputGooglePlayNotification.PackageName).ToList();
+                    if (googlePaymentOptionSettings.Count == 0)
+                        return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                     var verificationResult = await _googlePlayPurchaseService.VerifyPurchaseAsync(googlePaymentOptionSettings,
                                                                                                   googleWebHookInputGooglePlayNotification.PackageName,
                                                                                                   oneTimeProductNotification.Sku,
@@ -113,7 +118,8 @@ public partial class GameOrderController
 
                     if (productPurchase != null)
                     {
-                        if (!TryParsePaymentId(productPurchase.ObfuscatedExternalAccountId, out var orderId))
+                        if (CallbackVersions.Accept(HttpContext, new[] { verificationResult!.Setting }) == null ||
+                            !TryParsePaymentId(productPurchase.ObfuscatedExternalAccountId, out var orderId))
                             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
 
                         var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);

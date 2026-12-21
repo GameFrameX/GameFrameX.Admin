@@ -19,9 +19,9 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
         {
             try
             {
-                await GooglePlayApiManager.InitializeAsync(setting);
+                using var publisher = new GooglePlayApiManager(setting);
                 var resolvedPackageName = string.IsNullOrWhiteSpace(packageName) ? setting.GooglePaymentPackageName : packageName;
-                var purchase = await GooglePlayApiManager.VerifyPurchaseAsync(resolvedPackageName, productId, purchaseToken);
+                var purchase = await publisher.VerifyPurchaseAsync(resolvedPackageName, productId, purchaseToken);
                 if (purchase != null)
                 {
                     return new GooglePlayPurchaseVerificationResponse
@@ -55,8 +55,8 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
             return false;
         }
 
-        await GooglePlayApiManager.InitializeAsync(setting);
+        using var publisher = new GooglePlayApiManager(setting);
         var resolvedPackageName = string.IsNullOrWhiteSpace(packageName) ? setting.GooglePaymentPackageName : packageName;
-        return await GooglePlayApiManager.AcknowledgePurchaseAsync(resolvedPackageName, productId, purchaseToken, developerPayload);
+        return await publisher.AcknowledgePurchaseAsync(resolvedPackageName, productId, purchaseToken, developerPayload);
     }
 }

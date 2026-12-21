@@ -21,75 +21,27 @@ namespace GameFrameX.Payment.Google;
 /// Google Play API manager: wraps the Android Publisher API with service account authentication and provides in-app purchase look-up, acknowledgement,
 /// consumption state checks and voided purchase queries. The service is initialized once per process and later calls reuse it.
 /// </remarks>
-public static partial class GooglePlayApiManager
+public sealed partial class GooglePlayApiManager : IDisposable
 {
-    /// <summary>
-    /// 与 Android Publisher API 交互的服务，首次初始化后才有值。
-    /// </summary>
-    /// <remarks>
-    /// The service that talks to the Android Publisher API; it has a value only after the first initialization.
-    /// </remarks>
-    private static AndroidPublisherService _androidPublisherService = null!;
+    private readonly AndroidPublisherService _androidPublisherService;
 
-    private static GooglePaymentOptionSetting _settings = null!;
-
-    /// <summary>
-    /// 用支付配置里的服务账号密钥初始化 <see cref="AndroidPublisherService"/>。已初始化时直接返回并忽略传入的配置；
-    /// 服务账号密钥缺失时拒绝初始化，不会回退到任何本地凭证文件。
-    /// </summary>
-    /// <remarks>
-    /// Initializes the <see cref="AndroidPublisherService"/> with the service account key from the option setting. It returns immediately and ignores the
-    /// given setting when already initialized; a missing service account key fails the initialization and never falls back to any local credential file.
-    /// </remarks>
-    /// <param name="settings">包含服务账号密钥 JSON 的支付配置；不能为 null / Payment option setting that carries the service account key JSON; must not be null</param>
-    /// <exception cref="ArgumentNullException">当 <paramref name="settings"/> 为 null 时抛出 / Thrown when <paramref name="settings"/> is null</exception>
-    /// <exception cref="InvalidOperationException">当服务账号密钥缺失、密钥内容无法加载或服务创建失败时抛出 / Thrown when the service account key is missing, cannot be loaded or the service cannot be created</exception>
-    public static async Task InitializeAsync(GooglePaymentOptionSetting settings)
+    /// <summary>每次验付、确认或退款使用该订单的支付版本，不共享进程级商户状态。</summary>
+    public GooglePlayApiManager(GooglePaymentOptionSetting settings)
     {
-        if (_androidPublisherService != null)
+        ArgumentNullException.ThrowIfNull(settings);
+        var key = settings.GooglePaymentServiceAccountKey;
+        if (string.IsNullOrWhiteSpace(key))
+            throw new InvalidOperationException("Google Play 服务账号凭证缺失");
+        var credential = CredentialFactory.FromJson<ServiceAccountCredential>(key)
+            .ToGoogleCredential().CreateScoped(AndroidPublisherService.Scope.Androidpublisher);
+        _androidPublisherService = new AndroidPublisherService(new BaseClientService.Initializer
         {
-            return;
-        }
-
-        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        if (_androidPublisherService == null)
-        {
-            try
-            {
-                GoogleCredential credential;
-                var serviceAccountKeyJson = _settings.GooglePaymentServiceAccountKey;
-                // 凭证仅从支付渠道运行时配置注入；缺失时 fail-closed，禁止回退到产物目录明文凭证文件。
-                if (string.IsNullOrWhiteSpace(serviceAccountKeyJson))
-                {
-                    throw new InvalidOperationException("Google Play 服务账号凭证缺失：请在支付渠道配置中填入服务账号 JSON（GooglePaymentServiceAccountKey）。已移除从产物目录读取明文凭证文件的回退路径。");
-                }
-
-                // 服务账号 JSON 全文来自支付渠道运行时配置，授予 Android Publisher 作用域。
-                credential = CredentialFactory
-                             .FromJson<ServiceAccountCredential>(serviceAccountKeyJson)
-                             .ToGoogleCredential()
-                             .CreateScoped(AndroidPublisherService.Scope.Androidpublisher);
-
-                _androidPublisherService = new AndroidPublisherService(new BaseClientService.Initializer
-                {
-                    HttpClientInitializer = credential,
-                    ApplicationName = "GameFrameX Payment System",
-                });
-
-                LogHelper.Info("初始化 AndroidPublisherService 成功（凭证来自支付渠道运行时配置注入）。");
-            }
-            catch (Exception ex)
-            {
-                LogHelper.Error("初始化 AndroidPublisherService 失败。", ex);
-                throw;
-            }
-
-            if (_androidPublisherService == null)
-            {
-                throw new InvalidOperationException("自动初始化 AndroidPublisherService 失败");
-            }
-        }
+            HttpClientInitializer = credential,
+            ApplicationName = "GameFrameX Payment System",
+        });
     }
+
+    public void Dispose() => _androidPublisherService.Dispose();
 
     /// <summary>
     /// 查询应用内购买。Google 接口调用失败时记录错误日志并返回 null，不抛出；须先完成初始化。
@@ -101,7 +53,7 @@ public static partial class GooglePlayApiManager
     /// <param name="productId">产品 ID / Product ID</param>
     /// <param name="purchaseToken">购买令牌 / Purchase token</param>
     /// <returns>购买信息；接口调用失败时为 null / The purchase information, or null when the API call fails</returns>
-    public static async Task<ProductPurchase> VerifyPurchaseAsync(string packageName, string productId, string purchaseToken)
+    public async Task<ProductPurchase> VerifyPurchaseAsync(string packageName, string productId, string purchaseToken)
     {
         try
         {
@@ -130,7 +82,7 @@ public static partial class GooglePlayApiManager
     /// <param name="purchaseToken">购买令牌 / Purchase token</param>
     /// <param name="developerPayload">开发者载荷，可为 null / Developer payload, may be null</param>
     /// <returns>确认成功返回 <c>true</c>；失败返回 <c>false</c> / <c>true</c> when the acknowledgement succeeds; otherwise <c>false</c></returns>
-    public static async Task<bool> AcknowledgePurchaseAsync(string packageName, string productId, string purchaseToken, string? developerPayload = null)
+    public async Task<bool> AcknowledgePurchaseAsync(string packageName, string productId, string purchaseToken, string? developerPayload = null)
     {
         try
         {
@@ -163,7 +115,7 @@ public static partial class GooglePlayApiManager
     /// <param name="productId">产品 ID / Product ID</param>
     /// <param name="purchaseToken">购买令牌 / Purchase token</param>
     /// <returns>已消耗返回 <c>true</c>；未消耗、查询失败或异常返回 <c>false</c> / <c>true</c> when consumed; otherwise <c>false</c>, including a failed look-up or an exception</returns>
-    public static async Task<bool> ConsumePurchaseAsync(string packageName, string productId, string purchaseToken)
+    public async Task<bool> ConsumePurchaseAsync(string packageName, string productId, string purchaseToken)
     {
         try
         {

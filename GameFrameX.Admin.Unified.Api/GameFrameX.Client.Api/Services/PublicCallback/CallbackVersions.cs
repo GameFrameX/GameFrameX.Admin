@@ -11,11 +11,12 @@ internal sealed class CallbackVersions
     internal static T? Accept<T>(HttpContext context, IEnumerable<T> successful) where T : class, IPaymentOptionSetting
     {
         var matches = successful.ToList();
-        if (matches.Count == 0) return null;
+
         if (context.Items[typeof(CallbackVersions)] is not CallbackVersions proof)
             return matches.Count == 1 ? matches[0] : null;
 
         proof._verified.Clear();
+        if (matches.Count == 0 || matches.Any(m => !proof.Options.ContainsKey(m))) return null;
         var versions = matches.Select(m => proof.Options[m]).ToList();
         if (versions.Select(v => v.MerchantFingerprint).Distinct().Count() != 1)
         {

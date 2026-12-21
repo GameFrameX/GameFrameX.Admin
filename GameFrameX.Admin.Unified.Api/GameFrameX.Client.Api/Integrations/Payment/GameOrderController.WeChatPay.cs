@@ -48,7 +48,7 @@ public partial class GameOrderController
 
         // 多商户配置场景逐候选验签：验签（Wechatpay-Signature）依赖各候选商户的平台证书，拒绝不同商户同时通过
         WechatPayOptionSetting? matchedSetting = null;
-        WechatTenpayClient? matchedClient = null;
+        var clients = new Dictionary<WechatPayOptionSetting, WechatTenpayClient>();
         WechatTenpayEvent? callbackEvent = null;
         var verified = new List<WechatPayOptionSetting>();
         foreach (var setting in _paymentChannelFactory.GetOptionSettings("wechat").OfType<WechatPayOptionSetting>())
@@ -65,7 +65,7 @@ public partial class GameOrderController
 
                 callbackEvent = client.DeserializeEvent(callbackJson);
                 matchedSetting = setting;
-                matchedClient = client;
+                clients.Add(setting, client);
                 verified.Add(setting);
             }
             catch (Exception ex)
@@ -74,7 +74,7 @@ public partial class GameOrderController
             }
         }
 
-        if (CallbackVersions.Accept(HttpContext, verified) == null || matchedSetting == null || matchedClient == null || callbackEvent == null)
+        if (CallbackVersions.Accept(HttpContext, verified) == null || matchedSetting == null || callbackEvent == null)
         {
             LogHelper.Warning("微信支付回调验签失败，无可用商户配置");
             return WechatPayFail("签名验证失败");
@@ -86,7 +86,25 @@ public partial class GameOrderController
             return WechatPaySuccess();
         }
 
-        var resource = matchedClient.DecryptEventResource<TransactionResource>(callbackEvent);
+        // 仅允许已验签的同一商户组内，在解密失败后回试前代凭据。
+        TransactionResource? resource = null;
+        foreach (var setting in verified)
+        {
+            try
+            {
+                resource = clients[setting].DecryptEventResource<TransactionResource>(callbackEvent);
+                if (resource == null) continue;
+                matchedSetting = setting;
+                break;
+            }
+            catch (Exception)
+            {
+                LogHelper.Warning("微信支付回调资源解密失败");
+            }
+        }
+        if (resource == null) return WechatPayFail("回调资源解密失败");
+        var decryptable = verified.Where(s => s.WechatPayApiV3Secret == matchedSetting.WechatPayApiV3Secret);
+        if (CallbackVersions.Accept(HttpContext, decryptable) == null) return WechatPayFail("回调凭据不一致");
         if (resource.TradeState != "SUCCESS" || resource.Amount == null)
         {
             LogHelper.Warning($"微信支付回调交易状态异常 - outTradeNo:{resource.OutTradeNumber}, tradeState:{resource.TradeState}");

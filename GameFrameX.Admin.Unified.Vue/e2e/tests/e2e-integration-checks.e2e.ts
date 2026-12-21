@@ -271,6 +271,48 @@ test('f 支付配置回调地址为应用和分包固定路径', async ({ page, 
   await page.locator('.p-datatable-tbody tr').first().getByText('删除', { exact: true }).locator('..').click();
   await page.locator('.p-confirmdialog-accept-button, .p-dialog-footer button', { hasText: '确定' }).last().click();
   await expect(page.locator('.p-datatable-tbody')).not.toContainText(packageName);
+
+  if (process.env.E2E_C424_ROLE_FIXTURES) {
+    await page.getByRole('button', { name: '新增' }).first().click();
+    await paymentDialog.getByRole('combobox').nth(1).click();
+    const schema = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/schema') && r.ok());
+    await page.getByRole('option', { name: '微信小游戏', exact: true }).click();
+    await schema;
+    const secrets = paymentDialog.locator('input[type="password"]:visible');
+    await expect(secrets).toHaveCount(4);
+    const submit = paymentDialog.getByRole('button', { name: '确定' });
+    await submit.click();
+    await expect(page.getByText('AppId不能为空', { exact: true })).toBeVisible();
+    const fillMini = async (suffix: string) => {
+      const fields = paymentDialog.locator('.payment-field input[type="text"]:visible, .payment-field input[type="password"]:visible');
+      const values = ['wx-c424', 'test-secret', 'offer-' + suffix, '1', 'test-key-' + suffix, 'android', 'test-token', 'a'.repeat(43)];
+      await expect(fields).toHaveCount(values.length);
+      for (const [index, value] of values.entries()) await fields.nth(index).fill(value);
+    };
+    await fillMini('one');
+    await shot(page, 'c424-mini-credentials');
+    const saved = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/add') && r.ok());
+    await submit.click();
+    expect(JSON.stringify(await (await saved).json())).not.toContain('test-secret');
+    await expect(paymentDialog).toBeHidden();
+    const miniRow = page.locator('.p-datatable-tbody tr').filter({ hasText: '微信小游戏' });
+    await miniRow.getByText('编辑', { exact: true }).click();
+    await expect(paymentDialog).toContainText('V1');
+    await expect(secrets.first()).toHaveValue('');
+    await fillMini('two');
+    const updated = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/update') && r.ok());
+    await submit.click();
+    await updated;
+    await expect(paymentDialog).toBeHidden();
+    await miniRow.getByText('编辑', { exact: true }).click();
+    await expect(paymentDialog).toContainText('V2');
+    await expect(paymentDialog).toContainText('已替换');
+    await shot(page, 'c424-mini-rotation');
+    await paymentDialog.getByRole('button', { name: '取消' }).click();
+    await miniRow.getByText('删除', { exact: true }).click();
+    await page.locator('.p-confirmdialog-accept-button, .p-dialog-footer button', { hasText: '确定' }).last().click();
+    await expect(miniRow).toHaveCount(0);
+  }
 });
 
 // —— (g) Hub 机器通道：真实页面建凭证，HMAC 正确 200 / 篡改与缺失被拒 / 旧租户头无影响 ——
@@ -558,4 +600,24 @@ test('C424 游戏订单按来源分包汇总，在明暗主题保留数字对齐
   await page.setViewportSize({ width: 768, height: 960 });
   await expect(table).toBeVisible();
   await shot(page, 'c424-package-summary-dark');
+});
+
+test('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
+  test.skip(!process.env.E2E_C424_ROLE_FIXTURES, '需同一区服两个角色 C424-visible 和 C424-release，分别为沙盒与正式');
+  await page.goto('/');
+  await expectOverview(page);
+  const pending = page.waitForResponse(r => r.url().includes('/api/gameRole/page') && r.ok());
+  await navigateByMenu(page, '游戏角色', '玩家');
+  const result = (await (await pending).json()).data;
+  const items = readField(result, 'items') as unknown[];
+  for (const [name, sandbox] of [['C424-visible', true], ['C424-release', false]] as const) {
+    expect(readField(items.find(i => readField(i, 'name') === name), 'isSandbox')).toBe(sandbox);
+    const row = page.locator('.p-datatable-tbody tr').filter({ hasText: name });
+    await expect(row).toBeVisible();
+    await row.getByText(sandbox ? '设置为非沙盒用户' : '设置为沙盒用户', { exact: true }).click();
+    const dialog = page.locator('.p-dialog:visible').last();
+    await expect(dialog).toContainText('仅影响新订单，已有订单的支付环境不变');
+    await shot(page, name);
+    await dialog.getByRole('button', { name: '取消' }).click();
+  }
 });
