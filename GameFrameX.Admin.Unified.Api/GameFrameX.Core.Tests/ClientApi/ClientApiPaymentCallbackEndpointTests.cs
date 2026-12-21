@@ -736,4 +736,176 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         Assert.Empty(new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = wrong }).GetOptionSettings("apple"));
         Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, wrong, order));
     }
+
+    [SkippableTheory]
+    [InlineData("alipay", 200)]
+    [InlineData("google", 200)]
+    [InlineData("xsolla", 200)]
+    [InlineData("apple", 409)]
+    public async Task PaidCrash_Postgres_LosingCallbackNeedsNoFurtherNotification(string channel, int expectedStatus)
+    {
+        Skip.IfNot(SqlSugar.PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
+        using var database = pg!;
+        using var db = new ClientApiTestDb(database);
+        using var peer = new ClientApiTestDb(database);
+        SeedOrderGraph(db, 7001, channel, channel == "xsolla" ? "9007001" : null);
+        var json = channel == "alipay" ? JsonSerializer.Serialize(new AliPayOptionSetting("merchant")) :
+            JsonSerializer.Serialize(new { ApplePaymentBundleId = "com.gameframex.c108", GooglePaymentPackageName = "game" });
+        var config = new GamePaymentConfigEntity { Id = 301, ApplicationId = db.TestApplication.Id, PackageId = 6001,
+            PayChannel = channel, IsEnabled = true, IsDeleted = false, ConfigJson = json, Remark = "" };
+        var publication = await db.MainDb.Ado.UseTranAsync(async () =>
+        {
+            await db.MainDb.Insertable(config).ExecuteCommandAsync();
+            await PaymentVersions.PublishAsync(db.MainDb, config, json);
+        });
+        Assert.True(publication.IsSuccess, publication.ErrorMessage);
+        db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.PaymentConfigVersionId == config.CurrentVersionId)
+            .Where(o => o.Id == 7001).ExecuteCommand();
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        using var rsa = RSA.Create(2048);
+        using var appleMaterial = AppleJwsTestMaterial.Create();
+        var second = Prepare(peer);
+        var first = Prepare(db);
+        // 用独立行锁排队，观察两个 PG 会话都已读到未付款并在执行条件更新。
+        await using var blocker = new Npgsql.NpgsqlConnection(database.ConnectionString);
+        await blocker.OpenAsync();
+        await using var transaction = await blocker.BeginTransactionAsync();
+        await using var locked = new Npgsql.NpgsqlCommand("SELECT id FROM game_order_entity WHERE id=7001 FOR UPDATE", blocker);
+        Assert.Equal(7001L, await locked.ExecuteScalarAsync());
+        var interrupted = false;
+        var hooks = db.Repository<GameOrderEntity>().Context.Aop;
+        hooks.OnLogExecuted = (sql, _) =>
+        {
+            if (!sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) ||
+                !sql.Contains("transaction_id", StringComparison.OrdinalIgnoreCase)) return;
+            interrupted = true;
+            throw new InvalidOperationException("模拟付款后中断");
+        };
+        var winner = Record.ExceptionAsync(() => Notify(first));
+        await WaitForUpdates(1);
+        // SqlSugar 按执行上下文绑定 main 连接，乙不能继承甲的会话。
+        Task<object> loser;
+        using (ExecutionContext.SuppressFlow())
+            loser = Task.Run(() => Notify(second));
+        await WaitForUpdates(2);
+        await transaction.CommitAsync();
+        await winner;
+        hooks.OnLogExecuted = null;
+        var response = await loser;
+        Assert.True(interrupted, "甲请求未在验付条件更新提交后中断");
+        Assert.Equal(OrderStatusEnum.NotShipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+
+        async Task WaitForUpdates(int count)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await using var waiting = new Npgsql.NpgsqlCommand(@"
+                SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
+                AND wait_event_type='Lock' AND query ILIKE '%UPDATE%game_order_entity%'
+                ", blocker);
+            while (true)
+            {
+                await using var refresh = new Npgsql.NpgsqlCommand("SELECT pg_stat_clear_snapshot()", blocker);
+                await refresh.ExecuteNonQueryAsync(timeout.Token);
+                if (Convert.ToInt32(await waiting.ExecuteScalarAsync(timeout.Token)) == count) return;
+                await Task.Delay(25, timeout.Token);
+            }
+        }
+
+        Assert.Equal(expectedStatus, second.Response.StatusCode);
+        Assert.Equal(expectedStatus == 200, ClientApiResultReader.Code(ClientApiResultReader.Read(response)) == 0);
+        Assert.Empty(handler.RequestPaths);
+        Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+        var service = new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        await service.RetryDueAsync(now, default);
+        await service.RetryDueAsync(now + 3600, default);
+        var status = db.MainDb.Queryable<GameOrderEntity>().Single().Status;
+        Assert.True(status == OrderStatusEnum.Shipped,
+            $"{channel} HTTP {second.Response.StatusCode}, empty ledger before retry, after two scans {status}, grants={handler.RequestPaths.Count}");
+        var ledger = Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+        Assert.Equal($"purchase:{db.TestApplication.Id}:7001", ledger.IdempotencyKey);
+        Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
+        Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+        Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single().AllRecharge);
+
+        async Task<object> Notify(GameOrderController controller) => channel switch
+        {
+            "alipay" => await controller.NotifyAliPay(),
+            "google" => await controller.NotifyGoogle(),
+            "apple" => await controller.NotifyApple(),
+            _ => await controller.NotifyXsolla(),
+        };
+
+        GameOrderController Prepare(ClientApiTestDb connection)
+        {
+            GameOrderController controller;
+            if (channel == "alipay")
+            {
+                controller = CreateController(connection, handler, CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
+                AttachQuery(controller, connection, CreateAliPayNotify(7001, "6.50", rsa));
+            }
+            else if (channel == "google")
+            {
+                var purchaseService = new TestGooglePlayPurchaseService(new GooglePlayPurchaseVerificationResponse
+                {
+                    Setting = new GooglePaymentOptionSetting(),
+                    Purchase = new ProductPurchase
+                    {
+                        OrderId = "google-provider-order-1",
+                        ObfuscatedExternalAccountId = "7001",
+                        PurchaseState = 0,
+                        PurchaseType = 1,
+                        AcknowledgementState = 1,
+                    },
+                });
+                controller = CreateController(connection, handler, CallbackPaymentFactory.WithGoogle(),
+                    new TestGooglePubSubPushAuthenticator(true), purchaseService);
+                AttachBody(controller, connection, CreateGoogleOneTimeProductPushBody());
+                controller.Request.Headers.Authorization = "Bearer valid";
+            }
+            else if (channel == "apple")
+            {
+                var appAccountToken = LongToGuidExact(7001).ToString();
+                var transactionJws = appleMaterial.Sign(new JWSTransactionDecodedPayload
+                {
+                    TransactionId = "apple-transaction-1",
+                    BundleId = "com.gameframex.c108",
+                    OriginalTransactionId = "apple-original-1",
+                    AppAccountToken = appAccountToken,
+                    ProductId = "9001",
+                    Environment = ApplePayEnvironment.Production,
+                });
+                var signedPayload = appleMaterial.Sign(new ResponseBodyV2DecodedPayload
+                {
+                    NotificationType = NotificationTypeV2.ONE_TIME_CHARGE,
+                    NotificationUUID = "c108-apple-notification",
+                    Version = "2.0",
+                    Data = new Data
+                    {
+                        BundleId = "com.gameframex.c108",
+                        Environment = ApplePayEnvironment.Production,
+                        SignedTransactionInfo = transactionJws,
+                    },
+                });
+                var body = JsonHelper.Serialize(new ResponseBodyV2 { SignedPayload = signedPayload, });
+                controller = CreateController(connection, handler, CallbackPaymentFactory.WithApple(appleMaterial.RootCertificatePem));
+                AttachBody(controller, connection, body);
+            }
+            else
+            {
+                var secret = "xsolla-secret";
+                var body = JsonSerializer.Serialize(new
+                {
+                    notification_type = "order_paid",
+                    transaction = new { external_id = "7001" },
+                    order = new { id = 9007001, mode = "default", amount = "6.50", },
+                    user = new { external_id = "3001", },
+                });
+                controller = CreateController(connection, handler, CallbackPaymentFactory.WithXsolla(secret));
+                AttachBody(controller, connection, body);
+                controller.Request.Headers.Authorization = "Signature " + Sha1Hex($"{body}{secret}", Encoding.ASCII);
+            }
+            return controller;
+        }
+    }
 }

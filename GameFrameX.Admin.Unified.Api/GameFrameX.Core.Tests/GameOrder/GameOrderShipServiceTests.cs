@@ -67,12 +67,59 @@ public class GameOrderShipServiceTests : IDisposable
         Assert.Equal(FulfillmentStatusEnum.Success, Assert.Single(await FulfillmentsAsync(id)).Status);
     }
 
-    [Fact]
-    public async Task VerifiedWechat_ReplayOfUnknownReceiptOnlyQueriesOriginalKey()
+    [Theory]
+    [InlineData("xsolla", OrderStatusEnum.Unpaid, 42, "precreated", "", 0)]
+    [InlineData("google", OrderStatusEnum.Voided, 42, "verified", "", 0)]
+    [InlineData("alipay", OrderStatusEnum.Refunded, 42, "verified", "", 0)]
+    [InlineData("google", OrderStatusEnum.NotShipped, 42, " ", "", 0)]
+    [InlineData("alipay", OrderStatusEnum.NotShipped, 0, "verified", "", 0)]
+    [InlineData("apple", OrderStatusEnum.NotShipped, 42, "unrelated", "", 100)]
+    [InlineData("apple", OrderStatusEnum.NotShipped, 42, "", "transaction", 0)]
+    [InlineData("wechatminigame", OrderStatusEnum.NotShipped, 42, "other", "", 0)]
+    public async Task Recovery_RequiresVerifiedLegacyPayment(string channel, OrderStatusEnum status,
+        long version, string provider, string apple, long verified)
+    {
+        var id = await SeedOrderAsync(status);
+        await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+            {
+                PayChannel = channel, PaymentConfigVersionId = version, ProviderTransactionId = provider,
+                AppleTransactionId = apple, AppleVerifiedTime = verified, AppleReceiptEnvironment = "Production",
+            }).Where(o => o.Id == id).ExecuteCommandAsync();
+        await _service.RetryDueAsync(long.MaxValue, default);
+        Assert.Empty(await FulfillmentsAsync(id));
+        Assert.Equal(0, _handler.Count("/game/api/req_player_send_item"));
+    }
+
+    [Theory]
+    [InlineData(true, "Production", 0)]
+    [InlineData(false, "Sandbox", 0)]
+    [InlineData(true, "Sandbox", 1)]
+    [InlineData(null, "Production", 1)]
+    public async Task Recovery_AppleReceiptMustMatchOriginalEnvironment(bool? sandbox, string environment, int grants)
     {
         var id = await SeedOrderAsync(OrderStatusEnum.NotShipped);
         await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
-            { PayChannel = "wechat", PaymentConfigVersionId = 42, ProviderTransactionId = "confirmed" }).Where(o => o.Id == id).ExecuteCommandAsync();
+            {
+                PayChannel = "apple", IsSandbox = sandbox, PaymentConfigVersionId = 42,
+                AppleTransactionId = "verified", AppleVerifiedTime = 100, AppleReceiptEnvironment = environment,
+            }).Where(o => o.Id == id).ExecuteCommandAsync();
+        await _service.RetryDueAsync(long.MaxValue, default);
+        Assert.Equal(grants, _handler.Count("/game/api/req_player_send_item"));
+        Assert.Equal(grants, (await FulfillmentsAsync(id)).Count);
+    }
+
+    [Theory]
+    [InlineData("wechat")]
+    [InlineData("google")]
+    [InlineData("alipay")]
+    [InlineData("xsolla")]
+    [InlineData("apple")]
+    public async Task VerifiedLegacy_ReplayOfUnknownReceiptOnlyQueriesOriginalKey(string channel)
+    {
+        var id = await SeedOrderAsync(OrderStatusEnum.NotShipped);
+        await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+            { PayChannel = channel, PaymentConfigVersionId = 42, ProviderTransactionId = channel == "apple" ? "" : "confirmed",
+                AppleTransactionId = channel == "apple" ? "confirmed" : "", AppleReceiptEnvironment = "Production" }).Where(o => o.Id == id).ExecuteCommandAsync();
         _handler.EnqueueFail("/game/api/req_player_send_item");
         Assert.False((await _service.ShipAsync(id, true)).IsSuccess);
         var key = Assert.Single(await FulfillmentsAsync(id)).IdempotencyKey;
