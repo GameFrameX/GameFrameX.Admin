@@ -383,7 +383,7 @@ public sealed class OwnerOpsParentMutationTests
     private static async Task<AreaAndRole> Parents(ISqlSugarClient db, long application, string url)
     {
         var area = await Insert(db, new GameAreaEntity { ApplicationId = application, HttpManageUrl = url, ServerStatus = GameServerStatus.Online });
-        var role = await Insert(db, new GameRoleEntity { AreaId = area.Id, UserId = 77, Name = "role" });
+        var role = await Insert(db, new GameRoleEntity { AreaId = area.Id, UserId = 77, Name = "role", IsSandbox = null });
         await Insert(db, new GameAppPlayerProfileEntity { ApplicationId = application, UserId = 77 });
         return new AreaAndRole(area, role);
     }

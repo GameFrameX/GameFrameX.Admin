@@ -53,6 +53,7 @@ export interface AddGameAppPackageRequest {
   /** 母包Id */
   parentPackageId?: string | null;
   packageKind?: PackageKindEnum;
+  paymentInheritanceMode?: InheritanceModeEnum;
   platformInheritanceMode?: InheritanceModeEnum;
   /** 版本号 */
   packageVersion?: string | null;
@@ -99,6 +100,7 @@ export interface GameAppPackageResponse {
   /** 母包Id */
   parentPackageId?: string | null;
   packageKind?: PackageKindEnum;
+  paymentInheritanceMode?: InheritanceModeEnum;
   platformInheritanceMode?: InheritanceModeEnum;
   /** 版本号 */
   packageVersion?: string | null;
@@ -210,6 +212,7 @@ export interface UpdateGameAppPackageRequest {
   /** 母包Id */
   parentPackageId?: string | null;
   packageKind?: PackageKindEnum;
+  paymentInheritanceMode?: InheritanceModeEnum;
   platformInheritanceMode?: InheritanceModeEnum;
   /** 版本号 */
   packageVersion?: string | null;

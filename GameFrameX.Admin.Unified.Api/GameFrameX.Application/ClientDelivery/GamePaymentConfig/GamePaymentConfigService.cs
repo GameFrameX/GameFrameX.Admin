@@ -95,6 +95,8 @@ public class GamePaymentConfigService
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox, input.Id);
 
+        if (entity.PackageId != scope.PackageId || entity.PayChannel != payChannel || entity.IsSandbox != input.IsSandbox)
+            throw BusinessError.Oh("分包、渠道和环境不可修改，请新增支付配置");
         ApplyScope(entity, scope);
         entity.PayChannel = payChannel;
         entity.IsSandbox = input.IsSandbox;
@@ -148,7 +150,13 @@ public class GamePaymentConfigService
     public override async Task<GamePaymentConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);
-        return entity == null ? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404) : entity.Adapt<GamePaymentConfigResponse>();
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var response = entity.Adapt<GamePaymentConfigResponse>();
+        response.ConfigJson = SensitiveFieldMask.MaskValue;
+        response.Versions = await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigVersionEntity>()
+            .Where(v => v.ApplicationId == entity.ApplicationId && v.PackageId == entity.PackageId && v.ConfigId == entity.Id)
+            .OrderByDescending(v => v.VersionNumber).Select<PaymentVersionSummary>().ToListAsync();
+        return response;
     }
 
     /// <summary>

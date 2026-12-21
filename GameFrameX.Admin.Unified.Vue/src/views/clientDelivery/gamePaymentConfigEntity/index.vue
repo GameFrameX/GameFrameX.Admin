@@ -6,6 +6,7 @@
 
           <Select
             filter
+            showClear
             v-model="selectedPackageId"
             :options="packageOptions"
             optionLabel="label"
@@ -15,14 +16,6 @@
           />
 
         </div>
-        <Message
-          v-if="selectedPackageId && !loading && tableData.length === 0"
-          severity="info"
-          size="small"
-          class="payment-inherit-message"
-        >
-          当前分包没有覆盖配置，将继承应用默认配置；点击新增可创建分包覆盖配置。
-        </Message>
       </template>
     </Card>
 
@@ -62,6 +55,7 @@
           idColumnWidth="120px"
         >
 
+          <template #body-packageId="{ data }">{{ paymentScopeLabel(data) }}</template>
           <template #body-payChannel="{ data }">
             <Tag :value="formatChannel(data.payChannel)"/>
           </template>
@@ -93,7 +87,7 @@ import {showConfirm, showSuccess} from '../../../utils/message.ts'
 import {useCrudTable} from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 import {formatUnix} from '../../../utils/formatTime.ts'
-import { gamePaymentConfigPagePost, gamePaymentConfigDeletePost as deletePaymentConfigApi, gamePaymentConfigChannelsGet, gamePaymentConfigDetailGet } from '../../../api/gamePaymentConfig'
+import { gamePaymentConfigDetailGet, gamePaymentConfigPagePost, gamePaymentConfigDeletePost as deletePaymentConfigApi, gamePaymentConfigChannelsGet } from '../../../api/gamePaymentConfig'
 import { gameAppPackageListGet } from '../../../api/gameAppPackage'
 
 import {buildNotifyUrl} from './notifyUrl'
@@ -103,9 +97,9 @@ const editDialogRef = ref()
 const editTitle = ref('')
 const {copyText} = commonFunction()
 
-const selectedPackageId = ref<number>(0)
-const packageOptions = ref<{label: string; value: number}[]>([])
-const packageMap = ref<Record<number, string>>({})
+const selectedPackageId = ref<string>()
+const packageOptions = ref<{label: string; value: string}[]>([])
+const packageMap = ref<Record<string, string>>({})
 
 const channelOptions = ref<{label: string; value: string}[]>([])
 
@@ -126,6 +120,7 @@ const searchFields = computed(() => [
 ])
 
 const columns = computed<CrudColumnConfig[]>(() => [
+  {field: 'packageId', header: t('message.client.packageName'), width: '180px', bodyKey: 'packageId'},
   {field: 'payChannel', header: '支付渠道', width: '120px', align: 'center', bodyKey: 'payChannel'},
   {field: 'isSandbox', header: '环境', width: '110px', align: 'center', bodyKey: 'isSandbox'},
   {field: 'isEnabled', header: '状态', width: '100px', align: 'center', bodyKey: 'isEnabled'},
@@ -172,18 +167,8 @@ const openAddPaymentConfig = () => {
 
 const openEditPaymentConfig = async (row: any) => {
   editTitle.value = '编辑支付配置'
-  // 列表 configJson 被脱敏为 ******，编辑需拉 Detail 获取真实配置才能回填字段
-  try {
-    const res: any = await gamePaymentConfigDetailGet({id: row.id})
-    const detail = res.data.data
-    if (detail && detail.configJson) {
-      editDialogRef.value?.openDialog({...row, ...detail})
-      return
-    }
-  } catch {
-    // 忽略，降级用列表行
-  }
-  editDialogRef.value?.openDialog(row)
+  const res = await gamePaymentConfigDetailGet({id: row.id})
+  editDialogRef.value?.openDialog({...row, versions: res.data.data?.versions, configJson: ''})
 }
 
 const onDeletePaymentConfig = async (row: any) => {
@@ -215,9 +200,7 @@ const customActions: CrudAction[] = [
 
 const onPage = usePrimeTablePage(tableParams, onQuery)
 
-const paymentScopeLabel = (row: any) => row.packageId ? t('gameBusiness.configScope.packageOverride') + '：' + (packageMap.value[row.packageId] || row.packageId) : t('gameBusiness.configScope.gameDefault')
-
-
+const paymentScopeLabel = (row: any) => packageMap.value[row.packageId] || row.packageId
 const loadPackageOptions = async () => {
 
 
@@ -225,7 +208,7 @@ const loadPackageOptions = async () => {
     const res: any = await gameAppPackageListGet({})
     const list = res.data?.data ?? []
     packageOptions.value = (list || []).map((p: any) => {
-      const pkgId = Number(p.id)
+      const pkgId = String(p.id)
       const pkgName = p.packageName || p.name || `Package ${pkgId}`
       packageMap.value[pkgId] = pkgName
       return {label: pkgName, value: pkgId}

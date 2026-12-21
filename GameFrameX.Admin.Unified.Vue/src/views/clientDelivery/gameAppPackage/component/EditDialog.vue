@@ -42,6 +42,13 @@
 
       <TextField v-model="ruleForm.packageVersion" name="packageVersion" :label="t('gameBusiness.package.packageVersion')" :placeholder="t('gameBusiness.package.packageVersion')" maxlength="64"/>
 
+      <template v-if="!ruleForm.parentPackageId">
+        <FormLabel>{{ t('gameBusiness.package.masterPackage') }}</FormLabel>
+        <ToggleSwitch v-model="ruleForm.packageKind" :trueValue="2" :falseValue="1" :aria-label="t('gameBusiness.package.masterPackage')" />
+      </template>
+      <FormLabel>{{ t('gameBusiness.package.paymentMode') }}</FormLabel>
+      <Select v-model="ruleForm.paymentInheritanceMode" :aria-label="t('gameBusiness.package.paymentMode')"
+              :options="paymentModes(ruleForm.parentPackageId)" optionLabel="label" optionValue="value" class="w-full" />
       <FormLabel>{{ t('gameBusiness.package.isDefault') }}</FormLabel>
       <div><FieldHelp name="isDefault" :label="t('gameBusiness.package.isDefault')" kind="toggle"><ToggleSwitch v-model="ruleForm.isDefault"/></FieldHelp></div>
 
@@ -81,8 +88,16 @@ const rules = {
   channelId: [{ required: true, message: t('gameBusiness.package.channelRequired'), trigger: 'change' }],
 }
 
+const paymentModes = (parentId?: string) => [
+  {value: 2, label: t('gameBusiness.package.paymentOwn')},
+  ...(parentId ? [{value: 1, label: t('gameBusiness.package.paymentInherit')}] : []),
+  {value: 3, label: t('gameBusiness.package.paymentOff')},
+]
+
 const defaultForm = () => ({
   parentPackageId: undefined,
+  packageKind: 1,
+  paymentInheritanceMode: 2,
   isDefault: false,
 })
 

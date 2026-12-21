@@ -3,7 +3,7 @@
 
 /** 游戏支付配置新增输入参数 */
 export interface AddGamePaymentConfigRequest {
-  /** 分包ID。空表示默认配置。 */
+  /** 分包ID。 */
   packageId?: string | null;
   /**
    * 支付渠道
@@ -25,13 +25,11 @@ export interface AddGamePaymentConfigRequest {
 export interface GamePaymentConfigResponse {
   /** Id */
   id?: string;
-  /** 分包ID。空表示默认配置。 */
+  /** 分包ID。 */
   packageId?: string | null;
-  /**
-   * 分包ID归一化值，空按0参与唯一性判断。
-   * @format int64
-   */
-  packageIdNormalized?: number;
+  applicationId?: string;
+  versions?: {versionNumber: string; supersededTime?: string | null; revokedTime?: string | null}[];
+  currentVersionId?: string | null;
   /** 支付渠道 */
   payChannel?: string | null;
   /** 是否沙盒配置 */
@@ -138,7 +136,7 @@ export interface UpdateGamePaymentConfigRequest {
    * @max 9223372036854776000
    */
   rowVersion: string;
-  /** 分包ID。空表示默认配置。 */
+  /** 分包ID。 */
   packageId?: string | null;
   /**
    * 支付渠道

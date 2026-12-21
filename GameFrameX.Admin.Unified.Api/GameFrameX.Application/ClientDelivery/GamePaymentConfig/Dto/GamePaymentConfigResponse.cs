@@ -10,6 +10,15 @@ public class GamePaymentConfigResponse : IBasePageResponse<Entity.Business.Game.
     /// </summary>
     public long Id { get; set; }
 
+    /// <summary>应用编号。</summary>
+    public long ApplicationId { get; set; }
+
+    /// <summary>详情返回只读历史，不包含商户凭据。</summary>
+    public List<PaymentVersionSummary>? Versions { get; set; }
+
+    /// <summary>当前版本主键。</summary>
+    public long? CurrentVersionId { get; set; }
+
     /// <summary>支付配置所属分包。</summary>
     public long PackageId { get; set; }
 
@@ -62,4 +71,12 @@ public class GamePaymentConfigResponse : IBasePageResponse<Entity.Business.Game.
     /// 备注
     /// </summary>
     public string Remark { get; set; } = null!;
+}
+
+/// <summary>支付配置版本的非敏感元数据。</summary>
+public sealed class PaymentVersionSummary
+{
+    public long VersionNumber { get; set; }
+    public long? SupersededTime { get; set; }
+    public long? RevokedTime { get; set; }
 }

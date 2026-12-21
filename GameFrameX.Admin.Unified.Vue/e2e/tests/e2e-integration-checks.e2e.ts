@@ -1,3 +1,4 @@
+import { readField } from './admin-stack';
 import { pageServerSelector, selectServerOption } from './server-selection';
 import { createHmac, createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -184,22 +185,41 @@ test('e 日志审计页无 TenantId 列且有数据行', async ({ page }) => {
   await shot(page, 'c406-e-visit-rows');
 });
 
-// —— (f) 支付配置页回调地址只有 {packageId} 一种形态 ——
-test('f 支付配置回调地址为单 packageId 形态', async ({ page, context }) => {
+// —— (f) 支付配置页回调地址固定为 /{appId}/{packageId}/{action} ——
+test('f 支付配置回调地址为应用和分包固定路径', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(process.env.E2E_APP_URL ?? 'http://127.0.0.1:21140').origin });
   await page.goto('/');
   await expectOverview(page);
+  const packageName = FIXTURE_PACKAGE_A.id ? FIXTURE_PACKAGE_A.label : `com.e2e.c424.p${Date.now()}`;
+  if (!FIXTURE_PACKAGE_A.id) {
+    await navigateByMenu(page, '分包管理', 'C 端交付');
+    await page.locator('.p-datatable-tbody tr').first().waitFor();
+    if (!await page.getByText(packageName, { exact: true }).count()) {
+      await page.getByRole('button', { name: '新增' }).first().click();
+      const dialog = page.locator('.p-dialog:visible').first();
+      const inputs = dialog.locator('input[type="text"]:visible');
+      await inputs.nth(0).fill(packageName);
+      await inputs.nth(1).fill('C424 Alpha');
+      await inputs.nth(2).fill('1.0');
+      await dialog.getByRole('button', { name: '确定' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText(packageName, { exact: true }).first()).toBeVisible();
+    }
+  }
+  const loaded = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/page') && r.ok());
   await navigateByMenu(page, '支付配置', 'C 端交付');
   await expect(page).toHaveURL(/#\/clientDelivery\/gamePaymentConfigEntity/);
   await expect(page.locator('.p-datatable')).toBeVisible();
+  await loaded;
   await page.locator('.payment-scope-pkg').click();
-  await page.getByRole('option', { name: /com\.e2e\.pkg\.alpha/ }).click();
+  await page.getByRole('option', { name: packageName }).click();
 
   // 新装库无支付配置行：经真实 UI 新增一条（渠道字段由 schema 默认值自动填充）
   await page.getByRole('button', { name: '新增' }).first().click();
   const paymentDialog = page.locator('.p-dialog:visible').first();
   await expect(paymentDialog).toBeVisible();
-  await paymentDialog.getByRole('combobox').first().click();
+  await expect(paymentDialog).toContainText(packageName);
+  await paymentDialog.getByRole('combobox').nth(1).click();
   const channelOption = page.locator('.p-select-option:visible').first();
   await channelOption.waitFor({ state: 'visible', timeout: 8_000 });
   await channelOption.click();
@@ -214,23 +234,35 @@ test('f 支付配置回调地址为单 packageId 形态', async ({ page, context
     }
   }
   await page.waitForTimeout(300);
-  await page.screenshot({ path: test.info().outputPath('c406-f-payment-dialog.png') });
+  await shot(page, 'c424-payment-dialog');
+  const created = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/add') && r.ok());
   await page.locator('.p-dialog-footer button', { hasText: '确定' }).first().click();
   await expect(paymentDialog).toBeHidden({ timeout: 20_000 });
   await expect(page.locator('.p-datatable-tbody tr:not(:has-text("暂无数据"))').first()).toBeVisible({ timeout: 20_000 });
 
-  // 复制回调地址 → 校验剪贴板 URL 形态：/api/gameOrder/notify{Channel}(/packageId)?，不出现旧三段数字
+  const row = (await (await created).json()).data;
+  expect(readField(row, 'currentVersionId')).toBeTruthy();
+  await expect(page.locator('.p-datatable-tbody')).toContainText(packageName);
   await page.locator('.p-datatable-tbody tr').first().getByText('复制回调地址', { exact: true }).locator('..').click();
   await expect(page.locator('.p-toast')).toBeVisible();
   const notifyUrl = await page.evaluate(() => navigator.clipboard.readText());
-  expect(notifyUrl, `回调地址应为单 packageId 形态：${notifyUrl}`).toMatch(/\/api\/gameOrder\/notify\w+(\/\d+)?$/);
+  expect(notifyUrl, `回调地址应为应用和分包固定路径：${notifyUrl}`).toMatch(/^\/[1-9]\d*\/[1-9]\d*\/notify\w+$/);
+  expect(notifyUrl.startsWith(`/${readField(row, 'applicationId')}/${readField(row, 'packageId')}/`)).toBe(true);
   expect(notifyUrl.match(/\/\d+\/\d+\/\d+(\/|$)/), '不得出现旧三段数字路径').toBeNull();
-  await shot(page, 'c406-f-payment-notify-single-package');
+  await shot(page, 'c424-payment-notify');
+  const detail = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/detail') && r.ok());
+  await page.locator('.p-datatable-tbody tr').first().getByText('编辑', {exact: true}).click();
+  const metadata = (await (await detail).json()).data;
+  expect(readField(metadata, 'configJson')).toMatch(/^\*+$/);
+  await expect(paymentDialog).toContainText('V1');
+  await expect(paymentDialog.getByRole('combobox').first()).toBeDisabled();
+  await shot(page, 'c424-payment-version');
+  await paymentDialog.getByRole('button', { name: '取消' }).click();
 
   // 清理：删除新增行，保持库内无测试残留
   await page.locator('.p-datatable-tbody tr').first().getByText('删除', { exact: true }).locator('..').click();
   await page.locator('.p-confirmdialog-accept-button, .p-dialog-footer button', { hasText: '确定' }).last().click();
-  await expect(page.locator('.p-datatable-tbody tr').first()).toBeHidden({ timeout: 20_000 }).catch(() => {});
+  await expect(page.locator('.p-datatable-tbody')).not.toContainText(packageName);
 });
 
 // —— (g) Hub 机器通道：真实页面建凭证，HMAC 正确 200 / 篡改与缺失被拒 / 旧租户头无影响 ——
@@ -352,8 +384,8 @@ async function deleteExistingAdConfigs(page: Page, packagePrefixes: string[]): P
   }
 }
 
-// —— (i) 广告回调配置：真实界面选分包新增、编辑回显；回调地址只有 {packageId} 一种形态 ——
-test('i 广告回调配置分包选择回显且回调地址单 packageId 形态', async ({ page, request }) => {
+// —— (i) 广告回调配置：真实界面选分包新增、编辑回显；回调地址固定为 /{appId}/{packageId}/{action} ——
+test('i 广告回调配置分包选择回显且回调地址应用和分包固定路径', async ({ page, request }) => {
   if (!CLIENT_API) {
     throw new Error('缺少 E2E_CLIENT_API_URL（隔离 Client.Api 地址）');
   }
@@ -397,7 +429,7 @@ test('i 广告回调配置分包选择回显且回调地址单 packageId 形态'
   await dialog.locator('role=button[name="确定"]').first().click();
   await page.waitForTimeout(600);
 
-  // 回调地址只有 {packageId} 一种形态：带分包段命中端点（非 404，验签拒绝为 601），
+  // 回调地址固定为 /{appId}/{packageId}/{action}：带分包段命中端点（非 404，验签拒绝为 601），
   // 缺分包段直接 404——不存在旧的多段路由形态。
   const withPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify/${FIXTURE_PACKAGE_A.id}`);
   expect(withPackage.status(), '带 packageId 的回调地址必须命中端点').toBe(601);

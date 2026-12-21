@@ -13,10 +13,20 @@
     @reloadTable="emit('reloadTable')"
   >
     <template #default="{ ruleForm }">
-      <FormLabel>{{ t('gameBusiness.configScope.scope') }}</FormLabel>
-      <div class="payment-config-scope">
-        <Tag :severity="scopeSeverity(ruleForm)" :value="scopeText(ruleForm)"/>
+      <FormLabel name="packageId">{{ t('message.client.packageName') }}</FormLabel>
+      <FormField name="packageId" v-slot="{ props: fProps, invalid, error }">
+        <Select v-bind="fProps" v-model="ruleForm.packageId" filter class="w-full"
+                :disabled="!!ruleForm.id" :options="Object.entries(props.packageMap).map(([value, label]) => ({value, label}))"
+                optionLabel="label" optionValue="value" :placeholder="t('message.client.packageName')" />
+        <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
+      </FormField>
+      <FormLabel v-if="ruleForm.id">版本历史</FormLabel>
+      <div v-if="ruleForm.id">
+        <div v-for="item in ruleForm.versions" :key="item.versionNumber">
+          V{{ item.versionNumber }} · {{ item.revokedTime ? '已撤销 ' + versionTime(item.revokedTime) : item.supersededTime ? '已替换 ' + versionTime(item.supersededTime) : '当前' }}
+        </div>
       </div>
+      <Message v-if="ruleForm.id" severity="info">保存将发布新版本，请重新填写完整配置。原订单继续使用原版本。</Message>
 
       <FormLabel name="payChannel">支付渠道</FormLabel>
       <FormField name="payChannel" v-slot="{ props: fProps, invalid, error }">
@@ -24,7 +34,7 @@
           <Select
             filter
             v-bind="fProps"
-            v-model="ruleForm.payChannel"
+            :disabled="!!ruleForm.id" v-model="ruleForm.payChannel"
             :options="channelOptions"
             optionLabel="label"
             optionValue="value"
@@ -39,7 +49,7 @@
       <FormLabel name="isSandbox">环境</FormLabel>
       <div class="payment-config-env">
         <FieldHelp name="isSandbox" :label="t('common.label.environment')" :hint="t('common.fieldHelp.sandbox')" kind="toggle">
-          <ToggleSwitch v-model="ruleForm.isSandbox"/>
+          <ToggleSwitch :disabled="!!ruleForm.id" v-model="ruleForm.isSandbox"/>
         </FieldHelp>
         <Tag v-if="ruleForm.isSandbox" severity="warn" value="Sandbox"/>
         <Tag v-else severity="success" value="Prod"/>
@@ -156,12 +166,10 @@ const props = defineProps({
 const emit = defineEmits(['reloadTable'])
 const dialogRef = ref()
 
-const scopeText = (form: any) => form.packageId ? t('gameBusiness.configScope.packageOverride') + '：' + ((props.packageMap as Record<string, string>)[form.packageId] || form.packageId) : t('gameBusiness.configScope.gameDefault')
-
-const scopeSeverity = (form: any) => form.packageId ? 'warn' : 'success'
-
 const channelOptions = ref<{ value: string; label: string }[]>([])
 const schema = ref<PaymentSchema | null>(null)
+
+const versionTime = (seconds: string) => new Date(Number(seconds) * 1000).toLocaleString()
 
 const defaultForm = () => ({
   id: 0,
@@ -173,6 +181,7 @@ const defaultForm = () => ({
 })
 
 const rules = {
+  packageId: [{required: true, message: '请选择分包', trigger: 'change'}],
   payChannel: [{required: true, message: '请选择支付渠道', trigger: 'change'}],
 }
 
@@ -258,6 +267,10 @@ const beforeOpen = async (form: any, isEditor: boolean) => {
 const beforeSubmit = (form: any) => {
 
 
+  if (!form.packageId || !props.packageMap[form.packageId]) {
+    showError('请选择分包')
+    return false
+  }
   if (!form.payChannel) {
     showError('请选择支付渠道')
     return false

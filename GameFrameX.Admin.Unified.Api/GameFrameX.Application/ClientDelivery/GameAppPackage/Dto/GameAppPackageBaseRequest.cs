@@ -52,6 +52,9 @@ public class GameAppPackageBaseRequest : BaseAddRequest
     /// </summary>
     public PackageKindEnum PackageKind { get; set; } = PackageKindEnum.Normal;
 
+    /// <summary>支付关闭、自有或整包继承。</summary>
+    public InheritanceModeEnum PaymentInheritanceMode { get; set; } = InheritanceModeEnum.Override;
+
     /// <summary>
     /// 平台继承模式
     /// </summary>
