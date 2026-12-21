@@ -60,7 +60,7 @@ public sealed class ClientApiWebShopEndpointTests
         Assert.Equal(0, ClientApiResultReader.Code(root));
         Assert.Contains("/submit.php", handler.RequestPaths);
         // 站点根地址自动补全路由段 + 当前分包段，提交给网关的 notify_url 能命中 {packageId} 路由
-        Assert.Contains(handler.RequestBodies, requestBody => requestBody.Contains("notify_url=https%3A%2F%2Fclient.example.test%2Fapi%2FGameWebShop%2FNotifyWebShop%2F7001", StringComparison.Ordinal));
+        Assert.Contains(handler.RequestBodies, requestBody => requestBody.Contains("notify_url=https%3A%2F%2Fclient.example.test%2F" + db.TestApplication.Id + "%2F7001%2FNotifyWebShop", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -532,7 +532,7 @@ public sealed class ClientApiWebShopEndpointTests
         return JsonHelper.Serialize(new[] { new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, }, });
     }
 
-    private static string WebShopConfigJson(string notifyUrl = "https://client.example.test/api/GameWebShop/NotifyWebShop")
+    private static string WebShopConfigJson(string notifyUrl = "https://client.example.test")
     {
         return JsonHelper.Serialize(new GameWebConfig
         {

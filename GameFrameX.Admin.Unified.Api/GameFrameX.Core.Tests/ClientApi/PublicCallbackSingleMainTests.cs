@@ -42,11 +42,11 @@ public sealed class PublicCallbackSingleMainTests
             context.Request.QueryString = new QueryString("?tenantId=123&appId=456"); // c406-keep
             var provider = new PaymentOptionSettingProvider(database.MainDb, new HttpContextAccessor { HttpContext = context });
 
-            var expectedRoute = channel == "alipay" ? "api/GameOrder/NotifyAliPay" : "api/GameOrder/NotifyWeChatPay";
+            var expectedRoute = channel == "alipay" ? "NotifyAliPay" : "NotifyWeChatPay";
             var notifyUrl = channel == "alipay"
                 ? provider.GetOptionSetting<AliPayOptionSetting>("alipay")?.AliPayNotifyUrl
                 : provider.GetOptionSetting<WechatPayOptionSetting>("wechat")?.WechatPayNotifyUrl;
-            Assert.Equal("https://example.test/" + expectedRoute + "/7001", notifyUrl);
+            Assert.Equal("https://example.test/" + database.TestApplication.Id + "/7001/" + expectedRoute, notifyUrl);
         }
     }
 

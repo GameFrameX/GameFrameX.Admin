@@ -212,7 +212,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     /// <returns>微信约定的应答 JSON / WeChat acknowledgement JSON</returns>
     [PublicCallbackEndpoint("wechat", "payment")]
     [RequestSizeLimit(65536)]
-    [HttpPost("{packageId:long?}")]
+    [HttpPost("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery")]
     public async Task<IActionResult> NotifyGoodsDelivery()
     {
         var options = await ResolvePushOptionsAsync();
@@ -288,7 +288,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     /// <summary>Verify WeChat's URL registration challenge on the same callback URL.</summary>
     [PublicCallbackEndpoint("wechat", "payment")]
     [ActionName(nameof(NotifyGoodsDelivery))]
-    [HttpGet("{packageId:long?}")]
+    [HttpGet("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery")]
     public async Task<IActionResult> VerifyGoodsDeliveryUrl()
     {
         var options = await ResolvePushOptionsAsync();

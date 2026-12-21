@@ -34,7 +34,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <summary>
     /// 网页商城回调端点路由段（公开回调 {packageId} 可选路由模板，不含分包段）。
     /// </summary>
-    private const string WebShopNotifyCallbackRoute = "api/GameWebShop/NotifyWebShop";
+    private const string WebShopNotifyCallbackRoute = "NotifyWebShop";
 
     /// <summary>
     /// 回调发货按订单主键加进程内信号量串行化（同 GameOrderShipService 的订单锁约定），
@@ -175,7 +175,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             postParams["out_trade_no"] = outTradeNo;
             // 下单前把配置地址规范化为能命中回调路由的完整地址：站点根地址自动补路由段（含当前分包段）、
             // 旧三段地址自动去段重建、无法识别的路径直接拒绝下单，避免网关回调打在无法命中的地址上导致不发货。
-            var notifyUrl = PublicCallbackNotifyUrlBuilder.Build(systemConfigParams.NotifyUrl, WebShopNotifyCallbackRoute, input.PackageId);
+            var notifyUrl = PublicCallbackNotifyUrlBuilder.Build(systemConfigParams.NotifyUrl, WebShopNotifyCallbackRoute, applicationId, input.PackageId);
             if (notifyUrl == null)
             {
                 return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaCannotBuy, "支付回调地址配置无效，无法构造完整支付回调路由");
@@ -232,7 +232,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// </summary>
     /// <returns></returns>
     [PublicCallbackEndpoint("webshop", "payment")]
-    [HttpGet("{packageId:long?}")]
+    [HttpGet("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyWebShop([FromQuery] GameWebShopEntityBuyNotifyRequest data)
     {
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);

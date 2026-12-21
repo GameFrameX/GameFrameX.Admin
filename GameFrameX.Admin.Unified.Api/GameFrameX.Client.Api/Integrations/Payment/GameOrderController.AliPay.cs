@@ -13,7 +13,7 @@ public partial class GameOrderController
     /// </summary>
     /// <returns></returns>
     [PublicCallbackEndpoint("alipay", "payment")]
-    [HttpPost("{packageId:long?}")]
+    [HttpPost("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyAliPay")]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyAliPay()
     {
         var data = GetAliPayNotifyParameters();

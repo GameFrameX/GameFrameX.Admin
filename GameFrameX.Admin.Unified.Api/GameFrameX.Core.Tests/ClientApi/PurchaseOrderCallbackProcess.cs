@@ -47,7 +47,7 @@ internal static class PurchaseOrderCallbackProcess
         try
         {
             var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false, actualPrice: order.AmountMinor, transactionId: "wx-" + order.ProductId);
-            var url = origin + "/api/GamePurchaseOrderWeChatMiniGame/NotifyGoodsDelivery/7001?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + push.Signature;
+            var url = origin + "/" + order.ApplicationId + "/7001/NotifyGoodsDelivery?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + push.Signature;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(65));
             while (true)
             {

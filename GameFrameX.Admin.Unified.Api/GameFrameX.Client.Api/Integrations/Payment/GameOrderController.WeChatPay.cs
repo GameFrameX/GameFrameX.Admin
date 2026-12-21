@@ -25,7 +25,7 @@ public partial class GameOrderController
     /// </summary>
     /// <returns>微信规范 JSON 应答</returns>
     [PublicCallbackEndpoint("wechat", "payment")]
-    [HttpPost("{packageId:long?}")]
+    [HttpPost("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWeChatPay")]
     public async Task<IActionResult> NotifyWeChatPay()
     {
         string callbackJson;

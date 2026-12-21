@@ -85,7 +85,8 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         var query = QueryString.Create(CreateAliPayNotify(7001, "6.50", rsa).Select(x => new KeyValuePair<string, string?>(x.Key, x.Value)));
         async Task<int> Notify(long packageId)
         {
-            using var response = await client.PostAsync("/api/GameOrder/NotifyAliPay/" + packageId + query, null);
+            using var response = await client.PostAsync("/" + db.TestApplication.Id + "/" + packageId + "/NotifyAliPay" + query, null);
+            if (packageId == 6002) { Assert.Equal(404, (int)response.StatusCode); return 404; }
             Assert.Equal(200, (int)response.StatusCode);
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             return ClientApiResultReader.Code(document.RootElement);

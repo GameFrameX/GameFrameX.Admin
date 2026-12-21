@@ -76,7 +76,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
     }
 
     [Fact]
-    public void LegacyPaymentRoute_RequiresExactlyOneApplicationAndPackage_IncludingHistory()
+    public void PaymentRoute_RequiresBothSegmentsEvenWithOneApplication()
     {
         using var database = new ClientApiTestDb();
         database.SeedPackage(6001, "legacy.payment");
@@ -84,7 +84,12 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
         context.SetEndpoint(new Endpoint(_ => Task.CompletedTask,
             new EndpointMetadataCollection(new PublicCallbackEndpointAttribute("alipay", "payment")), "callback"));
         var resolver = new PublicCallbackRouteResolver(database.MainDb);
+        Assert.False(resolver.Resolve(context).IsSuccess);
+        context.Request.RouteValues["packageId"] = 6001;
+        Assert.False(resolver.Resolve(context).IsSuccess);
+        context.Request.RouteValues["appId"] = database.TestApplication.Id;
         Assert.Equal(6001, resolver.Resolve(context).Context!.PackageId);
+        context.Request.RouteValues["appId"] = 8_000_000_002;
         var historical = database.SeedApplication(8_000_000_002, "historical-app");
         historical.IsDeleted = true;
         database.MainDb.Updateable(historical).ExecuteCommand();

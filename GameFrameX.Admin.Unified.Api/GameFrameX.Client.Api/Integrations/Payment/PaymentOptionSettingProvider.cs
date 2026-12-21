@@ -24,12 +24,12 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     /// <summary>
     /// 支付宝公开回调端点路由段（{packageId} 可选路由模板，不含分包段）。
     /// </summary>
-    private const string AliPayNotifyCallbackRoute = "api/GameOrder/NotifyAliPay";
+    private const string AliPayNotifyCallbackRoute = "NotifyAliPay";
 
     /// <summary>
     /// 微信支付公开回调端点路由段（{packageId} 可选路由模板，不含分包段）。
     /// </summary>
-    private const string WechatPayNotifyCallbackRoute = "api/GameOrder/NotifyWeChatPay";
+    private const string WechatPayNotifyCallbackRoute = "NotifyWeChatPay";
 
     private readonly ISqlSugarClient _database;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -171,7 +171,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     /// <param name="setting">反序列化后的支付配置。</param>
     /// <param name="packageId">当前上下文分包标识。</param>
     /// <returns>回调地址规范化后的支付配置。</returns>
-    private static IPaymentOptionSetting NormalizeCallbackNotifyUrl(string channelName, IPaymentOptionSetting setting, long? packageId)
+    private IPaymentOptionSetting NormalizeCallbackNotifyUrl(string channelName, IPaymentOptionSetting setting, long? packageId)
     {
         if (setting is AliPayOptionSetting aliPayOptionSetting)
         {
@@ -197,14 +197,15 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     /// <param name="callbackRoute">回调端点路由段。</param>
     /// <param name="packageId">当前上下文分包标识。</param>
     /// <returns>规范化后的回调地址；无法识别时 null。</returns>
-    private static string? BuildCallbackNotifyUrl(string channelName, string? configuredNotifyUrl, string callbackRoute, long? packageId)
+    private string? BuildCallbackNotifyUrl(string channelName, string? configuredNotifyUrl, string callbackRoute, long? packageId)
     {
         if (string.IsNullOrWhiteSpace(configuredNotifyUrl))
         {
             return configuredNotifyUrl;
         }
 
-        var normalizedNotifyUrl = PublicCallbackNotifyUrlBuilder.Build(configuredNotifyUrl, callbackRoute, packageId);
+        var applicationId = _database.Queryable<GameAppPackageEntity>().Where(x => x.Id == packageId).Select(x => x.ApplicationId).First();
+        var normalizedNotifyUrl = PublicCallbackNotifyUrlBuilder.Build(configuredNotifyUrl, callbackRoute, applicationId, packageId);
         if (normalizedNotifyUrl == null)
         {
             LogHelper.Error($"支付回调通知地址无法映射到回调路由，已拒绝：channel={channelName} notifyUrl={configuredNotifyUrl}");

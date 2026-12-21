@@ -46,7 +46,7 @@ public partial class GameOrderController
     /// </summary>
     /// <returns></returns>
     [PublicCallbackEndpoint("apple", "payment")]
-    [HttpPost("{packageId:long?}")]
+    [HttpPost("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyApple")]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyApple()
     {
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))

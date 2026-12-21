@@ -141,7 +141,7 @@ public sealed class ClientApiEndpointCoverageTests
                                 : $"{routePrefix}/{actionName}";
                 if (!string.IsNullOrWhiteSpace(actionRoute))
                 {
-                    route = $"{route}/{actionRoute}";
+                    route = actionRoute.StartsWith("~/", StringComparison.Ordinal) ? actionRoute[2..] : $"{route}/{actionRoute}";
                 }
 
                 var key = $"{controllerName}.{method.Name}";
