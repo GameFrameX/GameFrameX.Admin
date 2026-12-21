@@ -201,11 +201,19 @@ public class GameOrderFulfillmentService
         }
         else
         {
-            // Only the original paid intent may be scheduled. Review and refund fences require separate resolution.
+            // 仅允许已授权的重发动作重新调度已耗尽重试的原意图。未知结果和退款冻结不可绕过。
+            if (action != FulfillmentTypeEnum.Purchase || direct.PaymentState != PurchaseOrderPaymentState.Paid ||
+                direct.RefundState != PurchaseOrderRefundState.None || string.IsNullOrEmpty(direct.FulfillmentKey))
+                throw BusinessError.Oh("当前订单不允许人工补发");
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            await db.Updateable<GamePurchaseOrderFulfillmentEntity>().SetColumns(row => row.NextAttemptAt == now)
-                .Where(row => row.PurchaseOrderId == direct.Id && row.FulfillmentKey == direct.FulfillmentKey && row.LeaseUntil <= now &&
-                    (row.State == PurchaseOrderDeliveryState.Pending || row.State == PurchaseOrderDeliveryState.AwaitingReceipt)).ExecuteCommandAsync();
+            var changed = await db.Updateable<GamePurchaseOrderFulfillmentEntity>()
+                .SetColumns(row => new GamePurchaseOrderFulfillmentEntity {
+                    NextAttemptAt = now, State = PurchaseOrderDeliveryState.Pending, LastErrorCode = "manual-resend"
+                }).Where(row => row.ApplicationId == direct.ApplicationId && row.PurchaseOrderId == direct.Id &&
+                    row.FulfillmentKey == direct.FulfillmentKey && row.LeaseUntil <= now && row.AttemptCount >= 4 &&
+                    row.State == PurchaseOrderDeliveryState.Review && row.LastErrorCode == "retry-exhausted").ExecuteCommandAsync();
+            if (changed != 1) throw BusinessError.Oh("尚未耗尽重试或已安排补发");
+            state = PurchaseOrderDeliveryState.Pending;
         }
         return new FulfillmentActionResponse { OrderId = order.Id, Type = action, PurchaseOrderState = state };
     }

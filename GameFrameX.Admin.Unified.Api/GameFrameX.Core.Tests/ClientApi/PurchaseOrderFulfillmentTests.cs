@@ -58,9 +58,9 @@ public sealed class PurchaseOrderFulfillmentTests
             .Where(row => row.Id == intent.Id).ExecuteCommandAsync();
         Assert.Equal(1, await dispatcher.DispatchDueAsync("new"));
         Assert.Equal(1, fixture.GameServer.ReceiptCalls);
-        Assert.Equal(1, fixture.GameServer.FulfillCalls);
-        Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
-        Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+        Assert.Equal(durable ? 1 : 0, fixture.GameServer.FulfillCalls);
+        Assert.Equal(durable ? PurchaseOrderDeliveryState.Settled : PurchaseOrderDeliveryState.AwaitingReceipt, (await fixture.IntentAsync(order)).State);
+        Assert.Equal(durable ? 1 : 0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
     }
 
     [Theory]
@@ -281,7 +281,7 @@ public sealed class PurchaseOrderFulfillmentTests
     }
 
     [Fact]
-    public async Task TransportFailureBeforeProcessing_RetriesSameIntentWithNewNonce()
+    public async Task TransportFailureBeforeProcessing_VerifiesReceiptWithoutResending()
     {
         using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
         var order = await fixture.CreatePaidOrderAsync();
@@ -299,16 +299,16 @@ public sealed class PurchaseOrderFulfillmentTests
         fixture.Clock.AdvanceSeconds(5);
         await dispatcher.DispatchDueAsync("worker-a");
 
-        Assert.Equal(2, fixture.GameServer.FulfillCalls);
+        Assert.Equal(1, fixture.GameServer.FulfillCalls);
         Assert.Equal(1, fixture.GameServer.ReceiptCalls);
         // 每次请求（含失败的那次与回执查询）都使用新的随机数。
-        Assert.Equal(3, fixture.GameServer.SeenNonces.Distinct().Count());
+        Assert.Equal(2, fixture.GameServer.SeenNonces.Distinct().Count());
         Assert.All(fixture.GameServer.SeenEventIds, eventId => Assert.Equal(intent.EventId, eventId));
-        Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
+        Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, (await fixture.IntentAsync(order)).State);
     }
 
     [Fact]
-    public async Task UnknownResponse_KeepsRetryingWithBackoff_ThenSettles()
+    public async Task UnknownResponse_OnlyQueriesReceiptWithBackoff()
     {
         using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
         var order = await fixture.CreatePaidOrderAsync();
@@ -324,11 +324,30 @@ public sealed class PurchaseOrderFulfillmentTests
         fixture.Clock.AdvanceSeconds(5);
         await dispatcher.DispatchDueAsync("worker-a");
         var second = await fixture.IntentAsync(order);
-        Assert.Equal(PurchaseOrderDeliveryState.Settled, second.State);
+        Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, second.State);
+    }
+
+    [Fact]
+    public async Task ExplicitFailure_UsesThreeRetriesAndOneFulfillmentKey()
+    {
+        using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
+        var order = await fixture.CreatePaidOrderAsync();
+        var dispatcher = fixture.CreateDispatcher();
+        foreach (var delay in new[] { 5, 30, 120, 600 })
+        {
+            fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeRejected;
+            await dispatcher.DispatchDueAsync("worker-a");
+            var intent = await fixture.IntentAsync(order);
+            Assert.Equal(order.FulfillmentKey, intent.FulfillmentKey);
+            Assert.Equal(fixture.Clock.UnixSeconds + delay, intent.NextAttemptAt);
+            fixture.Clock.AdvanceSeconds(delay);
+        }
+        Assert.Equal(0, await dispatcher.DispatchDueAsync("worker-b"));
+        Assert.Equal(4, fixture.GameServer.FulfillCalls);
+        Assert.Equal("retry-exhausted", (await fixture.IntentAsync(order)).LastErrorCode);
     }
 
     [Theory]
-    [InlineData(PurchaseOrderFulfillmentProtocol.CodeRejected, "rejected")]
     [InlineData(PurchaseOrderFulfillmentProtocol.CodeNeedsReview, "rejected")]
     public async Task RejectedOrNeedsReview_MovesToReview_WithoutSettlement(int code, string expectedError)
     {
@@ -377,9 +396,13 @@ public sealed class PurchaseOrderFulfillmentTests
         var dispatcher = new PurchaseOrderFulfillmentDispatcher(fixture.Db.MainDb,
             new PurchaseOrderFulfillmentClient(new ClientApiTestHttpClientFactory(tampering), fixture.Options, fixture.Clock), fixture.Options, fixture.Clock);
 
-        await dispatcher.DispatchDueAsync("worker-a");
+        foreach (var delay in new[] { 0, 5, 30, 120 })
+        {
+            fixture.Clock.AdvanceSeconds(delay);
+            await dispatcher.DispatchDueAsync("worker-a");
+        }
 
-        Assert.Equal(1, fixture.GameServer.RejectedCalls);
+        Assert.Equal(4, fixture.GameServer.RejectedCalls);
         Assert.Equal(0, fixture.GameServer.ReceiptCount);
         Assert.Equal(PurchaseOrderDeliveryState.Review, (await fixture.IntentAsync(order)).State);
         Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
@@ -507,14 +530,18 @@ public sealed class PurchaseOrderFulfillmentTests
         // 游戏服时钟比 Admin 快 5 分钟：Admin 刚签发的时间戳在接收方已超出 ±30 秒窗口。
         fixture.GameServer.ClockOffsetSeconds = 300;
 
-        await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
+        foreach (var delay in new[] { 0, 5, 30, 120 })
+        {
+            fixture.Clock.AdvanceSeconds(delay);
+            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
+        }
 
-        Assert.Equal(1, fixture.GameServer.FulfillCalls);
-        Assert.Equal(1, fixture.GameServer.RejectedCalls);
+        Assert.Equal(4, fixture.GameServer.FulfillCalls);
+        Assert.Equal(4, fixture.GameServer.RejectedCalls);
         Assert.Equal(0, fixture.GameServer.ReceiptCount);
         var intent = await fixture.IntentAsync(order);
         Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
-        Assert.Equal("rejected", intent.LastErrorCode);
+        Assert.Equal("retry-exhausted", intent.LastErrorCode);
     }
 
     [Fact]

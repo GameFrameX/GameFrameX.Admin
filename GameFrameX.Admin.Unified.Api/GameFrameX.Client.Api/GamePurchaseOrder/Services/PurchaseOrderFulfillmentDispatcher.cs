@@ -115,6 +115,18 @@ public sealed class PurchaseOrderFulfillmentDispatcher
             return;
         }
 
+        // 任务本身不能证明验付。核对已确认的同应用、同环境、同商户交易后才允许投递。
+        if (order.PaymentState != PurchaseOrderPaymentState.Paid || order.ApplicationId != intent.ApplicationId ||
+            order.FulfillmentKey != intent.FulfillmentKey || order.Environment != intent.Environment ||
+            !await _database.Queryable<GamePurchaseOrderChannelTransactionEntity>().AnyAsync(t =>
+                t.ApplicationId == order.ApplicationId && t.PurchaseOrderId == order.Id && t.Environment == order.Environment &&
+                t.Channel == order.Channel && t.MerchantScope == order.MerchantScope && t.ProviderTransactionId == order.ProviderTransactionId &&
+                t.AmountMinor == order.AmountMinor && t.Currency == order.Currency && t.Result == PurchaseOrderTransactionResult.Confirmed))
+        {
+            await MoveToReviewAsync(intent, order, "payment-unverified");
+            return;
+        }
+
         // 退款意图先到且尚未授予：冻结意图交人工核对，不自动发放也不自动扣回。
         var frozen = order.RefundState is PurchaseOrderRefundState.Requested or PurchaseOrderRefundState.Confirmed;
         if (frozen && intent.State == PurchaseOrderDeliveryState.Pending)
@@ -125,7 +137,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
 
         if (intent.State is PurchaseOrderDeliveryState.AwaitingReceipt or PurchaseOrderDeliveryState.InFlight)
         {
-            // 应答曾丢失或未知：先按原意图向游戏服核对，持久肯定回执即入账；明确拒绝转人工；查无或传输失败则在同一轮按原意图重投。
+            // 应答曾丢失或未知：先按原意图向游戏服核对，持久肯定回执即入账；查无记录或传输失败只继续核对，绝不据此重投。
             var receipt = await _client.QueryReceiptAsync(order, intent, await ResolveBaseUrlAsync(order.AreaId), cancellationToken);
             var receiptVerdict = Classify(receipt, intent, order);
             if (receiptVerdict == Verdict.Settle)
@@ -140,11 +152,10 @@ public sealed class PurchaseOrderFulfillmentDispatcher
                 return;
             }
 
-            if (receiptVerdict == Verdict.Review)
-            {
-                await ScheduleAsync(intent, order, receipt.Error ?? "rejected", receipt, now, true);
-                return;
-            }
+            // 查回执请求被拒不等于原发货失败，禁止自动补发。
+            await ScheduleAsync(intent, order, receipt.Error ?? "receipt-unconfirmed", receipt, now,
+                receiptVerdict is Verdict.Review or Verdict.Rejected);
+            return;
         }
 
         if (_client.ResolveTarget(order.ApplicationId, order.Environment, order.AreaId) == null)
@@ -164,6 +175,12 @@ public sealed class PurchaseOrderFulfillmentDispatcher
         {
             case Verdict.Settle:
                 await SettleAsync(intent, order, response.Ack!, response.RawBody ?? "{}", workerId);
+                break;
+            case Verdict.Rejected:
+                // intent 为领取时快照，数据库中的本次计数已递增。初次加三次重试后只允许授权补发。
+                var exhausted = intent.AttemptCount >= 3;
+                await ScheduleAsync(intent, order, exhausted ? "retry-exhausted" : "rejected", response, now,
+                    review: exhausted, confirmedFailure: true);
                 break;
             case Verdict.Retry:
                 await ScheduleAsync(intent, order, response.Error ?? "unknown", response, now);
@@ -200,6 +217,8 @@ public sealed class PurchaseOrderFulfillmentDispatcher
                        && !string.IsNullOrEmpty(ack.ReceiptId)
                     ? Verdict.Settle
                     : Verdict.Review;
+            case PurchaseOrderFulfillmentProtocol.CodeRejected:
+                return Verdict.Rejected;
             case PurchaseOrderFulfillmentProtocol.CodeUnknown:
                 return Verdict.Retry;
             default:
@@ -222,10 +241,10 @@ public sealed class PurchaseOrderFulfillmentDispatcher
     }
 
     private async Task ScheduleAsync(GamePurchaseOrderFulfillmentEntity intent, GamePurchaseOrderEntity order, string errorCode,
-        PurchaseOrderFulfillResponse response, long now, bool review = false)
+        PurchaseOrderFulfillResponse response, long now, bool review = false, bool confirmedFailure = false)
     {
         var firstAttemptAt = intent.FirstAttemptAt == 0 ? now : intent.FirstAttemptAt;
-        if (!review && now - firstAttemptAt > _options.FulfillmentReviewAfterSeconds)
+        if (!confirmedFailure && !review && now - firstAttemptAt > _options.FulfillmentReviewAfterSeconds)
         {
             review = true;
             errorCode = "overdue";
@@ -233,7 +252,8 @@ public sealed class PurchaseOrderFulfillmentDispatcher
 
         var retries = _options.FulfillmentRetrySeconds;
         var delay = retries.Length == 0 ? 30 : retries[Math.Min(intent.AttemptCount, retries.Length - 1)];
-        var state = review ? PurchaseOrderDeliveryState.Review : PurchaseOrderDeliveryState.AwaitingReceipt;
+        var state = review ? PurchaseOrderDeliveryState.Review :
+            confirmedFailure ? PurchaseOrderDeliveryState.Pending : PurchaseOrderDeliveryState.AwaitingReceipt;
         var changed = await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
             .SetColumns(row => new GamePurchaseOrderFulfillmentEntity
             {
@@ -362,6 +382,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
     {
         Settle,
         Retry,
+        Rejected,
         Review,
     }
 }
