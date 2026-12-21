@@ -9,8 +9,11 @@ using GameFrameX.Payment.Abstract;
 namespace GameFrameX.Payment.AliPay;
 
 /// <summary>
-/// 表示 Xsolla 创建订单的结果，继承自 BaseCreateOrderResponse。
+/// 表示支付宝创建订单的结果，继承自 BaseCreateOrderResponse。Token 字段承载 APP 支付下单返回的已签名调起参数串。
 /// </summary>
+/// <remarks>
+/// Represents the result of creating an Alipay order, derived from BaseCreateOrderResponse. The Token field carries the signed parameter string returned by APP payment order creation.
+/// </remarks>
 public class AlipayCreateOrderResponse : BaseCreateOrderResponse
 {
 }
