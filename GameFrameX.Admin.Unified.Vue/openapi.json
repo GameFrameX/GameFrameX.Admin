@@ -79700,6 +79700,14 @@
           "IsDefault": {
             "type": "boolean",
             "description": "是否默认分包"
+          },
+          "ParentPackageId": {
+            "type": "string",
+            "description": "母包编号。",
+            "nullable": true
+          },
+          "PlatformInheritanceMode": {
+            "$ref": "#/components/schemas/InheritanceModeEnum"
           }
         },
         "additionalProperties": false,
@@ -82941,6 +82949,26 @@
         "additionalProperties": false,
         "description": "支付渠道汇总"
       },
+      "GameOrderEffectivePackageBreakdownResponse": {
+        "type": "object",
+        "properties": {
+          "EffectivePackageId": {
+            "type": "string"
+          },
+          "Amount": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "按订单生效包统计金额与笔数。"
+      },
       "GameOrderFulfillmentResponse": {
         "type": "object",
         "properties": {
@@ -82967,7 +82995,7 @@
             "description": "商品 Id，来自订单 Sku。",
             "format": "int64"
           },
-          "RoleId": {
+          "PlayerId": {
             "type": "string",
             "description": "角色 Id，来自订单。",
             "nullable": true
@@ -82996,6 +83024,16 @@
           },
           "Status": {
             "$ref": "#/components/schemas/FulfillmentStatusEnum"
+          },
+          "ManagedDelivery": {
+            "type": "boolean",
+            "description": "版本化订单由系统核对和重试，不允许另起独立补偿。"
+          },
+          "RejectionCount": {
+            "type": "integer",
+            "description": "已确认未发放的次数，包含首次投递。初次及三次重试都失败后开放原发货号重发。",
+            "format": "int32",
+            "nullable": true
           },
           "IdempotencyKey": {
             "type": "string",
@@ -83044,7 +83082,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "权益发货账本输出参数。投影暴露实体全字段：\nType/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/RoleId/AreaId/AccountId/Amount）/审计列。"
+        "description": "权益发货账本输出参数。投影暴露实体全字段：\nType/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。"
       },
       "GameOrderFulfillmentResponseSqlSugarPagedList": {
         "type": "object",
@@ -83080,6 +83118,26 @@
           }
         },
         "additionalProperties": false
+      },
+      "GameOrderPackageBreakdownResponse": {
+        "type": "object",
+        "properties": {
+          "SourcePackageId": {
+            "type": "string"
+          },
+          "Amount": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "按订单来源包统计金额与笔数。"
       },
       "GameOrderResponse": {
         "required": [
@@ -83162,10 +83220,27 @@
             "description": "是否启用,true:启用，false:禁用，null:未设置(启用)",
             "nullable": true
           },
+          "ApplicationId": {
+            "type": "string"
+          },
+          "PaymentConfigVersionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "ExpiresAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "SourcePackageId": {
+            "type": "string"
+          },
+          "EffectivePackageId": {
+            "type": "string"
+          },
           "Status": {
             "$ref": "#/components/schemas/OrderStatusEnum"
           },
-          "RoleId": {
+          "PlayerId": {
             "type": "string",
             "nullable": true
           },
@@ -83181,6 +83256,10 @@
             "type": "string"
           },
           "OrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "ReportKey": {
             "type": "string",
             "nullable": true
           },
@@ -83362,6 +83441,22 @@
             "description": "按支付渠道金额汇总",
             "nullable": true
           },
+          "PackageBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameOrderPackageBreakdownResponse"
+            },
+            "description": "按订单建单时来源分包统计，不随母包变更重分类。",
+            "nullable": true
+          },
+          "EffectivePackageBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameOrderEffectivePackageBreakdownResponse"
+            },
+            "description": "按建单时实际提供配置的生效包汇总。",
+            "nullable": true
+          },
           "StatusBreakdown": {
             "type": "array",
             "items": {
@@ -83381,15 +83476,26 @@
             "type": "string",
             "description": "Id"
           },
-          "PackageId": {
+          "ApplicationId": {
             "type": "string",
-            "description": "分包ID。空表示默认配置。",
+            "description": "应用编号。"
+          },
+          "Versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentVersionSummaryResponse"
+            },
+            "description": "详情返回只读历史，不包含商户凭据。",
             "nullable": true
           },
-          "PackageIdNormalized": {
-            "type": "integer",
-            "description": "分包ID归一化值，空按0参与唯一性判断。",
-            "format": "int64"
+          "CurrentVersionId": {
+            "type": "string",
+            "description": "当前版本主键。",
+            "nullable": true
+          },
+          "PackageId": {
+            "type": "string",
+            "description": "支付配置所属分包。"
           },
           "PayChannel": {
             "type": "string",
@@ -90677,7 +90783,12 @@
           "Status": {
             "$ref": "#/components/schemas/OrderStatusEnum"
           },
-          "RoleId": {
+          "SourcePackageId": {
+            "type": "string",
+            "description": "按请求签名时的来源包过滤。",
+            "nullable": true
+          },
+          "PlayerId": {
             "type": "string",
             "description": "用户",
             "nullable": true
@@ -90784,7 +90895,7 @@
             "description": "来源订单 Id（账本 OrderId 为 long，非订单表的字符串 OrderId）。",
             "nullable": true
           },
-          "RoleId": {
+          "PlayerId": {
             "type": "string",
             "description": "角色 Id。",
             "nullable": true
@@ -92286,6 +92397,27 @@
           }
         },
         "additionalProperties": false
+      },
+      "PaymentVersionSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "VersionNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "SupersededTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "RevokedTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "支付配置版本的非敏感元数据。"
       },
       "PenaltyActionTypeEnum": {
         "enum": [
@@ -95944,7 +96076,7 @@
             "nullable": true
           },
           "ChannelId": {
-            "maximum": 9.223372036854776E+18,
+            "maximum": 9.223372036854776e+18,
             "minimum": 1,
             "type": "string",
             "description": "渠道Id"
@@ -95979,14 +96111,18 @@
             "description": "备注",
             "nullable": true
           },
+          "RetireOwnPaymentConfigs": {
+            "type": "boolean",
+            "description": "显式确认移除该分包全部自有支付配置并改为继承。"
+          },
           "Id": {
-            "maximum": 9.223372036854776E+18,
+            "maximum": 9.223372036854776e+18,
             "minimum": 1,
             "type": "string",
             "description": "主键Id"
           },
           "RowVersion": {
-            "maximum": 9.223372036854776E+18,
+            "maximum": 9.223372036854776e+18,
             "minimum": 0,
             "type": "string",
             "description": "客户端读取记录时的版本号，用于阻止过期数据覆盖较新的修改。"

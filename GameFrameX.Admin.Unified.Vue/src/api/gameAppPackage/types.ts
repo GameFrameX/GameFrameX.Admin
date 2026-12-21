@@ -64,8 +64,6 @@ export interface AddGameAppPackageRequest {
 
 /** 游戏应用分包选择输出 */
 export interface GameAppPackageListResponse {
-  platformInheritanceMode?: InheritanceModeEnum;
-  parentPackageId?: string | null;
   /** Id */
   id?: string;
   /** 分包名称 */
@@ -76,6 +74,9 @@ export interface GameAppPackageListResponse {
   packageVersion?: string | null;
   /** 是否默认分包 */
   isDefault?: boolean;
+  /** 母包编号。 */
+  parentPackageId?: string | null;
+  platformInheritanceMode?: InheritanceModeEnum;
 }
 
 /** 游戏应用分包输出参数 */
@@ -184,7 +185,6 @@ export interface SetGameAppPackageStatusRequest {
 
 /** 游戏应用分包更新输入参数 */
 export interface UpdateGameAppPackageRequest {
-  retireOwnPaymentConfigs?: boolean;
   /**
    * 分包名称
    * @minLength 1
@@ -220,6 +220,8 @@ export interface UpdateGameAppPackageRequest {
   isDefault?: boolean;
   /** 备注 */
   remark?: string | null;
+  /** 显式确认移除该分包全部自有支付配置并改为继承。 */
+  retireOwnPaymentConfigs?: boolean;
   /**
    * 主键Id
    * @min 1

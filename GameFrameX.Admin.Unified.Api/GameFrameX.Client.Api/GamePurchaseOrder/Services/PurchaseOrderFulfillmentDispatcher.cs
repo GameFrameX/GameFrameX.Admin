@@ -348,6 +348,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
                 ItemsJson = order.GrantSpecJson,
                 Type = FulfillmentTypeEnum.Purchase,
                 Status = status,
+                RejectionCount = status == FulfillmentStatusEnum.Failed ? 4 : null,
                 FailureReason = status == FulfillmentStatusEnum.Failed ? "retry-exhausted" : null!,
                 IdempotencyKey = intent.FulfillmentKey,
                 DispatchProtocol = LedgerProtocol,

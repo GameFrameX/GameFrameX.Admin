@@ -56,7 +56,7 @@ public class GamePaymentConfigService
     protected override ISugarQueryable<GamePaymentConfigResponse> BuildPageQuery(PageGamePaymentConfigRequest input)
     {
         var searchKey = input.SearchKey?.Trim();
-        return Repository.AsQueryable().Where(u => u.IsDeleted == false)
+        return Repository.AsQueryable().ClearFilter<GameFrameX.Foundation.Orm.Entity.Filter.ISafeEnabledFilter>().Where(u => u.IsDeleted == false)
                          .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                       u.PayChannel.Contains(searchKey) ||
                                       u.Remark.Contains(searchKey))

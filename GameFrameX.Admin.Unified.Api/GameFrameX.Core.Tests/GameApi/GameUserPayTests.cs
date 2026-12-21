@@ -533,22 +533,22 @@ public sealed class GameUserPayTests
         return new Repository<ClientApiPolicyEntity>(db.MainDb);
     }
 
-    private static void SeedVersions(global::SqlSugar.ISqlSugarClient db, long app)
+    internal static void SeedVersions(global::SqlSugar.ISqlSugarClient db, long app, long packageId = CommerceTestContext.PackageId)
     {
-        if (db.Queryable<GamePaymentConfigEntity>().Any()) return;
-        long id = 50000;
+        if (db.Queryable<GamePaymentConfigEntity>().Any(c => c.ApplicationId == app && c.PackageId == packageId)) return;
+        long id = 50000 + packageId * 1000;
         foreach (var channel in new[] { "apple", "google" })
         foreach (var sandbox in new[] { false, true })
         {
             id++;
             GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new GamePaymentConfigEntity
             {
-                Id = id, ApplicationId = app, PackageId = CommerceTestContext.PackageId, PayChannel = channel,
+                Id = id, ApplicationId = app, PackageId = packageId, PayChannel = channel,
                 IsSandbox = sandbox, IsEnabled = true, CurrentVersionId = id + 100, ConfigJson = "{}", Remark = ""
             });
             GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new GamePaymentConfigVersionEntity
             {
-                Id = id + 100, ConfigId = id, ApplicationId = app, PackageId = CommerceTestContext.PackageId,
+                Id = id + 100, ConfigId = id, ApplicationId = app, PackageId = packageId,
                 PayChannel = channel, IsSandbox = sandbox, VersionNumber = 1, ConfigJson = "{}", MerchantFingerprint = "fixture"
             });
         }

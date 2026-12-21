@@ -262,6 +262,9 @@ public sealed class CommerceApplicationIsolationTests
         db.SeedRole(3002, User, 2002);
         db.SeedPackage(6001, "commerce.a");
         db.SeedPackage(6002, "commerce.b", OtherApplication);
+        db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
+        GameFrameX.Core.Tests.GameApi.GameUserPayTests.SeedVersions(db.MainDb, db.TestApplication.Id, OwnPackage);
+        GameFrameX.Core.Tests.GameApi.GameUserPayTests.SeedVersions(db.MainDb, OtherApplication, ForeignPackage);
         db.InitBusinessTables(typeof(GameOrderEntity), typeof(GameWebShopEntity), typeof(GameWebShopOrderEntity), typeof(GameGoodsEntity), typeof(SystemConfigEntity));
         return db;
     }

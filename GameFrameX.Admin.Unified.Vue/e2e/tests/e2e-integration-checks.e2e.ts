@@ -255,6 +255,15 @@ test('f 支付配置回调地址为应用和分包固定路径', async ({ page, 
   const prod = matrix.locator('tbody tr').filter({hasText: packageName}).filter({hasText: 'Prod'});
   await expect(prod).toContainText('已配置');
   await expect(matrix.locator('tbody tr').filter({hasText: packageName}).filter({hasText: 'Sandbox'})).toContainText('缺失');
+  if (process.env.E2E_C424_MATRIX_FIXTURES) {
+    for (const [name, text] of [
+      ['c424.master', '已配置'], ['c424.child', '继承自 c424.master'], ['c424.disabled', '已关闭'],
+      ['c424.conflict', '冲突'], ['c424.blocked', '母包已关闭'],
+    ] as const) {
+      const row = matrix.locator('tbody tr').filter({ has: page.getByText(name, { exact: true }) }).filter({ hasText: 'Prod' });
+      await expect(row).toContainText(text);
+    }
+  }
   await shot(page, 'c424-payment-matrix');
   await page.keyboard.press('Escape');
   await expect(matrix).toBeHidden();
@@ -620,4 +629,31 @@ test('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
     await shot(page, name);
     await dialog.getByRole('button', { name: '取消' }).click();
   }
+});
+
+test('C424 权益发货仅重试耗尽后允许重发，未知只核对', async ({ page }) => {
+  test.skip(!process.env.E2E_C424_MATRIX_FIXTURES, '需隔离订单和发货账本夹具');
+  await page.goto('/');
+  await expectOverview(page);
+  await navigateByMenu(page, '游戏订单', '商业化');
+  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrderFulfillment/page'));
+  await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+  const listed = await pending;
+  expect(listed.status(), listed.request().postData() ?? '').toBe(200);
+  const items = readField((await listed.json()).data, 'items') as unknown[];
+  for (const id of ['42431', '42432', '42433']) {
+    const item = items.find(r => String(readField(r, 'orderId')) === id);
+    expect(readField(item, 'managedDelivery')).toBe(true);
+    const row = page.getByRole('row').filter({ hasText: id });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('button', {name: '重发', exact: true})).toHaveCount(id === '42432' ? 1 : 0);
+    await expect(row.getByRole('button', {name: '核对状态', exact: true})).toHaveCount(id === '42433' ? 1 : 0);
+    await expect(row.getByRole('button', {name: '补偿', exact: true})).toHaveCount(0);
+  }
+  await shot(page, 'c424-delivery-permissions');
+  await page.getByRole('row').filter({ hasText: '42432' }).getByRole('button', {name: '重发', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: '重发发货'});
+  await expect(dialog.locator('textarea')).toBeVisible();
+  await shot(page, 'c424-delivery-confirm');
+  await dialog.getByRole('button', {name: '取消'}).click();
 });

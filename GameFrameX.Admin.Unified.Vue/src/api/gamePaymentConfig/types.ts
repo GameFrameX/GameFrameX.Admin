@@ -25,11 +25,14 @@ export interface AddGamePaymentConfigRequest {
 export interface GamePaymentConfigResponse {
   /** Id */
   id?: string;
-  /** 分包ID。 */
-  packageId?: string | null;
+  /** 应用编号。 */
   applicationId?: string;
-  versions?: {versionNumber: string; supersededTime?: string | null; revokedTime?: string | null}[];
+  /** 详情返回只读历史，不包含商户凭据。 */
+  versions?: PaymentVersionSummaryResponse[] | null;
+  /** 当前版本主键。 */
   currentVersionId?: string | null;
+  /** 支付配置所属分包。 */
+  packageId?: string;
   /** 支付渠道 */
   payChannel?: string | null;
   /** 是否沙盒配置 */
@@ -274,3 +277,12 @@ export interface GamePaymentConfigSchemaGetData {
 }
 
 export type GamePaymentConfigUpdatePostData = any;
+
+export interface PaymentVersionSummaryResponse {
+  /** @format int64 */
+  versionNumber?: number;
+  /** @format int64 */
+  supersededTime?: number | null;
+  /** @format int64 */
+  revokedTime?: number | null;
+}

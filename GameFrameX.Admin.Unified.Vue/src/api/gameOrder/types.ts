@@ -40,8 +40,6 @@ export interface GameOrderChannelBreakdownResponse {
 
 /** 游戏支付订单输出参数 */
 export interface GameOrderResponse {
-  sourcePackageId?: string;
-  effectivePackageId?: string;
   /** 主键Id */
   id: string;
   /** 创建人Id */
@@ -91,6 +89,12 @@ export interface GameOrderResponse {
   rowVersion?: string | null;
   /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
   isEnabled?: boolean | null;
+  applicationId?: string;
+  paymentConfigVersionId?: string | null;
+  /** @format int64 */
+  expiresAt?: number;
+  sourcePackageId?: string;
+  effectivePackageId?: string;
   status?: OrderStatusEnum;
   playerId?: string | null;
   /** @format int32 */
@@ -98,6 +102,7 @@ export interface GameOrderResponse {
   content?: string | null;
   areaId?: string;
   orderId?: string | null;
+  reportKey?: string | null;
   /** @format int64 */
   sku?: number;
   productId?: string | null;
@@ -172,16 +177,19 @@ export interface GameOrderSummaryResponse {
    */
   paidCount?: number;
   /** 按支付渠道金额汇总 */
-  effectivePackageBreakdown?: {effectivePackageId: string; amount: string; count: number}[] | null;
-  packageBreakdown?: {sourcePackageId: string; amount: string; count: number}[] | null;
   payChannelBreakdown?: GameOrderChannelBreakdownResponse[] | null;
+  /** 按订单建单时来源分包统计，不随母包变更重分类。 */
+  packageBreakdown?: GameOrderPackageBreakdownResponse[] | null;
+  /** 按建单时实际提供配置的生效包汇总。 */
+  effectivePackageBreakdown?:
+    | GameOrderEffectivePackageBreakdownResponse[]
+    | null;
   /** 按订单状态金额汇总 */
   statusBreakdown?: GameOrderStatusBreakdownResponse[] | null;
 }
 
 /** 游戏支付订单分页查询输入参数 */
 export interface PageGameOrderEntityRequest {
-  sourcePackageId?: string;
   searchKey?: string | null;
   /**
    * @format int32
@@ -199,6 +207,8 @@ export interface PageGameOrderEntityRequest {
   isDescending?: boolean;
   areaId?: string | null;
   status?: OrderStatusEnum;
+  /** 按请求签名时的来源包过滤。 */
+  sourcePackageId?: string | null;
   /** 用户 */
   playerId?: string | null;
   /**
@@ -348,3 +358,19 @@ export interface GameOrderSummaryPostData {
 }
 
 export type GameOrderUpdatePostData = any;
+
+export interface GameOrderPackageBreakdownResponse {
+  sourcePackageId?: string;
+  /** @format int64 */
+  amount?: number | null;
+  /** @format int32 */
+  count?: number | null;
+}
+
+export interface GameOrderEffectivePackageBreakdownResponse {
+  effectivePackageId?: string;
+  /** @format int64 */
+  amount?: number | null;
+  /** @format int32 */
+  count?: number | null;
+}

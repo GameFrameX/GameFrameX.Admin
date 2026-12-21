@@ -143,7 +143,7 @@ const {
   onQuery,
 } = useCrudTable({
   api: {
-    pageApi: (params) => gameOrderFulfillmentPagePost(params),
+    pageApi: ({total: _total, ...params}) => gameOrderFulfillmentPagePost(params),
   },
   immediate: false,
 })
@@ -166,10 +166,10 @@ const onResend = (row: any) => {
 
 // 退款：仅成功购买的账本可退（Purchase + Success）
 const canRefund = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase && row.status === FULFILLMENT_STATUS_VALUES.Success
-// 重发：仅失败账本可重发（Failed）
-const canResend = (row: any) => row.status === FULFILLMENT_STATUS_VALUES.Failed
-// 人工补偿：不限制状态（任意行均可发起人工补偿）
-const canCompensate = () => true
+// 系统重试耗尽后，沿用原采购发货标识。未知结果仅提供核对入口。
+const canResend = (row: any) => row.status === FULFILLMENT_STATUS_VALUES.Failed &&
+  (!row.managedDelivery || (row.type === FULFILLMENT_TYPE_VALUES.Purchase && row.rejectionCount >= 4))
+const canCompensate = (row: any) => !row.managedDelivery
 
 const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'type', header: t('message.gameBusiness.orderFulfillment.type'), width: '110px', bodyKey: 'type'},
@@ -239,7 +239,7 @@ const onExport = async () => {
   if (!confirmed) return
   exporting.value = true
   try {
-    const params = Object.assign({}, queryParams.value, tableParams.value)
+    const { total: _total, ...params } = Object.assign({}, queryParams.value, tableParams.value)
     const res = await gameOrderFulfillmentExportPost(params)
     const list = res.data?.data ?? []
     if (!list.length) {

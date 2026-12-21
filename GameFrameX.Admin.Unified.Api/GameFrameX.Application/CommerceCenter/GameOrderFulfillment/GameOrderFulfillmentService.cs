@@ -70,7 +70,12 @@ public class GameOrderFulfillmentService
         return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
             .Where(row => row.Id == input.Id && (row.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
                 .Where(area => area.Id == row.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()))
-            .Select<GameOrderFulfillmentResponse>()
+            .Select(row => new GameOrderFulfillmentResponse
+            {
+                ManagedDelivery = SqlFunc.Subqueryable<GameOrderEntity>().Where(order =>
+                    order.ApplicationId == row.ApplicationId && order.Id == row.OrderId &&
+                    order.PaymentConfigVersionId != null && order.IsDeleted == false).Any()
+            }, true)
             .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
@@ -95,7 +100,12 @@ public class GameOrderFulfillmentService
                          .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
                                   u => u.CreatedTime >= input.CreateTimeRange[0]
                                        && u.CreatedTime <= input.CreateTimeRange[1])
-                         .Select<GameOrderFulfillmentResponse>();
+                         .Select(u => new GameOrderFulfillmentResponse
+                         {
+                             ManagedDelivery = SqlFunc.Subqueryable<GameOrderEntity>().Where(order =>
+                                 order.ApplicationId == u.ApplicationId && order.Id == u.OrderId &&
+                                 order.PaymentConfigVersionId != null && order.IsDeleted == false).Any()
+                         }, true);
     }
 
     /// <summary>
@@ -143,6 +153,8 @@ public class GameOrderFulfillmentService
     public async Task<FulfillmentActionResponse> CompensateAsync(FulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/compensate");
+        if (order.PaymentConfigVersionId is > 0)
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "版本化订单只允许在系统重试耗尽后通过原发货号重发");
         var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Compensate, input.Reason);
         if (direct != null) return direct;
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "人工补偿" : input.Reason;

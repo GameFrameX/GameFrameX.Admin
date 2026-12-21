@@ -285,6 +285,8 @@ public sealed class PaymentPackageIdentityTests
         db.SeedAreaClassify(10);
         db.SeedArea(2001, 10);
         db.SeedRole(7101, 7001, 2001);
+        db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
+        GameFrameX.Core.Tests.GameApi.GameUserPayTests.SeedVersions(db.MainDb, db.TestApplication.Id);
         var controller = new GameUserPayController(db.Repository<GameOrderEntity>(), new FakeOptionsProvider(), new StubReceiptVerifier());
         PlayerBusinessTestContext.Attach(controller, db, 7001, packageId: CommerceTestContext.PackageId);
         return controller;

@@ -87,6 +87,13 @@ export interface GameOrderFulfillmentResponse {
   itemsJson?: string | null;
   type?: FulfillmentTypeEnum;
   status?: FulfillmentStatusEnum;
+  /** 版本化订单由系统核对和重试，不允许另起独立补偿。 */
+  managedDelivery?: boolean;
+  /**
+   * 已确认未发放的次数，包含首次投递。初次及三次重试都失败后开放原发货号重发。
+   * @format int32
+   */
+  rejectionCount?: number | null;
   /** 幂等键。 */
   idempotencyKey?: string | null;
   /** 失败原因（仅 Failed 状态写）。 */

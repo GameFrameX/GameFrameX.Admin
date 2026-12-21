@@ -68,6 +68,12 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// </summary>
     public FulfillmentStatusEnum Status { get; set; }
 
+    /// <summary>版本化订单由系统核对和重试，不允许另起独立补偿。</summary>
+    public bool ManagedDelivery { get; set; }
+
+    /// <summary>已确认未发放的次数，包含首次投递。初次及三次重试都失败后开放原发货号重发。</summary>
+    public int? RejectionCount { get; set; }
+
     /// <summary>
     /// 幂等键。
     /// </summary>
