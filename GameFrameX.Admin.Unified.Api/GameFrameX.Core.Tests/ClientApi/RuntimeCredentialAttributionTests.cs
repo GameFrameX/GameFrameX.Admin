@@ -116,6 +116,8 @@ public sealed class RuntimeCredentialAttributionTests
         await db.Updateable<ApplicationEntity>().SetColumns(x => x.IsDeleted == true).Where(x => x.Id == 202).ExecuteCommandAsync();
         await Reject(resolver, context, 403);
         // 上一场景刻意保留的软删除历史须物理移出夹具，才能独立验证唯一旧应用被停用。
+        await db.Deleteable<GameAppPackageEntity>().Where(x => x.Id == 302).ExecuteCommandAsync();
+        await db.Deleteable<GameAreaEntity>().Where(x => x.Id == 402).ExecuteCommandAsync();
         await db.Ado.ExecuteCommandAsync("DELETE FROM application_entity WHERE id=202");
         await db.Updateable<ApplicationEntity>().SetColumns(x => x.IsEnabled == false).Where(x => x.Id == 101).ExecuteCommandAsync();
         await Reject(resolver, context, 404);

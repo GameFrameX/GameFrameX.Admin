@@ -133,7 +133,12 @@ public sealed class ApplicationReadOwnershipTests
             var available = PostgresTestDatabase.TryCreate(out pg, out var reason, "c412_query_ownership");
             Skip.IfNot(available, reason);
         }
-        return new AuthorizationPipelineDatabase(pg);
+        var database = new AuthorizationPipelineDatabase(pg);
+        if (postgres)
+            foreach (var id in new long[] { 101, 202 })
+                database.Db.Insertable(new Entity.Business.ApplicationEntity
+                    { Id = id, Name = $"ownership-{id}", Code = $"ownership-{id}" }).ExecuteCommand();
+        return database;
     }
 
     private static async Task<T> Insert<T>(ISqlSugarClient db, T row) where T : EntityBase, new()

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
@@ -54,7 +55,6 @@ public class GameAppPackageService
                              ChannelName = u.ChannelName,
                              ParentPackageId = u.ParentPackageId,
                              PackageKind = u.PackageKind,
-                             PaymentInheritanceMode = u.PaymentInheritanceMode,
                              PlatformInheritanceMode = u.PlatformInheritanceMode,
                              PackageVersion = u.PackageVersion,
                              IsDefault = u.IsDefault,
@@ -155,6 +155,13 @@ public class GameAppPackageService
             var entity = input.Adapt<GameAppPackageEntity>();
             entity.ApplicationId = applicationId;
             NormalizePackageKind(entity);
+            if (input.RetireOwnPaymentConfigs)
+            {
+                if (entity.PlatformInheritanceMode != InheritanceModeEnum.Inherit)
+                    throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
+                await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/delete");
+                await GamePaymentConfig.PaymentConfigRetirement.RetireAsync(Repository.Context, applicationId, input.Id, null, null);
+            }
             await ValidatePaymentModeAsync(entity);
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
@@ -185,6 +192,8 @@ public class GameAppPackageService
                                    Name = u.Name,
                                    PackageName = u.PackageName,
                                    PackageVersion = u.PackageVersion,
+                                   ParentPackageId = u.ParentPackageId,
+                                   PlatformInheritanceMode = u.PlatformInheritanceMode,
                                    IsDefault = u.IsDefault,
                                })
                                .ToListAsync();
@@ -205,6 +214,7 @@ public class GameAppPackageService
                                          .Where(u => u.IsDeleted == false)
                                          .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+            if (!input.IsEnabled) await RejectInheritedChildrenAsync(entity.Id);
             entity.IsEnabled = input.IsEnabled;
             if (!input.IsEnabled)
             {
@@ -229,7 +239,7 @@ public class GameAppPackageService
             ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
             if (entity.IsEnabled == false)
             {
-                throw BusinessError.Oh("停用分包不能设为默认");
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "停用分包不能设为默认");
             }
 
             await ClearOtherDefaultsAsync(entity.Id, applicationId);
@@ -251,6 +261,7 @@ public class GameAppPackageService
             ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
             entity.IsDefault = false;
             await Repository.AsUpdateable(entity).UpdateColumns(u => u.IsDefault).ExecuteCommandAsync();
+            await RejectInheritedChildrenAsync(entity.Id);
             await Repository.FakeDeleteAsync(entity);
         });
     }
@@ -265,13 +276,13 @@ public class GameAppPackageService
                          : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.PackageName == packageName);
         if (exists)
         {
-            throw BusinessError.Oh("包名已存在");
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists, "包名已存在");
         }
 
         var platformExists = await _globalPlatformRepository.IsAnyAsync(u => u.Name == platformCode && (u.IsEnabled == true || u.IsEnabled == null));
         if (!platformExists)
         {
-            throw BusinessError.Oh("平台不存在或已停用");
+            throw BusinessError.Oh(CommonErrorCode.NotFound, "平台不存在或已停用");
         }
 
         return await ResolveAvailableChannelAsync(channelId, applicationId);
@@ -296,16 +307,17 @@ public class GameAppPackageService
 
         if (currentId.HasValue && parentPackageId.Value == currentId.Value)
         {
-            throw BusinessError.Oh("子包不能继承自身");
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "子包不能继承自身");
         }
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
             currentId.HasValue ? "api/gameAppPackage/update" : "api/gameAppPackage/add");
 
         var parent = await Repository.GetFirstAsync(u => u.Id == parentPackageId.Value) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         ApplicationMutationGuard.RequireSameApplication(applicationId, parent.ApplicationId);
+        if (parent.IsEnabled != true || parent.IsDeleted == true) throw BusinessError.Oh(CommonErrorCode.NotFound);
         if (parent.ParentPackageId.HasValue)
         {
-            throw BusinessError.Oh("子包最多只能继承一层母包");
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "子包最多只能继承一层母包");
         }
     }
 
@@ -318,7 +330,7 @@ public class GameAppPackageService
         var hasParent = parentPackageId.HasValue && parentPackageId.Value > 0;
         if (!hasParent && packageKind == PackageKindEnum.Derived)
         {
-            throw BusinessError.Oh("子包必须指定母包");
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "子包必须指定母包");
         }
     }
 
@@ -334,20 +346,29 @@ public class GameAppPackageService
         }
     }
 
+    private async Task RejectInheritedChildrenAsync(long id)
+    {
+        if (await Repository.IsAnyAsync(c => c.ParentPackageId == id && c.IsDeleted == false &&
+                c.PlatformInheritanceMode == InheritanceModeEnum.Inherit))
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "请先处理仍在继承此母包的子包");
+    }
+
     private async Task ValidatePaymentModeAsync(GameAppPackageEntity entity)
     {
-        if (entity.PaymentInheritanceMode is InheritanceModeEnum.Disable or InheritanceModeEnum.Override) return;
-        if (entity.PaymentInheritanceMode != InheritanceModeEnum.Inherit || entity.ParentPackageId is not > 0 ||
+        if (entity.Id > 0 && (entity.PlatformInheritanceMode != InheritanceModeEnum.Override ||
+            entity.ParentPackageId != null || entity.IsEnabled == false)) await RejectInheritedChildrenAsync(entity.Id);
+        if (entity.PlatformInheritanceMode is InheritanceModeEnum.Disable or InheritanceModeEnum.Override) return;
+        if (entity.PlatformInheritanceMode != InheritanceModeEnum.Inherit || entity.ParentPackageId is not > 0 ||
             entity.PackageKind != PackageKindEnum.Derived)
-            throw BusinessError.Oh("只有子包可以继承母包支付配置");
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "只有子包可以继承母包支付配置");
         var parentId = entity.ParentPackageId.Value;
         if (!await Repository.IsAnyAsync(p => p.Id == parentId && p.ApplicationId == entity.ApplicationId &&
             p.IsEnabled == true && p.IsDeleted == false && p.ParentPackageId == null &&
-            p.PackageKind == PackageKindEnum.Master && p.PaymentInheritanceMode == InheritanceModeEnum.Override))
-            throw BusinessError.Oh("请选择同应用中启用自有支付配置的母包");
+            p.PackageKind != PackageKindEnum.Derived && p.PlatformInheritanceMode == InheritanceModeEnum.Override))
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "请选择同应用中启用自有支付配置的母包");
         if (entity.Id > 0 && await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigEntity>()
-                .ClearFilter().AnyAsync(c => c.PackageId == entity.Id))
-            throw BusinessError.Oh("存在自有支付配置，不能同时继承母包");
+                .ClearFilter().AnyAsync(c => c.PackageId == entity.Id && c.IsDeleted == false))
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "存在自有支付配置，不能同时继承母包");
     }
 
     private async Task FillSnapshotsAsync(GameAppPackageEntity entity)

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Logger;
 using GameFrameX.Foundation.Utility.DistributedSystem.Snowflake;
 using System.Collections.Concurrent;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
@@ -48,7 +49,7 @@ public partial class GameOrderShipService
         }
     }
 
-    private async Task<HttpJsonResultData<BaseOperationAckResponse>> DispatchPurchaseAsync(long orderId, bool isRecharge, bool isSandBox, bool explicitRetry)
+    private async Task<HttpJsonResultData<BaseOperationAckResponse>> DispatchPurchaseAsync(long orderId, bool isRecharge, bool isSandBox, bool explicitRetry, long operatorId = 0, long? scheduledAt = null)
     {
         var gameOrderEntity = await GetOrderAsync(orderId);
 
@@ -59,6 +60,21 @@ public partial class GameOrderShipService
         }
 
         var prior = await InSettlementAsync(orderId, ReadPurchaseAsync);
+        if (gameOrderEntity.PaymentConfigVersionId is > 0)
+        {
+            if (string.IsNullOrWhiteSpace(gameOrderEntity.ProviderTransactionId) && string.IsNullOrWhiteSpace(gameOrderEntity.AppleTransactionId))
+            {
+                LogHelper.Warning($"订单缺少验付交易号，拒绝投递 {orderId}");
+                return HttpJsonResultData<BaseOperationAckResponse>.Fail("缺少验付交易号");
+            }
+            if (prior?.Status == FulfillmentStatusEnum.Failed)
+            {
+                if (!explicitRetry || (operatorId > 0 ? prior.RejectionCount is not >= 4 :
+                    scheduledAt == null || prior.NextRetryAt == null || prior.NextRetryAt > scheduledAt || prior.RejectionCount is not (>= 1 and <= 3)))
+                    return HttpJsonResultData<BaseOperationAckResponse>.Fail("尚未到达补发条件");
+            }
+            else if (explicitRetry) return HttpJsonResultData<BaseOperationAckResponse>.Fail("订单未明确发货失败");
+        }
         if (prior?.ExplicitRetry == true && !explicitRetry) return HttpJsonResultData<BaseOperationAckResponse>.Fail("采购未授予，等待显式重试");
         if (prior?.Status == FulfillmentStatusEnum.AwaitingConfirmation || prior?.Status == FulfillmentStatusEnum.Pending)
             return HttpJsonResultData<BaseOperationAckResponse>.Fail("发货回执待核对");
@@ -69,7 +85,7 @@ public partial class GameOrderShipService
         if (gameOrderEntity.Status != OrderStatusEnum.NotShipped)
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
 
-        var idempotencyContext = CreateFulfillmentCoordinator(gameOrderEntity, FulfillmentTypeEnum.Purchase, 0, FulfillmentLedgerIdempotencyStore.OrderShipIdempotencyScope, prior?.IdempotencyKey);
+        var idempotencyContext = CreateFulfillmentCoordinator(gameOrderEntity, FulfillmentTypeEnum.Purchase, operatorId, FulfillmentLedgerIdempotencyStore.OrderShipIdempotencyScope, prior?.IdempotencyKey);
         var decision = await idempotencyContext.Coordinator.BeginAsync(new IdempotencyBeginRequest(FulfillmentLedgerIdempotencyStore.OrderShipIdempotencyScope, idempotencyContext.IdempotencyKey, FulfillmentLedgerIdempotencyStore.RequestDigest));
         if (decision.DecisionKind == IdempotencyDecisionKind.Replay)
         {
@@ -105,6 +121,8 @@ public partial class GameOrderShipService
         }
         if (!result.IsSuccess)
         {
+            if (gameOrderEntity.PaymentConfigVersionId is > 0)
+                await RegisterRejectionAsync(gameOrderEntity.ApplicationId, key, prior?.RejectionCount ?? 0);
             await WriteFailureReasonAsync(key, string.IsNullOrWhiteSpace(result.Message) ? "游戏服明确拒绝发货" : result.Message, gameOrderEntity.ApplicationId);
             await idempotencyContext.Coordinator.FailAsync(new IdempotencyFailureRequest(idempotencyContext.Identifier, 0));
             return HttpJsonResultData<BaseOperationAckResponse>.Fail($"发货失败: {result.Message}");
@@ -142,6 +160,8 @@ public partial class GameOrderShipService
                 await _db.Updateable<GameOrderFulfillmentEntity>().SetColumns(row => new GameOrderFulfillmentEntity
                     { Status = FulfillmentStatusEnum.Failed, ExplicitRetry = true, ReceiverReceipt = receipt, DispatchProtocol = "keyed", FailureReason = "游戏服核对终局未发放" })
                     .Where(row => row.Id == ledger.Id && row.Status == ledger.Status).ExecuteCommandAsync();
+                if (order.PaymentConfigVersionId is > 0)
+                    await RegisterRejectionAsync(order.ApplicationId, ledger.IdempotencyKey, ledger.RejectionCount ?? 0);
                 return await ContinueRecordedRefundAsync(order);
             }
             if (proof.Granted != true) return HttpJsonResultData<BaseOperationAckResponse>.Fail("游戏服尚未确认终局结果");
@@ -244,6 +264,13 @@ public partial class GameOrderShipService
             var purchase = await InSettlementAsync(orderId, ReadPurchaseAsync);
             if (await RefundIntentAsync(gameOrderEntity) != null)
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail("已有退款意图的订单不能补偿发放");
+            if (gameOrderEntity.PaymentConfigVersionId is > 0)
+            {
+                if (purchase?.Status != FulfillmentStatusEnum.Failed || purchase.RejectionCount is not >= 4 ||
+                    gameOrderEntity.Status != OrderStatusEnum.NotShipped)
+                    return HttpJsonResultData<BaseOperationAckResponse>.Fail("仅允许在三次系统重试失败后补发原单");
+                return await DispatchPurchaseAsync(orderId, true, gameOrderEntity.IsSandbox == true, true, operatorId);
+            }
             if (purchase?.Status == FulfillmentStatusEnum.Failed && purchase.ExplicitRetry == true)
                 return await DispatchPurchaseAsync(orderId, true, gameOrderEntity.IsSandbox ?? false, true);
             if (purchase?.Status is FulfillmentStatusEnum.Pending or FulfillmentStatusEnum.AwaitingConfirmation or FulfillmentStatusEnum.GrantConfirmed)
@@ -370,7 +397,7 @@ public partial class GameOrderShipService
             ProductId = gameOrderEntity.Sku,
             PlayerId = playerId,
             IsRecharge = isRecharge,
-            IsSandbox = forceSandbox || (gameOrderEntity.IsSandbox ?? false),
+            IsSandbox = gameOrderEntity.IsSandbox == true,
             Items = playerCreateOrderResult.RewardsItem,
             Amount = gameOrderEntity.Amount,
             Channel = gameOrderEntity.Channel ?? string.Empty,

@@ -44,9 +44,11 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     public long? PaymentConfigVersionId { get; set; }
 
     /// <summary>实际提供支付配置的分包，继承时为母包。</summary>
+    [SugarColumn(DefaultValue = "0")]
     public long EffectivePackageId { get; set; }
 
     /// <summary>签名请求与登录会话共同核验的来源分包。</summary>
+    [SugarColumn(DefaultValue = "0")]
     public long SourcePackageId { get; set; }
 
     /// <summary>

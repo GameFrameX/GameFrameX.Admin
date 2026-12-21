@@ -14,7 +14,7 @@ public class GamePaymentConfigResponse : IBasePageResponse<Entity.Business.Game.
     public long ApplicationId { get; set; }
 
     /// <summary>详情返回只读历史，不包含商户凭据。</summary>
-    public List<PaymentVersionSummary>? Versions { get; set; }
+    public List<PaymentVersionSummaryResponse>? Versions { get; set; }
 
     /// <summary>当前版本主键。</summary>
     public long? CurrentVersionId { get; set; }
@@ -74,7 +74,7 @@ public class GamePaymentConfigResponse : IBasePageResponse<Entity.Business.Game.
 }
 
 /// <summary>支付配置版本的非敏感元数据。</summary>
-public sealed class PaymentVersionSummary
+public sealed class PaymentVersionSummaryResponse
 {
     public long VersionNumber { get; set; }
     public long? SupersededTime { get; set; }

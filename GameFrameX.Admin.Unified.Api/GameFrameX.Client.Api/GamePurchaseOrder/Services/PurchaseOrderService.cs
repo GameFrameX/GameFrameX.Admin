@@ -98,7 +98,9 @@ public sealed class PurchaseOrderService
     {
         var existing = await _database.Queryable<GamePurchaseOrderEntity>().FirstAsync(order => order.ApplicationId == scope.ApplicationId &&
             order.AccountId == scope.AccountId && order.ClientRequestId == clientRequestId);
-        if (existing != null && (existing.SourcePackageId != scope.SourcePackageId || existing.PlayerId != scope.PlayerId || existing.AreaId != scope.AreaId))
+        if (existing != null && existing.SourcePackageId != scope.SourcePackageId)
+            throw new PurchaseOrderException(PaymentErrorCode.PaymentOrderPackageMismatch);
+        if (existing != null && (existing.PlayerId != scope.PlayerId || existing.AreaId != scope.AreaId))
             throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
         return existing;
     }
@@ -179,6 +181,7 @@ public sealed class PurchaseOrderService
                 ApplicationId = scope.ApplicationId,
                 SourcePackageId = scope.SourcePackageId,
                 EffectivePackageId = payment?.EffectivePackageId ?? scope.SourcePackageId,
+                ExpiresAt = Math.Min(now + Math.Max(60, policy.OrderPayableSeconds), item.SeasonRequired ? policy.SeasonEndAt : long.MaxValue),
                 PaymentConfigVersionId = payment?.VersionId,
                 Status = OrderStatusEnum.Unpaid,
                 PlayerId = scope.PlayerId,
@@ -196,7 +199,7 @@ public sealed class PurchaseOrderService
                 IsSandbox = scope.Environment == PurchaseOrderEnvironment.Sandbox,
                 AdventureSuffix = string.Empty,
                 AccountId = scope.AccountId,
-                RoleRegisterTime = caller.RoleRegisterTime,
+                RoleRegisterTime = role.CreatedTime,
             }).ExecuteReturnEntityAsync();
 
             var order = await _database.Insertable(new GamePurchaseOrderEntity

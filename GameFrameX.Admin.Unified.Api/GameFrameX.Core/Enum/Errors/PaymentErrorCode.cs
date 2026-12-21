@@ -35,4 +35,24 @@ public enum PaymentErrorCode
     /// </summary>
     [ErrorText("分包标识缺失、不可信或与会话不一致", "Package identity is missing, untrusted or inconsistent with the session")]
     PackageIdentityRequired = 70400007,
+
+    /// <summary>支付关闭或无可用配置。</summary>
+    [ErrorText("支付配置不可用", "Payment configuration unavailable")]
+    PaymentConfigMissing = 70400008,
+
+    /// <summary>继承关系非法或与自有配置冲突。</summary>
+    [ErrorText("支付配置继承不成立", "Payment inheritance rejected")]
+    PaymentInheritRejected = 70400009,
+
+    /// <summary>不能判定角色环境，或与原单不一致。</summary>
+    [ErrorText("支付环境不匹配", "Payment environment mismatch")]
+    PaymentEnvironmentMismatch = 70400010,
+
+    /// <summary>渠道商户身份与绑定配置不符。</summary>
+    [ErrorText("商户不一致", "Payment merchant mismatch")]
+    PaymentMerchantMismatch = 70400011,
+
+    /// <summary>来源分包、生效分包或版本不属于原单。</summary>
+    [ErrorText("订单与回调不匹配", "Payment order package mismatch")]
+    PaymentOrderPackageMismatch = 70400012,
 }

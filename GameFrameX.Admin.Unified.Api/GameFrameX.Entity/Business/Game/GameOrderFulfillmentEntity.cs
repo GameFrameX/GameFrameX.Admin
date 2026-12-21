@@ -113,6 +113,12 @@ public class GameOrderFulfillmentEntity : EntityBasic
     [SugarColumn(IsNullable = true, ColumnDescription = "须显式重试")]
     public bool? ExplicitRetry { get; set; }
 
+    /// <summary>明确拒绝次数。初次拒绝后自动投递三次，第四次拒绝转人工。</summary>
+    public int? RejectionCount { get; set; }
+
+    /// <summary>下一次允许自动投递的 Unix 秒。结果未知或耗尽重试时为空。</summary>
+    public long? NextRetryAt { get; set; }
+
     /// <summary>
     /// 操作人。0=系统自动（支付回调触发）；&gt;0=人工操作（Admin 用户 Id）。
     /// </summary>

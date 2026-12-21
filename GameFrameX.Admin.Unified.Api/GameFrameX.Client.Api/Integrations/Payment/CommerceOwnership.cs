@@ -28,6 +28,9 @@ internal static class CommerceOwnership
         if (order == null || order.ApplicationId <= 0) return false;
         var package = await CallbackPackageAsync(db, context);
         if (package == null || package.ApplicationId != order.ApplicationId || package.Id != order.SourcePackageId) return false;
+        if (context.Items[typeof(CallbackVersions)] is CallbackVersions proof && !proof.Matches(order)) return false;
+        if (order.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid && order.ExpiresAt > 0 &&
+            order.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()) return false;
         return await OrderFactsMatchAsync(db, order);
     }
 

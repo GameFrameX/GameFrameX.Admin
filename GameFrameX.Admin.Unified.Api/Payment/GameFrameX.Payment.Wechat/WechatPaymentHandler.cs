@@ -75,7 +75,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
     /// </summary>
     /// <remarks>
     /// Creates an order: calls the TenpayV3 order API of the scene to obtain a prepay_id and builds the invocation parameters. The order ID is used as the merchant order number, the description is "commodity + SKU",
-    /// and the attachment carries the player, area and order IDs as JSON. Returns a failed result carrying the error message when the option setting type mismatches, a required setting is missing, the JSAPI scene lacks OpenId or WeChat returns an error.
+    /// and the attachment contains only the local order ID. Returns a failed result carrying the error message when the option setting type mismatches, a required setting is missing, the JSAPI scene lacks OpenId or WeChat returns an error.
     /// <paramref name="user"/> and <paramref name="httpClient"/> are not used.
     /// </remarks>
     /// <param name="entity">订单实体 / Order entity</param>
@@ -109,13 +109,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
         try
         {
             var client = await WechatTenpayClientFactory.GetClientAsync(settings);
-            var attachment = JsonHelper.Serialize(new
-            {
-                playerId = entity.PlayerId,
-                entity.AreaId,
-                entity.OrderId,
-            }, JsonSerializerOptions.Default);
-
+            var attachment = entity.OrderId;
             if (scene == SceneJsapi)
             {
                 var response = await client.ExecuteCreatePayTransactionJsapiAsync(new CreatePayTransactionJsapiRequest

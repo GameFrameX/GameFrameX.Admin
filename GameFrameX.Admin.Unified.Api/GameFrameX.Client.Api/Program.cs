@@ -176,6 +176,7 @@ internal static class Program
         builder.Services.AddScoped<PurchaseOrderPaymentService>();
         builder.Services.AddScoped<PurchaseOrderReconciliationService>();
         builder.Services.AddScoped<PurchaseOrderRefundService>();
+        builder.Services.AddTransient<LegacyPaymentExpiry>();
         builder.Services.AddHostedService<PurchaseOrderFulfillmentWorker>();
         builder.Services.AddScoped<WeChatMiniGameOrderLookup>();
         builder.Services.AddHostedService<WeChatMiniGameOrderLookupWorker>();

@@ -19,6 +19,7 @@ public class GamePaymentConfigEntity : EntityBasic
     public long? CurrentVersionId { get; set; }
 
     /// <summary>提供支付配置的真实分包，必须与应用匹配。</summary>
+    [SugarColumn(DefaultValue = "0")]
     public long PackageId { get; set; }
 
     /// <summary>

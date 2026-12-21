@@ -293,6 +293,9 @@ public sealed class PurchaseOrderContractTests
             var duplicate = new GamePurchaseOrderEntity
             {
                 Id = 123456789,
+                SourcePackageId = order.SourcePackageId,
+                EffectivePackageId = order.EffectivePackageId,
+                PaymentConfigVersionId = order.PaymentConfigVersionId,
                 ApplicationId = order.ApplicationId,
                 Environment = order.Environment,
                 AccountId = order.AccountId,

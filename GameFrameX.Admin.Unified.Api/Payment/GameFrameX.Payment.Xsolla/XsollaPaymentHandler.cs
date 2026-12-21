@@ -53,15 +53,15 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 return PaymentChannelCreateOrderResponse.Fail(validationError);
             }
 
-            // 用户对象以 dynamic 读取 IsSandbox，缺少该属性会在运行时抛出异常，由下方统一转为失败结果。
+            // 环境从已绑定的订单快照读取。
             var gameOrderEntity = entity;
-            dynamic gameRoleEntity = user;
+
 
             // 外部订单号取订单实体主键，购买数量固定为 1，展示币种取订单实体上的国家/币种字段。
             var orderManager = new OrderManager();
             var orderParams = new OrderManager.OrderParamsCreate
             {
-                Sandbox = gameRoleEntity.IsSandbox is true,
+                Sandbox = entity.IsSandbox,
             };
 
             orderParams.User.Id.Value = entity.PlayerId;

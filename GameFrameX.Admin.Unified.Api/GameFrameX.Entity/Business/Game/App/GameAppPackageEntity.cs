@@ -15,10 +15,6 @@ public class GameAppPackageEntity : EntityBasicSelect
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
 
-    /// <summary>支付配置独立采用关闭、自有或同应用一层全量继承模式。</summary>
-    [SugarColumn(DefaultValue = "2")]
-    public InheritanceModeEnum PaymentInheritanceMode { get; set; } = InheritanceModeEnum.Override;
-
     public GameAppPackageEntity()
     {
         IsEnabled = true;
@@ -71,14 +67,14 @@ public class GameAppPackageEntity : EntityBasicSelect
     /// <summary>
     /// 分包类型
     /// </summary>
-    [SugarColumn(ColumnDescription = "分包类型", DefaultValue = "0")]
-    public PackageKindEnum PackageKind { get; set; }
+    [SugarColumn(ColumnDescription = "分包类型", DefaultValue = "1")]
+    public PackageKindEnum PackageKind { get; set; } = PackageKindEnum.Normal;
 
     /// <summary>
     /// 平台继承模式
     /// </summary>
-    [SugarColumn(ColumnDescription = "平台继承模式", DefaultValue = "0")]
-    public InheritanceModeEnum PlatformInheritanceMode { get; set; }
+    [SugarColumn(ColumnDescription = "平台继承模式", DefaultValue = "2")]
+    public InheritanceModeEnum PlatformInheritanceMode { get; set; } = InheritanceModeEnum.Override;
 
     /// <summary>
     /// 资源版本号

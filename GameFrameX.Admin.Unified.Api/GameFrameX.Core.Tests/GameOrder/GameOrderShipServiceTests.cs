@@ -36,6 +36,32 @@ public class GameOrderShipServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task VersionedOrder_OnlyThreeDueRetries_ThenManualReusesSameLedger()
+    {
+        var id = await SeedOrderAsync(OrderStatusEnum.NotShipped);
+        await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+            { PaymentConfigVersionId = 42, ProviderTransactionId = "confirmed" }).Where(o => o.Id == id).ExecuteCommandAsync();
+        for (var i = 0; i < 4; ++i)
+        {
+            _handler.EnqueueFail("/game/api/req_player_send_item");
+            if (i == 0) Assert.False((await _service.ShipAsync(id, true)).IsSuccess);
+            else await _service.RetryDueAsync(long.MaxValue, default);
+            var failed = Assert.Single(await FulfillmentsAsync(id));
+            Assert.Equal(i + 1, failed.RejectionCount);
+            Assert.False((await _service.ShipAsync(id, true)).IsSuccess);
+            if (i < 3) Assert.False((await _service.CompensateAsync(id, "manual", 42)).IsSuccess);
+        }
+        await _service.RetryDueAsync(long.MaxValue, default);
+        Assert.Equal(4, _handler.Count("/game/api/req_player_send_item"));
+        var key = Assert.Single(await FulfillmentsAsync(id)).IdempotencyKey;
+        Assert.True((await _service.CompensateAsync(id, "manual", 42)).IsSuccess);
+        var ledger = Assert.Single(await FulfillmentsAsync(id));
+        Assert.Equal(key, ledger.IdempotencyKey);
+        Assert.Equal(42, ledger.OperatorId);
+        Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
+    }
+
+    [Fact]
     public async Task ShipAsync_WhenCalledTwice_SendsItemsOnlyOnce()
     {
         var orderId = await SeedOrderAsync(OrderStatusEnum.NotShipped);

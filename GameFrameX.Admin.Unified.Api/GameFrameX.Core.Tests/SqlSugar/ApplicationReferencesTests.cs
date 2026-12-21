@@ -35,7 +35,15 @@ public sealed class ApplicationReferencesTests
             using var command = new NpgsqlCommand(sql, connection);
             Assert.Equal(state, Assert.Throws<PostgresException>(() => command.ExecuteNonQuery()).SqlState);
         }
+        ApplicationReferences.Ensure(db, false);
+        Reject("update game_payment_config_entity set package_id=0", "23514");
         Reject("update game_payment_config_entity set application_id=102", "23503");
+        db.Insertable(new GamePaymentConfigVersionEntity { Id = 401, ApplicationId = 101, PackageId = 201,
+            PayChannel = "test", ConfigId = 301, ConfigJson = "{}", MerchantFingerprint = "fixture", VersionNumber = 1 }).ExecuteCommand();
+        db.Ado.ExecuteCommand("update game_payment_config_entity set current_version_id=401 where id=301");
+        Reject("delete from game_payment_config_entity where id=301", "23503");
+        Reject("delete from game_payment_config_version_entity where id=401", "23503");
+        Reject("update game_payment_config_version_entity set pay_channel='other' where id=401", "23503");
         Reject("update game_app_package_entity set application_id=999", "23503");
         Reject("delete from game_app_package_entity where id=201", "23503");
         Reject("delete from application_entity where id=101", "23503");

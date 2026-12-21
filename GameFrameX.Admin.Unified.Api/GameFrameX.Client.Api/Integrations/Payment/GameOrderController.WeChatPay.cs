@@ -46,10 +46,11 @@ public partial class GameOrderController
             return WechatPayFail("缺少验签请求头");
         }
 
-        // 多商户配置场景逐候选验签：验签（Wechatpay-Signature）依赖各候选商户的平台证书，命中即锁定该配置
+        // 多商户配置场景逐候选验签：验签（Wechatpay-Signature）依赖各候选商户的平台证书，拒绝不同商户同时通过
         WechatPayOptionSetting? matchedSetting = null;
         WechatTenpayClient? matchedClient = null;
         WechatTenpayEvent? callbackEvent = null;
+        var verified = new List<WechatPayOptionSetting>();
         foreach (var setting in _paymentChannelFactory.GetOptionSettings("wechat").OfType<WechatPayOptionSetting>())
         {
             try
@@ -65,7 +66,7 @@ public partial class GameOrderController
                 callbackEvent = client.DeserializeEvent(callbackJson);
                 matchedSetting = setting;
                 matchedClient = client;
-                break;
+                verified.Add(setting);
             }
             catch (Exception ex)
             {
@@ -73,7 +74,7 @@ public partial class GameOrderController
             }
         }
 
-        if (matchedSetting == null || matchedClient == null || callbackEvent == null)
+        if (CallbackVersions.Accept(HttpContext, verified) == null || matchedSetting == null || matchedClient == null || callbackEvent == null)
         {
             LogHelper.Warning("微信支付回调验签失败，无可用商户配置");
             return WechatPayFail("签名验证失败");
@@ -92,7 +93,9 @@ public partial class GameOrderController
             return WechatPayFail("交易状态异常");
         }
 
-        if (!long.TryParse(resource.OutTradeNumber, out var orderId))
+        if (!TryParsePaymentId(resource.OutTradeNumber, out var orderId) || resource.Attachment != resource.OutTradeNumber ||
+            resource.AppId != matchedSetting.WechatPayAppId || resource.MerchantId != matchedSetting.WechatPayMerchantId ||
+            string.IsNullOrWhiteSpace(resource.TransactionId))
         {
             LogHelper.Warning($"微信支付回调订单号无效 - {resource.OutTradeNumber}");
             return WechatPayFail("订单号无效");

@@ -5,6 +5,9 @@ namespace GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 /// </summary>
 public class UpdateGameAppPackageRequest : GameAppPackageBaseRequest, ICrudUpdateRequest
 {
+    /// <summary>显式确认移除该分包全部自有支付配置并改为继承。</summary>
+    public bool RetireOwnPaymentConfigs { get; set; }
+
     /// <summary>
     /// 主键Id
     /// </summary>

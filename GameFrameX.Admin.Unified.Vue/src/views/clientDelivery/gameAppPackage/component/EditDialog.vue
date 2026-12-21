@@ -47,8 +47,15 @@
         <ToggleSwitch v-model="ruleForm.packageKind" :trueValue="2" :falseValue="1" :aria-label="t('gameBusiness.package.masterPackage')" />
       </template>
       <FormLabel>{{ t('gameBusiness.package.paymentMode') }}</FormLabel>
-      <Select v-model="ruleForm.paymentInheritanceMode" :aria-label="t('gameBusiness.package.paymentMode')"
+      <Select v-model="ruleForm.platformInheritanceMode" :aria-label="t('gameBusiness.package.paymentMode')"
               :options="paymentModes(ruleForm.parentPackageId)" optionLabel="label" optionValue="value" class="w-full" />
+      <template v-if="isEditor && ruleForm.parentPackageId && ruleForm.platformInheritanceMode === 1">
+        <FormLabel>移除自有配置</FormLabel>
+        <label class="flex align-items-center gap-2">
+          <Checkbox binary v-model="ruleForm.retireOwnPaymentConfigs" />
+          改为继承并删除自有支付配置
+        </label>
+      </template>
       <FormLabel>{{ t('gameBusiness.package.isDefault') }}</FormLabel>
       <div><FieldHelp name="isDefault" :label="t('gameBusiness.package.isDefault')" kind="toggle"><ToggleSwitch v-model="ruleForm.isDefault"/></FieldHelp></div>
 
@@ -64,6 +71,7 @@ import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../components/crud-form-fields'
+import {showConfirm} from '../../../../utils/message'
 import { gameAppPackageAddPost, gameAppPackageUpdatePost, gameAppPackagePagePost } from '../../../../api/gameAppPackage'
 import { globalPlatformSelectPost } from '../../../../api/globalPlatform'
 import { channelDefinitionAvailableGet } from '../../../../api/channelDefinition'
@@ -97,7 +105,7 @@ const paymentModes = (parentId?: string) => [
 const defaultForm = () => ({
   parentPackageId: undefined,
   packageKind: 1,
-  paymentInheritanceMode: 2,
+  platformInheritanceMode: 2,
   isDefault: false,
 })
 
@@ -146,7 +154,13 @@ const loadOptions = async () => {
   allPackages.value = packageResult.items || packageResult.Items || (Array.isArray(packageResult) ? packageResult : [])
 }
 
-const beforeSubmit = (form: any) => {
+const beforeSubmit = async (form: any, isEditor: boolean) => {
+  if (!form.parentPackageId && form.packageKind === 3) form.packageKind = 1
+  if (!form.parentPackageId && form.platformInheritanceMode === 1) form.platformInheritanceMode = 2
+  if (!isEditor || form.platformInheritanceMode !== 1) delete form.retireOwnPaymentConfigs
+  if (form.retireOwnPaymentConfigs && !await showConfirm(
+    `将删除分包 ${form.packageName} 全部渠道、全部环境的自有支付配置并改为继承。确认继续？`,
+    '确认删除自有支付配置', {type: 'danger'})) return false
   form.platformName = form.platformCode
   form.parentPackageId = form.parentPackageId || null
   return form

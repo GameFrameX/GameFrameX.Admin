@@ -44,11 +44,17 @@ public sealed class WeChatMiniGameOrderLookup
             {
                 var options = _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId,
                     order.Environment, order.PaymentConfigVersionId);
-                if (options == null || !options.EnableOrderLookup) continue;
+
                 var claimed = await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.LastChannelQueryAt == now)
                     .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
                         (row.LastChannelQueryAt == null || row.LastChannelQueryAt < retryBefore)).ExecuteCommandAsync(cancellationToken);
                 if (claimed != 1) continue;
+                if (options == null || !options.EnableOrderLookup)
+                {
+                    if (options == null) LogHelper.Warning($"小游戏到期未付订单原配置不可用 order={order.Id}");
+                    await CloseUnpaidAsync(order, now, options == null ? "configUnavailable" : "lookupDisabled");
+                    continue;
+                }
                 if (order.ChannelPayerDigest == null)
                 {
                     // No payload was issued. A concurrent issuer must still see a payable, unexpired order.
@@ -61,6 +67,11 @@ public sealed class WeChatMiniGameOrderLookup
                 var reviewQueue = _contract.Value.PaymentReviewQueue;
                 var reviewDueAt = order.ExpiresAt + Math.Max(1, _contract.Value.PaymentReviewAfterSeconds);
                 var observation = await ObserveAsync(options, order, cancellationToken);
+                if (observation.Status == "observedUnpaid")
+                {
+                    await CloseUnpaidAsync(order, now, observation.Status);
+                    continue;
+                }
                 await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => new GamePurchaseOrderEntity {
                     ChannelQueryObservation = observation.Status,
                     ObservedChannelTransactionId = row.ObservedChannelTransactionId ?? observation.TransactionId,
@@ -71,6 +82,12 @@ public sealed class WeChatMiniGameOrderLookup
             }
         }
     }
+
+    private Task<int> CloseUnpaidAsync(GamePurchaseOrderEntity order, long now, string reason) =>
+        _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => new GamePurchaseOrderEntity {
+            PaymentState = PurchaseOrderPaymentState.ClosedUnpaid, ChannelQueryObservation = reason, UpdateTime = now })
+            .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
+                row.LastChannelQueryAt == now && row.ExpiresAt <= now && row.ObservedChannelTransactionId == null).ExecuteCommandAsync();
 
     private sealed record Observation(string Status, string? TransactionId = null, long PaidAt = 0);
 

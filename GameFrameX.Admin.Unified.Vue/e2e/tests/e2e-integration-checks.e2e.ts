@@ -250,6 +250,14 @@ test('f 支付配置回调地址为应用和分包固定路径', async ({ page, 
   expect(notifyUrl.startsWith(`/${readField(row, 'applicationId')}/${readField(row, 'packageId')}/`)).toBe(true);
   expect(notifyUrl.match(/\/\d+\/\d+\/\d+(\/|$)/), '不得出现旧三段数字路径').toBeNull();
   await shot(page, 'c424-payment-notify');
+  await page.getByRole('button', {name: '应用支付配置汇总'}).click();
+  const matrix = page.locator('.payment-matrix');
+  const prod = matrix.locator('tbody tr').filter({hasText: packageName}).filter({hasText: 'Prod'});
+  await expect(prod).toContainText('已配置');
+  await expect(matrix.locator('tbody tr').filter({hasText: packageName}).filter({hasText: 'Sandbox'})).toContainText('缺失');
+  await shot(page, 'c424-payment-matrix');
+  await page.keyboard.press('Escape');
+  await expect(matrix).toBeHidden();
   const detail = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/detail') && r.ok());
   await page.locator('.p-datatable-tbody tr').first().getByText('编辑', {exact: true}).click();
   const metadata = (await (await detail).json()).data;
@@ -518,4 +526,36 @@ test('j 广告回调跨包密钥被拒且缺分包 404', async ({ page, request 
     await page.locator('role=button[name="确定"]').first().click();
     await expect(page.locator('.p-datatable-tbody')).not.toContainText(urlToken, { timeout: 20_000 });
   }
+});
+
+test('C424 游戏订单按来源分包汇总，在明暗主题保留数字对齐', async ({ page }) => {
+  await page.goto('/');
+  await expectOverview(page);
+  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrder/summary') && r.ok());
+  await navigateByMenu(page, '游戏订单', '商业化');
+  const summary = (await (await pending).json()).data;
+  const rows = readField(summary, 'packageBreakdown') as unknown[];
+  expect(Array.isArray(rows)).toBe(true);
+  const table = page.locator('.package-breakdown');
+  await expect(table).toBeVisible();
+  await expect(table.locator('th')).toHaveCount(3);
+  for (const column of await table.locator('th').all()) await expect(column).toHaveCSS('text-align', 'right');
+  for (const row of rows) {
+    const id = String(readField(row, 'sourcePackageId'));
+    const record = table.locator('tbody tr').filter({hasText: id});
+    await expect(record.locator('td')).toHaveText([id, String(readField(row, 'amount')), String(readField(row, 'count'))]);
+    for (const cell of await record.locator('td').all()) await expect(cell).toHaveCSS('text-align', 'right');
+  }
+  const effective = page.locator('.effective-package-breakdown');
+  await expect(effective).toBeVisible();
+  for (const row of readField(summary, 'effectivePackageBreakdown') as unknown[]) {
+    const id = String(readField(row, 'effectivePackageId'));
+    await expect(effective.locator('tbody tr').filter({hasText: id}).locator('td')).toHaveText([id, String(readField(row, 'amount')), String(readField(row, 'count'))]);
+  }
+  await shot(page, 'c424-package-summary');
+  await page.locator('role=button[name="深色模式"]').click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.setViewportSize({ width: 768, height: 960 });
+  await expect(table).toBeVisible();
+  await shot(page, 'c424-package-summary-dark');
 });

@@ -14,6 +14,9 @@ public class PageGameOrderEntityRequest : BaseAreaPageRequest
     /// </summary>
     public OrderStatusEnum? Status { get; set; }
 
+    /// <summary>按请求签名时的来源包过滤。</summary>
+    public long? SourcePackageId { get; set; }
+
     /// <summary>
     /// 用户
     /// </summary>

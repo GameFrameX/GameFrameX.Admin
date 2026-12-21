@@ -29,9 +29,10 @@ internal static class PurchaseOrderPlayerScope
     /// <param name="playerId">请求角色主键 / Requested role primary key</param>
     /// <param name="areaId">请求区服主键 / Requested area primary key</param>
     /// <param name="packageId">请求体声明的分包 / Package declared in the request body</param>
+    /// <param name="deferRole">建单先按账户和请求键查原单，仅新单在事务内核验角色。</param>
     /// <returns>已认证的调用方；包身份不成立时为 null / Authenticated caller; null when the package identity fails</returns>
     /// <exception cref="PurchaseOrderException">会话缺失或过期、归属不一致时抛出 / Thrown when the session is missing or expired or the ownership does not match</exception>
-    internal static async Task<PurchaseOrderCaller?> RequireAsync(Controller controller, ISqlSugarClient database, long playerId, long areaId, long packageId)
+    internal static async Task<PurchaseOrderCaller?> RequireAsync(Controller controller, ISqlSugarClient database, long playerId, long areaId, long packageId, bool deferRole = false)
     {
         var context = controller.HttpContext;
         var services = context.RequestServices;
@@ -81,8 +82,8 @@ internal static class PurchaseOrderPlayerScope
 
         await services.GetRequiredService<ApplicationPlayerProfileService>().EnsureAsync(applicationId, identity.UserId);
 
-        var role = await database.Queryable<GameRoleEntity>().FirstAsync(row => row.Id == playerId);
-        if (role == null || role.UserId != identity.UserId || role.AreaId != areaId)
+        var role = deferRole ? null : await database.Queryable<GameRoleEntity>().FirstAsync(row => row.Id == playerId);
+        if (!deferRole && (role == null || role.UserId != identity.UserId || role.AreaId != areaId))
         {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
         }
@@ -94,7 +95,7 @@ internal static class PurchaseOrderPlayerScope
             UserId = identity.UserId,
             PlayerId = playerId,
             AreaId = areaId,
-            RoleRegisterTime = role.CreatedTime,
+            RoleRegisterTime = role?.CreatedTime ?? 0,
         };
     }
 

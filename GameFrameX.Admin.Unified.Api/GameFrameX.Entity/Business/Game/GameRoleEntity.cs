@@ -32,8 +32,8 @@ public class GameRoleEntity : EntityBasicSelect
     /// <summary>
     /// 角色沙盒白名单，仅 true 生效
     /// </summary>
-    [SugarColumn(ColumnDescription = "角色沙盒白名单，仅 true 生效")]
-    public bool? IsSandbox { get; set; } = false;
+    [SugarColumn(ColumnDescription = "角色沙盒白名单，仅 true 生效", DefaultValue = "false")]
+    public bool? IsSandbox { get; set; }
 
     /// <summary>
     /// 最后一次登录时间。

@@ -34,7 +34,7 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         typeof(GameDockerTagEntity), typeof(GameGoodsCatalogueEntity), typeof(GameGoodsEntity), typeof(GameHomeOnlineSampleEntity),
         typeof(GameLoginTicketKeyEntity), typeof(GameMailCampaignEntity), typeof(GameMailEntity), typeof(GameMailTemplateCategoryEntity),
         typeof(GameMailTemplateEntity), typeof(GameOnlinePlayerSegmentEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity),
-        typeof(GamePaymentConfigEntity), typeof(GamePenaltyEntity), typeof(GameRankEntryEntity), typeof(GameRedeemCodeChannelEntity),
+        typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity), typeof(GamePenaltyEntity), typeof(GameRankEntryEntity), typeof(GameRedeemCodeChannelEntity),
         typeof(GameRedeemCodeEntity), typeof(GameReportEntity), typeof(GameRewardTemplateEntity), typeof(GameRewardTemplateGroupEntity),
         typeof(GameTimeJobEntity), typeof(GameUserArchiveEntity), typeof(GameUserEmailEntity), typeof(GameUserLogoutRecordEntity),
         typeof(GameUserRewardEntity), typeof(GameWebShopEntity), typeof(LogAuditEntity), typeof(LogDiffEntity), typeof(LogExceptionEntity),

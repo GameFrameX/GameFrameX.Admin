@@ -180,13 +180,13 @@ public class GameOrderFulfillmentService
         if (direct == null)
         {
             if (order.OrderId?.StartsWith("PO", StringComparison.Ordinal) == true)
-                throw BusinessError.Oh("订单来源待核对");
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "订单来源待核对");
             return null;
         }
         var actor = _currentUserContext.UserId;
         reason = reason?.Trim();
         if (actor <= 0 || string.IsNullOrEmpty(reason) || reason.Length > 512)
-            throw BusinessError.Oh("须提供已登录的操作员及有效原因");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "须提供已登录的操作员及有效原因");
         await db.Insertable(new GamePurchaseOperatorRequestEntity
         {
             ApplicationId = order.ApplicationId, PurchaseOrderId = direct.Id, OperatorId = actor,
@@ -204,7 +204,7 @@ public class GameOrderFulfillmentService
             // 仅允许已授权的重发动作重新调度已耗尽重试的原意图。未知结果和退款冻结不可绕过。
             if (action != FulfillmentTypeEnum.Purchase || direct.PaymentState != PurchaseOrderPaymentState.Paid ||
                 direct.RefundState != PurchaseOrderRefundState.None || string.IsNullOrEmpty(direct.FulfillmentKey))
-                throw BusinessError.Oh("当前订单不允许人工补发");
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "当前订单不允许人工补发");
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var changed = await db.Updateable<GamePurchaseOrderFulfillmentEntity>()
                 .SetColumns(row => new GamePurchaseOrderFulfillmentEntity {
@@ -212,7 +212,7 @@ public class GameOrderFulfillmentService
                 }).Where(row => row.ApplicationId == direct.ApplicationId && row.PurchaseOrderId == direct.Id &&
                     row.FulfillmentKey == direct.FulfillmentKey && row.LeaseUntil <= now && row.AttemptCount >= 4 &&
                     row.State == PurchaseOrderDeliveryState.Review && row.LastErrorCode == "retry-exhausted").ExecuteCommandAsync();
-            if (changed != 1) throw BusinessError.Oh("尚未耗尽重试或已安排补发");
+            if (changed != 1) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "尚未耗尽重试或已安排补发");
             state = PurchaseOrderDeliveryState.Pending;
         }
         return new FulfillmentActionResponse { OrderId = order.Id, Type = action, PurchaseOrderState = state };

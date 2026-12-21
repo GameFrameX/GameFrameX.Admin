@@ -58,11 +58,11 @@ public sealed class PaymentConfigVersionTests
             var child = db.SeedPackage(7002, "child");
             child.ParentPackageId = 7001;
             child.PackageKind = PackageKindEnum.Derived;
-            child.PaymentInheritanceMode = InheritanceModeEnum.Inherit;
+            child.PlatformInheritanceMode = InheritanceModeEnum.Inherit;
             await db.MainDb.Updateable(child).ExecuteCommandAsync();
             Assert.Equal(7001, source.FindPayment(app, 7002, "sandbox")?.EffectivePackageId);
             Assert.NotEqual(current.MerchantScope, source.FindPayment(app, 7002, "sandbox")?.MerchantScope);
-            child.PaymentInheritanceMode = InheritanceModeEnum.Disable;
+            child.PlatformInheritanceMode = InheritanceModeEnum.Disable;
             await db.MainDb.Updateable(child).ExecuteCommandAsync();
             Assert.Null(source.FindPayment(app, 7002, "sandbox"));
         }

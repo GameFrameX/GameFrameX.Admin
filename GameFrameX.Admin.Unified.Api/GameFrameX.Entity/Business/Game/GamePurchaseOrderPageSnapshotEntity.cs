@@ -24,6 +24,7 @@ public sealed class GamePurchaseOrderPageSnapshotEntity : EntityBasic
     public long ApplicationId { get; set; }
 
     /// <summary>分页固定在同一来源包，允许同一角色跨白名单变更查看原单。</summary>
+    [SugarColumn(DefaultValue = "0")]
     public long SourcePackageId { get; set; }
 
     /// <summary>

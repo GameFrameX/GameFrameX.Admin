@@ -36,11 +36,11 @@ public partial class GameOrderController
 
             var signature = authorization[0]?.Replace("Signature ", string.Empty).Trim();
 
-            var xsollaPayOptionSetting = _paymentChannelFactory.GetOptionSettings("xsolla")
+            var xsollaPayOptionSetting = CallbackVersions.Accept(HttpContext, _paymentChannelFactory.GetOptionSettings("xsolla")
                                                                .OfType<XsollaPayOptionSetting>()
-                                                               .FirstOrDefault(setting =>
+                                                               .Where(setting =>
                                                                                    !string.IsNullOrWhiteSpace(setting.XsollaPaymentWebHookSecretKey) &&
-                                                                                   Sha1Helper.VerifyHash($"{body}{setting.XsollaPaymentWebHookSecretKey}", signature, Encoding.ASCII));
+                                                                                   Sha1Helper.VerifyHash($"{body}{setting.XsollaPaymentWebHookSecretKey}", signature, Encoding.ASCII)));
             if (xsollaPayOptionSetting == null)
             {
                 Response.StatusCode = 400;
@@ -97,8 +97,13 @@ public partial class GameOrderController
                                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             }
 
-                            var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == xsollaWebHookOrderPaidInput.Order.Id.ToString());
+                            if (!TryParsePaymentId(TryGetXsollaExternalId(body), out var localOrderId))
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == localOrderId);
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity)
+                                || gameOrderEntity.PayChannel != "xsolla"
+                                || gameOrderEntity.ProviderTransactionId != xsollaWebHookOrderPaidInput.Order.Id.ToString()
+                                || (gameOrderEntity.IsSandbox == true) != (xsollaWebHookOrderPaidInput.Order.Mode != "default")
                                 || gameOrderEntity.PlayerId != userId.ToString())
                             {
                                 // 订单信息找不到
@@ -150,7 +155,7 @@ public partial class GameOrderController
                             {
                                 // 沙盒模式
                                 // 检查账号是否是沙盒用户
-                                if (gameRoleEntity.IsSandbox is true)
+                                if (gameOrderEntity.IsSandbox is true)
                                 {
                                     // 是沙盒用户
                                     return await SendOutGoods(gameOrderEntity, true, true);
@@ -197,7 +202,8 @@ public partial class GameOrderController
                         var refundExternalId = TryGetXsollaExternalId(body);
                         if (!string.IsNullOrWhiteSpace(refundOrderId))
                         {
-                            var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == refundOrderId);
+                            if (!TryParsePaymentId(refundExternalId, out var id)) return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == refundOrderId && m.PayChannel == "xsolla");
                             if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
                                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             if (gameOrderEntity != null)
@@ -224,7 +230,8 @@ public partial class GameOrderController
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
-        var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == orderId);
+        if (!TryParsePaymentId(externalId, out var id)) return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+        var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == orderId && m.PayChannel == "xsolla");
         if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
         if (gameOrderEntity == null)

@@ -121,7 +121,6 @@ public sealed class AdminActionStyleContractTests
         { "GameFrameX.Application/ClientDelivery/Security/SessionKey/SessionKeyService.cs", 6 },
         { "GameFrameX.Application/ClientDelivery/GameAppPackage/GameAppPackageService.cs", 6 },
         { "GameFrameX.Application/ClientDelivery/Security/AppSignatureKey/AppSignatureKeyService.cs", 6 },
-        { "GameFrameX.Application/ClientDelivery/GamePaymentConfig/GamePaymentConfigService.cs", 5 },
         { "GameFrameX.Application/Platform/Email/SystemEmailProviderService.cs", 10 },
         { "GameFrameX.Application/ClientDelivery/LoginTicket/GameLoginTicketKey/GameLoginTicketKeyService.cs", 2 },
         { "GameFrameX.Application/ClientDelivery/AdvertisementCallbackConfig/AdvertisementCallbackConfigService.cs", 4 },

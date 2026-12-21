@@ -86,6 +86,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                          .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
                          .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
                          .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
+                         .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
                          .WhereIF(input.Sku > 0, u => u.Sku == input.Sku)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
@@ -117,6 +118,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
                                   .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
                                   .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
+                         .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
                                   .WhereIF(input.Sku > 0, u => u.Sku == input.Sku)
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
@@ -148,6 +150,24 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                                               })
                                               .ToListAsync();
 
+        var packageBreakdown = await baseQuery.Clone().GroupBy(u => u.SourcePackageId)
+                                              .Select(u => new GameOrderPackageBreakdownResponse
+                                              {
+                                                  SourcePackageId = u.SourcePackageId,
+                                                  Amount = SqlFunc.AggregateSum(u.Amount),
+                                                  Count = SqlFunc.AggregateCount(u.Id),
+                                              })
+                                              .ToListAsync();
+
+        var effectivePackageBreakdown = await baseQuery.Clone().GroupBy(u => u.EffectivePackageId)
+                                              .Select(u => new GameOrderEffectivePackageBreakdownResponse
+                                              {
+                                                  EffectivePackageId = u.EffectivePackageId,
+                                                  Amount = SqlFunc.AggregateSum(u.Amount),
+                                                  Count = SqlFunc.AggregateCount(u.Id),
+                                              })
+                                              .ToListAsync();
+
         var statusBreakdown = await baseQuery.Clone().GroupBy(u => u.Status)
                                              .Select(u => new GameOrderStatusBreakdownResponse
                                              {
@@ -164,6 +184,8 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
             PaidAmount = paidStats?.Amount ?? 0,
             PaidCount = paidStats?.Count ?? 0,
             PayChannelBreakdown = channelBreakdown,
+            PackageBreakdown = packageBreakdown,
+            EffectivePackageBreakdown = effectivePackageBreakdown,
             StatusBreakdown = statusBreakdown,
         };
     }

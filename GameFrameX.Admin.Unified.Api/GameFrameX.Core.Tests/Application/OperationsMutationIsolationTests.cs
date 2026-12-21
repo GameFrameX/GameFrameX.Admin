@@ -239,6 +239,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         var order = new GameOrderEntity { ApplicationId = _host.A, AreaId = _host.AreaB,
             PlayerId = _host.RoleB.ToString(), Status = OrderStatusEnum.NotShipped, Content = "{}",
             AppleTransactionId = Guid.NewGuid().ToString("N"), ProviderTransactionId = Guid.NewGuid().ToString("N") };
+        await OrderPackageFixture.BindAsync(_host.Db, order);
         await _host.Insert(order);
         var before = await _host.Db.Queryable<GameOrderFulfillmentEntity>().CountAsync();
         using var result = await _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = order.Id, reason = "cross order" });

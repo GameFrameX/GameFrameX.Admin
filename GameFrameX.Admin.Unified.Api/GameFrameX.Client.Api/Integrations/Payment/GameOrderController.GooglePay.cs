@@ -39,14 +39,19 @@ public partial class GameOrderController
                 }
 
                 var authorizationHeader = Request.Headers.Authorization.FirstOrDefault();
-                if (string.IsNullOrEmpty(authorizationHeader) ||
-                    !await _googlePubSubPushAuthenticator.ValidateAsync(authorizationHeader, googlePaymentOptionSettings))
+                var verified = new List<GooglePaymentOptionSetting>();
+                if (!string.IsNullOrEmpty(authorizationHeader))
+                    foreach (var candidate in googlePaymentOptionSettings)
+                        if (await _googlePubSubPushAuthenticator.ValidateAsync(authorizationHeader, new[] { candidate }))
+                            verified.Add(candidate);
+                if (CallbackVersions.Accept(HttpContext, verified) == null)
                 {
                     LogHelper.Warning("Google Pub/Sub push JWT 校验失败，拒绝处理支付通知");
                     Response.StatusCode = 401;
                     return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                 }
 
+                googlePaymentOptionSettings = verified;
                 var googleWebHookInput = GoogleWebHookRequest.Parse(body);
                 if (googleWebHookInput?.Message == null || string.IsNullOrWhiteSpace(googleWebHookInput.Message.Data))
                 {
@@ -75,7 +80,7 @@ public partial class GameOrderController
 
                 if (googleWebHookInputGooglePlayNotification.VoidedPurchaseNotification != null)
                 {
-                    await GooglePlayApiManager.InitializeAsync(googlePaymentOptionSettings.First());
+
                     var voidedPurchase = googleWebHookInputGooglePlayNotification.VoidedPurchaseNotification;
                     LogHelper.Info($"收到Google Play退款通知，订单ID: {voidedPurchase.OrderId}, 退款原因: {voidedPurchase.VoidedReason}, 退款来源: {voidedPurchase.VoidedSource}");
                     var orderId = voidedPurchase.OrderId;
@@ -108,7 +113,8 @@ public partial class GameOrderController
 
                     if (productPurchase != null)
                     {
-                        var orderId = Convert.ToInt64(productPurchase.ObfuscatedExternalAccountId);
+                        if (!TryParsePaymentId(productPurchase.ObfuscatedExternalAccountId, out var orderId))
+                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
 
                         var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
                         if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
@@ -128,6 +134,8 @@ public partial class GameOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                         }
 
+                        if ((gameOrderEntity.IsSandbox == true) != (productPurchase.PurchaseType is 0))
+                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                         gameOrderEntity.OrderId = productPurchase.OrderId;
                         if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
                         {
@@ -155,7 +163,7 @@ public partial class GameOrderController
                         {
                             // 沙盒模式
                             // 检查账号是否是沙盒用户
-                            if (gameRoleEntity.IsSandbox is true)
+                            if (gameOrderEntity.IsSandbox is true)
                             {
                                 // 是沙盒用户
                                 var sandboxResult = await SendOutGoods(gameOrderEntity, true, true);

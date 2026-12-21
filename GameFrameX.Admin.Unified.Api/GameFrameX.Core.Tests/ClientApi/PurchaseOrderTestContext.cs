@@ -120,6 +120,22 @@ internal static class PurchaseOrderTestContext
         var handler = http ?? new ClientApiRecordingHttpHandler();
         // 直连下单的分包：会话绑定与请求体都指向它。
         db.SeedPackage(CommerceTestContext.PackageId, "purchase.fixture");
+        if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
+            !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
+        {
+            foreach (var id in new long[] { 801, 802 })
+            {
+                var config = new GamePaymentConfigEntity { Id = id + 100, ApplicationId = db.TestApplication.Id,
+                    PackageId = CommerceTestContext.PackageId, PayChannel = "wechatminigame", IsSandbox = id == 801,
+                    ConfigJson = "fixture", Remark = "" };
+                db.MainDb.Insertable(config).ExecuteCommand();
+                db.MainDb.Insertable(new GamePaymentConfigVersionEntity { Id = id, ApplicationId = config.ApplicationId,
+                    ConfigId = config.Id, PackageId = config.PackageId, PayChannel = config.PayChannel, IsSandbox = config.IsSandbox,
+                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture" }).ExecuteCommand();
+                db.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == id)
+                    .Where(c => c.Id == config.Id).ExecuteCommand();
+            }
+        }
         var controller = new GamePurchaseOrderController(
             db.Repository<GamePurchaseOrderEntity>(),
             payloadProviders ?? new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },

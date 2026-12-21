@@ -124,6 +124,9 @@ public sealed class PurchaseOrderFulfillmentTests
         using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
         await fixture.Db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(row => row.Environment == environment)
             .Where(row => row.ApplicationId == fixture.ApplicationId).ExecuteCommandAsync();
+        var sandbox = environment == PurchaseOrderEnvironment.Sandbox;
+        await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsSandbox == sandbox)
+            .Where(row => row.Id == PurchaseOrderTestContext.PlayerId).ExecuteCommandAsync();
         fixture.Options.FulfillmentTargets[0].Environment = environment;
         fixture.GameServer.ExpectedTarget = PurchaseOrderFulfillmentProtocol.BuildTarget(fixture.ApplicationId, PurchaseOrderTestContext.AreaId, environment);
         var order = await fixture.CreateOrderAsync();
@@ -345,6 +348,10 @@ public sealed class PurchaseOrderFulfillmentTests
         Assert.Equal(0, await dispatcher.DispatchDueAsync("worker-b"));
         Assert.Equal(4, fixture.GameServer.FulfillCalls);
         Assert.Equal("retry-exhausted", (await fixture.IntentAsync(order)).LastErrorCode);
+        var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
+        Assert.Equal(order.FulfillmentKey, ledger.IdempotencyKey);
+        Assert.Equal(FulfillmentStatusEnum.Failed, ledger.Status);
+        Assert.Equal(order.GameOrderId, ledger.OrderId);
     }
 
     [Theory]
@@ -396,13 +403,9 @@ public sealed class PurchaseOrderFulfillmentTests
         var dispatcher = new PurchaseOrderFulfillmentDispatcher(fixture.Db.MainDb,
             new PurchaseOrderFulfillmentClient(new ClientApiTestHttpClientFactory(tampering), fixture.Options, fixture.Clock), fixture.Options, fixture.Clock);
 
-        foreach (var delay in new[] { 0, 5, 30, 120 })
-        {
-            fixture.Clock.AdvanceSeconds(delay);
-            await dispatcher.DispatchDueAsync("worker-a");
-        }
+        await dispatcher.DispatchDueAsync("worker-a");
 
-        Assert.Equal(4, fixture.GameServer.RejectedCalls);
+        Assert.Equal(1, fixture.GameServer.RejectedCalls);
         Assert.Equal(0, fixture.GameServer.ReceiptCount);
         Assert.Equal(PurchaseOrderDeliveryState.Review, (await fixture.IntentAsync(order)).State);
         Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
@@ -530,18 +533,14 @@ public sealed class PurchaseOrderFulfillmentTests
         // 游戏服时钟比 Admin 快 5 分钟：Admin 刚签发的时间戳在接收方已超出 ±30 秒窗口。
         fixture.GameServer.ClockOffsetSeconds = 300;
 
-        foreach (var delay in new[] { 0, 5, 30, 120 })
-        {
-            fixture.Clock.AdvanceSeconds(delay);
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
-        }
+        await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
 
-        Assert.Equal(4, fixture.GameServer.FulfillCalls);
-        Assert.Equal(4, fixture.GameServer.RejectedCalls);
+        Assert.Equal(1, fixture.GameServer.FulfillCalls);
+        Assert.Equal(1, fixture.GameServer.RejectedCalls);
         Assert.Equal(0, fixture.GameServer.ReceiptCount);
         var intent = await fixture.IntentAsync(order);
         Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
-        Assert.Equal("retry-exhausted", intent.LastErrorCode);
+        Assert.Equal("rejected", intent.LastErrorCode);
     }
 
     [Fact]

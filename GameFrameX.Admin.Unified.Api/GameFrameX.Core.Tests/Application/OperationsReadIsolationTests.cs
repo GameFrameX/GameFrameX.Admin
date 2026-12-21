@@ -55,6 +55,8 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         Assert.Equal(3, summary.GetProperty("totalCount").GetInt32());
         Assert.Equal(34, summary.GetProperty("paidAmount").GetInt64());
         Assert.Equal(39, summary.GetProperty("payChannelBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
+        Assert.Equal(39, summary.GetProperty("packageBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
+        Assert.All(summary.GetProperty("packageBreakdown").EnumerateArray(), row => Assert.True(long.Parse(row.GetProperty("sourcePackageId").ToString()) > 0));
         var orderPage = await Read(client, "gameOrder/page", new { page = 1, pageSize = 10 });
         Assert.Equal(3, orderPage.GetProperty("total").GetInt32());
         Assert.Equal(39, orderPage.GetProperty("items").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
@@ -316,6 +318,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
     {
         if (row is GameOrderEntity order)
         {
+            await OrderPackageFixture.BindAsync(_host.Database.Db, order);
             order.AppleTransactionId = Guid.NewGuid().ToString("N");
             order.ProviderTransactionId = Guid.NewGuid().ToString("N");
         }

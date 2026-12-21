@@ -50,9 +50,12 @@ public sealed class PurchaseOrderFulfillmentWorker : BackgroundService
                 var dispatcher = scope.ServiceProvider.GetRequiredService<PurchaseOrderFulfillmentDispatcher>();
                 await dispatcher.DispatchDueAsync(_workerId, cancellationToken: stoppingToken).ConfigureAwait(false);
                 var now = TimeProvider.System.GetUtcNow();
+                var legacy = scope.ServiceProvider.GetRequiredService<GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService>();
+                await legacy.RetryDueAsync(now.ToUnixTimeSeconds(), stoppingToken);
                 if (now >= nextReconciliation)
                 {
                     nextReconciliation = now.AddMinutes(1);
+                    await scope.ServiceProvider.GetRequiredService<LegacyPaymentExpiry>().RunAsync(now.ToUnixTimeSeconds(), stoppingToken);
                     var reconciliation = scope.ServiceProvider.GetRequiredService<PurchaseOrderReconciliationService>();
                     int repaired = await reconciliation.RepairMissingIntentsAsync();
                     if (repaired > 0)

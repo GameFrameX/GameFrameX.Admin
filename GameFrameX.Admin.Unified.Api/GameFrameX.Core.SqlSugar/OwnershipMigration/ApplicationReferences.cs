@@ -59,13 +59,19 @@ public static class ApplicationReferences
             if (!physical) continue;
             Constraint(table, "fk_business_application", $"FOREIGN KEY (application_id) REFERENCES {app}(id) ON DELETE RESTRICT");
             foreach (var column in packages)
+            {
+                Constraint(table, "ck_positive_" + column, $"CHECK (({column} > 0))");
                 Constraint(table, "fk_business_" + column,
                     $"FOREIGN KEY (application_id, {column}) REFERENCES {package}(application_id, id) ON DELETE RESTRICT");
+            }
         }
-        Constraint("game_payment_config_version_entity", "fk_payment_config", "FOREIGN KEY (config_id) REFERENCES game_payment_config_entity(id) ON DELETE RESTRICT");
-        Constraint("game_payment_config_entity", "fk_current_version", "FOREIGN KEY (current_version_id) REFERENCES game_payment_config_version_entity(id) ON DELETE RESTRICT");
+        Constraint("game_payment_config_entity", "uq_payment_dimension", "UNIQUE (application_id, package_id, pay_channel, is_sandbox, id)");
+        Constraint("game_payment_config_version_entity", "fk_payment_config", "FOREIGN KEY (application_id, package_id, pay_channel, is_sandbox, config_id) REFERENCES game_payment_config_entity(application_id, package_id, pay_channel, is_sandbox, id) ON DELETE RESTRICT");
+        Constraint("game_payment_config_version_entity", "uq_config_version", "UNIQUE (config_id, id)");
+        Constraint("game_payment_config_version_entity", "uq_package_version", "UNIQUE (application_id, package_id, id)");
+        Constraint("game_payment_config_entity", "fk_current_version", "FOREIGN KEY (id, current_version_id) REFERENCES game_payment_config_version_entity(config_id, id) ON DELETE RESTRICT");
         foreach (var order in new[] { "game_order_entity", "game_purchase_order_entity" })
-            Constraint(order, "fk_payment_version", "FOREIGN KEY (payment_config_version_id) REFERENCES game_payment_config_version_entity(id) ON DELETE RESTRICT");
+            Constraint(order, "fk_payment_version", "FOREIGN KEY (application_id, effective_package_id, payment_config_version_id) REFERENCES game_payment_config_version_entity(application_id, package_id, id) ON DELETE RESTRICT");
         Console.WriteLine($"PostgreSQL 业务应用及分包已核验 {count} 项约束");
     }
 }

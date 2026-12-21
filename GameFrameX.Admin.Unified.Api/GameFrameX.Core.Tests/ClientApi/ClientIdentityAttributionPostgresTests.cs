@@ -262,8 +262,8 @@ public sealed class ClientIdentityAttributionPostgresTests
                 Fill(new GameUserArchiveEntity { ApplicationId = b.Id, UserId = user.Id, SyncTime = 222 })
             }).ExecuteCommandAsync();
             await database.Insertable(new[] {
-                Fill(new GameOrderEntity { ApplicationId = a.Id, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 500 }),
-                Fill(new GameOrderEntity { ApplicationId = b.Id, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 700 })
+                Fill(new GameOrderEntity { ApplicationId = a.Id, SourcePackageId = _packageA, EffectivePackageId = _packageA, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 500 }),
+                Fill(new GameOrderEntity { ApplicationId = b.Id, SourcePackageId = _packageB, EffectivePackageId = _packageB, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 700 })
             }).ExecuteCommandAsync();
             await database.Insertable(new[] {
                 Fill(new GameAppServerConfigEntity { ApplicationId = a.Id, Key = "same-key", Config = "[1]", Md5 = "a", Enabled = true }),
@@ -354,9 +354,10 @@ public sealed class ClientIdentityAttributionPostgresTests
             SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
                 typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
                 typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(ClientApiPolicyEntity),
-                typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity) });
+                typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameAppPackageEntity) });
             var application = new ApplicationEntity { Name = "atomic-identity", Code = "atomic-identity", IsEnabled = true };
             await database.Insertable(application).ExecuteCommandAsync();
+            _packageA = await SeedPackageAsync(database, application.Id, "atomic-identity-package");
             await database.Insertable(Fill(new AppSignatureKeyEntity { ApplicationId = application.Id,
                 Kid = "identity-a", Secret = "test-signature-a", IsEnabled = true })).ExecuteCommandAsync();
             using var host = await Host(database);

@@ -8,12 +8,17 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("ux_payment_version_number", nameof(ConfigId), OrderByType.Asc, nameof(VersionNumber), OrderByType.Asc, true)]
 public sealed class GamePaymentConfigVersionEntity : EntityBasic
 {
+    [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
+    [SugarColumn(DefaultValue = "0")]
     public long PackageId { get; set; }
+    [SugarColumn(DefaultValue = "0")]
     public long ConfigId { get; set; }
     public string PayChannel { get; set; } = string.Empty;
+    [SugarColumn(DefaultValue = "false")]
     public bool IsSandbox { get; set; }
     /// <summary>同一配置的业务版本号，独立于并发控制用的 RowVersion。</summary>
+    [SugarColumn(DefaultValue = "0")]
     public long VersionNumber { get; set; }
     [SugarColumn(ColumnDataType = StaticConfig.CodeFirst_BigString)]
     public string ConfigJson { get; set; } = string.Empty;

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using Microsoft.AspNetCore.Builder;
@@ -32,6 +33,46 @@ namespace GameFrameX.Core.Tests.ClientApi;
 
 public sealed class ClientApiPaymentCallbackEndpointTests
 {
+    [Fact]
+    public async Task CallbackCandidates_OnlyCurrentAndLiveOriginalOrders_RejectAmbiguousMerchants()
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7001, "alipay");
+        db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
+        var app = db.TestApplication.Id;
+        var config = new GamePaymentConfigEntity { Id = 301, ApplicationId = app, PackageId = 6001,
+            PayChannel = "alipay", IsEnabled = true, IsDeleted = false, ConfigJson = "{}", Remark = "" };
+        foreach (var merchant in new[] { "first", "unused", "current" })
+        {
+            var json = JsonSerializer.Serialize(new { AliPayAppId = merchant });
+            config.ConfigJson = json;
+            var transaction = await db.MainDb.Ado.UseTranAsync(async () =>
+            {
+                if (config.CurrentVersionId == null) await db.MainDb.Insertable(config).ExecuteCommandAsync();
+                await PaymentVersions.PublishAsync(db.MainDb, config, json);
+            });
+            Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
+            if (merchant == "first")
+                await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+                    { PaymentConfigVersionId = config.CurrentVersionId, ExpiresAt = 4102444800, IsSandbox = false })
+                    .Where(o => o.Id == 7001).ExecuteCommandAsync();
+        }
+        var context = db.CreateHttpContext(6001);
+        context.Request.RouteValues["appId"] = app;
+        var provider = new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
+        var options = provider.GetOptionSettings<AliPayOptionSetting>("alipay").ToList();
+        Assert.Equal(new[] { "current", "first" }, options.Select(x => x.AliPayAppId));
+        var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+        Assert.Null(CallbackVersions.Accept(context, options));
+        Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
+        Assert.NotNull(CallbackVersions.Accept(context, options.Where(x => x.AliPayAppId == "first")));
+        Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
+        await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == 7001).ExecuteCommandAsync();
+        Assert.Single(provider.GetOptionSettings("alipay"));
+        await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.Status == OrderStatusEnum.Shipped).Where(o => o.Id == 7001).ExecuteCommandAsync();
+        Assert.Equal(2, provider.GetOptionSettings("alipay").Count());
+    }
+
     [Fact]
     public async Task GameOrder_NotifyAliPay_ValidSignatureShipsOrderOnce()
     {
@@ -134,6 +175,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         var body = JsonSerializer.Serialize(new
         {
             notification_type = "order_paid",
+            transaction = new { external_id = "7001" },
             order = new { id = 9007001, mode = "default", amount = "6.50", },
             user = new { external_id = "3001", },
         });
@@ -356,7 +398,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedPackage(6001, "payments.fixture");
-        db.SeedOrder(orderId, 3001, 2001, payChannel, OrderStatusEnum.Unpaid, 650, 9001, orderProviderId: providerOrderId);
+        db.SeedOrder(orderId, 3001, 2001, payChannel, OrderStatusEnum.Unpaid, 650, 9001, providerTransactionId: providerOrderId, orderProviderId: orderId.ToString());
         db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => new GameOrderEntity { AccountId = "1001", SourcePackageId = 6001, EffectivePackageId = 6001 }).Where(x => x.Id == orderId).ExecuteCommand();
     }
 
@@ -387,6 +429,8 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             ["out_trade_no"] = orderId.ToString(),
             ["trade_no"] = "ali-trade-1",
+            ["app_id"] = "fixture",
+            ["passback_params"] = orderId.ToString(),
             ["trade_status"] = "TRADE_SUCCESS",
             ["total_amount"] = amountYuan,
             ["sign_type"] = "RSA2",
@@ -464,7 +508,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["alipay"] = new IPaymentOptionSetting[] { new AliPayOptionSetting { AliPayPublicKey = publicKey, AliPayCharset = "UTF-8", AliPaySignType = "RSA2", }, },
+                ["alipay"] = new IPaymentOptionSetting[] { new AliPayOptionSetting { AliPayAppId = "fixture", AliPayPublicKey = publicKey, AliPayCharset = "UTF-8", AliPaySignType = "RSA2", }, },
             });
         }
 

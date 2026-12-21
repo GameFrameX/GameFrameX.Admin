@@ -70,6 +70,7 @@ public partial class GameOrderController
                 ApplePaymentOptionSetting? applePaymentOptionSetting = null;
                 ResponseBodyV2DecodedPayload? applePayNotificationPayload = null;
                 string? transactionPayloadJson = null;
+                var verified = new List<ApplePaymentOptionSetting>();
                 foreach (var candidate in _paymentChannelFactory.GetOptionSettings("apple").OfType<ApplePaymentOptionSetting>())
                 {
                     if (string.IsNullOrWhiteSpace(candidate.ApplePaymentRootCertificate))
@@ -89,7 +90,7 @@ public partial class GameOrderController
                         transactionPayloadJson = AppleJwsVerifier.VerifyAndDecode(candidatePayload.Data.SignedTransactionInfo, candidate.ApplePaymentRootCertificate);
                         applePaymentOptionSetting = candidate;
                         applePayNotificationPayload = candidatePayload;
-                        break;
+                        verified.Add(candidate);
                     }
                     catch (Exception ex)
                     {
@@ -97,6 +98,7 @@ public partial class GameOrderController
                     }
                 }
 
+                applePaymentOptionSetting = CallbackVersions.Accept(HttpContext, verified);
                 if (applePaymentOptionSetting == null || applePayNotificationPayload == null || string.IsNullOrWhiteSpace(transactionPayloadJson))
                 {
                     LogHelper.Error("Apple支付配置未找到或 JWS 签名验证失败。请检查后台支付配置和 Apple 环境");
@@ -183,7 +185,7 @@ public partial class GameOrderController
                         return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                     }
 
-                    if (gameRoleEntity.IsSandbox != true && isSandboxReceipt)
+                    if (gameOrderEntity.IsSandbox != true && isSandboxReceipt)
                     {
                         Response.StatusCode = 400;
                         LogHelper.InfoConsole($"不是沙盒用户 -{orderId}");

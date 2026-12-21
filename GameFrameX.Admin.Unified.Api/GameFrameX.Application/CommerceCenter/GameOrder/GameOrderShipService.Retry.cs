@@ -1,0 +1,45 @@
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
+
+namespace GameFrameX.Application.CommerceCenter.GameOrder;
+
+public partial class GameOrderShipService
+{
+    private static readonly int[] RetrySeconds = { 5, 30, 120 };
+
+    /// <summary>只登记订单已验付且游戏服明确未发放的采购。超时进入只读核对流程。</summary>
+    private async Task RegisterRejectionAsync(long appId, string key, int previous)
+    {
+        var next = previous < RetrySeconds.Length
+            ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() + RetrySeconds[previous] : (long?)null;
+        var count = previous + 1;
+        var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
+            .SetColumns(row => new GameOrderFulfillmentEntity { RejectionCount = count, NextRetryAt = next, ExplicitRetry = true })
+            .Where(row => row.ApplicationId == appId && row.IdempotencyKey == key && row.Type == FulfillmentTypeEnum.Purchase &&
+                (row.Status == FulfillmentStatusEnum.Pending || row.Status == FulfillmentStatusEnum.Failed)).ExecuteCommandAsync();
+        if (changed != 1) throw new InvalidOperationException("明确拒绝与采购账本不一致");
+    }
+
+    /// <summary>到期后在订单租约内复核状态。重复扫描、渠道回放及人工补发复用原采购键。</summary>
+    public async Task RetryDueAsync(long now, CancellationToken cancellationToken)
+    {
+        var orders = await _db.Queryable<GameOrderFulfillmentEntity>()
+            .Where(row => row.Type == FulfillmentTypeEnum.Purchase && row.Status == FulfillmentStatusEnum.Failed &&
+                row.DispatchProtocol == "keyed" && row.NextRetryAt <= now && row.RejectionCount >= 1 && row.RejectionCount <= 3)
+            .OrderBy(row => row.NextRetryAt).Take(25).Select(row => row.OrderId).ToListAsync();
+        foreach (var orderId in orders)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var gate = OrderLocks.GetOrAdd(orderId, _ => new SemaphoreSlim(1, 1));
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                await using var lease = await AcquireDatabaseLeaseAsync(orderId);
+                var order = await GetOrderAsync(orderId);
+                if (order.Status == OrderStatusEnum.NotShipped && order.PaymentConfigVersionId is > 0)
+                    await DispatchPurchaseAsync(orderId, true, order.IsSandbox == true, true, scheduledAt: now);
+            }
+            finally { gate.Release(); }
+        }
+    }
+}

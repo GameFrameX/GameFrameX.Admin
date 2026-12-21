@@ -25,10 +25,16 @@ public class GameOrderEntity : EntityBasic
     /// <summary>不可变支付配置版本主键。</summary>
     public long? PaymentConfigVersionId { get; set; }
 
+    /// <summary>建单时固定的可支付截止时间（Unix 秒）。</summary>
+    [SugarColumn(DefaultValue = "0")]
+    public long ExpiresAt { get; set; }
+
     /// <summary>签名请求中的来源分包。</summary>
+    [SugarColumn(DefaultValue = "0")]
     public long SourcePackageId { get; set; }
 
     /// <summary>实际提供支付配置的分包，继承时为母包。</summary>
+    [SugarColumn(DefaultValue = "0")]
     public long EffectivePackageId { get; set; }
 
 

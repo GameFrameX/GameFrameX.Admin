@@ -18,9 +18,9 @@ public partial class GameOrderController
     {
         var data = GetAliPayNotifyParameters();
 
-        var aliPayOptionSetting = _paymentChannelFactory.GetOptionSettings("alipay")
+        var aliPayOptionSetting = CallbackVersions.Accept(HttpContext, _paymentChannelFactory.GetOptionSettings("alipay")
                                                         .OfType<AliPayOptionSetting>()
-                                                        .FirstOrDefault(setting => VerifyAliPayCallbackSign(data, setting));
+                                                        .Where(setting => VerifyAliPayCallbackSign(data, setting)));
         if (aliPayOptionSetting == null)
         {
             LogHelper.Warning("支付宝支付配置未找到或回调签名验证失败");
@@ -31,7 +31,10 @@ public partial class GameOrderController
         if (tradeStatus == "TRADE_SUCCESS" || tradeStatus == "TRADE_FINISHED")
         {
             var outTradeNo = GetAliPayNotifyValue(data, "out_trade_no");
-            if (!long.TryParse(outTradeNo, out var orderId))
+            if (!TryParsePaymentId(outTradeNo, out var orderId) ||
+                GetAliPayNotifyValue(data, "passback_params") != outTradeNo ||
+                GetAliPayNotifyValue(data, "app_id") != aliPayOptionSetting.AliPayAppId ||
+                string.IsNullOrWhiteSpace(GetAliPayNotifyValue(data, "trade_no")))
             {
                 LogHelper.Warning($"支付宝回调订单号无效 - {outTradeNo}");
                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();

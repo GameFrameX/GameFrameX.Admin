@@ -97,8 +97,9 @@ public sealed class OwnershipMigrationSchemaTests
             Assert.True(string.IsNullOrEmpty(metadata.DbTableName) || metadata.DbTableName == "EmailConfigEntity");
         }
         var db = database.Db;
-        // 56 张存量直接归属表，另加本版创建的远程操作记录表。
-        Assert.Equal(57, OwnershipMigrationSchema.DirectEntityTypes.Count);
+        // 56 张存量直接归属表，另加远程操作记录表与支付配置版本表。
+        Assert.Equal(58, OwnershipMigrationSchema.DirectEntityTypes.Count);
+        Assert.Contains(typeof(GameFrameX.Entity.Business.Game.GamePaymentConfigVersionEntity), OwnershipMigrationSchema.DirectEntityTypes);
         Assert.Contains(typeof(OperationsParentMutationEntity), OwnershipMigrationSchema.DependencyEntityTypes);
         var all = OwnershipMigrationSchema.DirectEntityTypes.Concat(OwnershipMigrationSchema.AuditEntityTypes)
             .Concat(OwnershipMigrationSchema.DependencyEntityTypes).Concat(new[] { typeof(FileEntity), typeof(SystemJobDetailEntity) }).Distinct().ToArray();

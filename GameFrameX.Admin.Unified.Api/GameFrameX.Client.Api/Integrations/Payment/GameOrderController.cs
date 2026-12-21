@@ -131,7 +131,8 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         entity.Id = SnowFlakeIdHelper.Instance.NextId();
         entity.ApplicationId = applicationId;
 
-        entity.PayChannel = input.PayChannel;
+        entity.PayChannel = input.PayChannel.Trim().ToLowerInvariant();
+        entity.ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + new GamePurchaseOrderPolicyEntity().OrderPayableSeconds;
         entity.Amount = resultData.Data.Amount;
         entity.AccountId = gameRoleEntity.UserId.ToString();
         entity.RoleRegisterTime = gameRoleEntity.CreatedTime > 0 ? gameRoleEntity.CreatedTime : (long?)null;
@@ -178,9 +179,13 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
 
         if (HttpContext.Items.TryGetValue(PaymentOptionSettingProvider.BoundVersion, out var version) && version is long versionId)
             entity.PaymentConfigVersionId = versionId;
+        else
+            return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PayChannelNotSupported, "支付配置缺少有效版本");
 
         var entityBase = new GameOrderBase
         {
+            Id = entity.Id,
+            AccountId = entity.AccountId,
             Sku = entity.Sku.ToString(),
             AreaId = entity.AreaId.ToString(),
             PlayerId = entity.PlayerId,
@@ -190,6 +195,9 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
             Amount = entity.Amount,
             IsSandbox = entity.IsSandbox ?? false,
         };
+        // 先持久化原单，网关超时也保留同一订单供核实。网关返回后只能更新渠道订单号。
+        entity.OrderId = entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var updatedEntity = await PRepository.InsertReturnEntityAsync(entity);
         // 使用策略模式处理订单创建
         var paymentResult = await paymentHandler.CreateOrderAsync(entityBase, input, gameRoleEntity, _httpClient, optionSetting);
         if (!paymentResult.IsSuccess)
@@ -197,10 +205,13 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
             return HttpJsonResultData<AddGameOrderEntityResponse>.Fail(paymentResult.ErrorMessage);
         }
 
-        var orderEntity = paymentResult.OrderEntity;
-        entity.OrderId = orderEntity.OrderId;
-        // 保存订单到数据库
-        var updatedEntity = await PRepository.InsertReturnEntityAsync(entity);
+        if (entity.PayChannel == "xsolla")
+        {
+            entity.ProviderTransactionId = paymentResult.OrderEntity.OrderId;
+            await PRepository.AsSugarClient().Updateable<GameOrderEntity>()
+                .SetColumns(o => o.ProviderTransactionId == entity.ProviderTransactionId)
+                .Where(o => o.Id == entity.Id && o.Status == OrderStatusEnum.Unpaid).ExecuteCommandAsync();
+        }
         // 注意：累充(AllRecharge)不在下单时递增，改为在发货确认支付成功后递增（见 GameOrderShipService.ShipAsync），避免下单刷 VIP 等级
         // 创建输出对象
         var output = updatedEntity.Adapt<AddGameOrderEntityResponse>();
@@ -224,20 +235,13 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         output.Sku = input.Sku;
         output.PriceId = resultData.Data.PriceId;
         output.IsNeedPay = true;
-        // 沙盒环境下，直接发货
-        if (entity.IsSandbox == true)
-        {
-            var orderPolicy = await _optionsProvider.GetOrderPolicyAsync();
-            if (orderPolicy.EnableSandBoxRecharge)
-            {
-                output.IsNeedPay = false;
-                entity.Status = OrderStatusEnum.NotShipped;
-                await SendOutGoods(entity, true, true);
-            }
-        }
-
+        // 沙盒与正式订单都必须完成验付，建单不调用发货。
         return HttpJsonResultData<AddGameOrderEntityResponse>.Success(output);
     }
+
+    private static bool TryParsePaymentId(string? text, out long id) =>
+        long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out id)
+        && id > 0 && text == id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// 发货

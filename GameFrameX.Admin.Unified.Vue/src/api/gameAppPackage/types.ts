@@ -53,7 +53,6 @@ export interface AddGameAppPackageRequest {
   /** 母包Id */
   parentPackageId?: string | null;
   packageKind?: PackageKindEnum;
-  paymentInheritanceMode?: InheritanceModeEnum;
   platformInheritanceMode?: InheritanceModeEnum;
   /** 版本号 */
   packageVersion?: string | null;
@@ -65,6 +64,8 @@ export interface AddGameAppPackageRequest {
 
 /** 游戏应用分包选择输出 */
 export interface GameAppPackageListResponse {
+  platformInheritanceMode?: InheritanceModeEnum;
+  parentPackageId?: string | null;
   /** Id */
   id?: string;
   /** 分包名称 */
@@ -100,7 +101,6 @@ export interface GameAppPackageResponse {
   /** 母包Id */
   parentPackageId?: string | null;
   packageKind?: PackageKindEnum;
-  paymentInheritanceMode?: InheritanceModeEnum;
   platformInheritanceMode?: InheritanceModeEnum;
   /** 版本号 */
   packageVersion?: string | null;
@@ -184,6 +184,7 @@ export interface SetGameAppPackageStatusRequest {
 
 /** 游戏应用分包更新输入参数 */
 export interface UpdateGameAppPackageRequest {
+  retireOwnPaymentConfigs?: boolean;
   /**
    * 分包名称
    * @minLength 1
@@ -212,7 +213,6 @@ export interface UpdateGameAppPackageRequest {
   /** 母包Id */
   parentPackageId?: string | null;
   packageKind?: PackageKindEnum;
-  paymentInheritanceMode?: InheritanceModeEnum;
   platformInheritanceMode?: InheritanceModeEnum;
   /** 版本号 */
   packageVersion?: string | null;

@@ -21,6 +21,7 @@ public sealed class GamePurchaseOrderWeChatSessionEntity : EntityBasic
     /// <summary>
     /// 登录时核验的来源包。
     /// </summary>
+    [SugarColumn(DefaultValue = "0")]
     public long PackageId { get; set; }
 
     /// <summary>提供登录凭据的微信应用。</summary>

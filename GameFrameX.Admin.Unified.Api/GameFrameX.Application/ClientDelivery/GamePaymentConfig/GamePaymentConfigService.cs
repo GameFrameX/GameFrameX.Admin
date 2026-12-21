@@ -30,10 +30,32 @@ public class GamePaymentConfigService
         _schemaProvider = schemaProvider;
     }
 
+    private async Task LockApplicationAsync(long applicationId)
+    {
+        var app = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<Entity.Business.ApplicationEntity>(Repository.Context, applicationId);
+        if (app?.IsEnabled != true || app.IsDeleted != false) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+    }
+
+    /// <summary>移除前复核所有版本的订单引用，和分包模式变更串行化。</summary>
+    [HttpPost(CrudActionRoutes.Delete)]
+    [ApiDescriptionSettings(Name = "Delete")]
+    public override async Task DeleteAsync(BaseDeleteRequest input)
+    {
+        var app = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/delete");
+        await new SqlSugarTransactionRunner(Repository.Context).ExecuteAsync(async () =>
+        {
+            await LockApplicationAsync(app);
+            var entity = await Repository.GetFirstAsync(c => c.Id == input.Id && c.ApplicationId == app)
+                ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            await PaymentConfigRetirement.RetireAsync(Repository.Context, app, entity.PackageId, entity.Id, input.RowVersion);
+            return true;
+        });
+    }
+
     protected override ISugarQueryable<GamePaymentConfigResponse> BuildPageQuery(PageGamePaymentConfigRequest input)
     {
         var searchKey = input.SearchKey?.Trim();
-        return Repository.AsQueryable()
+        return Repository.AsQueryable().Where(u => u.IsDeleted == false)
                          .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
                                       u.PayChannel.Contains(searchKey) ||
                                       u.Remark.Contains(searchKey))
@@ -53,7 +75,8 @@ public class GamePaymentConfigService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/add");
         ValidateConfigJson(input.ConfigJson);
         var payChannel = NormalizeChannel(input.PayChannel);
-        if (input.PackageId is not > 0) throw BusinessError.Oh("必须指定有效分包");
+        if (payChannel == MiniGameCredentialSchema.Channel) MiniGameCredentialSchema.Validate(input.ConfigJson);
+        if (input.PackageId is not > 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包");
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox);
@@ -67,10 +90,22 @@ public class GamePaymentConfigService
         entity.ConfigJson = PaymentConfigCrypto.EncryptConfigJson(payChannel, input.ConfigJson);
         var transaction = await Repository.Context.Ado.UseTranAsync(async () =>
         {
-            await Repository.InsertAsync(entity);
+            await LockApplicationAsync(applicationId);
+            await ValidateScopeAsync(scope.PackageId, applicationId);
+            var retired = await Repository.AsQueryable().ClearFilter().FirstAsync(c => c.ApplicationId == applicationId &&
+                c.PackageId == entity.PackageId && c.PayChannel == payChannel && c.IsSandbox == input.IsSandbox && c.IsDeleted == true);
+            if (retired == null) await Repository.InsertAsync(entity);
+            else
+            {
+                entity.Id = retired.Id;
+                entity.CurrentVersionId = retired.CurrentVersionId;
+                entity.IsDeleted = false;
+                await Repository.AsUpdateable(entity).UpdateColumns(c => new { c.ConfigJson, c.Remark, c.IsEnabled, c.IsDeleted })
+                    .Where(c => c.Id == retired.Id && c.IsDeleted == true).ExecuteCommandAsync();
+            }
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
         });
-        if (!transaction.IsSuccess) throw BusinessError.Oh("支付配置发布失败，请核对商户身份及分包");
+        if (!transaction.IsSuccess) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "支付配置发布失败，请核对商户身份及分包");
         entity.ConfigJson = SensitiveFieldMask.MaskValue;
         return entity.Adapt<GamePaymentConfigResponse>();
     }
@@ -86,17 +121,18 @@ public class GamePaymentConfigService
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
-            throw BusinessError.Oh("支付配置不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound, "支付配置不存在");
         }
 
         var payChannel = NormalizeChannel(input.PayChannel);
-        if (input.PackageId is not > 0) throw BusinessError.Oh("必须指定有效分包");
+        if (payChannel == MiniGameCredentialSchema.Channel) MiniGameCredentialSchema.Validate(input.ConfigJson);
+        if (input.PackageId is not > 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包");
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox, input.Id);
 
         if (entity.PackageId != scope.PackageId || entity.PayChannel != payChannel || entity.IsSandbox != input.IsSandbox)
-            throw BusinessError.Oh("分包、渠道和环境不可修改，请新增支付配置");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "分包、渠道和环境不可修改，请新增支付配置");
         ApplyScope(entity, scope);
         entity.PayChannel = payChannel;
         entity.IsSandbox = input.IsSandbox;
@@ -109,6 +145,8 @@ public class GamePaymentConfigService
 
         var transaction = await Repository.Context.Ado.UseTranAsync(async () =>
         {
+            await LockApplicationAsync(applicationId);
+            await ValidateScopeAsync(scope.PackageId, applicationId);
             await Repository.AsUpdateable(entity)
                         .UpdateColumns(e => new
                         {
@@ -121,7 +159,7 @@ public class GamePaymentConfigService
                         .ExecuteCommandWithOptLockAsync(true);
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
         });
-        if (!transaction.IsSuccess) throw BusinessError.Oh("版本发布失败，请刷新并核对配置维度");
+        if (!transaction.IsSuccess) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "版本发布失败，请刷新并核对配置维度");
     }
 
     /// <summary>
@@ -155,7 +193,7 @@ public class GamePaymentConfigService
         response.ConfigJson = SensitiveFieldMask.MaskValue;
         response.Versions = await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigVersionEntity>()
             .Where(v => v.ApplicationId == entity.ApplicationId && v.PackageId == entity.PackageId && v.ConfigId == entity.Id)
-            .OrderByDescending(v => v.VersionNumber).Select<PaymentVersionSummary>().ToListAsync();
+            .OrderByDescending(v => v.VersionNumber).Select<PaymentVersionSummaryResponse>().ToListAsync();
         return response;
     }
 
@@ -167,7 +205,8 @@ public class GamePaymentConfigService
     public async Task<PaymentConfigSchema> GetSchemaAsync([FromQuery] string payChannel)
     {
         await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/schema", "GET");
-        return _schemaProvider.GetSchema(NormalizeChannel(payChannel));
+        var channel = NormalizeChannel(payChannel);
+        return channel == MiniGameCredentialSchema.Channel ? MiniGameCredentialSchema.Build() : _schemaProvider.GetSchema(channel);
     }
 
     /// <summary>
@@ -178,7 +217,9 @@ public class GamePaymentConfigService
     public async Task<List<PaymentConfigChannel>> GetChannelsAsync()
     {
         await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/channels", "GET");
-        return _schemaProvider.GetChannels();
+        var channels = _schemaProvider.GetChannels().ToList();
+        channels.Add(new PaymentConfigChannel { Value = MiniGameCredentialSchema.Channel, Label = MiniGameCredentialSchema.Label });
+        return channels;
     }
 
     public static PaymentConfigScope BuildScope(long? packageId)
@@ -209,13 +250,13 @@ public class GamePaymentConfigService
                                      .AnyAsync();
         if (exists)
         {
-            throw BusinessError.Oh("同一配置范围、支付渠道和沙盒标记下的支付配置已存在");
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists, "同一配置范围、支付渠道和沙盒标记下的支付配置已存在");
         }
     }
 
     private async Task ValidateScopeAsync(long? packageId, long applicationId)
     {
-        if (packageId.HasValue && !await _packageRepository.IsAnyAsync(u => u.Id == packageId.Value && u.ApplicationId == applicationId && u.IsEnabled == true && u.PaymentInheritanceMode == GameFrameX.Entity.Enum.InheritanceModeEnum.Override))
+        if (packageId.HasValue && !await _packageRepository.IsAnyAsync(u => u.Id == packageId.Value && u.ApplicationId == applicationId && u.IsEnabled == true && u.PlatformInheritanceMode == GameFrameX.Entity.Enum.InheritanceModeEnum.Override))
         {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
@@ -235,7 +276,7 @@ public class GamePaymentConfigService
     {
         if (string.IsNullOrWhiteSpace(configJson))
         {
-            throw BusinessError.Oh("支付配置不能为空");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "支付配置不能为空");
         }
 
         try
@@ -244,13 +285,13 @@ public class GamePaymentConfigService
             {
                 if (document.RootElement.ValueKind != JsonValueKind.Object)
                 {
-                    throw BusinessError.Oh("支付配置必须是JSON对象");
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "支付配置必须是JSON对象");
                 }
             }
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            throw BusinessError.Oh($"支付配置JSON格式错误: {ex.Message}");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "支付配置格式错误");
         }
     }
 }

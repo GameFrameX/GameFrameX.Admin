@@ -40,6 +40,8 @@ export interface GameOrderChannelBreakdownResponse {
 
 /** 游戏支付订单输出参数 */
 export interface GameOrderResponse {
+  sourcePackageId?: string;
+  effectivePackageId?: string;
   /** 主键Id */
   id: string;
   /** 创建人Id */
@@ -170,6 +172,8 @@ export interface GameOrderSummaryResponse {
    */
   paidCount?: number;
   /** 按支付渠道金额汇总 */
+  effectivePackageBreakdown?: {effectivePackageId: string; amount: string; count: number}[] | null;
+  packageBreakdown?: {sourcePackageId: string; amount: string; count: number}[] | null;
   payChannelBreakdown?: GameOrderChannelBreakdownResponse[] | null;
   /** 按订单状态金额汇总 */
   statusBreakdown?: GameOrderStatusBreakdownResponse[] | null;
@@ -177,6 +181,7 @@ export interface GameOrderSummaryResponse {
 
 /** 游戏支付订单分页查询输入参数 */
 export interface PageGameOrderEntityRequest {
+  sourcePackageId?: string;
   searchKey?: string | null;
   /**
    * @format int32

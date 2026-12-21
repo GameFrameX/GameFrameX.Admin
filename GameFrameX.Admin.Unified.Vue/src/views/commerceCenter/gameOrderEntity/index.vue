@@ -21,34 +21,50 @@
         </div>
       </template>
       <template #content>
-        <div class="grid grid-cols-4" style="gap: 1rem;">
-          <div class="surface-100 p-3 border-round">
+        <div class="grid">
+          <div class="col-6 xl:col-3 surface-100 p-3 border-round">
             <div class="text-sm text-color-secondary mb-1">{{ t('message.gameBusiness.order.totalAmount') }}</div>
-            <div class="text-2xl font-bold text-primary">{{ summaryData.totalAmount }}</div>
+            <div class="text-2xl tabular-nums font-bold text-primary">{{ summaryData.totalAmount }}</div>
           </div>
-          <div class="surface-100 p-3 border-round">
+          <div class="col-6 xl:col-3 surface-100 p-3 border-round">
             <div class="text-sm text-color-secondary mb-1">{{ t('message.gameBusiness.order.paidAmount') }}</div>
-            <div class="text-2xl font-bold text-green-500">{{ summaryData.paidAmount }}</div>
+            <div class="text-2xl tabular-nums font-bold text-green-500">{{ summaryData.paidAmount }}</div>
           </div>
-          <div class="surface-100 p-3 border-round">
+          <div class="col-6 xl:col-3 surface-100 p-3 border-round">
             <div class="text-sm text-color-secondary mb-1">{{ t('message.gameBusiness.order.totalCount') }}</div>
-            <div class="text-2xl font-bold">{{ summaryData.totalCount }}</div>
+            <div class="text-2xl tabular-nums font-bold">{{ summaryData.totalCount }}</div>
           </div>
-          <div class="surface-100 p-3 border-round">
+          <div class="col-6 xl:col-3 surface-100 p-3 border-round">
             <div class="text-sm text-color-secondary mb-1">{{ t('message.gameBusiness.order.paidCount') }}</div>
-            <div class="text-2xl font-bold text-green-500">{{ summaryData.paidCount }}</div>
+            <div class="text-2xl tabular-nums font-bold text-green-500">{{ summaryData.paidCount }}</div>
           </div>
         </div>
-        <div class="grid mt-3 grid-cols-2" style="gap: 1rem;">
-          <div class="surface-card p-3 border-round">
+        <div class="grid mt-3">
+          <div class="col-12 xl:col-6 surface-card p-3 border-round">
+            <h5 class="mb-2">{{ t('message.gameBusiness.order.packageBreakdown') }}</h5>
+            <DataTable class="package-breakdown" :value="summaryData.packageBreakdown" size="small" stripedRows>
+              <Column field="sourcePackageId" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.sourcePackageId')" />
+              <Column field="amount" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.totalAmount')" />
+              <Column field="count" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.count')" />
+            </DataTable>
+          </div>
+          <div class="col-12 xl:col-6 surface-card p-3 border-round">
+            <h5 class="mb-2">{{ t('message.gameBusiness.order.effectivePackageBreakdown') }}</h5>
+            <DataTable class="effective-package-breakdown" :value="summaryData.effectivePackageBreakdown" size="small" stripedRows>
+              <Column field="effectivePackageId" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.effectivePackageId')" />
+              <Column field="amount" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.totalAmount')" />
+              <Column field="count" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.count')" />
+            </DataTable>
+          </div>
+          <div class="col-12 xl:col-6 surface-card p-3 border-round">
             <h5 class="mb-2">{{ t('message.gameBusiness.order.channelBreakdown') }}</h5>
             <DataTable :value="summaryData.payChannelBreakdown" size="small" stripedRows>
               <Column field="payChannel" :header="t('message.gameBusiness.order.payChannel')" />
-              <Column field="amount" :header="t('message.gameBusiness.order.totalAmount')" />
-              <Column field="count" :header="t('message.gameBusiness.order.count')" />
+              <Column field="amount" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.totalAmount')" />
+              <Column field="count" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.count')" />
             </DataTable>
           </div>
-          <div class="surface-card p-3 border-round">
+          <div class="col-12 xl:col-6 surface-card p-3 border-round">
             <h5 class="mb-2">{{ t('message.gameBusiness.order.statusBreakdown') }}</h5>
             <DataTable :value="summaryData.statusBreakdown" size="small" stripedRows>
               <Column field="status" :header="t('message.gameBusiness.order.orderStatus')">
@@ -56,8 +72,8 @@
                   <Tag :value="getEnumDesc(data.status, getEnumStatusData_Index)" />
                 </template>
               </Column>
-              <Column field="amount" :header="t('message.gameBusiness.order.totalAmount')" />
-              <Column field="count" :header="t('message.gameBusiness.order.count')" />
+              <Column field="amount" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.totalAmount')" />
+              <Column field="count" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.count')" />
             </DataTable>
           </div>
         </div>
@@ -159,6 +175,7 @@ const sandboxOptions = computed(() => [
 
 const searchFields = computed(() => [
   { key: 'status', label: t('message.gameBusiness.order.orderStatus'), type: 'select', options: enumStatusOptions.value, optionLabel: 'label', optionValue: 'value', placeholder: t('message.gameBusiness.order.pleaseSelectOrderStatus') },
+  { key: 'sourcePackageId', label: t('message.gameBusiness.order.sourcePackageId'), type: 'input', placeholder: t('message.gameBusiness.order.sourcePackageId') },
   { key: 'playerId', label: t('message.gameBusiness.order.user'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId') },
   { key: 'amount', label: t('message.gameBusiness.order.moneyAmount'), type: 'number', placeholder: t('message.gameBusiness.order.pleaseEnterMoneyAmount') },
   { key: 'areaId', label: t('message.gameBusiness.role.areaName'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
@@ -181,7 +198,7 @@ const {
   onReset
 } = useCrudTable({
   api: {
-    pageApi: (params) => gameOrderPagePost(params),
+    pageApi: ({total: _total, ...params}) => gameOrderPagePost(params),
   },
   immediate: false,
 })
@@ -193,6 +210,8 @@ const summaryData = ref<any>({
   paidAmount: 0,
   totalCount: 0,
   paidCount: 0,
+  effectivePackageBreakdown: [],
+  packageBreakdown: [],
   payChannelBreakdown: [],
   statusBreakdown: [],
 })
@@ -200,7 +219,7 @@ const summaryData = ref<any>({
 const fetchSummary = async () => {
   if (!auth('gameOrderEntity:summary')) return
   try {
-    const params = Object.assign({}, queryParams.value, tableParams.value)
+    const params = {...queryParams.value, page: tableParams.value.page, pageSize: tableParams.value.pageSize}
     const res = await gameOrderSummaryPost(params)
     summaryData.value = res.data?.data ?? summaryData.value
   } catch {
@@ -253,6 +272,8 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'playerId', header: t('message.gameBusiness.redeemcode.playerId'), width: '120px'},
   {field: 'accountId', header: t('message.gameBusiness.user.userId'), width: '140px'},
   {field: 'content', header: t('message.gameBusiness.order.orderContent'), width: '200px', bodyKey: 'content'},
+  {field: 'sourcePackageId', header: t('message.gameBusiness.order.sourcePackageId'), numeric: true, width: '155px'},
+  {field: 'effectivePackageId', header: t('message.gameBusiness.order.effectivePackageId'), numeric: true, width: '155px'},
   {field: 'payChannel', header: t('message.gameBusiness.order.payChannel'), width: '100px'},
   {field: 'sku', header: t('message.gameBusiness.order.commoditySku'), width: '100px'},
   {field: 'platform', header: t('message.gameBusiness.order.globalPlatform'), width: '80px'},

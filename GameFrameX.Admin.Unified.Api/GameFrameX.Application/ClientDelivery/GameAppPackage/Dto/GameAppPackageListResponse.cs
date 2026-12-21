@@ -30,4 +30,10 @@ public class GameAppPackageListResponse
     /// 是否默认分包
     /// </summary>
     public bool IsDefault { get; set; }
+
+    /// <summary>母包编号。</summary>
+    public long? ParentPackageId { get; set; }
+
+    /// <summary>当前分包配置模式。</summary>
+    public GameFrameX.Entity.Enum.InheritanceModeEnum PlatformInheritanceMode { get; set; }
 }

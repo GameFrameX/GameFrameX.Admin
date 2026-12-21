@@ -147,6 +147,7 @@ public class GameRoleController : BaseController<GameRoleEntity>
         if (respPlayerCreate.IsSuccess)
         {
             var entity = input.Adapt<GameRoleEntity>();
+            entity.IsSandbox = false;
             entity.Id = respPlayerCreate.Data.PlayerInfo.Id;
             entity.Level = (int)respPlayerCreate.Data.PlayerInfo.Level;
             entity.CreatedTime = TimerHelper.UnixTimeSeconds();

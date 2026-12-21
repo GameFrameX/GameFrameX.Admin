@@ -534,6 +534,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                 property.SetValue(row, string.Empty);
         }
 
+        if (row is GameOrderEntity order) await OrderPackageFixture.BindAsync(_fixture.Database.Db, order);
         await _fixture.Database.Db.Insertable(row).ExecuteCommandAsync();
         return row;
     }

@@ -544,15 +544,6 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         if (package == null) return null;
         var code = "web_shop_params:" + package.Id;
         var config = await _systemConfigService.GetAsync(x => x.Code == code);
-        if (config == null)
-        {
-            var applications = await database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ClearFilter().Take(2).ToListAsync();
-            if (applications.Count != 1 || applications[0].Id != package.ApplicationId || applications[0].IsDeleted != false) return null;
-            var count = await database.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
-                .CountAsync(x => x.IsEnabled == true && x.IsDeleted == false);
-            if (count != 1) return null;
-            config = await _systemConfigService.GetAsync(x => x.Code == "web_shop_params");
-        }
         return config == null ? null : JsonHelper.Deserialize<GameWebConfig>(config.Value);
     }
 

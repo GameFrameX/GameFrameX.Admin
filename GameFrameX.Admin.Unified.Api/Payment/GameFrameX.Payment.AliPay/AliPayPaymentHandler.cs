@@ -77,12 +77,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                 TimeoutExpress = "30m",
                 TotalAmount = FormatAmount(entity.Amount),
                 ProductCode = settings.AliPayProductCode,
-                PassbackParams = JsonHelper.Serialize(new
-                {
-                    playerId = entity.PlayerId,
-                    entity.AreaId,
-                    entity.OrderId,
-                }),
+                PassbackParams = entity.OrderId,
             };
 
             request.SetBizModel(model);

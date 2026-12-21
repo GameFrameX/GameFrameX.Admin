@@ -42,7 +42,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
         db.SeedGoods(11, configId: 90011);
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson("https://client.example.test"));
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson("https://client.example.test"));
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -72,7 +72,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
         db.SeedGoods(11, configId: 90011);
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson("https://client.example.test/api/GameWebShop/NotifyWebShop/123/456/7001")); // c406-keep
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson("https://client.example.test/api/GameWebShop/NotifyWebShop/123/456/7001")); // c406-keep
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -101,7 +101,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
         db.SeedGoods(11, configId: 90011);
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson("https://client.example.test/pay/notify"));
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson("https://client.example.test/pay/notify"));
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -131,7 +131,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
         db.SeedGoods(11, configId: 90011);
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var controller = CreateController(db);
         CommerceTestContext.Attach(controller, db);
 
@@ -157,7 +157,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", ItemJson());
         db.SeedGoods(11, configId: 90011);
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -186,7 +186,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -214,7 +214,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -245,7 +245,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedGoods(12, configId: 90012);
         // 下单后商品被修改（换成 goods 12）并下架：发货仍按订单快照（goods 11）
         db.SeedWebShop(5001, "6.50", JsonHelper.Serialize(new[] { new PropertyItemResponse { Id = 12, ItemId = 12, Count = 9, }, }), isUp: false);
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -274,7 +274,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         handler.SetJson("/game/api/post_mail", HttpJsonResultData<GameWebShpBuySendMailResponse>.Fail("游戏服邮件网关不可用").ToString());
         var controller = CreateController(db, handler);
@@ -313,7 +313,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -342,7 +342,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -369,7 +369,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);
@@ -398,7 +398,7 @@ public sealed class ClientApiWebShopEndpointTests
         db.SeedRole(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
-        db.SeedSystemConfig("web_shop_params", WebShopConfigJson());
+        db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopConfigJson());
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var controller = CreateController(db, handler);
         CommerceTestContext.Attach(controller, db);

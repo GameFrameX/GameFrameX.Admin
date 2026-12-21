@@ -129,7 +129,12 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             if (NextFulfillCode is { } forced)
             {
                 NextFulfillCode = null;
-                return Json(new PurchaseOrderFulfillAcknowledgement { Code = forced, Message = "injected" });
+                return Json(new PurchaseOrderFulfillAcknowledgement
+                {
+                    SchemaVersion = 1, Code = forced, Message = "injected", FulfillmentKey = key,
+                    OrderId = root.GetProperty("orderId").GetString(), GrantDigest = grantDigest,
+                    Granted = false, Final = forced == PurchaseOrderFulfillmentProtocol.CodeRejected
+                });
             }
 
             var fresh = !_receipts.ContainsKey(key);
