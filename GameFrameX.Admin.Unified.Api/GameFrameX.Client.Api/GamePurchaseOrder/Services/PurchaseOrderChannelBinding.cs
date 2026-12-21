@@ -28,10 +28,12 @@ public sealed class PurchaseOrderChannelBinding : IPurchaseOrderChannelBinding
     {
         var issuedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var executeResult = await _database.Updateable<GamePurchaseOrderEntity>()
-            .SetColumns(row => new GamePurchaseOrderEntity { ChannelPayerDigest = payerDigest, MerchantScope = merchantScope })
+            .SetColumns(row => row.ChannelPayerDigest == payerDigest)
             .Where(row => row.Id == order.Id && row.ApplicationId == order.ApplicationId && row.Environment == order.Environment
                 && row.PaymentState == PurchaseOrderPaymentState.PendingPayment && row.ExpiresAt > issuedAt && row.RefundState == PurchaseOrderRefundState.None
-                && ((row.ChannelPayerDigest == null && row.MerchantScope == "") || (row.ChannelPayerDigest == payerDigest && row.MerchantScope == merchantScope)))
+                && row.SourcePackageId == order.SourcePackageId && row.EffectivePackageId == order.EffectivePackageId
+                && row.PaymentConfigVersionId == order.PaymentConfigVersionId && row.ChannelConfigRevision == order.PaymentConfigVersionId
+                && row.MerchantScope == merchantScope && (row.ChannelPayerDigest == null || row.ChannelPayerDigest == payerDigest))
             .ExecuteCommandAsync(cancellationToken);
         return executeResult == 1;
     }

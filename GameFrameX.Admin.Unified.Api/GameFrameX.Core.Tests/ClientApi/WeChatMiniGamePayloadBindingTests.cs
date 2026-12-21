@@ -60,7 +60,7 @@ public sealed class WeChatMiniGamePayloadBindingTests
         Assert.Null(payload);
         var stored = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
         Assert.Null(stored.ChannelPayerDigest);
-        Assert.Equal(string.Empty, stored.MerchantScope);
+        Assert.Equal(options.MerchantScope, stored.MerchantScope);
     }
 
     [Fact]
@@ -93,12 +93,12 @@ public sealed class WeChatMiniGamePayloadBindingTests
         Assert.Null(payload);
     }
 
-    /// <summary>建单后清掉签发时写入的付款人摘要与商户作用域，得到一笔待支付、未过期的未绑定订单。</summary>
+    /// <summary>建单后只清掉签发时写入的付款人摘要，保留建单商户，得到一笔待支付、未过期的未绑定订单。</summary>
     private static async Task<GamePurchaseOrderEntity> UnboundOrderAsync(ClientApiTestDb db)
     {
         var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
         await db.MainDb.Updateable<GamePurchaseOrderEntity>()
-            .SetColumns(row => new GamePurchaseOrderEntity { ChannelPayerDigest = null, MerchantScope = "" })
+            .SetColumns(row => new GamePurchaseOrderEntity { ChannelPayerDigest = null })
             .Where(row => row.Id == order.Id).ExecuteCommandAsync();
         return await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
     }

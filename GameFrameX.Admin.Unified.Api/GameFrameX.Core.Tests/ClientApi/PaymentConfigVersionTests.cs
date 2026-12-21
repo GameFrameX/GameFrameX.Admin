@@ -63,7 +63,8 @@ public sealed class PaymentConfigVersionTests
             order.PaymentState = "pendingPayment";
             order.DeliveryState = order.RefundState = "none";
             order.ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
-            order.PaymentConfigVersionId = original.VersionId;
+            order.PaymentConfigVersionId = order.ChannelConfigRevision = original.VersionId;
+            order.MerchantScope = original.MerchantScope;
             await db.MainDb.Insertable(order).ExecuteCommandAsync();
             var push = source.PushCredentials(app, 7001).ToArray();
             Assert.Contains(push, x => x.MessagePushToken == original.MessagePushToken);
@@ -83,6 +84,15 @@ public sealed class PaymentConfigVersionTests
             child.PlatformInheritanceMode = InheritanceModeEnum.Disable;
             await db.MainDb.Updateable(child).ExecuteCommandAsync();
             Assert.Null(source.FindPayment(app, 7002, "sandbox"));
+            db.InitBusinessTables(typeof(GameOrderEntity));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => PaymentVersions.RevokeAsync(db.MainDb, app, config.Id, current.VersionId));
+            var revoke = await db.MainDb.Ado.UseTranAsync(() => PaymentVersions.RevokeAsync(db.MainDb, app, config.Id, current.VersionId));
+            Assert.True(revoke.IsSuccess, revoke.ErrorMessage);
+            var disabled = db.MainDb.Queryable<GamePaymentConfigEntity>().ClearFilter().Single(c => c.Id == config.Id);
+            Assert.Null(disabled.CurrentVersionId);
+            Assert.False(disabled.IsEnabled);
+            Assert.Null(source.FindBound(app, 7001, 7001, "sandbox", current.VersionId));
+            Assert.Equal(original.AppKey, source.FindBound(app, 7001, 7001, "sandbox", original.VersionId)?.AppKey);
         }
         finally { Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, oldKey); }
     }

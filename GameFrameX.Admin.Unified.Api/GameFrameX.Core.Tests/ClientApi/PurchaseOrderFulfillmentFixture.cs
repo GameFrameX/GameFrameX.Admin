@@ -93,6 +93,7 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
         return new PurchaseOrderPaymentFact
         {
             Channel = order.Channel,
+            MerchantScope = order.MerchantScope,
             OutTradeNo = order.PublicOrderId,
             ProviderTransactionId = transactionId ?? "txn-" + order.PublicOrderId,
             AmountMinor = amountMinor ?? order.AmountMinor,

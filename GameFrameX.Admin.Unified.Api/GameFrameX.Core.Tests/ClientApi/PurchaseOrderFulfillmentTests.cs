@@ -331,6 +331,34 @@ public sealed class PurchaseOrderFulfillmentTests
     }
 
     [Fact]
+    public async Task UnknownThenFinalNegativeReceipt_RetriesOnlyAfterProof()
+    {
+        using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
+        var order = await fixture.CreatePaidOrderAsync();
+        fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeUnknown;
+        var dispatcher = fixture.CreateDispatcher();
+        await dispatcher.DispatchDueAsync("send");
+        fixture.GameServer.QueryResult = new PurchaseOrderFulfillAcknowledgement
+        {
+            SchemaVersion = 1, Code = PurchaseOrderFulfillmentProtocol.CodeRejected,
+            Final = true, Granted = false, FulfillmentKey = order.FulfillmentKey,
+            GrantDigest = order.GrantDigest, OrderId = order.PublicOrderId
+        };
+        fixture.Clock.AdvanceSeconds(5);
+        await dispatcher.DispatchDueAsync("check");
+        Assert.Equal(1, fixture.GameServer.FulfillCalls);
+        Assert.Equal(1, fixture.GameServer.ReceiptCalls);
+        var retry = await fixture.IntentAsync(order);
+        Assert.Equal(PurchaseOrderDeliveryState.Pending, retry.State);
+        Assert.Equal(1, retry.AttemptCount);
+        fixture.Clock.AdvanceSeconds(5);
+        await dispatcher.DispatchDueAsync("retry");
+        Assert.Equal(2, fixture.GameServer.FulfillCalls);
+        Assert.Equal(1, fixture.GameServer.ReceiptCount);
+        Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
+    }
+
+    [Fact]
     public async Task ExplicitFailure_UsesThreeRetriesAndOneFulfillmentKey()
     {
         using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();

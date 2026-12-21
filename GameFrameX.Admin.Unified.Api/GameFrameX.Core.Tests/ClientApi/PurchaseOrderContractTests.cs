@@ -290,12 +290,17 @@ public sealed class PurchaseOrderContractTests
             var orders = await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync();
             var order = Assert.Single(orders);
             Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            Assert.True(order.ChannelConfigRevision is > 0);
+            Assert.Equal(order.PaymentConfigVersionId, order.ChannelConfigRevision);
+            Assert.False(string.IsNullOrWhiteSpace(order.MerchantScope));
             var duplicate = new GamePurchaseOrderEntity
             {
                 Id = 123456789,
                 SourcePackageId = order.SourcePackageId,
                 EffectivePackageId = order.EffectivePackageId,
                 PaymentConfigVersionId = order.PaymentConfigVersionId,
+                ChannelConfigRevision = order.ChannelConfigRevision,
+                MerchantScope = order.MerchantScope,
                 ApplicationId = order.ApplicationId,
                 Environment = order.Environment,
                 AccountId = order.AccountId,

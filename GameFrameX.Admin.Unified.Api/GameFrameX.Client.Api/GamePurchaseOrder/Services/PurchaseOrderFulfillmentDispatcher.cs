@@ -152,9 +152,17 @@ public sealed class PurchaseOrderFulfillmentDispatcher
                 return;
             }
 
-            // 查回执请求被拒不等于原发货失败，禁止自动补发。
+            // 只有与原单、发货标识、奖励摘要全部匹配的终局未发放回执才允许重投。
+            // 查询本身不占用发货次数。领取的快照已含上次实际投递。
+            if (receiptVerdict == Verdict.Rejected)
+            {
+                var exhausted = intent.AttemptCount >= 4;
+                await ScheduleAsync(intent, order, exhausted ? "retry-exhausted" : "rejected", receipt, now,
+                    review: exhausted, confirmedFailure: true);
+                return;
+            }
             await ScheduleAsync(intent, order, receipt.Error ?? "receipt-unconfirmed", receipt, now,
-                receiptVerdict is Verdict.Review or Verdict.Rejected);
+                receiptVerdict == Verdict.Review);
             return;
         }
 
@@ -254,7 +262,9 @@ public sealed class PurchaseOrderFulfillmentDispatcher
         }
 
         var retries = _options.FulfillmentRetrySeconds;
-        var delay = retries.Length == 0 ? 30 : retries[Math.Min(intent.AttemptCount, retries.Length - 1)];
+        var retryIndex = confirmedFailure && intent.State == PurchaseOrderDeliveryState.AwaitingReceipt
+            ? Math.Max(0, intent.AttemptCount - 1) : intent.AttemptCount;
+        var delay = retries.Length == 0 ? 30 : retries[Math.Min(retryIndex, retries.Length - 1)];
         var state = review ? PurchaseOrderDeliveryState.Review :
             confirmedFailure ? PurchaseOrderDeliveryState.Pending : PurchaseOrderDeliveryState.AwaitingReceipt;
         var transaction = await _database.Ado.UseTranAsync(async () =>

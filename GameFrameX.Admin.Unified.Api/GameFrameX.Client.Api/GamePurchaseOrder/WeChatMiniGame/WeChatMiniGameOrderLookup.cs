@@ -42,8 +42,9 @@ public sealed class WeChatMiniGameOrderLookup
                 .OrderBy(order => order.LastChannelQueryAt ?? 0).OrderBy(order => order.Id).Take(8).ToListAsync(cancellationToken);
             foreach (var order in orders)
             {
-                var options = _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId,
-                    order.Environment, order.PaymentConfigVersionId);
+                var options = order.ChannelConfigRevision is > 0 && order.ChannelConfigRevision == order.PaymentConfigVersionId
+                    ? _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId,
+                        order.Environment, order.ChannelConfigRevision) : null;
 
                 var claimed = await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.LastChannelQueryAt == now)
                     .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&

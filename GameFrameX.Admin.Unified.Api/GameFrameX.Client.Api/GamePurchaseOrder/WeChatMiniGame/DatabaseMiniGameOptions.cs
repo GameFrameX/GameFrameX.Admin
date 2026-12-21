@@ -37,7 +37,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
             .Where(v => v.ApplicationId == applicationId && v.PayChannel == "wechatminigame" && v.RevokedTime == null && v.IsDeleted == false)
             .Where(v => SqlFunc.Subqueryable<GamePurchaseOrderEntity>().Where(o =>
                 o.ApplicationId == applicationId && o.SourcePackageId == packageId && o.EffectivePackageId == v.PackageId &&
-                o.PaymentConfigVersionId == v.Id && o.Channel == "wechatminigame" && o.IsDeleted == false &&
+                o.PaymentConfigVersionId == v.Id && o.ChannelConfigRevision == v.Id && o.Channel == "wechatminigame" && o.IsDeleted == false &&
                 (o.PaidAt != null || o.ExpiresAt > now)).Any()).ToList();
         foreach (var row in versions)
         {

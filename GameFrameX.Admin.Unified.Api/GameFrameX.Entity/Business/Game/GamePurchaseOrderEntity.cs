@@ -43,6 +43,9 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     /// <summary>不可变支付配置版本主键。</summary>
     public long? PaymentConfigVersionId { get; set; }
 
+    /// <summary>小游戏条目修订索引与不可变凭据共用主键，不受业务版本序号或环境切换影响。</summary>
+    public long? ChannelConfigRevision { get; set; }
+
     /// <summary>实际提供支付配置的分包，继承时为母包。</summary>
     [SugarColumn(DefaultValue = "0")]
     public long EffectivePackageId { get; set; }

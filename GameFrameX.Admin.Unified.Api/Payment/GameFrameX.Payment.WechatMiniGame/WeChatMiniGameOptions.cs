@@ -81,10 +81,10 @@ public sealed class WeChatMiniGameOptions
     public string OfferId { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商户作用域：由应用标识与 OfferId 派生（JSON 数组的 SHA-256 大写十六进制）；签发支付载荷时绑定到待支付订单，回调与查单据此核对订单归属。
+    /// 商户作用域：由应用标识与 OfferId 派生（JSON 数组的 SHA-256 大写十六进制）；建单事务内绑定到待支付订单，回调与查单据此核对订单归属。
     /// </summary>
     /// <remarks>
-    /// Gets the merchant scope derived from the application identifier and the OfferId pair (upper-case SHA-256 hex of the JSON array). It is bound to the pending order when a payment payload is issued and is what callbacks and order look-ups compare against.
+    /// Gets the merchant scope derived from the application identifier and the OfferId pair (upper-case SHA-256 hex of the JSON array). It is bound to the pending order when the order is created and is what callbacks and order look-ups compare against.
     /// </remarks>
     /// <value>商户作用域 / Merchant scope</value>
     public string MerchantScope => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(

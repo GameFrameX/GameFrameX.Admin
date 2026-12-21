@@ -57,6 +57,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
 
     /// <summary>下一次履约请求的应答码覆盖（2 未知、3 拒绝、4 需核对）。</summary>
     public int? NextFulfillCode { get; set; }
+    public PurchaseOrderFulfillAcknowledgement? QueryResult { get; set; }
 
     /// <summary>下一次应答把 orderId 改为错误值，模拟错回执。</summary>
     public bool TamperNextAckOrderId { get; set; }
@@ -170,6 +171,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             return Json(ack);
         }
 
+        if (QueryResult != null) return Json(QueryResult);
         if (!_receipts.TryGetValue(key, out var receipt))
         {
             return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeUnknown, Message = "no record" });

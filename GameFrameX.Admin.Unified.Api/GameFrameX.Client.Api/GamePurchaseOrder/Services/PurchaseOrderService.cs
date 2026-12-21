@@ -227,6 +227,8 @@ public sealed class PurchaseOrderService
                 SourcePackageId = scope.SourcePackageId,
                 EffectivePackageId = payment?.EffectivePackageId ?? scope.SourcePackageId,
                 PaymentConfigVersionId = payment?.VersionId,
+                ChannelConfigRevision = payment?.VersionId,
+                MerchantScope = payment?.MerchantScope ?? string.Empty,
                 Environment = scope.Environment,
                 AccountId = scope.AccountId,
                 PlayerId = scope.PlayerId,

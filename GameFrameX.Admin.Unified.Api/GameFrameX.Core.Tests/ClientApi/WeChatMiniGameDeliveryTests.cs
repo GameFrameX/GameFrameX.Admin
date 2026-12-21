@@ -190,6 +190,7 @@ public sealed class WeChatMiniGameDeliveryTests
             SourcePackageId = CommerceTestContext.PackageId,
             EffectivePackageId = CommerceTestContext.PackageId,
             PaymentConfigVersionId = 801,
+            ChannelConfigRevision = 801,
             Environment = "sandbox",
             AccountId = "1001",
             PlayerId = "3001",

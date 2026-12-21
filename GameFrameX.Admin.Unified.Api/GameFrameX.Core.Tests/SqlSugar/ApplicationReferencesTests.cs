@@ -35,7 +35,27 @@ public sealed class ApplicationReferencesTests
             using var command = new NpgsqlCommand(sql, connection);
             Assert.Equal(state, Assert.Throws<PostgresException>(() => command.ExecuteNonQuery()).SqlState);
         }
+        // 重新经过已初始化库的启动门禁，验证不会重建或丢失约束。
+        OwnershipMigrationDatabaseGate.EnsureReady(config);
         ApplicationReferences.Ensure(db, false);
+        void Unique(string table, string index, string columns)
+        {
+            var definition = db.Ado.GetString("select indexdef from pg_indexes where schemaname=current_schema() and tablename=@table and indexname=@name",
+                new SugarParameter("@table", table), new SugarParameter("@name", index));
+            output.WriteLine(definition);
+            Assert.StartsWith("CREATE UNIQUE INDEX ", definition);
+            Assert.EndsWith($" USING btree ({columns})", definition);
+        }
+        Unique("game_payment_config_entity", "ux_game_payment_config_slot", "application_id, package_id, pay_channel, is_sandbox");
+        Unique("game_payment_config_version_entity", "ux_payment_version_number", "config_id, version_number");
+        Unique("game_purchase_order_entity", "ux_game_purchase_order_request", "application_id, account_id, client_request_id");
+        Unique("game_purchase_order_we_chat_session_entity", "ux_game_purchase_order_wechat_session", "application_id, package_id, app_id, open_id");
+        foreach (var reference in ApplicationReferences.Inventory(db))
+        {
+            var foreignKeys = db.Ado.GetInt("select count(*) from pg_constraint where contype='f' and conrelid=to_regclass(@table) and conname like 'fk_business_%'",
+                new SugarParameter("@table", reference.Table));
+            Assert.Equal(reference.Physical ? 1 + reference.Packages.Length : 0, foreignKeys);
+        }
         Reject("update game_payment_config_entity set package_id=0", "23514");
         Reject("update game_payment_config_entity set application_id=102", "23503");
         db.Insertable(new GamePaymentConfigVersionEntity { Id = 401, ApplicationId = 101, PackageId = 201,

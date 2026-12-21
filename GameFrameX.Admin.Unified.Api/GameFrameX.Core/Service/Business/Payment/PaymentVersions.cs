@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 using SqlSugar;
 
 namespace GameFrameX.Core.Service.Business;
@@ -58,14 +59,16 @@ public static class PaymentVersions
         }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var previous = config.CurrentVersionId;
-        long number = 1;
+        var latest = await db.Queryable<GamePaymentConfigVersionEntity>().ClearFilter().Where(v => v.ConfigId == config.Id)
+            .OrderByDescending(v => v.VersionNumber).FirstAsync();
+        long number = checked((latest?.VersionNumber ?? 0) + 1);
         if (previous != null)
         {
             var current = await db.Queryable<GamePaymentConfigVersionEntity>().SingleAsync(v => v.Id == previous && v.ConfigId == config.Id &&
                 v.ApplicationId == config.ApplicationId && v.PackageId == config.PackageId && v.PayChannel == config.PayChannel &&
                 v.IsSandbox == config.IsSandbox && v.RevokedTime == null);
             if (current == null) throw new InvalidOperationException("配置维度不可变，请新增配置");
-            number = checked(current.VersionNumber + 1);
+            if (current.Id != latest?.Id) throw new InvalidOperationException("当前版本指针已失效");
             if (await db.Updateable<GamePaymentConfigVersionEntity>().SetColumns(v => v.SupersededTime == now)
                 .Where(v => v.Id == previous && v.SupersededTime == null).ExecuteCommandAsync() != 1)
                 throw new InvalidOperationException("配置已被其他操作员更新");
@@ -82,5 +85,36 @@ public static class PaymentVersions
             .Where(c => c.Id == config.Id && c.CurrentVersionId == previous).ExecuteCommandAsync();
         if (changed != 1) throw new InvalidOperationException("版本指针已变更");
         config.CurrentVersionId = version.Id;
+    }
+
+    /// <summary>供已授权的维护事务使用。停用并清空当前指针，不改写或删除历史凭据。</summary>
+    public static async Task RevokeAsync(ISqlSugarClient db, long applicationId, long configId, long versionId)
+    {
+        if (db.Ado.Transaction == null || applicationId <= 0 || configId <= 0 || versionId <= 0)
+            throw new InvalidOperationException("作废版本需要有效的应用和维护事务");
+        var config = await db.Queryable<GamePaymentConfigEntity>().ClearFilter().SingleAsync(c =>
+            c.Id == configId && c.ApplicationId == applicationId);
+        if (config == null) throw new InvalidOperationException("支付配置不存在");
+        var version = await db.Queryable<GamePaymentConfigVersionEntity>().ClearFilter().SingleAsync(v =>
+            v.Id == versionId && v.ApplicationId == applicationId && v.ConfigId == configId && v.RevokedTime == null);
+        if (version == null) throw new InvalidOperationException("版本已失效");
+        // 保守地保留全部尚未关单及已付原单的查询、退款与发货能力。
+        if (await db.Queryable<GameOrderEntity>().ClearFilter().AnyAsync(o => o.PaymentConfigVersionId == versionId &&
+            o.Status != OrderStatusEnum.Voided && o.Status != OrderStatusEnum.Refunded))
+            throw new InvalidOperationException("仍有订单使用该支付版本");
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (config.CurrentVersionId == versionId)
+        {
+            var changed = await db.Updateable<GamePaymentConfigEntity>()
+                .SetColumns(c => new GamePaymentConfigEntity { CurrentVersionId = null, IsEnabled = false })
+                .Where(c => c.Id == configId && c.ApplicationId == applicationId && c.CurrentVersionId == versionId)
+                .ExecuteCommandAsync();
+            if (changed != 1) throw new InvalidOperationException("版本指针已变更");
+        }
+        var superseded = version.SupersededTime ?? now;
+        var revoked = await db.Updateable<GamePaymentConfigVersionEntity>()
+            .SetColumns(v => new GamePaymentConfigVersionEntity { RevokedTime = now, SupersededTime = superseded })
+            .Where(v => v.Id == versionId && v.ConfigId == configId && v.RevokedTime == null).ExecuteCommandAsync();
+        if (revoked != 1) throw new InvalidOperationException("版本已失效");
     }
 }
