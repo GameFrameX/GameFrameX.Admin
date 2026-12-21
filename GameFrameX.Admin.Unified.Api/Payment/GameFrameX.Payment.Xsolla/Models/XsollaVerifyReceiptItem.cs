@@ -7,32 +7,55 @@
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// Xsolla 验证收据中的商品项
+/// Xsolla 支付回执验证结果中的商品项。
 /// </summary>
+/// <remarks>
+/// A purchased item in the Xsolla payment receipt verification result.
+/// </remarks>
 public class XsollaVerifyReceiptItem
 {
     /// <summary>
-    /// 商品 SKU
+    /// 商品 SKU。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product SKU.
+    /// </remarks>
+    /// <value>商品 SKU / Product SKU</value>
     public string Sku { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商品名称
+    /// 商品名称。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product name.
+    /// </remarks>
+    /// <value>商品名称 / Product name</value>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商品数量
+    /// 商品数量。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product quantity.
+    /// </remarks>
+    /// <value>商品数量 / Product quantity</value>
     public int Quantity { get; set; }
 
     /// <summary>
-    /// 商品价格
+    /// 商品价格。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product price.
+    /// </remarks>
+    /// <value>商品价格 / Product price</value>
     public decimal Price { get; set; }
 
     /// <summary>
-    /// 价格货币
+    /// 价格货币。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the currency of the price.
+    /// </remarks>
+    /// <value>价格货币 / Price currency</value>
     public string Currency { get; set; } = string.Empty;
 }

@@ -7,12 +7,19 @@
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// Xsolla交易购买信息
+/// Xsolla 交易购买信息。
 /// </summary>
+/// <remarks>
+/// Purchase information of an Xsolla transaction.
+/// </remarks>
 public class XsollaTransactionPurchase
 {
     /// <summary>
-    /// 商品列表
+    /// 商品列表。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the list of purchased items.
+    /// </remarks>
+    /// <value>商品列表 / List of purchased items</value>
     public List<XsollaTransactionItem> Items { get; set; } = new();
 }

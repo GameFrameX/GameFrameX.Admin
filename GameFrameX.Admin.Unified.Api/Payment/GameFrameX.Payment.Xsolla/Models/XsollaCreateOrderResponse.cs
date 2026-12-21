@@ -9,8 +9,12 @@ using GameFrameX.Payment.Abstract;
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// 表示 Xsolla 创建订单的结果，继承自 BaseCreateOrderResponse。
+/// Xsolla 创建订单的结果，继承自 <see cref="BaseCreateOrderResponse"/>，不额外增加字段。
 /// </summary>
+/// <remarks>
+/// The Xsolla order creation result. It derives from <see cref="BaseCreateOrderResponse"/> and adds no fields.
+/// <para>When an order is created, Token is the Xsolla payment token, OrderId is the Xsolla order ID and IsNeedPay is <c>true</c>.</para>
+/// </remarks>
 public class XsollaCreateOrderResponse : BaseCreateOrderResponse
 {
 }

@@ -14,24 +14,36 @@ using GameFrameX.Payment.Xsolla.Reports.Transactions;
 namespace GameFrameX.Payment.Xsolla.Refund;
 
 /// <summary>
-/// Xsolla 退款管理器（恢复自 7c23840c 之前的 Reports/Transactions/RefundManager 并适配当前代码）。
-/// <para>主动退款：PUT https://api.xsolla.com/merchant/v2/merchants/{merchantId}/reports/transactions/{transactionId}/refund（Basic 认证）。</para>
-/// <para>与原实现的差异：鉴权 header 挂在 HttpRequestMessage 上（原实现写 HttpClient.DefaultRequestHeaders，
-/// IHttpClientFactory 复用实例时会叠加 Authorization 头导致 401）。</para>
+/// Xsolla 退款管理器：按渠道交易号发起全额退款，并通过交易报表查询退款状态。
+/// <para>主动退款调用 <c>PUT https://api.xsolla.com/merchant/v2/merchants/{merchantId}/reports/transactions/{transactionId}/refund</c>，使用 Basic 认证。</para>
+/// <para>鉴权头挂在请求消息上而不是 <see cref="HttpClient.DefaultRequestHeaders"/>，这样工厂复用的 <see cref="HttpClient"/> 不会叠加 Authorization 头。</para>
 /// </summary>
+/// <remarks>
+/// Xsolla refund manager: initiates full refunds by channel transaction ID and queries the refund status through the transaction report.
+/// <para>A proactive refund calls <c>PUT https://api.xsolla.com/merchant/v2/merchants/{merchantId}/reports/transactions/{transactionId}/refund</c> with Basic authentication.</para>
+/// <para>The Authorization header is attached to the request message rather than to <see cref="HttpClient.DefaultRequestHeaders"/>, so an <see cref="HttpClient"/> reused by a factory does not accumulate Authorization headers.</para>
+/// </remarks>
 public sealed class XsollaRefundManager : IRefundManager
 {
     /// <summary>
-    /// 渠道名称（与 XsollaPayOptionSetting 的 [PaymentChannel("xsolla")] 对齐）。
+    /// 支付渠道名称，固定为 "xsolla"。
     /// </summary>
+    /// <remarks>
+    /// Gets the payment channel name, fixed to "xsolla".
+    /// </remarks>
+    /// <value>支付渠道名称 / Payment channel name</value>
     public string ChannelName
     {
         get { return "xsolla"; }
     }
 
     /// <summary>
-    /// Xsolla 支持商家主动发起退款。
+    /// 是否支持商家主动发起退款。Xsolla 支持，固定为 <c>true</c>。
     /// </summary>
+    /// <remarks>
+    /// Gets a value indicating whether merchant-initiated refunds are supported. Xsolla supports them, so this is always <c>true</c>.
+    /// </remarks>
+    /// <value>是否支持商家主动发起退款 / Whether merchant-initiated refunds are supported</value>
     public bool SupportsProactiveRefund
     {
         get { return true; }
@@ -40,6 +52,16 @@ public sealed class XsollaRefundManager : IRefundManager
     /// <summary>
     /// 发起 Xsolla 退款（全额）。
     /// </summary>
+    /// <remarks>
+    /// Initiates a full Xsolla refund.
+    /// <para>Amount and currency in the context are not sent; Xsolla refunds the whole transaction. A wrong option setting type, an empty transaction ID or a non-success response returns a failed result instead of throwing.</para>
+    /// </remarks>
+    /// <param name="context">渠道退款入参聚合，仅使用渠道交易号与退款说明 / Refund input aggregate; only the channel transaction ID and the refund description are used</param>
+    /// <param name="optionSetting">渠道支付配置，须为 <see cref="XsollaPayOptionSetting"/> / Channel option setting; must be a <see cref="XsollaPayOptionSetting"/></param>
+    /// <param name="httpClient">HTTP 客户端 / HTTP client</param>
+    /// <returns>退款发起结果（含渠道原始响应，供审计留档） / The refund initiation result, including the raw channel response for audit records</returns>
+    /// <exception cref="ArgumentNullException">当 <paramref name="context"/>、<paramref name="optionSetting"/> 或 <paramref name="httpClient"/> 为 null 时抛出 / Thrown when <paramref name="context"/>, <paramref name="optionSetting"/> or <paramref name="httpClient"/> is null</exception>
+    /// <exception cref="HttpRequestException">当请求因网络或传输错误失败时抛出 / Thrown when the request fails because of a network or transport error</exception>
     public async Task<PaymentChannelRefundResponse> RefundAsync(RefundOrderContext context, IPaymentOptionSetting optionSetting, HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -73,8 +95,19 @@ public sealed class XsollaRefundManager : IRefundManager
     }
 
     /// <summary>
-    /// 查询 Xsolla 交易退款状态（Reports/Transactions/Search 按交易号查询，status 字段归一）。
+    /// 查询 Xsolla 交易退款状态：按交易号调用交易报表查询，并把报表中的 status 字段归一为 <see cref="RefundChannelStatusEnum"/>。
     /// </summary>
+    /// <remarks>
+    /// Queries the Xsolla refund status of a transaction: searches the transaction report by transaction ID and normalizes its status field to <see cref="RefundChannelStatusEnum"/>.
+    /// <para>The query always targets the production report endpoint. A wrong option setting type, an empty transaction ID, a non-array response, a response without the transaction or an unparsable response returns a failed result instead of throwing.</para>
+    /// </remarks>
+    /// <param name="context">渠道退款入参聚合，仅使用渠道交易号 / Refund input aggregate; only the channel transaction ID is used</param>
+    /// <param name="optionSetting">渠道支付配置，须为 <see cref="XsollaPayOptionSetting"/> / Channel option setting; must be a <see cref="XsollaPayOptionSetting"/></param>
+    /// <param name="httpClient">HTTP 客户端 / HTTP client</param>
+    /// <returns>退款状态查询结果 / The refund status query result</returns>
+    /// <exception cref="ArgumentNullException">当 <paramref name="context"/>、<paramref name="optionSetting"/> 或 <paramref name="httpClient"/> 为 null 时抛出 / Thrown when <paramref name="context"/>, <paramref name="optionSetting"/> or <paramref name="httpClient"/> is null</exception>
+    /// <exception cref="HttpRequestException">当报表查询请求因网络或传输错误失败时抛出 / Thrown when the report request fails because of a network or transport error</exception>
+    /// <exception cref="InvalidOperationException">当 <paramref name="httpClient"/> 已带有 Authorization 默认请求头、无法再次添加时抛出 / Thrown when <paramref name="httpClient"/> already has an Authorization default request header and it cannot be added again</exception>
     public async Task<PaymentChannelRefundQueryResponse> QueryRefundAsync(RefundOrderContext context, IPaymentOptionSetting optionSetting, HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -127,17 +160,30 @@ public sealed class XsollaRefundManager : IRefundManager
     }
 
     /// <summary>
-    /// Xsolla 无消费信息上报能力，显式失败。
+    /// 发送消费信息。Xsolla 无此能力，直接返回显式失败结果。
     /// </summary>
+    /// <remarks>
+    /// Sends consumption information. Xsolla has no such capability, so an explicit failure result is returned.
+    /// </remarks>
+    /// <param name="context">渠道退款入参聚合，未使用 / Refund input aggregate; unused</param>
+    /// <param name="optionSetting">渠道支付配置，未使用 / Channel option setting; unused</param>
+    /// <param name="httpClient">HTTP 客户端，未使用 / HTTP client; unused</param>
+    /// <returns>固定为携带“不支持消费信息上报”说明的失败结果 / Always a failed result stating that consumption information reporting is not supported</returns>
     public Task<PaymentChannelRefundResponse> SendConsumptionInformationAsync(RefundOrderContext context, IPaymentOptionSetting optionSetting, HttpClient httpClient)
     {
         return Task.FromResult(PaymentChannelRefundResponse.Fail("Xsolla 不支持消费信息上报（该能力仅 Apple App Store Server API 提供）"));
     }
 
     /// <summary>
-    /// Xsolla 交易状态归一：refunded→Refunded；partiallyRefunded→PartiallyRefunded；canceled（取消或已退款口径）→Refunded；
-    /// awaitingRefund→Pending；error→Failed；done→None；其余→Unknown。
+    /// Xsolla 交易状态归一：refunded、canceled 映射为 Refunded；partiallyRefunded 映射为 PartiallyRefunded；
+    /// awaitingRefund 映射为 Pending；error 映射为 Failed；done、created、processing、review 映射为 None；其余映射为 Unknown。
     /// </summary>
+    /// <remarks>
+    /// Normalizes an Xsolla transaction status: refunded and canceled map to Refunded; partiallyRefunded maps to PartiallyRefunded;
+    /// awaitingRefund maps to Pending; error maps to Failed; done, created, processing and review map to None; anything else maps to Unknown.
+    /// </remarks>
+    /// <param name="status">Xsolla 报表中的原始交易状态 / The raw transaction status from the Xsolla report</param>
+    /// <returns>归一后的渠道退款状态 / The normalized channel refund status</returns>
     private static RefundChannelStatusEnum MapStatus(string? status)
     {
         switch (status)
@@ -162,8 +208,13 @@ public sealed class XsollaRefundManager : IRefundManager
     }
 
     /// <summary>
-    /// Basic 认证头（merchantId:apiKey）挂请求消息，避免污染工厂复用的 HttpClient。
+    /// 为请求添加 Basic 认证头（merchantId:apiKey）。
     /// </summary>
+    /// <remarks>
+    /// Adds the Basic authorization header (merchantId:apiKey) to the request.
+    /// </remarks>
+    /// <param name="request">要添加认证头的请求消息 / The request message that receives the authorization header</param>
+    /// <param name="settings">提供商户 ID 与 API 密钥的支付配置 / The option setting that supplies the merchant ID and API key</param>
     private static void AddBasicAuthorization(HttpRequestMessage request, XsollaPayOptionSetting settings)
     {
         var base64String = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{settings.XsollaPaymentMerchantId}:{settings.XsollaPaymentApiKey}"));

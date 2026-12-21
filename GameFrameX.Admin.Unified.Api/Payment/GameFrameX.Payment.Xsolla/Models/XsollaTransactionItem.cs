@@ -7,27 +7,46 @@
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// Xsolla交易商品信息
+/// Xsolla 交易商品信息。
 /// </summary>
+/// <remarks>
+/// Item information of an Xsolla transaction purchase.
+/// </remarks>
 public class XsollaTransactionItem
 {
     /// <summary>
-    /// 商品SKU
+    /// 商品 SKU。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product SKU.
+    /// </remarks>
+    /// <value>商品 SKU / Product SKU</value>
     public string Sku { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商品名称
+    /// 商品名称。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product name.
+    /// </remarks>
+    /// <value>商品名称 / Product name</value>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商品数量
+    /// 商品数量。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product quantity.
+    /// </remarks>
+    /// <value>商品数量 / Product quantity</value>
     public int Quantity { get; set; }
 
     /// <summary>
-    /// 商品价格
+    /// 商品价格。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the product price.
+    /// </remarks>
+    /// <value>商品价格 / Product price</value>
     public XsollaTransactionAmount Price { get; set; } = new();
 }

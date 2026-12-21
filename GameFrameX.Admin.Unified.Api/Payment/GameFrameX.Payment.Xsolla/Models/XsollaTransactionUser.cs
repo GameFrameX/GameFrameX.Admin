@@ -7,22 +7,37 @@
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// Xsolla交易用户信息
+/// Xsolla 交易用户信息。
 /// </summary>
+/// <remarks>
+/// User information of an Xsolla transaction.
+/// </remarks>
 public class XsollaTransactionUser
 {
     /// <summary>
-    /// 用户ID
+    /// 用户 ID。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the user ID.
+    /// </remarks>
+    /// <value>用户 ID / User ID</value>
     public string Id { get; set; } = string.Empty;
 
     /// <summary>
-    /// 用户名
+    /// 用户名。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the user name.
+    /// </remarks>
+    /// <value>用户名 / User name</value>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// 用户邮箱
+    /// 用户邮箱。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the user email address.
+    /// </remarks>
+    /// <value>用户邮箱 / User email address</value>
     public string Email { get; set; } = string.Empty;
 }

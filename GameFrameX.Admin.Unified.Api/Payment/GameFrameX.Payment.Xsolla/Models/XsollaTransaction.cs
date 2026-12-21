@@ -7,52 +7,91 @@
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// Xsolla交易信息
+/// Xsolla 交易信息，对应交易接口返回的单条交易；属性按 snake_case 反序列化。
 /// </summary>
+/// <remarks>
+/// Xsolla transaction information, mapped from a single transaction returned by the transaction API; properties are deserialized in snake_case.
+/// </remarks>
 public class XsollaTransaction
 {
     /// <summary>
-    /// 交易ID
+    /// 交易 ID。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the Xsolla transaction ID.
+    /// </remarks>
+    /// <value>交易 ID / Transaction ID</value>
     public long TransactionId { get; set; }
 
     /// <summary>
-    /// 外部交易ID
+    /// 外部交易 ID，即游戏侧的订单号。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the external transaction ID, which is the order number on the game side.
+    /// </remarks>
+    /// <value>外部交易 ID / External transaction ID</value>
     public string ExternalId { get; set; } = string.Empty;
 
     /// <summary>
-    /// 用户信息
+    /// 用户信息。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the user information.
+    /// </remarks>
+    /// <value>用户信息 / User information</value>
     public XsollaTransactionUser User { get; set; } = new();
 
     /// <summary>
-    /// 交易状态
+    /// 交易状态，为 Xsolla 的原始状态字符串（如 done、paid、canceled、refunded）。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the transaction status as the raw Xsolla status string (such as done, paid, canceled or refunded).
+    /// </remarks>
+    /// <value>交易状态 / Transaction status</value>
     public string Status { get; set; } = string.Empty;
 
     /// <summary>
-    /// 交易金额信息
+    /// 交易金额信息。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the transaction amount information.
+    /// </remarks>
+    /// <value>交易金额信息 / Transaction amount information</value>
     public XsollaTransactionAmount Amount { get; set; } = new();
 
     /// <summary>
-    /// 购买信息
+    /// 购买信息。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the purchase information.
+    /// </remarks>
+    /// <value>购买信息 / Purchase information</value>
     public XsollaTransactionPurchase Purchase { get; set; } = new();
 
     /// <summary>
-    /// 创建时间
+    /// 创建时间。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the creation time.
+    /// </remarks>
+    /// <value>创建时间 / Creation time</value>
     public DateTime CreatedAt { get; set; }
 
     /// <summary>
-    /// 更新时间
+    /// 更新时间。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the last update time.
+    /// </remarks>
+    /// <value>更新时间 / Last update time</value>
     public DateTime UpdatedAt { get; set; }
 
     /// <summary>
-    /// 是否为沙盒环境
+    /// 是否为沙盒环境。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets a value indicating whether the transaction belongs to the sandbox environment.
+    /// </remarks>
+    /// <value>是否为沙盒环境 / Whether the transaction belongs to the sandbox environment</value>
     public bool IsSandbox { get; set; }
 }

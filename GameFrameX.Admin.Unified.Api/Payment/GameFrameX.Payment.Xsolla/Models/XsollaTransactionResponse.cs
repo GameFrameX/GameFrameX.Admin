@@ -7,17 +7,28 @@
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// Xsolla交易查询响应
+/// Xsolla 交易查询响应，对应交易接口返回的交易列表。
 /// </summary>
+/// <remarks>
+/// Xsolla transaction query response, mapped from the transaction list returned by the transaction API.
+/// </remarks>
 public class XsollaTransactionResponse
 {
     /// <summary>
-    /// 交易列表
+    /// 交易列表。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the transaction list.
+    /// </remarks>
+    /// <value>交易列表 / Transaction list</value>
     public List<XsollaTransaction> Transactions { get; set; } = new();
 
     /// <summary>
-    /// 总数量
+    /// 总数量。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the total number of transactions.
+    /// </remarks>
+    /// <value>总数量 / Total count</value>
     public int TotalCount { get; set; }
 }

@@ -8,25 +8,47 @@ using GameFrameX.Payment.Abstract;
 
 namespace GameFrameX.Payment.Xsolla.Models;
 
+/// <summary>
+/// Xsolla 订单列表查询参数。
+/// </summary>
+/// <remarks>
+/// Xsolla order list query parameters.
+/// </remarks>
 public sealed class OrderParamsGetList : IOrderParamsGetList
 {
     /// <summary>
-    /// 开始时间
+    /// 开始时间，按订单创建时间过滤。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the start time of the query range, filtering by order creation time.
+    /// </remarks>
+    /// <value>开始时间 / Start time</value>
     public DateTime StartTime { get; set; }
 
     /// <summary>
-    /// 结束时间
+    /// 结束时间，按订单创建时间过滤。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the end time of the query range, filtering by order creation time.
+    /// </remarks>
+    /// <value>结束时间 / End time</value>
     public DateTime EndTime { get; set; }
 
     /// <summary>
-    /// 偏移量
+    /// 偏移量。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the paging offset.
+    /// </remarks>
+    /// <value>偏移量 / Paging offset</value>
     public int Offset { get; set; }
 
     /// <summary>
-    /// 每页限制数量
+    /// 每页限制数量，默认 10。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the maximum number of records per page; defaults to 10.
+    /// </remarks>
+    /// <value>每页记录数上限 / Maximum number of records per page</value>
     public int Limit { get; set; } = 10;
 }

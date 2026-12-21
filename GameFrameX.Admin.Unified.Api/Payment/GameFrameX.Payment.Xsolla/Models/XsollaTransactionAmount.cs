@@ -7,17 +7,28 @@
 namespace GameFrameX.Payment.Xsolla.Models;
 
 /// <summary>
-/// Xsolla交易金额信息
+/// Xsolla 交易金额信息。
 /// </summary>
+/// <remarks>
+/// Amount information of an Xsolla transaction.
+/// </remarks>
 public class XsollaTransactionAmount
 {
     /// <summary>
-    /// 金额
+    /// 金额。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the amount.
+    /// </remarks>
+    /// <value>金额 / Amount</value>
     public decimal Amount { get; set; }
 
     /// <summary>
-    /// 货币代码
+    /// 货币代码。
     /// </summary>
+    /// <remarks>
+    /// Gets or sets the currency code.
+    /// </remarks>
+    /// <value>货币代码 / Currency code</value>
     public string Currency { get; set; } = string.Empty;
 }

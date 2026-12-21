@@ -9,27 +9,38 @@ using GameFrameX.Payment.Xsolla.Transaction;
 namespace GameFrameX.Payment.Xsolla;
 
 /// <summary>
-/// Xsolla支付渠道处理器
+/// Xsolla 支付渠道处理器：向 Xsolla 申请支付令牌完成下单，并按 Xsolla 交易记录验证支付回执。
 /// </summary>
+/// <remarks>
+/// Xsolla payment channel handler: creates orders by requesting a payment token from Xsolla and verifies payment receipts against Xsolla transaction records.
+/// </remarks>
 public sealed class XsollaPaymentHandler : IPaymentChannelHandler
 {
     /// <summary>
-    /// 支付渠道名称
+    /// 支付渠道名称，固定为 "xsolla"。
     /// </summary>
+    /// <remarks>
+    /// Gets the payment channel name, fixed to "xsolla".
+    /// </remarks>
+    /// <value>支付渠道名称 / Payment channel name</value>
     public string ChannelName
     {
         get { return "xsolla"; }
     }
 
     /// <summary>
-    /// 创建订单
+    /// 创建订单：向 Xsolla 申请支付令牌，并把 Xsolla 订单 ID 回写到订单实体。
     /// </summary>
-    /// <param name="entity">订单实体</param>
-    /// <param name="input">输入参数</param>
-    /// <param name="user">用户信息</param>
-    /// <param name="httpClient">HTTP客户端</param>
-    /// <param name="optionSetting">支付配置</param>
-    /// <returns>订单创建结果</returns>
+    /// <remarks>
+    /// Creates an order by requesting a payment token from Xsolla and writing the Xsolla order ID back to the order entity.
+    /// <para>Any failure (an invalid option setting, a null argument, a user object without <c>IsSandbox</c>, or a failed Xsolla request) is returned as a failed result carrying the error message instead of being thrown.</para>
+    /// </remarks>
+    /// <param name="entity">订单实体，其中 Country 作为展示币种、Sku 作为购买商品 / Order entity, whose Country is used as the display currency and whose Sku is the purchased product</param>
+    /// <param name="input">渠道特定的下单输入参数，当前实现未使用 / Channel-specific order creation input; unused by the current implementation</param>
+    /// <param name="user">下单用户信息，需提供 <c>IsSandbox</c> 属性以决定是否走沙盒环境 / Purchasing user information; must expose an <c>IsSandbox</c> property that decides whether the sandbox environment is used</param>
+    /// <param name="httpClient">HTTP客户端 / HTTP client</param>
+    /// <param name="optionSetting">支付配置，须为 <see cref="XsollaPayOptionSetting"/> / Payment option setting; must be a <see cref="XsollaPayOptionSetting"/></param>
+    /// <returns>订单创建结果；失败时携带错误信息 / The order creation result; carries the error message on failure</returns>
     public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
@@ -42,12 +53,11 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 return PaymentChannelCreateOrderResponse.Fail(validationError);
             }
 
-            // 类型转换 - 在实际使用中需要根据具体的实体类型进行转换
+            // 用户对象以 dynamic 读取 IsSandbox，缺少该属性会在运行时抛出异常，由下方统一转为失败结果。
             var gameOrderEntity = entity;
-            // dynamic addGameOrderInput = input;
             dynamic gameRoleEntity = user;
 
-            // 向第三方支付平台发起订单创建
+            // 外部订单号取订单实体主键，购买数量固定为 1，展示币种取订单实体上的国家/币种字段。
             var orderManager = new OrderManager();
             var orderParams = new OrderManager.OrderParamsCreate
             {
@@ -63,7 +73,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
             var orderParamsCreateOutput = await orderManager.CreateAsync(httpClient, orderParams, entity.ClientIp, optionSetting);
             gameOrderEntity.OrderId = orderParamsCreateOutput.OrderId.ToString();
 
-            // 创建输出对象 - 需要根据实际的输出类型进行调整
+            // 订单实体回写的是 Xsolla 侧订单 ID；令牌供客户端打开 Xsolla 支付页。
             var output = new XsollaCreateOrderResponse
             {
                 Token = orderParamsCreateOutput.Token,
@@ -82,13 +92,18 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
     }
 
     /// <summary>
-    /// 验证支付回执（如支付通知或收据）
+    /// 验证支付回执：按外部订单 ID 或 Xsolla 交易 ID 查询交易，再校验状态、金额、币种、用户与商品 SKU。
     /// </summary>
-    /// <param name="entity">订单实体</param>
-    /// <param name="transactionData">交易数据</param>
-    /// <param name="httpClient">HTTP客户端</param>
-    /// <param name="optionSetting">支付配置</param>
-    /// <returns>验证结果</returns>
+    /// <remarks>
+    /// Verifies the payment receipt: looks the transaction up by external order ID or Xsolla transaction ID, then checks its status, amount, currency, user and product SKU.
+    /// <para>The transaction is looked up by external ID first and by transaction ID as a fallback. Amount (tolerance 0.01), currency, user ID and SKU are checked only when the corresponding value is supplied in the transaction data.</para>
+    /// <para>Any failure is returned as a failed result carrying the error message instead of being thrown.</para>
+    /// </remarks>
+    /// <param name="entity">订单实体，其 OrderId 作为商户订单号回填到验证结果 / Order entity, whose OrderId is reported as the merchant order number in the verification result</param>
+    /// <param name="transactionData">交易数据，须为 <see cref="XsollaTransactionData"/> / Transaction data; must be a <see cref="XsollaTransactionData"/></param>
+    /// <param name="httpClient">HTTP客户端 / HTTP client</param>
+    /// <param name="optionSetting">支付配置，须为 <see cref="XsollaPayOptionSetting"/> / Payment option setting; must be a <see cref="XsollaPayOptionSetting"/></param>
+    /// <returns>验证结果；未找到交易、校验不通过或发生异常时返回携带错误信息的失败结果 / The verification result; returns a failed result carrying the error message when the transaction is not found, a check fails or an error occurs</returns>
     public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
@@ -132,7 +147,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 return PaymentChannelVerifyReceiptResponse.Fail("未找到对应的交易记录");
             }
 
-            // 验证交易状态
+            // 依次校验状态、金额、币种、用户与 SKU；除状态外只校验入参中提供了的字段。
             if (!TransactionManager.IsTransactionSuccessful(transaction))
             {
                 return PaymentChannelVerifyReceiptResponse.Fail($"交易状态无效: {transaction.Status}");
@@ -167,7 +182,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 }
             }
 
-            // 创建验证成功的结果
+            // OrderId 与幂等键均取 Xsolla 交易 ID，同一笔交易重复验票会落到同一个键。
             var verificationResult = new XsollaVerifyReceiptResponse
             {
                 IsSuccess = true,
