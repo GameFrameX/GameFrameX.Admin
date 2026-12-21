@@ -9,7 +9,6 @@ namespace GameFrameX.Core.Service.PlatformRateLimit;
 /// </summary>
 public sealed class PlatformRateLimitConfigProvider
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly IServiceScopeFactory _scopeFactory;
     private PlatformRateLimitSettings _snapshot = CreateDefaultSettings();
 
@@ -88,7 +87,7 @@ public sealed class PlatformRateLimitConfigProvider
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformRateLimitSettings>(value, SerializerOptions) ?? throw new JsonException();
+            return JsonSerializer.Deserialize<PlatformRateLimitSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {
@@ -102,7 +101,7 @@ public sealed class PlatformRateLimitConfigProvider
     public static string Serialize(PlatformRateLimitSettings settings)
     {
         Validate(settings);
-        var value = JsonHelper.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformRateLimitConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台限流配置过长，不能超过 {PlatformRateLimitConfigConstants.MaxSerializedLength} 个字符");

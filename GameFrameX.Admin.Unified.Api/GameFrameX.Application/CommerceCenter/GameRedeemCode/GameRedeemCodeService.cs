@@ -61,7 +61,7 @@ public class GameRedeemCodeService : GenericCrudService<Entity.Business.Game.Gam
             }
         }
 
-        input.Contents = JsonHelper.Serialize(newList, EmbeddedJsonOptions.Instance);
+        input.Contents = JsonHelper.Serialize(newList, JsonSerializerOptionsProvider.Embedded);
     }
 
     /// <summary>

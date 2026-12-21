@@ -11,7 +11,6 @@ namespace GameFrameX.Core.Service.PlatformJwt;
 /// </summary>
 public sealed class PlatformJwtRuntimeProvider
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;
 
     public PlatformJwtRuntimeProvider(SqlSugarRepository<SystemConfigEntity> systemConfigRepository)
@@ -33,7 +32,7 @@ public sealed class PlatformJwtRuntimeProvider
         var settings = BuildDefaultSettings();
         Validate(settings, true);
 
-        var value = JsonHelper.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         await _systemConfigRepository.InsertAsync(new SystemConfigEntity
         {
             Name = "平台JWT配置",
@@ -75,7 +74,7 @@ public sealed class PlatformJwtRuntimeProvider
         PlatformJwtSettings? settings;
         try
         {
-            settings = JsonHelper.Deserialize<PlatformJwtSettings>(config.Value, SerializerOptions);
+            settings = JsonHelper.Deserialize<PlatformJwtSettings>(config.Value, JsonSerializerOptions.Web);
         }
         catch (JsonException)
         {

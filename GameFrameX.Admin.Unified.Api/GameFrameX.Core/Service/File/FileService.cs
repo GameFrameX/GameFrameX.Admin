@@ -28,8 +28,6 @@ namespace GameFrameX.Core.Service.File;
 [ApiDescriptionSettings(Order = 410)]
 public class FileService : IAdminApiController
 {
-    private static readonly JsonSerializerOptions ContentTypeJsonOptions = new();
-
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<FileEntity> _systemFileRepository;
     private readonly SqlSugarRepository<ObjectStorageConfigEntity> _storageConfigRepository;
@@ -854,7 +852,7 @@ public class FileService : IAdminApiController
 
         try
         {
-            var allowed = JsonHelper.Deserialize<List<string>>(config.AllowedContentTypesJson, ContentTypeJsonOptions);
+            var allowed = JsonHelper.Deserialize<List<string>>(config.AllowedContentTypesJson, JsonSerializerOptions.Default);
             if (allowed == null || allowed.Count == 0)
             {
                 return true;

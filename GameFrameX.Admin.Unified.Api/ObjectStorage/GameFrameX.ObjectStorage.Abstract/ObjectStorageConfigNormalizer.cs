@@ -13,11 +13,6 @@ namespace GameFrameX.ObjectStorage.Abstract;
 /// </summary>
 public static class ObjectStorageConfigNormalizer
 {
-    private static readonly JsonSerializerOptions WriteOptions = new()
-    {
-        WriteIndented = false,
-    };
-
     /// <summary>
     /// 规范化 ConfigJson。返回白名单内、已应用 ****** 保留语义的干净 JSON 字符串。
     /// </summary>
@@ -77,7 +72,7 @@ public static class ObjectStorageConfigNormalizer
             }
         }
 
-        return result.ToJsonString(WriteOptions);
+        return result.ToJsonString(JsonSerializerOptions.Default);
     }
 
     /// <summary>整体脱敏：直接返回掩码占位符，覆盖整段 ConfigJson。</summary>
@@ -119,7 +114,7 @@ public static class ObjectStorageConfigNormalizer
             }
         }
 
-        return node.ToJsonString(WriteOptions);
+        return node.ToJsonString(JsonSerializerOptions.Default);
     }
 
     private static JsonObject? ParseObject(string json)

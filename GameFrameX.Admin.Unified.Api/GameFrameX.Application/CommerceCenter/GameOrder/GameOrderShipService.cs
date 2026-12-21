@@ -360,7 +360,7 @@ public partial class GameOrderShipService
         var gameAreaEntity = await GetGameAreaAsync(gameOrderEntity);
         var playerId = await GetPlayerIdAsync(gameOrderEntity);
         var playerCreateOrderResult = GetPlayerCreateOrderResult(gameOrderEntity);
-        var itemsJson = JsonHelper.Serialize(playerCreateOrderResult.RewardsItem, EmbeddedJsonOptions.Instance);
+        var itemsJson = JsonHelper.Serialize(playerCreateOrderResult.RewardsItem, JsonSerializerOptionsProvider.Embedded);
 
         var request = new PlayerSendItemRequest
         {
@@ -405,7 +405,7 @@ public partial class GameOrderShipService
     private static string GetItemsJson(Entity.Business.Game.GameOrderEntity gameOrderEntity)
     {
         var playerCreateOrderResult = GetPlayerCreateOrderResult(gameOrderEntity);
-        return JsonHelper.Serialize(playerCreateOrderResult.RewardsItem, EmbeddedJsonOptions.Instance);
+        return JsonHelper.Serialize(playerCreateOrderResult.RewardsItem, JsonSerializerOptionsProvider.Embedded);
     }
 
     /// <summary>

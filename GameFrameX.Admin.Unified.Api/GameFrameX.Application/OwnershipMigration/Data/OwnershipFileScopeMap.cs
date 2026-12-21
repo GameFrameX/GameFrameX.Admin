@@ -14,13 +14,6 @@ namespace GameFrameX.Application.OwnershipMigration.Data;
 /// </summary>
 public sealed class OwnershipFileScopeMap
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Disallow,
-        AllowTrailingCommas = false,
-    };
-
     /// <summary>空归类映射：不放行任何未知归属的历史文件。</summary>
     public static OwnershipFileScopeMap Empty { get; } = new(Array.Empty<Entry>());
 
@@ -78,11 +71,11 @@ public sealed class OwnershipFileScopeMap
             List<EntryPayload>? payloads;
             if (document.RootElement.ValueKind == JsonValueKind.Array)
             {
-                payloads = JsonHelper.Deserialize<List<EntryPayload>>(json, JsonOptions);
+                payloads = JsonHelper.Deserialize<List<EntryPayload>>(json, JsonSerializerOptionsProvider.PlainCaseInsensitive);
             }
             else if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
-                var wrapper = JsonHelper.Deserialize<DocumentPayload>(json, JsonOptions);
+                var wrapper = JsonHelper.Deserialize<DocumentPayload>(json, JsonSerializerOptionsProvider.PlainCaseInsensitive);
                 if (wrapper?.Files is null)
                     throw new ArgumentException("MigrationFileScopeMap 对象格式必须包含 files 数组。");
                 payloads = wrapper.Files;

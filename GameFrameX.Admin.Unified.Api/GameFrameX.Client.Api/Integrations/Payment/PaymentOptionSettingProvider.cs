@@ -1,6 +1,7 @@
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Entity.Business.Game.App;
 using System.Text.Json;
+using GameFrameX.Core.Utility;
 using GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Service.Business;
@@ -30,11 +31,6 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     /// 微信支付公开回调端点路由段（{packageId} 可选路由模板，不含分包段）。
     /// </summary>
     private const string WechatPayNotifyCallbackRoute = "api/GameOrder/NotifyWeChatPay";
-
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
 
     private readonly ISqlSugarClient _database;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -157,7 +153,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 
         try
         {
-            return JsonSerializer.Deserialize(configJson, optionType, SerializerOptions) as IPaymentOptionSetting;
+            return JsonSerializer.Deserialize(configJson, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
         catch (JsonException ex)
         {

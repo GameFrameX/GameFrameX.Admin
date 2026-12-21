@@ -15,7 +15,6 @@ namespace GameFrameX.Core.Service.PlatformJwt;
 [ApiDescriptionSettings(Order = 441)]
 public sealed class PlatformJwtConfigService : IAdminApiController
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;
     private readonly SystemCacheService _systemCacheService;
 
@@ -84,7 +83,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
         };
         PlatformJwtRuntimeProvider.Validate(next, true);
 
-        var value = JsonHelper.Serialize(next, SerializerOptions);
+        var value = JsonHelper.Serialize(next, JsonSerializerOptions.Web);
         if (config == null)
         {
             config = new SystemConfigEntity
@@ -116,7 +115,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformJwtSettings>(value, SerializerOptions) ?? throw new JsonException();
+            return JsonSerializer.Deserialize<PlatformJwtSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {

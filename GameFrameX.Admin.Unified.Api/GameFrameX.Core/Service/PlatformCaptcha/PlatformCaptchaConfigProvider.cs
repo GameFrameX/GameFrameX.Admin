@@ -10,7 +10,6 @@ namespace GameFrameX.Core.Service.PlatformCaptcha;
 /// </summary>
 public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvider
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private const string CacheKey = PlatformCaptchaConfigConstants.ConfigCode + ":runtime";
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;
     private readonly SystemCacheService _systemCacheService;
@@ -83,7 +82,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformCaptchaSettings>(value, SerializerOptions) ?? throw new JsonException();
+            return JsonSerializer.Deserialize<PlatformCaptchaSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {
@@ -97,7 +96,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
     public static string Serialize(PlatformCaptchaSettings settings)
     {
         Validate(settings);
-        var value = JsonHelper.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformCaptchaConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台图形验证码配置过长，不能超过 {PlatformCaptchaConfigConstants.MaxSerializedLength} 个字符");

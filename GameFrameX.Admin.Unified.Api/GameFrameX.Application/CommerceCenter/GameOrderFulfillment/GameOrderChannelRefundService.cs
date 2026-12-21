@@ -18,11 +18,6 @@ namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
 /// </summary>
 public class GameOrderChannelRefundService
 {
-    private static readonly JsonSerializerOptions ConfigSerializerOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
-
     private readonly IReadOnlyDictionary<string, IRefundManager> _refundManagers;
     private readonly ISqlSugarClient _db;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -134,7 +129,7 @@ public class GameOrderChannelRefundService
 
         try
         {
-            return JsonHelper.Deserialize(best.ConfigJson, optionType, ConfigSerializerOptions) as IPaymentOptionSetting;
+            return JsonHelper.Deserialize(best.ConfigJson, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
         catch (JsonException ex)
         {

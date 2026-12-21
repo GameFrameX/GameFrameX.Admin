@@ -1,7 +1,6 @@
 global using GameFrameX.Core.Api;
 global using ClientConst = GameFrameX.Application.Platform.ClientConst;
 global using GameConst = GameFrameX.Application.Platform.GameConst;
-global using EmbeddedJsonOptions = GameFrameX.Application.Platform.EmbeddedJsonOptions;
 global using ApiDescriptionSettingsAttribute = GameFrameX.Core.Api.ApiDescriptionSettingsAttribute;
 global using GameFrameX.Core.DependencyInjection;
 global using GameFrameX.Core.Exceptions;

@@ -33,7 +33,7 @@ public static class OwnershipMigrationCommand
             var report = coordinator.Run(db, mode, applicationId,
                 bool.TryParse(configuration["MigrationWritesPaused"], out var paused) && paused,
                 configuration["MigrationBackupId"] ?? "");
-            File.WriteAllText(reportPath, JsonHelper.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(reportPath, JsonHelper.Serialize(report, JsonSerializerOptionsProvider.PlainIndented));
             Environment.ExitCode = report.Result.HasBlockingDifferences ? 2 : 0;
             Console.WriteLine($"归属维护 {mode} 完成；报告：{reportPath}；可切换：{report.CanSwitch}。");
         }

@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace GameFrameX.Core.Logging;
@@ -130,10 +129,6 @@ internal sealed class FileLoggingSink
     /// </summary>
     private static string SerializeMessage(LogMessage message, bool indented)
     {
-        return JsonSerializer.Serialize(message, new JsonSerializerOptions
-        {
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            WriteIndented = indented,
-        });
+        return JsonSerializer.Serialize(message, indented ? JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping : JsonSerializerOptionsProvider.PlainRelaxedEscaping);
     }
 }

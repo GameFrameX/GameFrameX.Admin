@@ -13,7 +13,6 @@ namespace GameFrameX.Core.Service.PlatformPasswordPolicy;
 /// </summary>
 public sealed class PlatformPasswordPolicyConfigProvider
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private static readonly RegexOptions RegexCompileOptions = RegexOptions.Compiled | RegexOptions.CultureInvariant;
     private readonly IServiceScopeFactory _scopeFactory;
     private PlatformPasswordPolicySettings _snapshot = CreateDefaultSettings();
@@ -83,7 +82,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformPasswordPolicySettings>(value, SerializerOptions) ?? throw new JsonException();
+            return JsonSerializer.Deserialize<PlatformPasswordPolicySettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {
@@ -97,7 +96,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
     public static string Serialize(PlatformPasswordPolicySettings settings)
     {
         Validate(settings);
-        var value = JsonHelper.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformPasswordPolicyConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台密码策略配置过长，不能超过 {PlatformPasswordPolicyConfigConstants.MaxSerializedLength} 个字符");

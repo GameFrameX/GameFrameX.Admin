@@ -1,5 +1,4 @@
 using GameFrameX.Foundation.Json;
-using GameFrameX.Application.Platform;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
 
@@ -25,7 +24,7 @@ public class GameRedeemCodeSeedData : ISqlSugarEntitySeedData<GameRedeemCodeEnti
                 Count = 1,
                 Star = 0,
             },
-        }, EmbeddedJsonOptions.Instance);
+        }, JsonSerializerOptionsProvider.Embedded);
 
         var records = new List<GameRedeemCodeEntity>
         {

@@ -12,7 +12,6 @@ namespace GameFrameX.Core.Service.PlatformLogging;
 /// </summary>
 public sealed class PlatformLoggingConfigProvider
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly IServiceScopeFactory _scopeFactory;
     private PlatformLoggingSettings _snapshot = CreateDefaultSettings();
 
@@ -78,7 +77,7 @@ public sealed class PlatformLoggingConfigProvider
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformLoggingSettings>(value, SerializerOptions) ?? throw new JsonException();
+            return JsonSerializer.Deserialize<PlatformLoggingSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {
@@ -92,7 +91,7 @@ public sealed class PlatformLoggingConfigProvider
     public static string Serialize(PlatformLoggingSettings settings)
     {
         Validate(settings);
-        var value = JsonHelper.Serialize(settings, SerializerOptions);
+        var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformLoggingConfigConstants.MaxSerializedLength)
         {
             throw BusinessError.Oh($"平台日志配置过长，不能超过 {PlatformLoggingConfigConstants.MaxSerializedLength} 个字符");
