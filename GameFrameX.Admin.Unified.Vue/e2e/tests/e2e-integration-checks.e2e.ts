@@ -1,7 +1,7 @@
 import { readField } from './admin-stack';
 import { pageServerSelector, selectServerOption } from './server-selection';
 import { createHmac, createHash } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ADMIN_ROOTS, ADMIN_STATE, expectOverview, navigateByMenu, navigateApplicationAudit, shot, signIn, logoutByMenu, selectTestApplication } from './helpers';
 import { renderedMenuGroups } from './module-coverage';
 
@@ -185,6 +185,20 @@ test('e 日志审计页无 TenantId 列且有数据行', async ({ page }) => {
   await shot(page, 'c406-e-visit-rows');
 });
 
+// 同页串联时，前一例的窄屏截图或中途断言失败都不能改变下一例的菜单布局。
+function paymentTest(title: string, run: (fixtures: { page: Page; context: BrowserContext }) => Promise<void>) {
+  test(title, async ({ page, context }) => {
+    const original = page.viewportSize();
+    if (!original) throw new Error('支付用例需要可恢复的固定视口');
+    try {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await run({ page, context });
+    } finally {
+      await page.setViewportSize(original);
+    }
+  });
+}
+
 // —— (f) 支付配置页回调地址固定为 /{appId}/{packageId}/{action} ——
 // 同一笔真实查询在断点两侧复验。弹窗必须完整落在视口中，表格可在自己的容器内滚动。
 async function checkPaymentWidths(page: Page, label: string, selector: string) {
@@ -205,7 +219,7 @@ async function checkPaymentWidths(page: Page, label: string, selector: string) {
   }
 }
 
-test('f 支付配置回调地址为应用和分包固定路径', async ({ page, context }) => {
+paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(process.env.E2E_APP_URL ?? 'http://127.0.0.1:21140').origin });
   await page.goto('/');
   await expectOverview(page);
@@ -600,7 +614,7 @@ test('j 广告回调跨包密钥被拒且缺分包 404', async ({ page, request 
   }
 });
 
-test('C424 游戏订单按来源分包汇总，在明暗主题保留数字对齐', async ({ page }) => {
+paymentTest('C424 游戏订单按来源分包汇总，在明暗主题保留数字对齐', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
   const pending = page.waitForResponse(r => r.url().includes('/api/gameOrder/summary') && r.ok());
@@ -634,7 +648,30 @@ test('C424 游戏订单按来源分包汇总，在明暗主题保留数字对齐
   await checkPaymentWidths(page, 'c424-package-summary-dark', '.effective-package-breakdown');
 });
 
-test('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
+paymentTest('C424 窄屏从抽屉菜单进入游戏订单', async ({ page }) => {
+  await page.goto('/');
+  await expectOverview(page);
+  await page.setViewportSize({ width: 768, height: 960 });
+  const toggle = page.locator('.layout-header .collapse-btn');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  const drawer = page.locator('.mobile-menu-drawer');
+  await expect(drawer).toBeVisible();
+  await shot(page, 'c424-menu-768');
+  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrder/page') && r.ok());
+  await navigateByMenu(page, '游戏订单', '商业化');
+  const orders = page.locator('.gameOrderEntity-container');
+  const result = await (await pending).json();
+  expect(result.code).toBe(0);
+  await expect(drawer).toBeHidden();
+  await expect(orders).toBeVisible();
+  const rows = readField(result.data, 'items') as unknown[];
+  if (rows.length) await expect(orders.locator('.p-datatable-tbody tr').first()).toBeVisible();
+  else await expect(orders.locator('.crud-data-table-empty')).toBeVisible();
+  await shot(page, 'c424-orders-768');
+});
+
+paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
   test.skip(!process.env.E2E_C424_ROLE_FIXTURES, '需同一区服两个角色 C424-visible 和 C424-release，分别为沙盒与正式');
   await page.goto('/');
   await expectOverview(page);
@@ -655,7 +692,7 @@ test('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
   }
 });
 
-test('C424 权益发货仅重试耗尽后允许重发，未知只核对', async ({ page }) => {
+paymentTest('C424 权益发货仅重试耗尽后允许重发，未知只核对', async ({ page }) => {
   test.skip(!process.env.E2E_C424_MATRIX_FIXTURES, '需隔离订单和发货账本夹具');
   await page.goto('/');
   await expectOverview(page);
@@ -683,7 +720,7 @@ test('C424 权益发货仅重试耗尽后允许重发，未知只核对', async 
   await dialog.getByRole('button', {name: '取消'}).click();
 });
 
-test('C424 分包整包继承须确认删除自有配置，取消不写入', async ({ page }) => {
+paymentTest('C424 分包整包继承须确认删除自有配置，取消不写入', async ({ page }) => {
   test.skip(!process.env.E2E_C424_MATRIX_FIXTURES, '需隔离母包和冲突子包');
   await page.goto('/');
   await expectOverview(page);
@@ -714,7 +751,7 @@ test('C424 分包整包继承须确认删除自有配置，取消不写入', asy
   expect(writes).toBe(0);
 });
 
-test('C424 切换应用丢弃游戏订单迟到响应', async ({ page }) => {
+paymentTest('C424 切换应用丢弃游戏订单迟到响应', async ({ page }) => {
   const second = process.env.E2E_C424_EMPTY_APPLICATION;
   test.skip(!second, '需显式授权的第二个空应用与非空订单夹具');
   const errors: string[] = [];

@@ -69,6 +69,8 @@ public sealed class ClientApiWeChatPayCallbackTests
     [InlineData("")]
     [InlineData("7102")]
     [InlineData("07101")]
+    [InlineData("pay7101")]
+    [InlineData("pay_7101")]
     [InlineData("7101&env=sandbox")]
     public async Task PaymentPassthrough_SignedInvalidAttachment_CannotShip(string attachment)
     {

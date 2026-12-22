@@ -160,6 +160,29 @@ public class RefundManagerContractTests
         Assert.Equal((int)expected, error.Code);
     }
 
+    [Theory]
+    [InlineData(false, null, false)]
+    [InlineData(true, null, true)]
+    [InlineData(false, 401L, null)]
+    [InlineData(true, 401L, null)]
+    public async Task RefundPackage_IncompleteSnapshotNeverFallsBackToCurrentConfig(bool query, long? version, bool? sandbox)
+    {
+        // 即使来源包和生效包均存在于订单，缺版本或环境也必须在查库、联网前拒绝。
+        var service = new GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderChannelRefundService(
+            new IRefundManager[] { new AliPayRefundManager() }, null!, null!);
+        var order = new GameFrameX.Entity.Business.Game.GameOrderEntity
+        {
+            ApplicationId = 101, SourcePackageId = 202, EffectivePackageId = 201, PayChannel = "alipay",
+            PaymentConfigVersionId = version, IsSandbox = sandbox
+        };
+        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
+        {
+            if (query) await service.QueryByOrderAsync(order);
+            else await service.RefundByOrderAsync(order, "test");
+        });
+        Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundConfigMissing, error.Code);
+    }
+
     [Fact]
     public void RefundRequest_SerializesDescriptionField()
     {

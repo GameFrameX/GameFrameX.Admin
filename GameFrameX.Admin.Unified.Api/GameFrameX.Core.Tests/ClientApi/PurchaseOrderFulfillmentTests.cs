@@ -324,10 +324,19 @@ public sealed class PurchaseOrderFulfillmentTests
         Assert.Equal(fixture.Clock.UnixSeconds + 5, first.NextAttemptAt);
         Assert.Equal(0, fixture.GameServer.ReceiptCount);
 
-        fixture.Clock.AdvanceSeconds(5);
-        await dispatcher.DispatchDueAsync("worker-a");
-        var second = await fixture.IntentAsync(order);
-        Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, second.State);
+        Assert.Equal(1, fixture.GameServer.FulfillCalls);
+        Assert.Equal(0, fixture.GameServer.ReceiptCalls);
+        for (var check = 1; check <= 4; check++)
+        {
+            fixture.Clock.AdvanceSeconds(check == 1 ? 5 : 30);
+            Assert.Equal(1, await dispatcher.DispatchDueAsync("worker-a"));
+            var waiting = await fixture.IntentAsync(order);
+            Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, waiting.State);
+            Assert.Equal(1, waiting.AttemptCount);
+            Assert.Equal(1, fixture.GameServer.FulfillCalls);
+            Assert.Equal(check, fixture.GameServer.ReceiptCalls);
+            Assert.Equal(0, fixture.GameServer.ReceiptCount);
+        }
     }
 
     [Fact]
@@ -364,12 +373,18 @@ public sealed class PurchaseOrderFulfillmentTests
         using var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync();
         var order = await fixture.CreatePaidOrderAsync();
         var dispatcher = fixture.CreateDispatcher();
+        // 首投后只在 5、30、120 秒重试。600 秒是转人工后的观察窗口。
+        var attempts = 0;
         foreach (var delay in new[] { 5, 30, 120, 600 })
         {
             fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeRejected;
             await dispatcher.DispatchDueAsync("worker-a");
             var intent = await fixture.IntentAsync(order);
             Assert.Equal(order.FulfillmentKey, intent.FulfillmentKey);
+            attempts++;
+            Assert.Equal(attempts, fixture.GameServer.FulfillCalls);
+            Assert.Equal(attempts, intent.AttemptCount);
+            Assert.Equal(attempts == 4 ? PurchaseOrderDeliveryState.Review : PurchaseOrderDeliveryState.Pending, intent.State);
             Assert.Equal(fixture.Clock.UnixSeconds + delay, intent.NextAttemptAt);
             fixture.Clock.AdvanceSeconds(delay);
         }

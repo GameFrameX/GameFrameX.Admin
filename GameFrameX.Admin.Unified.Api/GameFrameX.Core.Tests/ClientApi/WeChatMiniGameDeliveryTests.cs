@@ -125,7 +125,12 @@ public sealed class WeChatMiniGameDeliveryTests
         var order = await CreateOrderAsync(db);
         var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false, outTradeNo: "PO261217UNKNOWN00000000000001");
 
-        var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
+        var logger = new WeChatPurchaseSessionTests.BindingLogger();
+        var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature, logger);
+
+        Assert.Contains(logger.Warnings, warning => warning.Contains("无法绑定原单")
+            && warning.Contains(db.TestApplication.Id.ToString(CultureInfo.InvariantCulture))
+            && warning.Contains(CommerceTestContext.PackageId.ToString(CultureInfo.InvariantCulture)));
 
         Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
         // 无法定位原单时没有可信环境，禁止写入带环境的支付交易记录。
@@ -258,9 +263,10 @@ public sealed class WeChatMiniGameDeliveryTests
         return new Push(body, timestamp, nonce, signature);
     }
 
-    internal static async Task<Reply> NotifyAsync(ClientApiTestDb db, string body, string timestamp, string nonce, string signature)
+    internal static async Task<Reply> NotifyAsync(ClientApiTestDb db, string body, string timestamp, string nonce, string signature,
+        Microsoft.Extensions.Logging.ILogger<GamePurchaseOrderWeChatMiniGameController>? logger = null)
     {
-        var controller = CallbackController(db);
+        var controller = CallbackController(db, logger);
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Method = "POST";
         httpContext.Request.Path = "/api/GamePurchaseOrderWeChatMiniGame/NotifyGoodsDelivery/7001";
@@ -276,13 +282,14 @@ public sealed class WeChatMiniGameDeliveryTests
         return new Reply(httpContext.Response.StatusCode, document.RootElement.Clone());
     }
 
-    private static GamePurchaseOrderWeChatMiniGameController CallbackController(ClientApiTestDb db)
+    private static GamePurchaseOrderWeChatMiniGameController CallbackController(ClientApiTestDb db,
+        Microsoft.Extensions.Logging.ILogger<GamePurchaseOrderWeChatMiniGameController>? logger = null)
     {
         return new GamePurchaseOrderWeChatMiniGameController(db.Repository<GameFrameX.Entity.Business.Game.GameUserEntity>(),
             new StubIdentityClient(), new StubOptionsProvider(Options(applicationId: db.TestApplication.Id)), new StubSessionStore("session-key", "openid-1"),
             new GameFrameX.Client.Api.Services.Auth.ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60), db.MainDb),
             new GameFrameX.Client.Api.Services.Auth.ClientApiSessionKeyIssuer(db.Repository<GameFrameX.Entity.Business.Game.SessionKeyEntity>()),
-            new PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+            new PurchaseOrderPaymentService(db.MainDb, TimeProvider.System), logger);
     }
 
     [Theory]

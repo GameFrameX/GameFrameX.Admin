@@ -158,7 +158,7 @@ public sealed class WeChatPurchaseSessionTests
         }
     }
 
-    private sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>
+    internal sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>
     {
         public List<string> Warnings { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

@@ -86,6 +86,7 @@ public sealed class GameUserPayTests
             Assert.Equal(990, data.GetProperty("Amount").GetInt64());
 
             var row = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == orderId);
+            Assert.Equal(row.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture), orderId);
             Assert.Equal(OrderStatusEnum.Unpaid, row.Status);
             Assert.Equal("7001", row.AccountId);
             Assert.Equal("sku.gold", row.ProductId);
