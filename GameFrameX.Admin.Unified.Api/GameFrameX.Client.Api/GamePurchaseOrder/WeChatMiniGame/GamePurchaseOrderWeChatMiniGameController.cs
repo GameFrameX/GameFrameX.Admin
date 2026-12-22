@@ -290,7 +290,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             x.ApplicationId == app && x.SourcePackageId == sourcePackage && x.PublicOrderId == orderId && x.Channel == "wechatminigame");
         if (order == null)
         {
-            _logger?.LogWarning("小游戏支付推送无法绑定原单，应用 {ApplicationId} 来源包 {PackageId}", app, sourcePackage);
+            _logger?.LogWarning("小游戏支付推送无法绑定原单，应用 {ApplicationId} 来源包 {PackageId} 单号摘要 {OrderDigest}", app, sourcePackage, OrderDigest(orderId));
             return DeliveryFailure("订单不匹配");
         }
         if (order.ChannelConfigRevision is not > 0 || order.ChannelConfigRevision != order.PaymentConfigVersionId)
@@ -369,4 +369,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         var payload = JsonHelper.Serialize(new { ErrCode = 99999, ErrMsg = reason }, JsonSerializerOptions.Default);
         return new ContentResult { Content = payload, ContentType = "application/json", StatusCode = 200 };
     }
+
+    private static string OrderDigest(string orderId) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(orderId)));
 }

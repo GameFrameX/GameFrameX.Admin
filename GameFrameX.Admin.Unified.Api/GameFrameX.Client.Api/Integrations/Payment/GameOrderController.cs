@@ -109,10 +109,12 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         }
 
         var gameRoleEntity = await ReadRoleAsync();
-        if (gameRoleEntity == null || gameRoleEntity.IsDeleted != false || gameRoleEntity.AreaId != input.AreaId)
+        if (gameRoleEntity == null || gameRoleEntity.IsDeleted != false)
         {
             return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
         }
+        if (gameRoleEntity.AreaId != input.AreaId)
+            return GameApiResult.Error<AddGameOrderEntityResponse>(PurchaseOrderErrorCode.ScopeMismatch, "角色与区服不匹配");
         await PlayerBusinessScope.RequireAsync(this, gameRoleEntity.UserId, input.AreaId, validatedIdentity: package.Identity);
         if (gameRoleEntity.IsSandbox == true &&
             await U2PurchaseSafetyGate.IsTargetApplicationAsync(PRepository.AsSugarClient(), applicationId) &&

@@ -121,6 +121,31 @@ public sealed class PurchaseOrderQueryTests
     }
 
     [Fact]
+    public async Task PaymentDecision_SecondPackageCannotReadOriginalListOrDetail()
+    {
+        using var db = new ClientApiTestDb();
+        await PurchaseOrderTestContext.SeedAsync(db);
+        var controller = PurchaseOrderTestContext.CreateController(db);
+        var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+        db.MainDb.Updateable<GameRoleEntity>().SetColumns(x => x.IsSandbox == false)
+            .Where(x => x.Id == PurchaseOrderTestContext.PlayerId).ExecuteCommand();
+        db.SeedPackage(8003, "purchase.other");
+        GameApi.PlayerBusinessTestContext.Attach(controller, db, PurchaseOrderTestContext.UserId, packageId: 8003);
+        var query = Query(id);
+        query.PackageId = 8003;
+        var detail = ClientApiResultReader.Read(await controller.QueryOrder(query));
+        Assert.Equal((int)PurchaseOrderErrorCode.OrderNotFound, ClientApiResultReader.Code(detail));
+        var list = await controller.ListPendingOrders(new ListPendingPurchaseOrdersRequest
+        {
+            ProtocolVersion = query.ProtocolVersion, PlayerId = query.PlayerId, AreaId = query.AreaId, PackageId = query.PackageId,
+        });
+        var page = ClientApiResultReader.Read(list);
+        Assert.Equal(0, ClientApiResultReader.Code(page));
+        Assert.Empty(ClientApiResultReader.Data(page).GetProperty("Items").EnumerateArray());
+        Assert.Equal("sandbox", db.MainDb.Queryable<GamePurchaseOrderEntity>().Single().Environment);
+    }
+
+    [Fact]
     public async Task QueryOrder_ReceiptFields_AppearOnlyWhenBoundToPersistentReceipt()
     {
         using var db = new ClientApiTestDb();

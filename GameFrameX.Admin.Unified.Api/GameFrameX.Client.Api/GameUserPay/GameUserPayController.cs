@@ -34,7 +34,7 @@ public class GameUserPayController : BaseController
     ///
     /// </summary>
     /// <param name="payOrderRepository">支付订单仓储</param>
-    /// <param name="optionsProvider">运行配置 Provider（沙箱充值发货开关， 起读策略合并表）</param>
+    /// <param name="optionsProvider">客户端运行配置</param>
     /// <param name="payReceiptVerifier">支付收据验真器</param>
     public GameUserPayController(Repository<GameOrderEntity> payOrderRepository,
         IClientApiOptionsProvider optionsProvider,
@@ -79,8 +79,8 @@ public class GameUserPayController : BaseController
                 return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported,
                     "该商品暂缓新购；已付订单、余额和已购权益仍保留，可在订单恢复后查询");
             }
-            var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, enableSandbox);
-            if (version == null) return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PayChannelNotSupported, "未找到可用的分包支付版本");
+            var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, enableSandbox, out var failure);
+            if (version == null) return GameApiResult.Error<GameUserPayCreateResponse>(failure, "未找到可用的分包支付版本");
             var id = SnowFlakeIdHelper.Instance.NextId();
             var entity = new GameOrderEntity
             {
@@ -181,9 +181,13 @@ public class GameUserPayController : BaseController
         }
 
         var verify = await _payReceiptVerifier.VerifyAsync(order, request);
+        if (verify.State != GamePayVerifyState.Succeeded)
+        {
+            LogHelper.Warning($"支付未通过验真 application={applicationId} package={order.SourcePackageId} orderKey={order.Id} sandbox={order.IsSandbox} state={verify.State}");
+        }
         if (verify.State == GamePayVerifyState.Rejected)
         {
-            return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, verify.Message);
+            return GameApiResult.Error<GameUserPayVerifyResponse>(verify.ErrorCode, verify.Message);
         }
 
         if (verify.State == GamePayVerifyState.Succeeded)
@@ -324,8 +328,8 @@ public class GameUserPayController : BaseController
         {
             var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
             if (role == null) return GameApiResult.Error<object>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
-            var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, role.IsSandbox == true);
-            if (version == null) return GameApiResult.Error<object>(PaymentErrorCode.PayChannelNotSupported, "未找到可用的分包支付版本");
+            var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, role.IsSandbox == true, out var failure);
+            if (version == null) return GameApiResult.Error<object>(failure, "未找到可用的分包支付版本");
             order = new GameOrderEntity
             {
                 ApplicationId = applicationId,
@@ -423,15 +427,23 @@ public class GameUserPayController : BaseController
         order.StrScene = request.StrScene;
     }
 
-    private GamePaymentConfigVersionEntity? ResolveVersion(long app, long packageId, int payChannel, bool sandbox)
+    private GamePaymentConfigVersionEntity? ResolveVersion(long app, long packageId, int payChannel, bool sandbox, out PaymentErrorCode failure)
     {
         var db = _payOrderRepository.AsSugarClient();
         var channel = GamePayReceiptVerifier.MapChannelName(payChannel.ToString(CultureInfo.InvariantCulture));
+        failure = PaymentErrorCode.PayChannelNotSupported;
         if (channel.Length == 0) return null;
+        failure = PaymentErrorCode.PackageIdentityRequired;
         var source = db.Queryable<GameAppPackageEntity>().First(p => p.Id == packageId && p.ApplicationId == app);
-        if (source == null) return null;
+        if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) return null;
+        failure = PaymentErrorCode.PaymentConfigMissing;
+        if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable) return null;
         var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(db, source);
-        if (effective == null) return null;
+        if (effective == null)
+        {
+            failure = PaymentErrorCode.PaymentInheritRejected;
+            return null;
+        }
         var config = db.Queryable<GamePaymentConfigEntity>().Single(c => c.ApplicationId == app && c.PackageId == effective.Id &&
             c.PayChannel == channel && c.IsSandbox == sandbox && c.IsEnabled == true && c.IsDeleted == false);
         if (config?.CurrentVersionId is not > 0) return null;

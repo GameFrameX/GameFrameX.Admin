@@ -57,22 +57,28 @@ internal static class PurchaseOrderPlayerScope
         var applicationId = owner.Value;
 
         // 传输签名只证明应用与包；玩家本人必须另由短期 Bearer 令牌证明。
+        PurchaseOrderException Unauthenticated()
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return new PurchaseOrderException(PurchaseOrderErrorCode.AuthExpired);
+        }
+
         var authorization = context.Request.Headers.Authorization.ToString();
         if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
-            throw new PurchaseOrderException(PurchaseOrderErrorCode.AuthExpired);
+            throw Unauthenticated();
         }
 
         var identity = await services.GetRequiredService<ClientApiTokenIssuer>().ValidateAsync(authorization[7..].Trim());
         if (!identity.IsValid || (identity.ApplicationId > 0 && identity.ApplicationId != applicationId))
         {
-            throw new PurchaseOrderException(PurchaseOrderErrorCode.AuthExpired);
+            throw Unauthenticated();
         }
 
         if (identity.SessionKeyId?.StartsWith("u2-session-", StringComparison.Ordinal) == true &&
             (!context.Items.TryGetValue(ApplicationRuntimeResolver.VerifiedSignatureKeyItem, out var verified) ||
              verified is not VerifiedSignatureKey { IsPlayerSession: true } session || session.Kid != identity.SessionKeyId))
-            throw new PurchaseOrderException(PurchaseOrderErrorCode.AuthExpired);
+            throw Unauthenticated();
 
         // 会话绑定：令牌对应的会话必须已绑定同一分包，否则请求来源不可信。
         if (!await PaymentPackageScope.IsSessionPackageAsync(database, identity, applicationId, packageId))

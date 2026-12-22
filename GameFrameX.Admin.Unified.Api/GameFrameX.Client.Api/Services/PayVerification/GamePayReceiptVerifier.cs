@@ -66,7 +66,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         var optionSetting = _originalSetting(order, channelName);
         if (optionSetting == null)
         {
-            return GamePayVerifyResponse.Rejected("支付渠道配置未加载: " + channelName);
+            return GamePayVerifyResponse.Rejected("支付渠道配置未加载: " + channelName, PaymentErrorCode.PaymentConfigMissing);
         }
 
         // 渠道适配层的 UserId 与订单玩家比对，不能用账号替代。
@@ -113,7 +113,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                 var missing = GetMissingServerApiCredentials(appleSetting);
                 if (missing.Length > 0)
                 {
-                    return GamePayVerifyResponse.Rejected("Apple Server API v2 配置缺失，禁止降级旧路径: " + missing);
+                    return GamePayVerifyResponse.Rejected("Apple Server API v2 配置缺失，禁止降级旧路径: " + missing, PaymentErrorCode.PaymentConfigMissing);
                 }
 
                 transactionData = new AppleTransactionData

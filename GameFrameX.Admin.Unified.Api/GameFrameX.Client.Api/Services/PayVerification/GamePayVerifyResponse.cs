@@ -10,6 +10,9 @@ public sealed class GamePayVerifyResponse
     /// </summary>
     public GamePayVerifyState State { get; set; }
 
+    /// <summary>验真拒绝时返回的支付域错误码。</summary>
+    public PaymentErrorCode ErrorCode { get; init; } = PaymentErrorCode.PayChannelNotSupported;
+
     /// <summary>
     /// 渠道交易号（Apple=TransactionId / Google=orderId 或 token 摘要；成功态回填订单）
     /// </summary>
@@ -63,8 +66,8 @@ public sealed class GamePayVerifyResponse
     /// </summary>
     /// <param name="message">拒绝原因</param>
     /// <returns>拒绝态结果</returns>
-    public static GamePayVerifyResponse Rejected(string message)
+    public static GamePayVerifyResponse Rejected(string message, PaymentErrorCode errorCode = PaymentErrorCode.PayChannelNotSupported)
     {
-        return new GamePayVerifyResponse { State = GamePayVerifyState.Rejected, Message = message, };
+        return new GamePayVerifyResponse { State = GamePayVerifyState.Rejected, ErrorCode = errorCode, Message = message, };
     }
 }
