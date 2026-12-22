@@ -211,8 +211,15 @@ public sealed class LegacyScopeResidualGuardTests
         return result;
     }
 
+    private const string HistoricalDirectory = "GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/JsonMigration/";
+
+    private static bool IsHistoricalSample(string path) => path is
+        HistoricalDirectory + "JsonHelperMigrationParityTests.cs" or
+        HistoricalDirectory + "JsonSerializerOptionsConsolidationTests.cs" or
+        HistoricalDirectory + "PaymentConfigProtocolTests.cs";
+
     private static string ContractKey(string path, int line, string token, string source) =>
-        $"{path}\t{line}\t{token}\t{source.Trim()}";
+        $"{path}\t{line}\t{token}\t{(IsHistoricalSample(path) ? source : source.Trim())}";
 
     private static bool ConsumeContract(Dictionary<string, int> remaining, string path, int line, string token, string source)
     {
@@ -233,6 +240,7 @@ public sealed class LegacyScopeResidualGuardTests
         {
             var fields = entry.Key.Split('\t');
             var line = int.Parse(fields[1]);
+            Assert.False(ConsumeContract(sites, fields[0] + ".cs", line, fields[2], fields[3]));
             Assert.False(ConsumeContract(sites, fields[0], line + 1, fields[2], fields[3]));
             Assert.False(ConsumeContract(sites, fields[0], line, fields[2], "var appId = 1;"));
             Assert.False(ConsumeContract(sites, fields[0], line, fields[2].ToUpperInvariant(), fields[3]));
@@ -243,6 +251,28 @@ public sealed class LegacyScopeResidualGuardTests
             Assert.False(ConsumeContract(sites, fields[0], line, fields[2], fields[3]));
         }
         Assert.Empty(sites);
+    }
+
+    [Fact]
+    public void HistoricalSites_RejectByteTypeAndPositionMutations()
+    {
+        var sites = LoadContracts(GetGitRepositoryRoot());
+        var historical = sites.Keys.Where(key => IsHistoricalSample(key.Split('\t')[0])).ToArray();
+        Assert.Equal(5, historical.Length);
+        foreach (var key in historical)
+        {
+            var fields = key.Split('\t');
+            var line = int.Parse(fields[1]);
+            var source = fields[3];
+            Assert.Equal(1, sites[key]);
+            Assert.Equal(fields[2], Assert.Single(ResidualTokenRegex.Matches(source).Cast<Match>()).Value);
+            var changedType = source.Replace("string", "object").Replace("new[]", "new object[]");
+            Assert.NotEqual(source, changedType);
+            foreach (var mutation in new[] { changedType, " " + source, source.Replace(fields[2], "ApplicationId"),
+                         source.Replace(fields[2], fields[2] + fields[2]), source.Replace(fields[2], fields[2] == "AppId" ? "appId" : "AppId") })
+                Assert.False(ConsumeContract(sites, fields[0], line, fields[2], mutation));
+            Assert.Equal(1, sites[key]);
+        }
     }
 
     private static string GetWhitelistPath(string repositoryRoot)

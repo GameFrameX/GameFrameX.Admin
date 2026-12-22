@@ -37,6 +37,38 @@ public sealed class ApplicationReferencesTests
             output.WriteLine($"拒绝 {rejection.SqlState} {rejection.ConstraintName} {rejection.MessageText}");
             Assert.Equal(state, rejection.SqlState);
         }
+        var binding = db.EntityMaintenance.GetEntityInfo<GamePurchaseWeChatBindingEntity>().DbTableName.ToLowerInvariant();
+        db.Insertable(new GamePurchaseWeChatBindingEntity { Id = 401, ApplicationId = 101, UserId = 501,
+            WeChatApplicationId = "wx", PayerDigest = "payer", VerificationSource = "fixture" }).ExecuteCommand();
+        foreach (var column in new[] { "application_id", "user_id" })
+        {
+            var columns = string.Join(", ", db.DbMaintenance.GetColumnInfosByTableName(binding, false)
+                .Where(item => item.DbColumnName != column && item.DbColumnName != "id")
+                .Select(item => item.DbColumnName));
+            foreach (var value in new[] { "omitted", "DEFAULT", "NULL", "0", "-1" })
+            {
+                var sql = value == "omitted"
+                    ? $"INSERT INTO {binding} (id, {columns}) SELECT 402, {columns} FROM {binding} WHERE id = 401"
+                    : $"UPDATE {binding} SET {column} = {value} WHERE id = 401";
+                using var command = new NpgsqlCommand(sql, connection);
+                var error = Assert.Throws<PostgresException>(() => command.ExecuteNonQuery());
+                output.WriteLine($"{column}={value} {error.SqlState} {error.ColumnName} {error.ConstraintName}");
+                if (value is "omitted" or "DEFAULT" or "NULL")
+                {
+                    Assert.Equal(PostgresErrorCodes.NotNullViolation, error.SqlState);
+                    Assert.Equal(column, error.ColumnName);
+                }
+                else
+                {
+                    Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+                    Assert.Contains(column + " > 0", db.Ado.GetString($"SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=to_regclass('{binding}') AND conname=@name",
+                        new SugarParameter("@name", error.ConstraintName)));
+                }
+            }
+        }
+        var unchanged = db.Queryable<GamePurchaseWeChatBindingEntity>().Single();
+        Assert.Equal(101, unchanged.ApplicationId);
+        Assert.Equal(501, unchanged.UserId);
         // 重新经过已初始化库的启动门禁，验证不会重建或丢失约束。
         OwnershipMigrationDatabaseGate.EnsureReady(config);
         ApplicationReferences.Ensure(db, false);

@@ -222,6 +222,7 @@ public sealed class JsonHelperMigrationParityTests
             JsonHelper.SerializeToUtf8Bytes(parameters, JsonSerializerOptions.Default));
         Assert.Equal(JsonSerializer.Serialize(parameters, JsonSerializerOptions.Default), JsonHelper.Serialize(parameters, JsonSerializerOptions.Default));
         Assert.Equal(JsonSerializer.Serialize(parameters, parameters.GetType(), JsonSerializerOptions.Default), JsonHelper.Serialize(parameters, JsonSerializerOptions.Default));
+        Assert.Equal(PaymentConfigProtocolTests.HistoricalBytes(0), JsonHelper.SerializeToUtf8Bytes(parameters, JsonSerializerOptions.Default));
     }
 
     [Fact]
@@ -360,5 +361,12 @@ public sealed class JsonHelperMigrationParityTests
         public string Sku { get; set; } = string.Empty;
 
         public string Extra { get; set; } = string.Empty;
+    }
+
+    [Fact]
+    public void HistoricalStringArray_PreservesTypeOrderAndBytes()
+    {
+        var values = Assert.IsType<string[]>(Samples().Single(item => item.Name == "string[]").Value);
+        Assert.Equal(PaymentConfigProtocolTests.HistoricalBytes(1), JsonHelper.SerializeToUtf8Bytes(values, JsonSerializerOptions.Default));
     }
 }

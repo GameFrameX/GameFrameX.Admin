@@ -75,6 +75,22 @@ public sealed class WeChatPurchaseSessionTests
             request.BindVerifiedAccount = true;
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
             Assert.Contains(logger.Warnings, message => message.Contains("缺少有效独立账号证明"));
+            async Task RejectInvalidOwner(long userId, long applicationId, string reason)
+            {
+                var invalidToken = await issuer.IssueAsync(new GameUserEntity { Id = userId }, "Email", applicationId);
+                login.HttpContext.Request.Headers.Authorization = "Bearer " + invalidToken.Token;
+                var before = logger.Warnings.Count;
+                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                Assert.Contains(logger.Warnings.Skip(before), message => message.Contains(reason));
+                Assert.Empty(await db.MainDb.Queryable<GamePurchaseWeChatBindingEntity>().ToListAsync());
+            }
+
+            foreach (var invalid in new long[] { 0, -1 })
+            {
+                await RejectInvalidOwner(invalid, db.TestApplication.Id, "缺少有效独立账号证明");
+                await RejectInvalidOwner(1001, invalid, "应用归属不一致");
+            }
+            logger.Warnings.Clear();
             var wrongApplication = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>()
                 .SingleAsync(row => row.Id == 1001), "Email", db.TestApplication.Id + 1);
             login.HttpContext.Request.Headers.Authorization = "Bearer " + wrongApplication.Token;

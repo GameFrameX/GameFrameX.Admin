@@ -1252,4 +1252,11 @@ public sealed class JsonSerializerOptionsConsolidationTests
     }
 
     #endregion
+
+    [Fact]
+    public void HistoricalStringArray_PreservesTypeOrderAndBytes()
+    {
+        var values = Assert.IsType<string[]>(Payloads().Single(item => item.Name == "string[] 含 null 与空串").Value);
+        Assert.Equal(PaymentConfigProtocolTests.HistoricalBytes(1), JsonHelper.SerializeToUtf8Bytes(values, JsonSerializerOptions.Default));
+    }
 }

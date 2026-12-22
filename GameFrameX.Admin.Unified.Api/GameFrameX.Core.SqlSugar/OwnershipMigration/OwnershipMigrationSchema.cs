@@ -407,6 +407,12 @@ public sealed class OwnershipMigrationSchema : IOwnershipMigrationSchema
         foreach (System.Data.DataRow item in schema.Rows) db.Ado.ExecuteCommand((string)item["sql"]);
     }
 
+    internal static void RequireFreshBindingOwnership(ISqlSugarClient db)
+    {
+        var table = Table(db, typeof(GamePurchaseWeChatBindingEntity));
+        AddCheck(db, table, "binding_scope", "application_id > 0 AND user_id > 0");
+    }
+
     private static void AddCheck(ISqlSugarClient db, string table, string suffix, string expression)
     {
         var name = CheckName(table, suffix);

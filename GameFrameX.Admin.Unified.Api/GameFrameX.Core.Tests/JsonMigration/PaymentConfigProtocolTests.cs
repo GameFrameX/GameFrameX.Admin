@@ -31,6 +31,7 @@ public sealed class PaymentConfigProtocolTests
     {
         var pair = JsonSerializerOptionsConsolidationTests.Find(key);
         var original = Encoding.UTF8.GetBytes(HistoricalJson);
+        Assert.Equal(HistoricalBytes(2), original);
         foreach (var options in new[] { pair.Legacy(), pair.Current() })
         {
             var raw = JsonSerializer.Deserialize<JsonElement>(HistoricalJson, options).GetRawText();
@@ -42,5 +43,29 @@ public sealed class PaymentConfigProtocolTests
         Assert.NotNull(expected);
         Assert.NotNull(actual);
         Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(expected), JsonSerializer.SerializeToUtf8Bytes(actual));
+    }
+    // 独立重建：git show bdb7fd0e:GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/JsonMigration/<文件>
+    // JsonHelperMigrationParityTests.cs:217,249 用 System.Text.Json 默认选项分别按 IDictionary<string,string>
+    // 与 string[] 写 UTF-8，数组另对照 JsonSerializerOptionsConsolidationTests.cs:678。
+    // 第三行直接取后者 :829 的 C# 字符串值（未经重序列化），属性类型见 :604。
+    internal static byte[] HistoricalBytes(int index)
+    {
+        var lines = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "JsonMigration", "HistoricalPaymentBytes.txt"), new UTF8Encoding(false, true));
+        Assert.Equal(3, lines.Length);
+        return Encoding.UTF8.GetBytes(lines[index]);
+    }
+
+    [Fact]
+    public void HistoricalConfig_BindsTheOriginalStringProperty()
+    {
+        var config = Assert.IsType<PaymentConfigContract>(Read(HistoricalJson, JsonSerializerOptions.Default));
+        using var document = JsonDocument.Parse(HistoricalBytes(2));
+        var first = document.RootElement.EnumerateObject().First();
+        var property = typeof(PaymentConfigContract).GetProperty(first.Name)!;
+        Assert.Equal(typeof(string), property.PropertyType);
+        Assert.Equal("wx-中文", property.GetValue(config));
+        Assert.Equal("m-1", config.MchId);
+        Assert.Equal("k<>&'", config.ApiKey);
+        Assert.True(config.IsSandbox);
     }
 }

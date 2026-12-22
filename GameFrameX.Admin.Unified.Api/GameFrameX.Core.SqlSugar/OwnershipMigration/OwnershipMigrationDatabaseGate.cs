@@ -137,6 +137,7 @@ public static class OwnershipMigrationDatabaseGate
         if (preparation.HasBlockingDifferences)
             throw new InvalidOperationException(string.Join("；", preparation.Differences.Select(item => $"{item.Table}/{item.Key} {item.Detail}")));
         schema.Complete(db);
+        OwnershipMigrationSchema.RequireFreshBindingOwnership(db);
         var result = schema.Verify(db);
         if (result.HasBlockingDifferences)
             throw new InvalidOperationException("新装归属结构验证失败：" + string.Join(";", result.Differences.Where(item => item.Blocking).Select(item => item.Table + "/" + item.Code)));
