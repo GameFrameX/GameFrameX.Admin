@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Business;
 using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -15,11 +16,17 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// <summary>真实 PostgreSQL、两个独立游戏服进程和同一 Mongo 存储的同单恢复演练。</summary>
 public sealed class PurchaseOrderProcessTests
 {
+    [SkippableFact]
+    public Task TwoNormalNodes_SettleOnce() => ExerciseAsync("normal", 0);
+
     [SkippableTheory]
     [InlineData("exit-after-claim", 43)]
     [InlineData("exit-before-receipt", 44)]
     [InlineData("exit-after-grant", 42)]
-    public async Task RollbackAndLostAck_SettleBothOrdersOnceAcrossGameProcesses(string fault, int exitCode)
+    public Task RollbackAndLostAck_SettleBothOrdersOnceAcrossGameProcesses(string fault, int exitCode) =>
+        ExerciseAsync(fault, exitCode);
+
+    private static async Task ExerciseAsync(string fault, int exitCode)
     {
         var host = Environment.GetEnvironmentVariable("GFX_U2_GAME_HOST");
         Skip.If(string.IsNullOrEmpty(host), "Run the isolated C42 process fixture");
@@ -45,7 +52,7 @@ public sealed class PurchaseOrderProcessTests
         using var postgres = pg!;
         using var db = new ClientApiTestDb(postgres);
         await PurchaseOrderTestContext.SeedAsync(db);
-        db.SeedRole(3004, 1001, 2001);
+        db.SeedRole(3004, 1001, 2001, isSandbox: true);
         db.SeedPackage(7001, "process-fixture");
         db.InitBusinessTables(typeof(GamePurchaseOrderChannelTransactionEntity), typeof(GamePurchaseOrderFulfillmentEntity), typeof(GameOrderFulfillmentEntity));
         var catalog = await File.ReadAllTextAsync(Environment.GetEnvironmentVariable("GFX_U2_CATALOG")!);
@@ -69,6 +76,19 @@ public sealed class PurchaseOrderProcessTests
         var provider = new WeChatMiniGamePaymentPayloadProvider(new WeChatMiniGameDeliveryTests.StubOptionsProvider(
             WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id)), new WeChatMiniGameDeliveryTests.StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
         var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
+        // 真实 Client.Api 进程从数据库读取两个环境的加密版本，不能沿用内存桩的占位值。
+        foreach (var config in await db.MainDb.Queryable<GamePaymentConfigEntity>().ToListAsync())
+        {
+            var wx = WeChatMiniGameDeliveryTests.Options(config.IsSandbox ? "sandbox" : "release", db.TestApplication.Id);
+            var json = JsonSerializer.Serialize(wx);
+            config.ConfigJson = PaymentConfigCrypto.EncryptConfigJson(config.PayChannel, json);
+            Assert.True(SecretCrypto.IsEncrypted(config.ConfigJson));
+            await db.MainDb.Updateable(config).ExecuteCommandAsync();
+            var snapshot = await db.MainDb.Queryable<GamePaymentConfigVersionEntity>().SingleAsync(x => x.Id == config.CurrentVersionId);
+            snapshot.ConfigJson = config.ConfigJson;
+            snapshot.MerchantFingerprint = PaymentVersions.Fingerprint(config.PayChannel, json);
+            await db.MainDb.Updateable(snapshot).ExecuteCommandAsync();
+        }
         var orders = new List<GamePurchaseOrderEntity>();
         foreach (var sku in new[] { "100121", "100122" })
         {
@@ -83,6 +103,7 @@ public sealed class PurchaseOrderProcessTests
             Assert.Contains("player_id", db.MainDb.Ado.GetString("select indexdef from pg_indexes where indexname = 'idx_game_purchase_order_pending'"));
             Assert.Equal(id, PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(create)));
             orders.Add(await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(o => o.PublicOrderId == id));
+            Assert.Equal("sandbox", orders.Last().Environment);
         }
 
         await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == false)
@@ -116,9 +137,24 @@ public sealed class PurchaseOrderProcessTests
         var dispatch = new PurchaseOrderFulfillmentDispatcher(db.MainDb, wire, options, TimeProvider.System);
         var processes = new List<Process>();
         var outgoingCounters = new List<string>();
+        var evidence = Environment.GetEnvironmentVariable("GFX_U2_LEDGER_EVIDENCE");
+        void Trace(string text)
+        {
+            if (!string.IsNullOrWhiteSpace(evidence))
+                File.AppendAllText(Path.Combine(evidence, $"nodes-{fault}-{run}.log"), $"{DateTimeOffset.UtcNow:O} {text}{Environment.NewLine}");
+        }
+
+        Trace($"db={postgres.DatabaseName} mongo={mongoPort} run={run} catalog={version} initialNotifications=40 intents=2");
         async Task<string> StartAsync(string mode)
         {
             var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            start.WorkingDirectory = Path.GetTempPath();
+            start.Environment.Clear();
+            start.Environment["TMPDIR"] = start.WorkingDirectory;
+            start.Environment["HOME"] = start.WorkingDirectory;
+            start.Environment["DOTNET_EnableDiagnostics"] = "0";
+            var launcher = Environment.GetEnvironmentVariable("GFX_U2_ISOLATED_DOTNET");
+            if (!string.IsNullOrEmpty(launcher)) start.FileName = launcher;
             foreach (var arg in new[] { host!, mongoPort.ToString(), run, mode }) start.ArgumentList.Add(arg);
             var counter = Path.Combine(Path.GetTempPath(), "u2-http-" + run + "-" + processes.Count);
             start.Environment["GFX_U2_GAME_HTTP_COUNTER"] = counter;
@@ -133,7 +169,11 @@ public sealed class PurchaseOrderProcessTests
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
             while (await process.StandardOutput.ReadLineAsync(timeout.Token) is { } line)
             {
-                if (line.StartsWith("READY ", StringComparison.Ordinal)) return line.Substring(6);
+                if (!line.StartsWith("READY ", StringComparison.Ordinal)) continue;
+                var origin = new Uri(line.Substring(6));
+                Assert.True(origin.IsLoopback);
+                Trace($"pid={process.Id} mode={mode} ready={origin.Authority}");
+                return origin.GetLeftPart(UriPartial.Authority);
             }
             await process.WaitForExitAsync(timeout.Token);
             var error = await process.StandardError.ReadToEndAsync();
@@ -147,6 +187,7 @@ public sealed class PurchaseOrderProcessTests
         {
             var crash = await StartAsync(fault);
             var survivor = await StartAsync("normal");
+            Assert.NotEqual(crash, survivor);
             using var bind = await http.PostAsJsonAsync(survivor + "/fixture/bind", new { ticket = loginTicket.Ticket });
             bind.EnsureSuccessStatusCode();
             Assert.Equal("", await bind.Content.ReadFromJsonAsync<string>());
@@ -154,30 +195,37 @@ public sealed class PurchaseOrderProcessTests
             Assert.Equal("", await boundAgain.Content.ReadFromJsonAsync<string>());
             using var bindSecond = await http.PostAsJsonAsync(survivor + "/fixture/bind", new { userId = 18, ticket = secondTicket.Ticket });
             Assert.Equal("", await bindSecond.Content.ReadFromJsonAsync<string>());
-            await RouteAsync(crash);
-            Assert.Equal(1, await dispatch.DispatchDueAsync("before-crash", 1));
-            await processes[0].WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
-            Assert.Equal(exitCode, processes[0].ExitCode);
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-            using (var stop = Process.Start(new ProcessStartInfo("docker") { ArgumentList = { "stop", primary }, UseShellExecute = false }))
+            var restarted = crash;
+            if (fault != "normal")
             {
-                await stop!.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
-                Assert.Equal(0, stop.ExitCode);
+                await RouteAsync(crash);
+                Assert.Equal(1, await dispatch.DispatchDueAsync("before-crash", 1));
+                await processes[0].WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+                Assert.Equal(exitCode, processes[0].ExitCode);
+                Trace($"pid={processes[0].Id} exit={processes[0].ExitCode}");
+                Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+                using (var stop = Process.Start(new ProcessStartInfo("docker") { ArgumentList = { "stop", primary }, UseShellExecute = false }))
+                {
+                    await stop!.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+                    Assert.Equal(0, stop.ExitCode);
+                }
+                try
+                {
+                    using var election = new CancellationTokenSource(TimeSpan.FromSeconds(50));
+                    while (!await IsPrimaryAsync(nextPrimary)) await Task.Delay(250, election.Token);
+                }
+                finally
+                {
+                    using var restart = Process.Start(new ProcessStartInfo("docker") { ArgumentList = { "start", primary }, UseShellExecute = false });
+                    await restart!.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+                    Assert.Equal(0, restart.ExitCode);
+                }
+                mongoPort = startsOnA ? portB : portA;
+                survivor = await StartAsync("normal");
+                restarted = await StartAsync("normal");
+                Trace($"elected={nextPrimary} port={mongoPort}");
             }
-            try
-            {
-                using var election = new CancellationTokenSource(TimeSpan.FromSeconds(50));
-                while (!await IsPrimaryAsync(nextPrimary)) await Task.Delay(250, election.Token);
-            }
-            finally
-            {
-                using var restart = Process.Start(new ProcessStartInfo("docker") { ArgumentList = { "start", primary }, UseShellExecute = false });
-                await restart!.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
-                Assert.Equal(0, restart.ExitCode);
-            }
-            mongoPort = startsOnA ? portB : portA;
-            survivor = await StartAsync("normal");
-            var restarted = await StartAsync("normal");
+            Assert.NotEqual(survivor, restarted);
             await RouteAsync(restarted);
             var order = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(o => o.Id == orders[1].Id);
             var intent = await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().SingleAsync(o => o.PurchaseOrderId == order.Id);
@@ -212,6 +260,7 @@ public sealed class PurchaseOrderProcessTests
             Assert.All(entries, e => Assert.Equal("season-2026", e.GetProperty("seasonId").GetString()));
             Assert.All(entries, e => Assert.Equal("normal", e.GetProperty("grant").GetProperty("battlepassTypeId").GetString()));
 
+            Trace("two roles settled, one receipt each, replay notifications acknowledged, concurrent requests=20");
             var catalogItems = JsonDocument.Parse(catalog).RootElement.GetProperty("items").EnumerateArray();
             var currency = catalogItems.First(item => item.GetProperty("productType").GetString() == "currency" && item.GetProperty("status").GetString() == "onSale");
             await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == true).Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
@@ -263,7 +312,6 @@ public sealed class PurchaseOrderProcessTests
             Assert.All(gameHttpRequests, count => Assert.Equal(0, count));
             var sharedNonceWinners = outgoingCounters.Sum(path => int.Parse(File.ReadAllText(path + ".claim")));
             Assert.Equal(1, sharedNonceWinners);
-            var evidence = Environment.GetEnvironmentVariable("GFX_U2_LEDGER_EVIDENCE");
             if (!string.IsNullOrWhiteSpace(evidence))
             {
                 var direct = await db.MainDb.Queryable<GamePurchaseOrderEntity>().OrderBy(row => row.Id).ToListAsync();
@@ -285,7 +333,7 @@ public sealed class PurchaseOrderProcessTests
                 Assert.Equal(3, matched.Length);
                 var sample = new { matched, gameHttpRequests, sharedNonceWinners, app = db.TestApplication.Id.ToString(), env = "sandbox", expectedCurrency = currencyId, revision = 2, otherRole = secondState.GetProperty("entries"),
                     entries = afterSpend.GetProperty("entries"), receipts = afterSpend.GetProperty("receipts").GetArrayLength(), secondRoleReceipts = secondState.GetProperty("receipts").GetArrayLength() };
-                await File.WriteAllTextAsync(Path.Combine(evidence, "ledger-" + fault + ".json"), JsonSerializer.Serialize(sample));
+                await File.WriteAllTextAsync(Path.Combine(evidence, "ledger-" + fault + "-" + run + ".json"), JsonSerializer.Serialize(sample));
             }
         }
         finally
@@ -294,7 +342,13 @@ public sealed class PurchaseOrderProcessTests
             {
                 if (!process.HasExited) process.Kill(true);
                 await process.WaitForExitAsync();
+                Trace($"pid={process.Id} stopped={process.HasExited}");
                 process.Dispose();
+            }
+            foreach (var counter in outgoingCounters)
+            {
+                File.Delete(counter);
+                File.Delete(counter + ".claim");
             }
         }
     }

@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Entity.Business.Game;
 
@@ -20,7 +19,7 @@ internal static class PurchaseOrderCallbackProcess
         var port = ((IPEndPoint)portProbe.LocalEndpoint).Port;
         portProbe.Stop();
         var origin = "http://127.0.0.1:" + port;
-        var directory = Directory.CreateTempSubdirectory("u2-admin-host-").FullName;
+        var directory = Path.GetTempPath();
         var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, WorkingDirectory = directory,
             RedirectStandardOutput = true, RedirectStandardError = true };
         start.ArgumentList.Add(assembly);
@@ -30,10 +29,6 @@ internal static class PurchaseOrderCallbackProcess
         start.Environment["SnowFlake__WorkerId"] = "6";
         start.Environment["OpenTelemetry__Endpoint"] = "";
         start.Environment["OpenTelemetry__ApiKey"] = "";
-        const string channel = "PurchaseOrderContract__WeChatMiniGames__0__";
-        var wx = WeChatMiniGameDeliveryTests.Options(applicationId: order.ApplicationId);
-        foreach (var field in typeof(WeChatMiniGameOptions).GetProperties())
-            start.Environment[channel + field.Name] = field.GetValue(wx)?.ToString();
         const string target = "PurchaseOrderContract__FulfillmentTargets__0__";
         start.Environment[target + "ApplicationId"] = order.ApplicationId.ToString();
         start.Environment[target + "Environment"] = order.Environment;
