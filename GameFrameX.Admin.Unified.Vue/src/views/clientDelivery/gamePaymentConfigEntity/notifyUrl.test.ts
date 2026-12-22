@@ -35,8 +35,16 @@ test('capitalizeChannel handles empty / single-char / multi-char', () => {
 })
 
 test('所有已知渠道必须携带可信应用和来源分包，保留大整数精度', () => {
-  for (const [payChannel, action] of Object.entries(NOTIFY_ACTION_MAP)) {
-    expect(buildNotifyUrl({applicationId: '9007199254740993', packageId: 42, payChannel})).toBe(`/9007199254740993/42/${action}`)
+  const expected = {
+    wechat: 'notifyWeChatPay', wechatminigame: 'notifyGoodsDelivery',
+    apple: 'notifyApple', google: 'notifyGoogle', alipay: 'notifyAliPay', xsolla: 'notifyXsolla',
+  }
+  expect(NOTIFY_ACTION_MAP).toEqual(expected)
+  for (const [payChannel, action] of Object.entries(expected)) {
+    const url = buildNotifyUrl({applicationId: '9007199254740993', packageId: 42, payChannel})
+    expect(url).toBe(`/9007199254740993/42/${action}`)
+    expect(url).not.toMatch(/[?#]|\/Notify|\/gameOrder\//)
+    expect(buildNotifyUrl({applicationId: 1, packageId: 42, payChannel: payChannel.toUpperCase()})).toBe(`/1/42/${action}`)
   }
 })
 

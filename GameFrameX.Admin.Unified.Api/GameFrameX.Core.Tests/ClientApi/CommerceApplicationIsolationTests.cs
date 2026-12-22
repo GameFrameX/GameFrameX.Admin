@@ -172,7 +172,14 @@ public sealed class CommerceApplicationIsolationTests
     }
 
     [Fact]
-    public async Task SignedHttp_PlayerPayment_LegalReceiptLoopAndForeignApplicationRejection()
+    public async Task SignedHttp_PlayerPayment_LegalReceiptLoopAndForeignApplicationRejection() =>
+        await RunSignedPaymentAsync(false);
+
+    [Fact]
+    public async Task SignedHttp_CorrectPackageWithForeignToken_RejectsBeforeVerification() =>
+        await RunSignedPaymentAsync(true);
+
+    private static async Task RunSignedPaymentAsync(bool foreignTokenOnly)
     {
         using var db = Graph();
         var verifier = new ReceiptVerifier();
@@ -231,6 +238,17 @@ public sealed class CommerceApplicationIsolationTests
         Assert.Equal(200, created.Status);
         Assert.Equal(0, ClientApiResultReader.Code(created.Root));
         var orderId = ClientApiResultReader.Data(created.Root).GetProperty("orderId").GetString()!;
+        if (foreignTokenOnly)
+        {
+            var denied = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId },
+                db.TestApplication.Id, b.Request.Headers.Authorization.ToString());
+            Assert.Equal(403, denied.Status);
+            Assert.Equal(0, verifier.Calls);
+            var unchanged = db.MainDb.Queryable<GameOrderEntity>().Single();
+            Assert.Equal(orderId, unchanged.OrderId);
+            Assert.Equal(OrderStatusEnum.Unpaid, unchanged.Status);
+            return;
+        }
         var wrongIdentity = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, OtherApplication, a.Request.Headers.Authorization.ToString());
         // 请求分包不属于签名应用：包身份不成立，按统一错误码拒绝。
         Assert.Equal(200, wrongIdentity.Status);

@@ -44,6 +44,46 @@ public sealed class ClientApiWeChatPayCallbackTests
     private const string TestMerchantCertSerial = "C108-WECHAT-MERCHANT-SERIAL";
     private const string TestTransactionId = "4200001234567890123456789012";
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SameMerchant_MultipleRotations_OnlyDecryptableVersionCanShip(bool includeOriginal)
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7101);
+        using var material = WechatPayCallbackTestMaterial.Create();
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        var current = material.CreateOptionSetting(new string('a', 32));
+        var previous = material.CreateOptionSetting(new string('b', 32));
+        var oldest = material.CreateOptionSetting(includeOriginal ? null : new string('c', 32));
+        var controller = CreateController(db, handler, current, previous, oldest);
+        AttachWechatCallback(controller, db, material.BuildSuccessNotification(7101, 650));
+        var result = Assert.IsType<ContentResult>(await controller.NotifyWeChatPay());
+        Assert.Equal(includeOriginal ? 200 : 500, result.StatusCode);
+        Assert.Equal(includeOriginal ? OrderStatusEnum.Shipped : OrderStatusEnum.Unpaid,
+            db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Equal(includeOriginal ? 1 : 0, handler.Count("/game/api/req_player_send_item"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("7102")]
+    [InlineData("07101")]
+    [InlineData("7101&env=sandbox")]
+    public async Task PaymentPassthrough_SignedInvalidAttachment_CannotShip(string attachment)
+    {
+        using var db = new ClientApiTestDb();
+        SeedOrderGraph(db, 7101);
+        using var material = WechatPayCallbackTestMaterial.Create();
+        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+        var controller = CreateController(db, handler, material.CreateOptionSetting());
+        AttachWechatCallback(controller, db, material.BuildSuccessNotification(7101, 650, attachment));
+        Assert.Equal(500, Assert.IsType<ContentResult>(await controller.NotifyWeChatPay()).StatusCode);
+        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+        Assert.Empty(handler.RequestPaths);
+    }
+
     [Fact]
     public async Task SameMerchant_OldSignatureCannotRescueFailedCurrentSignature()
     {
@@ -213,7 +253,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     private static GameOrderController CreateController(
         ClientApiTestDb db,
         HttpMessageHandler handler,
-        WechatPayOptionSetting setting, WechatPayOptionSetting? previous = null)
+        WechatPayOptionSetting setting, params WechatPayOptionSetting[] previous)
     {
         db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity));
 #pragma warning disable CS8625 // 测试桩：微信回调链路不使用 Google 验证服务，传 null 与其它渠道回调用例一致
@@ -264,7 +304,7 @@ public sealed class ClientApiWeChatPayCallbackTests
 
         private readonly RSA _platformRsa;
         private readonly X509Certificate2 _platformCertificate;
-        private string? _cacheKey;
+        private readonly List<string> _cacheKeys = new();
         private static ConcurrentDictionary<string, WechatTenpayClient> ClientCache =>
             (ConcurrentDictionary<string, WechatTenpayClient>)typeof(WechatTenpayClientFactory)
                 .GetField("ClientCache", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
@@ -287,13 +327,13 @@ public sealed class ClientApiWeChatPayCallbackTests
         /// <summary>
         /// 构造微信支付配置并把自签平台证书注册进工厂缓存客户端（Wechatpay-Signature 验签依赖）
         /// </summary>
-        public WechatPayOptionSetting CreateOptionSetting()
+        public WechatPayOptionSetting CreateOptionSetting(string? secret = null)
         {
             var setting = new WechatPayOptionSetting
             {
                 WechatPayMerchantId = TestMerchantId,
                 WechatPayAppId = WechatApplicationId,
-                WechatPayApiV3Secret = ApiV3Secret,
+                WechatPayApiV3Secret = secret ?? ApiV3Secret,
                 WechatPayCertificateSerialNumber = TestMerchantCertSerial + Guid.NewGuid().ToString("N"),
                 WechatPayCertificatePrivateKey = _platformRsa.ExportPkcs8PrivateKeyPem(),
                 WechatPayNotifyUrl = "https://callback.example.test",
@@ -318,17 +358,18 @@ public sealed class ClientApiWeChatPayCallbackTests
             var material = JsonSerializer.SerializeToUtf8Bytes(new[] { setting.WechatPayMerchantId,
                 setting.WechatPayAppId, setting.WechatPayCertificateSerialNumber, setting.WechatPayApiV3Secret,
                 setting.WechatPayCertificatePrivateKey });
-            _cacheKey = Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(material));
-            ClientCache[_cacheKey] = client;
+            var cacheKey = Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(material));
+            _cacheKeys.Add(cacheKey);
+            ClientCache[cacheKey] = client;
         }
 
-        public WechatPayCallbackNotification BuildSuccessNotification(long orderId, int totalFen)
+        public WechatPayCallbackNotification BuildSuccessNotification(long orderId, int totalFen, string? attachment = null)
         {
             var resourcePlain = JsonSerializer.Serialize(new
             {
                 appid = WechatApplicationId,
                 mchid = TestMerchantId,
-                attach = orderId.ToString(),
+                attach = attachment ?? orderId.ToString(),
                 out_trade_no = orderId.ToString(),
                 transaction_id = TestTransactionId,
                 trade_state = "SUCCESS",
@@ -386,7 +427,8 @@ public sealed class ClientApiWeChatPayCallbackTests
 
         public void Dispose()
         {
-            if (_cacheKey != null && ClientCache.TryRemove(_cacheKey, out var client)) client.Dispose();
+            foreach (var key in _cacheKeys)
+                if (ClientCache.TryRemove(key, out var client)) client.Dispose();
             _platformCertificate.Dispose();
             _platformRsa.Dispose();
         }
@@ -433,9 +475,9 @@ public sealed class ClientApiWeChatPayCallbackTests
     {
         private readonly WechatPayOptionSetting _setting;
 
-        private readonly WechatPayOptionSetting? _previous;
+        private readonly WechatPayOptionSetting[] _previous;
 
-        public WechatCallbackPaymentFactory(WechatPayOptionSetting setting, WechatPayOptionSetting? previous)
+        public WechatCallbackPaymentFactory(WechatPayOptionSetting setting, WechatPayOptionSetting[] previous)
         {
             _setting = setting;
             _previous = previous;
@@ -466,7 +508,7 @@ public sealed class ClientApiWeChatPayCallbackTests
         public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
         {
             if (!IsSupported(channelName)) return Array.Empty<IPaymentOptionSetting>();
-            return _previous == null ? new[] { _setting } : new[] { _setting, _previous };
+            return new[] { _setting }.Concat(_previous);
         }
     }
 
