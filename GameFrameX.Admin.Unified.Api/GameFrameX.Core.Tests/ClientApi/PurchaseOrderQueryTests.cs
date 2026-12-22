@@ -111,9 +111,13 @@ public sealed class PurchaseOrderQueryTests
             .Where(row => row.Id == 910001)
             .ExecuteCommand();
 
+        db.MainDb.Updateable<GameRoleEntity>().SetColumns(x => x.IsSandbox == false)
+            .Where(x => x.Id == PurchaseOrderTestContext.PlayerId).ExecuteCommand();
         var root = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId)));
 
         Assert.Equal(0, ClientApiResultReader.Code(root));
+        Assert.Equal("sandbox", ClientApiResultReader.Data(root).GetProperty("Env").GetString());
+        Assert.Equal("sandbox", db.MainDb.Queryable<GamePurchaseOrderEntity>().Single().Environment);
     }
 
     [Fact]

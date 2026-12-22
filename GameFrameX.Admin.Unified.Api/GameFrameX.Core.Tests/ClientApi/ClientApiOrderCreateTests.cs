@@ -165,7 +165,7 @@ public sealed class ClientApiOrderCreateTests
         var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")), handler);
         CommerceTestContext.Attach(controller, db);
         var request = new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, AreaId = 2001, RoleId = 3002, PayChannel = "testpay", Sku = 9001 };
-        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request))));
+        Assert.Equal(70200003, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request))));
         request.RoleId = 3001;
         // 跨应用分包按包身份不成立拒绝，不再回落为请求头/Items 取包。
         request.PackageId = 7002;

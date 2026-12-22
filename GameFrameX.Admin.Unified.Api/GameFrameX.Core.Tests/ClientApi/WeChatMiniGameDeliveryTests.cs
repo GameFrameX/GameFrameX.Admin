@@ -1,3 +1,5 @@
+using Serilog;
+using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -7,8 +9,6 @@ using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Xunit;
-
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
@@ -115,6 +115,46 @@ public sealed class WeChatMiniGameDeliveryTests
         var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
         Assert.Equal(PurchaseOrderPaymentState.PendingPayment, refreshed.PaymentState);
         Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+    }
+
+    [Fact]
+    public async Task PaymentDecision_UnknownOrders_AreSearchableByDigestOnly()
+    {
+        using var db = new ClientApiTestDb();
+        await PurchaseOrderTestContext.SeedAsync(db);
+        var order = await CreateOrderAsync(db);
+        var file = Path.Combine(AppContext.BaseDirectory, $"delivery-{Guid.NewGuid():N}.log");
+        string[] ids = { "PO261217UNKNOWN00000000000001", "PO261217UNKNOWN00000000000002" };
+        try
+        {
+            using (var sink = new LoggerConfiguration().MinimumLevel.Warning().WriteTo.File(file).CreateLogger())
+            using (var factory = LoggerFactory.Create(builder => builder.AddSerilog(sink)))
+            {
+                var logger = factory.CreateLogger<GamePurchaseOrderWeChatMiniGameController>();
+                foreach (var id in ids.Append(ids[0]))
+                {
+                    var push = BuildDeliveryPush(order, false, false, outTradeNo: id);
+                    var (status, payload) = await NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature, logger);
+                    Assert.Equal(200, status);
+                    Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
+                }
+            }
+
+            var lines = File.ReadAllLines(file);
+            Assert.Equal(3, lines.Length);
+            foreach (var id in ids)
+            {
+                var digest = Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(id)));
+                Assert.Equal(id == ids[0] ? 2 : 1, lines.Count(line => line.Contains(digest, StringComparison.Ordinal)));
+                Assert.DoesNotContain(lines, line => line.Contains(id, StringComparison.Ordinal));
+            }
+            Assert.Empty(db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToList());
+            Assert.Empty(db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().ToList());
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     [Fact]

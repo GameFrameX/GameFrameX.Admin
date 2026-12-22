@@ -229,6 +229,8 @@ public sealed class PurchaseOrderListPendingTests
         var page = await PageAsync(controller, List(limit: 10));
 
         Assert.Equal(new[] { own[1], own[0] }, page.Ids);
+        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: 10))));
+        Assert.Equal(new[] { "sandbox", "release" }, data.GetProperty("Items").EnumerateArray().Select(x => x.GetProperty("Env").GetString()));
     }
 
     [Fact]

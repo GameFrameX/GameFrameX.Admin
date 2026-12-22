@@ -84,7 +84,7 @@ internal static class ClientApiEndpointCoverageMatrix
         Endpoint("GameUserMisc.MarkLogout", "POST", "api/GameUserMisc/MarkLogout", "misc", true, true, false, false, "marks user logout state", "account-not-found"),
         Endpoint("GameUserMisc.RandomRobots", "POST", "api/GameUserMisc/RandomRobots", "misc", true, true, false, false, "returns random robot users excluding caller", "empty-robot-pool"),
 
-        Endpoint("GameUserPay.Create", "POST", "api/GameUserPay/Create", "pay", true, true, false, false, "creates pay order and returns payload", "order-exists", "sandbox-direct-ship"),
+        Endpoint("GameUserPay.Create", "POST", "api/GameUserPay/Create", "pay", true, true, false, false, "creates pay order and returns payload", "order-exists", "sandbox-requires-verification"),
         Endpoint("GameUserPay.Verify", "POST", "api/GameUserPay/Verify", "pay", true, true, false, false, "verifies receipt and ships order once", "receipt-invalid", "transaction-bound-other-order", "duplicate-callback"),
         Endpoint("GameUserPay.Query", "POST", "api/GameUserPay/Query", "pay", true, true, false, false, "queries order pay state", "order-not-found"),
         Endpoint("GameUserPay.Report", "POST", "api/GameUserPay/Report", "pay", true, true, false, false, "reports payment flow as ledger record", "order-not-found"),

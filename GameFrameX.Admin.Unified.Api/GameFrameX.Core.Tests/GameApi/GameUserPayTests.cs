@@ -23,6 +23,21 @@ namespace GameFrameX.Core.Tests.GameApi;
 /// </summary>
 public sealed class GameUserPayTests
 {
+    [Theory]
+    [InlineData(InheritanceModeEnum.Disable, 70400008)]
+    [InlineData(InheritanceModeEnum.Inherit, 70400009)]
+    public async Task PaymentDecision_ConfigurationFailure(InheritanceModeEnum mode, int expected)
+    {
+        using var db = new ClientApiTestDb();
+        var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7002);
+        db.MainDb.Updateable<GameAppPackageEntity>().SetColumns(x => x.PlatformInheritanceMode == mode)
+            .Where(x => x.Id == CommerceTestContext.PackageId).ExecuteCommand();
+        var root = ClientApiResultReader.Read(await controller.Create(MakeCreate(7002, "sku.gem", 100)));
+        Assert.Equal(expected, ClientApiResultReader.Code(root));
+        Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
+    }
+
+
     [Fact]
     public async Task Create_U2AffectedSandboxSku_IsRejectedBeforeLegacyOrderInsert()
     {
@@ -127,6 +142,17 @@ public sealed class GameUserPayTests
                                                                                    new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7002, OrderId = orderId, PayChannel = 100, })));
             Assert.Equal(7, verify.GetProperty("Rcode").GetInt64());
             Assert.Equal(1, verifier.CallCount);
+            Assert.True(verifier.LastSandbox);
+            Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+            var request = new GameUserPayVerifyRequest { PackageId = CommerceTestContext.PackageId, UserId = 7002, OrderId = orderId, PayChannel = 100, TransactionId = "test-txn" };
+            verifier.Result = GamePayVerifyResponse.Rejected("invalid");
+            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Verify(request))));
+            Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+            verifier.Result = GamePayVerifyResponse.Succeeded("test-txn", "sku.gem", "{}");
+            await controller.Verify(request);
+            Assert.True(verifier.LastSandbox);
+            Assert.Equal(3, verifier.CallCount);
+            Assert.Equal(OrderStatusEnum.Shipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
         }
     }
 
@@ -645,12 +671,14 @@ public sealed class GameUserPayTests
     private sealed class FakePayReceiptVerifier : IPayReceiptVerifier
     {
         public int CallCount { get; private set; }
+        public bool? LastSandbox { get; private set; }
 
         public GamePayVerifyResponse Result { get; set; } = GamePayVerifyResponse.Pending("默认 pending");
 
         public Task<GamePayVerifyResponse> VerifyAsync(GameOrderEntity order, GameUserPayVerifyRequest request)
         {
             CallCount++;
+            LastSandbox = order.IsSandbox;
             return Task.FromResult(Result);
         }
     }
