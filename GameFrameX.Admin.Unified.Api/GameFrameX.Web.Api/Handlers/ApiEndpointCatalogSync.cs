@@ -430,14 +430,14 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         var explicitEndpoints = explicitBindings.Select(row => row.EndpointId).ToHashSet();
         var owners = explicitBindings.Where(row => endpointsById[row.EndpointId].RoutePath ==
                 ApiEndpointIdentity.RouteNameToRoutePath(buttonsById[row.MenuId].Permission))
-            .ToLookup(row => (endpointsById[row.EndpointId].RoutePath, endpointsById[row.EndpointId].IsPlatformScoped));
+            .ToLookup(row => new OwnerKey(endpointsById[row.EndpointId].RoutePath, endpointsById[row.EndpointId].IsPlatformScoped));
         var desired = new HashSet<BindingKey>();
         foreach (var ep in endpoints.Where(ep => !explicitEndpoints.Contains(ep.Id) && !declaredPaths.Contains(ep.RoutePath) && !FixedDenialRoutes.Contains(ep.RoutePath)))
         {
             foreach (var ownerPath in BusinessPermissionRoutes(ep))
             {
                 // 管理员可读的超管专属例外只适用于原显式端点，不向辅助端点传导。
-                var ids = owners[(ownerPath, ep.IsPlatformScoped)].Select(row => row.MenuId)
+                var ids = owners[new OwnerKey(ownerPath, ep.IsPlatformScoped)].Select(row => row.MenuId)
                     .Where(id => !buttonsById[id].AllowAdminWhenSuperAdminOnly).Distinct().ToArray();
                 if (!declaredPaths.Contains(ownerPath)) continue;
                 foreach (var id in ids) desired.Add(new BindingKey(id, ep.Id));
@@ -567,5 +567,6 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         public bool IsPlatformScoped { get; set; }
     }
 
+    private readonly record struct OwnerKey(string RoutePath, bool IsPlatformScoped);
     private sealed record BindingKey(long MenuId, long EndpointId);
 }

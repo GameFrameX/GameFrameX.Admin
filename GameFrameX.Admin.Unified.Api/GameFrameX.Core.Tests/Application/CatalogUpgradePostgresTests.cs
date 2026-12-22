@@ -15,6 +15,8 @@ namespace GameFrameX.Core.Tests.Application;
 [Collection("MenuSeedCatalog")]
 public sealed class CatalogUpgradePostgresTests
 {
+    private sealed record ExpectedBinding(string Route, string Owner);
+
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
         public Fixture() : base(true, "catalog_upgrade") { }
@@ -51,16 +53,16 @@ public sealed class CatalogUpgradePostgresTests
             Assert.Equal(new[] { target }, map["POST api/file/uploadfilefrombase64"].BoundMenuIds.ToArray());
             Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, definition => definition.Key == key);
             Assert.Equal(beforeGrants, await Grants());
-            foreach (var (route, owner) in new[]
+            foreach (var binding in new ExpectedBinding[]
             {
-                ("POST api/gamerole/select", "gameRoleEntity:page"),
-                ("POST api/gamerole/selectstring", "gameRoleEntity:page"),
-                ("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
-                ("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
-                ("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
-                ("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList"),
+                new("POST api/gamerole/select", "gameRoleEntity:page"),
+                new("POST api/gamerole/selectstring", "gameRoleEntity:page"),
+                new("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
+                new("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
+                new("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
+                new("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList"),
             })
-                Assert.Equal(StableSeedId.Menu(owner), Assert.Single(map[route].BoundMenuIds));
+                Assert.Equal(StableSeedId.Menu(binding.Owner), Assert.Single(map[binding.Route].BoundMenuIds));
             Assert.Empty(map["POST api/gameorder/add"].BoundMenuIds);
             Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, menu => menu.Key.StartsWith("permission:auto:"));
             var snapshot = await Snapshot();
