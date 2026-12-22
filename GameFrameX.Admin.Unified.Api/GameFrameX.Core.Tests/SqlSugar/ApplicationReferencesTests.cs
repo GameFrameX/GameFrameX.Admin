@@ -101,8 +101,6 @@ public sealed class ApplicationReferencesTests
             while (reader.Read())
                 output.WriteLine($"约束 {reader.GetString(0)} {reader.GetString(1)} {reader.GetString(2)}");
         }
-        Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.columns where table_schema=current_schema() and table_name='game_payment_config_entity' and column_name='package_id_normalized'"));
-        Reject("update game_payment_config_entity set package_id=null", "23502");
         Reject("update game_payment_config_entity set package_id=0", "23514");
         Reject("update game_payment_config_entity set application_id=102", "23503");
         db.Insertable(new GamePaymentConfigVersionEntity { Id = 401, ApplicationId = 101, PackageId = 201,
@@ -117,6 +115,8 @@ public sealed class ApplicationReferencesTests
         Reject("insert into game_payment_config_entity select (jsonb_populate_record(null::game_payment_config_entity,to_jsonb(c)||'{\"id\":302}')).* from game_payment_config_entity c", "23505");
         Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_purchase_order_we_chat_session_entity' and column_name='environment'"));
         Assert.Equal(2, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_purchase_order_we_chat_session_entity' and column_name in ('package_id','app_id')"));
+        Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.columns where table_schema=current_schema() and table_name='game_payment_config_entity' and column_name='package_id_normalized'"));
+        Reject("update game_payment_config_entity set package_id=null", "23502");
     }
 
     [SkippableFact]
