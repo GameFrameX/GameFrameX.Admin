@@ -1,6 +1,6 @@
 import axios, { AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyApplicationRequestContext, installApplicationResponseGuard, onApplicationAccessDenied, setApplicationRequestContext } from './applicationContext';
+import { ignoreObsoleteApplicationRead, applyApplicationRequestContext, installApplicationResponseGuard, onApplicationAccessDenied, setApplicationRequestContext } from './applicationContext';
 
 const baseURL = 'http://127.0.0.1:29992';
 
@@ -38,9 +38,16 @@ describe('application request isolation', () => {
         setApplicationRequestContext('202');
         finish({ data: new Blob(['private A']), status: 200, statusText: 'OK', headers: {}, config: sent, code: 0, message: '' });
         await assertion;
+        await expect(response.catch(ignoreObsoleteApplicationRead)).resolves.toBeUndefined();
         expect(denied).not.toHaveBeenCalled();
         const next = applyApplicationRequestContext({ url: '/api/gameOrder/page', baseURL, headers: new AxiosHeaders() } as InternalAxiosRequestConfig);
         expect(next.headers.get('X-Application-Id')).toBe('202');
+    });
+
+    it('propagates ordinary failures and cancellations from the active application', async () => {
+        for (const error of [new Error('Application context changed'), new axios.CanceledError('cancelled')]) {
+            await expect(Promise.reject(error).catch(ignoreObsoleteApplicationRead)).rejects.toBe(error);
+        }
     });
 
     it('revalidates an existing session when a scoped request is refused, without treating a platform refusal as app revocation', async () => {

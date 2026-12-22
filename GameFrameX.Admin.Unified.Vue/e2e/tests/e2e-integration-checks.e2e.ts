@@ -713,3 +713,45 @@ test('C424 分包整包继承须确认删除自有配置，取消不写入', asy
   await expect(dialog).toBeVisible();
   expect(writes).toBe(0);
 });
+
+test('C424 切换应用丢弃游戏订单迟到响应', async ({ page }) => {
+  const second = process.env.E2E_C424_EMPTY_APPLICATION;
+  test.skip(!second, '需显式授权的第二个空应用与非空订单夹具');
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await expectOverview(page);
+  await selectTestApplication(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let original = '';
+  let oldOrder = '';
+  await page.route('**/api/gameOrder/page', async route => {
+    const response = await route.fetch();
+    original = await route.request().headerValue('x-application-id') ?? '';
+    const rows = readField((await response.json()).data, 'items') as unknown[];
+    oldOrder = String(readField(rows[0], 'id'));
+    await gate;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  try {
+    await navigateByMenu(page, '游戏订单', '商业化');
+    await expect.poll(() => oldOrder).toMatch(/^[1-9]\d*$/);
+    expect(original).toMatch(/^[1-9]\d*$/);
+    await selectTestApplication(page, second);
+  } finally {
+    release();
+  }
+  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrder/page') && r.ok()
+    && r.request().headers()['x-application-id'] !== original);
+  await navigateByMenu(page, '游戏订单', '商业化');
+  const current = await pending;
+  expect(current.request().headers()['x-application-id']).toMatch(/^[1-9]\d*$/);
+  expect(readField((await current.json()).data, 'items')).toEqual([]);
+  const orders = page.locator('.gameOrderEntity-container');
+  await expect(orders).toBeVisible();
+  await expect(orders.locator('.crud-data-table-empty')).toBeVisible();
+  await expect(orders).not.toContainText(oldOrder);
+  await shot(page, 'c424-application-switch');
+  expect(errors).toEqual([]);
+});

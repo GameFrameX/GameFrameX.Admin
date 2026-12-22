@@ -62,6 +62,7 @@
 
 <script lang="ts" setup name="gameOrderFulfillmentEntity">
 import {ref, computed, onMounted} from 'vue'
+import { ignoreObsoleteApplicationRead } from '../../../utils/http/applicationContext'
 import { auth } from '../../../utils/authFunction'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
@@ -140,7 +141,7 @@ const {
   tableData,
   queryParams,
   tableParams,
-  onQuery,
+  onQuery: queryLedger,
 } = useCrudTable({
   api: {
     pageApi: ({total: _total, ...params}) => gameOrderFulfillmentPagePost(params),
@@ -148,6 +149,7 @@ const {
   immediate: false,
 })
 
+const onQuery = () => queryLedger().catch(ignoreObsoleteApplicationRead)
 const onPage = usePrimeTablePage(tableParams, onQuery)
 
 const onDetail = (row: any) => {
@@ -268,8 +270,10 @@ const onExport = async () => {
   }
 }
 
-onMounted(async () => {
-  await onQuery()
+const loadPage = async () => {
+  await queryLedger()
   if (auth('gameAreaEntity:SelectString')) await loadAreaList()
-})
+}
+
+onMounted(() => loadPage().catch(ignoreObsoleteApplicationRead))
 </script>

@@ -117,7 +117,7 @@
           <template #body-roleRegisterTime="{ data }">{{ formatUnix(data.roleRegisterTime) }}</template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
         </CrudDataTable>
-        <editDialog ref="editDialogRef" :status-options="enumStatusOptions" :title="editGameOrderEntityTitle" @reloadTable="onQuery" />
+        <editDialog ref="editDialogRef" :statusOptions="enumStatusOptions" :title="editGameOrderEntityTitle" @reloadTable="onQuery" />
         <detailDialog ref="detailDialogRef" :areaList="areaList" :statusOptions="getEnumStatusData_Index" />
       </template>
     </Card>
@@ -126,6 +126,7 @@
 
 <script lang="ts" setup="" name="gameOrderEntity">
 import {ref, computed, onMounted} from 'vue'
+import { ignoreObsoleteApplicationRead } from '../../../utils/http/applicationContext'
 import Button from 'primevue/button'
 import { auth } from '../../../utils/authFunction'
 import { showConfirm, showSuccess } from '../../../utils/message.ts'
@@ -195,7 +196,6 @@ const {
   queryParams,
   tableParams,
   onQuery: doQuery,
-  onReset
 } = useCrudTable({
   api: {
     pageApi: ({total: _total, ...params}) => gameOrderPagePost(params),
@@ -203,7 +203,7 @@ const {
   immediate: false,
 })
 
-const onPage = usePrimeTablePage(tableParams, doQuery)
+const onPage = usePrimeTablePage(tableParams, () => doQuery().catch(ignoreObsoleteApplicationRead))
 
 const summaryData = ref<any>({
   totalAmount: 0,
@@ -216,16 +216,14 @@ const summaryData = ref<any>({
   statusBreakdown: [],
 })
 
-const fetchSummary = async () => {
+const loadSummary = async () => {
   if (!auth('gameOrderEntity:summary')) return
-  try {
-    const params = {...queryParams.value, page: tableParams.value.page, pageSize: tableParams.value.pageSize}
-    const res = await gameOrderSummaryPost(params)
-    summaryData.value = res.data?.data ?? summaryData.value
-  } catch {
-    // Non-critical
-  }
+  const params = {...queryParams.value, page: tableParams.value.page, pageSize: tableParams.value.pageSize}
+  const res = await gameOrderSummaryPost(params)
+  summaryData.value = res.data?.data ?? summaryData.value
 }
+
+const fetchSummary = () => loadSummary().catch(ignoreObsoleteApplicationRead)
 
 // content 是字符串载荷，内部 key 为 PascalCase（{RewardsItem: [{Id, Count}]}），渲染前归一为 camelCase
 const parseContentRewards = (content: unknown) => {
@@ -238,10 +236,12 @@ const parseContentRewards = (content: unknown) => {
   }
 }
 
-const onQuery = async () => {
+const queryOrders = async () => {
   await doQuery()
-  fetchSummary()
+  await loadSummary()
 }
+
+const onQuery = () => queryOrders().catch(ignoreObsoleteApplicationRead)
 
 const onSendGameOrderEntity = async (row: any) => {
   const confirmed = await showConfirm(t('message.gameBusiness.order.confirmDelivery'), t('message.common.message.tip'))
@@ -317,16 +317,9 @@ const loadAreaList = async () => {
   areaList.value = res.data.data ?? []
 }
 
-const onResetAndSummary = () => {
-  onReset()
-  fetchSummary()
-}
-
-// Reset dependent filter selections when current app changes (also reload dropdowns by app)
-
-onMounted(async () => {
+const loadPage = async () => {
   getEnumStatusData_Index.value = (await systemEnumEnumDataListGet({ enumName: 'OrderStatusEnum' })).data.data ?? []
-  await onQuery()
+  await queryOrders()
   if (auth('gameAreaEntity:SelectString')) await loadAreaList()
   if (auth('channelDefinition:available')) {
     getEnumChannelData.value = mapAvailableChannelDefinitions((await channelDefinitionAvailableGet({pageSize: MAX_SELECT_SIZE})).data.data || [], 'code')
@@ -334,5 +327,7 @@ onMounted(async () => {
   if (auth('globalPlatform:Select')) {
     getEnumPlatformData.value = (await globalPlatformSelectPost({pageSize: MAX_SELECT_SIZE})).data.data ?? []
   }
-})
+}
+
+onMounted(() => loadPage().catch(ignoreObsoleteApplicationRead))
 </script>

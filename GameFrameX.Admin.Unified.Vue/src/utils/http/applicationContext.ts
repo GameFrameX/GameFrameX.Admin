@@ -102,9 +102,20 @@ function isObsolete(config?: InternalAxiosRequestConfig): boolean {
     return !!config && requests.has(config) && requests.get(config) !== generation;
 }
 
+class ObsoleteApplicationRead extends CanceledError<unknown> {
+    constructor() {
+        super('Application context changed');
+    }
+}
+
+/** 仅在页面读取链末端处理应用切换，保留普通取消和业务错误。 */
+export function ignoreObsoleteApplicationRead(error: unknown): void {
+    if (!(error instanceof ObsoleteApplicationRead)) throw error;
+}
+
 export function installApplicationResponseGuard(instance: AxiosInstance): void {
     instance.interceptors.response.use((response: AxiosResponse) => {
-        if (isObsolete(response.config)) throw new CanceledError('Application context changed');
+        if (isObsolete(response.config)) throw new ObsoleteApplicationRead();
         const version = response.headers?.['x-authorization-version'];
         if (requests.has(response.config) && typeof version === 'string') {
             const changed = !!authorizationVersion && authorizationVersion !== version;
@@ -115,7 +126,7 @@ export function installApplicationResponseGuard(instance: AxiosInstance): void {
         if (requests.has(response.config) && (code === 20000001 || code === 20100004)) denied?.();
         return response;
     }, (error) => {
-        if (isObsolete(error.config) || error.code === 'ERR_CANCELED') return Promise.reject(new CanceledError('Application context changed'));
+        if (isObsolete(error.config)) return Promise.reject(new ObsoleteApplicationRead());
         if (error.config && requests.has(error.config) && [403, 404].includes(error.response?.status)) denied?.();
         return Promise.reject(error);
     });
