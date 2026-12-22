@@ -12,5 +12,5 @@ public sealed class GamePurchaseOperatorRequestEntity : EntityBasic
     public long PurchaseOrderId { get; set; }
     public long OperatorId { get; set; }
     public FulfillmentTypeEnum Action { get; set; }
-    [SugarColumn(Length = 512)] public string Reason { get; set; } = string.Empty;
+    [SugarColumn(Length = EntityStringLength.Length512)] public string Reason { get; set; } = string.Empty;
 }

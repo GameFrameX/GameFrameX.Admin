@@ -1,11 +1,21 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using GameFrameX.Entity;
+using GameFrameX.Entity.Business.Game;
 
 namespace GameFrameX.Core.Tests.SqlSugar;
 
 public class EntityStringLengthContractTests
 {
+    [Fact]
+    public void PurchaseOperatorReason_PreservesExistingColumnLength()
+    {
+        var property = typeof(GamePurchaseOperatorRequestEntity).GetProperty(nameof(GamePurchaseOperatorRequestEntity.Reason));
+        var column = property!.GetCustomAttribute<global::SqlSugar.SugarColumn>();
+        Assert.NotNull(column);
+        Assert.Equal(512, column.Length);
+    }
+
     [Fact]
     public void All_Constants_Meet256MinimumFloor()
     {
