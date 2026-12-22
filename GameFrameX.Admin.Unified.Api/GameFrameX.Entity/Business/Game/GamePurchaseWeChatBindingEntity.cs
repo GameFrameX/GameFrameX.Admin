@@ -11,7 +11,7 @@ public sealed class GamePurchaseWeChatBindingEntity : EntityBasic
 {
     public long ApplicationId { get; set; }
     public long UserId { get; set; }
-    [SugarColumn(ColumnName = "we_chat_app_id", Length = 128)] public string WeChatApplicationId { get; set; } = string.Empty;
-    [SugarColumn(Length = 64)] public string PayerDigest { get; set; } = string.Empty;
-    [SugarColumn(Length = 64)] public string VerificationSource { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "we_chat_app_id", Length = EntityStringLength.Length256)] public string WeChatApplicationId { get; set; } = string.Empty;
+    [SugarColumn(Length = EntityStringLength.Length256)] public string PayerDigest { get; set; } = string.Empty;
+    [SugarColumn(Length = EntityStringLength.Length256)] public string VerificationSource { get; set; } = string.Empty;
 }

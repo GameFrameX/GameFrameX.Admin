@@ -127,7 +127,7 @@ public class EntityTableNameAlignmentTests
     }
 
     /// <summary>
-    /// 诊断用：导出实体对齐矩阵到 /tmp/c34-matrix.txt，供 notes.md 命名矩阵引用。
+    /// 诊断用：导出实体对齐矩阵到本次测试的构建输出目录，供 notes.md 命名矩阵引用。
     /// 阶段 A 一次性使用，阶段 B 命名收敛后随诊断逻辑一并移除。
     /// </summary>
     [Fact]
@@ -152,7 +152,7 @@ public class EntityTableNameAlignmentTests
             }
         });
 
-        File.WriteAllText("/tmp/c34-matrix.txt", string.Join("\n", lines) + "\n");
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, $"c34-matrix-{Guid.NewGuid():N}.txt"), string.Join("\n", lines) + "\n");
         Assert.True(true);
     }
 

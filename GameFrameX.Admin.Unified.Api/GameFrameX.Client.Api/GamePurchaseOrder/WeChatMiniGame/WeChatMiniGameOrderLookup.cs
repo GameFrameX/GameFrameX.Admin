@@ -73,11 +73,13 @@ public sealed class WeChatMiniGameOrderLookup
                     await CloseUnpaidAsync(order, now, observation.Status);
                     continue;
                 }
+                if (reviewQueue is { Length: > 64 })
+                    throw new InvalidOperationException("PaymentReviewQueue 不能超过 64 个字符");
                 await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => new GamePurchaseOrderEntity {
                     ChannelQueryObservation = observation.Status,
                     ObservedChannelTransactionId = row.ObservedChannelTransactionId ?? observation.TransactionId,
-                    ObservedChannelPaidAt = row.ObservedChannelPaidAt == 0 ? observation.PaidAt : row.ObservedChannelPaidAt, PaymentReviewOwner = reviewQueue,
-                    PaymentReviewDueAt = row.PaymentReviewDueAt == 0 ? reviewDueAt : row.PaymentReviewDueAt })
+                    ObservedChannelPaidAt = row.ObservedChannelPaidAt ?? observation.PaidAt, PaymentReviewOwner = reviewQueue,
+                    PaymentReviewDueAt = row.PaymentReviewDueAt ?? reviewDueAt })
                     .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
                         row.LastChannelQueryAt == now).ExecuteCommandAsync(cancellationToken);
             }
@@ -90,7 +92,7 @@ public sealed class WeChatMiniGameOrderLookup
             .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
                 row.LastChannelQueryAt == now && row.ExpiresAt <= now && row.ObservedChannelTransactionId == null).ExecuteCommandAsync();
 
-    private sealed record Observation(string Status, string? TransactionId = null, long PaidAt = 0);
+    private sealed record Observation(string Status, string? TransactionId = null, long? PaidAt = null);
 
     private async Task<Observation> ObserveAsync(WeChatMiniGameOptions options, GamePurchaseOrderEntity order, CancellationToken cancellationToken)
     {

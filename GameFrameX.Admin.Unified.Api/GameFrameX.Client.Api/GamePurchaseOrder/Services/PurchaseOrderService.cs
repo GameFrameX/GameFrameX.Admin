@@ -183,11 +183,16 @@ public sealed class PurchaseOrderService
             }
 
             var now = _clock.GetUtcNow().ToUnixTimeSeconds();
-            if (item.SeasonRequired && (policy.BattlePassSeason != intent.SeasonId || policy.SeasonStartAt <= 0 ||
+            if (item.SeasonRequired && (policy.BattlePassSeason != intent.SeasonId || policy.BattlePassSeason is { Length: > 128 } ||
+                policy.SeasonStartAt is not > 0 || policy.SeasonEndAt is not > 0 ||
                 now < policy.SeasonStartAt || now >= policy.SeasonEndAt || item.ProductId is not ("100121" or "100122")))
             {
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.OfferUnavailable);
             }
+            var expiresAt = now + Math.Max(60, policy.OrderPayableSeconds);
+            if (item.SeasonRequired && policy.SeasonEndAt is long seasonEnd)
+                expiresAt = Math.Min(expiresAt, seasonEnd);
+
             var payment = intent.Channel == "wechatminigame"
                 ? miniGame.FindPayment(scope.ApplicationId, scope.SourcePackageId, scope.Environment) : null;
             if (intent.Channel == "wechatminigame" && (payment == null || payment.RequirePurchaseEnvelope ||
@@ -200,7 +205,7 @@ public sealed class PurchaseOrderService
                 ApplicationId = scope.ApplicationId,
                 SourcePackageId = scope.SourcePackageId,
                 EffectivePackageId = payment?.EffectivePackageId ?? scope.SourcePackageId,
-                ExpiresAt = Math.Min(now + Math.Max(60, policy.OrderPayableSeconds), item.SeasonRequired ? policy.SeasonEndAt : long.MaxValue),
+                ExpiresAt = expiresAt,
                 PaymentConfigVersionId = payment?.VersionId,
                 Status = OrderStatusEnum.Unpaid,
                 PlayerId = scope.PlayerId,
@@ -243,8 +248,8 @@ public sealed class PurchaseOrderService
                 QualificationKey = qualificationKey,
                 ProductType = item.ProductType,
                 SeasonId = intent.SeasonId,
-                SeasonStartAt = item.SeasonRequired ? policy.SeasonStartAt : 0,
-                SeasonEndAt = item.SeasonRequired ? policy.SeasonEndAt : 0,
+                SeasonStartAt = item.SeasonRequired ? policy.SeasonStartAt : null,
+                SeasonEndAt = item.SeasonRequired ? policy.SeasonEndAt : null,
                 SelectionJson = intent.SelectionJson,
                 ExclusivityGroup = item.ExclusivityGroup,
                 GrantSpecJson = item.GrantSpecJson,
@@ -257,7 +262,7 @@ public sealed class PurchaseOrderService
                 PaymentState = PurchaseOrderPaymentState.PendingPayment,
                 DeliveryState = PurchaseOrderDeliveryState.None,
                 RefundState = PurchaseOrderRefundState.None,
-                ExpiresAt = Math.Min(now + Math.Max(60, policy.OrderPayableSeconds), item.SeasonRequired ? policy.SeasonEndAt : long.MaxValue),
+                ExpiresAt = expiresAt,
                 UpdateTime = now,
             }).ExecuteReturnEntityAsync();
 

@@ -83,8 +83,15 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
 
         long applicationId;
         var packageId = request.PackageId;
+        void RecordRejection(string reason)
+        {
+            if (request.BindVerifiedAccount)
+                _logger?.LogWarning("微信绑定拒写，包 {PackageId}，原因 {Reason}", packageId, reason);
+        }
+
         if (packageId <= 0)
         {
+            RecordRejection("缺少有效分包");
             return GameApiResult.Error<WeChatMiniGameLoginResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
         }
 
@@ -95,6 +102,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         }
         catch (BadHttpRequestException exception)
         {
+            RecordRejection(exception.StatusCode == StatusCodes.Status403Forbidden ? "应用归属不可判定" : "分包归属不可判定");
             // 缺少可信应用上下文按归属不可判定；分包不可信按包身份不成立。
             if (exception.StatusCode == StatusCodes.Status403Forbidden)
             {
@@ -107,6 +115,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         var options = _optionsProvider.FindForPackage(applicationId, packageId);
         if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
+            RecordRejection("微信配置缺失或无法唯一确定");
             return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.NotConfigured, "微信小游戏虚拟支付未配置");
         }
 
@@ -122,7 +131,13 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         }
 
         var db = _users.AsSugarClient();
-        var payer = WeChatMiniGameSignature.PayerDigest(options.AppId, identity.OpenId);
+        var weChatApplicationId = options.AppId;
+        if (weChatApplicationId is not { Length: > 0 and <= 128 })
+        {
+            RecordRejection("微信应用标识无效");
+            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.NotConfigured, "微信小游戏虚拟支付未配置");
+        }
+        var payer = WeChatMiniGameSignature.PayerDigest(weChatApplicationId, identity.OpenId);
         var binding = await db.Queryable<GamePurchaseWeChatBindingEntity>().FirstAsync(row => row.ApplicationId == applicationId &&
             row.WeChatApplicationId == options.AppId && row.PayerDigest == payer && row.IsEnabled == true && row.IsDeleted == false);
         if (request.BindVerifiedAccount)
@@ -130,10 +145,20 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             var bearer = Request.Headers.Authorization.ToString();
             var account = bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
                 ? await _tokenIssuer.ValidateAsync(bearer[7..].Trim()) : ClientApiTokenValidationResponse.Fail;
-            if (!account.IsValid || account.Provider != "Email" || account.ApplicationId != applicationId ||
-                (binding != null && binding.UserId != account.UserId) ||
-                !await _users.AsQueryable().AnyAsync(row => row.Id == account.UserId && row.Status == GameUserStatus.Active))
+            string? rejection = null;
+            if (!account.IsValid || account.Provider != "Email" || account.UserId <= 0)
+                rejection = "缺少有效独立账号证明";
+            else if (applicationId <= 0 || account.ApplicationId != applicationId)
+                rejection = "应用归属不一致";
+            else if (binding != null && binding.UserId != account.UserId)
+                rejection = "付款人已绑定其他账号";
+            else if (await _users.AsQueryable().Where(row => row.Id == account.UserId && row.Status == GameUserStatus.Active).CountAsync() != 1)
+                rejection = "未找到唯一有效账号";
+            if (rejection != null)
+            {
+                RecordRejection(rejection);
                 return GameApiResult.Error<WeChatMiniGameLoginResponse>(AuthErrorCode.AuthorizeInvalid, "缺少独立账号证明或绑定冲突");
+            }
             if (binding == null)
             {
                 try
@@ -147,6 +172,8 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
                     binding = await db.Queryable<GamePurchaseWeChatBindingEntity>().FirstAsync(row => row.ApplicationId == applicationId &&
                         row.WeChatApplicationId == options.AppId && row.PayerDigest == payer && row.UserId == account.UserId &&
                         row.IsEnabled == true && row.IsDeleted == false);
+                    if (binding == null)
+                        RecordRejection("唯一约束冲突且无法确认同一归属");
                 }
             }
         }

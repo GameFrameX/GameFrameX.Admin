@@ -46,7 +46,7 @@ public sealed class GamePurchaseOrderChannelTransactionEntity : EntityBasic
     public string Channel { get; set; } = null!;
 
     /// <summary>受信配置中支付应用与商户产品域的摘要。</summary>
-    [SugarColumn(Length = 64, DefaultValue = "")]
+    [SugarColumn(Length = EntityStringLength.Length256, DefaultValue = "")]
     public string MerchantScope { get; set; } = string.Empty;
 
     /// <summary>

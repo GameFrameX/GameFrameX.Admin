@@ -135,7 +135,7 @@ public sealed class PurchaseOrderPaymentService
             }
 
             if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0)
-                fact = fact with { PaidAt = order.ObservedChannelPaidAt };
+                fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value };
 
             var latePaid = order.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid || (fact.PaidAt > 0 && fact.PaidAt >= order.ExpiresAt);
             var nextState = latePaid ? PurchaseOrderPaymentState.LatePaid : PurchaseOrderPaymentState.Paid;

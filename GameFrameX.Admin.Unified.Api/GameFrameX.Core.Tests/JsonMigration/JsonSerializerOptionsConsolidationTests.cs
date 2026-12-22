@@ -299,6 +299,12 @@ public sealed class JsonSerializerOptionsConsolidationTests
         {
             CompareOutcomes(pair, payload.Name + " / JsonSerializer.Serialize", options => JsonSerializer.Serialize(payload.Value, options));
             CompareOutcomes(pair, payload.Name + " / JsonSerializer.SerializeToUtf8Bytes", options => Convert.ToHexString(JsonSerializer.SerializeToUtf8Bytes(payload.Value, options)));
+            if (payload.Value is string[] strings)
+            {
+                Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, pair.Legacy()),
+                    JsonHelper.SerializeToUtf8Bytes(payload.Value, pair.Current()));
+            }
+
             if (payload.Value is not null)
             {
                 CompareOutcomes(pair, payload.Name + " / 按运行时类型的 Type 重载", options => JsonSerializer.Serialize(payload.Value, payload.Value.GetType(), options));
@@ -598,20 +604,6 @@ public sealed class JsonSerializerOptionsConsolidationTests
         public long? ApplicationId { get; set; }
     }
 
-    /// <summary>渠道支付 ConfigJson 的本地镜像（PascalCase 属性）。</summary>
-    private sealed class PaymentConfigContract
-    {
-        public string? AppId { get; set; }
-
-        public string? MchId { get; set; }
-
-        public string? ApiKey { get; set; }
-
-        public bool IsSandbox { get; set; }
-
-        public long MerchantId { get; set; }
-    }
-
     /// <summary>对象存储 ConfigJson 的本地镜像（PascalCase 属性）。</summary>
     private sealed class StorageConfigContract
     {
@@ -826,8 +818,8 @@ public sealed class JsonSerializerOptionsConsolidationTests
             static (json, options) => Render(JsonSerializer.Deserialize(json, typeof(XsollaPayOptionSetting), options), typeof(XsollaPayOptionSetting)));
         yield return new HistoryCase("渠道支付 ConfigJson（camelCase）", "{\"xsollaPaymentMerchantId\":1,\"xsollaPaymentProjectId\":\"7\",\"xsollaPaymentApiKey\":\"key\"}",
             static (json, options) => Render(JsonHelper.Deserialize(json, typeof(XsollaPayOptionSetting), options), typeof(XsollaPayOptionSetting)));
-        yield return new HistoryCase("渠道支付 ConfigJson（本地镜像）", "{\"AppId\":\"wx-中文\",\"MchId\":\"m-1\",\"ApiKey\":\"k<>&'\",\"IsSandbox\":true}",
-            static (json, options) => Render(JsonHelper.Deserialize<PaymentConfigContract>(json, options)));
+        yield return new HistoryCase("渠道支付 ConfigJson（本地镜像）", PaymentConfigProtocolTests.HistoricalJson,
+            static (json, options) => Render(PaymentConfigProtocolTests.Read(json, options)));
         yield return new HistoryCase("对象存储 ConfigJson", "{\"BucketName\":\"ali-bucket\",\"AccessKeyId\":\"ak\",\"PublicBaseUrl\":\"https://cdn.example.com\",\"Region\":\"cn-hangzhou\"}",
             static (json, options) => Render(JsonSerializer.Deserialize<StorageConfigContract>(json, options)));
         yield return new HistoryCase("对象存储 ConfigJson（小写键）", "{\"bucketname\":\"lower-bucket\",\"publicbaseurl\":\"https://cdn.example.com\"}",
@@ -902,7 +894,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
 
     #region 对照工具
 
-    private sealed class OptionPair
+    internal sealed class OptionPair
     {
         public OptionPair(string key, string origin, string destination, Func<JsonSerializerOptions> legacy, Func<JsonSerializerOptions> current)
         {
@@ -924,7 +916,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         public Func<JsonSerializerOptions> Current { get; }
     }
 
-    private static OptionPair Find(string key)
+    internal static OptionPair Find(string key)
     {
         return Registry.Single(pair => pair.Key == key);
     }

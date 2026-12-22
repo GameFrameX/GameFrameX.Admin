@@ -28,7 +28,7 @@ namespace GameFrameX.Entity.Business.Game;
 public sealed class GamePurchaseOrderEntity : EntityBasic
 {
     /// <summary>按应用、环境、账号、角色、区、期次及互斥组占用的唯一资格；可重复商品为空。</summary>
-    [SugarColumn(ColumnDescription = "购买资格占位", Length = 64, IsNullable = true)]
+    [SugarColumn(ColumnDescription = "购买资格占位", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? QualificationKey { get; set; }
 
     /// <summary>
@@ -171,9 +171,12 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     /// </remarks>
     [SugarColumn(ColumnDescription = "期次", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? SeasonId { get; set; }
-    public long SeasonStartAt { get; set; }
-    public long SeasonEndAt { get; set; }
-    public long PaymentObservedAt { get; set; }
+    [SugarColumn(IsNullable = true)]
+    public long? SeasonStartAt { get; set; }
+    [SugarColumn(IsNullable = true)]
+    public long? SeasonEndAt { get; set; }
+    [SugarColumn(IsNullable = true)]
+    public long? PaymentObservedAt { get; set; }
 
 
     /// <summary>
@@ -223,7 +226,7 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     public string Channel { get; set; } = null!;
 
     /// <summary>受信配置中支付应用与商户产品域的摘要。</summary>
-    [SugarColumn(Length = 64, DefaultValue = "")]
+    [SugarColumn(Length = EntityStringLength.Length256, DefaultValue = "")]
     public string MerchantScope { get; set; } = string.Empty;
 
     /// <summary>
@@ -263,7 +266,7 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     public string? ChannelOutTradeNo { get; set; }
 
     /// <summary>首次签发支付载荷时冻结的渠道付款人摘要。</summary>
-    [SugarColumn(ColumnDescription = "渠道付款人摘要", Length = 64, IsNullable = true)]
+    [SugarColumn(ColumnDescription = "渠道付款人摘要", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? ChannelPayerDigest { get; set; }
 
     /// <summary>最近一次向渠道发起缺失通知核对的 UTC 秒数，作为多实例限频标记。</summary>
@@ -271,14 +274,16 @@ public sealed class GamePurchaseOrderEntity : EntityBasic
     public long? LastChannelQueryAt { get; set; }
 
     /// <summary>查询证据分类，独立于正式入账、发货和回执，可供受限运营对账。</summary>
-    [SugarColumn(ColumnDescription = "渠道核对分类", Length = 64, IsNullable = true)]
+    [SugarColumn(ColumnDescription = "渠道核对分类", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? ChannelQueryObservation { get; set; }
     /// <summary>已核对原单、签发商户、付款人和商品的渠道查询凭据。</summary>
-    [SugarColumn(IsNullable = true, Length = 128)]
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)]
     public string? ObservedChannelTransactionId { get; set; }
-    public long ObservedChannelPaidAt { get; set; }
-    [SugarColumn(IsNullable = true, Length = 64)] public string? PaymentReviewOwner { get; set; }
-    public long PaymentReviewDueAt { get; set; }
+    [SugarColumn(IsNullable = true)]
+    public long? ObservedChannelPaidAt { get; set; }
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)] public string? PaymentReviewOwner { get; set; }
+    [SugarColumn(IsNullable = true)]
+    public long? PaymentReviewDueAt { get; set; }
 
 
     /// <summary>

@@ -45,7 +45,7 @@ public sealed class WeChatMiniGameQueryTests
         Assert.Equal("fixture-review", stored.PaymentReviewOwner);
         Assert.Equal(91, stored.PaymentReviewDueAt);
         Assert.Equal(requests > 0 ? "fixture-observed-transaction" : null, stored.ObservedChannelTransactionId);
-        Assert.Equal(requests > 0 ? order.CreatedTime : 0, stored.ObservedChannelPaidAt);
+        Assert.Equal(requests > 0 ? order.CreatedTime : (long?)null, stored.ObservedChannelPaidAt);
         Assert.Equal(PurchaseOrderPaymentState.PendingPayment, stored.PaymentState);
         Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
     }

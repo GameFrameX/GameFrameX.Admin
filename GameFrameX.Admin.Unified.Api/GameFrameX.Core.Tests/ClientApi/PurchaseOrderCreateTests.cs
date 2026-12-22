@@ -117,6 +117,23 @@ public sealed class PurchaseOrderCreateTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingSeasonBoundary_RejectsOrder(bool missingStart)
+    {
+        using var db = new ClientApiTestDb();
+        await PurchaseOrderTestContext.SeedAsync(db);
+        var policy = await db.MainDb.Queryable<GamePurchaseOrderPolicyEntity>().SingleAsync();
+        if (missingStart) policy.SeasonStartAt = null;
+        else policy.SeasonEndAt = null;
+        await db.MainDb.Updateable(policy).ExecuteCommandAsync();
+        var controller = PurchaseOrderTestContext.CreateController(db, clock: new MutableTimeProvider(1_800_000_000));
+        var reply = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+        Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(reply));
+        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+    }
+
+    [Theory]
     [InlineData("future")]
     [InlineData("closed")]
     public async Task CalendarRejectsUnavailableSeasonWithoutOpeningPayment(string season)
@@ -344,6 +361,14 @@ public sealed class PurchaseOrderCreateTests
             PurchaseOrderTestContext.Create(productId: "100001", offerKey: "offer_Currency", seasonId: null, clientRequestId: OtherKeyId(5))));
 
         Assert.NotEqual(first, second);
+        Assert.All(await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync(), order =>
+        {
+            Assert.Null(order.SeasonStartAt);
+            Assert.Null(order.SeasonEndAt);
+            Assert.Null(order.PaymentObservedAt);
+            Assert.Null(order.ObservedChannelPaidAt);
+            Assert.Null(order.PaymentReviewDueAt);
+        });
     }
 
     [Fact]

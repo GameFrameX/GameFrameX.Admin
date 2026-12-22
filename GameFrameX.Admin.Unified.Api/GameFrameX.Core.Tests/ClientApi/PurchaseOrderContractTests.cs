@@ -262,6 +262,51 @@ public sealed class PurchaseOrderContractTests
     }
 
     [SkippableFact]
+    public void Postgres_PurchaseSchema_PreservesWidthsNullabilityAndUniqueIndexes()
+    {
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
+        using var database = postgres!;
+        using var db = new ClientApiTestDb(database);
+        db.InitBusinessTables(typeof(GamePurchaseOrderEntity), typeof(GamePurchaseOrderPolicyEntity),
+            typeof(GamePurchaseWeChatBindingEntity), typeof(GamePurchaseOrderChannelTransactionEntity),
+            typeof(GamePurchaseSignatureNonceEntity));
+
+        void CheckColumns<T>(int length, params string[] names)
+        {
+            var entity = db.MainDb.EntityMaintenance.GetEntityInfo<T>();
+            foreach (var name in names)
+            {
+                var column = entity.Columns.Single(c => c.PropertyName == name).DbColumnName;
+                var condition = length switch
+                {
+                    0 => "is_nullable = 'YES'",
+                    -1 => "is_nullable = 'NO' AND column_default IS NULL",
+                    _ => $"character_maximum_length = {length}"
+                };
+                Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{entity.DbTableName.ToLowerInvariant()}' AND column_name = '{column}' AND {condition}") == 1,
+                    $"{entity.DbTableName}.{column} expected {condition}");
+            }
+        }
+
+        CheckColumns<GamePurchaseOrderEntity>(0, "SeasonStartAt", "SeasonEndAt", "PaymentObservedAt", "ObservedChannelPaidAt", "PaymentReviewDueAt");
+        CheckColumns<GamePurchaseOrderPolicyEntity>(0, "SeasonStartAt", "SeasonEndAt");
+        CheckColumns<GamePurchaseWeChatBindingEntity>(-1, "ApplicationId", "UserId");
+        CheckColumns<GamePurchaseOrderEntity>(256, "QualificationKey", "MerchantScope", "ChannelPayerDigest", "ChannelQueryObservation", "PaymentReviewOwner");
+        CheckColumns<GamePurchaseOrderEntity>(256, "ObservedChannelTransactionId");
+        CheckColumns<GamePurchaseOrderPolicyEntity>(256, "BattlePassSeason");
+        CheckColumns<GamePurchaseWeChatBindingEntity>(256, "WeChatApplicationId");
+        CheckColumns<GamePurchaseWeChatBindingEntity>(256, "PayerDigest", "VerificationSource");
+        CheckColumns<GamePurchaseOrderChannelTransactionEntity>(256, "MerchantScope");
+        CheckColumns<GamePurchaseSignatureNonceEntity>(256, "Digest");
+
+        foreach (var index in new[] { "ux_game_purchase_order_qualification", "ux_game_purchase_order_provider_transaction",
+                     "ux_game_purchase_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest" })
+        {
+            Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass('{index}') AND indisvalid AND indisunique") == 1, index);
+        }
+    }
+
+    [SkippableFact]
     public async Task Postgres_TwentyConcurrentSameKey_CreatesSingleOrder_AndUniqueIndexRejectsDuplicate()
     {
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);

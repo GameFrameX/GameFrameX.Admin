@@ -13,6 +13,7 @@ using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -55,9 +56,10 @@ public sealed class WeChatPurchaseSessionTests
             var identity = new WeChatMiniGameHttpIdentityClient(new ClientApiTestHttpClientFactory(fakeHttp), "https://identity.invalid");
             var sessions = new WeChatMiniGameSessionStore(db.MainDb);
             var packagePolicy = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+            var logger = new BindingLogger();
             var login = new GamePurchaseOrderWeChatMiniGameController(db.Repository<GameUserEntity>(), identity,
                 new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy),
-                sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), new PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+                sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), new PurchaseOrderPaymentService(db.MainDb, TimeProvider.System), logger);
             PlayerBusinessTestContext.Attach(login, db, 1001);
             db.SeedPackage(7001, "purchase-session");
             var request = new WeChatMiniGameLoginRequest { ProtocolVersion = "1", Code = "fixture-code", PackageId = 7001 };
@@ -70,15 +72,25 @@ public sealed class WeChatPurchaseSessionTests
             await db.MainDb.Updateable<GameUserEntity>().SetColumns(u => u.WeChatId == "verified-player").Where(u => u.Id == 1001).ExecuteCommandAsync();
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
             var independent = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>().SingleAsync(row => row.Id == 1001), "Email", db.TestApplication.Id);
-            login.HttpContext.Request.Headers.Authorization = "Bearer " + independent.Token;
             request.BindVerifiedAccount = true;
+            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+            Assert.Contains(logger.Warnings, message => message.Contains("缺少有效独立账号证明"));
+            var wrongApplication = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>()
+                .SingleAsync(row => row.Id == 1001), "Email", db.TestApplication.Id + 1);
+            login.HttpContext.Request.Headers.Authorization = "Bearer " + wrongApplication.Token;
+            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+            Assert.Contains(logger.Warnings, message => message.Contains("应用归属不一致"));
+            Assert.Empty(await db.MainDb.Queryable<GamePurchaseWeChatBindingEntity>().ToListAsync());
+            login.HttpContext.Request.Headers.Authorization = "Bearer " + independent.Token;
             var bound = ClientApiResultReader.Read(await login.Login(request));
             Assert.Equal(0, ClientApiResultReader.Code(bound));
             var other = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>()
                 .SingleAsync(row => row.Id == PurchaseOrderTestContext.ForeignUserId), "Email", db.TestApplication.Id);
             login.HttpContext.Request.Headers.Authorization = "Bearer " + other.Token;
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+            Assert.Contains(logger.Warnings, message => message.Contains("付款人已绑定其他账号"));
             var confirmed = await db.MainDb.Queryable<GamePurchaseWeChatBindingEntity>().SingleAsync();
+            Assert.Equal(db.TestApplication.Id, confirmed.ApplicationId);
             Assert.Equal(1001, confirmed.UserId);
             request.BindVerifiedAccount = false;
             login.HttpContext.Request.Headers.Authorization = "";
@@ -127,6 +139,17 @@ public sealed class WeChatPurchaseSessionTests
         finally
         {
             Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, prior);
+        }
+    }
+
+    private sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>
+    {
+        public List<string> Warnings { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning) Warnings.Add(formatter(state, exception));
         }
     }
 }

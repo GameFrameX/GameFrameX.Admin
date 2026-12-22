@@ -56,6 +56,9 @@ public sealed class JsonHelperMigrationParityTests
             var helper = Outcome(() => JsonHelper.Serialize(sample.Value, options));
             Assert.True(direct == helper, optionName + " / " + sample.Name + "\n直接调用: " + direct + "\nJsonHelper: " + helper);
 
+            if (sample.Value is string[] strings)
+                Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, options), JsonHelper.SerializeToUtf8Bytes(sample.Value, options));
+
             var directBytes = direct;
             var helperBytes = Outcome(() => Encoding.UTF8.GetString(JsonHelper.SerializeToUtf8Bytes(sample.Value, options)));
             Assert.True(directBytes == helperBytes, optionName + " / " + sample.Name + "（字节重载与直接调用的 UTF-8 文本比较）\n直接调用: " + directBytes + "\nJsonHelper: " + helperBytes);
@@ -215,6 +218,8 @@ public sealed class JsonHelperMigrationParityTests
     public void DictionaryInterfaceDeclared_ProducesTheSameBytesAsRuntimeType()
     {
         IDictionary<string, string> parameters = new Dictionary<string, string> { ["appId"] = "wx-中文", ["timeStamp"] = "1700000000", ["paySign"] = "SIGN==", ["nil"] = null!, };
+        Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(parameters, JsonSerializerOptions.Default),
+            JsonHelper.SerializeToUtf8Bytes(parameters, JsonSerializerOptions.Default));
         Assert.Equal(JsonSerializer.Serialize(parameters, JsonSerializerOptions.Default), JsonHelper.Serialize(parameters, JsonSerializerOptions.Default));
         Assert.Equal(JsonSerializer.Serialize(parameters, parameters.GetType(), JsonSerializerOptions.Default), JsonHelper.Serialize(parameters, JsonSerializerOptions.Default));
     }
