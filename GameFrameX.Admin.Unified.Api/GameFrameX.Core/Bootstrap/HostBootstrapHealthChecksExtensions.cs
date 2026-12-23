@@ -52,10 +52,3 @@ public static class HostBootstrapHealthChecksExtensions
         }
     }
 }
-
-/// <summary>
-/// 健康探针端点的协议版本缺头豁免标记：探针来自容器编排 / 负载均衡，不携带 X-Proto-Ver。
-/// </summary>
-public sealed class HealthProbeProtoVersionExemptMetadata : Middleware.IProtoVersionExempt
-{
-}
