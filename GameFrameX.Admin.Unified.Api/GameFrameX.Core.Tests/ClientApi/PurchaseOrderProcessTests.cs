@@ -1,3 +1,10 @@
+using GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
+using GameFrameX.Core.Enum.Errors;
+using GameFrameX.Core.Exceptions;
+using GameFrameX.Core.Service.User;
+using GameFrameX.Core.Tests.Application;
+using GameFrameX.Entity.Enum;
+using Microsoft.AspNetCore.Http;
 using GameFrameX.Core.Service.Business;
 using System.Diagnostics;
 using System.Net.Http.Json;
@@ -134,7 +141,6 @@ public sealed class PurchaseOrderProcessTests
         using var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false };
         using var http = new HttpClient(handler, false);
         var wire = new PurchaseOrderFulfillmentClient(new ClientApiTestHttpClientFactory(handler), options, TimeProvider.System);
-        var dispatch = new PurchaseOrderFulfillmentDispatcher(db.MainDb, wire, options, TimeProvider.System);
         var processes = new List<Process>();
         var outgoingCounters = new List<string>();
         var evidence = Environment.GetEnvironmentVariable("GFX_U2_LEDGER_EVIDENCE");
@@ -144,6 +150,9 @@ public sealed class PurchaseOrderProcessTests
                 File.AppendAllText(Path.Combine(evidence, $"nodes-{fault}-{run}.log"), $"{DateTimeOffset.UtcNow:O} {text}{Environment.NewLine}");
         }
 
+        using var transport = new DispatchTraceHandler(Trace);
+        var dispatcherWire = new PurchaseOrderFulfillmentClient(new ClientApiTestHttpClientFactory(transport), options, TimeProvider.System);
+        var dispatch = new PurchaseOrderFulfillmentDispatcher(db.MainDb, dispatcherWire, options, TimeProvider.System);
         Trace($"db={postgres.DatabaseName} mongo={mongoPort} run={run} catalog={version} initialNotifications=40 intents=2");
         async Task<string> StartAsync(string mode)
         {
@@ -195,10 +204,23 @@ public sealed class PurchaseOrderProcessTests
             Assert.Equal("", await boundAgain.Content.ReadFromJsonAsync<string>());
             using var bindSecond = await http.PostAsJsonAsync(survivor + "/fixture/bind", new { userId = 18, ticket = secondTicket.Ticket });
             Assert.Equal("", await bindSecond.Content.ReadFromJsonAsync<string>());
+            Trace($"bindings accepted app={db.TestApplication.Id} area=2001 package=7001 environment=sandbox players=3001,3004");
+            foreach (var item in orders)
+            {
+                var paid = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(x => x.Id == item.Id);
+                var payment = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync(x => x.PurchaseOrderId == item.Id);
+                Assert.Equal(PurchaseOrderPaymentState.Paid, paid.PaymentState);
+                Assert.Equal(PurchaseOrderTransactionResult.Confirmed, payment.Result);
+                Assert.Equal(paid.ProviderTransactionId, payment.ProviderTransactionId);
+                Assert.Equal(paid.AmountMinor, payment.AmountMinor);
+                Assert.Equal(paid.Environment, payment.Environment);
+                Trace($"order={paid.PublicOrderId} key={paid.FulfillmentKey} payment={payment.Result} amount={payment.AmountMinor} digest={paid.GrantDigest}");
+            }
             var restarted = crash;
             if (fault != "normal")
             {
                 await RouteAsync(crash);
+                Trace("dispatch before-crash");
                 Assert.Equal(1, await dispatch.DispatchDueAsync("before-crash", 1));
                 await processes[0].WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
                 Assert.Equal(exitCode, processes[0].ExitCode);
@@ -213,6 +235,7 @@ public sealed class PurchaseOrderProcessTests
                 {
                     using var election = new CancellationTokenSource(TimeSpan.FromSeconds(50));
                     while (!await IsPrimaryAsync(nextPrimary)) await Task.Delay(250, election.Token);
+                    Trace($"primary-confirmed={nextPrimary}");
                 }
                 finally
                 {
@@ -236,8 +259,51 @@ public sealed class PurchaseOrderProcessTests
             var delivered = await Task.WhenAll(calls);
             Assert.All(delivered, r => Assert.Contains(r.Ack!.Code, new[] { 0, 1, 2 }));
             Assert.Single(delivered.Where(r => r.Ack!.Granted == true).Select(r => r.Ack!.ReceiptId).Distinct());
-            await Task.Delay(1200);
-            await dispatch.DispatchDueAsync("after-restart");
+
+            async Task TraceOrdersAsync(string phase)
+            {
+                if (string.IsNullOrWhiteSpace(evidence)) return;
+                foreach (var original in orders)
+                {
+                    var current = await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().SingleAsync(x => x.PurchaseOrderId == original.Id);
+                    var rows = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync(x => x.OrderId == original.GameOrderId);
+                    var suffix = original.PlayerId == "3001" ? "" : "?userId=18";
+                    foreach (var node in new[] { survivor, restarted })
+                    {
+                        var snapshot = await http.GetFromJsonAsync<JsonElement>(node + "/fixture/state" + suffix);
+                        var result = await wire.QueryReceiptAsync(original, current, node, default);
+                        var ack = result.Ack;
+                        var orderKey = $"{original.ApplicationId}|{original.Environment}|{original.PublicOrderId}";
+                        var receipt = snapshot.GetProperty("receipts").EnumerateArray().SingleOrDefault(x => x.GetProperty("publicOrderId").GetString() == original.PublicOrderId);
+                        var entry = snapshot.GetProperty("entries").EnumerateArray().SingleOrDefault(x => x.GetProperty("orderKey").GetString() == orderKey);
+                        if (entry.ValueKind == JsonValueKind.Object)
+                        {
+                            Assert.Equal(original.PlayerId, entry.GetProperty("playerId").GetString());
+                            Assert.Equal(original.ProductId, entry.GetProperty("productId").GetString());
+                        }
+                        static string Field(JsonElement row, string key) =>
+                            row.ValueKind == JsonValueKind.Object && row.TryGetProperty(key, out var value) ? value.ToString() : "-";
+                        Trace($"{phase} node={node} order={original.PublicOrderId} player={original.PlayerId} sku={original.ProductId} " +
+                            $"intent={current.State} attempts={current.AttemptCount} next={current.NextAttemptAt} error={current.LastErrorCode} " +
+                            $"ledger={rows} adminReceipt={current.ReceiptId} http={result.HttpStatus} code={ack?.Code} final={ack?.Final} " +
+                            $"granted={ack?.Granted} gameReceipt={ack?.ReceiptId} revision={snapshot.GetProperty("revision")} key={current.FulfillmentKey} " +
+                            $"row={receipt.ValueKind} state={Field(receipt, "state")} status={Field(receipt, "status")} rowReceipt={Field(receipt, "receiptId")} " +
+                            $"rowKey={Field(receipt, "fulfillmentKey")} orderKey={orderKey} entry={entry.ValueKind} entryRevision={Field(entry, "revision")} grantedAt={Field(entry, "grantedAt")}");
+                    }
+                }
+            }
+            await TraceOrdersAsync("before-scan");
+            // 选主后先核对回执。仅由生产投递器依据终局应答决定是否重试，夹具不直接重发故障单。
+            var scan = 0;
+            while (scan < 5)
+            {
+                await Task.Delay(1200);
+                scan++;
+                Trace($"scan={scan} start now={DateTimeOffset.UtcNow.ToUnixTimeSeconds()} route={restarted}");
+                var handled = await dispatch.DispatchDueAsync("after-restart");
+                await TraceOrdersAsync($"scan={scan} handled={handled}");
+                if (await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync(x => x.DeliveryState == PurchaseOrderDeliveryState.Settled) == 2) break;
+            }
             Assert.Equal(2, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(2, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync(o => o.DeliveryState == PurchaseOrderDeliveryState.Settled));
             foreach (var confirmed in orders)
@@ -335,6 +401,84 @@ public sealed class PurchaseOrderProcessTests
                     entries = afterSpend.GetProperty("entries"), receipts = afterSpend.GetProperty("receipts").GetArrayLength(), secondRoleReceipts = secondState.GetProperty("receipts").GetArrayLength() };
                 await File.WriteAllTextAsync(Path.Combine(evidence, "ledger-" + fault + "-" + run + ".json"), JsonSerializer.Serialize(sample));
             }
+            if (fault == "normal") await VerifyManualResendAsync();
+
+            async Task VerifyManualResendAsync()
+            {
+                // 独立新单。仅前四次明确拒绝用签名协议夹具注入，人工补发和回执均走真实双节点。
+                await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == true)
+                    .Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
+                var request = PurchaseOrderTestContext.Create(Guid.NewGuid().ToString(), currency.GetProperty("productId").GetString()!,
+                    currency.GetProperty("offerKey").GetString()!, catalogVersion: version, playerId: "3004", seasonId: null);
+                var publicId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
+                var manual = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(x => x.PublicOrderId == publicId);
+                Assert.Equal("sandbox", manual.Environment);
+                var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(manual, false, false, actualPrice: manual.AmountMinor, transactionId: "wx-manual-" + manual.ProductId);
+                async Task<int> NotifyAsync() => (await WeChatMiniGameDeliveryTests.NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature)).Payload.GetProperty("ErrCode").GetInt32();
+                Assert.Equal(99999, await NotifyAsync());
+                var clock = new MutableTimeProvider(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                using var reject = new FakeGameServerHandler(clock, new Dictionary<string, string> { ["local"] = keys.PublicKeyPem }) { ExpectedTarget = scope };
+                var initial = new PurchaseOrderFulfillmentDispatcher(db.MainDb,
+                    new PurchaseOrderFulfillmentClient(new ClientApiTestHttpClientFactory(reject), options, clock), options, clock);
+                for (var attempt = 1; attempt <= 4; attempt++)
+                {
+                    reject.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeRejected;
+                    Assert.Equal(1, await initial.DispatchDueAsync("explicit-rejection"));
+                    clock.AdvanceSeconds(1);
+                }
+                Assert.Equal(4, reject.FulfillCalls);
+                Assert.Equal(0, reject.ReceiptCount);
+                var failed = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(x => x.OrderId == manual.GameOrderId);
+                Assert.Equal(FulfillmentStatusEnum.Failed, failed.Status);
+                Assert.Equal(4, failed.RejectionCount);
+                Assert.Equal("retry-exhausted", failed.FailureReason);
+                db.InitBusinessTables(typeof(GamePurchaseOperatorRequestEntity));
+                const string route = "api/gameOrderFulfillment/resend";
+                using var authorization = db.AuthorizeAdmin(route);
+                var service = new GameOrderFulfillmentService(db.Repository<GameOrderFulfillmentEntity>(), db.Repository<GameOrderEntity>(),
+                    null!, null!, new CurrentUserContext(new HttpContextAccessor()));
+                ReadServiceTestAuthorization.Enter(route, 555991, db.TestApplication.Id);
+                await Assert.ThrowsAsync<BusinessException>(() => service.ResendAsync(new() { Id = failed.Id, Reason = "unapproved" }));
+                Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().CountAsync());
+                authorization.Enter(route);
+                var action = await service.ResendAsync(new() { Id = failed.Id, Reason = "isolated resend" });
+                Assert.Equal(PurchaseOrderDeliveryState.Pending, action.PurchaseOrderState);
+                var audit = await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().SingleAsync();
+                Assert.Equal(manual.Id, audit.PurchaseOrderId);
+                Assert.True(audit.OperatorId > 0);
+                Assert.Equal("isolated resend", audit.Reason);
+                async Task RejectDuplicateAsync()
+                {
+                    var error = await Assert.ThrowsAsync<BusinessException>(() => service.ResendAsync(new() { Id = failed.Id, Reason = "duplicate" }));
+                    Assert.Equal(CommonErrorCode.ParameterValidationFailed, error.ErrorCode);
+                    Assert.Equal("尚未耗尽重试或已安排补发", JsonSerializer.Deserialize<string>(error.Message.Split(Environment.NewLine).Last()));
+                }
+                await RejectDuplicateAsync();
+                Assert.Equal(1, await dispatch.DispatchDueAsync("authorized-resend"));
+                await RejectDuplicateAsync();
+                Assert.Equal(0, await NotifyAsync());
+                Assert.Equal(0, await dispatch.DispatchDueAsync("duplicate"));
+                var settled = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(x => x.OrderId == manual.GameOrderId);
+                Assert.Equal(failed.Id, settled.Id);
+                Assert.Equal(failed.IdempotencyKey, settled.IdempotencyKey);
+                Assert.Equal(FulfillmentStatusEnum.Success, settled.Status);
+                var sent = await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().SingleAsync(x => x.PurchaseOrderId == manual.Id);
+                Assert.Equal(5, sent.AttemptCount);
+                Assert.Equal(settled.IdempotencyKey, sent.FulfillmentKey);
+                Assert.Equal(PurchaseOrderDeliveryState.Settled, sent.State);
+                foreach (var node in new[] { survivor, restarted })
+                {
+                    var snapshot = await http.GetFromJsonAsync<JsonElement>(node + "/fixture/state?userId=18");
+                    Assert.Equal(2, snapshot.GetProperty("revision").GetInt64());
+                    var receipt = Assert.Single(snapshot.GetProperty("receipts").EnumerateArray(), x => x.GetProperty("publicOrderId").GetString() == publicId);
+                    Assert.Equal(sent.ReceiptId, receipt.GetProperty("receiptId").GetString());
+                    var entry = Assert.Single(snapshot.GetProperty("entries").EnumerateArray(), x => x.GetProperty("productType").GetString() == "currency");
+                    Assert.Equal(quantity, entry.GetProperty("grant").GetProperty("amount").GetInt32());
+                    Trace($"manual node={node} order={publicId} player=3004 injectedRejects=4 actor={audit.OperatorId} " +
+                        $"unauthorized=denied duplicatePending=denied duplicateSettled=denied ledger={settled.Id} key={sent.FulfillmentKey} " +
+                        $"receipt={sent.ReceiptId} attempts={sent.AttemptCount} revision=2 credits=1 amount={quantity}");
+                }
+            }
         }
         finally
         {
@@ -350,6 +494,31 @@ public sealed class PurchaseOrderProcessTests
                 File.Delete(counter);
                 File.Delete(counter + ".claim");
             }
+        }
+    }
+
+    // 仅记录调度器发出的请求，和测试端主动只读核对分开；不输出签名、票据或请求体。
+    private sealed class DispatchTraceHandler : DelegatingHandler
+    {
+        private readonly Action<string> _trace;
+
+        public DispatchTraceHandler(Action<string> trace)
+            : base(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false })
+        {
+            _trace = trace;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var wrapper = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(cancellationToken));
+            using var payload = JsonDocument.Parse(wrapper.RootElement.GetProperty("payload").GetBytesFromBase64());
+            var body = payload.RootElement;
+            var orderId = body.GetProperty("orderId").GetString();
+            _trace($"dispatch uri={request.RequestUri} order={orderId} key={body.GetProperty("fulfillmentKey")} now={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
+            var response = await base.SendAsync(request, cancellationToken);
+            var ack = PurchaseOrderFulfillmentProtocol.ReadAcknowledgement(await response.Content.ReadAsStringAsync(cancellationToken));
+            _trace($"dispatch order={orderId} http={(int)response.StatusCode} code={ack?.Code} final={ack?.Final} granted={ack?.Granted} receipt={ack?.ReceiptId}");
+            return response;
         }
     }
 }
