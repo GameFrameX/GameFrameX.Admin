@@ -252,7 +252,7 @@ public sealed class GameUserSessionTests
     {
         Assert.Equal("api/[controller]/[action]",
                      typeof(GameUserSessionController).GetCustomAttribute<RouteAttribute>()?.Template);
-        Assert.NotNull(typeof(GameUserSessionController).GetMethod("Login")!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserSessionController).GetMethod(nameof(GameUserSessionController.Login))!.GetCustomAttribute<HttpPostAttribute>());
     }
 
     private const long FixtureApplicationId = 310001;
@@ -264,7 +264,7 @@ public sealed class GameUserSessionTests
             CreateRepository<GameOrderEntity>(db), CreateRepository<GameAppServerConfigEntity>(db));
         db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
         var user = db.MainDb.Queryable<GameUserEntity>().InSingle(userId);
-        if (user == null && seedIdentity) user = db.SeedUser(userId, "session-player-" + userId);
+        if (user == null && seedIdentity) { user = db.SeedUser(userId, "session-player-" + userId); }
         var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("session-fixture-policy", 60));
         var token = issuer.IssueAsync(user ?? MakeUser(userId, GameUserStatus.Active, 0), "Fixture", FixtureApplicationId).GetAwaiter().GetResult();
         var context = new DefaultHttpContext();
@@ -280,7 +280,7 @@ public sealed class GameUserSessionTests
         db.InitBusinessTables(typeof(T));
         db.InitBusinessTables(typeof(ApplicationEntity));
         if (!db.MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == FixtureApplicationId))
-            db.SeedApplication(FixtureApplicationId, "session-fixture");
+            { db.SeedApplication(FixtureApplicationId, "session-fixture"); }
         var dbProvider = db.MainDb;
         return new Repository<T>(db.MainDb);
     }

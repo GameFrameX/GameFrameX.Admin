@@ -45,29 +45,35 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         await Insert(new GameOrderEntity { ApplicationId = a, AreaId = one.Id, Amount = 5, Status = OrderStatusEnum.Unpaid });
         await Insert(new GameOrderEntity { ApplicationId = b, AreaId = foreign.Id, Amount = 900, Status = OrderStatusEnum.NotShipped });
         var brokenOrder = await Insert(new GameOrderEntity { ApplicationId = a, AreaId = foreign.Id, Amount = 800, Status = OrderStatusEnum.NotShipped });
-        using var client = _host.CreateClient();
-        using var ownDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={ownOrder.Id}", OperatorA, applicationId: a);
-        Assert.Equal(HttpStatusCode.OK, ownDetail.StatusCode);
-        using var brokenDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={brokenOrder.Id}", OperatorA, applicationId: a);
-        Assert.Equal(HttpStatusCode.NotFound, brokenDetail.StatusCode);
-        var summary = await Read(client, "gameOrder/summary", new { });
-        Assert.Equal(39, summary.GetProperty("totalAmount").GetInt64());
-        Assert.Equal(3, summary.GetProperty("totalCount").GetInt32());
-        Assert.Equal(34, summary.GetProperty("paidAmount").GetInt64());
-        Assert.Equal(39, summary.GetProperty("payChannelBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-        Assert.Equal(39, summary.GetProperty("packageBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-        Assert.All(summary.GetProperty("packageBreakdown").EnumerateArray(), row => Assert.True(long.Parse(row.GetProperty("sourcePackageId").ToString()) > 0));
-        var orderPage = await Read(client, "gameOrder/page", new { page = 1, pageSize = 10 });
-        Assert.Equal(3, orderPage.GetProperty("total").GetInt32());
-        Assert.Equal(39, orderPage.GetProperty("items").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-        Assert.Equal(39, summary.GetProperty("statusBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-        var filtered = await Read(client, "gameOrder/summary", new { areaId = two.Id });
-        Assert.Equal(23, filtered.GetProperty("totalAmount").GetInt64());
-        var hidden = await Read(client, "gameOrder/summary", new { areaId = foreign.Id });
-        Assert.Equal(0, hidden.GetProperty("totalCount").GetInt32());
-        var home = await Read(client, "gameHome/overview", new { });
-        Assert.Equal(2, home.GetProperty("pendingShipmentCount").GetInt32());
-        Assert.Equal(existingAreas + 2, home.GetProperty("areaTotalCount").GetInt32());
+        using (var client = _host.CreateClient())
+        {
+            using (var ownDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={ownOrder.Id}", OperatorA, applicationId: a))
+            {
+                Assert.Equal(HttpStatusCode.OK, ownDetail.StatusCode);
+                using (var brokenDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={brokenOrder.Id}", OperatorA, applicationId: a))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, brokenDetail.StatusCode);
+                    var summary = await Read(client, "gameOrder/summary", new { });
+                    Assert.Equal(39, summary.GetProperty("totalAmount").GetInt64());
+                    Assert.Equal(3, summary.GetProperty("totalCount").GetInt32());
+                    Assert.Equal(34, summary.GetProperty("paidAmount").GetInt64());
+                    Assert.Equal(39, summary.GetProperty("payChannelBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
+                    Assert.Equal(39, summary.GetProperty("packageBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
+                    Assert.All(summary.GetProperty("packageBreakdown").EnumerateArray(), row => Assert.True(long.Parse(row.GetProperty("sourcePackageId").ToString()) > 0));
+                    var orderPage = await Read(client, "gameOrder/page", new { page = 1, pageSize = 10 });
+                    Assert.Equal(3, orderPage.GetProperty("total").GetInt32());
+                    Assert.Equal(39, orderPage.GetProperty("items").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
+                    Assert.Equal(39, summary.GetProperty("statusBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
+                    var filtered = await Read(client, "gameOrder/summary", new { areaId = two.Id });
+                    Assert.Equal(23, filtered.GetProperty("totalAmount").GetInt64());
+                    var hidden = await Read(client, "gameOrder/summary", new { areaId = foreign.Id });
+                    Assert.Equal(0, hidden.GetProperty("totalCount").GetInt32());
+                    var home = await Read(client, "gameHome/overview", new { });
+                    Assert.Equal(2, home.GetProperty("pendingShipmentCount").GetInt32());
+                    Assert.Equal(existingAreas + 2, home.GetProperty("areaTotalCount").GetInt32());
+                }
+            }
+        }
     }
 
     [SkippableFact]
@@ -79,15 +85,21 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         await db.SeedMembershipAsync(_host.ApplicationA, Member, role);
         await Grant(role, "api/gameHome/overview");
         await Grant(role, "api/gameMail/page");
-        using var client = _host.CreateClient();
-        var home = await Read(client, "gameHome/overview", new { }, Member);
-        Assert.Equal(0, home.GetProperty("todayOrderCount").GetInt32());
-        Assert.Equal(0, home.GetProperty("pendingShipmentCount").GetInt32());
-        Assert.Equal(0, home.GetProperty("refundingCount").GetInt32());
-        using var denied = await _host.SendAsync(client, "api/gameOrder/summary", Member, new { }, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-        using var otherAction = await _host.SendAsync(client, "api/gameHome/onlineTrend", Member, new { }, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.Forbidden, otherAction.StatusCode);
+        using (var client = _host.CreateClient())
+        {
+            var home = await Read(client, "gameHome/overview", new { }, Member);
+            Assert.Equal(0, home.GetProperty("todayOrderCount").GetInt32());
+            Assert.Equal(0, home.GetProperty("pendingShipmentCount").GetInt32());
+            Assert.Equal(0, home.GetProperty("refundingCount").GetInt32());
+            using (var denied = await _host.SendAsync(client, "api/gameOrder/summary", Member, new { }, applicationId: _host.ApplicationA))
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+                using (var otherAction = await _host.SendAsync(client, "api/gameHome/onlineTrend", Member, new { }, applicationId: _host.ApplicationA))
+                {
+                    Assert.Equal(HttpStatusCode.Forbidden, otherAction.StatusCode);
+                }
+            }
+        }
     }
 
     [SkippableTheory]
@@ -113,26 +125,34 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             "gameRewardTemplate" => await Pair<GameRewardTemplateEntity>(),
             _ => await Pair<GameRewardTemplateGroupEntity>(),
         };
-        using var client = _host.CreateClient();
-        foreach (var action in new[] { "select", "selectString" })
+        using (var client = _host.CreateClient())
         {
-            var items = await Read(client, $"{service}/{action}", new { searchKey = ids.Marker, pageSize = 1 });
-            var item = Assert.Single(items.EnumerateArray());
-            Assert.Equal(ids.Own.ToString(), item.GetProperty("id").ToString());
+            foreach (var action in new[] { "select", "selectString" })
+            {
+                var items = await Read(client, $"{service}/{action}", new { searchKey = ids.Marker, pageSize = 1 });
+                var item = Assert.Single(items.EnumerateArray());
+                Assert.Equal(ids.Own.ToString(), item.GetProperty("id").ToString());
+            }
+            var page = await Read(client, $"{service}/page", new { searchKey = ids.Marker, name = ids.Marker, page = 1, pageSize = 1 });
+            Assert.Equal(1, page.GetProperty("total").GetInt32());
+            Assert.Equal(ids.Own.ToString(), Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+            using (var own = await _host.SendAsync(client, HttpMethod.Get, $"api/{service}/detail?id={ids.Own}", OperatorA, applicationId: _host.ApplicationA))
+            {
+                Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+                using (var foreign = await _host.SendAsync(client, HttpMethod.Get, $"api/{service}/detail?id={ids.Foreign}", OperatorA, applicationId: _host.ApplicationA))
+                {
+                    using (var absent = await _host.SendAsync(client, HttpMethod.Get, $"api/{service}/detail?id=999999999999", OperatorA, applicationId: _host.ApplicationA))
+                    {
+                        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+                        Assert.Equal(foreign.StatusCode, absent.StatusCode);
+                        var foreignBody = await foreign.Content.ReadFromJsonAsync<JsonElement>();
+                        var absentBody = await absent.Content.ReadFromJsonAsync<JsonElement>();
+                        Assert.Equal(foreignBody.GetProperty("code").GetRawText(), absentBody.GetProperty("code").GetRawText());
+                        Assert.Equal(foreignBody.GetProperty("message").GetString(), absentBody.GetProperty("message").GetString());
+                    }
+                }
+            }
         }
-        var page = await Read(client, $"{service}/page", new { searchKey = ids.Marker, name = ids.Marker, page = 1, pageSize = 1 });
-        Assert.Equal(1, page.GetProperty("total").GetInt32());
-        Assert.Equal(ids.Own.ToString(), Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
-        using var own = await _host.SendAsync(client, HttpMethod.Get, $"api/{service}/detail?id={ids.Own}", OperatorA, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
-        using var foreign = await _host.SendAsync(client, HttpMethod.Get, $"api/{service}/detail?id={ids.Foreign}", OperatorA, applicationId: _host.ApplicationA);
-        using var absent = await _host.SendAsync(client, HttpMethod.Get, $"api/{service}/detail?id=999999999999", OperatorA, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
-        Assert.Equal(foreign.StatusCode, absent.StatusCode);
-        var foreignBody = await foreign.Content.ReadFromJsonAsync<JsonElement>();
-        var absentBody = await absent.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(foreignBody.GetProperty("code").GetRawText(), absentBody.GetProperty("code").GetRawText());
-        Assert.Equal(foreignBody.GetProperty("message").GetString(), absentBody.GetProperty("message").GetString());
     }
 
     [SkippableFact]
@@ -144,19 +164,25 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         await Insert(new GameAppPlayerProfileEntity { ApplicationId = _host.ApplicationB, UserId = user.Id });
         var area = await Insert(new GameAreaEntity { ApplicationId = _host.ApplicationA, Name = "profile-area" });
         await Insert(new GameRoleEntity { AreaId = area.Id, UserId = user.Id, Name = "retained-role" });
-        using var client = _host.CreateClient();
-        var page = await Read(client, "gameUser/page", new { id = user.Id, status = (int)GameUserStatus.Banned, page = 1, pageSize = 10 });
-        var row = Assert.Single(page.GetProperty("items").EnumerateArray());
-        Assert.Equal((int)GameUserStatus.Banned, row.GetProperty("status").GetInt32());
-        await _host.Database.Db.Updateable<GameAppPlayerProfileEntity>().SetColumns(p => p.IsDeleted == true).Where(p => p.Id == profile.Id).ExecuteCommandAsync();
-        var hidden = await Read(client, "gameUser/page", new { id = user.Id, page = 1, pageSize = 10 });
-        Assert.Empty(hidden.GetProperty("items").EnumerateArray());
-        var choices = await Read(client, "gameUser/select", new { searchKey = "profile-read" });
-        Assert.Empty(choices.EnumerateArray());
-        using var missing = await _host.SendAsync(client, HttpMethod.Get, $"api/gameUser/detail?id={user.Id}", OperatorA, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-        using var visible = await _host.SendAsync(client, HttpMethod.Get, $"api/gameUser/detail?id={user.Id}", OperatorA, applicationId: _host.ApplicationB);
-        Assert.Equal(HttpStatusCode.OK, visible.StatusCode);
+        using (var client = _host.CreateClient())
+        {
+            var page = await Read(client, "gameUser/page", new { id = user.Id, status = (int)GameUserStatus.Banned, page = 1, pageSize = 10 });
+            var row = Assert.Single(page.GetProperty("items").EnumerateArray());
+            Assert.Equal((int)GameUserStatus.Banned, row.GetProperty("status").GetInt32());
+            await _host.Database.Db.Updateable<GameAppPlayerProfileEntity>().SetColumns(p => p.IsDeleted == true).Where(p => p.Id == profile.Id).ExecuteCommandAsync();
+            var hidden = await Read(client, "gameUser/page", new { id = user.Id, page = 1, pageSize = 10 });
+            Assert.Empty(hidden.GetProperty("items").EnumerateArray());
+            var choices = await Read(client, "gameUser/select", new { searchKey = "profile-read" });
+            Assert.Empty(choices.EnumerateArray());
+            using (var missing = await _host.SendAsync(client, HttpMethod.Get, $"api/gameUser/detail?id={user.Id}", OperatorA, applicationId: _host.ApplicationA))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+                using (var visible = await _host.SendAsync(client, HttpMethod.Get, $"api/gameUser/detail?id={user.Id}", OperatorA, applicationId: _host.ApplicationB))
+                {
+                    Assert.Equal(HttpStatusCode.OK, visible.StatusCode);
+                }
+            }
+        }
     }
 
     [SkippableFact]
@@ -168,16 +194,22 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         var role = await _host.Database.SeedRoleAsync("read-export", RoleUsageEnum.ApplicationTemplate, false);
         await _host.Database.SeedMembershipAsync(_host.ApplicationA, Member, role);
         await Grant(role, "api/gameOrderFulfillment/page");
-        using var client = _host.CreateClient();
-        using var denied = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-        await Grant(role, "api/gameOrderFulfillment/export");
-        var rows = await Read(client, "gameOrderFulfillment/export", new { }, Member);
-        Assert.Contains(rows.EnumerateArray(), row => row.GetProperty("id").ToString() == own.Id.ToString());
-        Assert.DoesNotContain(foreign.Id.ToString(), rows.GetRawText());
-        await _host.Database.Db.Deleteable<ApplicationMemberEntity>().Where(m => m.ApplicationId == _host.ApplicationA && m.UserId == Member && m.RoleId == role).ExecuteCommandAsync();
-        using var revoked = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA);
-        Assert.NotEqual(HttpStatusCode.OK, revoked.StatusCode);
+        using (var client = _host.CreateClient())
+        {
+            using (var denied = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA))
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+                await Grant(role, "api/gameOrderFulfillment/export");
+                var rows = await Read(client, "gameOrderFulfillment/export", new { }, Member);
+                Assert.Contains(rows.EnumerateArray(), row => row.GetProperty("id").ToString() == own.Id.ToString());
+                Assert.DoesNotContain(foreign.Id.ToString(), rows.GetRawText());
+                await _host.Database.Db.Deleteable<ApplicationMemberEntity>().Where(m => m.ApplicationId == _host.ApplicationA && m.UserId == Member && m.RoleId == role).ExecuteCommandAsync();
+                using (var revoked = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA))
+                {
+                    Assert.NotEqual(HttpStatusCode.OK, revoked.StatusCode);
+                }
+            }
+        }
     }
 
     [SkippableFact]
@@ -194,12 +226,14 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationB, EventScope = "Application", SourceModule = "gameMail", Account = marker, LogDateTime = 300, Message = "foreign-mail" });
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = null, EventScope = "Unknown", SourceModule = "gameMail", Account = marker, LogDateTime = 400, Message = "unknown-mail" });
         await Insert(new GameFrameX.Entity.Log.SystemLogOperationEntity { EventScope = "Global", SourceModule = "gameMail", Account = marker, LogDateTime = 500, Message = "platform-mail" });
-        using var client = _host.CreateClient();
-        await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameMail", Account = "superadmin", RealName = marker, LogDateTime = 600, Message = "private-root-action" });
-        var result = await Read(client, "onlineAuditSearch/page", new { @operator = marker, pageSize = 1 }, Member);
-        var row = Assert.Single(result.GetProperty("items").EnumerateArray());
-        Assert.Equal("visible-mail", row.GetProperty("summary").GetString());
-        Assert.False(result.GetProperty("hasMore").GetBoolean());
+        using (var client = _host.CreateClient())
+        {
+            await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameMail", Account = "superadmin", RealName = marker, LogDateTime = 600, Message = "private-root-action" });
+            var result = await Read(client, "onlineAuditSearch/page", new { @operator = marker, pageSize = 1 }, Member);
+            var row = Assert.Single(result.GetProperty("items").EnumerateArray());
+            Assert.Equal("visible-mail", row.GetProperty("summary").GetString());
+            Assert.False(result.GetProperty("hasMore").GetBoolean());
+        }
     }
     [SkippableFact]
     public async Task RecipientPreview_RejectsForeignAndUnknownAssociationsBeforeRemoteRead()
@@ -208,18 +242,24 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         var ownArea = await Insert(new GameAreaEntity { ApplicationId = _host.ApplicationA, Name = "preview-own" });
         var otherArea = await Insert(new GameAreaEntity { ApplicationId = _host.ApplicationB, Name = "preview-hidden" });
         var otherTemplate = await Insert(new GameMailTemplateEntity { ApplicationId = _host.ApplicationB, Name = "preview-template-hidden" });
-        using var client = _host.CreateClient();
-        foreach (var target in new[] { otherArea.Id, 999999999999L })
+        using (var client = _host.CreateClient())
         {
-            var campaign = await Insert(new GameMailCampaignEntity { ApplicationId = _host.ApplicationA, AreaId = ownArea.Id,
-                ServerIdsJson = $"[{target}]", AttachmentsJson = "[]", ChannelIdsJson = "[]" });
-            using var denied = await _host.SendAsync(client, "api/gameMailCampaign/preview", OperatorA, new { id = campaign.Id }, applicationId: _host.ApplicationA);
-            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+            foreach (var target in new[] { otherArea.Id, 999999999999L })
+            {
+                var campaign = await Insert(new GameMailCampaignEntity { ApplicationId = _host.ApplicationA, AreaId = ownArea.Id,
+                    ServerIdsJson = $"[{target}]", AttachmentsJson = "[]", ChannelIdsJson = "[]" });
+                using (var denied = await _host.SendAsync(client, "api/gameMailCampaign/preview", OperatorA, new { id = campaign.Id }, applicationId: _host.ApplicationA))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+                }
+            }
+            var badTemplate = await Insert(new GameMailCampaignEntity { ApplicationId = _host.ApplicationA, AreaId = ownArea.Id,
+                TemplateId = otherTemplate.Id, ServerIdsJson = "[]", AttachmentsJson = "[]", ChannelIdsJson = "[]" });
+            using (var hiddenTemplate = await _host.SendAsync(client, "api/gameMailCampaign/preview", OperatorA, new { id = badTemplate.Id }, applicationId: _host.ApplicationA))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, hiddenTemplate.StatusCode);
+            }
         }
-        var badTemplate = await Insert(new GameMailCampaignEntity { ApplicationId = _host.ApplicationA, AreaId = ownArea.Id,
-            TemplateId = otherTemplate.Id, ServerIdsJson = "[]", AttachmentsJson = "[]", ChannelIdsJson = "[]" });
-        using var hiddenTemplate = await _host.SendAsync(client, "api/gameMailCampaign/preview", OperatorA, new { id = badTemplate.Id }, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.NotFound, hiddenTemplate.StatusCode);
     }
 
 
@@ -235,21 +275,29 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         var foreignSegment = await Insert(new GameOnlinePlayerSegmentEntity { ApplicationId = _host.ApplicationB, Name = marker });
         var rollout = await Insert(new GameOnlineConfigRolloutEntity { ServerId = area.Id, SegmentId = segment.Id, ConfigKey = marker, ConfigVersion = 1 });
         await Insert(new GameOnlineConfigRolloutEntity { ServerId = area.Id, SegmentId = foreignSegment.Id, ConfigKey = marker, ConfigVersion = 2 });
-        using var client = _host.CreateClient();
-        var events = await Read(client, "gameAntiCheatEvent/page", new { targetId = marker, page = 1, pageSize = 10 });
-        Assert.Equal(1, events.GetProperty("total").GetInt32());
-        Assert.Equal(ownEvent.Id.ToString(), Assert.Single(events.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
-        using var detail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameAntiCheatEvent/detail?id={ownEvent.Id}", OperatorA, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
-        using var hidden = await _host.SendAsync(client, HttpMethod.Get, $"api/gameAntiCheatEvent/detail?id={otherEvent.Id}", OperatorA, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-        var rollouts = await Read(client, "gameOnlineConfigRollout/page", new { configKey = marker, page = 1, pageSize = 10 });
-        Assert.Equal(1, rollouts.GetProperty("total").GetInt32());
-        Assert.Equal(rollout.Id.ToString(), Assert.Single(rollouts.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
-        using var dropdown = await _host.SendAsync(client, HttpMethod.Get, "api/gameRedeemCodeUseRecord/gameAreaEntityAreaIdDropdown", OperatorA, applicationId: _host.ApplicationA);
-        Assert.Equal(HttpStatusCode.OK, dropdown.StatusCode);
-        var choices = (await dropdown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
-        Assert.Contains(choices.EnumerateArray(), row => row.GetProperty("id").ToString() == area.Id.ToString());
+        using (var client = _host.CreateClient())
+        {
+            var events = await Read(client, "gameAntiCheatEvent/page", new { targetId = marker, page = 1, pageSize = 10 });
+            Assert.Equal(1, events.GetProperty("total").GetInt32());
+            Assert.Equal(ownEvent.Id.ToString(), Assert.Single(events.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+            using (var detail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameAntiCheatEvent/detail?id={ownEvent.Id}", OperatorA, applicationId: _host.ApplicationA))
+            {
+                Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+                using (var hidden = await _host.SendAsync(client, HttpMethod.Get, $"api/gameAntiCheatEvent/detail?id={otherEvent.Id}", OperatorA, applicationId: _host.ApplicationA))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+                    var rollouts = await Read(client, "gameOnlineConfigRollout/page", new { configKey = marker, page = 1, pageSize = 10 });
+                    Assert.Equal(1, rollouts.GetProperty("total").GetInt32());
+                    Assert.Equal(rollout.Id.ToString(), Assert.Single(rollouts.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+                    using (var dropdown = await _host.SendAsync(client, HttpMethod.Get, "api/gameRedeemCodeUseRecord/gameAreaEntityAreaIdDropdown", OperatorA, applicationId: _host.ApplicationA))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, dropdown.StatusCode);
+                        var choices = (await dropdown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+                        Assert.Contains(choices.EnumerateArray(), row => row.GetProperty("id").ToString() == area.Id.ToString());
+                    }
+                }
+            }
+        }
     }
 
     public static IEnumerable<object[]> ReadRoutes()
@@ -273,8 +321,8 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             ["onlineMessageAuditQuery"] = "page", ["onlineReportCase"] = "page", ["gameHome"] = "getOnline,onlineTrend,overview",
         };
         foreach (var (service, actions) in groups)
-            foreach (var action in actions.Split(','))
-                yield return new object[] { $"api/{service}/{action}", action is "detail" or "gameAreaEntityAreaIdDropdown" ? "GET" : "POST" };
+            { foreach (var action in actions.Split(','))
+                { yield return new object[] { $"api/{service}/{action}", action is "detail" or "gameAreaEntityAreaIdDropdown" ? "GET" : "POST" }; } }
     }
 
     [SkippableTheory]
@@ -282,13 +330,19 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
     public async Task EveryOwnedRead_HidesUnknownAndUnownedApplications(string route, string method)
     {
         _host.EnsureAvailable();
-        using var client = _host.CreateClient();
-        var target = method == "GET" ? route + "?id=99999999&serverId=99999999&transactionId=unknown" : route;
-        var body = new { id = 99999999, serverId = 99999999, playerId = "unknown", page = 1, pageSize = 10 };
-        using var foreign = await _host.SendAsync(client, new HttpMethod(method), target, Outsider, body, applicationId: _host.ApplicationA);
-        using var unknown = await _host.SendAsync(client, new HttpMethod(method), target, Outsider, body, applicationId: 99999999999);
-        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
-        Assert.Equal(foreign.StatusCode, unknown.StatusCode);
+        using (var client = _host.CreateClient())
+        {
+            var target = method == "GET" ? route + "?id=99999999&serverId=99999999&transactionId=unknown" : route;
+            var body = new { id = 99999999, serverId = 99999999, playerId = "unknown", page = 1, pageSize = 10 };
+            using (var foreign = await _host.SendAsync(client, new HttpMethod(method), target, Outsider, body, applicationId: _host.ApplicationA))
+            {
+                using (var unknown = await _host.SendAsync(client, new HttpMethod(method), target, Outsider, body, applicationId: 99999999999))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+                    Assert.Equal(foreign.StatusCode, unknown.StatusCode);
+                }
+            }
+        }
     }
 
     private async Task Grant(long role, string route)
@@ -298,18 +352,20 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         var menu = await Insert(new GlobalMenuEntity { Key = Guid.NewGuid().ToString("N"), Permission = route, Type = MenuTypeEnum.Button, IsEnabled = true });
         await Insert(new GlobalMenuEndpointEntity { MenuId = menu.Id, EndpointId = endpoint.Id });
         await Insert(new RoleMenuEntity { RoleId = role, MenuId = menu.Id });
-        using var scope = _host.App.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<GameFrameX.Core.Service.Menu.GlobalMenuService>().InvalidateEndpointPermissionMap();
+        using (var scope = _host.App.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<GameFrameX.Core.Service.Menu.GlobalMenuService>().InvalidateEndpointPermissionMap();
+        }
     }
 
     private async Task<SamplePair> Pair<T>() where T : EntityBase, new()
     {
         var marker = Guid.NewGuid().ToString("N");
         var foreign = new T { IsEnabled = true }; var own = new T { IsEnabled = true };
-        typeof(T).GetProperty("ApplicationId")!.SetValue(foreign, _host.ApplicationB);
-        typeof(T).GetProperty("ApplicationId")!.SetValue(own, _host.ApplicationA);
-        typeof(T).GetProperty("Name")!.SetValue(foreign, marker + "-foreign");
-        typeof(T).GetProperty("Name")!.SetValue(own, marker + "-own");
+        typeof(T).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.SetValue(foreign, _host.ApplicationB);
+        typeof(T).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.SetValue(own, _host.ApplicationA);
+        typeof(T).GetProperty(nameof(GameGoodsEntity.Name))!.SetValue(foreign, marker + "-foreign");
+        typeof(T).GetProperty(nameof(GameGoodsEntity.Name))!.SetValue(own, marker + "-own");
         await Insert(foreign); await Insert(own);
         return new SamplePair(own.Id, foreign.Id, marker);
     }
@@ -323,19 +379,21 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             order.ProviderTransactionId = Guid.NewGuid().ToString("N");
         }
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
-            if (property.GetValue(row) == null) property.SetValue(row, string.Empty);
+            { if (property.GetValue(row) == null) { property.SetValue(row, string.Empty); } }
         await _host.Database.Db.Insertable(row).ExecuteCommandAsync();
         return row;
     }
 
     private async Task<JsonElement> Read(HttpClient client, string route, object body, long user = OperatorA)
     {
-        using var response = await _host.SendAsync(client, "api/" + route, user, body, applicationId: _host.ApplicationA);
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{route}: {response.StatusCode}: {text}");
-        var root = JsonDocument.Parse(text).RootElement;
-        Assert.Equal(0, root.GetProperty("code").GetInt32());
-        return root.GetProperty("data").Clone();
+        using (var response = await _host.SendAsync(client, "api/" + route, user, body, applicationId: _host.ApplicationA))
+        {
+            var text = await response.Content.ReadAsStringAsync();
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"{route}: {response.StatusCode}: {text}");
+            var root = JsonDocument.Parse(text).RootElement;
+            Assert.Equal(0, root.GetProperty("code").GetInt32());
+            return root.GetProperty("data").Clone();
+        }
     }
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture

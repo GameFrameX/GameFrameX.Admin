@@ -55,7 +55,7 @@ public class GameOrderFulfillmentServiceContractTests
     [Fact]
     public void PageInput_Status_Is_FulfillmentStatusEnum_Not_OrderStatusEnum()
     {
-        var statusProperty = typeof(PageGameOrderFulfillmentEntityRequest).GetProperty("Status");
+        var statusProperty = typeof(PageGameOrderFulfillmentEntityRequest).GetProperty(nameof(PageGameOrderFulfillmentEntityRequest.Status));
         Assert.NotNull(statusProperty);
         Assert.Equal(typeof(FulfillmentStatusEnum?), statusProperty!.PropertyType);
     }
@@ -109,6 +109,6 @@ public class GameOrderFulfillmentServiceContractTests
 
         Assert.Contains("OrderId", props);
         Assert.Contains("Type", props);
-        Assert.Equal(typeof(FulfillmentTypeEnum), typeof(FulfillmentActionResponse).GetProperty("Type")!.PropertyType);
+        Assert.Equal(typeof(FulfillmentTypeEnum), typeof(FulfillmentActionResponse).GetProperty(nameof(FulfillmentActionResponse.Type))!.PropertyType);
     }
 }

@@ -88,7 +88,7 @@ public sealed class GameAppDeviceContractTests
     public void GameAppDeviceService_UpdateUsesGenericCrudPath()
     {
         var updateMethod = typeof(GameAppDeviceService).GetMethod(
-            "UpdateAsync",
+            nameof(GameAppDeviceService.UpdateAsync),
             BindingFlags.Instance | BindingFlags.Public);
 
         Assert.NotNull(updateMethod);
@@ -100,7 +100,7 @@ public sealed class GameAppDeviceContractTests
     public void DeviceGroupService_UpdateUsesGenericCrudPath()
     {
         var updateMethod = typeof(DeviceGroupService).GetMethod(
-            "UpdateAsync",
+            nameof(DeviceGroupService.UpdateAsync),
             BindingFlags.Instance | BindingFlags.Public);
 
         Assert.NotNull(updateMethod);

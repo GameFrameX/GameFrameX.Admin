@@ -83,7 +83,7 @@ public class MailCampaignEntityServiceContractTests
         Assert.Contains("RevokeOperator", props);
         Assert.Contains("LastServerCode", props);
         Assert.Contains("LastServerMessage", props);
-        Assert.Equal(typeof(long?), typeof(GameMailCampaignResponse).GetProperty("RowVersion")?.PropertyType);
+        Assert.Equal(typeof(long?), typeof(GameMailCampaignResponse).GetProperty(nameof(GameMailCampaignResponse.RowVersion))?.PropertyType);
     }
 
     [Fact]

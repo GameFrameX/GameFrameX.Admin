@@ -87,8 +87,8 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
             Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationMemberEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
-                         && type.GetProperty("ApplicationId") != null))
-                Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
+                         && type.GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember) != null))
+                { Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name); }
             var menus = database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).ToList();
             Assert.NotEmpty(menus);
             var configs = database.Queryable<SystemConfigEntity>().OrderBy(row => row.Id).ToList();
@@ -100,8 +100,8 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             SqlSugarSetup.InitDatabase(scope, config, types);
             Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
-                         && type.GetProperty("ApplicationId") != null))
-                Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
+                         && type.GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember) != null))
+                { Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name); }
             Assert.Equal(menus.Select(row => row.Id), database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).Select(row => row.Id).ToList());
             var actualConfigs = database.Queryable<SystemConfigEntity>().Filter(null, true).OrderBy(row => row.Id).ToList();
             Assert.Equal(configs.Select(row => row.Id), actualConfigs.Select(row => row.Id));
@@ -198,123 +198,129 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
     [Fact]
     public void InitDatabase_ForMainConfig_CreatesAllManagedTables()
     {
-        using var scope = CreateScope("main");
-        var config = CreateConfig("main");
+        using (var scope = CreateScope("main"))
+        {
+            var config = CreateConfig("main");
 
-        SqlSugarSetup.InitDatabase(scope, config, InitializationTypes);
+            SqlSugarSetup.InitDatabase(scope, config, InitializationTypes);
 
-        var mainDb = scope.GetConnectionScope("main");
-        Assert.True(TableExists(mainDb, typeof(SystemUserEntity)));
-        Assert.True(TableExists(mainDb, typeof(GlobalMenuEntity)));
-        Assert.True(TableExists(mainDb, typeof(SystemConfigEntity)));
-        Assert.True(TableExists(mainDb, typeof(GlobalConfigEntity)));
-        Assert.True(TableExists(mainDb, typeof(GlobalDictionaryTypeEntity)));
-        Assert.True(TableExists(mainDb, typeof(GlobalDictionaryDataEntity)));
-        Assert.True(TableExists(mainDb, typeof(GlobalChannelDefinitionEntity)));
-        Assert.True(TableExists(mainDb, typeof(UserEntity)));
-        Assert.True(TableExists(mainDb, typeof(ChannelDefinitionEntity)));
-        Assert.True(TableExists(mainDb, typeof(GameGoodsEntity)));
-        Assert.True(TableExists(mainDb, typeof(SystemLogVisitEntity)));
-        Assert.True(TableExists(mainDb, typeof(SystemLogOperationEntity)));
-        Assert.True(TableExists(mainDb, typeof(SystemLogVisitArchiveEntity)));
-        Assert.True(TableExists(mainDb, typeof(SystemLogOperationArchiveEntity)));
-        Assert.True(TableExists(mainDb, typeof(SystemLogDiffEntity)));
-        Assert.True(TableExists(mainDb, typeof(LogVisitEntity)));
-        Assert.True(TableExists(mainDb, typeof(LogOperationEntity)));
-        Assert.True(TableExists(mainDb, typeof(LogDiffEntity)));
-        Assert.Equal("system_log_operation_entity", TableName(mainDb, typeof(SystemLogOperationEntity)));
-        Assert.Equal("system_user_entity", TableName(mainDb, typeof(SystemUserEntity)));
-        Assert.Equal("global_menu_entity", TableName(mainDb, typeof(GlobalMenuEntity)));
-        Assert.Equal("system_config_entity", TableName(mainDb, typeof(SystemConfigEntity)));
-        Assert.Equal("global_config_entity", TableName(mainDb, typeof(GlobalConfigEntity)));
-        Assert.Equal("global_dictionary_type_entity", TableName(mainDb, typeof(GlobalDictionaryTypeEntity)));
-        Assert.Equal("global_dictionary_data_entity", TableName(mainDb, typeof(GlobalDictionaryDataEntity)));
-        Assert.Equal("global_channel_definition_entity", TableName(mainDb, typeof(GlobalChannelDefinitionEntity)));
+            var mainDb = scope.GetConnectionScope("main");
+            Assert.True(TableExists(mainDb, typeof(SystemUserEntity)));
+            Assert.True(TableExists(mainDb, typeof(GlobalMenuEntity)));
+            Assert.True(TableExists(mainDb, typeof(SystemConfigEntity)));
+            Assert.True(TableExists(mainDb, typeof(GlobalConfigEntity)));
+            Assert.True(TableExists(mainDb, typeof(GlobalDictionaryTypeEntity)));
+            Assert.True(TableExists(mainDb, typeof(GlobalDictionaryDataEntity)));
+            Assert.True(TableExists(mainDb, typeof(GlobalChannelDefinitionEntity)));
+            Assert.True(TableExists(mainDb, typeof(UserEntity)));
+            Assert.True(TableExists(mainDb, typeof(ChannelDefinitionEntity)));
+            Assert.True(TableExists(mainDb, typeof(GameGoodsEntity)));
+            Assert.True(TableExists(mainDb, typeof(SystemLogVisitEntity)));
+            Assert.True(TableExists(mainDb, typeof(SystemLogOperationEntity)));
+            Assert.True(TableExists(mainDb, typeof(SystemLogVisitArchiveEntity)));
+            Assert.True(TableExists(mainDb, typeof(SystemLogOperationArchiveEntity)));
+            Assert.True(TableExists(mainDb, typeof(SystemLogDiffEntity)));
+            Assert.True(TableExists(mainDb, typeof(LogVisitEntity)));
+            Assert.True(TableExists(mainDb, typeof(LogOperationEntity)));
+            Assert.True(TableExists(mainDb, typeof(LogDiffEntity)));
+            Assert.Equal("system_log_operation_entity", TableName(mainDb, typeof(SystemLogOperationEntity)));
+            Assert.Equal("system_user_entity", TableName(mainDb, typeof(SystemUserEntity)));
+            Assert.Equal("global_menu_entity", TableName(mainDb, typeof(GlobalMenuEntity)));
+            Assert.Equal("system_config_entity", TableName(mainDb, typeof(SystemConfigEntity)));
+            Assert.Equal("global_config_entity", TableName(mainDb, typeof(GlobalConfigEntity)));
+            Assert.Equal("global_dictionary_type_entity", TableName(mainDb, typeof(GlobalDictionaryTypeEntity)));
+            Assert.Equal("global_dictionary_data_entity", TableName(mainDb, typeof(GlobalDictionaryDataEntity)));
+            Assert.Equal("global_channel_definition_entity", TableName(mainDb, typeof(GlobalChannelDefinitionEntity)));
+        }
     }
 
     [Fact]
     public void MenuSeedCatalog_LoadFromDb_KeepsRuntimeAutoPermissionMenusAsDbSource()
     {
-        using var scope = CreateScope("main");
-        var config = CreateConfig("main");
-
-        SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), });
-
-        var mainDb = scope.GetConnectionScope("main");
-        var legacyId = -1001L;
-        var autoId = -1002L;
-        var tableName = TableName(mainDb, typeof(GlobalMenuEntity));
-        var idColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Id));
-        var pidColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Pid));
-        var keyColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Key));
-        var titleColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Title));
-        var typeColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Type));
-        var isHideColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsHide));
-        var isIframeColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsIframe));
-        var isKeepAliveColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsKeepAlive));
-        var isAffixColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsAffix));
-        var orderNoColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.OrderNo));
-        var superAdminOnlyColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.SuperAdminOnly));
-        var allowColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.AllowAdminWhenSuperAdminOnly));
-        var isEnabledColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsEnabled));
-        var isDeletedColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsDeleted));
-        var createdIdColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.CreatedId));
-        var createdTimeColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.CreatedTime));
-        var createdNameColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.CreatedName));
-        var updateCountColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.UpdateCount));
-        mainDb.Ado.ExecuteCommand(
-            $"INSERT INTO {tableName} ({idColumn}, {pidColumn}, {keyColumn}, {titleColumn}, {typeColumn}, {isHideColumn}, {isIframeColumn}, {isKeepAliveColumn}, {isAffixColumn}, {orderNoColumn}, {superAdminOnlyColumn}, {allowColumn}, {isEnabledColumn}, {isDeletedColumn}, {createdIdColumn}, {createdTimeColumn}, {createdNameColumn}, {updateCountColumn}) " +
-            "VALUES (@legacyId, @pid, @legacyKey, @legacyTitle, @type, @falseValue, @falseValue, @trueValue, @falseValue, @orderNo, @falseValue, @falseValue, @trueValue, @falseValue, @createdId, @createdTime, @createdName, @updateCount), " +
-            "(@autoId, @pid, @autoKey, @autoTitle, @type, @trueValue, @falseValue, @trueValue, @falseValue, @orderNo, @falseValue, @falseValue, @trueValue, @falseValue, @createdId, @createdTime, @createdName, @updateCount)",
-            new SugarParameter("@legacyId", legacyId),
-            new SugarParameter("@pid", 0),
-            new SugarParameter("@legacyKey", "legacy:menu"),
-            new SugarParameter("@legacyTitle", "legacy"),
-            new SugarParameter("@autoId", autoId),
-            new SugarParameter("@autoKey", "permission:auto:test:page"),
-            new SugarParameter("@autoTitle", "auto"),
-            new SugarParameter("@type", (int)MenuTypeEnum.Button),
-            new SugarParameter("@orderNo", 9999),
-            new SugarParameter("@createdId", 0),
-            new SugarParameter("@createdTime", DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
-            new SugarParameter("@createdName", "test"),
-            new SugarParameter("@updateCount", 0),
-            new SugarParameter("@trueValue", true),
-            new SugarParameter("@falseValue", false));
-
-        ResetMenuSeedCatalogDbCache();
-        MenuSeedCatalog.LoadFromDb(mainDb);
-
-        mainDb.QueryFilter.ClearAndBackup();
-        try
+        using (var scope = CreateScope("main"))
         {
-            var legacy = mainDb.Queryable<GlobalMenuEntity>().Single(u => u.Id == legacyId);
-            var auto = mainDb.Queryable<GlobalMenuEntity>().Single(u => u.Id == autoId);
+            var config = CreateConfig("main");
 
-            Assert.False(legacy.IsDeleted);
-            Assert.True(legacy.IsEnabled);
-            Assert.False(auto.IsDeleted);
-            Assert.True(auto.IsEnabled);
-            Assert.Contains(MenuSeedCatalog.Menus, u => u.Id == legacyId);
-            Assert.Contains(MenuSeedCatalog.Menus, u => u.Id == autoId);
-        }
-        finally
-        {
-            mainDb.QueryFilter.Restore();
+            SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), });
+
+            var mainDb = scope.GetConnectionScope("main");
+            var legacyId = -1001L;
+            var autoId = -1002L;
+            var tableName = TableName(mainDb, typeof(GlobalMenuEntity));
+            var idColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Id));
+            var pidColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Pid));
+            var keyColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Key));
+            var titleColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Title));
+            var typeColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.Type));
+            var isHideColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsHide));
+            var isIframeColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsIframe));
+            var isKeepAliveColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsKeepAlive));
+            var isAffixColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsAffix));
+            var orderNoColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.OrderNo));
+            var superAdminOnlyColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.SuperAdminOnly));
+            var allowColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.AllowAdminWhenSuperAdminOnly));
+            var isEnabledColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsEnabled));
+            var isDeletedColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.IsDeleted));
+            var createdIdColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.CreatedId));
+            var createdTimeColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.CreatedTime));
+            var createdNameColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.CreatedName));
+            var updateCountColumn = ColumnName(mainDb, typeof(GlobalMenuEntity), nameof(GlobalMenuEntity.UpdateCount));
+            mainDb.Ado.ExecuteCommand(
+                $"INSERT INTO {tableName} ({idColumn}, {pidColumn}, {keyColumn}, {titleColumn}, {typeColumn}, {isHideColumn}, {isIframeColumn}, {isKeepAliveColumn}, {isAffixColumn}, {orderNoColumn}, {superAdminOnlyColumn}, {allowColumn}, {isEnabledColumn}, {isDeletedColumn}, {createdIdColumn}, {createdTimeColumn}, {createdNameColumn}, {updateCountColumn}) " +
+                "VALUES (@legacyId, @pid, @legacyKey, @legacyTitle, @type, @falseValue, @falseValue, @trueValue, @falseValue, @orderNo, @falseValue, @falseValue, @trueValue, @falseValue, @createdId, @createdTime, @createdName, @updateCount), " +
+                "(@autoId, @pid, @autoKey, @autoTitle, @type, @trueValue, @falseValue, @trueValue, @falseValue, @orderNo, @falseValue, @falseValue, @trueValue, @falseValue, @createdId, @createdTime, @createdName, @updateCount)",
+                new SugarParameter("@legacyId", legacyId),
+                new SugarParameter("@pid", 0),
+                new SugarParameter("@legacyKey", "legacy:menu"),
+                new SugarParameter("@legacyTitle", "legacy"),
+                new SugarParameter("@autoId", autoId),
+                new SugarParameter("@autoKey", "permission:auto:test:page"),
+                new SugarParameter("@autoTitle", "auto"),
+                new SugarParameter("@type", (int)MenuTypeEnum.Button),
+                new SugarParameter("@orderNo", 9999),
+                new SugarParameter("@createdId", 0),
+                new SugarParameter("@createdTime", DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
+                new SugarParameter("@createdName", "test"),
+                new SugarParameter("@updateCount", 0),
+                new SugarParameter("@trueValue", true),
+                new SugarParameter("@falseValue", false));
+
+            ResetMenuSeedCatalogDbCache();
+            MenuSeedCatalog.LoadFromDb(mainDb);
+
+            mainDb.QueryFilter.ClearAndBackup();
+            try
+            {
+                var legacy = mainDb.Queryable<GlobalMenuEntity>().Single(u => u.Id == legacyId);
+                var auto = mainDb.Queryable<GlobalMenuEntity>().Single(u => u.Id == autoId);
+
+                Assert.False(legacy.IsDeleted);
+                Assert.True(legacy.IsEnabled);
+                Assert.False(auto.IsDeleted);
+                Assert.True(auto.IsEnabled);
+                Assert.Contains(MenuSeedCatalog.Menus, u => u.Id == legacyId);
+                Assert.Contains(MenuSeedCatalog.Menus, u => u.Id == autoId);
+            }
+            finally
+            {
+                mainDb.QueryFilter.Restore();
+            }
         }
     }
 
     [Fact]
     public void ProjectionDto_InheritingEntity_DoesNotRequirePhysicalOwnership()
     {
-        using var scope = CreateScope("1003");
-        var businessDb = scope.GetConnectionScope("1003");
+        using (var scope = CreateScope("1003"))
+        {
+            var businessDb = scope.GetConnectionScope("1003");
 
-        var sql = businessDb.Queryable<GameTimeJobEntity>()
-                          .Select<GameTimeJobResponse>()
-                          .ToSql();
+            var sql = businessDb.Queryable<GameTimeJobEntity>()
+                              .Select<GameTimeJobResponse>()
+                              .ToSql();
 
-        Assert.Contains("game_time_job_entity", sql.Key, StringComparison.Ordinal);
+            Assert.Contains("game_time_job_entity", sql.Key, StringComparison.Ordinal);
+        }
     }
 
     public void Dispose()

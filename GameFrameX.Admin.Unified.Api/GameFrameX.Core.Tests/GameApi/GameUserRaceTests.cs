@@ -97,10 +97,10 @@ public sealed class GameUserRaceTests
                 {
                     tier2++;
                 }
-                else if (groupType == "3")
+                else { if (groupType == "3")
                 {
                     tier3++;
-                }
+                } }
             }
 
             Assert.Equal(2, tier2);
@@ -180,7 +180,7 @@ public sealed class GameUserRaceTests
     {
         Assert.Equal("api/[controller]/[action]",
                      typeof(GameUserRaceController).GetCustomAttribute<RouteAttribute>()?.Template);
-        Assert.NotNull(typeof(GameUserRaceController).GetMethod("Entry")!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserRaceController).GetMethod(nameof(GameUserRaceController.Entry))!.GetCustomAttribute<HttpPostAttribute>());
     }
 
     private static GameUserRaceController CreateController(ClientApiTestDb db)

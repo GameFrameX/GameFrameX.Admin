@@ -82,32 +82,40 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var body = typeof(T).GetProperties().Where(p => p.CanRead && p.CanWrite)
             .ToDictionary(p => p.Name, p => p.GetValue(entity), StringComparer.OrdinalIgnoreCase);
         foreach (var key in body.Keys.ToArray())
-            if (typeof(T).GetProperty(key)!.PropertyType == typeof(string) && body[key] == null) body[key] = string.Empty;
-        body["ApplicationId"] = _host.B;
-        using var add = await _host.Post($"api/{group}/add", ApplicationTestHost.Member, _host.A, body);
-        await Success(add);
-        var envelope = await add.Content.ReadFromJsonAsync<JsonElement>();
-        var id = long.Parse(envelope.GetProperty("data").GetProperty("id").ToString());
-        var stored = await _host.Db.Queryable<T>().InSingleAsync(id);
-        Assert.NotNull(stored);
-        Assert.Equal(_host.A, typeof(T).GetProperty("ApplicationId")!.GetValue(stored));
-        body["Id"] = id;
-        body["RowVersion"] = stored.RowVersion;
-        if (body.ContainsKey("Description")) body["Description"] = "updated-ops";
-        if (body.ContainsKey("Content")) body["Content"] = "updated-content";
-        if (body.ContainsKey("Number")) body["Number"] = 2;
-        using var update = await _host.Post($"api/{group}/update", ApplicationTestHost.Member, _host.A, body);
-        await Success(update);
-        stored = await _host.Db.Queryable<T>().InSingleAsync(id);
-        Assert.Equal(_host.A, typeof(T).GetProperty("ApplicationId")!.GetValue(stored));
-        if (body.ContainsKey("Description")) Assert.Equal("updated-ops", typeof(T).GetProperty("Description")!.GetValue(stored));
-        if (body.ContainsKey("Content")) Assert.Equal("updated-content", typeof(T).GetProperty("Content")!.GetValue(stored));
-        using var foreignDelete = await _host.Post($"api/{group}/delete", ApplicationTestHost.OperatorA, _host.B, new { id });
-        Assert.Equal(HttpStatusCode.NotFound, foreignDelete.StatusCode);
-        Assert.False((await _host.Db.Queryable<T>().InSingleAsync(id)).IsDeleted);
-        using var delete = await _host.Post($"api/{group}/delete", ApplicationTestHost.Member, _host.A, new { id, rowVersion = stored.RowVersion });
-        await Success(delete);
-        Assert.True((await _host.Db.Queryable<T>().InSingleAsync(id)).IsDeleted);
+            { if (typeof(T).GetProperty(key)!.PropertyType == typeof(string) && body[key] == null) { body[key] = string.Empty; } }
+        body[nameof(GameGoodsEntity.ApplicationId)] = _host.B;
+        using (var add = await _host.Post($"api/{group}/add", ApplicationTestHost.Member, _host.A, body))
+        {
+            await Success(add);
+            var envelope = await add.Content.ReadFromJsonAsync<JsonElement>();
+            var id = long.Parse(envelope.GetProperty("data").GetProperty("id").ToString());
+            var stored = await _host.Db.Queryable<T>().InSingleAsync(id);
+            Assert.NotNull(stored);
+            Assert.Equal(_host.A, typeof(T).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.GetValue(stored));
+            body[nameof(stored.Id)] = id;
+            body[nameof(stored.RowVersion)] = stored.RowVersion;
+            if (body.ContainsKey(nameof(GameGoodsEntity.Description))) { body[nameof(GameGoodsEntity.Description)] = "updated-ops"; }
+            if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) { body[nameof(GameAnnouncementEntity.Content)] = "updated-content"; }
+            if (body.ContainsKey(nameof(GameCommodityEntity.Number))) { body[nameof(GameCommodityEntity.Number)] = 2; }
+            using (var update = await _host.Post($"api/{group}/update", ApplicationTestHost.Member, _host.A, body))
+            {
+                await Success(update);
+                stored = await _host.Db.Queryable<T>().InSingleAsync(id);
+                Assert.Equal(_host.A, typeof(T).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.GetValue(stored));
+                if (body.ContainsKey(nameof(GameGoodsEntity.Description))) { Assert.Equal("updated-ops", typeof(T).GetProperty(nameof(GameGoodsEntity.Description))!.GetValue(stored)); }
+                if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) { Assert.Equal("updated-content", typeof(T).GetProperty(nameof(GameAnnouncementEntity.Content))!.GetValue(stored)); }
+                using (var foreignDelete = await _host.Post($"api/{group}/delete", ApplicationTestHost.OperatorA, _host.B, new { id }))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, foreignDelete.StatusCode);
+                    Assert.False((await _host.Db.Queryable<T>().InSingleAsync(id)).IsDeleted);
+                    using (var delete = await _host.Post($"api/{group}/delete", ApplicationTestHost.Member, _host.A, new { id, rowVersion = stored.RowVersion }))
+                    {
+                        await Success(delete);
+                        Assert.True((await _host.Db.Queryable<T>().InSingleAsync(id)).IsDeleted);
+                    }
+                }
+            }
+        }
     }
 
     [SkippableFact]
@@ -117,19 +125,23 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var penaltyA = new GamePenaltyEntity { ApplicationId = _host.A, TargetId = _host.Player.ToString(), Status = PenaltyStatusEnum.Active };
         var penaltyB = new GamePenaltyEntity { ApplicationId = _host.B, TargetId = _host.Player.ToString(), Status = PenaltyStatusEnum.Active };
         await _host.Insert(penaltyA); await _host.Insert(penaltyB);
-        using var add = await _host.Post("api/gamePenaltyAppeal/add", ApplicationTestHost.Member, _host.A, new { penaltyId = penaltyA.Id, reason = "appeal" });
-        await Success(add);
-        var body = await add.Content.ReadFromJsonAsync<JsonElement>();
-        var id = long.Parse(body.GetProperty("data").GetProperty("id").ToString());
-        using var review = await _host.Post("api/gamePenaltyAppeal/review", ApplicationTestHost.Member, _host.A, new { id, approve = true, remark = "approved" });
-        await Success(review);
-        var appeal = await _host.Db.Queryable<GamePenaltyAppealEntity>().InSingleAsync(id);
-        Assert.Equal(AppealStatusEnum.Approved, appeal.Status);
-        Assert.Equal(ApplicationTestHost.Member, appeal.ReviewerId);
-        var revoked = await _host.Db.Queryable<GamePenaltyEntity>().InSingleAsync(penaltyA.Id);
-        Assert.Equal(PenaltyStatusEnum.Revoked, revoked.Status);
-        Assert.Equal(id, revoked.SourceAppealId);
-        Assert.Equal(PenaltyStatusEnum.Active, (await _host.Db.Queryable<GamePenaltyEntity>().InSingleAsync(penaltyB.Id)).Status);
+        using (var add = await _host.Post("api/gamePenaltyAppeal/add", ApplicationTestHost.Member, _host.A, new { penaltyId = penaltyA.Id, reason = "appeal" }))
+        {
+            await Success(add);
+            var body = await add.Content.ReadFromJsonAsync<JsonElement>();
+            var id = long.Parse(body.GetProperty("data").GetProperty("id").ToString());
+            using (var review = await _host.Post("api/gamePenaltyAppeal/review", ApplicationTestHost.Member, _host.A, new { id, approve = true, remark = "approved" }))
+            {
+                await Success(review);
+                var appeal = await _host.Db.Queryable<GamePenaltyAppealEntity>().InSingleAsync(id);
+                Assert.Equal(AppealStatusEnum.Approved, appeal.Status);
+                Assert.Equal(ApplicationTestHost.Member, appeal.ReviewerId);
+                var revoked = await _host.Db.Queryable<GamePenaltyEntity>().InSingleAsync(penaltyA.Id);
+                Assert.Equal(PenaltyStatusEnum.Revoked, revoked.Status);
+                Assert.Equal(id, revoked.SourceAppealId);
+                Assert.Equal(PenaltyStatusEnum.Active, (await _host.Db.Queryable<GamePenaltyEntity>().InSingleAsync(penaltyB.Id)).Status);
+            }
+        }
     }
 
     [SkippableFact]
@@ -139,17 +151,21 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var penalty = new GamePenaltyEntity { ApplicationId = _host.A, TargetId = _host.Player.ToString(), Status = PenaltyStatusEnum.Active };
         var report = new GameReportEntity { ApplicationId = _host.A, TargetId = _host.Player.ToString(), Status = ReportStatusEnum.Confirmed };
         await _host.Insert(penalty); await _host.Insert(report);
-        using var link = await _host.Post("api/gameReport/linkPenalty", ApplicationTestHost.Member, _host.A, new { id = report.Id, penaltyId = penalty.Id });
-        await Success(link);
-        var linked = await _host.Db.Queryable<GameReportEntity>().InSingleAsync(report.Id);
-        Assert.Equal(penalty.Id, linked.ResultPenaltyId);
-        Assert.Equal(ApplicationTestHost.Member, linked.HandlerId);
-        using var revoke = await _host.Post("api/gamePenalty/revoke", ApplicationTestHost.Member, _host.A, new { id = penalty.Id, reason = "resolved" });
-        await Success(revoke);
-        var revoked = await _host.Db.Queryable<GamePenaltyEntity>().InSingleAsync(penalty.Id);
-        Assert.Equal(PenaltyStatusEnum.Revoked, revoked.Status);
-        Assert.Equal(_host.A, revoked.ApplicationId);
-        Assert.Equal(ApplicationTestHost.Member, revoked.RevokeOperatorId);
+        using (var link = await _host.Post("api/gameReport/linkPenalty", ApplicationTestHost.Member, _host.A, new { id = report.Id, penaltyId = penalty.Id }))
+        {
+            await Success(link);
+            var linked = await _host.Db.Queryable<GameReportEntity>().InSingleAsync(report.Id);
+            Assert.Equal(penalty.Id, linked.ResultPenaltyId);
+            Assert.Equal(ApplicationTestHost.Member, linked.HandlerId);
+            using (var revoke = await _host.Post("api/gamePenalty/revoke", ApplicationTestHost.Member, _host.A, new { id = penalty.Id, reason = "resolved" }))
+            {
+                await Success(revoke);
+                var revoked = await _host.Db.Queryable<GamePenaltyEntity>().InSingleAsync(penalty.Id);
+                Assert.Equal(PenaltyStatusEnum.Revoked, revoked.Status);
+                Assert.Equal(_host.A, revoked.ApplicationId);
+                Assert.Equal(ApplicationTestHost.Member, revoked.RevokeOperatorId);
+            }
+        }
     }
 
     [SkippableFact]
@@ -159,28 +175,38 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var key = Guid.NewGuid().ToString("N");
         var payload = new { targetType = 0, targetId = _host.Player.ToString(), evidenceSummary = "test evidence",
             idempotencyKey = key, providerName = "test", providerEventId = key, suggestedActionNote = "review" };
-        using var submitA = await _host.Post("api/gameAntiCheatEvent/submit", ApplicationTestHost.Member, _host.A, payload);
-        await Success(submitA);
-        using var replayA = await _host.Post("api/gameAntiCheatEvent/submit", ApplicationTestHost.Member, _host.A, payload);
-        await Success(replayA);
-        using var submitB = await _host.Post("api/gameAntiCheatEvent/submit", ApplicationTestHost.OperatorA, _host.B, payload);
-        await Success(submitB);
-        var events = await _host.Db.Queryable<GameAntiCheatEventEntity>().Where(u => u.IdempotencyKey == key).ToListAsync();
-        Assert.Equal(2, events.Count);
-        var own = Assert.Single(events, u => u.ApplicationId == _host.A);
-        var foreign = Assert.Single(events, u => u.ApplicationId == _host.B);
-        using var review = await _host.Post("api/gameAntiCheatEvent/review", ApplicationTestHost.Member, _host.A,
-            new { id = own.Id, rowVersion = own.RowVersion, manualReviewState = ManualReviewStateEnum.Approved, reviewNote = "approved" });
-        await Success(review);
-        own = await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id);
-        Assert.Equal(ManualReviewStateEnum.Approved, own.ManualReviewState);
-        Assert.Equal(ApplicationTestHost.Member, own.ReviewerId);
-        Assert.Equal(ManualReviewStateEnum.Pending, (await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(foreign.Id)).ManualReviewState);
-        using var delete = await _host.Post("api/gameAntiCheatEvent/delete", ApplicationTestHost.Member, _host.A,
-            new { id = own.Id, rowVersion = own.RowVersion });
-        Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
-        Assert.False((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id)).IsDeleted);
-        Assert.False((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(foreign.Id)).IsDeleted);
+        using (var submitA = await _host.Post("api/gameAntiCheatEvent/submit", ApplicationTestHost.Member, _host.A, payload))
+        {
+            await Success(submitA);
+            using (var replayA = await _host.Post("api/gameAntiCheatEvent/submit", ApplicationTestHost.Member, _host.A, payload))
+            {
+                await Success(replayA);
+                using (var submitB = await _host.Post("api/gameAntiCheatEvent/submit", ApplicationTestHost.OperatorA, _host.B, payload))
+                {
+                    await Success(submitB);
+                    var events = await _host.Db.Queryable<GameAntiCheatEventEntity>().Where(u => u.IdempotencyKey == key).ToListAsync();
+                    Assert.Equal(2, events.Count);
+                    var own = Assert.Single(events, u => u.ApplicationId == _host.A);
+                    var foreign = Assert.Single(events, u => u.ApplicationId == _host.B);
+                    using (var review = await _host.Post("api/gameAntiCheatEvent/review", ApplicationTestHost.Member, _host.A,
+                        new { id = own.Id, rowVersion = own.RowVersion, manualReviewState = ManualReviewStateEnum.Approved, reviewNote = "approved" }))
+                    {
+                        await Success(review);
+                        own = await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id);
+                        Assert.Equal(ManualReviewStateEnum.Approved, own.ManualReviewState);
+                        Assert.Equal(ApplicationTestHost.Member, own.ReviewerId);
+                        Assert.Equal(ManualReviewStateEnum.Pending, (await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(foreign.Id)).ManualReviewState);
+                        using (var delete = await _host.Post("api/gameAntiCheatEvent/delete", ApplicationTestHost.Member, _host.A,
+                            new { id = own.Id, rowVersion = own.RowVersion }))
+                        {
+                            Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
+                            Assert.False((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id)).IsDeleted);
+                            Assert.False((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(foreign.Id)).IsDeleted);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     [SkippableFact]
@@ -193,12 +219,16 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var template = new GameRewardTemplateEntity { ApplicationId = _host.A, GroupId = group.Id,
             Name = "snapshot", RewardItemsJson = items, IsEnabled = true };
         await _host.Insert(template);
-        using var copy = await _host.Post("api/gameRewardTemplate/copySnapshot", ApplicationTestHost.Member, _host.A, new { id = template.Id });
-        await Success(copy);
-        var body = await copy.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(items, body.GetProperty("data").GetProperty("rewardItemsJson").GetString());
-        using var foreign = await _host.Post("api/gameRewardTemplate/copySnapshot", ApplicationTestHost.OperatorA, _host.B, new { id = template.Id });
-        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using (var copy = await _host.Post("api/gameRewardTemplate/copySnapshot", ApplicationTestHost.Member, _host.A, new { id = template.Id }))
+        {
+            await Success(copy);
+            var body = await copy.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(items, body.GetProperty("data").GetProperty("rewardItemsJson").GetString());
+            using (var foreign = await _host.Post("api/gameRewardTemplate/copySnapshot", ApplicationTestHost.OperatorA, _host.B, new { id = template.Id }))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+            }
+        }
     }
 
     [SkippableTheory]
@@ -208,17 +238,21 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
     {
         _host.EnsureAvailable();
         var before = await _host.Db.Queryable<GameWebShopEntity>().CountAsync();
-        using var add = await _host.Post("api/gameWebShop/add", ApplicationTestHost.Member, _host.A,
-            new { name = "invalid-items", logo = "item.png", price = "1", realPrice = "1", itemJson = items });
-        Assert.Equal(HttpStatusCode.NotFound, add.StatusCode);
-        Assert.Equal(before, await _host.Db.Queryable<GameWebShopEntity>().CountAsync());
+        using (var add = await _host.Post("api/gameWebShop/add", ApplicationTestHost.Member, _host.A,
+            new { name = "invalid-items", logo = "item.png", price = "1", realPrice = "1", itemJson = items }))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, add.StatusCode);
+            Assert.Equal(before, await _host.Db.Queryable<GameWebShopEntity>().CountAsync());
+        }
     }
 
     private static async Task Success(HttpResponseMessage response)
     {
         var text = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode}: {text}");
-        using var json = JsonDocument.Parse(text);
-        Assert.Equal(0, json.RootElement.GetProperty("code").GetInt32());
+        using (var json = JsonDocument.Parse(text))
+        {
+            Assert.Equal(0, json.RootElement.GetProperty("code").GetInt32());
+        }
     }
 }

@@ -198,9 +198,9 @@ public sealed class GameUserRankTests
     {
         Assert.Equal("api/[controller]/[action]",
                      typeof(GameUserRankController).GetCustomAttribute<RouteAttribute>()?.Template);
-        Assert.NotNull(typeof(GameUserRankController).GetMethod("JoinRank")!.GetCustomAttribute<HttpPostAttribute>());
-        Assert.NotNull(typeof(GameUserRankController).GetMethod("Query")!.GetCustomAttribute<HttpPostAttribute>());
-        Assert.NotNull(typeof(GameUserRankController).GetMethod("HeartBeat")!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserRankController).GetMethod(nameof(GameUserRankController.JoinRank))!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserRankController).GetMethod(nameof(GameUserRankController.Query))!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserRankController).GetMethod(nameof(GameUserRankController.HeartBeat))!.GetCustomAttribute<HttpPostAttribute>());
     }
 
     private static GameUserRankController CreateController(ClientApiTestDb db, long userId = 5001)

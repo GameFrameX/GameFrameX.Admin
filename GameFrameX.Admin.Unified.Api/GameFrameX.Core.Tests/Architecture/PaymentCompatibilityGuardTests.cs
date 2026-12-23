@@ -9,7 +9,7 @@ public sealed class PaymentCompatibilityGuardTests
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "GameFrameX.Admin.Unified.slnx")))
-            root = root.Parent;
+            { root = root.Parent; }
         Assert.NotNull(root);
         return SyntaxFactory.ParseCompilationUnit(File.ReadAllText(Path.Combine(root.FullName, path)));
     }
@@ -43,9 +43,9 @@ public sealed class PaymentCompatibilityGuardTests
         foreach (var identifiers in new[] { key.DescendantTokens(), lookup.DescendantTokens() })
         {
             var names = identifiers.Select(token => token.ValueText).ToArray();
-            Assert.Contains("ApplicationId", names);
-            Assert.Contains("AccountId", names);
-            Assert.Contains("ClientRequestId", names);
+            Assert.Contains(nameof(GameFrameX.Entity.Business.Game.GamePurchaseOrderEntity.ApplicationId), names);
+            Assert.Contains(nameof(GameFrameX.Entity.Business.Game.GamePurchaseOrderEntity.AccountId), names);
+            Assert.Contains(nameof(GameFrameX.Entity.Business.Game.GamePurchaseOrderEntity.ClientRequestId), names);
             Assert.DoesNotContain("Environment", names);
             Assert.DoesNotContain("IsSandbox", names);
         }

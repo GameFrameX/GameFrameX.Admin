@@ -28,46 +28,52 @@ public sealed class GameUserPayTests
     [InlineData(InheritanceModeEnum.Inherit, 70400009)]
     public async Task PaymentDecision_ConfigurationFailure(InheritanceModeEnum mode, int expected)
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7002);
-        db.MainDb.Updateable<GameAppPackageEntity>().SetColumns(x => x.PlatformInheritanceMode == mode)
-            .Where(x => x.Id == CommerceTestContext.PackageId).ExecuteCommand();
-        var root = ClientApiResultReader.Read(await controller.Create(MakeCreate(7002, "sku.gem", 100)));
-        Assert.Equal(expected, ClientApiResultReader.Code(root));
-        Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
+        using (var db = new ClientApiTestDb())
+        {
+            var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7002);
+            db.MainDb.Updateable<GameAppPackageEntity>().SetColumns(x => x.PlatformInheritanceMode == mode)
+                .Where(x => x.Id == CommerceTestContext.PackageId).ExecuteCommand();
+            var root = ClientApiResultReader.Read(await controller.Create(MakeCreate(7002, "sku.gem", 100)));
+            Assert.Equal(expected, ClientApiResultReader.Code(root));
+            Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
+        }
     }
 
 
     [Fact]
     public async Task Create_U2AffectedSandboxSku_IsRejectedBeforeLegacyOrderInsert()
     {
-        using var db = new ClientApiTestDb();
-        await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
-            .SetColumns(application => application.Code == "jizhanluoma")
-            .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
-        await CreatePolicyRepository(db).InsertAsync(MakePolicy(db.TestApplication.Id, true));
-        var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7401);
+        using (var db = new ClientApiTestDb())
+        {
+            await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+                .SetColumns(application => application.Code == "jizhanluoma")
+                .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
+            await CreatePolicyRepository(db).InsertAsync(MakePolicy(db.TestApplication.Id, true));
+            var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7401);
 
-        var result = await controller.Create(MakeCreate(7401, "100003", 100));
+            var result = await controller.Create(MakeCreate(7401, "100003", 100));
 
-        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
-        Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task Create_U2CandidateSku_DoesNotPauseOtherSandboxApplications()
     {
-        using var db = new ClientApiTestDb();
-        await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
-            .SetColumns(application => application.Code == "other-game")
-            .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
-        await CreatePolicyRepository(db).InsertAsync(MakePolicy(db.TestApplication.Id, true));
-        var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7401);
+        using (var db = new ClientApiTestDb())
+        {
+            await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+                .SetColumns(application => application.Code == "other-game")
+                .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
+            await CreatePolicyRepository(db).InsertAsync(MakePolicy(db.TestApplication.Id, true));
+            var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7401);
 
-        var result = await controller.Create(MakeCreate(7401, "100003", 100));
+            var result = await controller.Create(MakeCreate(7401, "100003", 100));
 
-        Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
-        Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+        }
     }
 
     [Theory]
@@ -75,13 +81,15 @@ public sealed class GameUserPayTests
     [InlineData(true)]
     public async Task Create_MissingOrUnreadableRole_RejectsBeforeInsert(bool unreadable)
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, new FakePayReceiptVerifier());
-        if (unreadable) db.MainDb.Ado.ExecuteCommand("DROP TABLE game_role_entity");
-        else await db.MainDb.Deleteable<GameRoleEntity>().Where(r => r.UserId == 7001).ExecuteCommandAsync();
-        var result = await controller.Create(MakeCreate(7001, "sku.gold", 7));
-        Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.PaymentEnvironmentMismatch, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
-        Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+        using (var db = new ClientApiTestDb())
+        {
+            var controller = CreateController(db, new FakePayReceiptVerifier());
+            if (unreadable) { db.MainDb.Ado.ExecuteCommand("DROP TABLE game_role_entity"); }
+            else { await db.MainDb.Deleteable<GameRoleEntity>().Where(r => r.UserId == 7001).ExecuteCommandAsync(); }
+            var result = await controller.Create(MakeCreate(7001, "sku.gold", 7));
+            Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.PaymentEnvironmentMismatch, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+            Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+        }
     }
 
     [Fact]
@@ -479,60 +487,68 @@ public sealed class GameUserPayTests
     {
         Assert.Equal("api/[controller]/[action]",
                      typeof(GameUserPayController).GetCustomAttribute<RouteAttribute>()?.Template);
-        Assert.NotNull(typeof(GameUserPayController).GetMethod("Create")!.GetCustomAttribute<HttpPostAttribute>());
-        Assert.NotNull(typeof(GameUserPayController).GetMethod("Verify")!.GetCustomAttribute<HttpPostAttribute>());
-        Assert.NotNull(typeof(GameUserPayController).GetMethod("Query")!.GetCustomAttribute<HttpPostAttribute>());
-        Assert.NotNull(typeof(GameUserPayController).GetMethod("Report")!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserPayController).GetMethod(nameof(GameUserPayController.Create))!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserPayController).GetMethod(nameof(GameUserPayController.Verify))!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserPayController).GetMethod(nameof(GameUserPayController.Query))!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(typeof(GameUserPayController).GetMethod(nameof(GameUserPayController.Report))!.GetCustomAttribute<HttpPostAttribute>());
     }
 
     [SkippableFact]
     public async Task ConcurrentFirstReport_PostgresPreservesApplicationChannelAndPlayer()
     {
         Skip.IfNot(GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
-        using var database = pg!;
-        var config = database.BuildDbConfig("main", false);
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
-        using var left = new global::SqlSugar.SqlSugarClient(config);
-        using var right = new global::SqlSugar.SqlSugarClient(config);
-        left.CodeFirst.InitTables<GameOrderEntity, GameRoleEntity, GameAreaEntity, GamePurchaseOrderPolicyEntity>();
-        left.CodeFirst.InitTables<GameFrameX.Entity.Business.ApplicationEntity>();
-        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameFrameX.Entity.Business.ApplicationEntity { Id = 41, Name = "pay-a", Code = "pay-a", IsEnabled = true });
-        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameAreaEntity { Id = 401, ApplicationId = 41, IsEnabled = true });
-        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameRoleEntity { Id = 402, AreaId = 401, UserId = 403 });
-        left.CodeFirst.InitTables<GameAppPackageEntity, GamePaymentConfigEntity, GamePaymentConfigVersionEntity>();
-        GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameAppPackageEntity { Id = CommerceTestContext.PackageId, ApplicationId = 41, IsEnabled = true });
-        SeedVersions(left, 41);
-        var verifier = new FakePayReceiptVerifier();
-        GameUserPayController Controller(global::SqlSugar.ISqlSugarClient db) => new(new Repository<GameOrderEntity>(db), new ClientApiOptionsProvider(db, new HttpContextAccessor()), verifier);
-        using var start = new Barrier(2);
-        Task First(global::SqlSugar.ISqlSugarClient db) => Task.Run(async () =>
+        using (var database = pg!)
         {
-            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(10)));
-            Assert.True((await Controller(db).ReportForApplicationAsync(MakeReport(403, "same", 100), 41)).IsSuccess);
-        });
-        await Task.WhenAll(First(left), First(right));
-        var original = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
-        Assert.Equal("same", original.ReportKey);
-        Assert.Equal(41, original.ApplicationId);
-        Assert.Equal("403", original.AccountId);
-        Assert.Equal("402", original.PlayerId);
-        Assert.Equal("7", original.PayChannel);
-        // 渠道回调将外部订单号替换成渠道交易号，客户端仍持原始流水键。
-        await right.Updateable<GameOrderEntity>().SetColumns(row => row.OrderId == "provider-transaction")
-            .Where(row => row.Id == original.Id).ExecuteCommandAsync();
-        Assert.True((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 250), 41)).IsSuccess);
-        var replay = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
-        Assert.Equal(original.Id, replay.Id);
-        Assert.Equal("provider-transaction", replay.OrderId);
-        Assert.Equal("same", replay.ReportKey);
-        Assert.Equal(250, replay.RealMoney);
-        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(404, "same", 200), 41)).IsSuccess);
-        Assert.False((await Controller(right).ReportForApplicationAsync(MakeReport(403, "same", 300), 42)).IsSuccess);
-        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 8), 41)).IsSuccess);
-        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 0), 41)).IsSuccess);
-        var final = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
-        Assert.Equal(JsonSerializer.Serialize(replay), JsonSerializer.Serialize(final));
+            var config = database.BuildDbConfig("main", false);
+            SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+            config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
+            using (var left = new global::SqlSugar.SqlSugarClient(config))
+            {
+                using (var right = new global::SqlSugar.SqlSugarClient(config))
+                {
+                    left.CodeFirst.InitTables<GameOrderEntity, GameRoleEntity, GameAreaEntity, GamePurchaseOrderPolicyEntity>();
+                    left.CodeFirst.InitTables<GameFrameX.Entity.Business.ApplicationEntity>();
+                    GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameFrameX.Entity.Business.ApplicationEntity { Id = 41, Name = "pay-a", Code = "pay-a", IsEnabled = true });
+                    GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameAreaEntity { Id = 401, ApplicationId = 41, IsEnabled = true });
+                    GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameRoleEntity { Id = 402, AreaId = 401, UserId = 403 });
+                    left.CodeFirst.InitTables<GameAppPackageEntity, GamePaymentConfigEntity, GamePaymentConfigVersionEntity>();
+                    GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(left, new GameAppPackageEntity { Id = CommerceTestContext.PackageId, ApplicationId = 41, IsEnabled = true });
+                    SeedVersions(left, 41);
+                    var verifier = new FakePayReceiptVerifier();
+                    GameUserPayController Controller(global::SqlSugar.ISqlSugarClient db) => new(new Repository<GameOrderEntity>(db), new ClientApiOptionsProvider(db, new HttpContextAccessor()), verifier);
+                    using (var start = new Barrier(2))
+                    {
+                        Task First(global::SqlSugar.ISqlSugarClient db) => Task.Run(async () =>
+                        {
+                            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(10)));
+                            Assert.True((await Controller(db).ReportForApplicationAsync(MakeReport(403, "same", 100), 41)).IsSuccess);
+                        });
+                        await Task.WhenAll(First(left), First(right));
+                        var original = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
+                        Assert.Equal("same", original.ReportKey);
+                        Assert.Equal(41, original.ApplicationId);
+                        Assert.Equal("403", original.AccountId);
+                        Assert.Equal("402", original.PlayerId);
+                        Assert.Equal("7", original.PayChannel);
+                        // 渠道回调将外部订单号替换成渠道交易号，客户端仍持原始流水键。
+                        await right.Updateable<GameOrderEntity>().SetColumns(row => row.OrderId == "provider-transaction")
+                            .Where(row => row.Id == original.Id).ExecuteCommandAsync();
+                        Assert.True((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 250), 41)).IsSuccess);
+                        var replay = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
+                        Assert.Equal(original.Id, replay.Id);
+                        Assert.Equal("provider-transaction", replay.OrderId);
+                        Assert.Equal("same", replay.ReportKey);
+                        Assert.Equal(250, replay.RealMoney);
+                        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(404, "same", 200), 41)).IsSuccess);
+                        Assert.False((await Controller(right).ReportForApplicationAsync(MakeReport(403, "same", 300), 42)).IsSuccess);
+                        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 8), 41)).IsSuccess);
+                        Assert.False((await Controller(left).ReportForApplicationAsync(MakeReport(403, "same", 400, 0), 41)).IsSuccess);
+                        var final = Assert.Single(await left.Queryable<GameOrderEntity>().ToListAsync());
+                        Assert.Equal(JsonSerializer.Serialize(replay), JsonSerializer.Serialize(final));
+                    }
+                }
+            }
+        }
     }
 
     private static GameUserPayController CreateController(ClientApiTestDb db, FakePayReceiptVerifier verifier, bool withAppContext = false, long userId = 7001)
@@ -540,7 +556,7 @@ public sealed class GameUserPayTests
         db.InitBusinessTables(typeof(GameOrderEntity), typeof(ClientApiPolicyEntity));
         db.InitBusinessTables(typeof(GameAppPackageEntity));
         if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
-            db.SeedPackage(CommerceTestContext.PackageId, "pay.fixture");
+            { db.SeedPackage(CommerceTestContext.PackageId, "pay.fixture"); }
         db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
         SeedVersions(db.MainDb, db.TestApplication.Id);
         var accessor = new HttpContextAccessor();
@@ -552,7 +568,7 @@ public sealed class GameUserPayTests
             db.SeedArea(2001, 10);
         }
         if (!db.MainDb.Queryable<GameRoleEntity>().Any(x => x.Id == userId + 10000))
-            db.SeedRole(userId + 10000, userId, 2001, isSandbox: userId is 7002 or 7401);
+            { db.SeedRole(userId + 10000, userId, 2001, isSandbox: userId is 7002 or 7401); }
         PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         accessor.HttpContext = controller.HttpContext;
 
@@ -576,10 +592,10 @@ public sealed class GameUserPayTests
 
     internal static void SeedVersions(global::SqlSugar.ISqlSugarClient db, long app, long packageId = CommerceTestContext.PackageId)
     {
-        if (db.Queryable<GamePaymentConfigEntity>().Any(c => c.ApplicationId == app && c.PackageId == packageId)) return;
+        if (db.Queryable<GamePaymentConfigEntity>().Any(c => c.ApplicationId == app && c.PackageId == packageId)) { return; }
         long id = 50000 + packageId * 1000;
         foreach (var channel in new[] { "apple", "google" })
-        foreach (var sandbox in new[] { false, true })
+        { foreach (var sandbox in new[] { false, true })
         {
             id++;
             GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(db, new GamePaymentConfigEntity
@@ -592,7 +608,7 @@ public sealed class GameUserPayTests
                 Id = id + 100, ConfigId = id, ApplicationId = app, PackageId = packageId,
                 PayChannel = channel, IsSandbox = sandbox, VersionNumber = 1, ConfigJson = "{}", MerchantFingerprint = "fixture"
             });
-        }
+        } }
     }
 
     private static GameUserPayCreateRequest MakeCreate(long userId, string sku, int payChannel = 100)

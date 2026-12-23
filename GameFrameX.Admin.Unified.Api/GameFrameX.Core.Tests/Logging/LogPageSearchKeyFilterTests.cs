@@ -255,12 +255,12 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         if (_platform)
         {
             var platform = row.Adapt<TPlatform>();
-            typeof(TPlatform).GetProperty("EventScope")!.SetValue(platform, "Global");
+            typeof(TPlatform).GetProperty(nameof(GameFrameX.Entity.Log.LogAuditFields.EventScope))!.SetValue(platform, "Global");
             return _db.Insertable(platform).ExecuteCommandAsync();
         }
-        typeof(TApp).GetProperty("EventScope")!.SetValue(row, "Application");
-        typeof(TApp).GetProperty("ApplicationId")!.SetValue(row, ReadServiceTestAuthorization.ApplicationId);
-        typeof(TApp).GetProperty("SourceModule")!.SetValue(row, "gameMail");
+        typeof(TApp).GetProperty(nameof(GameFrameX.Entity.Log.LogAuditFields.EventScope))!.SetValue(row, "Application");
+        typeof(TApp).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.SetValue(row, ReadServiceTestAuthorization.ApplicationId);
+        typeof(TApp).GetProperty(nameof(GameFrameX.Entity.Log.LogAuditFields.SourceModule))!.SetValue(row, "gameMail");
         return _db.Insertable(row).ExecuteCommandAsync();
     }
 
@@ -360,7 +360,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
         Assert.DoesNotContain(plain, own.Message);
         var file = (Microsoft.AspNetCore.Mvc.FileStreamResult)await _authorization.For(service, "export").ExportLogOpAsync(new LogRequest());
         using (file.FileStream)
-        using (var archive = new global::System.IO.Compression.ZipArchive(file.FileStream))
+        { using (var archive = new global::System.IO.Compression.ZipArchive(file.FileStream))
         {
             var content = string.Join("", archive.Entries.Where(entry => entry.FullName.EndsWith(".xml")).Select(entry =>
             {
@@ -374,7 +374,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             Assert.DoesNotContain("root-id-record", content);
             Assert.DoesNotContain(plain, content);
             Assert.Contains("******", content);
-        }
+        } }
 
         Assert.True(await _authorization.For(service, "clear").ClearAsync());
         Assert.Equal(4, await _db.Queryable<LogOperationEntity>().CountAsync());
