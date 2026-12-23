@@ -16,26 +16,26 @@
         <label class="search-form-label" :for="fieldInputId(field)">{{ field.label }}</label>
         <div class="search-form-control">
           <IconField v-if="field.key === '__searchKey__'">
-            <InputText :id="fieldInputId(field)" v-model="modelValue.searchKey" class="w-full"
+            <InputText :id="fieldInputId(field)" :modelValue="modelValue.searchKey" @update:modelValue="updateField('searchKey', $event)" class="w-full"
                       @keyup.enter="emit('query')"
                       :placeholder="t('message.gameBusiness.fuzzySearchKeyword')" />
-            <InputIcon v-if="modelValue.searchKey" @click="modelValue.searchKey = ''" class="cursor-pointer">
+            <InputIcon v-if="modelValue.searchKey" @click="updateField('searchKey', '')" class="cursor-pointer">
               <i :class="faXmark.className" role="button" :tabindex="0"
                  :aria-label="t('message.common.button.clear')"
-                 @keydown.enter.prevent="modelValue.searchKey = ''"
-                 @keydown.space.prevent="modelValue.searchKey = ''"></i>
+                 @keydown.enter.prevent="updateField('searchKey', '')"
+                 @keydown.space.prevent="updateField('searchKey', '')"></i>
             </InputIcon>
           </IconField>
           <slot v-else-if="$slots[`field-${field.key}`]" :name="`field-${field.key}`" :model="modelValue" :field="field" />
           <IconField v-else-if="field.type === 'input'">
-            <InputText :id="fieldInputId(field)" v-model="modelValue[field.key]"
+            <InputText :id="fieldInputId(field)" :modelValue="modelValue[field.key]" @update:modelValue="updateField(field.key, $event)"
                        :placeholder="field.placeholder" v-bind="field.props" class="w-full"
                        @keyup.enter="emit('query')" />
-            <InputIcon v-if="modelValue[field.key]" @click="modelValue[field.key] = ''" class="cursor-pointer">
+            <InputIcon v-if="modelValue[field.key]" @click="updateField(field.key, '')" class="cursor-pointer">
               <i :class="faXmark.className" role="button" :tabindex="0"
                  :aria-label="t('message.common.button.clear')"
-                 @keydown.enter.prevent="modelValue[field.key] = ''"
-                 @keydown.space.prevent="modelValue[field.key] = ''"></i>
+                 @keydown.enter.prevent="updateField(field.key, '')"
+                 @keydown.space.prevent="updateField(field.key, '')"></i>
             </InputIcon>
           </IconField>
           <AutoComplete v-else-if="field.type === 'select'"
@@ -49,23 +49,23 @@
                         :forceSelection="field.forceSelection ?? true"
                         :placeholder="field.placeholder" dropdown v-bind="field.props" class="w-full" />
           <IconField v-else-if="field.type === 'number'">
-            <InputNumber v-model="modelValue[field.key]"
+            <InputNumber :modelValue="modelValue[field.key]" @update:modelValue="updateField(field.key, $event)"
                          :inputId="fieldInputId(field)"
                          :placeholder="field.placeholder" v-bind="field.props" class="w-full" />
-            <InputIcon v-if="modelValue[field.key] != null" @click="modelValue[field.key] = null" class="cursor-pointer">
+            <InputIcon v-if="modelValue[field.key] != null" @click="updateField(field.key, null)" class="cursor-pointer">
               <i :class="faXmark.className" role="button" :tabindex="0"
                  :aria-label="t('message.common.button.clear')"
-                 @keydown.enter.prevent="modelValue[field.key] = null"
-                 @keydown.space.prevent="modelValue[field.key] = null"></i>
+                 @keydown.enter.prevent="updateField(field.key, null)"
+                 @keydown.space.prevent="updateField(field.key, null)"></i>
             </InputIcon>
           </IconField>
-          <DatePicker v-else-if="field.type === 'date'" v-model="modelValue[field.key]"
+          <DatePicker v-else-if="field.type === 'date'" :modelValue="modelValue[field.key]" @update:modelValue="updateField(field.key, $event)"
                       :inputId="fieldInputId(field)"
                       v-bind="field.props" class="w-full" />
-          <DatePicker v-else-if="field.type === 'dateRange'" v-model="modelValue[field.key]"
+          <DatePicker v-else-if="field.type === 'dateRange'" :modelValue="modelValue[field.key]" @update:modelValue="updateField(field.key, $event)"
                       :inputId="fieldInputId(field)"
                       selectionMode="range" showTime v-bind="field.props" class="w-full" />
-          <ToggleSwitch v-else-if="field.type === 'switch'" v-model="modelValue[field.key]" :inputId="fieldInputId(field)" v-bind="field.props" />
+          <ToggleSwitch v-else-if="field.type === 'switch'" :modelValue="modelValue[field.key]" @update:modelValue="updateField(field.key, $event)" :inputId="fieldInputId(field)" v-bind="field.props" />
         </div>
       </div>
       <div class="search-form-actions">
@@ -176,14 +176,18 @@ function getSelectDisplayValue(field: SearchFormField) {
   return (field.options ?? []).find((option) => getOptionValue(option, optionValue) === value) ?? value
 }
 
+function updateField(key: string, value: unknown) {
+  emit('update:modelValue', { ...props.modelValue, [key]: value })
+}
+
 function updateSelectValue(field: SearchFormField, value: any) {
   if (value == null || value === '') {
-    props.modelValue[field.key] = null
+    updateField(field.key, null)
     return
   }
 
   const optionValue = field.optionValue ?? 'value'
-  props.modelValue[field.key] = typeof value === 'object' ? getOptionValue(value, optionValue) : value
+  updateField(field.key, typeof value === 'object' ? getOptionValue(value, optionValue) : value)
 }
 
 function getOptionLabel(option: any, labelKey: string) {
@@ -232,11 +236,13 @@ const onReset = () => {
     if (props.defaultSearchKey) {
       fieldKeys.add('searchKey')
     }
-    Object.keys(props.modelValue).forEach((key) => {
+    const resetValues = { ...props.modelValue }
+    Object.keys(resetValues).forEach((key) => {
       if (fieldKeys.has(key)) {
-        props.modelValue[key] = null
+        resetValues[key] = null
       }
     })
+    emit('update:modelValue', resetValues)
   }
   emit('reset')
   // 重置即回到默认列表：多数页面未绑定 @reset，这里补发 query 保证清空条件后表格刷新，
