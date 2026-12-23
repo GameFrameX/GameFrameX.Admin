@@ -1,3 +1,5 @@
+using GameFrameX.Core.BaseInputOutput;
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.ClientApiPolicy;
 using GameFrameX.Application.ClientDelivery.ClientApiPolicy.Dto;
@@ -15,6 +17,8 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 // 票据固定到期时间 30 天上限；UpdateAsync <c>******</c> 与空白同义保留原值。
 public sealed class ClientApiPolicyServiceTests : IDisposable
 {
+    private static bool EncryptionEnabled => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable));
+
     private readonly ClientApiTestDb _db = new();
 
     public ClientApiPolicyServiceTests()
@@ -37,84 +41,129 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
     [Fact]
     public async Task AddAsync_BlankSigningKey_Generates64Hex()
     {
-        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
-        var service = CreateService();
-
-        await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest
+        using (var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update", "api/clientApiPolicy/detail"))
         {
-            SigningKey = string.Empty,
-            LifetimeMinutes = 60,
-            TicketExpireTime = 0,
-        });
+            var service = CreateService();
 
-        var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
-        Assert.Matches("^[0-9a-f]{64}$", row.SigningKey);
+            await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest
+            {
+                SigningKey = string.Empty,
+                LifetimeMinutes = 60,
+                TicketExpireTime = 0,
+            });
+
+            var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
+            if (EncryptionEnabled)
+            {
+                Assert.True(SecretCrypto.IsEncrypted(row.SigningKey));
+                var resolved = SecretCrypto.Decrypt(row.SigningKey)!;
+                Assert.False(row.SigningKey.Contains(resolved, StringComparison.Ordinal));
+                var validFormat = global::System.Text.RegularExpressions.Regex.IsMatch(resolved, "^[0-9a-f]{64}$");
+                Assert.True(validFormat);
+            }
+            else
+            {
+                Assert.Matches("^[0-9a-f]{64}$", row.SigningKey);
+            }
+            var detail = await authorization.For("api/clientApiPolicy/detail", service).GetAsync(new BaseIdRequest { Id = row.Id });
+            Assert.True(detail.SigningKey == SensitiveFieldMask.MaskValue);
+        }
     }
 
     [Fact]
     public async Task AddAsync_DuplicateScope_ThrowsRecordAlreadyExists()
     {
-        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
-        var service = CreateService();
+        using (var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update"))
+        {
+            var service = CreateService();
 
-        await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k1", });
+            await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k1", });
 
-        await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k3", }));
+            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k3", }));
+        }
     }
 
     [Fact]
     public async Task AddAsync_TicketExpireBeyond30Days_ThrowsValidation()
     {
-        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
-        var service = CreateService();
-
-        await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest
+        using (var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update"))
         {
-            SigningKey = "k1",
-            TicketExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 31L * 24 * 60 * 60,
-        }));
+            var service = CreateService();
+
+            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest
+            {
+                SigningKey = "k1",
+                TicketExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 31L * 24 * 60 * 60,
+            }));
+        }
     }
 
     [Fact]
     public async Task UpdateAsync_MaskedSigningKey_PreservesStoredValue()
     {
-        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
-        var service = CreateService();
-        var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
-
-        await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
+        using (var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update", "api/clientApiPolicy/detail"))
         {
-            Id = created.Id,
-            SigningKey = SensitiveFieldMask.MaskValue,
-            LifetimeMinutes = 90,
-            TicketExpireTime = 0,
-            RowVersion = 0,
-        });
+            var service = CreateService();
+            var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
+            Assert.True(created.SigningKey == SensitiveFieldMask.MaskValue);
+            var original = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single().SigningKey;
 
-        var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
-        Assert.Equal("original-key", row.SigningKey);
-        Assert.Equal(90, row.LifetimeMinutes);
+            await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
+            {
+                Id = created.Id,
+                SigningKey = SensitiveFieldMask.MaskValue,
+                LifetimeMinutes = 90,
+                TicketExpireTime = 0,
+                RowVersion = 0,
+            });
+
+            var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
+            await AssertPreservedAsync(authorization, service, row, original);
+            Assert.Equal(90, row.LifetimeMinutes);
+        }
     }
 
     [Fact]
     public async Task UpdateAsync_BlankSigningKey_PreservesStoredValue()
     {
-        using var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update");
-        var service = CreateService();
-        var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
-
-        // 空白与掩码同义
-        await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
+        using (var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update", "api/clientApiPolicy/detail"))
         {
-            Id = created.Id,
-            SigningKey = string.Empty,
-            LifetimeMinutes = 120,
-            TicketExpireTime = 0,
-            RowVersion = 0,
-        });
+            var service = CreateService();
+            var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
+            Assert.True(created.SigningKey == SensitiveFieldMask.MaskValue);
+            var original = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single().SigningKey;
 
-        var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
-        Assert.Equal("original-key", row.SigningKey);
-        Assert.Equal(120, row.LifetimeMinutes);
+            // 空白与掩码同义
+            await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
+            {
+                Id = created.Id,
+                SigningKey = string.Empty,
+                LifetimeMinutes = 120,
+                TicketExpireTime = 0,
+                RowVersion = 0,
+            });
+
+            var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
+            await AssertPreservedAsync(authorization, service, row, original);
+            Assert.Equal(120, row.LifetimeMinutes);
+        }
+    }
+
+    private static async Task AssertPreservedAsync(ReadServiceTestAuthorization authorization,
+        ClientApiPolicyService service, ClientApiPolicyEntity row, string original)
+    {
+        Assert.True(original == row.SigningKey);
+        if (EncryptionEnabled)
+        {
+            Assert.True(SecretCrypto.IsEncrypted(row.SigningKey));
+            Assert.False(row.SigningKey.Contains("original-key", StringComparison.Ordinal));
+            Assert.True(SecretCrypto.Decrypt(row.SigningKey) == "original-key");
+        }
+        else
+        {
+            Assert.Equal("original-key", row.SigningKey);
+        }
+        var detail = await authorization.For("api/clientApiPolicy/detail", service).GetAsync(new BaseIdRequest { Id = row.Id });
+        Assert.True(detail.SigningKey == SensitiveFieldMask.MaskValue);
     }
 }
