@@ -68,16 +68,18 @@ public class AdvertisementCallbackConfigService
         entity.ConfigJson = configJson;
         await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
         await CheckUniqueScopeAsync(packageId, provider, null);
-        ApplyConfigSummary(entity, configJson);
-        // C371：确定最终明文之后、落库之前加密——汇总列整列密文 + ConfigJson 敏感字段级密文（Encrypt 幂等兼容存量明文/密文）
+        // 先加密 JSON，再复用其密文。汇总列仍独立校验加密，兼容未标为敏感的字段。
+        entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
+        ApplyConfigSummary(entity, entity.ConfigJson);
         entity.SigningSecret = SecretCrypto.Encrypt(entity.SigningSecret) ?? string.Empty;
         entity.VerificationKeys = SecretCrypto.Encrypt(entity.VerificationKeys) ?? string.Empty;
-        entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
         entity.ParameterPurposeJson = BuildParameterPurposeJson(provider);
         entity.IsEnabled = input.IsEnabled;
         entity.RowVersion ??= 0;
         await Repository.InsertAsync(entity);
-        return entity.Adapt<AdvertisementCallbackConfigResponse>();
+        var output = entity.Adapt<AdvertisementCallbackConfigResponse>();
+        MaskSecrets(output, false);
+        return output;
         });
     }
 
@@ -100,11 +102,11 @@ public class AdvertisementCallbackConfigService
         entity.PackageId = packageId;
         entity.ConfigJson = configJson;
         await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
-        ApplyConfigSummary(entity, configJson);
-        // C371：确定最终明文之后、落库之前加密——保留语义下 NormalizeConfigJson 回填的可能是存量密文，Encrypt 幂等跳过不换密文
+        // 先加密 JSON，再复用其密文。汇总列仍独立校验加密，兼容未标为敏感的字段。
+        entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
+        ApplyConfigSummary(entity, entity.ConfigJson);
         entity.SigningSecret = SecretCrypto.Encrypt(entity.SigningSecret) ?? string.Empty;
         entity.VerificationKeys = SecretCrypto.Encrypt(entity.VerificationKeys) ?? string.Empty;
-        entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
         entity.ParameterPurposeJson = BuildParameterPurposeJson(provider);
         entity.IsEnabled = input.IsEnabled;
         entity.Remark = input.Remark;
@@ -126,7 +128,7 @@ public class AdvertisementCallbackConfigService
                         })
                         .Where(e => e.Id == input.Id && e.IsDeleted == false)
                         .ExecuteCommandWithOptLockAsync(true);
-        if (rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         return true;
         });
     }
@@ -343,12 +345,14 @@ public class AdvertisementCallbackConfigService
 
         try
         {
-            using var document = JsonDocument.Parse(configJson);
-            return document.RootElement.ValueKind == JsonValueKind.Object &&
-                   document.RootElement.TryGetProperty(key, out var value) &&
-                   value.ValueKind == JsonValueKind.String
-                       ? value.GetString() ?? string.Empty
-                       : string.Empty;
+            using (var document = JsonDocument.Parse(configJson))
+            {
+                return document.RootElement.ValueKind == JsonValueKind.Object &&
+                       document.RootElement.TryGetProperty(key, out var value) &&
+                       value.ValueKind == JsonValueKind.String
+                           ? value.GetString() ?? string.Empty
+                           : string.Empty;
+            }
         }
         catch (JsonException)
         {
