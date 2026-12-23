@@ -45,19 +45,21 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
         }
 
         // 获取Token过期时间
-        using var serviceScope = _serviceProvider.CreateScope();
-        var systemConfigService = serviceScope.ServiceProvider.GetRequiredService<SystemConfigService>();
-        var platformJwtTokenService = serviceScope.ServiceProvider.GetRequiredService<PlatformJwtTokenService>();
-        var tokenExpire = await systemConfigService.GetTokenExpireAsync();
-        var refreshTokenExpire = await systemConfigService.GetRefreshTokenExpireAsync();
+        using (var serviceScope = _serviceProvider.CreateScope())
+        {
+            var systemConfigService = serviceScope.ServiceProvider.GetRequiredService<SystemConfigService>();
+            var platformJwtTokenService = serviceScope.ServiceProvider.GetRequiredService<PlatformJwtTokenService>();
+            var tokenExpire = await systemConfigService.GetTokenExpireAsync();
+            var refreshTokenExpire = await systemConfigService.GetRefreshTokenExpireAsync();
 
-        if (await platformJwtTokenService.AutoRefreshTokenAsync(context, httpContext, tokenExpire, refreshTokenExpire) && await CheckAuthorizeAsync(httpContext))
-        {
-            context.Succeed(requirement);
-        }
-        else
-        {
-            context.Fail(); // 授权失败
+            if (await platformJwtTokenService.AutoRefreshTokenAsync(context, httpContext, tokenExpire, refreshTokenExpire) && await CheckAuthorizeAsync(httpContext))
+            {
+                context.Succeed(requirement);
+            }
+            else
+            {
+                context.Fail(); // 授权失败
+            }
         }
     }
 
@@ -133,8 +135,8 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             switch (decision)
             {
                 case ApplicationEndpointDecision.Allowed:
-                    httpContext.Items["AuthorizedApplicationId"] = ApplicationAuthorizationService.ReadRequestedApplicationId(httpContext.Request)!.Value;
-                    httpContext.Items["AuthorizedSourceModule"] = entry.RoutePath.Split('/')[1];
+                    httpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey] = ApplicationAuthorizationService.ReadRequestedApplicationId(httpContext.Request)!.Value;
+                    httpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey] = entry.RoutePath.Split('/')[1];
                     return true;
                 case ApplicationEndpointDecision.ActionForbidden:
                     return false;
@@ -151,10 +153,10 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
         {
             var ownMenuIds = await systemMenuService.GetOwnMenuIdListAsync();
             if (!EndpointAuthorize.HasAnyBoundMenu(entry.BoundMenuIds, ownMenuIds))
-                return false;
+                { return false; }
         }
 
-        httpContext.Items["AuthorizedPlatformAction"] = true;
+        httpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] = true;
         return true;
     }
 

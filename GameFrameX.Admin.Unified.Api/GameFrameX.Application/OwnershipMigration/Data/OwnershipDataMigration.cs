@@ -15,6 +15,9 @@ namespace GameFrameX.Application.OwnershipMigration.Data;
 /// </summary>
 public sealed class OwnershipDataMigration : IOwnershipDataMigration
 {
+    private const string GameRoleTable = "game_role_entity";
+    private const string UserTable = "user_entity";
+    private const string SystemUserTable = "system_user_entity";
     private const string ReviewTable = "system_ownership_review_entity";
     private const string ProfileTable = "game_app_player_profile_entity";
     private readonly OwnershipFileScopeMap fileScopeMap;
@@ -59,7 +62,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     private static readonly HashSet<string> SharedOnly = Names("game_anti_cheat_event game_rank_entry game_report game_user_archive game_user_email game_user_logout_record game_user_reward");
     private static readonly HashSet<string> Audit = Names("log_audit log_diff log_exception log_operation log_visit system_log_audit system_log_diff system_log_exception system_log_operation system_log_visit system_log_operation_archive system_log_visit_archive");
 
-    private static readonly string[] MetadataColumns = { "id", "application_id", "area_id", "package_id", "parent_package_id", "channel_id", "classify_id", "category_id", "device_id", "device_group_id", "version_id", "penalty_id", "result_penalty_id", "template_id", "group_id", "mail_id", "game_shop_id", "user_id", "account_id", "role_id", "player_id", "order_id", "server_id", "target_server_id", "last_sync_server_id", "segment_id", "target_type", "target_id", "source_server_ids", "server_ids_json", "channel_ids_json", "player_id_list_json", "package", "package_name", "asset_package_name", "job_id", "job_scope", "file_scope", "event_scope", "source_module", "owner_user_id", "create_type", "job_type", "assembly_name", "script_code", "properties" };
+    private static readonly string[] MetadataColumns = { OwnershipColumnNames.Identifier, OwnershipColumnNames.ApplicationIdentifier, OwnershipColumnNames.AreaIdentifier, OwnershipColumnNames.PackageIdentifier, OwnershipColumnNames.ParentPackageIdentifier, OwnershipColumnNames.ChannelIdentifier, OwnershipColumnNames.ClassifyIdentifier, OwnershipColumnNames.CategoryIdentifier, OwnershipColumnNames.DeviceIdentifier, OwnershipColumnNames.DeviceGroupIdentifier, OwnershipColumnNames.VersionIdentifier, OwnershipColumnNames.PenaltyIdentifier, OwnershipColumnNames.ResultPenaltyIdentifier, OwnershipColumnNames.TemplateIdentifier, OwnershipColumnNames.GroupIdentifier, OwnershipColumnNames.MailIdentifier, OwnershipColumnNames.GameShopIdentifier, OwnershipColumnNames.UserIdentifier, OwnershipColumnNames.AccountIdentifier, OwnershipColumnNames.RoleIdentifier, OwnershipColumnNames.PlayerIdentifier, OwnershipColumnNames.OrderIdentifier, OwnershipColumnNames.ServerIdentifier, OwnershipColumnNames.TargetServerIdentifier, OwnershipColumnNames.LastSyncServerIdentifier, OwnershipColumnNames.SegmentIdentifier, OwnershipColumnNames.TargetType, OwnershipColumnNames.TargetIdentifier, OwnershipColumnNames.SourceServerIdentifiers, OwnershipColumnNames.ServerIdentifiersJson, OwnershipColumnNames.ChannelIdentifiersJson, OwnershipColumnNames.PlayerIdentifierListJson, OwnershipColumnNames.Package, OwnershipColumnNames.PackageName, OwnershipColumnNames.AssetPackageName, OwnershipColumnNames.JobIdentifier, OwnershipColumnNames.JobScope, OwnershipColumnNames.FileScope, OwnershipColumnNames.EventScope, OwnershipColumnNames.SourceModule, OwnershipColumnNames.OwnerUserIdentifier, OwnershipColumnNames.CreateType, OwnershipColumnNames.JobType, OwnershipColumnNames.AssemblyName, OwnershipColumnNames.ScriptCode, OwnershipColumnNames.Properties };
     /// <summary>只读核对原始结构、数量、身份和所有可识别关联；不要求预先增列。</summary>
     public OwnershipMigrationResult Inspect(ISqlSugarClient db, OwnershipMigrationContext context) => Analyze(db, context, false, fileScopeMap).Result;
 
@@ -68,31 +71,31 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     {
         var plan = Analyze(db, context, false, fileScopeMap);
         if (plan.Result.HasBlockingDifferences)
-            throw new InvalidOperationException("Ownership data contains blocking differences; inspect the migration report.");
+            { throw new InvalidOperationException("Ownership data contains blocking differences; inspect the migration report."); }
         db.Ado.ExecuteCommand($"CREATE TABLE IF NOT EXISTS {Q(ReviewTable)} (table_name varchar(128) NOT NULL, record_key varchar(128) NOT NULL, reason_code varchar(64) NOT NULL, PRIMARY KEY(table_name,record_key))");
         foreach (var entry in plan.Reviews)
         {
             db.Ado.ExecuteCommand($"INSERT INTO {Q(ReviewTable)} (table_name,record_key,reason_code) SELECT @table,@key,@reason WHERE NOT EXISTS (SELECT 1 FROM {Q(ReviewTable)} WHERE table_name=@table AND record_key=@key)", new { table = entry.Table, key = entry.Key, reason = entry.Code });
             var source = plan.Tables[entry.Table];
-            if (source.Columns.Contains("event_scope"))
-                db.Ado.ExecuteCommand($"UPDATE {Q(entry.Table)} SET event_scope='Unknown' WHERE id=@id", new { id = source.Rows.Single(row => row.Key == entry.Key).Id });
+            if (source.Columns.Contains(OwnershipColumnNames.EventScope))
+                { db.Ado.ExecuteCommand($"UPDATE {Q(entry.Table)} SET event_scope='Unknown' WHERE id=@id", new { id = source.Rows.Single(row => row.Key == entry.Key).Id }); }
         }
         foreach (var table in plan.Tables.Values)
         {
             if (Direct.Contains(table.Name) && !Audit.Contains(table.Name))
             {
-                if (!table.Columns.Contains("application_id"))
-                    throw new InvalidOperationException("Ownership schema must prepare application_id before data apply.");
+                if (!table.Columns.Contains(OwnershipColumnNames.ApplicationIdentifier))
+                    { throw new InvalidOperationException("Ownership schema must prepare application_id before data apply."); }
                 db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET application_id=@application WHERE application_id IS NULL OR application_id=0", new { application = context.ApplicationId });
             }
-            if (Mixed.Contains(table.Name)) ApplyMixed(db, plan, table, context);
+            if (Mixed.Contains(table.Name)) { ApplyMixed(db, plan, table, context); }
         }
         if (plan.Players.Count > 0 && !plan.Tables.ContainsKey(ProfileTable))
-            throw new InvalidOperationException("Ownership schema must prepare player profiles before data apply.");
+            { throw new InvalidOperationException("Ownership schema must prepare player profiles before data apply."); }
         foreach (var userId in plan.Players)
         {
-            if (!plan.Tables[ProfileTable].Rows.Any(row => row.Number("application_id") == context.ApplicationId && row.Number("user_id") == userId))
-                db.Insertable(new GameAppPlayerProfileEntity { Id = userId, ApplicationId = context.ApplicationId, UserId = userId, Status = 0 }).ExecuteCommand();
+            if (!plan.Tables[ProfileTable].Rows.Any(row => row.Number(OwnershipColumnNames.ApplicationIdentifier) == context.ApplicationId && row.Number(OwnershipColumnNames.UserIdentifier) == userId))
+                { db.Insertable(new GameAppPlayerProfileEntity { Id = userId, ApplicationId = context.ApplicationId, UserId = userId, Status = 0 }).ExecuteCommand(); }
         }
     }
 
@@ -113,7 +116,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
             if (!Direct.Contains(name) && !Via.Contains(name) && !Platform.Contains(name) && !Mixed.Contains(name) && name != ProfileTable && name != RemoteOperationTable)
             {
                 if (!name.StartsWith("application_", StringComparison.Ordinal) && name != "system_ownership_migration_entity" && name != "system_ownership_grant_migration_entity" && name != ReviewTable)
-                    Add(plan, name, "schema", "UnclassifiedTable", "Table is absent from the frozen ownership inventory.");
+                    { Add(plan, name, "schema", "UnclassifiedTable", "Table is absent from the frozen ownership inventory."); }
                 continue;
             }
             var columns = db.DbMaintenance.GetColumnInfosByTableName(name, false).Select(column => column.DbColumnName.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
@@ -124,10 +127,10 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
             var rows = selected.Length == 0 ? new List<Row>() : db.Ado.GetDataTable($"SELECT {string.Join(',', selected.Select(Q))} FROM {Q(name)}").Rows.Cast<DataRow>().Select(row => new Row(row)).ToList();
             var table = new Table(name, columns, rows);
             plan.Tables.Add(name, table);
-            if (columns.Contains("id"))
+            if (columns.Contains(OwnershipColumnNames.Identifier))
             {
                 foreach (var group in rows.GroupBy(row => row.Key).Where(group => group.Count() > 1))
-                    Add(plan, name, group.Key, "DuplicateIdentity", "Primary identity occurs more than once.");
+                    { Add(plan, name, group.Key, "DuplicateIdentity", "Primary identity occurs more than once."); }
             }
         }
         if (fileScopeMap.Entries.Count > 0)
@@ -136,7 +139,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
             foreach (var entry in fileScopeMap.Entries.Values.OrderBy(item => item.FileId))
             {
                 if (!existingFileIds.Contains(entry.FileId))
-                    Add(plan, "file_entity", entry.FileId.ToString(CultureInfo.InvariantCulture), "UnknownMappedFile", "Explicit file scope mapping references a non-existent file_entity record.");
+                    { Add(plan, "file_entity", entry.FileId.ToString(CultureInfo.InvariantCulture), "UnknownMappedFile", "Explicit file scope mapping references a non-existent file_entity record."); }
             }
         }
         var completed = verify && OwnershipMigrationDatabaseGate.CompletedApplication(db) == context.ApplicationId;
@@ -156,44 +159,44 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
             {
                 if (table.Name == RemoteOperationTable)
                 {
-                    if (row.Number("application_id") <= 0)
-                        Add(plan, table.Name, row.Key, "MissingApplication", "Remote operations must retain their original application.");
+                    if (row.Number(OwnershipColumnNames.ApplicationIdentifier) <= 0)
+                        { Add(plan, table.Name, row.Key, "MissingApplication", "Remote operations must retain their original application."); }
                     continue;
                 }
                 if (Audit.Contains(table.Name))
                 {
                     var difference = new OwnershipMigrationDifference(table.Name, row.Key, "UnknownAuditSource", "No trusted event-object evidence; original row retained outside application and global audit.", false);
                     var isolated = isolatedAudits?.GetValueOrDefault(table.Name)?.Contains(row.Key) == true;
-                    var scope = row.Text("event_scope");
-                    if (row.Number("application_id") != 0 || (scope.Length > 0 && scope != "Unknown"))
+                    var scope = row.Text(OwnershipColumnNames.EventScope);
+                    if (row.Number(OwnershipColumnNames.ApplicationIdentifier) != 0 || (scope.Length > 0 && scope != "Unknown"))
                     {
                         // 初次迁移时全部视为存量。完成后，登记过的历史行仍禁止重新归类。
                         if (completed && hasRegistry && !isolated && IsRuntimeAudit(table, row, applicationIds))
-                            continue;
+                            { continue; }
                         Add(plan, table.Name, row.Key, "UnprovenAuditAttribution", "Audit attribution conflicts with the migration boundary or runtime event scope.");
                         continue;
                     }
                     plan.Reviews.Add(difference);
                     plan.Result.Differences.Add(difference);
-                    if (verify && !isolated) Add(plan, table.Name, row.Key, "AuditNotIsolated", "Pending audit review registry entry is missing.");
+                    if (verify && !isolated) { Add(plan, table.Name, row.Key, "AuditNotIsolated", "Pending audit review registry entry is missing."); }
                     continue;
                 }
                 if (Direct.Contains(table.Name) || Mixed.Contains(table.Name) || table.Name == ProfileTable)
                 {
-                    var application = row.Number("application_id");
+                    var application = row.Number(OwnershipColumnNames.ApplicationIdentifier);
                     if (application > 0 && application != context.ApplicationId)
-                        Add(plan, table.Name, row.Key, "ConflictingApplication", "Existing application identity differs from the explicitly declared source; it will not be overwritten.");
+                        { Add(plan, table.Name, row.Key, "ConflictingApplication", "Existing application identity differs from the explicitly declared source; it will not be overwritten."); }
                     if (verify && Direct.Contains(table.Name) && application != context.ApplicationId)
-                        Add(plan, table.Name, row.Key, "MissingApplication", "Target application attribution was not applied.");
+                        { Add(plan, table.Name, row.Key, "MissingApplication", "Target application attribution was not applied."); }
                 }
-                if ((SharedOnly.Contains(table.Name) || table.Name == "game_penalty_entity") && row.Number("application_id") <= 0 && !TrustedEvent(plan, table, row))
-                    Add(plan, table.Name, row.Key, "SharedIdentityOnly", "Shared account, email or target identity does not prove the application of this historical event.");
+                if ((SharedOnly.Contains(table.Name) || table.Name == "game_penalty_entity") && row.Number(OwnershipColumnNames.ApplicationIdentifier) <= 0 && !TrustedEvent(plan, table, row))
+                    { Add(plan, table.Name, row.Key, "SharedIdentityOnly", "Shared account, email or target identity does not prove the application of this historical event."); }
                 CheckReferences(plan, table, row, context, verify, fileScopeMap);
                 if (verify && table.Name == "system_job_detail_entity")
                 {
                     var scope = JobScope(plan, row);
-                    if (scope is not null && (row.Text("job_scope") != scope || (scope == "Application" ? row.Number("application_id") != context.ApplicationId : row.Text("application_id").Length != 0)))
-                        Add(plan, table.Name, row.Key, "JobScopeNotApplied", "Persisted scope and application do not match the trusted static job declaration.");
+                    if (scope is not null && (row.Text(OwnershipColumnNames.JobScope) != scope || (scope == "Application" ? row.Number(OwnershipColumnNames.ApplicationIdentifier) != context.ApplicationId : row.Text(OwnershipColumnNames.ApplicationIdentifier).Length != 0)))
+                        { Add(plan, table.Name, row.Key, "JobScopeNotApplied", "Persisted scope and application do not match the trusted static job declaration."); }
                 }
             }
         }
@@ -201,9 +204,9 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         if (verify)
         {
             var profiles = plan.Tables.GetValueOrDefault(ProfileTable);
-            var actual = profiles?.Rows.Where(row => row.Number("application_id") == context.ApplicationId).Select(row => row.Number("user_id")).ToHashSet() ?? new HashSet<long>();
-            foreach (var user in plan.Players.Except(actual)) Add(plan, ProfileTable, user.ToString(CultureInfo.InvariantCulture), "MissingTrustedProfile", "Trusted role/order account has no application profile.");
-            foreach (var user in actual.Except(plan.Players)) Add(plan, ProfileTable, user.ToString(CultureInfo.InvariantCulture), "UnprovenPlayerProfile", "Profile has no trusted role/order evidence in the declared source.");
+            var actual = profiles?.Rows.Where(row => row.Number(OwnershipColumnNames.ApplicationIdentifier) == context.ApplicationId).Select(row => row.Number(OwnershipColumnNames.UserIdentifier)).ToHashSet() ?? new HashSet<long>();
+            foreach (var user in plan.Players.Except(actual)) { Add(plan, ProfileTable, user.ToString(CultureInfo.InvariantCulture), "MissingTrustedProfile", "Trusted role/order account has no application profile."); }
+            foreach (var user in actual.Except(plan.Players)) { Add(plan, ProfileTable, user.ToString(CultureInfo.InvariantCulture), "UnprovenPlayerProfile", "Profile has no trusted role/order evidence in the declared source."); }
         }
         return plan;
     }
@@ -211,142 +214,142 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     private static void CheckReferences(Plan plan, Table table, Row row, OwnershipMigrationContext context, bool verify, OwnershipFileScopeMap fileScopeMap)
     {
         var name = table.Name;
-        if (Platform.Contains(name) || name == ProfileTable) return;
-        Link(plan, table, row, "area_id", "game_area_entity");
-        Link(plan, table, row, "package_id", "game_app_package_entity");
+        if (Platform.Contains(name) || name == ProfileTable) { return; }
+        Link(plan, table, row, OwnershipColumnNames.AreaIdentifier, "game_area_entity");
+        Link(plan, table, row, OwnershipColumnNames.PackageIdentifier, "game_app_package_entity");
         if (name == "game_app_package_entity")
         {
-            Link(plan, table, row, "parent_package_id", "game_app_package_entity");
-            if (row.Number("parent_package_id") > 0 && row.Number("parent_package_id") == row.Number("id")) Add(plan, name, row.Key, "PackageCycle", "Package cannot parent itself.");
+            Link(plan, table, row, OwnershipColumnNames.ParentPackageIdentifier, "game_app_package_entity");
+            if (row.Number(OwnershipColumnNames.ParentPackageIdentifier) > 0 && row.Number(OwnershipColumnNames.ParentPackageIdentifier) == row.Number(OwnershipColumnNames.Identifier)) { Add(plan, name, row.Key, "PackageCycle", "Package cannot parent itself."); }
             var visited = new HashSet<long>();
             var current = row;
-            while (current.Number("parent_package_id") > 0)
+            while (current.Number(OwnershipColumnNames.ParentPackageIdentifier) > 0)
             {
-                if (!visited.Add(current.Number("id")))
+                if (!visited.Add(current.Number(OwnershipColumnNames.Identifier)))
                 {
                     Add(plan, name, row.Key, "PackageCycle", "Package parent chain contains a cycle.");
                     break;
                 }
-                var parent = table.Rows.FirstOrDefault(candidate => candidate.Number("id") == current.Number("parent_package_id"));
-                if (parent is null) break;
+                var parent = table.Rows.FirstOrDefault(candidate => candidate.Number(OwnershipColumnNames.Identifier) == current.Number(OwnershipColumnNames.ParentPackageIdentifier));
+                if (parent is null) { break; }
                 current = parent;
             }
         }
         var channel = name is "game_redeem_code_entity" or "game_redeem_code_channel_role_usage_entity" ? "game_redeem_code_channel_entity" : "channel_definition_entity";
-        Link(plan, table, row, "channel_id", channel, allowGlobal: channel == "channel_definition_entity");
-        if (name == "game_area_entity") Link(plan, table, row, "classify_id", "game_area_classify_entity");
-        if (name == "game_goods_entity") Link(plan, table, row, "classify_id", "game_goods_catalogue_entity");
-        if (name == "game_commodity_entity") Link(plan, table, row, "category_id", "game_goods_catalogue_entity");
-        if (name == "game_mail_template_entity") Link(plan, table, row, "category_id", "game_mail_template_category_entity");
-        if (name == "game_mail_campaign_entity") Link(plan, table, row, "template_id", "game_mail_template_entity");
-        if (name == "game_reward_template_entity") Link(plan, table, row, "group_id", "game_reward_template_group_entity");
-        Link(plan, table, row, "device_group_id", "game_app_device_group_entity");
-        if (name == "game_app_device_group_relation_entity") Link(plan, table, row, "device_id", "game_app_device_entity");
-        if (name == "game_app_asset_package_version_history_entity") Link(plan, table, row, "version_id", "game_app_asset_package_version_entity", required: true);
-        Link(plan, table, row, "penalty_id", "game_penalty_entity");
-        Link(plan, table, row, "result_penalty_id", "game_penalty_entity");
-        Link(plan, table, row, "mail_id", "game_mail_entity");
-        Link(plan, table, row, "game_shop_id", "game_web_shop_entity");
-        if (name == "game_order_fulfillment_entity") Link(plan, table, row, "order_id", "game_order_entity");
-        if (name == "game_role_entity")
+        Link(plan, table, row, OwnershipColumnNames.ChannelIdentifier, channel, allowGlobal: channel == "channel_definition_entity");
+        if (name == "game_area_entity") { Link(plan, table, row, OwnershipColumnNames.ClassifyIdentifier, "game_area_classify_entity"); }
+        if (name == "game_goods_entity") { Link(plan, table, row, OwnershipColumnNames.ClassifyIdentifier, "game_goods_catalogue_entity"); }
+        if (name == "game_commodity_entity") { Link(plan, table, row, OwnershipColumnNames.CategoryIdentifier, "game_goods_catalogue_entity"); }
+        if (name == "game_mail_template_entity") { Link(plan, table, row, OwnershipColumnNames.CategoryIdentifier, "game_mail_template_category_entity"); }
+        if (name == "game_mail_campaign_entity") { Link(plan, table, row, OwnershipColumnNames.TemplateIdentifier, "game_mail_template_entity"); }
+        if (name == "game_reward_template_entity") { Link(plan, table, row, OwnershipColumnNames.GroupIdentifier, "game_reward_template_group_entity"); }
+        Link(plan, table, row, OwnershipColumnNames.DeviceGroupIdentifier, "game_app_device_group_entity");
+        if (name == "game_app_device_group_relation_entity") { Link(plan, table, row, OwnershipColumnNames.DeviceIdentifier, "game_app_device_entity"); }
+        if (name == "game_app_asset_package_version_history_entity") { Link(plan, table, row, OwnershipColumnNames.VersionIdentifier, "game_app_asset_package_version_entity", required: true); }
+        Link(plan, table, row, OwnershipColumnNames.PenaltyIdentifier, "game_penalty_entity");
+        Link(plan, table, row, OwnershipColumnNames.ResultPenaltyIdentifier, "game_penalty_entity");
+        Link(plan, table, row, OwnershipColumnNames.MailIdentifier, "game_mail_entity");
+        Link(plan, table, row, OwnershipColumnNames.GameShopIdentifier, "game_web_shop_entity");
+        if (name == "game_order_fulfillment_entity") { Link(plan, table, row, OwnershipColumnNames.OrderIdentifier, "game_order_entity"); }
+        if (name == GameRoleTable)
         {
-            Link(plan, table, row, "area_id", "game_area_entity", required: true);
-            Link(plan, table, row, "user_id", "game_user_entity", required: true);
+            Link(plan, table, row, OwnershipColumnNames.AreaIdentifier, "game_area_entity", required: true);
+            Link(plan, table, row, OwnershipColumnNames.UserIdentifier, "game_user_entity", required: true);
         }
-        if (name is "game_order_entity" or "game_order_fulfillment_entity") CheckOrder(plan, table, row);
-        else if (table.Columns.Contains("role_id")) Link(plan, table, row, "role_id", "game_role_entity");
+        if (name is "game_order_entity" or "game_order_fulfillment_entity") { CheckOrder(plan, table, row); }
+        else { if (table.Columns.Contains(OwnershipColumnNames.RoleIdentifier)) { Link(plan, table, row, OwnershipColumnNames.RoleIdentifier, GameRoleTable); } }
         if (name is "game_online_config_rollout_entity" or "game_area_merge_plan_entity" or "game_online_player_segment_entity")
         {
-            var field = name == "game_area_merge_plan_entity" ? "target_server_id" : name == "game_online_player_segment_entity" ? "last_sync_server_id" : "server_id";
-            Link(plan, table, row, field, "game_area_entity", "server_id", required: name != "game_online_player_segment_entity");
+            var field = name == "game_area_merge_plan_entity" ? OwnershipColumnNames.TargetServerIdentifier : name == "game_online_player_segment_entity" ? OwnershipColumnNames.LastSyncServerIdentifier : OwnershipColumnNames.ServerIdentifier;
+            Link(plan, table, row, field, "game_area_entity", OwnershipColumnNames.ServerIdentifier, required: name != "game_online_player_segment_entity");
         }
-        CheckArray(plan, table, row, "server_ids_json", "game_area_entity", "server_id");
-        if (table.Columns.Contains("source_server_ids"))
+        CheckArray(plan, table, row, OwnershipColumnNames.ServerIdentifiersJson, "game_area_entity", OwnershipColumnNames.ServerIdentifier);
+        if (table.Columns.Contains(OwnershipColumnNames.SourceServerIdentifiers))
         {
-            var sources = row.Text("source_server_ids").Split(',');
+            var sources = row.Text(OwnershipColumnNames.SourceServerIdentifiers).Split(',');
             foreach (var source in sources)
             {
-                if (!long.TryParse(source, NumberStyles.Integer, CultureInfo.InvariantCulture, out var server) || server <= 0 || server == row.Number("target_server_id"))
-                    Add(plan, name, row.Key, "InvalidMergeSource", "SourceServerIds must contain positive distinct source servers different from the target.");
-                else LinkValue(plan, table, row, "source_server_ids", source, "game_area_entity", "server_id");
+                if (!long.TryParse(source, NumberStyles.Integer, CultureInfo.InvariantCulture, out var server) || server <= 0 || server == row.Number(OwnershipColumnNames.TargetServerIdentifier))
+                    { Add(plan, name, row.Key, "InvalidMergeSource", "SourceServerIds must contain positive distinct source servers different from the target."); }
+                else { LinkValue(plan, table, row, OwnershipColumnNames.SourceServerIdentifiers, source, "game_area_entity", OwnershipColumnNames.ServerIdentifier); }
             }
             if (sources.Distinct(StringComparer.Ordinal).Count() != sources.Length)
-                Add(plan, name, row.Key, "DuplicateMergeSource", "Merge contains a repeated source server.");
+                { Add(plan, name, row.Key, "DuplicateMergeSource", "Merge contains a repeated source server."); }
         }
-        CheckArray(plan, table, row, "channel_ids_json", "channel_definition_entity", "id");
-        CheckArray(plan, table, row, "player_id_list_json", "game_role_entity", "id");
-        var package = row.Text("package");
-        if (package.Length > 0 && package != "default") LinkValue(plan, table, row, "package", package, "game_app_package_entity", "package_name");
+        CheckArray(plan, table, row, OwnershipColumnNames.ChannelIdentifiersJson, "channel_definition_entity", OwnershipColumnNames.Identifier);
+        CheckArray(plan, table, row, OwnershipColumnNames.PlayerIdentifierListJson, GameRoleTable, OwnershipColumnNames.Identifier);
+        var package = row.Text(OwnershipColumnNames.Package);
+        if (package.Length > 0 && package != "default") { LinkValue(plan, table, row, OwnershipColumnNames.Package, package, "game_app_package_entity", OwnershipColumnNames.PackageName); }
         if (name is "game_web_shop_order_entity" or "game_redeem_code_use_record_entity" or "game_role_advertisement_entity" or "game_advertisement_reward_entity")
-            Link(plan, table, row, "area_id", "game_area_entity", required: name is "game_web_shop_order_entity" or "game_redeem_code_use_record_entity");
+            { Link(plan, table, row, OwnershipColumnNames.AreaIdentifier, "game_area_entity", required: name is "game_web_shop_order_entity" or "game_redeem_code_use_record_entity"); }
         if (name is "game_role_advertisement_entity" or "game_advertisement_reward_entity" or "advertisement_callback_config_entity")
-            Link(plan, table, row, "package_id", "game_app_package_entity", required: true);
-        Link(plan, table, row, "segment_id", "game_online_player_segment_entity");
-        if (row.Text("asset_package_name").Length > 0)
-            LinkValue(plan, table, row, "asset_package_name", row.Text("asset_package_name"), "game_app_asset_package_entity", "name");
-        if (row.Number("target_type") == 2)
-            Link(plan, table, row, "target_id", "game_role_entity", required: true);
+            { Link(plan, table, row, OwnershipColumnNames.PackageIdentifier, "game_app_package_entity", required: true); }
+        Link(plan, table, row, OwnershipColumnNames.SegmentIdentifier, "game_online_player_segment_entity");
+        if (row.Text(OwnershipColumnNames.AssetPackageName).Length > 0)
+            { LinkValue(plan, table, row, OwnershipColumnNames.AssetPackageName, row.Text(OwnershipColumnNames.AssetPackageName), "game_app_asset_package_entity", "name"); }
+        if (row.Number(OwnershipColumnNames.TargetType) == 2)
+            { Link(plan, table, row, OwnershipColumnNames.TargetIdentifier, GameRoleTable, required: true); }
         if (name == "game_redeem_code_use_record_entity")
         {
             LinkValue(plan, table, row, "code", row.Text("code"), "game_redeem_code_entity", "code");
-            Link(plan, table, row, "player_id", "game_role_entity", required: true);
+            Link(plan, table, row, OwnershipColumnNames.PlayerIdentifier, GameRoleTable, required: true);
         }
-        if (Mixed.Contains(name)) CheckMixed(plan, table, row, context, verify, fileScopeMap);
+        if (Mixed.Contains(name)) { CheckMixed(plan, table, row, context, verify, fileScopeMap); }
     }
 
     private static bool TrustedEvent(Plan plan, Table table, Row row)
     {
-        if (row.Number("area_id") > 0) return true;
-        if (row.Number("target_type") == 2)
-            return plan.Tables.GetValueOrDefault("game_role_entity")?.Rows.Count(role => role.Text("id") == row.Text("target_id")) == 1;
-        if (table.Name == "game_report_entity" && row.Number("result_penalty_id") > 0)
+        if (row.Number(OwnershipColumnNames.AreaIdentifier) > 0) { return true; }
+        if (row.Number(OwnershipColumnNames.TargetType) == 2)
+            { return plan.Tables.GetValueOrDefault(GameRoleTable)?.Rows.Count(role => role.Text(OwnershipColumnNames.Identifier) == row.Text(OwnershipColumnNames.TargetIdentifier)) == 1; }
+        if (table.Name == "game_report_entity" && row.Number(OwnershipColumnNames.ResultPenaltyIdentifier) > 0)
         {
-            var penalty = plan.Tables.GetValueOrDefault("game_penalty_entity")?.Rows.FirstOrDefault(candidate => candidate.Number("id") == row.Number("result_penalty_id"));
-            return penalty is not null && (penalty.Number("application_id") > 0 || penalty.Number("area_id") > 0 || penalty.Number("target_type") == 2);
+            var penalty = plan.Tables.GetValueOrDefault("game_penalty_entity")?.Rows.FirstOrDefault(candidate => candidate.Number(OwnershipColumnNames.Identifier) == row.Number(OwnershipColumnNames.ResultPenaltyIdentifier));
+            return penalty is not null && (penalty.Number(OwnershipColumnNames.ApplicationIdentifier) > 0 || penalty.Number(OwnershipColumnNames.AreaIdentifier) > 0 || penalty.Number(OwnershipColumnNames.TargetType) == 2);
         }
         return false;
     }
 
     private static void CheckOrder(Plan plan, Table table, Row row)
     {
-        var area = row.Number("area_id");
-        var roleId = row.Text("player_id");
-        var roles = plan.Tables.GetValueOrDefault("game_role_entity")?.Rows.Where(role => role.Text("id") == roleId && role.Number("area_id") == area).ToArray() ?? Array.Empty<Row>();
+        var area = row.Number(OwnershipColumnNames.AreaIdentifier);
+        var roleId = row.Text(OwnershipColumnNames.PlayerIdentifier);
+        var roles = plan.Tables.GetValueOrDefault(GameRoleTable)?.Rows.Where(role => role.Text(OwnershipColumnNames.Identifier) == roleId && role.Number(OwnershipColumnNames.AreaIdentifier) == area).ToArray() ?? Array.Empty<Row>();
         if (area <= 0 || roles.Length != 1)
         {
             // 旧支付入口曾把共享 UserId 写入 RoleId，不能把它当成角色证据。
             Add(plan, table.Name, row.Key, "UnprovenOrderSource", "Order requires one trusted role in its declared area; account-only payment rows need independent source evidence.");
             return;
         }
-        var account = row.Text("account_id");
-        if (account.Length > 0 && account != roles[0].Text("user_id")) Add(plan, table.Name, row.Key, "OrderAccountMismatch", "Order account disagrees with the referenced role identity.");
-        if (table.Name == "game_order_fulfillment_entity" && row.Number("order_id") > 0)
+        var account = row.Text(OwnershipColumnNames.AccountIdentifier);
+        if (account.Length > 0 && account != roles[0].Text(OwnershipColumnNames.UserIdentifier)) { Add(plan, table.Name, row.Key, "OrderAccountMismatch", "Order account disagrees with the referenced role identity."); }
+        if (table.Name == "game_order_fulfillment_entity" && row.Number(OwnershipColumnNames.OrderIdentifier) > 0)
         {
-            var order = plan.Tables.GetValueOrDefault("game_order_entity")?.Rows.FirstOrDefault(candidate => candidate.Number("id") == row.Number("order_id"));
-            if (order is not null && (order.Number("area_id") != area || order.Text("player_id") != roleId || order.Text("account_id") != account))
-                Add(plan, table.Name, row.Key, "FulfillmentIdentityMismatch", "Fulfillment area, role or account differs from its source order.");
+            var order = plan.Tables.GetValueOrDefault("game_order_entity")?.Rows.FirstOrDefault(candidate => candidate.Number(OwnershipColumnNames.Identifier) == row.Number(OwnershipColumnNames.OrderIdentifier));
+            if (order is not null && (order.Number(OwnershipColumnNames.AreaIdentifier) != area || order.Text(OwnershipColumnNames.PlayerIdentifier) != roleId || order.Text(OwnershipColumnNames.AccountIdentifier) != account))
+                { Add(plan, table.Name, row.Key, "FulfillmentIdentityMismatch", "Fulfillment area, role or account differs from its source order."); }
         }
     }
 
     private static void CollectPlayers(Plan plan)
     {
-        if (!plan.Tables.TryGetValue("game_role_entity", out var roles)) return;
+        if (!plan.Tables.TryGetValue(GameRoleTable, out var roles)) { return; }
         foreach (var role in roles.Rows)
         {
-            var user = role.Number("user_id");
-            var validArea = plan.Tables.GetValueOrDefault("game_area_entity")?.Rows.Any(area => area.Number("id") == role.Number("area_id")) == true;
-            var validUser = plan.Tables.GetValueOrDefault("game_user_entity")?.Rows.Any(account => account.Number("id") == user) == true;
-            if (user > 0 && validArea && validUser) plan.Players.Add(user);
+            var user = role.Number(OwnershipColumnNames.UserIdentifier);
+            var validArea = plan.Tables.GetValueOrDefault("game_area_entity")?.Rows.Any(area => area.Number(OwnershipColumnNames.Identifier) == role.Number(OwnershipColumnNames.AreaIdentifier)) == true;
+            var validUser = plan.Tables.GetValueOrDefault("game_user_entity")?.Rows.Any(account => account.Number(OwnershipColumnNames.Identifier) == user) == true;
+            if (user > 0 && validArea && validUser) { plan.Players.Add(user); }
         }
     }
 
-    private static void Link(Plan plan, Table table, Row row, string column, string parent, string parentColumn = "id", bool required = false, bool allowGlobal = false)
+    private static void Link(Plan plan, Table table, Row row, string column, string parent, string parentColumn = OwnershipColumnNames.Identifier, bool required = false, bool allowGlobal = false)
     {
-        if (!table.Columns.Contains(column)) return;
+        if (!table.Columns.Contains(column)) { return; }
         var value = row.Text(column);
         if (value.Length == 0 || value == "0")
         {
-            if (required) Add(plan, table.Name, row.Key, "MissingParent", $"Required {column} -> {parent}.{parentColumn} is absent.");
+            if (required) { Add(plan, table.Name, row.Key, "MissingParent", $"Required {column} -> {parent}.{parentColumn} is absent."); }
             return;
         }
         LinkValue(plan, table, row, column, value, parent, parentColumn, allowGlobal);
@@ -356,28 +359,28 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     {
         var match = FindMatch(plan.Tables.GetValueOrDefault(parent), parentColumn, value, out var count);
         if (count == 0 && allowGlobal)
-            match = FindMatch(plan.Tables.GetValueOrDefault("global_channel_definition_entity"), parentColumn, value, out count);
+            { match = FindMatch(plan.Tables.GetValueOrDefault("global_channel_definition_entity"), parentColumn, value, out count); }
         if (count != 1 || match is null)
         {
             Add(plan, table.Name, row.Key, count == 0 ? "DanglingReference" : "AmbiguousReference", $"{column} -> {parent}.{parentColumn} does not resolve exactly once.");
             return;
         }
-        var parentApplication = match.Number("application_id");
-        var childApplication = row.Number("application_id");
+        var parentApplication = match.Number(OwnershipColumnNames.ApplicationIdentifier);
+        var childApplication = row.Number(OwnershipColumnNames.ApplicationIdentifier);
         if (parentApplication > 0 && childApplication > 0 && parentApplication != childApplication)
-            Add(plan, table.Name, row.Key, "CrossApplicationReference", $"{column} -> {parent}.{parentColumn} crosses application identities.");
-        if ((column is "role_id" or "player_id" or "player_id_list_json") && row.Number("area_id") > 0 && match.Number("area_id") != row.Number("area_id"))
-            Add(plan, table.Name, row.Key, "RoleAreaMismatch", "Referenced role belongs to another area.");
+            { Add(plan, table.Name, row.Key, "CrossApplicationReference", $"{column} -> {parent}.{parentColumn} crosses application identities."); }
+        if ((column is OwnershipColumnNames.RoleIdentifier or OwnershipColumnNames.PlayerIdentifier or OwnershipColumnNames.PlayerIdentifierListJson) && row.Number(OwnershipColumnNames.AreaIdentifier) > 0 && match.Number(OwnershipColumnNames.AreaIdentifier) != row.Number(OwnershipColumnNames.AreaIdentifier))
+            { Add(plan, table.Name, row.Key, "RoleAreaMismatch", "Referenced role belongs to another area."); }
     }
 
     private static Row? FindMatch(Table? table, string column, string value, out int count)
     {
         count = 0;
         Row? match = null;
-        if (table is null) return null;
+        if (table is null) { return null; }
         foreach (var candidate in table.Rows)
         {
-            if (candidate.Text(column) != value) continue;
+            if (candidate.Text(column) != value) { continue; }
             match = candidate;
             count++;
         }
@@ -387,16 +390,18 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     private static void CheckArray(Plan plan, Table table, Row row, string column, string parent, string parentColumn)
     {
         var text = row.Text(column);
-        if (text.Length == 0) return;
+        if (text.Length == 0) { return; }
         try
         {
-            using var document = JsonDocument.Parse(text);
-            if (document.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException();
-            foreach (var element in document.RootElement.EnumerateArray())
+            using (var document = JsonDocument.Parse(text))
             {
-                var value = element.ValueKind == JsonValueKind.String ? element.GetString()! : element.GetRawText();
-                if (!long.TryParse(value, out var identity) || identity <= 0) throw new JsonException();
-                LinkValue(plan, table, row, column, value, parent, parentColumn);
+                if (document.RootElement.ValueKind != JsonValueKind.Array) { throw new JsonException(); }
+                foreach (var element in document.RootElement.EnumerateArray())
+                {
+                    var value = element.ValueKind == JsonValueKind.String ? element.GetString()! : element.GetRawText();
+                    if (!long.TryParse(value, out var identity) || identity <= 0) { throw new JsonException(); }
+                    LinkValue(plan, table, row, column, value, parent, parentColumn);
+                }
             }
         }
         catch (JsonException) { Add(plan, table.Name, row.Key, "InvalidReferenceArray", $"{column} must contain a numeric identity array; contents omitted."); }
@@ -409,19 +414,19 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
             CheckFile(plan, table, row, context, verify, fileScopeMap);
             return;
         }
-        var job = row.Text("job_id");
+        var job = row.Text(OwnershipColumnNames.JobIdentifier);
         if (table.Name == "system_job_trigger_entity")
         {
-            LinkValue(plan, table, row, "job_id", job, "system_job_detail_entity", "job_id");
+            LinkValue(plan, table, row, OwnershipColumnNames.JobIdentifier, job, "system_job_detail_entity", OwnershipColumnNames.JobIdentifier);
             return;
         }
         var scope = JobScope(plan, row);
         if (scope is null)
-            Add(plan, table.Name, row.Key, "UnknownJobScope", "Job creation type, static type or execution configuration does not establish authoritative ownership.");
-        else if ((row.Text("job_scope").Length > 0 && row.Text("job_scope") != "Unknown" && row.Text("job_scope") != scope) || (scope == "Platform" && row.Number("application_id") > 0))
-            Add(plan, table.Name, row.Key, "ConflictingJobScope", "Existing job attribution conflicts with its trusted static declaration and will not be overwritten.");
-        if (table.Rows.Count(candidate => candidate.Text("job_id") == job) != 1)
-            Add(plan, table.Name, row.Key, "DuplicateJobIdentity", "JobId must resolve exactly once before triggers inherit ownership.");
+            { Add(plan, table.Name, row.Key, "UnknownJobScope", "Job creation type, static type or execution configuration does not establish authoritative ownership."); }
+        else { if ((row.Text(OwnershipColumnNames.JobScope).Length > 0 && row.Text(OwnershipColumnNames.JobScope) != "Unknown" && row.Text(OwnershipColumnNames.JobScope) != scope) || (scope == "Platform" && row.Number(OwnershipColumnNames.ApplicationIdentifier) > 0))
+            { Add(plan, table.Name, row.Key, "ConflictingJobScope", "Existing job attribution conflicts with its trusted static declaration and will not be overwritten."); } }
+        if (table.Rows.Count(candidate => candidate.Text(OwnershipColumnNames.JobIdentifier) == job) != 1)
+            { Add(plan, table.Name, row.Key, "DuplicateJobIdentity", "JobId must resolve exactly once before triggers inherit ownership."); }
     }
 
     /// <summary>
@@ -430,12 +435,12 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     /// </summary>
     private static void CheckFile(Plan plan, Table table, Row row, OwnershipMigrationContext context, bool verify, OwnershipFileScopeMap fileScopeMap)
     {
-        var currentScope = row.Text("file_scope");
-        var currentSource = row.Text("source_module");
-        var currentApplicationText = row.Text("application_id");
-        var currentApplication = row.Number("application_id");
-        var currentOwnerText = row.Text("owner_user_id");
-        var currentOwner = row.Number("owner_user_id");
+        var currentScope = row.Text(OwnershipColumnNames.FileScope);
+        var currentSource = row.Text(OwnershipColumnNames.SourceModule);
+        var currentApplicationText = row.Text(OwnershipColumnNames.ApplicationIdentifier);
+        var currentApplication = row.Number(OwnershipColumnNames.ApplicationIdentifier);
+        var currentOwnerText = row.Text(OwnershipColumnNames.OwnerUserIdentifier);
+        var currentOwner = row.Number(OwnershipColumnNames.OwnerUserIdentifier);
         var hasCurrentScope = currentScope.Length > 0 && currentScope != "Unknown";
         var hasMapping = fileScopeMap.TryGet(row.Id, out var mapped);
 
@@ -531,7 +536,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
                 break;
         }
 
-        if (!valid || !hasMapping) return;
+        if (!valid || !hasMapping) { return; }
         if (mapped!.ApplicationId.HasValue && mapped.ApplicationId.Value != context.ApplicationId)
         {
             Add(plan, table.Name, row.Key, "ConflictingApplication", "Explicit file scope mapping application differs from MigrationApplicationId.");
@@ -554,10 +559,10 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
 
     private static bool HasAdminIdentity(Plan plan, long userId)
     {
-        if (userId <= 0) return false;
-        var hasUsers = plan.Tables.TryGetValue("user_entity", out var users);
-        var hasSuperUsers = plan.Tables.TryGetValue("system_user_entity", out var superUsers);
-        if (!hasUsers && !hasSuperUsers) return true;
+        if (userId <= 0) { return false; }
+        var hasUsers = plan.Tables.TryGetValue(UserTable, out var users);
+        var hasSuperUsers = plan.Tables.TryGetValue(SystemUserTable, out var superUsers);
+        if (!hasUsers && !hasSuperUsers) { return true; }
         return (users?.Rows.Any(candidate => candidate.Id == userId) == true)
             || (superUsers?.Rows.Any(candidate => candidate.Id == userId) == true);
     }
@@ -587,20 +592,22 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     /// <summary>全应用扫描器归平台，邮件执行器归应用；历史空占位须无载荷及触发器，不能据同名配置提权。</summary>
     private static string? JobScope(Plan plan, Row row)
     {
-        var job = row.Text("job_id");
+        var job = row.Text(OwnershipColumnNames.JobIdentifier);
         var application = ApplicationJobs.TryGetValue(job, out var type);
-        if (!application && !PlatformJobs.TryGetValue(job, out type)) return null;
-        if (row.Text("create_type") != "0" || row.Text("job_type") != type!.FullName || row.Text("assembly_name") != type.Assembly.GetName().Name || row.Text("script_code").Length != 0)
-            return null;
-        if (!application && type != typeof(HttpJob) && PlatformJobTypes.Resolve(row.Text("job_type"), row.Text("assembly_name")) != type)
-            return null;
+        if (!application && !PlatformJobs.TryGetValue(job, out type)) { return null; }
+        if (row.Text(OwnershipColumnNames.CreateType) != "0" || row.Text(OwnershipColumnNames.JobType) != type!.FullName || row.Text(OwnershipColumnNames.AssemblyName) != type.Assembly.GetName().Name || row.Text(OwnershipColumnNames.ScriptCode).Length != 0)
+            { return null; }
+        if (!application && type != typeof(HttpJob) && PlatformJobTypes.Resolve(row.Text(OwnershipColumnNames.JobType), row.Text(OwnershipColumnNames.AssemblyName)) != type)
+            { return null; }
         if (type == typeof(HttpJob) || type == typeof(GameMailDeliveryJob))
         {
-            if (plan.Tables.GetValueOrDefault("system_job_trigger_entity")?.Rows.Any(trigger => trigger.Text("job_id") == job) == true) return null;
+            if (plan.Tables.GetValueOrDefault("system_job_trigger_entity")?.Rows.Any(trigger => trigger.Text(OwnershipColumnNames.JobIdentifier) == job) == true) { return null; }
             try
             {
-                using var properties = JsonDocument.Parse(row.Text("properties"));
-                if (properties.RootElement.ValueKind != JsonValueKind.Object || properties.RootElement.EnumerateObject().Any()) return null;
+                using (var properties = JsonDocument.Parse(row.Text(OwnershipColumnNames.Properties)))
+                {
+                    if (properties.RootElement.ValueKind != JsonValueKind.Object || properties.RootElement.EnumerateObject().Any()) { return null; }
+                }
             }
             catch (JsonException) { return null; }
         }
@@ -611,48 +618,48 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
     {
         if (table.Name == "file_entity")
         {
-            if (plan.FileAssignments.Count == 0) return;
-            foreach (var column in new[] { "file_scope", "application_id", "source_module", "owner_user_id" })
+            if (plan.FileAssignments.Count == 0) { return; }
+            foreach (var column in new[] { OwnershipColumnNames.FileScope, OwnershipColumnNames.ApplicationIdentifier, OwnershipColumnNames.SourceModule, OwnershipColumnNames.OwnerUserIdentifier })
             {
                 if (!table.Columns.Contains(column))
-                    throw new InvalidOperationException("Ownership schema must prepare file ownership columns before data apply.");
+                    { throw new InvalidOperationException("Ownership schema must prepare file ownership columns before data apply."); }
             }
             foreach (var row in table.Rows)
             {
-                if (!plan.FileAssignments.TryGetValue(row.Id, out var assignment)) continue;
+                if (!plan.FileAssignments.TryGetValue(row.Id, out var assignment)) { continue; }
                 // 明确写 SQL NULL，避免数据库驱动将无类型空参数解释为文本或零值。
                 if (assignment.FileScope == "Application")
-                    db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Application',application_id=@application,source_module=@source,owner_user_id=NULL WHERE id=@id",
-                        new { application = context.ApplicationId, source = assignment.SourceModule, id = row.Id });
-                else if (assignment.FileScope == "Platform")
-                    db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Platform',application_id=NULL,source_module=@source,owner_user_id=NULL WHERE id=@id",
-                        new { source = assignment.SourceModule, id = row.Id });
-                else if (assignment.FileScope == "Self")
-                    db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Self',application_id=NULL,source_module=@source,owner_user_id=@owner WHERE id=@id",
-                        new { source = assignment.SourceModule, owner = assignment.OwnerUserId!.Value, id = row.Id });
+                    { db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Application',application_id=@application,source_module=@source,owner_user_id=NULL WHERE id=@id",
+                        new { application = context.ApplicationId, source = assignment.SourceModule, id = row.Id }); }
+                else { if (assignment.FileScope == "Platform")
+                    { db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Platform',application_id=NULL,source_module=@source,owner_user_id=NULL WHERE id=@id",
+                        new { source = assignment.SourceModule, id = row.Id }); }
+                else { if (assignment.FileScope == "Self")
+                    { db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET file_scope='Self',application_id=NULL,source_module=@source,owner_user_id=@owner WHERE id=@id",
+                        new { source = assignment.SourceModule, owner = assignment.OwnerUserId!.Value, id = row.Id }); } } }
             }
             return;
         }
-        if (table.Name != "system_job_detail_entity") return;
+        if (table.Name != "system_job_detail_entity") { return; }
         foreach (var row in table.Rows)
         {
             var scope = JobScope(plan, row) ?? throw new InvalidOperationException("Unproven job ownership cannot be applied.");
             // 平台作业明确写 SQL NULL，避免数据库驱动将无类型空参数解释为文本。
             if (scope == "Application")
-                db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET job_scope=@scope,application_id=@application WHERE id=@id",
-                    new { scope, application = context.ApplicationId, id = row.Id });
+                { db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET job_scope=@scope,application_id=@application WHERE id=@id",
+                    new { scope, application = context.ApplicationId, id = row.Id }); }
             else
-                db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET job_scope=@scope,application_id=NULL WHERE id=@id",
-                    new { scope, id = row.Id });
+                { db.Ado.ExecuteCommand($"UPDATE {Q(table.Name)} SET job_scope=@scope,application_id=NULL WHERE id=@id",
+                    new { scope, id = row.Id }); }
         }
     }
 
     private static bool IsRuntimeAudit(Table table, Row row, HashSet<long> applicationIds)
     {
         if (Platform.Contains(table.Name))
-            return row.Text("event_scope") == "Global" && row.Text("application_id").Length == 0;
-        var applicationId = row.Number("application_id");
-        return row.Text("event_scope") == "Application" && applicationId > 0 && !string.IsNullOrWhiteSpace(row.Text("source_module"))
+            { return row.Text(OwnershipColumnNames.EventScope) == "Global" && row.Text(OwnershipColumnNames.ApplicationIdentifier).Length == 0; }
+        var applicationId = row.Number(OwnershipColumnNames.ApplicationIdentifier);
+        return row.Text(OwnershipColumnNames.EventScope) == "Application" && applicationId > 0 && !string.IsNullOrWhiteSpace(row.Text(OwnershipColumnNames.SourceModule))
             && applicationIds.Contains(applicationId);
     }
 
@@ -674,7 +681,7 @@ public sealed class OwnershipDataMigration : IOwnershipDataMigration
         public Row(DataRow data) { this.data = data; }
         public string Text(string column) => data.Table.Columns.Contains(column) && data[column] != DBNull.Value ? Convert.ToString(data[column], CultureInfo.InvariantCulture) ?? "" : "";
         public long Number(string column) => long.TryParse(Text(column), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 0;
-        public long Id => Number("id");
-        public string Key => Text("id").Length > 0 ? Text("id") : "missing-id";
+        public long Id => Number(OwnershipColumnNames.Identifier);
+        public string Key => Text(OwnershipColumnNames.Identifier).Length > 0 ? Text(OwnershipColumnNames.Identifier) : "missing-id";
     }
 }

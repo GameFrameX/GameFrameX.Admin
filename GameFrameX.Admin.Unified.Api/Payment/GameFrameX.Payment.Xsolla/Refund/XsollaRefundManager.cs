@@ -141,7 +141,7 @@ public sealed class XsollaRefundManager : IRefundManager
 
                 foreach (var element in document.RootElement.EnumerateArray())
                 {
-                    if (!element.TryGetProperty("status", out var statusElement))
+                    if (!element.TryGetProperty(XsollaRefundFields.Status, out var statusElement))
                     {
                         continue;
                     }

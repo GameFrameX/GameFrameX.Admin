@@ -35,15 +35,15 @@ public sealed class PublicCallbackRouteResolver
             return PublicCallbackRouteResolveResponse.NotPublicCallback();
         }
 
-        if (!TryReadPositiveLong(context, "packageId", out var packageId))
-            return PublicCallbackRouteResolveResponse.Fail("非法分包");
+        if (!TryReadPositiveLong(context, PublicCallbackRouteContext.PackageRouteKey, out var packageId))
+            { return PublicCallbackRouteResolveResponse.Fail("非法分包"); }
         var package = _db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageId && x.IsEnabled == true && x.IsDeleted == false);
         if (package == null || package.ApplicationId <= 0)
-            return PublicCallbackRouteResolveResponse.Fail("分包不存在或未启用");
+            { return PublicCallbackRouteResolveResponse.Fail("分包不存在或未启用"); }
         if (string.Equals(endpoint.CallbackKind, "payment", StringComparison.OrdinalIgnoreCase) &&
             (!TryReadPositiveLong(context, "appId", out var routeApplicationId) || routeApplicationId != package.ApplicationId ||
              !_db.Queryable<ApplicationEntity>().Any(x => x.Id == routeApplicationId && x.IsDeleted == false)))
-            return PublicCallbackRouteResolveResponse.Fail("应用与分包不匹配");
+            { return PublicCallbackRouteResolveResponse.Fail("应用与分包不匹配"); }
 
         return PublicCallbackRouteResolveResponse.Success(new PublicCallbackRouteContext(
                                                             endpoint.Provider,

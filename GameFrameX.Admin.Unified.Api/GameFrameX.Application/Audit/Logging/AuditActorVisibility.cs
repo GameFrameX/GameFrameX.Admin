@@ -26,7 +26,7 @@ internal static class AuditActorVisibility
         var createdId = Expression.Convert(Expression.Property(parameter, nameof(EntityBase.CreatedId)), typeof(long?));
         var containsIdentity = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new[] { typeof(long?) }, Expression.Constant(identities), createdId);
         Expression body = Expression.OrElse(Expression.Equal(createdId, Expression.Constant(null, typeof(long?))), Expression.Not(containsIdentity));
-        var accountProperty = typeof(TLog).GetProperty("Account");
+        var accountProperty = typeof(TLog).GetProperty(nameof(GameFrameX.Entity.Log.LogVisitFields.Account));
         if (accountProperty != null)
         {
             var account = Expression.Property(parameter, accountProperty);

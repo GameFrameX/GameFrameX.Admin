@@ -29,8 +29,8 @@ public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.
                               .Select<GameBannerAnnouncementResponse>()
             ;
 
-        query = ApplyDateRangeFilter(query, input.StartTimeRange, "u.StartTime");
-        query = ApplyDateRangeFilter(query, input.EndTimeRange, "u.EndTime");
+        query = ApplyDateRangeFilter(query, input.StartTimeRange, "u." + nameof(GameBannerAnnouncementResponse.StartTime));
+        query = ApplyDateRangeFilter(query, input.EndTimeRange, "u." + nameof(GameBannerAnnouncementResponse.EndTime));
 
         return query;
     }

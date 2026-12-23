@@ -296,18 +296,18 @@ public sealed class AppStoreServerApiClient
 
             if (errorResponse != null)
             {
-                if (errorResponse.ContainsKey("errorCode") && errorResponse["errorCode"] is int code)
+                if (errorResponse.ContainsKey(AppStoreErrorFields.ErrorCode) && errorResponse[AppStoreErrorFields.ErrorCode] is int code)
                 {
                     errorCode = code;
                 }
-                else if (errorResponse.ContainsKey("errorCode") && int.TryParse(errorResponse["errorCode"]?.ToString(), out var parsedCode))
+                else { if (errorResponse.ContainsKey(AppStoreErrorFields.ErrorCode) && int.TryParse(errorResponse[AppStoreErrorFields.ErrorCode]?.ToString(), out var parsedCode))
                 {
                     errorCode = parsedCode;
-                }
+                } }
 
-                if (errorResponse.ContainsKey("errorMessage"))
+                if (errorResponse.ContainsKey(AppStoreErrorFields.ErrorMessage))
                 {
-                    errorMessage = errorResponse["errorMessage"]?.ToString();
+                    errorMessage = errorResponse[AppStoreErrorFields.ErrorMessage]?.ToString();
                 }
             }
 

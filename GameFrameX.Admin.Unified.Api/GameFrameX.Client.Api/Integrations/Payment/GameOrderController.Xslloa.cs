@@ -98,7 +98,7 @@ public partial class GameOrderController
                             }
 
                             if (!TryParsePaymentId(TryGetXsollaExternalId(body), out var localOrderId))
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == localOrderId);
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity)
                                 || gameOrderEntity.PayChannel != "xsolla"
@@ -202,10 +202,10 @@ public partial class GameOrderController
                         var refundExternalId = TryGetXsollaExternalId(body);
                         if (!string.IsNullOrWhiteSpace(refundOrderId))
                         {
-                            if (!TryParsePaymentId(refundExternalId, out var id)) return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            if (!TryParsePaymentId(refundExternalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == refundOrderId && m.PayChannel == "xsolla");
                             if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
                             if (gameOrderEntity != null)
                             {
                                 return await _shipService.RefundAsync(gameOrderEntity.Id, $"Xsolla refund: externalId={refundExternalId}");
@@ -230,10 +230,10 @@ public partial class GameOrderController
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
-        if (!TryParsePaymentId(externalId, out var id)) return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+        if (!TryParsePaymentId(externalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
         var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == orderId && m.PayChannel == "xsolla");
         if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
-            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+            { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
         if (gameOrderEntity == null)
         {
             LogHelper.Warning($"Xsolla取消通知未找到订单 - type:{notificationType}, orderId:{orderId}, externalId:{externalId}");
@@ -260,16 +260,18 @@ public partial class GameOrderController
     {
         try
         {
-            using var document = JsonDocument.Parse(body);
-            if (document.RootElement.TryGetProperty("order", out var orderElement) &&
-                orderElement.TryGetProperty("id", out var idElement))
+            using (var document = JsonDocument.Parse(body))
             {
-                return idElement.ValueKind switch
+                if (document.RootElement.TryGetProperty(XsollaNotificationFields.Order, out var orderElement) &&
+                    orderElement.TryGetProperty(XsollaNotificationFields.Identifier, out var idElement))
                 {
-                    JsonValueKind.Number when idElement.TryGetInt64(out var longValue) => longValue.ToString(),
-                    JsonValueKind.String                                               => idElement.GetString() ?? string.Empty,
-                    _                                                                  => string.Empty,
-                };
+                    return idElement.ValueKind switch
+                    {
+                        JsonValueKind.Number when idElement.TryGetInt64(out var longValue) => longValue.ToString(),
+                        JsonValueKind.String                                               => idElement.GetString() ?? string.Empty,
+                        _                                                                  => string.Empty,
+                    };
+                }
             }
         }
         catch
@@ -284,11 +286,13 @@ public partial class GameOrderController
     {
         try
         {
-            using var document = JsonDocument.Parse(body);
-            if (document.RootElement.TryGetProperty("transaction", out var transactionElement) &&
-                transactionElement.TryGetProperty("external_id", out var externalIdElement))
+            using (var document = JsonDocument.Parse(body))
             {
-                return externalIdElement.GetString() ?? string.Empty;
+                if (document.RootElement.TryGetProperty(XsollaNotificationFields.Transaction, out var transactionElement) &&
+                    transactionElement.TryGetProperty(XsollaNotificationFields.ExternalIdentifier, out var externalIdElement))
+                {
+                    return externalIdElement.GetString() ?? string.Empty;
+                }
             }
         }
         catch

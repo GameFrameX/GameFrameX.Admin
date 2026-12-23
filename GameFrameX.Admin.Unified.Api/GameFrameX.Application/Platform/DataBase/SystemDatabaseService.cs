@@ -29,7 +29,7 @@ public class SystemDatabaseService : IAdminApiController
     /// </summary>
     private DbConnectionConfig? LoadMainConnectionConfig()
     {
-        var connectionConfig = _configuration.GetSection("DbConnection").Get<DbConnectionConfig>();
+        var connectionConfig = _configuration.GetSection(DbConnectionConfig.SectionKey).Get<DbConnectionConfig>();
         if (connectionConfig != null && string.IsNullOrWhiteSpace(connectionConfig.ConfigId?.ToString()))
         {
             connectionConfig.ConfigId = SqlSugarConst.MainConfigId;

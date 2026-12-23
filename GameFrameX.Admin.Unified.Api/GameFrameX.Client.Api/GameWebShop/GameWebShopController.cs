@@ -146,12 +146,12 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         var rewardIds = rewards.Select(item => item.Id).Distinct().ToArray();
         if (rewardIds.Length > 0 && await PRepository.AsSugarClient().Queryable<GameGoodsEntity>()
             .CountAsync(item => rewardIds.Contains(item.Id) && item.ApplicationId == applicationId && item.IsDeleted == false) != rewardIds.Length)
-            return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品不存在");
+            { return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品不存在"); }
 
         var param = new Dictionary<string, string>();
-        param["RoleId"] = input.RoleId.ToString();
-        param["AreaId"] = input.AreaId.ToString();
-        param["ShopId"] = input.Id.ToString();
+        param[WebShopPaymentFields.RoleIdentifier] = input.RoleId.ToString();
+        param[WebShopPaymentFields.AreaIdentifier] = input.AreaId.ToString();
+        param[WebShopPaymentFields.ShopIdentifier] = input.Id.ToString();
 
         var postParams = new Dictionary<string, string>();
         var systemConfig = await GetWebShopConfigAsync();
@@ -170,9 +170,9 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 
             // out_trade_no 用 Foundation 雪花 ID 作全局幂等键（替代时间戳+随机数，回调按其查重防重放）
             var outTradeNo = SnowFlakeIdHelper.Instance.NextId().ToString();
-            postParams["pid"] = systemConfigParams.Pid;
-            postParams["type"] = input.Type;
-            postParams["out_trade_no"] = outTradeNo;
+            postParams[WebShopPaymentFields.ProviderIdentifier] = systemConfigParams.Pid;
+            postParams[WebShopPaymentFields.Type] = input.Type;
+            postParams[WebShopPaymentFields.MerchantOrderNumber] = outTradeNo;
             // 下单前把配置地址规范化为能命中回调路由的完整地址：站点根地址自动补路由段（含当前分包段）、
             // 旧三段地址自动去段重建、无法识别的路径直接拒绝下单，避免网关回调打在无法命中的地址上导致不发货。
             var notifyUrl = PublicCallbackNotifyUrlBuilder.Build(systemConfigParams.NotifyUrl, WebShopNotifyCallbackRoute, applicationId, input.PackageId);
@@ -181,13 +181,13 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
                 return GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaCannotBuy, "支付回调地址配置无效，无法构造完整支付回调路由");
             }
 
-            postParams["notify_url"] = notifyUrl;
-            postParams["return_url"] = systemConfigParams.ReturnUrl;
-            postParams["param"] = JsonHelper.Serialize(param);
-            postParams["name"] = shop.Name;
-            postParams["money"] = shop.RealPrice;
-            postParams["sign_type"] = "MD5";
-            postParams["sign"] = CreateMd5Sign(postParams, systemConfigParams.Sign);
+            postParams[WebShopPaymentFields.NotifyUrl] = notifyUrl;
+            postParams[WebShopPaymentFields.ReturnUrl] = systemConfigParams.ReturnUrl;
+            postParams[WebShopPaymentFields.Parameter] = JsonHelper.Serialize(param);
+            postParams[WebShopPaymentFields.Name] = shop.Name;
+            postParams[WebShopPaymentFields.Money] = shop.RealPrice;
+            postParams[WebShopPaymentFields.SignatureType] = "MD5";
+            postParams[WebShopPaymentFields.Signature] = CreateMd5Sign(postParams, systemConfigParams.Sign);
 
             // 预创建 Unpaid 订单落参数快照，回调只信此单；预创建失败则不向网关提交
             if (!await InsertPreCreatedOrderAsync(input, role, shop, outTradeNo, realPrice, rewards))
@@ -207,7 +207,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
                 {
                     var output = new GameWebShopEntityBuyResponse();
                     output.Html = "https://zlpay.zilancreative.com" + match.Groups[1].Value;
-                    output.OrderId = postParams["out_trade_no"];
+                    output.OrderId = postParams[WebShopPaymentFields.MerchantOrderNumber];
                     return HttpJsonResultData<GameWebShopEntityBuyResponse>.Success(output);
                 }
 
@@ -237,7 +237,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     {
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
         if (package == null)
-            return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "分包不存在");
+            { return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "分包不存在"); }
         if (data.TradeStatus != "TRADE_SUCCESS")
         {
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -269,7 +269,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         }
         // 归属校验先于锁及终态回放，错误分包不能认领、回放或发货。
         if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, order))
-            return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在");
+            { return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在"); }
 
         // 同订单回调按订单主键加进程内信号量串行化（同 GameOrderShipService 的订单锁约定），
         // 避免并发重复回调重复发送邮件；锁内重读订单后按状态守卫推进。
@@ -279,7 +279,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         {
             order = await _gameOrderEntity.GetAsync(g => g.OrderId == data.OutTradeNo);
             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, order))
-                return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在");
+                { return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在"); }
 
             // 状态守卫：仅 Unpaid（待认领）与 NotShipped（认领后待发货 / 失败重试）可进入发货；
             // 其余状态（Shipped 已发货、InitiateRefund/RefundAgreement 退款中、Refunded 已退款、
@@ -441,8 +441,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         var filtered = parameters
                        .Where(p => p.Value != null
                                    && p.Value.ToString() != ""
-                                   && p.Key != "sign"
-                                   && p.Key != "sign_type")
+                                   && p.Key != WebShopPaymentFields.Signature
+                                   && p.Key != WebShopPaymentFields.SignatureType)
                        .OrderBy(p => p.Key, StringComparer.Ordinal) // ASCII 升序
                        .Select(p => $"{p.Key}={p.Value}");
 
@@ -525,14 +525,14 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     {
         return new Dictionary<string, string>
         {
-            { "pid", data.Pid.ToString(CultureInfo.InvariantCulture) },
-            { "trade_no", data.TradeNo },
-            { "out_trade_no", data.OutTradeNo },
-            { "type", data.Type },
-            { "name", data.Name },
-            { "money", data.Money.ToString(CultureInfo.InvariantCulture) },
-            { "trade_status", data.TradeStatus },
-            { "param", data.Param },
+            { WebShopPaymentFields.ProviderIdentifier, data.Pid.ToString(CultureInfo.InvariantCulture) },
+            { WebShopPaymentFields.TransactionNumber, data.TradeNo },
+            { WebShopPaymentFields.MerchantOrderNumber, data.OutTradeNo },
+            { WebShopPaymentFields.Type, data.Type },
+            { WebShopPaymentFields.Name, data.Name },
+            { WebShopPaymentFields.Money, data.Money.ToString(CultureInfo.InvariantCulture) },
+            { WebShopPaymentFields.TradeStatus, data.TradeStatus },
+            { WebShopPaymentFields.Parameter, data.Param },
         };
     }
 
@@ -541,7 +541,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     {
         var database = PRepository.AsSugarClient();
         var package = await CommerceOwnership.CallbackPackageAsync(database, HttpContext);
-        if (package == null) return null;
+        if (package == null) { return null; }
         var code = "web_shop_params:" + package.Id;
         var config = await _systemConfigService.GetAsync(x => x.Code == code);
         return config == null ? null : JsonHelper.Deserialize<GameWebConfig>(config.Value);

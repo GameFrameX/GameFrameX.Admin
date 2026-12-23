@@ -85,7 +85,7 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         if (input.Channel == null || input.Platform == null || input.AppVersion == null || input.Package == null
             || input.Language == null || input.CheckResourceUrl == null || input.CheckAppVersionUrl == null
             || input.Content == null || input.AotCodeList == null || input.Description == null)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
     }
 
     /// <summary>
@@ -112,13 +112,13 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     /// </summary>
     private static void ValidateDeliveryFields<T>(T input) where T : class
     {
-        var rolloutPercentProp = typeof(T).GetProperty("RolloutPercent");
+        var rolloutPercentProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.RolloutPercent));
         if (rolloutPercentProp?.GetValue(input) is int rolloutPercent && (rolloutPercent < 0 || rolloutPercent > 100))
         {
             throw BusinessError.Oh("灰度比例必须在 0 到 100 之间");
         }
 
-        var whitelistProp = typeof(T).GetProperty("DeviceWhitelistJson");
+        var whitelistProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.DeviceWhitelistJson));
         var whitelistJson = whitelistProp?.GetValue(input) as string;
         if (string.IsNullOrWhiteSpace(whitelistJson))
         {
@@ -128,10 +128,12 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
 
         try
         {
-            using var doc = JsonDocument.Parse(whitelistJson);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            using (var doc = JsonDocument.Parse(whitelistJson))
             {
-                throw BusinessError.Oh("设备白名单必须是合法 JSON 数组");
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    throw BusinessError.Oh("设备白名单必须是合法 JSON 数组");
+                }
             }
         }
         catch (JsonException)
@@ -147,9 +149,9 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     /// </summary>
     private static void ResolveContentFromMode<T>(T input) where T : class
     {
-        var modeContentsProp = typeof(T).GetProperty("ModeContents");
-        var activeModeCodeProp = typeof(T).GetProperty("ActiveModeCode");
-        var contentProp = typeof(T).GetProperty("Content");
+        var modeContentsProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.ModeContents));
+        var activeModeCodeProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.ActiveModeCode));
+        var contentProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.Content));
 
         if (modeContentsProp == null || activeModeCodeProp == null || contentProp == null)
         {

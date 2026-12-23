@@ -39,37 +39,39 @@ public sealed class ApiEndpointCatalogSync : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var provider = scope.ServiceProvider;
-
-        var endpointRepository = provider.GetRequiredService<SqlSugarRepository<GlobalApiEndpointEntity>>();
-        var bindingRepository = provider.GetRequiredService<SqlSugarRepository<GlobalMenuEndpointEntity>>();
-        var menuRepository = provider.GetRequiredService<SqlSugarRepository<GlobalMenuEntity>>();
-        var actionDescriptors = provider.GetRequiredService<IActionDescriptorCollectionProvider>();
-        var cache = provider.GetRequiredService<SystemCacheService>();
-
-        // 仅 Admin 主机（Web.Entry）运行：Client.Api/Hub.Api 没有 SystemCacheService 等依赖。
-        // 通过是否存在 SystemCacheService 判定（上面 GetRequiredService 已会在缺失时抛异常，这里只做早退日志）。
-        Dictionary<string, LiveEndpoint> liveEndpoints = new(StringComparer.OrdinalIgnoreCase);
-        var now = TimerHelper.UnixTimeSeconds();
-
-        var tran = await endpointRepository.Context.Ado.UseTranAsync(async () =>
+        using (var scope = _serviceProvider.CreateScope())
         {
-            liveEndpoints = CollectLiveEndpoints(actionDescriptors);
-            await ReconcileEndpointsAsync(endpointRepository, liveEndpoints, now);
-            await MigrateBindingsFromMenuPermissionAsync(menuRepository, endpointRepository, bindingRepository);
-            await BindBusinessEndpointsAsync(endpointRepository, bindingRepository, menuRepository);
-        });
-        if (!tran.IsSuccess)
-        {
-            throw new InvalidOperationException("ApiEndpointCatalogSync 事务同步失败。", tran.ErrorException);
+            var provider = scope.ServiceProvider;
+
+            var endpointRepository = provider.GetRequiredService<SqlSugarRepository<GlobalApiEndpointEntity>>();
+            var bindingRepository = provider.GetRequiredService<SqlSugarRepository<GlobalMenuEndpointEntity>>();
+            var menuRepository = provider.GetRequiredService<SqlSugarRepository<GlobalMenuEntity>>();
+            var actionDescriptors = provider.GetRequiredService<IActionDescriptorCollectionProvider>();
+            var cache = provider.GetRequiredService<SystemCacheService>();
+
+            // 仅 Admin 主机（Web.Entry）运行：Client.Api/Hub.Api 没有 SystemCacheService 等依赖。
+            // 通过是否存在 SystemCacheService 判定（上面 GetRequiredService 已会在缺失时抛异常，这里只做早退日志）。
+            Dictionary<string, LiveEndpoint> liveEndpoints = new(StringComparer.OrdinalIgnoreCase);
+            var now = TimerHelper.UnixTimeSeconds();
+
+            var tran = await endpointRepository.Context.Ado.UseTranAsync(async () =>
+            {
+                liveEndpoints = CollectLiveEndpoints(actionDescriptors);
+                await ReconcileEndpointsAsync(endpointRepository, liveEndpoints, now);
+                await MigrateBindingsFromMenuPermissionAsync(menuRepository, endpointRepository, bindingRepository);
+                await BindBusinessEndpointsAsync(endpointRepository, bindingRepository, menuRepository);
+            });
+            if (!tran.IsSuccess)
+            {
+                throw new InvalidOperationException("ApiEndpointCatalogSync 事务同步失败。", tran.ErrorException);
+            }
+
+            MenuSeedCatalog.LoadFromDb(menuRepository.Context);
+            InvalidateAuthorizationCaches(cache);
+            await WarmEndpointPermissionCacheAsync(endpointRepository, bindingRepository, cache);
+
+            _logger.LogInformation("ApiEndpointCatalogSync 完成：活端点 {Live}，登录态白名单 {AuthOnly}。", liveEndpoints.Count, liveEndpoints.Values.Count(e => e.IsAuthenticatedOnly));
         }
-
-        MenuSeedCatalog.LoadFromDb(menuRepository.Context);
-        InvalidateAuthorizationCaches(cache);
-        await WarmEndpointPermissionCacheAsync(endpointRepository, bindingRepository, cache);
-
-        _logger.LogInformation("ApiEndpointCatalogSync 完成：活端点 {Live}，登录态白名单 {AuthOnly}。", liveEndpoints.Count, liveEndpoints.Values.Count(e => e.IsAuthenticatedOnly));
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -373,7 +375,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 var key = new BindingKey(btn.Id, endpoint.Id);
                 if (existing.TryGetValue(key, out var previous))
                 {
-                    if (previous.IsDeleted == true || previous.IsAuto) toRestore.Add(previous.Id);
+                    if (previous.IsDeleted == true || previous.IsAuto) { toRestore.Add(previous.Id); }
                     continue;
                 }
 
@@ -382,8 +384,8 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         }
 
         if (toRestore.Count > 0)
-            await bindingRepository.AsUpdateable().SetColumns(binding => new GlobalMenuEndpointEntity { IsDeleted = false, IsAuto = false })
-                .Where(binding => toRestore.Contains(binding.Id)).ExecuteCommandAsync();
+            { await bindingRepository.AsUpdateable().SetColumns(binding => new GlobalMenuEndpointEntity { IsDeleted = false, IsAuto = false })
+                .Where(binding => toRestore.Contains(binding.Id)).ExecuteCommandAsync(); }
 
         if (toInsert.Count > 0)
         {
@@ -411,8 +413,8 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             .Where(menu => menu.Key != null && menu.Key.StartsWith("permission:auto:"))
             .Select(menu => menu.Id).ToListAsync();
         if (legacyMenuIds.Count > 0)
-            await menuRepository.AsUpdateable().SetColumns(menu => new GlobalMenuEntity { IsDeleted = true })
-                .Where(menu => legacyMenuIds.Contains(menu.Id) && menu.IsDeleted == false).ExecuteCommandAsync();
+            { await menuRepository.AsUpdateable().SetColumns(menu => new GlobalMenuEntity { IsDeleted = true })
+                .Where(menu => legacyMenuIds.Contains(menu.Id) && menu.IsDeleted == false).ExecuteCommandAsync(); }
 
         var obsoleteMenuIds = legacyMenuIds.Concat(new[] { "sessionKey:update", "appSignatureKey:update", "gameLoginTicketKey:update",
             "gameAppAssetPackageVersion:restore", "systemUser:detail", "gameAppAssetPackageVersion:history" }
@@ -439,8 +441,8 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 // 管理员可读的超管专属例外只适用于原显式端点，不向辅助端点传导。
                 var ids = owners[new OwnerKey(ownerPath, ep.IsPlatformScoped)].Select(row => row.MenuId)
                     .Where(id => !buttonsById[id].AllowAdminWhenSuperAdminOnly).Distinct().ToArray();
-                if (!declaredPaths.Contains(ownerPath)) continue;
-                foreach (var id in ids) desired.Add(new BindingKey(id, ep.Id));
+                if (!declaredPaths.Contains(ownerPath)) { continue; }
+                foreach (var id in ids) { desired.Add(new BindingKey(id, ep.Id)); }
                 break;
             }
         }
@@ -448,19 +450,19 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         var staleIds = bindings.Where(row => row.IsDeleted != true && (obsoleteMenuIds.Contains(row.MenuId)
             || row.IsAuto && !desired.Contains(new BindingKey(row.MenuId, row.EndpointId)))).Select(row => row.Id).ToList();
         if (staleIds.Count > 0)
-            await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsDeleted = true })
-                .Where(row => staleIds.Contains(row.Id)).ExecuteCommandAsync();
+            { await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsDeleted = true })
+                .Where(row => staleIds.Contains(row.Id)).ExecuteCommandAsync(); }
 
         var existing = bindings.ToDictionary(row => new BindingKey(row.MenuId, row.EndpointId));
         var restore = desired.Where(key => existing.TryGetValue(key, out var row) && row.IsDeleted == true)
             .Select(key => existing[key].Id).ToList();
         if (restore.Count > 0)
-            await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsAuto = true, IsDeleted = false })
-                .Where(row => restore.Contains(row.Id)).ExecuteCommandAsync();
+            { await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsAuto = true, IsDeleted = false })
+                .Where(row => restore.Contains(row.Id)).ExecuteCommandAsync(); }
 
         var additions = desired.Where(key => !existing.ContainsKey(key)).Select(key => new GlobalMenuEndpointEntity
             { MenuId = key.MenuId, EndpointId = key.EndpointId, IsAuto = true }).ToList();
-        if (additions.Count > 0) await bindingRepository.AsInsertable(additions).ExecuteCommandAsync();
+        if (additions.Count > 0) { await bindingRepository.AsInsertable(additions).ExecuteCommandAsync(); }
     }
 
     private static IEnumerable<string> BusinessPermissionRoutes(GlobalApiEndpointEntity endpoint)
@@ -473,10 +475,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             yield return controller + (parts[2] == "select" ? "selectstring" : "select");
             yield return controller + "page";
         }
-        else if (endpoint.HttpMethod == "GET" && ReadPermissionOwners.TryGetValue(endpoint.RoutePath, out var owner))
+        else { if (endpoint.HttpMethod == "GET" && ReadPermissionOwners.TryGetValue(endpoint.RoutePath, out var owner))
         {
             yield return owner;
-        }
+        } }
     }
 
     private static readonly Dictionary<string, string> ReadPermissionOwners = new(StringComparer.Ordinal)
@@ -540,12 +542,12 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         foreach (var a in method.GetCustomAttributes(true))
         {
             var t = a.GetType();
-            if (t.Name != "ApiDescriptionSettingsAttribute")
+            if (t.Name != nameof(GameFrameX.Core.Api.ApiDescriptionSettingsAttribute))
             {
                 continue;
             }
 
-            var name = t.GetProperty("Name")?.GetValue(a) as string;
+            var name = t.GetProperty(nameof(GameFrameX.Core.Api.ApiDescriptionSettingsAttribute.Name))?.GetValue(a) as string;
             if (!string.IsNullOrWhiteSpace(name))
             {
                 return name;

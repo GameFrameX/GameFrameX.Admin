@@ -27,78 +27,80 @@ public partial class GameOrderController
             return GameApiResult.Error<BaseOperationAckResponse>(AuthErrorCode.SignatureVerifyFailed, "签名验证失败");
         }
 
-        var tradeStatus = GetAliPayNotifyValue(data, "trade_status");
+        var tradeStatus = GetAliPayNotifyValue(data, AliPayNotificationFields.TradeStatus);
         if (tradeStatus == "TRADE_SUCCESS" || tradeStatus == "TRADE_FINISHED")
         {
-            var outTradeNo = GetAliPayNotifyValue(data, "out_trade_no");
+            var outTradeNo = GetAliPayNotifyValue(data, AliPayNotificationFields.MerchantOrderNumber);
             if (!TryParsePaymentId(outTradeNo, out var orderId) ||
-                GetAliPayNotifyValue(data, "passback_params") != outTradeNo ||
+                GetAliPayNotifyValue(data, AliPayNotificationFields.PassbackParameters) != outTradeNo ||
                 GetAliPayNotifyValue(data, "app_id") != aliPayOptionSetting.GetApplicationIdentifier() ||
-                string.IsNullOrWhiteSpace(GetAliPayNotifyValue(data, "trade_no")))
+                string.IsNullOrWhiteSpace(GetAliPayNotifyValue(data, AliPayNotificationFields.TransactionNumber)))
             {
                 LogHelper.Warning($"支付宝回调订单号无效 - {outTradeNo}");
                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
             }
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            var httpJsonResult = HttpJsonResultData<BaseOperationAckResponse>.Success();
-            var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-            if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+            using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
             {
-                LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
-                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-            }
-
-            // 金额校验：AliPay 回调 total_amount(元) 换算为分后必须与订单 Amount(分) 一致，防止伪造金额
-            var totalAmountStr = GetAliPayNotifyValue(data, "total_amount");
-            if (!decimal.TryParse(totalAmountStr, out var totalAmountYuan))
-            {
-                LogHelper.Warning($"支付宝回调金额格式无效 - orderId:{orderId}, total_amount:{totalAmountStr}");
-                Response.StatusCode = 400;
-                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-            }
-
-            var expectedAmountFen = (int)Math.Round(totalAmountYuan * 100m);
-            if (expectedAmountFen != (int)gameOrderEntity.Amount)
-            {
-                LogHelper.Warning($"支付宝回调金额不匹配 - orderId:{orderId}, 订单:{gameOrderEntity.Amount}分, 回调:{totalAmountStr}元({expectedAmountFen}分)");
-                Response.StatusCode = 400;
-                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-            }
-
-            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
-            if (gameRoleEntity == null)
-            {
-                LogHelper.InfoConsole($"用户角色ID不存在 - {orderId}");
-                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-            }
-
-            gameOrderEntity.OrderId = orderId.ToString();
-            if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
-            {
-                // 仅首次支付时落库，避免重复回调把状态回写成可重新发货
-                gameOrderEntity.Status = OrderStatusEnum.NotShipped;
-                gameOrderEntity.ProviderTransactionId = GetAliPayNotifyValue(data, "trade_no");
-                var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
-                                                    .UpdateColumns(u => new
-                                                    {
-                                                        u.OrderId,
-                                                        u.Status,
-                                                        u.ProviderTransactionId,
-                                                    })
-                                                    .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
-                                                    .ExecuteCommandAsync(cts.Token);
-                if (affectedRows <= 0)
+                var httpJsonResult = HttpJsonResultData<BaseOperationAckResponse>.Success();
+                var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+                if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
                 {
-                    // P0-03 并发回调已被认领（Status 已流转），幂等返回避免重复发货
-                    LogHelper.Info($"支付宝订单已被并发回调认领，跳过发货 - orderId:{orderId}");
-                    return HttpJsonResultData<BaseOperationAckResponse>.Success();
+                    LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
+                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                 }
-            }
 
-            // 发货
-            httpJsonResult = await SendOutGoods(gameOrderEntity, true);
-            return httpJsonResult;
+                // 金额校验：AliPay 回调 total_amount(元) 换算为分后必须与订单 Amount(分) 一致，防止伪造金额
+                var totalAmountStr = GetAliPayNotifyValue(data, AliPayNotificationFields.TotalAmount);
+                if (!decimal.TryParse(totalAmountStr, out var totalAmountYuan))
+                {
+                    LogHelper.Warning($"支付宝回调金额格式无效 - orderId:{orderId}, total_amount:{totalAmountStr}");
+                    Response.StatusCode = 400;
+                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                }
+
+                var expectedAmountFen = (int)Math.Round(totalAmountYuan * 100m);
+                if (expectedAmountFen != (int)gameOrderEntity.Amount)
+                {
+                    LogHelper.Warning($"支付宝回调金额不匹配 - orderId:{orderId}, 订单:{gameOrderEntity.Amount}分, 回调:{totalAmountStr}元({expectedAmountFen}分)");
+                    Response.StatusCode = 400;
+                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                }
+
+                var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
+                if (gameRoleEntity == null)
+                {
+                    LogHelper.InfoConsole($"用户角色ID不存在 - {orderId}");
+                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                }
+
+                gameOrderEntity.OrderId = orderId.ToString();
+                if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
+                {
+                    // 仅首次支付时落库，避免重复回调把状态回写成可重新发货
+                    gameOrderEntity.Status = OrderStatusEnum.NotShipped;
+                    gameOrderEntity.ProviderTransactionId = GetAliPayNotifyValue(data, AliPayNotificationFields.TransactionNumber);
+                    var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
+                                                        .UpdateColumns(u => new
+                                                        {
+                                                            u.OrderId,
+                                                            u.Status,
+                                                            u.ProviderTransactionId,
+                                                        })
+                                                        .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
+                                                        .ExecuteCommandAsync(cts.Token);
+                    if (affectedRows <= 0)
+                    {
+                        // P0-03 并发回调已被认领（Status 已流转），幂等返回避免重复发货
+                        LogHelper.Info($"支付宝订单已被并发回调认领，跳过发货 - orderId:{orderId}");
+                        return HttpJsonResultData<BaseOperationAckResponse>.Success();
+                    }
+                }
+
+                // 发货
+                httpJsonResult = await SendOutGoods(gameOrderEntity, true);
+                return httpJsonResult;
+            }
         }
 
         return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -110,7 +112,7 @@ public partial class GameOrderController
     /// </summary>
     private bool VerifyAliPayCallbackSign(IDictionary<string, string> data, AliPayOptionSetting aliPayOptionSetting)
     {
-        if (!data.TryGetValue("sign", out var sign) || string.IsNullOrWhiteSpace(sign))
+        if (!data.TryGetValue(AliPayNotificationFields.Signature, out var sign) || string.IsNullOrWhiteSpace(sign))
         {
             return false;
         }
@@ -121,7 +123,7 @@ public partial class GameOrderController
             return false;
         }
 
-        var signType = GetAliPayNotifyValue(data, "sign_type");
+        var signType = GetAliPayNotifyValue(data, AliPayNotificationFields.SignatureType);
         if (string.IsNullOrWhiteSpace(signType))
         {
             signType = aliPayOptionSetting.AliPaySignType;

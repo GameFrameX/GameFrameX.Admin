@@ -81,11 +81,11 @@ public class SystemJobService : IAdminApiController
     {
         RequirePlatformScheduler();
         if (input.CreateType != JobCreateTypeEnum.BuiltIn || !string.IsNullOrWhiteSpace(input.ScriptCode))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         var jobType = PlatformJobTypes.Resolve(input.JobType, input.AssemblyName)
                       ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         if (await _systemJobDetailRepository.IsAnyAsync(u => u.JobId == input.JobId && u.Id != input.Id))
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+            { throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists); }
 
         var detail = input.Adapt<SystemJobDetailEntity>();
         detail.JobScope = "Platform";
@@ -112,11 +112,11 @@ public class SystemJobService : IAdminApiController
     {
         var authorizedJob = await RequireJobMutationAsync(input.JobId, "updateJobDetail");
         if (authorizedJob.Id != input.Id)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         if (authorizedJob.JobScope == "Application")
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         if (input.CreateType != JobCreateTypeEnum.BuiltIn || !string.IsNullOrWhiteSpace(input.ScriptCode))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         var jobType = PlatformJobTypes.Resolve(input.JobType, input.AssemblyName)
                       ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         var scheduler = _schedulerFactory.GetJob(authorizedJob.JobId);
@@ -124,7 +124,7 @@ public class SystemJobService : IAdminApiController
         authorizedJob.JobScope = "Platform";
         authorizedJob.ApplicationId = null;
         if (scheduler != null)
-            await scheduler.UpdateDetailAsync(JobBuilder.Create(jobType).LoadFrom(authorizedJob).SetJobType(jobType));
+            { await scheduler.UpdateDetailAsync(JobBuilder.Create(jobType).LoadFrom(authorizedJob).SetJobType(jobType)); }
         await _systemJobDetailRepository.UpdateAsync(authorizedJob);
     }
 
@@ -200,7 +200,7 @@ public class SystemJobService : IAdminApiController
     {
         await RequireJobMutationAsync(input.JobId, "updateJobTrigger");
         if (!await _systemJobTriggerRepository.IsAnyAsync(row => row.Id == input.Id && row.JobId == input.JobId && row.TriggerId == input.TriggerId))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         var isExist = await _systemJobTriggerRepository.IsAnyAsync(u => u.JobId == input.JobId && u.TriggerId == input.TriggerId && u.Id != input.Id);
         if (isExist)
         {
@@ -248,7 +248,7 @@ public class SystemJobService : IAdminApiController
     public async Task PauseAllJobAsync()
     {
         var jobs = await RequireScopedJobsAsync("pauseAllJob");
-        foreach (var job in jobs) _schedulerFactory.GetJob(job.JobId)?.Pause();
+        foreach (var job in jobs) { _schedulerFactory.GetJob(job.JobId)?.Pause(); }
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ public class SystemJobService : IAdminApiController
     public async Task StartAllJobAsync()
     {
         var jobs = await RequireScopedJobsAsync("startAllJob");
-        foreach (var job in jobs) _schedulerFactory.GetJob(job.JobId)?.Start();
+        foreach (var job in jobs) { _schedulerFactory.GetJob(job.JobId)?.Start(); }
     }
 
     /// <summary>
@@ -370,10 +370,10 @@ public class SystemJobService : IAdminApiController
         var context = new HttpContextAccessor().HttpContext;
         if (context == null || context.User.Identity?.IsAuthenticated != true
             || !new CurrentUserContext(new HttpContextAccessor()).SuperAdmin)
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        context.Items["AuthorizedPlatformAction"] = true;
-        context.Items.Remove("AuthorizedApplicationId");
-        context.Items.Remove("AuthorizedSourceModule");
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
+        context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] = true;
+        context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey);
+        context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey);
     }
 
     /// <summary>触发器通过 JobId 继承父作业的应用；同名父作业归属不一致时隐藏其触发器。</summary>
@@ -391,7 +391,7 @@ public class SystemJobService : IAdminApiController
     {
         await RequireJobMutationAsync(jobId, action);
         if (!await _systemJobTriggerRepository.IsAnyAsync(row => row.JobId == jobId && row.TriggerId == triggerId))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
     }
 
     /// <summary>按持久化 JobScope 判定平台或应用，不从选择头推断作业范围。</summary>
@@ -403,17 +403,17 @@ public class SystemJobService : IAdminApiController
         if (job.JobScope == "Platform" && job.ApplicationId == null || systemDispatcher)
         {
             if (systemDispatcher && job.ApplicationId != null)
-                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+                { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
             RequirePlatformScheduler();
             if (action is not ("pauseJob" or "pauseTrigger" or "deleteJobDetail" or "deleteJobTrigger")
                 && PlatformJobTypes.Resolve(job) == null)
-                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+                { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
             return job;
         }
         var applicationId = await ApplicationMutationGuard.RequireAsync(_systemJobDetailRepository.Context, $"api/systemJob/{action}");
         ApplicationMutationGuard.RequireSameApplication(applicationId, job.ApplicationId);
         if (job.JobScope != "Application")
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         return job;
     }
 
@@ -444,7 +444,7 @@ public class SystemJobService : IAdminApiController
             .Where(row => row.ApplicationId == null && (row.JobScope == "Platform"
                 || row.AssemblyName == assembly && (row.JobId == "job_gameTimeJobDispatch" && row.JobType == dispatcher
                     || row.JobId == "job_homeOnlineSample" && row.JobType == sampler))).ToListAsync();
-        if (action == "startAllJob") jobs.RemoveAll(job => PlatformJobTypes.Resolve(job) == null);
+        if (action == "startAllJob") { jobs.RemoveAll(job => PlatformJobTypes.Resolve(job) == null); }
         return jobs;
     }
 }

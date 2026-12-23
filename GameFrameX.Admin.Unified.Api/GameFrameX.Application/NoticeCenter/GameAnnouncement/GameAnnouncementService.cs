@@ -39,8 +39,8 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
                               .Select<GameAnnouncementResponse>()
             ;
 
-        query = ApplyDateRangeFilter(query, input.StartTimeRange, "u.StartTime");
-        query = ApplyDateRangeFilter(query, input.EndTimeRange, "u.EndTime");
+        query = ApplyDateRangeFilter(query, input.StartTimeRange, "u." + nameof(GameAnnouncementResponse.StartTime));
+        query = ApplyDateRangeFilter(query, input.EndTimeRange, "u." + nameof(GameAnnouncementResponse.EndTime));
 
         return query;
     }

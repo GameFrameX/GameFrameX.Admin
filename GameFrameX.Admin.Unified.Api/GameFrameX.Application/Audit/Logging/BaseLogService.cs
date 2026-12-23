@@ -73,7 +73,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute(action));
         var sources = await LogRepository.AsQueryable()
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
-            .Select<string>("source_module").Distinct().ToListAsync();
+            .Select<string>(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipColumnNames.SourceModule).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
         return QueryFiltered(LogRepository, input, range)
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
@@ -84,7 +84,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     {
         var row = Expression.Parameter(typeof(TEntity), "row");
         var contains = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new[] { typeof(string) },
-            Expression.Constant(sources), Expression.Property(row, "SourceModule"));
+            Expression.Constant(sources), Expression.Property(row, nameof(GameFrameX.Entity.Log.LogAuditFields.SourceModule)));
         return Expression.Lambda<Func<TEntity, bool>>(contains, row);
     }
 
@@ -154,10 +154,10 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute("clear"));
         var sources = await LogRepository.AsQueryable()
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
-            .Select<string>("source_module").Distinct().ToListAsync();
+            .Select<string>(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipColumnNames.SourceModule).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
         if (sources.Any(source => !allowed.Contains(source)))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         return await LogRepository.AsDeleteable()
             .Where(AuditActorVisibility.For<TLog>(LogRepository.Context, CurrentUserContext))
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })

@@ -122,15 +122,15 @@ public sealed class PurchaseOrderCatalogDocument
                 throw new PurchaseOrderCatalogException("目录根节点必须是对象");
             }
 
-            var catalogVersion = ReadIdentifier(root, "catalogVersion", MaxIdentifierLength);
-            var applicationCode = ReadIdentifier(root, "applicationCode", MaxIdentifierLength);
-            var currency = ReadIdentifier(root, "currency", 3);
+            var catalogVersion = ReadIdentifier(root, PurchaseCatalogFields.CatalogVersion, MaxIdentifierLength);
+            var applicationCode = ReadIdentifier(root, PurchaseCatalogFields.ApplicationCode, MaxIdentifierLength);
+            var currency = ReadIdentifier(root, PurchaseCatalogFields.Currency, 3);
             if (currency.Length != 3 || currency.Any(character => character < 'A' || character > 'Z'))
             {
                 throw new PurchaseOrderCatalogException("目录币种必须是 ISO 4217 三字母大写代码");
             }
 
-            if (!root.TryGetProperty("items", out var itemsElement) || itemsElement.ValueKind != JsonValueKind.Array || itemsElement.GetArrayLength() == 0)
+            if (!root.TryGetProperty(PurchaseCatalogFields.Items, out var itemsElement) || itemsElement.ValueKind != JsonValueKind.Array || itemsElement.GetArrayLength() == 0)
             {
                 throw new PurchaseOrderCatalogException("目录必须包含非空商品清单");
             }
@@ -159,21 +159,21 @@ public sealed class PurchaseOrderCatalogDocument
             {
                 var fields = new Dictionary<string, object?>
                 {
-                    ["productId"] = item.ProductId,
-                    ["offerKey"] = item.OfferKey,
-                    ["productType"] = item.ProductType,
-                    ["amountMinor"] = item.AmountMinor,
-                    ["currency"] = item.Currency,
-                    ["channels"] = item.Channels.OrderBy(channel => channel, StringComparer.Ordinal).ToArray(),
-                    ["repeatable"] = item.Repeatable,
-                    ["oncePerSeason"] = item.OncePerSeason,
-                    ["seasonRequired"] = item.SeasonRequired,
-                    ["selectionKeys"] = item.SelectionKeys.OrderBy(selectionKey => selectionKey, StringComparer.Ordinal).ToArray(),
-                    ["exclusivityGroup"] = item.ExclusivityGroup,
-                    ["status"] = item.Status,
-                    ["grantSpec"] = JsonHelper.Deserialize<JsonElement>(item.GrantSpecJson, JsonSerializerOptions.Default),
+                    [PurchaseCatalogFields.ProductIdentifier] = item.ProductId,
+                    [PurchaseCatalogFields.OfferKey] = item.OfferKey,
+                    [PurchaseCatalogFields.ProductType] = item.ProductType,
+                    [PurchaseCatalogFields.AmountMinor] = item.AmountMinor,
+                    [PurchaseCatalogFields.Currency] = item.Currency,
+                    [PurchaseCatalogFields.Channels] = item.Channels.OrderBy(channel => channel, StringComparer.Ordinal).ToArray(),
+                    [PurchaseCatalogFields.Repeatable] = item.Repeatable,
+                    [PurchaseCatalogFields.OncePerSeason] = item.OncePerSeason,
+                    [PurchaseCatalogFields.SeasonRequired] = item.SeasonRequired,
+                    [PurchaseCatalogFields.SelectionKeys] = item.SelectionKeys.OrderBy(selectionKey => selectionKey, StringComparer.Ordinal).ToArray(),
+                    [PurchaseCatalogFields.ExclusivityGroup] = item.ExclusivityGroup,
+                    [PurchaseCatalogFields.Status] = item.Status,
+                    [PurchaseCatalogFields.GrantSpec] = JsonHelper.Deserialize<JsonElement>(item.GrantSpecJson, JsonSerializerOptions.Default),
                 };
-                if (item.PurchaseKind != null) fields["purchaseKind"] = item.PurchaseKind;
+                if (item.PurchaseKind != null) { fields[PurchaseCatalogFields.PurchaseKind] = item.PurchaseKind; }
                 return fields;
             })));
 
@@ -195,49 +195,49 @@ public sealed class PurchaseOrderCatalogDocument
             throw new PurchaseOrderCatalogException("目录条目必须是对象");
         }
 
-        var productId = ReadIdentifier(element, "productId", MaxIdentifierLength);
-        var offerKey = ReadIdentifier(element, "offerKey", MaxOfferKeyLength);
-        var productType = ReadIdentifier(element, "productType", MaxIdentifierLength);
-        var priceTierId = element.TryGetProperty("priceTierId", out var tier) && tier.ValueKind == JsonValueKind.String ? tier.GetString() ?? string.Empty : string.Empty;
-        if (!element.TryGetProperty("amountMinor", out var amountElement) || !amountElement.TryGetInt64(out var amountMinor) || amountMinor <= 0)
+        var productId = ReadIdentifier(element, PurchaseCatalogFields.ProductIdentifier, MaxIdentifierLength);
+        var offerKey = ReadIdentifier(element, PurchaseCatalogFields.OfferKey, MaxOfferKeyLength);
+        var productType = ReadIdentifier(element, PurchaseCatalogFields.ProductType, MaxIdentifierLength);
+        var priceTierId = element.TryGetProperty(PurchaseCatalogFields.PriceTierIdentifier, out var tier) && tier.ValueKind == JsonValueKind.String ? tier.GetString() ?? string.Empty : string.Empty;
+        if (!element.TryGetProperty(PurchaseCatalogFields.AmountMinor, out var amountElement) || !amountElement.TryGetInt64(out var amountMinor) || amountMinor <= 0)
         {
             throw new PurchaseOrderCatalogException("目录条目金额必须是正整数分：" + productId);
         }
 
-        var currency = element.TryGetProperty("currency", out var currencyElement) ? currencyElement.GetString() ?? string.Empty : catalogCurrency;
+        var currency = element.TryGetProperty(PurchaseCatalogFields.Currency, out var currencyElement) ? currencyElement.GetString() ?? string.Empty : catalogCurrency;
         if (currency != catalogCurrency)
         {
             throw new PurchaseOrderCatalogException("目录条目币种必须与目录一致：" + productId);
         }
 
-        var channels = ReadStringArray(element, "channels");
+        var channels = ReadStringArray(element, PurchaseCatalogFields.Channels);
         if (channels.Count == 0)
         {
             throw new PurchaseOrderCatalogException("目录条目必须声明渠道：" + productId);
         }
 
-        var repeatable = ReadBoolean(element, "repeatable");
-        var oncePerSeason = ReadBoolean(element, "oncePerSeason");
-        var seasonRequired = ReadBoolean(element, "seasonRequired");
-        var selectionKeys = ReadStringArray(element, "selectionKeys");
+        var repeatable = ReadBoolean(element, PurchaseCatalogFields.Repeatable);
+        var oncePerSeason = ReadBoolean(element, PurchaseCatalogFields.OncePerSeason);
+        var seasonRequired = ReadBoolean(element, PurchaseCatalogFields.SeasonRequired);
+        var selectionKeys = ReadStringArray(element, PurchaseCatalogFields.SelectionKeys);
         if (selectionKeys.Distinct(StringComparer.Ordinal).Count() != selectionKeys.Count)
         {
             throw new PurchaseOrderCatalogException("目录条目选择键重复：" + productId);
         }
 
-        var exclusivityGroup = element.TryGetProperty("exclusivityGroup", out var group) && group.ValueKind == JsonValueKind.String ? group.GetString() : null;
+        var exclusivityGroup = element.TryGetProperty(PurchaseCatalogFields.ExclusivityGroup, out var group) && group.ValueKind == JsonValueKind.String ? group.GetString() : null;
         if (oncePerSeason && string.IsNullOrEmpty(exclusivityGroup))
         {
             throw new PurchaseOrderCatalogException("按期一次的条目必须声明互斥组：" + productId);
         }
 
-        var status = ReadIdentifier(element, "status", MaxIdentifierLength);
+        var status = ReadIdentifier(element, PurchaseCatalogFields.Status, MaxIdentifierLength);
         if (!SaleStatuses.Contains(status))
         {
             throw new PurchaseOrderCatalogException("目录条目状态非法：" + status);
         }
 
-        if (!element.TryGetProperty("grantSpec", out var grantSpec) || grantSpec.ValueKind != JsonValueKind.Object)
+        if (!element.TryGetProperty(PurchaseCatalogFields.GrantSpec, out var grantSpec) || grantSpec.ValueKind != JsonValueKind.Object)
         {
             throw new PurchaseOrderCatalogException("目录条目缺少发放规格：" + productId);
         }
@@ -248,7 +248,7 @@ public sealed class PurchaseOrderCatalogDocument
             ProductId = productId,
             OfferKey = offerKey,
             ProductType = productType,
-            PurchaseKind = element.TryGetProperty("purchaseKind", out _) ? ReadIdentifier(element, "purchaseKind", MaxIdentifierLength) : null,
+            PurchaseKind = element.TryGetProperty(PurchaseCatalogFields.PurchaseKind, out _) ? ReadIdentifier(element, PurchaseCatalogFields.PurchaseKind, MaxIdentifierLength) : null,
             PriceTierId = priceTierId,
             AmountMinor = amountMinor,
             Currency = currency,

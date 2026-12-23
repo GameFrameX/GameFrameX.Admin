@@ -54,112 +54,112 @@ public class GameUserArchiveController : BaseController
         var branches = DeserializeBranches(entity);
         if (InSyncList(request.SyncList, "Energy"))
         {
-            branches["Energy"] = request.Energy;
+            branches[ArchiveBranchFields.Energy] = request.Energy;
         }
 
         if (InSyncList(request.SyncList, "Board"))
         {
-            branches["Board"] = request.Board;
+            branches[ArchiveBranchFields.Board] = request.Board;
         }
 
         if (InSyncList(request.SyncList, "CacheItem"))
         {
-            branches["CacheItem"] = request.CacheItem;
+            branches[ArchiveBranchFields.CacheItem] = request.CacheItem;
         }
 
         if (InSyncList(request.SyncList, "MainTask"))
         {
-            branches["MainTask"] = request.MainTask;
+            branches[ArchiveBranchFields.MainTask] = request.MainTask;
         }
 
         if (InSyncList(request.SyncList, "ItemUnlock"))
         {
-            branches["ItemUnlock"] = request.ItemUnlock;
+            branches[ArchiveBranchFields.ItemUnlock] = request.ItemUnlock;
         }
 
         if (InSyncList(request.SyncList, "ShopItem"))
         {
-            branches["ShopItem"] = request.ShopItem;
+            branches[ArchiveBranchFields.ShopItem] = request.ShopItem;
         }
 
         if (InSyncList(request.SyncList, "Shop"))
         {
-            branches["Shop"] = request.Shop;
+            branches[ArchiveBranchFields.Shop] = request.Shop;
         }
 
         if (InSyncList(request.SyncList, "Inventory"))
         {
-            branches["Inventory"] = request.Inventory;
+            branches[ArchiveBranchFields.Inventory] = request.Inventory;
         }
 
         if (InSyncList(request.SyncList, "Item"))
         {
-            branches["Item"] = request.Item;
+            branches[ArchiveBranchFields.Item] = request.Item;
         }
 
         if (InSyncList(request.SyncList, "Tutorial"))
         {
-            branches["Tutorial"] = request.Tutorial;
+            branches[ArchiveBranchFields.Tutorial] = request.Tutorial;
         }
 
         if (InSyncList(request.SyncList, "Orders"))
         {
-            branches["Orders"] = request.Orders;
+            branches[ArchiveBranchFields.Orders] = request.Orders;
         }
 
         if (InSyncList(request.SyncList, "OrderMeta"))
         {
-            branches["OrderMeta"] = request.OrderMeta;
+            branches[ArchiveBranchFields.OrderMeta] = request.OrderMeta;
         }
 
         if (InSyncList(request.SyncList, "Misc"))
         {
-            branches["Misc"] = request.Misc;
+            branches[ArchiveBranchFields.Misc] = request.Misc;
         }
 
         if (InSyncList(request.SyncList, "Bundle"))
         {
-            branches["Bundle"] = request.Bundle;
+            branches[ArchiveBranchFields.Bundle] = request.Bundle;
         }
 
         if (InSyncList(request.SyncList, "BundleMeta"))
         {
-            branches["BundleMeta"] = request.BundleMeta;
+            branches[ArchiveBranchFields.BundleMeta] = request.BundleMeta;
         }
 
         if (InSyncList(request.SyncList, "ActivityData"))
         {
-            branches["ActivityData"] = request.ActivityData;
+            branches[ArchiveBranchFields.ActivityData] = request.ActivityData;
         }
 
         if (InSyncList(request.SyncList, "Profile"))
         {
-            branches["Profile"] = request.Profile;
+            branches[ArchiveBranchFields.Profile] = request.Profile;
         }
 
         if (InSyncList(request.SyncList, "ReturnUser"))
         {
-            branches["ReturnUser"] = request.ReturnUser;
+            branches[ArchiveBranchFields.ReturnUser] = request.ReturnUser;
         }
 
         if (InSyncList(request.SyncList, "MainTaskMeta"))
         {
-            branches["MainTaskMeta"] = request.MainTaskMeta;
+            branches[ArchiveBranchFields.MainTaskMeta] = request.MainTaskMeta;
         }
 
         if (InSyncList(request.SyncList, "LocalRewards"))
         {
-            branches["LocalRewards"] = request.LocalRewards;
+            branches[ArchiveBranchFields.LocalRewards] = request.LocalRewards;
         }
 
         if (InSyncList(request.SyncList, "BiSync"))
         {
-            branches["BiSync"] = request.BiSync;
+            branches[ArchiveBranchFields.BiSync] = request.BiSync;
         }
 
         if (InSyncList(request.SyncList, "Notice"))
         {
-            branches["Notice"] = request.Notice;
+            branches[ArchiveBranchFields.Notice] = request.Notice;
         }
 
         // 版本戳毫秒级 + 兜底 +1：同毫秒内连续上传仍严格递增（乐观锁防重放语义）
@@ -218,28 +218,28 @@ public class GameUserArchiveController : BaseController
                     Day = entity.Day,
                 },
             },
-            Energy = Branch(branches, "Energy"),
-            Board = Branch(branches, "Board"),
-            CacheItem = Branch(branches, "CacheItem"),
-            MainTask = Branch(branches, "MainTask"),
-            ItemUnlock = Branch(branches, "ItemUnlock"),
-            ShopItem = Branch(branches, "ShopItem"),
-            Shop = Branch(branches, "Shop"),
-            Inventory = Branch(branches, "Inventory"),
-            Item = Branch(branches, "Item"),
-            Tutorial = Branch(branches, "Tutorial"),
-            Orders = Branch(branches, "Orders"),
-            OrderMeta = Branch(branches, "OrderMeta"),
-            Misc = Branch(branches, "Misc"),
-            Bundle = Branch(branches, "Bundle"),
-            BundleMeta = Branch(branches, "BundleMeta"),
-            ActivityData = Branch(branches, "ActivityData"),
-            Profile = Branch(branches, "Profile"),
-            ReturnUser = Branch(branches, "ReturnUser"),
-            MainTaskMeta = Branch(branches, "MainTaskMeta"),
-            LocalRewards = Branch(branches, "LocalRewards"),
-            BiSync = Branch(branches, "BiSync"),
-            Notice = Branch(branches, "Notice"),
+            Energy = Branch(branches, ArchiveBranchFields.Energy),
+            Board = Branch(branches, ArchiveBranchFields.Board),
+            CacheItem = Branch(branches, ArchiveBranchFields.CacheItem),
+            MainTask = Branch(branches, ArchiveBranchFields.MainTask),
+            ItemUnlock = Branch(branches, ArchiveBranchFields.ItemUnlock),
+            ShopItem = Branch(branches, ArchiveBranchFields.ShopItem),
+            Shop = Branch(branches, ArchiveBranchFields.Shop),
+            Inventory = Branch(branches, ArchiveBranchFields.Inventory),
+            Item = Branch(branches, ArchiveBranchFields.Item),
+            Tutorial = Branch(branches, ArchiveBranchFields.Tutorial),
+            Orders = Branch(branches, ArchiveBranchFields.Orders),
+            OrderMeta = Branch(branches, ArchiveBranchFields.OrderMeta),
+            Misc = Branch(branches, ArchiveBranchFields.Misc),
+            Bundle = Branch(branches, ArchiveBranchFields.Bundle),
+            BundleMeta = Branch(branches, ArchiveBranchFields.BundleMeta),
+            ActivityData = Branch(branches, ArchiveBranchFields.ActivityData),
+            Profile = Branch(branches, ArchiveBranchFields.Profile),
+            ReturnUser = Branch(branches, ArchiveBranchFields.ReturnUser),
+            MainTaskMeta = Branch(branches, ArchiveBranchFields.MainTaskMeta),
+            LocalRewards = Branch(branches, ArchiveBranchFields.LocalRewards),
+            BiSync = Branch(branches, ArchiveBranchFields.BiSync),
+            Notice = Branch(branches, ArchiveBranchFields.Notice),
             CurrentTask = entity.CurrentTask,
             CurrentChapter = entity.CurrentChapter,
             OrderChapterId = entity.OrderChapterId,

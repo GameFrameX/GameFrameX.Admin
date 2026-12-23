@@ -70,7 +70,7 @@ public class GameUserSessionController : BaseController
         var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? authorization[7..] : string.Empty;
         var identity = await HttpContext.RequestServices.GetRequiredService<GameFrameX.Client.Api.Services.Auth.ClientApiTokenIssuer>().ValidateAsync(token);
         if (!identity.IsValid || identity.UserId != request.UserId || (identity.ApplicationId != 0 && identity.ApplicationId != applicationId))
-            throw new BadHttpRequestException("授权无效", 403);
+            { throw new BadHttpRequestException("授权无效", 403); }
         // 已注销账号保留旧协议拒绝码，不签发会话、不创建应用档案。
         var user = await _userRepository.GetFirstAsync(x => x.Id == request.UserId);
         if (user != null && user.Status == GameUserStatus.Deleted)
@@ -87,8 +87,8 @@ public class GameUserSessionController : BaseController
         try
         {
             if (_userRepository.Context.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
-                await _userRepository.Context.Queryable<GameUserEntity>().Where(x => x.Id == request.UserId)
-                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync();
+                { await _userRepository.Context.Queryable<GameUserEntity>().Where(x => x.Id == request.UserId)
+                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync(); }
             await new GameFrameX.Core.Middleware.ApplicationPlayerProfileService(_userRepository.Context).EnsureAsync(applicationId, request.UserId);
 
             // 版本过低：保留客户端拒绝码，不建立存档会话。
@@ -191,14 +191,14 @@ public class GameUserSessionController : BaseController
         {
             if (uploaded.TryGetValue(pair.Key, out var clientMd5) && clientMd5 == pair.Value.Md5)
             {
-                config[pair.Key] = new Dictionary<string, string> { ["md5"] = pair.Value.Md5, };
+                config[pair.Key] = new Dictionary<string, string> { [GameFrameX.Core.Service.Business.ServerConfigurationFields.Md5] = pair.Value.Md5, };
             }
             else
             {
                 config[pair.Key] = new Dictionary<string, object>
                 {
-                    ["md5"] = pair.Value.Md5,
-                    ["config"] = System.Text.Json.JsonDocument.Parse(pair.Value.Config).RootElement.Clone(),
+                    [GameFrameX.Core.Service.Business.ServerConfigurationFields.Md5] = pair.Value.Md5,
+                    [GameFrameX.Core.Service.Business.ServerConfigurationFields.Config] = System.Text.Json.JsonDocument.Parse(pair.Value.Config).RootElement.Clone(),
                 };
             }
         }

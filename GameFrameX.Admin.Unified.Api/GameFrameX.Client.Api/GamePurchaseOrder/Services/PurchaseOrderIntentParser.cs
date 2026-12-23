@@ -87,16 +87,16 @@ public static class PurchaseOrderIntentParser
 
         var digestInput = PurchaseOrderCanonicalJson.Canonicalize(JsonSerializer.SerializeToElement(new Dictionary<string, object?>
         {
-            ["protocolVersion"] = request.ProtocolVersion,
-            ["clientRequestId"] = requestKey.ToString("D"),
-            ["playerId"] = playerId.ToString(CultureInfo.InvariantCulture),
-            ["areaId"] = areaId.ToString(CultureInfo.InvariantCulture),
-            ["productId"] = productId,
-            ["offerKey"] = offerKey,
-            ["channel"] = channel,
-            ["catalogVersion"] = catalogVersion,
-            ["seasonId"] = seasonId,
-            ["selection"] = selectionJson == null ? null : JsonHelper.Deserialize<JsonElement>(selectionJson, JsonSerializerOptions.Default),
+            [PurchaseIntentFingerprintFields.ProtocolVersion] = request.ProtocolVersion,
+            [PurchaseIntentFingerprintFields.ClientRequestIdentifier] = requestKey.ToString("D"),
+            [PurchaseIntentFingerprintFields.PlayerIdentifier] = playerId.ToString(CultureInfo.InvariantCulture),
+            [PurchaseIntentFingerprintFields.AreaIdentifier] = areaId.ToString(CultureInfo.InvariantCulture),
+            [PurchaseIntentFingerprintFields.ProductIdentifier] = productId,
+            [PurchaseIntentFingerprintFields.OfferKey] = offerKey,
+            [PurchaseIntentFingerprintFields.Channel] = channel,
+            [PurchaseIntentFingerprintFields.CatalogVersion] = catalogVersion,
+            [PurchaseIntentFingerprintFields.SeasonIdentifier] = seasonId,
+            [PurchaseIntentFingerprintFields.Selection] = selectionJson == null ? null : JsonHelper.Deserialize<JsonElement>(selectionJson, JsonSerializerOptions.Default),
         }));
 
         return new PurchaseOrderIntent
