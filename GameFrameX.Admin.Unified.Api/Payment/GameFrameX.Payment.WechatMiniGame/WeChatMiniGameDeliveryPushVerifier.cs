@@ -34,36 +34,38 @@ public static class WeChatMiniGameDeliveryPushVerifier
     {
         try
         {
-            using var document = JsonDocument.Parse(body);
-            if (document.RootElement.TryGetProperty("Encrypt", out var encrypted))
+            using (var document = JsonDocument.Parse(body))
             {
-                if (string.IsNullOrEmpty(msgSignature) || string.IsNullOrEmpty(options.MessagePushEncodingAesKey))
+                if (document.RootElement.TryGetProperty(WeChatMiniGameDeliveryFields.Encrypt, out var encrypted))
                 {
-                    return new WeChatMiniGamePushVerification { Failure = "安全模式消息缺少 msg_signature 或未配置 EncodingAESKey" };
+                    if (string.IsNullOrEmpty(msgSignature) || string.IsNullOrEmpty(options.MessagePushEncodingAesKey))
+                    {
+                        return new WeChatMiniGamePushVerification { Failure = "安全模式消息缺少 msg_signature 或未配置 EncodingAESKey" };
+                    }
+
+                    var cipherText = encrypted.GetString() ?? string.Empty;
+                    var expected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, cipherText);
+                    if (!FixedTimeEquals(expected, msgSignature))
+                    {
+                        return new WeChatMiniGamePushVerification { Failure = "消息推送签名校验失败" };
+                    }
+
+                    return new WeChatMiniGamePushVerification
+                    {
+                        Success = true,
+                        Message = WeChatMiniGameSignature.DecryptPushMessage(options.MessagePushEncodingAesKey, cipherText, options.AppId),
+                    };
                 }
 
-                var cipherText = encrypted.GetString() ?? string.Empty;
-                var expected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, cipherText);
-                if (!FixedTimeEquals(expected, msgSignature))
+                if (!string.IsNullOrEmpty(options.MessagePushEncodingAesKey)) { return new WeChatMiniGamePushVerification { Failure = "该入口要求安全模式" }; }
+                var plaintextExpected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, null);
+                if (!FixedTimeEquals(plaintextExpected, signature))
                 {
                     return new WeChatMiniGamePushVerification { Failure = "消息推送签名校验失败" };
                 }
 
-                return new WeChatMiniGamePushVerification
-                {
-                    Success = true,
-                    Message = WeChatMiniGameSignature.DecryptPushMessage(options.MessagePushEncodingAesKey, cipherText, options.AppId),
-                };
+                return new WeChatMiniGamePushVerification { Success = true, Message = body };
             }
-
-            if (!string.IsNullOrEmpty(options.MessagePushEncodingAesKey)) return new WeChatMiniGamePushVerification { Failure = "该入口要求安全模式" };
-            var plaintextExpected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, null);
-            if (!FixedTimeEquals(plaintextExpected, signature))
-            {
-                return new WeChatMiniGamePushVerification { Failure = "消息推送签名校验失败" };
-            }
-
-            return new WeChatMiniGamePushVerification { Success = true, Message = body };
         }
         catch (Exception exception) when (exception is FormatException or JsonException or InvalidOperationException or CryptographicException)
         {
@@ -90,22 +92,24 @@ public static class WeChatMiniGameDeliveryPushVerifier
         string payEventSig;
         try
         {
-            using var document = JsonDocument.Parse(message);
-            var root = document.RootElement;
-            eventName = root.TryGetProperty("Event", out var eventElement) ? eventElement.GetString() ?? string.Empty : string.Empty;
-            if (eventName != WeChatMiniGameDeliveryEvents.InGameDeliveryEvent)
+            using (var document = JsonDocument.Parse(message))
             {
-                // 仅接受道具直购（游戏内）发货事件，其它事件类型直接拒绝。
-                return Failed("不支持的事件类型");
-            }
+                var root = document.RootElement;
+                eventName = root.TryGetProperty(WeChatMiniGameDeliveryFields.Event, out var eventElement) ? eventElement.GetString() ?? string.Empty : string.Empty;
+                if (eventName != WeChatMiniGameDeliveryEvents.InGameDeliveryEvent)
+                {
+                    // 仅接受道具直购（游戏内）发货事件，其它事件类型直接拒绝。
+                    return Failed("不支持的事件类型");
+                }
 
-            if (!root.TryGetProperty("MiniGame", out var miniGame))
-            {
-                return Failed("缺少 MiniGame 节点");
-            }
+                if (!root.TryGetProperty(WeChatMiniGameDeliveryFields.MiniGame, out var miniGame))
+                {
+                    return Failed("缺少 MiniGame 节点");
+                }
 
-            payload = miniGame.TryGetProperty("Payload", out var payloadElement) ? payloadElement.GetString() ?? string.Empty : string.Empty;
-            payEventSig = miniGame.TryGetProperty("PayEventSig", out var sigElement) ? sigElement.GetString() ?? string.Empty : string.Empty;
+                payload = miniGame.TryGetProperty(WeChatMiniGameDeliveryFields.Payload, out var payloadElement) ? payloadElement.GetString() ?? string.Empty : string.Empty;
+                payEventSig = miniGame.TryGetProperty(WeChatMiniGameDeliveryFields.PaymentEventSignature, out var sigElement) ? sigElement.GetString() ?? string.Empty : string.Empty;
+            }
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {
@@ -127,17 +131,19 @@ public static class WeChatMiniGameDeliveryPushVerifier
         try
         {
         // 验签通过后才解析载荷，取出订单号、金额、商品与交易号。
-            using var document = JsonDocument.Parse(payload);
-            var root = document.RootElement;
-            outTradeNo = root.TryGetProperty("OutTradeNo", out var tradeNo) ? tradeNo.GetString() ?? string.Empty : string.Empty;
-            actualPrice = root.TryGetProperty("GoodsInfo", out var goods) && goods.TryGetProperty("ActualPrice", out var price) && price.TryGetInt64(out var value) ? value : 0;
-            productId = root.TryGetProperty("GoodsInfo", out var goodsInfo) && goodsInfo.TryGetProperty("ProductId", out var product) ? product.GetString() ?? string.Empty : string.Empty;
-            transactionId = root.TryGetProperty("WeChatPayInfo", out var payInfo) && payInfo.TryGetProperty("TransactionId", out var transaction) ? transaction.GetString() ?? string.Empty : string.Empty;
-            payer = root.GetProperty("OpenId").GetString() ?? string.Empty;
-            // 道具数量必须为 1，且分区必须与配置一致。
-            if (goods.GetProperty("Quantity").GetInt32() != 1 || goods.GetProperty("ZoneId").GetString() != options.ZoneId)
-                return Failed("道具数量或分区不匹配");
-            env = root.TryGetProperty("Env", out var envElement) && envElement.TryGetInt32(out var envValue) ? envValue : -1;
+            using (var document = JsonDocument.Parse(payload))
+            {
+                var root = document.RootElement;
+                outTradeNo = root.TryGetProperty(WeChatMiniGameDeliveryFields.ExternalTradeNumber, out var tradeNo) ? tradeNo.GetString() ?? string.Empty : string.Empty;
+                actualPrice = root.TryGetProperty(WeChatMiniGameDeliveryFields.GoodsInfo, out var goods) && goods.TryGetProperty(WeChatMiniGameDeliveryFields.ActualPrice, out var price) && price.TryGetInt64(out var value) ? value : 0;
+                productId = root.TryGetProperty(WeChatMiniGameDeliveryFields.GoodsInfo, out var goodsInfo) && goodsInfo.TryGetProperty(WeChatMiniGameDeliveryFields.ProductIdentifier, out var product) ? product.GetString() ?? string.Empty : string.Empty;
+                transactionId = root.TryGetProperty(WeChatMiniGameDeliveryFields.WeChatPayInfo, out var payInfo) && payInfo.TryGetProperty(WeChatMiniGameDeliveryFields.TransactionIdentifier, out var transaction) ? transaction.GetString() ?? string.Empty : string.Empty;
+                payer = root.GetProperty(WeChatMiniGameDeliveryFields.OpenIdentifier).GetString() ?? string.Empty;
+                // 道具数量必须为 1，且分区必须与配置一致。
+                if (goods.GetProperty(WeChatMiniGameDeliveryFields.Quantity).GetInt32() != 1 || goods.GetProperty(WeChatMiniGameDeliveryFields.ZoneIdentifier).GetString() != options.ZoneId)
+                    { return Failed("道具数量或分区不匹配"); }
+                env = root.TryGetProperty(WeChatMiniGameDeliveryFields.Environment, out var envElement) && envElement.TryGetInt32(out var envValue) ? envValue : -1;
+            }
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {
@@ -183,7 +189,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
         if (!long.TryParse(timestamp, out _) || string.IsNullOrEmpty(nonce) || nonce.Length > 256 ||
             string.IsNullOrEmpty(echo) || echo.Length > 1024 ||
             !FixedTimeEquals(WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, null), signature))
-            return false;
+            { return false; }
         return true;
     }
 
@@ -196,91 +202,4 @@ public static class WeChatMiniGameDeliveryPushVerifier
     {
         return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(left), Encoding.UTF8.GetBytes(right));
     }
-}
-
-/// <summary>
-/// 消息推送验签结果。
-/// </summary>
-/// <remarks>
-/// Result of a message push verification.
-/// </remarks>
-public sealed class WeChatMiniGamePushVerification
-{
-    /// <summary>验签是否通过。</summary>
-    /// <remarks>Whether the verification passed.</remarks>
-    /// <value>验签是否通过 / Whether the verification passed</value>
-    public bool Success { get; init; }
-
-    /// <summary>失败原因，文案即微信应答里的 ErrMsg；成功时为 null。</summary>
-    /// <remarks>Failure reason, used verbatim as ErrMsg in the WeChat acknowledgement; null on success.</remarks>
-    /// <value>失败原因 / Failure reason</value>
-    public string? Failure { get; init; }
-
-    /// <summary>验签通过后的消息原文：明文模式为请求体，安全模式为解密结果。</summary>
-    /// <remarks>Message text after a successful verification: the request body in plaintext mode, the decrypted text in safe mode.</remarks>
-    /// <value>消息原文 / Message text</value>
-    public string? Message { get; init; }
-}
-
-/// <summary>
-/// 发货推送里由微信权威给出的支付事实。
-/// </summary>
-/// <remarks>
-/// Payment facts authoritatively provided by WeChat in a delivery push.
-/// </remarks>
-public sealed class WeChatMiniGameDeliveryFact
-{
-    /// <summary>渠道回调携带的商户单号（本服务生成的公开单号）。</summary>
-    /// <remarks>Merchant order number carried by the callback (the public order identifier issued here).</remarks>
-    /// <value>商户单号 / Merchant order number</value>
-    public string OutTradeNo { get; init; } = string.Empty;
-
-    /// <summary>实付金额（整数最小货币单位）。</summary>
-    /// <remarks>Amount paid in integer minor currency units.</remarks>
-    /// <value>实付金额（最小货币单位） / Amount paid in minor currency units</value>
-    public long AmountMinor { get; init; }
-
-    /// <summary>渠道交易号。</summary>
-    /// <remarks>Channel transaction identifier.</remarks>
-    /// <value>渠道交易号 / Channel transaction identifier</value>
-    public string TransactionId { get; init; } = string.Empty;
-
-    /// <summary>回调携带的商品编号。</summary>
-    /// <remarks>Product identifier carried by the callback.</remarks>
-    /// <value>商品编号 / Product identifier</value>
-    public string ProductId { get; init; } = string.Empty;
-
-    /// <summary>付款人摘要（由应用标识与 openid 派生）。</summary>
-    /// <remarks>Payer digest derived from the application identifier and the openid.</remarks>
-    /// <value>付款人摘要 / Payer digest</value>
-    public string PayerDigest { get; init; } = string.Empty;
-
-    /// <summary>由载荷 Env 推导的交易环境："sandbox" 或 "release"。</summary>
-    /// <remarks>Trade environment derived from the payload Env: "sandbox" or "release".</remarks>
-    /// <value>交易环境 / Trade environment</value>
-    public string Environment { get; init; } = string.Empty;
-}
-
-/// <summary>
-/// 发货事件校验结果。
-/// </summary>
-/// <remarks>
-/// Result of a delivery event verification.
-/// </remarks>
-public sealed class WeChatMiniGameDeliveryVerification
-{
-    /// <summary>校验是否通过。</summary>
-    /// <remarks>Whether the verification passed.</remarks>
-    /// <value>校验是否通过 / Whether the verification passed</value>
-    public bool Success { get; init; }
-
-    /// <summary>失败原因，文案即微信应答里的 ErrMsg；成功时为 null。</summary>
-    /// <remarks>Failure reason, used verbatim as ErrMsg in the WeChat acknowledgement; null on success.</remarks>
-    /// <value>失败原因 / Failure reason</value>
-    public string? Failure { get; init; }
-
-    /// <summary>校验通过后的支付事实；失败时为 null。</summary>
-    /// <remarks>Payment fact after a successful verification; null on failure.</remarks>
-    /// <value>支付事实 / Payment fact</value>
-    public WeChatMiniGameDeliveryFact? Fact { get; init; }
 }
