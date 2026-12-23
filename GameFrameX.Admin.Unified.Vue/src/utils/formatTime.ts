@@ -1,4 +1,4 @@
-import {locale, t} from '../i18n/index';
+import {locale} from '../i18n/index';
 
 // 季度本地化映射（Intl.DateTimeFormat 无标准 quarter 选项）
 const quarterLongMap: Record<string, string[]> = {

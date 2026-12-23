@@ -78,7 +78,6 @@ const {
   resolver,
   onFormSubmit,
   openDialog,
-  closeDialog,
   cancel,
   submit: doSubmit,
 } = useEditDialog({

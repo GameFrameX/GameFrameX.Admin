@@ -152,7 +152,7 @@
 <script lang="ts" setup name="systemEditJobTrigger">
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 
-import {reactive, ref, computed} from 'vue';
+import {reactive, computed} from 'vue';
 import type {WritableComputedRef} from 'vue';
 import {showWarning} from '../../../../utils/message.ts';
 

@@ -228,18 +228,6 @@
 </template>
 
 <script lang="ts" setup name="systemJob">
-import {
-  faCircleCheck,
-  faCirclePlus,
-  faClock,
-  faCoins,
-  faLink,
-  faPause,
-  faPenToSquare,
-  faPlay,
-  faTableCells,
-  faTrash
-} from '../../../utils/icons.ts';
 
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../utils/message.ts';

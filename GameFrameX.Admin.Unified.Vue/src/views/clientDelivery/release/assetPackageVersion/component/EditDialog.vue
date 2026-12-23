@@ -235,7 +235,7 @@ const onQuerySelectorAssetPackageName = async () => {
   queryParams.value.assetPackageName = res.data.data
 }
 
-const beforeOpen = (form: any, isEditor: boolean) => {
+const beforeOpen = (form: any) => {
 
 
   return form

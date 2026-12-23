@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts" name="SplitterMain">
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { defineAsyncComponent, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTagsViewRoutesStore } from '../../../stores/tagsViewRoutes'
 import { useThemeConfigStore } from '../../../stores/themeConfig'
@@ -36,9 +36,8 @@ const Footer = defineAsyncComponent(() => import('/@/layout/footer/index.vue'))
 const contentScrollRef = ref<HTMLElement>()
 
 const storesTagsViewRoutes = useTagsViewRoutesStore()
-const storesThemeConfig = useThemeConfigStore()
+useThemeConfigStore()
 const { isTagsViewCurrenFull } = storeToRefs(storesTagsViewRoutes)
-const { themeConfig } = storeToRefs(storesThemeConfig)
 
 </script>
 

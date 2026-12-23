@@ -130,7 +130,7 @@ import Checkbox from 'primevue/checkbox';
 import ScrollPanel from 'primevue/scrollpanel';
 import Tooltip from 'primevue/tooltip';
 import {reactive, computed, nextTick, ref, onMounted} from 'vue';
-import {showError, showSuccess, showWarning} from '../../utils/message';
+import {showError} from '../../utils/message';
 import Sortable from 'sortablejs';
 import {storeToRefs} from 'pinia';
 import {useThemeConfigStore} from '../../stores/themeConfig';
@@ -234,20 +234,6 @@ const onCheckChange = () => {
   const headers = props.columns.filter((v) => v.isCheck).length;
   state.checkListAll = headers === props.columns.length;
   state.checkListIndeterminate = headers > 0 && headers < props.columns.length;
-};
-const onSelectionChange = (val: EmptyObjectType[]) => {
-  state.selectlist = val;
-  emit('selectionChange', state.selectlist);
-};
-const onHandleSizeChange = (val: number) => {
-  state.page.pageSize = val;
-  onList();
-  emit('pageChange', state.page);
-};
-const onHandleCurrentChange = (val: number) => {
-  state.page.page = val;
-  onList();
-  emit('pageChange', state.page);
 };
 const onSortChange = (event: any) => {
   state.page.orderBy = event.sortField;

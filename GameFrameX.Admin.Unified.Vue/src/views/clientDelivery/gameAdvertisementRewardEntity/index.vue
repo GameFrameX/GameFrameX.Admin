@@ -117,9 +117,6 @@ const {
 
 const onPage = usePrimeTablePage(tableParams, onQuery)
 
-const onDetail = (row: any) => {
-  detailDialogRef.value?.openDialog(row)
-}
 
 const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'provider', header: t('message.gameBusiness.advertisementReward.provider'), width: '120px', bodyKey: 'provider'},

@@ -5,7 +5,7 @@
     :rules="rules" :defaultForm="defaultForm"
     :beforeOpen="beforeOpen" :beforeSubmit="beforeSubmit"
     scrollable @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <FormLabel name="areaId">{{ t('message.gameBusiness.mail.areaId') }}</FormLabel>
       <FormField name="areaId" v-slot="{ props: fProps, invalid, error }">
         <FieldHelp name="areaId" :label="t('message.gameBusiness.mail.areaId')" kind="select">

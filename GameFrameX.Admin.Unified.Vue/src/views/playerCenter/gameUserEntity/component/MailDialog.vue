@@ -85,7 +85,7 @@ const onFormSubmit = async ({valid}: { valid: boolean }) => {
   closeDialog()
 }
 
-const openDialog = (row: any) => {
+const openDialog = () => {
   formKey.value++
   dialogVisible.value = true
 }

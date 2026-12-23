@@ -1,6 +1,6 @@
 <template>
   <BaseEditDialog ref="dialogRef" :title="props.title" scrollable scrollMaxHeight="65vh" :addApi="gameAreaClassifyAddPost" :updateApi="gameAreaClassifyUpdatePost" :rules="rules" @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="64"/>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
       <TextField v-model="ruleForm.localizationKey" name="localizationKey" :label="t('message.gameBusiness.localizationKey')" :placeholder="t('message.gameBusiness.pleaseEnterLocalizationKey')" maxlength="512"/>
@@ -18,8 +18,6 @@
 
 <script lang="ts" setup>
 import {ref, computed} from 'vue'
-import FormField from '@primevue/forms/formfield'
-import Message from 'primevue/message'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../components/crud-form-fields'
 import { gameAreaClassifyAddPost, gameAreaClassifyUpdatePost } from '../../../../api/gameAreaClassify'

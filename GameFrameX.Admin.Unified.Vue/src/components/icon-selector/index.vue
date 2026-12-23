@@ -188,11 +188,6 @@ const onColClick = (v: string) => {
   suppressNextFocusShow = true;
   inputWidthRef.value?.focus();
 };
-const onClearFontIcon = () => {
-  state.fontIconPrefix = '';
-  emit('clear', state.fontIconPrefix);
-  emit('update:modelValue', state.fontIconPrefix);
-};
 const getInputWidth = () => {
   nextTick(() => {
     if (inputWidthRef.value) {

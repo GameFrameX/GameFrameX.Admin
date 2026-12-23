@@ -3,7 +3,7 @@
     :addApi="(params: any) => gameAnnouncementAddPost(params)"
     :updateApi="(params: any) => gameAnnouncementUpdatePost(params)"
     :rules="rules" :beforeOpen="beforeOpen" :beforeSubmit="beforeSubmit" :defaultForm="defaultForm" scrollable @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <FormLabel name="language">{{ t('message.gameBusiness.language') }}</FormLabel>
       <FormField name="language" v-slot="{ props: fProps, invalid, error }">
         <FieldHelp name="language" :label="t('message.gameBusiness.language')" kind="select">
@@ -87,7 +87,7 @@ const loadAreaOptions = async () => {
   areaIdOptions.value = (await gameAreaSelectStringPost({pageSize: MAX_SELECT_SIZE})).data.data ?? []
 }
 
-const beforeOpen = (form: any, isEditor: boolean) => {
+const beforeOpen = (form: any) => {
 
 
   loadAreaOptions()

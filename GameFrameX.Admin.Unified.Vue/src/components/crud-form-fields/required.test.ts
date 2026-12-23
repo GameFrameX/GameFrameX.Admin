@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { requiredFieldsKey } from '../form-label'
 import { SelectField, TextareaField, TextField } from './index'
 
-describe.each([TextField, TextareaField, SelectField])('CRUD 字段的必填标记', (Field) => {
+describe.each([TextField, TextareaField, SelectField])('CRUD 字段的必填标记 %#', (fieldComponent) => {
   function render(name: string, required?: boolean) {
-    return mount(Field, {
+    return mount(fieldComponent, {
       props: { name, label: '字段名称', ...(required === undefined ? {} : { required }) },
       global: {
         provide: { [requiredFieldsKey]: ref(new Set(['configuredRequired'])) },

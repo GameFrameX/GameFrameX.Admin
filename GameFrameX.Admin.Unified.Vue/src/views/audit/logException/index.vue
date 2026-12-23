@@ -77,7 +77,7 @@
 </template>
 
 <script lang="ts" setup name="systemExLog">
-import {faCircleInfo, faFolderOpen, faTrashCan} from '../../../utils/icons.ts';
+import {faFolderOpen, faTrashCan} from '../../../utils/icons.ts';
 
 import {onMounted, reactive} from 'vue';
 import {showConfirm, showSuccess} from '../../../utils/message.ts';

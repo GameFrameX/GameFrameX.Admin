@@ -38,10 +38,10 @@ import {auth} from '../../../../../utils/authFunction.ts';
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 
 import { gameAppAssetPackageVersionHistoryPagePost } from '../../../../../api/gameAppAssetPackageVersionHistory';
-import { gameAppAssetPackageVersionUpdatePost, gameAppAssetPackageVersionReturnPost } from "../../../../../api/gameAppAssetPackageVersion";
+import { gameAppAssetPackageVersionReturnPost } from "../../../../../api/gameAppAssetPackageVersion";
 import {usePrimeTablePage} from '../../../../../composables';
 
-const emit = defineEmits(["reloadTable"]);
+defineEmits(["reloadTable"]);
 const dialogVisible = ref(false);
 const loading = ref(false);
 const tableData = ref<any>([]);
@@ -93,17 +93,7 @@ const restoreGameAppAssetPackageVersionHistory = async (row: any) => {
   closeDialog();
 };
 
-// 改变页面容量
-const onSizeChange = (val: number) => {
-  tableParams.value.pageSize = val;
-  onQuery();
-};
 
-// 改变页码序号
-const onCurrentChange = (val: number) => {
-  tableParams.value.page = val;
-  onQuery();
-};
 
 onQuery();
 

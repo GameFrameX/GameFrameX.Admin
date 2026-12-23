@@ -194,7 +194,7 @@ const bacthDelete = async () => {
   const ids = state.selectlist.map((item) => {
     return item.id;
   });
-  var res = await systemConfigBatchDeletePost(ids);
+  await systemConfigBatchDeletePost(ids);
   state.selectlist = [];
   tableParams.value.page = 1;
   onQuery();

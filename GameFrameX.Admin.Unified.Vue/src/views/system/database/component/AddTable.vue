@@ -132,7 +132,6 @@
 
 <script lang="ts" setup name="systemAddTable">
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import { faArrowDown, faArrowUp, faPlus, faTrash } from '../../../../utils/icons.ts';
 
 import {computed, reactive, ref} from 'vue';
 import {showError} from '../../../../utils/message.ts';

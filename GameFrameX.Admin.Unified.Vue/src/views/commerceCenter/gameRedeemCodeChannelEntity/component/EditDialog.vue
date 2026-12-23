@@ -8,7 +8,7 @@
     :beforeOpen="beforeOpen"
     @reloadTable="emit('reloadTable')"
   >
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="64"/>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
       <FormLabel name="roleUsageLimit">{{ t('message.gameBusiness.redeemcode.roleUsageLimit') }}</FormLabel>
@@ -45,7 +45,7 @@ const rules = {
   description: [{required: true, message: t('message.gameBusiness.pleaseEnterDescription'), trigger: 'blur'}],
 }
 
-const beforeOpen = (form: any, isEditor: boolean) => {
+const beforeOpen = (form: any) => {
 
 
   // 每角色可用次数：缺省回退 0（默认值；后端未返回字段时保证新建/编辑回显一致）

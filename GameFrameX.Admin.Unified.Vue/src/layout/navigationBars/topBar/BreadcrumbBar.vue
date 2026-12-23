@@ -24,8 +24,7 @@ import Breadcrumb from 'primevue/breadcrumb';
 
 // 定义变量内容
 const stores = useRoutesListStore();
-const storesThemeConfig = useThemeConfigStore();
-const {themeConfig} = storeToRefs(storesThemeConfig);
+useThemeConfigStore();
 const {routesList} = storeToRefs(stores);
 const route = useRoute();
 const router = useRouter();
@@ -58,10 +57,6 @@ const isShowBreadcrumb = computed(() => {
 const onBreadcrumbClick = (v: RouteItem) => {
   const {redirect} = v;
   if (redirect) router.push(redirect);
-};
-// 展开/收起左侧菜单点击
-const onThemeConfigChange = () => {
-  themeConfig.value.isCollapse = !themeConfig.value.isCollapse;
 };
 // 处理面包屑数据
 const getBreadcrumbList = (arr: RouteItems) => {

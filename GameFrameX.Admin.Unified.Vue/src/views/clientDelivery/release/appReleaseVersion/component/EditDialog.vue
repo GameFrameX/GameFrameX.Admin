@@ -153,7 +153,7 @@ const onPackageQuery = async () => {
   querySelections.value.package = buildPackageOptions(res.data?.data || [])
 }
 
-const beforeOpen = (form: any, isEditor: boolean) => {
+const beforeOpen = (form: any) => {
 
 
   return form

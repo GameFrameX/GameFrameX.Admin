@@ -1,6 +1,6 @@
 import type {App} from 'vue';
 import {authDirective} from './authDirective';
-import {wavesDirective, dragDirective, reclickDirective} from './customDirective';
+import {wavesDirective, reclickDirective} from './customDirective';
 import {blockLoading} from './blockLoading';
 
 /**

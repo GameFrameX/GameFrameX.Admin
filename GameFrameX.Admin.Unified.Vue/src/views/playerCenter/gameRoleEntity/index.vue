@@ -62,7 +62,6 @@ import {usePrimeTablePage} from '../../../composables'
 
 import editDialog from '/@/views/playerCenter/gameRoleEntity/component/EditDialog.vue'
 import { gameRolePagePost, gameRoleSyncPost, gameRoleUpdateToSandBoxPost, gameRoleUpdateToUnSandBoxPost } from '../../../api/gameRole'
-import { gameRoleSelectStringPost } from '../../../api/gameRole'
 import { gameAreaSelectStringPost } from '../../../api/gameArea'
 import {MAX_SELECT_SIZE} from '../../../constants/pagination.ts'
 
@@ -169,15 +168,6 @@ const customActions: CrudAction[] = [
   },
 ]
 
-const userList = ref<any>([])
-const onUserSearch = async (query: string) => {
-  if (query) {
-    const res = await gameRoleSelectStringPost({ searchKey: query, pageSize: MAX_SELECT_SIZE })
-    userList.value = res.data.data ?? []
-  } else {
-    userList.value = []
-  }
-}
 
 const areaList = ref<any>([])
 const areaOptions = computed(() =>

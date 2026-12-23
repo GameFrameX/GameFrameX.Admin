@@ -146,7 +146,7 @@ export function useTagsContextMenu(deps: UseTagsContextMenuDeps) {
   const onCurrentContextmenuClick = async (item: RouteItem) => {
     item.commonUrl = transUrlParams(item);
     if (!getCurrentRouteItem(item)) return showWarning(t('message.layout.tagsView.invalidPathWarning'));
-    const {path, name, params, query, meta, url} = getCurrentRouteItem(item);
+    const {path, name, params, query, meta} = getCurrentRouteItem(item);
     switch (item.contextMenuClickId) {
       case 0: {
         await refreshCurrentTagsView(meta.isDynamic ? {name, params} : {path, query});

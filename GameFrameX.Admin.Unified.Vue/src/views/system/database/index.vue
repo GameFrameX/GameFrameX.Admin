@@ -84,7 +84,6 @@
 </template>
 
 <script lang="ts" setup name="systemDatabase">
-import { faPenToSquare, faPlus, faTrash } from '../../../utils/icons.ts';
 
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess, showError} from '../../../utils/message.ts';

@@ -2,7 +2,7 @@
   <BaseEditDialog ref="dialogRef" :title="props.title" scrollable scrollMaxHeight="65vh"
                   :addApi="gameOrderAddPost" :updateApi="gameOrderUpdatePost" :rules="rules"
                   @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <FormLabel name="status">{{ t('message.gameBusiness.order.orderStatus') }}</FormLabel>
       <FormField name="status" v-slot="{ props: fProps, invalid, error }">
         <FieldHelp name="status" :label="t('message.gameBusiness.order.orderStatus')" kind="select">

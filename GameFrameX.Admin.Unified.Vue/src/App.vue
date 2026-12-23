@@ -26,7 +26,6 @@ import {storeToRefs} from 'pinia';
 import {useThemeConfigStore} from './stores/themeConfig';
 import other from './utils/other';
 import Watermark from './utils/watermark';
-import mittBus from './utils/mitt';
 // 登录页语言切换/首访浏览器检测的 store 固化入口（见 onMounted）
 import {syncLocaleToStore} from './i18n/index';
 import Toast from 'primevue/toast';

@@ -54,12 +54,10 @@ import {useTagsViewScroll} from './composables/useTagsViewScroll';
 const Contextmenu = defineAsyncComponent(() => import('/@/layout/navigationBars/tagsView/ContextMenu.vue'));
 
 // 定义变量内容
-const storesThemeConfig = useThemeConfigStore();
+useThemeConfigStore();
 const storesTagsViewRoutes = useTagsViewRoutesStore();
-const storesRoutesList = useRoutesListStore();
-const {themeConfig} = storeToRefs(storesThemeConfig);
+useRoutesListStore();
 const {tagsViewRoutes, tagsViewList} = storeToRefs(storesTagsViewRoutes);
-const {routesList} = storeToRefs(storesRoutesList);
 const storesKeepALiveNames = useKeepAliveNamesStore();
 const route = useRoute();
 const router = useRouter();
@@ -85,10 +83,6 @@ const contextmenuRef = ref();
 
 // 动态设置 tagsView 风格样式
 const setTagsStyle = computed(() => 'tags-style-one');
-// 获取布局配置信息
-const getThemeConfig = computed(() => {
-  return themeConfig.value;
-});
 // 设置 tagsView 高亮
 const isActive = (v: RouteItem) => {
   return v.path === state.routePath;
@@ -131,29 +125,6 @@ const initTagsView = async () => {
   await addTagsView(route.path, <RouteToFrom>route);
   // 初始化当前元素(li)的下标
   getTagsRefsIndex(state.routePath);
-};
-// 处理可开启多标签详情，单标签详情（动态路由（xxx/:id/:name"），普通路由处理）
-const solveAddTagsView = async (path: string, to?: RouteToFrom) => {
-  let isDynamicPath = to?.meta?.isDynamic ? to.meta.isDynamicPath : path;
-  let current = tagsViewList.value.filter(
-      (v: RouteItem) =>
-          v.path === isDynamicPath &&
-          isObjectValueEqual(
-              to?.meta?.isDynamic ? (v.params ? v.params : null) : v.query ? v.query : null,
-              to?.meta?.isDynamic ? (to?.params ? to?.params : null) : to?.query ? to?.query : null
-          )
-  );
-  if (current.length <= 0) {
-    // 防止：Avoid app logic that relies on enumerating keys on a component instance. The keys will be empty in production mode to avoid performance overhead.
-    let findItem = state.tagsViewRoutesList.find((v: RouteItem) => v.path === isDynamicPath);
-    if (!findItem) return false;
-    if (findItem.meta.isAffix) return false;
-    if (findItem.meta.isLink && !findItem.meta.isIframe) return false;
-    to?.meta?.isDynamic ? (findItem.params = to.params) : (findItem.query = to?.query);
-    findItem.url = setTagsViewHighlight(findItem);
-    tagsViewList.value.push({...findItem});
-    await storesKeepALiveNames.addCachedView(findItem);
-  }
 };
 // 处理单标签时，第二次的值未覆盖第一次的 tagsViewList 值
 const singleAddTagsView = (path: string, to?: RouteToFrom) => {

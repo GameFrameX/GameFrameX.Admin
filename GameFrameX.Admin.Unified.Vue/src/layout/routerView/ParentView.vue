@@ -33,11 +33,10 @@ const Iframes = defineAsyncComponent(() => import('/@/layout/routerView/IframesV
 const route = useRoute();
 const router = useRouter();
 const storesKeepAliveNames = useKeepAliveNamesStore();
-const storesThemeConfig = useThemeConfigStore();
+useThemeConfigStore()
 const storesTagsViewRoutes = useTagsViewRoutesStore();
 const application = useApplicationStore();
 const {cachedViews} = storeToRefs(storesKeepAliveNames);
-const {themeConfig} = storeToRefs(storesThemeConfig);
 const {tagsViewList} = storeToRefs(storesTagsViewRoutes);
 const state = reactive<ParentViewState>({
   refreshRouterViewKey: '',

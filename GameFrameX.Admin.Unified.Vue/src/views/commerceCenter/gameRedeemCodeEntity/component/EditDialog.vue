@@ -167,7 +167,7 @@ const onRewardTemplateChange = async (event?: any) => {
   ruleForm.contents = parseRewardItems(snapshot?.rewardItemsJson)
 }
 
-const beforeOpen = (form: any, isEditor: boolean) => {
+const beforeOpen = (form: any) => {
   selectedRewardTemplateId.value = undefined
   form.contents = parseRewardItems(form.contents)
 

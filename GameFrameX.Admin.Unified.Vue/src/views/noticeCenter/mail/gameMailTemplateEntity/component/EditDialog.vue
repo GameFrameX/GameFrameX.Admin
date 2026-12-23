@@ -5,7 +5,7 @@
     :rules="rules" :defaultForm="defaultForm"
     :beforeOpen="beforeOpen" :beforeSubmit="beforeSubmit"
     scrollable @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.mail.pleaseEnterTemplateName')" maxlength="32"/>
       <TextField v-model="ruleForm.titleTemplate" name="titleTemplate" :label="t('message.gameBusiness.mail.titleTemplate')" :placeholder="t('message.gameBusiness.mail.pleaseEnterTitleTemplate')" maxlength="512"/>
       <FormLabel name="defaultMailType">{{ t('message.gameBusiness.mail.defaultMailType') }}</FormLabel>

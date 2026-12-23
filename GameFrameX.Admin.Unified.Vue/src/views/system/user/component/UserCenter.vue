@@ -189,7 +189,7 @@
 </template>
 
 <script lang="ts" setup name="systemUserCenter">
-import { faArrowsRotate, faCircleCheck, faCloudArrowUp, faPenToSquare } from '../../../../utils/icons.ts';
+import { faArrowsRotate, faCircleCheck, faPenToSquare } from '../../../../utils/icons.ts';
 import NarrowScreenHint from '/@/components/narrow-screen-hint/index.vue';
 
 import {computed, onMounted, onBeforeUnmount, watch, reactive, ref} from 'vue';

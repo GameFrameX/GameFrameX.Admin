@@ -81,7 +81,7 @@ const state = reactive({
         },
       },
       insertImage: {
-        checkImage(src: string, alt: string, href: string): boolean | string | undefined {
+        checkImage(src: string): boolean | string | undefined {
           if (src.indexOf('http') !== 0) {
             return t('message.common.message.imageUrlMustStartWithHttp');
           }

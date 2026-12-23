@@ -1,6 +1,6 @@
 <template>
   <BaseEditDialog ref="dialogRef" :title="props.title" :addApi="gameGoodsAddPost" :updateApi="gameGoodsUpdatePost" :rules="rules" :beforeOpen="beforeOpen" @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <FormLabel name="configId">{{ t('message.gameBusiness.goods.configId') }}</FormLabel>
       <FormField name="configId" v-slot="{ props: fProps, invalid, error }">
         <FieldHelp name="configId" :label="t('message.gameBusiness.goods.configId')" kind="number">

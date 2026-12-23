@@ -3,7 +3,7 @@
     :addApi="gameBannerAnnouncementAddPost"
     :updateApi="gameBannerAnnouncementUpdatePost"
     :rules="rules" scrollable :beforeOpen="beforeOpen" :beforeSubmit="beforeSubmit" @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <FormLabel name="areaId">{{ t('message.gameBusiness.mail.areaId') }}</FormLabel>
       <FormField name="areaId" v-slot="{ props: fProps, invalid, error }">
         <FieldHelp name="areaId" :label="t('message.gameBusiness.mail.areaId')" kind="select">
@@ -89,7 +89,7 @@ const loadAreaList = async () => {
   areaIdOptions.value = (await gameAreaSelectStringPost({pageSize: MAX_SELECT_SIZE})).data.data ?? []
 }
 
-const beforeOpen = (form: any, isEditor: boolean) => {
+const beforeOpen = (form: any) => {
 
 
   loadAreaList()

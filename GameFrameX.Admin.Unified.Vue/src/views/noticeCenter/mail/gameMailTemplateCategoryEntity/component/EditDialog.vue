@@ -1,6 +1,6 @@
 <template>
   <BaseEditDialog ref="dialogRef" :title="props.title" :addApi="gameMailTemplateCategoryAddPost" :updateApi="gameMailTemplateCategoryUpdatePost" :rules="rules" :defaultForm="defaultForm" :beforeOpen="beforeOpen" @reloadTable="emit('reloadTable')">
-    <template #default="{ ruleForm, isEditor }">
+    <template #default="{ ruleForm }">
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="32"/>
       <TextField v-model="ruleForm.icon" name="icon" :label="t('message.gameBusiness.goods.icon')" :placeholder="t('message.gameBusiness.goods.pleaseEnterIcon')" maxlength="256"/>
       <FormLabel name="sort">{{ t('message.gameBusiness.goods.sort') }}</FormLabel>
@@ -40,7 +40,7 @@ const rules = {
 
 const defaultForm = () => ({isEnabled: true, sort: 0})
 
-const beforeOpen = (form: any, isEditor: boolean) => {
+const beforeOpen = (form: any) => {
 
 
   form.isEnabled = isEnabled(form)

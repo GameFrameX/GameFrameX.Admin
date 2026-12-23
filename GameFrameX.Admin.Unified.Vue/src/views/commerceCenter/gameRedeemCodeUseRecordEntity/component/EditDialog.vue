@@ -6,7 +6,7 @@
     :updateApi="(params: any) => gameRedeemCodeUseRecordUpdatePost(params)"
     @reloadTable="emit('reloadTable')"
   >
-    <template #default="{ ruleForm }">
+    <template #default>
     </template>
   </BaseEditDialog>
 </template>
