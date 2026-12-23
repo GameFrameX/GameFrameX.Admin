@@ -46,9 +46,9 @@ public static class SqlSugarSetup
         // （ModuleInitializer）安装 StaticConfig.CustomSnowFlakeFunc，覆盖未装配本类的路径（Hub / Client /
         // 测试进程）；此处不再接线 SnowFlakeSingle 内置 IdWorker。
 
-        var connectionConfig = configuration.GetSection("DbConnection").Get<DbConnectionConfig>() ?? new DbConnectionConfig();
+        var connectionConfig = configuration.GetSection(DbConnectionConfig.SectionKey).Get<DbConnectionConfig>() ?? new DbConnectionConfig();
         MainDatabaseConnectionGuard.EnsureMainDatabase(connectionConfig);
-        var enableConsoleSql = configuration.GetValue("DbConnection:EnableConsoleSql", false);
+        var enableConsoleSql = configuration.GetValue(DbConnectionConfig.SectionKey + ":EnableConsoleSql", false);
 
         SetDbConfig(connectionConfig);
 
@@ -160,14 +160,14 @@ public static class SqlSugarSetup
                             entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
                         }
                     }
-                    else if (entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
+                    else { if (entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
                     {
                         var createUserName = ((dynamic)entityInfo.EntityValue).CreatedName;
                         if (string.IsNullOrEmpty(createUserName))
                         {
                             entityInfo.SetValue(GetCurrentUserDisplayName(httpContextAccessor));
                         }
-                    }
+                    } }
 
                 }
             }
@@ -178,10 +178,10 @@ public static class SqlSugarSetup
                 {
                     entityInfo.SetValue(httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.UserId)?.Value);
                 }
-                else if (entityInfo.PropertyName == nameof(EntityBasic.UpdatedName))
+                else { if (entityInfo.PropertyName == nameof(EntityBasic.UpdatedName))
                 {
                     entityInfo.SetValue(GetCurrentUserDisplayName(httpContextAccessor));
-                }
+                } }
             }
         };
 
@@ -230,11 +230,11 @@ public static class SqlSugarSetup
                 beforeList = FilterDiffTables(beforeList, changedMap);
                 afterList = FilterDiffTables(afterList, changedMap);
             }
-            else if (u.DiffType == DiffType.insert && afterList != null)
+            else { if (u.DiffType == DiffType.insert && afterList != null)
             {
                 // Insert：保留全字段，并写入快照
                 snapshot = Json.Serialize(afterList);
-            }
+            } }
             // DeleteAsync：保留 BeforeData 全字段，不加快照（无 AfterData）
 
             var http = new HttpContextAccessor().HttpContext;
@@ -248,12 +248,12 @@ public static class SqlSugarSetup
 
             LogDiffFields logDiff = applicationId is > 0 && !string.IsNullOrWhiteSpace(sourceModule)
                 ? new LogDiffEntity { EventScope = "Application", ApplicationId = applicationId, SourceModule = sourceModule }
-                : new SystemLogDiffEntity { EventScope = http?.Items["AuthorizedPlatformAction"] is true ? "Global" : "Unknown" };
+                : new SystemLogDiffEntity { EventScope = http?.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] is true ? "Global" : "Unknown" };
             FillDiffLogFields(logDiff, u, config, beforeList, afterList, snapshot);
             if (logDiff is LogDiffEntity applicationLog)
-                db.Insertable(applicationLog).ExecuteCommand();
+                { db.Insertable(applicationLog).ExecuteCommand(); }
             else
-                db.Insertable((SystemLogDiffEntity)logDiff).ExecuteCommand();
+                { db.Insertable((SystemLogDiffEntity)logDiff).ExecuteCommand(); }
             var serialized = Json.Serialize(logDiff);
 
             Console.ForegroundColor = ConsoleColor.Red;
@@ -381,8 +381,8 @@ public static class SqlSugarSetup
         OwnershipMigration.OwnershipMigrationDatabaseGate.EnsureReady(config);
         var platformBaseline = OwnershipMigration.OwnershipMigrationPlatformBaseline.Inspect(dbProvider);
         if (platformBaseline.HasBlockingDifferences)
-            throw new InvalidOperationException("平台菜单结构不完整，请通过维护入口核对：" + string.Join(";",
-                platformBaseline.Differences.Select(item => item.Table + "/" + item.Key + "/" + item.Code)));
+            { throw new InvalidOperationException("平台菜单结构不完整，请通过维护入口核对：" + string.Join(";",
+                platformBaseline.Differences.Select(item => item.Table + "/" + item.Key + "/" + item.Code))); }
 
         // Journal Mode 连接串关键字为 Microsoft.Data.Sqlite 6.0+ 专属，低版本包环境启动即报不支持；
         // 统一改用 PRAGMA 开启 WAL（WAL 持久存于库文件头，此处执行一次即对四个 host 长期生效）
@@ -421,12 +421,12 @@ public static class SqlSugarSetup
                 _ = SqlSugarEntityBoundary.GetOwnership(entityType);
                 // 应用业务样例没有可信目标应用；普通启动只补平台种子，不制造零归属业务数据。
                 // 明确应用的数据只能经应用创建或维护入口建立。
-                if (entityType.GetProperty("ApplicationId") != null)
-                    continue;
+                if (entityType.GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember) != null)
+                    { continue; }
 
 
                 var instance = Activator.CreateInstance(seedType);
-                var hasDataMethod = seedType.GetMethod("HasData");
+                var hasDataMethod = seedType.GetMethod(nameof(ISqlSugarEntitySeedData<object>.HasData));
                 var seedData = ((IEnumerable?)hasDataMethod?.Invoke(instance, null))?.Cast<object>();
                 if (seedData == null)
                 {

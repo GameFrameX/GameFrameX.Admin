@@ -25,20 +25,20 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     private static Func<T, long> BuildApplicationReader()
     {
         var entity = Expression.Parameter(typeof(T), "entity");
-        return Expression.Lambda<Func<T, long>>(Expression.Property(entity, "ApplicationId"), entity).Compile();
+        return Expression.Lambda<Func<T, long>>(Expression.Property(entity, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), entity).Compile();
     }
 
     private static Action<T, long> BuildApplicationWriter()
     {
         var entity = Expression.Parameter(typeof(T), "entity");
         var applicationId = Expression.Parameter(typeof(long), "applicationId");
-        return Expression.Lambda<Action<T, long>>(Expression.Assign(Expression.Property(entity, "ApplicationId"), applicationId), entity, applicationId).Compile();
+        return Expression.Lambda<Action<T, long>>(Expression.Assign(Expression.Property(entity, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), applicationId), entity, applicationId).Compile();
     }
 
     /// <summary>按真实实体分类校验写动作；后台调用必须携带持久化的应用、发起账号与原始路由。</summary>
     protected async Task<long?> RequireMutationApplicationAsync(string action, long? applicationId = null, long? userId = null, string? route = null)
     {
-        if (!HasDirectApplicationOwnership && !HasParentApplicationOwnership) return null;
+        if (!HasDirectApplicationOwnership && !HasParentApplicationOwnership) { return null; }
         route ??= $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}";
         var httpContext = new HttpContextAccessor().HttpContext;
         if (httpContext != null)
@@ -47,7 +47,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
             if (!HttpMethods.IsPost(httpContext.Request.Method) || endpoint?.RoutePattern.RawText == null
                 || !string.Equals(GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText),
                     GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath(route), StringComparison.OrdinalIgnoreCase))
-                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+                { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         }
         return await ApplicationMutationGuard.RequireAsync(Repository.Context, route, applicationId, userId);
     }
@@ -56,7 +56,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     protected static Expression<Func<T, bool>> ApplicationCondition(long applicationId)
     {
         var entity = Expression.Parameter(typeof(T), "entity");
-        return Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(entity, "ApplicationId"), Expression.Constant(applicationId)), entity);
+        return Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(entity, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), Expression.Constant(applicationId)), entity);
     }
 
     /// <summary>在任何业务 hook 或副作用前校验原行，软删除和跨应用行统一隐藏。</summary>
@@ -70,13 +70,13 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         }
         // 停用行必须仍可被更新（重新启用）；软删行一律隐藏，因此显式补回软删条件。
         var query = Repository.AsQueryable().ClearFilter<ISafeEnabledFilter>().Where(entity => entity.Id == id && entity.IsDeleted == false);
-        if (applicationId.HasValue) query = query.Where(ApplicationCondition(applicationId.Value));
+        if (applicationId.HasValue) { query = query.Where(ApplicationCondition(applicationId.Value)); }
         var entity = await query.FirstAsync();
         if (entity == null)
-            throw applicationId.HasValue
+            { throw applicationId.HasValue
                 ? BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404)
-                : BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        if (applicationId.HasValue) ApplicationMutationGuard.RequireSameApplication(applicationId.Value, ReadApplicationId!(entity));
+                : BusinessError.Oh(CommonErrorCode.RecordNotFound); }
+        if (applicationId.HasValue) { ApplicationMutationGuard.RequireSameApplication(applicationId.Value, ReadApplicationId!(entity)); }
         return entity;
     }
 
@@ -84,16 +84,16 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     protected async Task<TResult> InMutationTransactionAsync<TResult>(Func<Task<TResult>> mutation)
     {
         var ownsTransaction = (HasDirectApplicationOwnership || HasParentApplicationOwnership) && Repository.Context.Ado.Transaction == null;
-        if (ownsTransaction) await Repository.Context.Ado.BeginTranAsync();
+        if (ownsTransaction) { await Repository.Context.Ado.BeginTranAsync(); }
         try
         {
             var result = await mutation();
-            if (ownsTransaction) await Repository.Context.Ado.CommitTranAsync();
+            if (ownsTransaction) { await Repository.Context.Ado.CommitTranAsync(); }
             return result;
         }
         catch
         {
-            if (ownsTransaction) await Repository.Context.Ado.RollbackTranAsync();
+            if (ownsTransaction) { await Repository.Context.Ado.RollbackTranAsync(); }
             throw;
         }
     }
@@ -143,9 +143,9 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         return await InMutationTransactionAsync(async () =>
         {
             var entity = input.Adapt<T>();
-            if (HasDirectApplicationOwnership && applicationId.HasValue) WriteApplicationId!(entity, applicationId.Value);
+            if (HasDirectApplicationOwnership && applicationId.HasValue) { WriteApplicationId!(entity, applicationId.Value); }
             if (HasParentApplicationOwnership && applicationId.HasValue)
-                await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value);
+                { await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value); }
             // DTO 的空版本不能覆盖实体插入版本，否则首次乐观锁更新无法匹配。
             entity.RowVersion ??= 0;
             await Repository.InsertWithDiffLogAsync(entity);
@@ -182,9 +182,9 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
                 .Where(row => row.Id == entity.Id && row.IsDeleted == false)
                 .IgnoreColumns(true).EnableDiffLogEvent()
                 .UpdateColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId, });
-            if (HasDirectApplicationOwnership) update = update.Where(ApplicationCondition(applicationId.Value));
+            if (HasDirectApplicationOwnership) { update = update.Where(ApplicationCondition(applicationId.Value)); }
             var rows = await update.ExecuteCommandWithOptLockAsync(true);
-            if (rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
             return true;
         });
     }
@@ -208,9 +208,9 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
             var entity = await RequireMutationEntityAsync(input.Id, applicationId);
             input.Adapt(entity);
             entity.Id = input.Id;
-            if (HasDirectApplicationOwnership && applicationId.HasValue) WriteApplicationId!(entity, applicationId.Value);
+            if (HasDirectApplicationOwnership && applicationId.HasValue) { WriteApplicationId!(entity, applicationId.Value); }
             if (HasParentApplicationOwnership && applicationId.HasValue)
-                await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value);
+                { await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value); }
             ApplyUpdateAudit(entity);
             var update = Repository.Context.Updateable(entity)
                 .IgnoreColumns(m => new { m.CreatedTime, m.CreatedId, m.CreatedName, })
@@ -218,10 +218,10 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
             if (applicationId.HasValue)
             {
                 update = update.Where(row => row.Id == entity.Id && row.IsDeleted == false);
-                if (HasDirectApplicationOwnership) update = update.Where(ApplicationCondition(applicationId.Value));
+                if (HasDirectApplicationOwnership) { update = update.Where(ApplicationCondition(applicationId.Value)); }
             }
             var rows = await update.ExecuteCommandWithOptLockAsync(true);
-            if (applicationId.HasValue && rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (applicationId.HasValue && rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
             return entity;
         });
     }
@@ -258,7 +258,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     {
         var entity = await (await ReadQueryAsync(CrudActionRoutes.Detail, "GET")).Where(u => u.Id == input.Id).FirstAsync();
         if (entity == null && ApplicationReadQuery.Supports(typeof(T)))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         return entity;
     }
 }

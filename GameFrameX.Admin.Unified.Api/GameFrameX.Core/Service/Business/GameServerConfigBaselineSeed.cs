@@ -40,8 +40,8 @@ public static class GameServerConfigBaselineSeed
                     records.Add(new GameAppServerConfigEntity
                     {
                         Key = property.Name,
-                        Config = entry.GetProperty("config").GetRawText(),
-                        Md5 = entry.GetProperty("md5").GetString() ?? string.Empty,
+                        Config = entry.GetProperty(ServerConfigurationFields.Config).GetRawText(),
+                        Md5 = entry.GetProperty(ServerConfigurationFields.Md5).GetString() ?? string.Empty,
                         Enabled = true,
                         Description = "原厂出厂基线（种子）",
                         CreatedTime = SeedTime,

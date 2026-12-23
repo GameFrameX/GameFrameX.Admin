@@ -144,9 +144,9 @@ public class ApplicationService : BaseSystemService
         var context = new HttpContextAccessor().HttpContext;
         if (context != null)
         {
-            context.Items["AuthorizedPlatformAction"] = true;
-            context.Items.Remove("AuthorizedApplicationId");
-            context.Items.Remove("AuthorizedSourceModule");
+            context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] = true;
+            context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey);
+            context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey);
         }
 
         return new MyApplicationListResponse

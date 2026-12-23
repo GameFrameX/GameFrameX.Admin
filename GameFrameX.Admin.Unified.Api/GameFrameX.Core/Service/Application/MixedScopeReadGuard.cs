@@ -19,7 +19,7 @@ public static class MixedScopeReadGuard
         var actualRoute = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
         if (actualRoute == null || !context.Request.Method.Equals(method, StringComparison.OrdinalIgnoreCase)
             || !ApiEndpointIdentity.NormalizeRoutePath(actualRoute).Equals(entry.RoutePath, StringComparison.OrdinalIgnoreCase))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         if (!new CurrentUserContext(new HttpContextAccessor()).SuperAdmin)
         {
             var menus = await database.Queryable<UserRoleEntity>()
@@ -28,11 +28,11 @@ public static class MixedScopeReadGuard
                 .Where((binding, role, menu) => binding.UserId == userId && role.Usage == RoleUsageEnum.Platform
                     && role.IsEnabled == true && role.IsDeleted == false)
                 .Select((binding, role, menu) => menu.MenuId).ToListAsync();
-            if (!entry.BoundMenuIds.Overlaps(menus)) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            if (!entry.BoundMenuIds.Overlaps(menus)) { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         }
-        context.Items["AuthorizedPlatformAction"] = true;
-        context.Items.Remove("AuthorizedApplicationId");
-        context.Items.Remove("AuthorizedSourceModule");
+        context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] = true;
+        context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey);
+        context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey);
     }
 
     /// <summary>仅返回当前应用具有来源模块读取权的显式模块，供 SQL 在计数和投影之前限定。</summary>
@@ -41,9 +41,9 @@ public static class MixedScopeReadGuard
         var userId = await RequireSubjectAsync(database);
         var authorization = new ApplicationAuthorizationService(database);
         var sources = candidates.Where(source => !string.IsNullOrWhiteSpace(source) && source.All(char.IsAsciiLetterOrDigit)).Distinct().ToArray();
-        if (sources.Length == 0 || !await authorization.ApplicationExistsAsync(applicationId)) return Array.Empty<string>();
+        if (sources.Length == 0 || !await authorization.ApplicationExistsAsync(applicationId)) { return Array.Empty<string>(); }
         var roles = await authorization.GetMemberRolesAsync(userId, applicationId);
-        if (roles.Count == 0) return Array.Empty<string>();
+        if (roles.Count == 0) { return Array.Empty<string>(); }
         var paths = sources.Select(source => ApiEndpointIdentity.NormalizeRoutePath($"api/{source}/page")).ToArray();
         var endpoints = await database.Queryable<GlobalApiEndpointEntity>()
             .Where(row => paths.Contains(row.RoutePath) && row.IsEnabled == true && row.IsDeleted == false && row.IsOrphan == false
@@ -75,12 +75,12 @@ public static class MixedScopeReadGuard
     public static async Task RequireSourceAsync(ISqlSugarClient database, long applicationId, string? source, bool export)
     {
         if (source == null || !(await ReadableSourcesAsync(database, applicationId, new[] { source })).Contains(source))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (!export || source == "file") return;
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (!export || source == "file") { return; }
         var userId = await RequireSubjectAsync(database);
         var entry = await EntryAsync(database, $"api/{source}/export", "POST", false);
         if (await new ApplicationAuthorizationService(database).AuthorizeEndpointAsync(userId, false, entry, applicationId) != ApplicationEndpointDecision.Allowed)
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
     }
 
     private static async Task<long> RequireSubjectAsync(ISqlSugarClient database)
@@ -89,7 +89,7 @@ public static class MixedScopeReadGuard
         if (context?.User.Identity?.IsAuthenticated != true
             || !long.TryParse(context.User.FindFirst(ClaimConst.UserId)?.Value, out var userId)
             || !await AuthenticatedSubjectValidator.IsActiveAsync(database, userId))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         return userId;
     }
 
@@ -100,7 +100,7 @@ public static class MixedScopeReadGuard
             .Where(item => item.HttpMethod == method && item.RoutePath == path && item.IsEnabled == true
                 && item.IsDeleted == false && item.IsOrphan == false && item.IsPlatformScoped == platform
                 && item.IsPublic == false && item.IsAuthenticatedOnly == false).FirstAsync();
-        if (endpoint == null) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (endpoint == null) { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         var bindings = await database.Queryable<GlobalMenuEndpointEntity>()
             .InnerJoin<GlobalMenuEntity>((binding, menu) => binding.MenuId == menu.Id)
             .Where((binding, menu) => binding.EndpointId == endpoint.Id && binding.IsDeleted == false

@@ -22,12 +22,12 @@ public class HttpJob : IJob
         }
 
         var dict = Json.Deserialize<Dictionary<string, string>>(properties);
-        if (dict == null || !dict.TryGetValue("HttpUrl", out var httpUrl) || string.IsNullOrWhiteSpace(httpUrl))
+        if (dict == null || !dict.TryGetValue(HttpJobFields.HttpUrl, out var httpUrl) || string.IsNullOrWhiteSpace(httpUrl))
         {
             return;
         }
 
-        dict.TryGetValue("HttpMethod", out var httpMethod);
+        dict.TryGetValue(HttpJobFields.HttpMethod, out var httpMethod);
         httpMethod ??= "GET";
 
         using (var httpClient = _httpClientFactory.CreateClient())
@@ -37,7 +37,7 @@ public class HttpJob : IJob
             HttpResponseMessage response;
             if (httpMethod.Equals("POST", StringComparison.OrdinalIgnoreCase))
             {
-                dict.TryGetValue("HttpBody", out var httpBody);
+                dict.TryGetValue(HttpJobFields.HttpBody, out var httpBody);
                 var content = new StringContent(httpBody ?? "", Encoding.UTF8, "application/json");
                 response = await httpClient.PostAsync(httpUrl, content, stoppingToken);
             }

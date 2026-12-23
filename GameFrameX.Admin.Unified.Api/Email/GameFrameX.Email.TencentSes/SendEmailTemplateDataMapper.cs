@@ -19,17 +19,17 @@ public static class SendEmailTemplateDataMapper
             return data;
         }
 
-        if (templateData.TryGetValue("username", out var username))
+        if (templateData.TryGetValue(EmailTemplateFields.Username, out var username))
         {
             data.Username = username ?? string.Empty;
         }
 
-        if (templateData.TryGetValue("verification_code", out var code))
+        if (templateData.TryGetValue(EmailTemplateFields.VerificationCode, out var code))
         {
             data.VerificationCode = code ?? string.Empty;
         }
 
-        if (templateData.TryGetValue("expiry_minutes", out var minutes))
+        if (templateData.TryGetValue(EmailTemplateFields.ExpiryMinutes, out var minutes))
         {
             data.ExpiryMinutes = minutes ?? string.Empty;
         }

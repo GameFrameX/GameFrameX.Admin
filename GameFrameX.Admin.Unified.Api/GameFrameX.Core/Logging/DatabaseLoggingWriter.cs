@@ -52,14 +52,14 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         var loggingMonitor = JsonNode.Parse(SensitiveLogRedactor.Redact(jsonStr)!)!.AsObject();
 
         // 不记录数据校验日志
-        if (loggingMonitor["validation"] != null)
+        if (loggingMonitor[MonitorLogFields.Validation] != null)
         {
             return;
         }
 
         // 获取当前操作者
         string account = "", realName = "", userId = "";
-        var authorizationClaims = loggingMonitor["authorizationClaims"]?.AsArray();
+        var authorizationClaims = loggingMonitor[MonitorLogFields.AuthorizationClaims]?.AsArray();
         if (authorizationClaims != null)
         {
             foreach (var item in authorizationClaims)
@@ -69,20 +69,20 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
                     continue;
                 }
 
-                var claimType = (string?)item["type"];
+                var claimType = (string?)item[MonitorLogFields.Type];
                 if (claimType == ClaimConst.Account)
                 {
-                    account = (string?)item["value"] ?? string.Empty;
+                    account = (string?)item[MonitorLogFields.Value] ?? string.Empty;
                 }
 
                 if (claimType == ClaimConst.RealName)
                 {
-                    realName = (string?)item["value"] ?? string.Empty;
+                    realName = (string?)item[MonitorLogFields.Value] ?? string.Empty;
                 }
 
                 if (claimType == ClaimConst.UserId)
                 {
-                    userId = (string?)item["value"] ?? string.Empty;
+                    userId = (string?)item[MonitorLogFields.Value] ?? string.Empty;
                 }
 
             }
@@ -91,19 +91,19 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         if (string.IsNullOrWhiteSpace(account))
         {
             TryFillAccountFromSuccessfulLoginParameters(
-                (string?)loggingMonitor["actionTypeName"],
-                loggingMonitor["parameters"]?.ToJsonString(),
-                loggingMonitor["returnInformation"]?.ToJsonString(),
+                (string?)loggingMonitor[MonitorLogFields.ActionTypeName],
+                loggingMonitor[MonitorLogFields.Parameters]?.ToJsonString(),
+                loggingMonitor[MonitorLogFields.ReturnInformation]?.ToJsonString(),
                 ref account);
         }
 
-        var remoteIPv4 = (string?)loggingMonitor["remoteIPv4"] ?? string.Empty;
+        var remoteIPv4 = (string?)loggingMonitor[MonitorLogFields.RemoteIPv4] ?? string.Empty;
         var ipAddressInfo = GetIpAddress(remoteIPv4);
         var ipLocation = ipAddressInfo.IpLocation;
         var longitude = ipAddressInfo.Longitude;
         var latitude = ipAddressInfo.Latitude;
 
-        var client = Parser.GetDefault().Parse((string?)loggingMonitor["userAgent"] ?? string.Empty);
+        var client = Parser.GetDefault().Parse((string?)loggingMonitor[MonitorLogFields.UserAgent] ?? string.Empty);
         var browser = $"{client.UA.Family} {client.UA.Major}.{client.UA.Minor} / {client.Device.Family}";
         var os = $"{client.OS.Family} {client.OS.Major} {client.OS.Minor}";
 
@@ -124,11 +124,11 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
 
         var sqlSugarClient = _serviceScope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
         var db = sqlSugarClient.GetMainDatabaseScope();
-        var applicationId = loggingMonitor["authorizedApplicationId"]?.GetValue<long>();
-        var sourceModule = (string?)loggingMonitor["sourceModule"];
+        var applicationId = loggingMonitor[MonitorLogFields.AuthorizedApplicationIdentifier]?.GetValue<long>();
+        var sourceModule = (string?)loggingMonitor[MonitorLogFields.SourceModule];
         var applicationEvent = applicationId is > 0 && !string.IsNullOrWhiteSpace(sourceModule);
         var eventScope = applicationEvent ? "Application"
-            : applicationId == null && loggingMonitor["authorizedPlatformAction"]?.GetValue<bool>() == true ? "Global" : "Unknown";
+            : applicationId == null && loggingMonitor[MonitorLogFields.AuthorizedPlatformAction]?.GetValue<bool>() == true ? "Global" : "Unknown";
         if (!applicationEvent)
         {
             applicationId = null;
@@ -136,21 +136,21 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         }
 
         // 异常日志优先记录，并继续发布错误邮件事件。
-        if (logMsg.Exception != null || loggingMonitor["exception"] != null)
+        if (logMsg.Exception != null || loggingMonitor[MonitorLogFields.Exception] != null)
         {
             LogOperationFields entity = applicationId is > 0 ? new LogExceptionEntity() : new SystemLogExceptionEntity();
             FillOperationFields(entity, ctx);
             entity.ApplicationId = applicationId;
             entity.SourceModule = sourceModule;
             entity.EventScope = eventScope;
-            entity.Exception = loggingMonitor["exception"]?.ToJsonString();
+            entity.Exception = loggingMonitor[MonitorLogFields.Exception]?.ToJsonString();
             if (entity is LogExceptionEntity applicationException)
-                await db.Insertable(applicationException).ExecuteCommandAsync();
+                { await db.Insertable(applicationException).ExecuteCommandAsync(); }
             else
-                await db.Insertable((SystemLogExceptionEntity)entity).ExecuteCommandAsync();
+                { await db.Insertable((SystemLogExceptionEntity)entity).ExecuteCommandAsync(); }
             try
             {
-                await _eventPublisher.PublishAsync("Send:ErrorMail", loggingMonitor["exception"]);
+                await _eventPublisher.PublishAsync("Send:ErrorMail", loggingMonitor[MonitorLogFields.Exception]);
             }
             catch
             {
@@ -159,7 +159,7 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
             return;
         }
 
-        if ((string?)loggingMonitor["actionName"] == "userInfo" || (string?)loggingMonitor["actionName"] == "logout")
+        if ((string?)loggingMonitor[MonitorLogFields.ActionName] == "userInfo" || (string?)loggingMonitor[MonitorLogFields.ActionName] == "logout")
         {
             LogVisitFields entity = applicationId is > 0 ? new LogVisitEntity() : new SystemLogVisitEntity();
             FillVisitFields(entity, ctx);
@@ -167,9 +167,9 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
             entity.SourceModule = sourceModule;
             entity.EventScope = eventScope;
             if (entity is LogVisitEntity applicationVisit)
-                await db.Insertable(applicationVisit).ExecuteCommandAsync();
+                { await db.Insertable(applicationVisit).ExecuteCommandAsync(); }
             else
-                await db.Insertable((SystemLogVisitEntity)entity).ExecuteCommandAsync();
+                { await db.Insertable((SystemLogVisitEntity)entity).ExecuteCommandAsync(); }
             return;
         }
 
@@ -183,11 +183,11 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         operation.ApplicationId = applicationId;
         operation.SourceModule = sourceModule;
         operation.EventScope = eventScope;
-        operation.Exception = loggingMonitor["exception"]?.ToJsonString();
+        operation.Exception = loggingMonitor[MonitorLogFields.Exception]?.ToJsonString();
         if (operation is LogOperationEntity applicationOperation)
-            await db.Insertable(applicationOperation).ExecuteCommandAsync();
+            { await db.Insertable(applicationOperation).ExecuteCommandAsync(); }
         else
-            await db.Insertable((SystemLogOperationEntity)operation).ExecuteCommandAsync();
+            { await db.Insertable((SystemLogOperationEntity)operation).ExecuteCommandAsync(); }
     }
 
     /// <summary>
@@ -196,17 +196,17 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
     private static void FillVisitFields(LogVisitFields target, LogContext ctx)
     {
         var monitor = ctx.Monitor;
-        target.ControllerName = (string?)monitor["controllerName"];
-        target.ActionName = (string?)monitor["actionTypeName"];
-        target.DisplayTitle = (string?)monitor["displayTitle"];
-        target.Status = monitor["returnInformation"]?["httpStatusCode"]?.ToJsonString();
+        target.ControllerName = (string?)monitor[MonitorLogFields.ControllerName];
+        target.ActionName = (string?)monitor[MonitorLogFields.ActionTypeName];
+        target.DisplayTitle = (string?)monitor[MonitorLogFields.DisplayTitle];
+        target.Status = monitor[MonitorLogFields.ReturnInformation]?[MonitorLogFields.HttpStatusCode]?.ToJsonString();
         target.RemoteIp = ctx.RemoteIp;
         target.Location = ctx.IpLocation;
         target.Longitude = ctx.Longitude;
         target.Latitude = ctx.Latitude;
         target.Browser = ctx.Browser;
         target.Os = ctx.Os;
-        target.Elapsed = monitor["timeOperationElapsedMilliseconds"]?.GetValue<long>();
+        target.Elapsed = monitor[MonitorLogFields.TimeOperationElapsedMilliseconds]?.GetValue<long>();
         target.LogDateTime = TimerHelper.DateTimeToSeconds(ctx.LogMsg.LogDateTime.ToUniversalTime(), true);
         target.Account = ctx.Account;
         target.RealName = ctx.RealName;
@@ -222,11 +222,11 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
     {
         FillVisitFields(target, ctx);
         var monitor = ctx.Monitor;
-        target.HttpMethod = (string?)monitor["httpMethod"];
-        target.RequestUrl = SensitiveLogRedactor.Redact((string?)monitor["requestUrl"]);
-        var parameters = monitor["parameters"]?.AsArray();
-        target.RequestParam = parameters == null || parameters.Count == 0 ? null : parameters[0]?["value"]?.ToJsonString();
-        target.ReturnResult = monitor["returnInformation"]?.ToJsonString();
+        target.HttpMethod = (string?)monitor[MonitorLogFields.HttpMethod];
+        target.RequestUrl = SensitiveLogRedactor.Redact((string?)monitor[MonitorLogFields.RequestUrl]);
+        var parameters = monitor[MonitorLogFields.Parameters]?.AsArray();
+        target.RequestParam = parameters == null || parameters.Count == 0 ? null : parameters[0]?[MonitorLogFields.Value]?.ToJsonString();
+        target.ReturnResult = monitor[MonitorLogFields.ReturnInformation]?.ToJsonString();
         target.EventId = ctx.LogMsg.EventId.Id;
         target.ThreadId = ctx.LogMsg.ThreadId;
         target.TraceId = ctx.LogMsg.TraceId;

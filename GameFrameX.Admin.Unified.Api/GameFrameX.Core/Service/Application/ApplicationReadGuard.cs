@@ -17,28 +17,28 @@ public static class ApplicationReadGuard
         if (context?.User.Identity?.IsAuthenticated != true || actualRoute == null
             || !string.Equals(context.Request.Method, method, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(ApiEndpointIdentity.NormalizeRoutePath(actualRoute), path, StringComparison.OrdinalIgnoreCase))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         if (!long.TryParse(context.User.FindFirst(ClaimConst.UserId)?.Value, out var userId)
             || !await AuthenticatedSubjectValidator.IsActiveAsync(database, userId))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
 
         var applicationId = ApplicationAuthorizationService.ReadRequestedApplicationId(context.Request);
         var endpoint = await database.Queryable<GlobalApiEndpointEntity>().ClearFilter()
             .Where(row => row.HttpMethod == method && row.RoutePath == path && row.IsEnabled == true && row.IsOrphan == false && row.IsDeleted == false)
             .FirstAsync();
         if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped)
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         var bindings = await database.Queryable<GlobalMenuEndpointEntity>()
             .Where(row => row.EndpointId == endpoint.Id).Select(row => row.MenuId).ToListAsync();
         var decision = await new ApplicationAuthorizationService(database).AuthorizeEndpointAsync(userId, false,
             new EndpointPermissionEntry { EndpointId = endpoint.Id, HttpMethod = method, RoutePath = path, BoundMenuIds = bindings.ToHashSet() }, applicationId);
         if (decision == ApplicationEndpointDecision.ApplicationNotFound)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         if (decision != ApplicationEndpointDecision.Allowed)
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         context.Items[ApplicationMutationGuard.AuthorizedApplicationKey] = applicationId!.Value;
         context.Items[ApplicationMutationGuard.SourceModuleKey] = path.Split('/')[1];
-        context.Items.Remove("AuthorizedPlatformAction");
+        context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey);
         return applicationId.Value;
     }
 }

@@ -57,7 +57,7 @@ public static class HostMainDbConnectionResolver
 
     private static DbConnectionConfig? LoadMainConnectionConfig(IConfiguration configuration)
     {
-        var section = configuration.GetSection("DbConnection");
+        var section = configuration.GetSection(DbConnectionConfig.SectionKey);
         if (!section.Exists())
         {
             return null;

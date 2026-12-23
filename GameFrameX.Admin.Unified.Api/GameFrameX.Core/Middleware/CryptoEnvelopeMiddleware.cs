@@ -268,18 +268,18 @@ public sealed class CryptoEnvelopeMiddleware
             {
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object
-                    || !root.TryGetProperty("v", out var v) || v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var version) || version != 1
-                    || !root.TryGetProperty("kid", out var kidElement) || kidElement.ValueKind != JsonValueKind.String)
+                    || !root.TryGetProperty(CryptoEnvelopeFields.Version, out var v) || v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var version) || version != 1
+                    || !root.TryGetProperty(CryptoEnvelopeFields.KeyIdentifier, out var kidElement) || kidElement.ValueKind != JsonValueKind.String)
                 {
                     return false;
                 }
 
                 var kid = kidElement.GetString()!;
                 if (!IsValidKid(kid)
-                    || !root.TryGetProperty("mid", out var midElement) || midElement.ValueKind != JsonValueKind.Number || !midElement.TryGetInt64(out var midSigned) || midSigned < 0
-                    || !root.TryGetProperty("ts", out var tsElement) || tsElement.ValueKind != JsonValueKind.Number || !tsElement.TryGetInt64(out var ts)
-                    || !root.TryGetProperty("iv", out var ivElement) || ivElement.ValueKind != JsonValueKind.String
-                    || !root.TryGetProperty("ct", out var ctElement) || ctElement.ValueKind != JsonValueKind.String)
+                    || !root.TryGetProperty(CryptoEnvelopeFields.MessageIdentifier, out var midElement) || midElement.ValueKind != JsonValueKind.Number || !midElement.TryGetInt64(out var midSigned) || midSigned < 0
+                    || !root.TryGetProperty(CryptoEnvelopeFields.Timestamp, out var tsElement) || tsElement.ValueKind != JsonValueKind.Number || !tsElement.TryGetInt64(out var ts)
+                    || !root.TryGetProperty(CryptoEnvelopeFields.InitializationVector, out var ivElement) || ivElement.ValueKind != JsonValueKind.String
+                    || !root.TryGetProperty(CryptoEnvelopeFields.Ciphertext, out var ctElement) || ctElement.ValueKind != JsonValueKind.String)
                 {
                     return false;
                 }

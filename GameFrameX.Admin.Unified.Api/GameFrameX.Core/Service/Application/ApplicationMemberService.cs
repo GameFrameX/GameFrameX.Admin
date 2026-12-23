@@ -269,10 +269,10 @@ public class ApplicationMemberService : BaseSystemService
     private static void BindAuditScope(long applicationId)
     {
         var context = new HttpContextAccessor().HttpContext;
-        if (context == null) return;
-        context.Items["AuthorizedApplicationId"] = applicationId;
-        context.Items["AuthorizedSourceModule"] = "applicationMember";
-        context.Items.Remove("AuthorizedPlatformAction");
+        if (context == null) { return; }
+        context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey] = applicationId;
+        context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey] = "applicationMember";
+        context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey);
     }
 
     private static void RequireAdministrator(List<ApplicationMemberRole> operatorRoles)
@@ -457,7 +457,7 @@ public class ApplicationMemberService : BaseSystemService
     private static List<long> NormalizeRoleIds(List<long>? roleIds)
     {
         if (roleIds == null || roleIds.Any(id => id <= 0))
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         return roleIds.Distinct().ToList();
     }
 

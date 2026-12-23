@@ -13,4 +13,7 @@ public sealed record PublicCallbackRouteContext(
     /// HttpContext.Items 中保存已解析公开回调上下文的键。
     /// </summary>
     public const string ItemKey = "PublicCallbackRouteContext";
+
+    /// <summary>公开回调路径中的分包参数，大小写独立于上下文成员。</summary>
+    public const string PackageRouteKey = "packageId";
 }

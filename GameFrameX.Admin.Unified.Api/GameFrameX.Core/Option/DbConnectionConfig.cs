@@ -5,6 +5,9 @@ namespace GameFrameX.Core.Option;
 /// </summary>
 public sealed class DbConnectionConfig : ConnectionConfig
 {
+    /// <summary>主连接配置的固定节名。</summary>
+    public const string SectionKey = "DbConnection";
+
     /// <summary>
     /// 数据库设置。默认非 null：配置文件省略 Settings 节点时按代码默认值初始化，避免绑定后 NRE。
     /// </summary>

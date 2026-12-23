@@ -121,8 +121,8 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         {
             validation = new JsonObject
             {
-                ["message"] = "数据验证失败",
-                ["statusCode"] = StatusCodes.Status400BadRequest,
+                [MonitorLogFields.Message] = "数据验证失败",
+                [MonitorLogFields.StatusCode] = StatusCodes.Status400BadRequest,
             };
         }
 
@@ -145,38 +145,38 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             && (method.Name is "LoginAsync" or "SwaggerCheckUrl" or "SwaggerSubmitUrlAsync"
                 || responseHttpContext.User.Identity?.IsAuthenticated == true
                 && method.Name is "GetUserInfoAsync" or "GetRefreshTokenAsync" or "Logout");
-        var platformEvent = responseHttpContext.Items["AuthorizedPlatformAction"] is true || authenticationEvent;
+        var platformEvent = responseHttpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] is true || authenticationEvent;
         var loggedException = minimalPlatformEvent && executionException != null
             ? new Exception(executionException.GetType().Name) : executionException;
         var bufferWriter = new ArrayBufferWriter<byte>(4096);
         using (var writer = new Utf8JsonWriter(bufferWriter))
         {
             writer.WriteStartObject();
-            writer.WriteString("title", MonitorTitle);
-            writer.WriteString("controllerName", capture.ControllerName);
-            writer.WriteString("actionName", capture.ActionRouteName);
-            writer.WriteString("actionTypeName", capture.ActionTypeName);
-            writer.WriteString("displayTitle", capture.DisplayTitle);
-            writer.WriteString("httpMethod", capture.HttpMethod);
-            writer.WriteString("requestUrl", minimalPlatformEvent ? responseHttpContext.Request.Path.Value : capture.RequestUrl);
-            writer.WriteString("userAgent", capture.UserAgent);
-            writer.WriteString("remoteIPv4", capture.RemoteIpAddress);
-            writer.WriteNumber("timeOperationElapsedMilliseconds", capture.ElapsedMilliseconds);
-            if (responseHttpContext.Items["AuthorizedApplicationId"] is long applicationId)
+            writer.WriteString(MonitorLogFields.Title, MonitorTitle);
+            writer.WriteString(MonitorLogFields.ControllerName, capture.ControllerName);
+            writer.WriteString(MonitorLogFields.ActionName, capture.ActionRouteName);
+            writer.WriteString(MonitorLogFields.ActionTypeName, capture.ActionTypeName);
+            writer.WriteString(MonitorLogFields.DisplayTitle, capture.DisplayTitle);
+            writer.WriteString(MonitorLogFields.HttpMethod, capture.HttpMethod);
+            writer.WriteString(MonitorLogFields.RequestUrl, minimalPlatformEvent ? responseHttpContext.Request.Path.Value : capture.RequestUrl);
+            writer.WriteString(MonitorLogFields.UserAgent, capture.UserAgent);
+            writer.WriteString(MonitorLogFields.RemoteIPv4, capture.RemoteIpAddress);
+            writer.WriteNumber(MonitorLogFields.TimeOperationElapsedMilliseconds, capture.ElapsedMilliseconds);
+            if (responseHttpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey] is long applicationId)
             {
-                writer.WriteNumber("authorizedApplicationId", applicationId);
-                writer.WriteString("sourceModule", responseHttpContext.Items["AuthorizedSourceModule"] as string);
+                writer.WriteNumber(MonitorLogFields.AuthorizedApplicationIdentifier, applicationId);
+                writer.WriteString(MonitorLogFields.SourceModule, responseHttpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey] as string);
             }
-            writer.WriteBoolean("authorizedPlatformAction", platformEvent);
+            writer.WriteBoolean(MonitorLogFields.AuthorizedPlatformAction, platformEvent);
 
             WriteAuthorizationClaims(writer, responseHttpContext.User);
             if (minimalPlatformEvent)
             {
-                writer.WritePropertyName("parameters");
+                writer.WritePropertyName(MonitorLogFields.Parameters);
                 writer.WriteStartArray();
                 writer.WriteEndArray();
             }
-            else WriteParameters(writer, capture.Parameters);
+            else { WriteParameters(writer, capture.Parameters); }
             WriteReturnInformation(writer, minimalPlatformEvent ? null : executedContext?.Result, responseHttpContext, settings);
             WriteException(writer, loggedException);
             WriteValidation(writer, validation);
@@ -190,10 +190,10 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             // 失败调用按 Error 级输出：DB Sink 最小级别语义放行，Writer 落 exception 表并填 Exception 字段
             logLevel = LogLevel.Error;
         }
-        else if (validation != null)
+        else { if (validation != null)
         {
             logLevel = settings.BahLogLevel;
-        }
+        } }
 
         return new LogMessage
         {
@@ -207,7 +207,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 
     private void EnqueueMonitorLog(LogMessage logMessage)
     {
-        logMessage.Context["loggingMonitor"] = logMessage.Message;
+        logMessage.Context[MonitorLogFields.LoggingMonitor] = logMessage.Message;
         _dispatchQueue.Enqueue(logMessage);
     }
 
@@ -225,9 +225,9 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         {
             return new JsonObject
             {
-                ["fileName"] = formFile.FileName,
-                ["length"] = formFile.Length,
-                ["contentType"] = formFile.ContentType,
+                [MonitorLogFields.FileName] = formFile.FileName,
+                [MonitorLogFields.Length] = formFile.Length,
+                [MonitorLogFields.ContentType] = formFile.ContentType,
             };
         }
 
@@ -235,7 +235,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         {
             return new JsonObject
             {
-                ["length"] = byteArray.Length,
+                [MonitorLogFields.Length] = byteArray.Length,
             };
         }
 
@@ -326,7 +326,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 
     private static void WriteAuthorizationClaims(Utf8JsonWriter writer, ClaimsPrincipal user)
     {
-        writer.WritePropertyName("authorizationClaims");
+        writer.WritePropertyName(MonitorLogFields.AuthorizationClaims);
         if (user.Identity?.IsAuthenticated != true)
         {
             writer.WriteNullValue();
@@ -337,8 +337,8 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         foreach (var claim in user.Claims)
         {
             writer.WriteStartObject();
-            writer.WriteString("type", claim.Type);
-            writer.WriteString("value", claim.Value);
+            writer.WriteString(MonitorLogFields.Type, claim.Type);
+            writer.WriteString(MonitorLogFields.Value, claim.Value);
             writer.WriteEndObject();
         }
 
@@ -347,13 +347,13 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 
     private static void WriteParameters(Utf8JsonWriter writer, List<MonitorParameterSnapshot> snapshots)
     {
-        writer.WritePropertyName("parameters");
+        writer.WritePropertyName(MonitorLogFields.Parameters);
         writer.WriteStartArray();
         foreach (var snapshot in snapshots)
         {
             writer.WriteStartObject();
-            writer.WriteString("name", snapshot.Name);
-            writer.WritePropertyName("value");
+            writer.WriteString(MonitorLogFields.Name, snapshot.Name);
+            writer.WritePropertyName(MonitorLogFields.Value);
             if (snapshot.Value != null)
             {
                 snapshot.Value.WriteTo(writer);
@@ -371,12 +371,12 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 
     private void WriteReturnInformation(Utf8JsonWriter writer, IActionResult? result, HttpContext responseHttpContext, MonitorRuntimeSettings settings)
     {
-        writer.WritePropertyName("returnInformation");
+        writer.WritePropertyName(MonitorLogFields.ReturnInformation);
         writer.WriteStartObject();
         // 与历史框架同口径：action 过滤器阶段读取（结果尚未执行，成功路径为 200 语义）
-        writer.WriteNumber("httpStatusCode", responseHttpContext.Response.StatusCode);
+        writer.WriteNumber(MonitorLogFields.HttpStatusCode, responseHttpContext.Response.StatusCode);
 
-        writer.WritePropertyName("value");
+        writer.WritePropertyName(MonitorLogFields.Value);
         if (settings.WithReturnValue)
         {
             var returnValueNode = ConvertReturnValueToJsonNode(result);
@@ -384,7 +384,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             {
                 writer.WriteNullValue();
             }
-            else if (settings.ReturnValueThreshold > 0)
+            else { if (settings.ReturnValueThreshold > 0)
             {
                 var serialized = SensitiveLogRedactor.Redact(returnValueNode.ToJsonString())!;
                 if (serialized.Length > settings.ReturnValueThreshold)
@@ -400,7 +400,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             else
             {
                 JsonNode.Parse(SensitiveLogRedactor.Redact(returnValueNode.ToJsonString())!)!.WriteTo(writer);
-            }
+            } }
         }
         else
         {
@@ -426,8 +426,8 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             {
                 return new JsonObject
                 {
-                    ["fileName"] = fileResult.FileDownloadName,
-                    ["contentType"] = fileResult.ContentType,
+                    [MonitorLogFields.FileName] = fileResult.FileDownloadName,
+                    [MonitorLogFields.ContentType] = fileResult.ContentType,
                 };
             }
 
@@ -439,7 +439,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 
     private static void WriteException(Utf8JsonWriter writer, Exception? exception)
     {
-        writer.WritePropertyName("exception");
+        writer.WritePropertyName(MonitorLogFields.Exception);
         if (exception == null)
         {
             writer.WriteNullValue();
@@ -447,15 +447,15 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         }
 
         writer.WriteStartObject();
-        writer.WriteString("type", exception.GetType().FullName ?? exception.GetType().Name);
-        writer.WriteString("message", exception.Message);
-        writer.WriteString("stackTrace", exception.StackTrace);
+        writer.WriteString(MonitorLogFields.Type, exception.GetType().FullName ?? exception.GetType().Name);
+        writer.WriteString(MonitorLogFields.Message, exception.Message);
+        writer.WriteString(MonitorLogFields.StackTrace, exception.StackTrace);
         writer.WriteEndObject();
     }
 
     private static void WriteValidation(Utf8JsonWriter writer, JsonObject? validation)
     {
-        writer.WritePropertyName("validation");
+        writer.WritePropertyName(MonitorLogFields.Validation);
         if (validation == null)
         {
             writer.WriteNullValue();

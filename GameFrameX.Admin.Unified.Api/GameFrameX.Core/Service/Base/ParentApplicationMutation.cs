@@ -24,10 +24,10 @@ public static class ParentApplicationMutation
     /// <summary>锁定未删除原行。父链与最终写入必须使用相同连接和事务，锁一直持有至提交或回滚。</summary>
     public static async Task<T> LockAsync<T>(ISqlSugarClient database, long id) where T : EntityBase, new()
     {
-        if (database.Ado.Transaction == null) throw new InvalidOperationException("Parent ownership requires a transaction.");
-        if (id <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (database.Ado.Transaction == null) { throw new InvalidOperationException("Parent ownership requires a transaction."); }
+        if (id <= 0) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         var entity = await IdentityRowLock.AcquireAsync<T>(database, id);
-        if (entity == null || entity.IsDeleted == true) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null || entity.IsDeleted == true) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         return entity;
     }
 
@@ -47,11 +47,11 @@ public static class ParentApplicationMutation
                 break;
             case GameAdvertisementRewardEntity value:
                 await DirectAsync<GameAppPackageEntity>(database, value.PackageId, applicationId);
-                if (value.AreaId > 0) await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId);
+                if (value.AreaId > 0) { await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId); }
                 break;
             case GameRoleAdvertisementEntity value:
                 await DirectAsync<GameAppPackageEntity>(database, value.PackageId, applicationId);
-                if (value.AreaId > 0) await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId);
+                if (value.AreaId > 0) { await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId); }
                 break;
             case GameAppDeviceGroupRelationEntity value:
                 await DirectAsync<GameAppDeviceEntity>(database, value.DeviceId, applicationId);
@@ -61,14 +61,14 @@ public static class ParentApplicationMutation
                 var ids = new SortedSet<long> { value.TargetServerId };
                 foreach (var text in value.SourceServerIds.Split(','))
                 {
-                    if (!long.TryParse(text, out var id) || id <= 0) NotFound();
+                    if (!long.TryParse(text, out var id) || id <= 0) { NotFound(); }
                     ids.Add(id);
                 }
-                foreach (var id in ids) await DirectAsync<GameAreaEntity>(database, id, applicationId);
+                foreach (var id in ids) { await DirectAsync<GameAreaEntity>(database, id, applicationId); }
                 break;
             case GameOnlineConfigRolloutEntity value:
                 await DirectAsync<GameAreaEntity>(database, value.ServerId, applicationId);
-                if (value.SegmentId > 0) await DirectAsync<GameOnlinePlayerSegmentEntity>(database, value.SegmentId, applicationId);
+                if (value.SegmentId > 0) { await DirectAsync<GameOnlinePlayerSegmentEntity>(database, value.SegmentId, applicationId); }
                 break;
             case GameRedeemCodeChannelRoleUsageEntity value:
                 await DirectAsync<GameRedeemCodeChannelEntity>(database, value.ChannelId, applicationId);
@@ -80,9 +80,9 @@ public static class ParentApplicationMutation
                 var code = await database.Queryable<GameRedeemCodeEntity>().Where(row => row.Code == value.Code
                     && row.ApplicationId == applicationId && (row.AreaId == value.AreaId || row.AreaId == 0) && row.IsDeleted == false)
                     .OrderBy(row => row.Id).FirstAsync();
-                if (code == null) NotFound();
+                if (code == null) { NotFound(); }
                 var lockedCode = await DirectAsync<GameRedeemCodeEntity>(database, code!.Id, applicationId);
-                if (lockedCode.Code != value.Code || lockedCode.AreaId != 0 && lockedCode.AreaId != value.AreaId) NotFound();
+                if (lockedCode.Code != value.Code || lockedCode.AreaId != 0 && lockedCode.AreaId != value.AreaId) { NotFound(); }
                 break;
             case GameRoleEntity value:
                 await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId);
@@ -100,14 +100,14 @@ public static class ParentApplicationMutation
     private static async Task RoleAsync(ISqlSugarClient database, long id, long? areaId, long applicationId)
     {
         var role = await LockAsync<GameRoleEntity>(database, id);
-        if (areaId.HasValue && role.AreaId != areaId.Value) NotFound();
+        if (areaId.HasValue && role.AreaId != areaId.Value) { NotFound(); }
         await DirectAsync<GameAreaEntity>(database, role.AreaId, applicationId);
     }
 
     private static async Task<T> DirectAsync<T>(ISqlSugarClient database, long id, long applicationId) where T : EntityBase, new()
     {
         var entity = await LockAsync<T>(database, id);
-        if (ApplicationReader<T>.Read(entity) != applicationId || applicationId <= 0) NotFound();
+        if (ApplicationReader<T>.Read(entity) != applicationId || applicationId <= 0) { NotFound(); }
         return entity;
     }
 
@@ -117,7 +117,7 @@ public static class ParentApplicationMutation
         private static Func<T, long> Build()
         {
             var parameter = Expression.Parameter(typeof(T), "entity");
-            return Expression.Lambda<Func<T, long>>(Expression.Property(parameter, "ApplicationId"), parameter).Compile();
+            return Expression.Lambda<Func<T, long>>(Expression.Property(parameter, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), parameter).Compile();
         }
     }
 

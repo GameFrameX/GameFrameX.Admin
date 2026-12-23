@@ -72,10 +72,10 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
 
             query = query.OrderByIF(true, $"{input.OrderBy} {(input.IsDescending ? "Desc" : "Asc")}");
         }
-        else if (!string.IsNullOrEmpty(DefaultSortField))
+        else { if (!string.IsNullOrEmpty(DefaultSortField))
         {
             query = query.OrderByIF(true, $"{DefaultSortField} Desc");
-        }
+        } }
 
         return query;
     }
@@ -94,7 +94,7 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     /// <summary>通过实体主键子查询在分页和计数前限定范围；响应 DTO 无须携带应用标识。</summary>
     private async Task<ISugarQueryable<TResponse>> BuildScopedPageQueryAsync(TPageRequest input, string action)
     {
-        if (!GameFrameX.Core.Service.Application.ApplicationReadQuery.Supports(typeof(TEntity))) return BuildPageQuery(input);
+        if (!GameFrameX.Core.Service.Application.ApplicationReadQuery.Supports(typeof(TEntity))) { return BuildPageQuery(input); }
         var visible = await ReadQueryAsync(action);
         // 子类可自由投影或联表；外层交集使用响应契约的主键，不依赖其是否暴露应用字段。
         // 显式使用主键表达式和类型参数，避免字符串重载把子查询对象当作普通值参数。
@@ -109,7 +109,7 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
         private static Expression<Func<TResponse, object>> Build()
         {
             var response = Expression.Parameter(typeof(TResponse), "response");
-            return Expression.Lambda<Func<TResponse, object>>(Expression.Convert(Expression.Property(response, "Id"), typeof(object)), response);
+            return Expression.Lambda<Func<TResponse, object>>(Expression.Convert(Expression.Property(response, nameof(GameFrameX.Entity.Base.EntityBasic.Id)), typeof(object)), response);
         }
     }
 
@@ -164,7 +164,7 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
         return await InMutationTransactionAsync(async () =>
         {
             if (HasParentApplicationOwnership && applicationId.HasValue)
-                await ParentApplicationMutation.ValidateAsync(Repository.Context, input.Adapt<TEntity>(), applicationId.Value);
+                { await ParentApplicationMutation.ValidateAsync(Repository.Context, input.Adapt<TEntity>(), applicationId.Value); }
             await OnAddingAsync(input);
             var entity = await InnerAddAsync(input);
             await OnAddedAsync(input, entity);
