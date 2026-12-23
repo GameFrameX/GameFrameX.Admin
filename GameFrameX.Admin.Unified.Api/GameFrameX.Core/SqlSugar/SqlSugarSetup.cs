@@ -48,6 +48,7 @@ public static class SqlSugarSetup
 
         var connectionConfig = configuration.GetSection(DbConnectionConfig.SectionKey).Get<DbConnectionConfig>() ?? new DbConnectionConfig();
         MainDatabaseConnectionGuard.EnsureMainDatabase(connectionConfig);
+        MainDatabaseDiagnostics.Write(configuration, connectionConfig);
         var enableConsoleSql = configuration.GetValue(DbConnectionConfig.SectionKey + ":EnableConsoleSql", false);
 
         SetDbConfig(connectionConfig);

@@ -50,10 +50,10 @@ internal static class Program
         // 超过此值的上行直接 413，客户端走重试/分包策略
         builder.WebHost.ConfigureKestrel(options => { options.Limits.MaxRequestBodySize = 64 * 1024 * 1024; });
 
-        var launcherOptions = OptionsBuilder.CreateWithDebug<LauncherOptions>(args);
+        var launcherOptions = OptionsBuilder.Create<LauncherOptions>(args);
 
         // 主库连接启动参数（--DbType/--ConnectionString 与 DBTYPE/CONNECTIONSTRING 环境变量，命令行优先）以最高优先级进入配置管线
-        builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions);
+        builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions, args);
         if (GameFrameX.Application.OwnershipMigration.OwnershipMigrationCommand.TryRun(builder.Configuration)) { return; }
 
         if (builder.Environment.IsDevelopment())
@@ -92,7 +92,7 @@ internal static class Program
         builder.Services.AddHostControllers(option => { option.Filters.Add<PenaltyLoginBlockedExceptionFilter>(); });
 
         // 主库连接统一走 DbConnection 节 / 共享 Database.json + DBTYPE/CONNECTIONSTRING 环境变量单一入口
-        var mainDbConfig = HostMainDbConnectionResolver.Resolve(builder.Configuration);
+        var mainDbConfig = HostMainDbConnectionResolver.ResolveForStartup(builder.Configuration);
         var sqlSugar = SqlSugarClientConfig.AddSqlSugarClientService(mainDbConfig);
 
         builder.Services.AddSingleton<ISqlSugarClient>(sqlSugar); // 单例注册

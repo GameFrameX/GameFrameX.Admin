@@ -25,13 +25,23 @@ public static class HostMainDbConnectionResolver
         return Resolve(configuration, AppContext.BaseDirectory);
     }
 
+    /// <summary>宿主日志初始化后解析主库并在首次连接前记录一次脱敏诊断。</summary>
+    /// <remarks>Resolves and reports the main database once after host logging is ready.</remarks>
+    /// <param name="configuration">宿主配置。 / Host configuration.</param>
+    /// <returns>通过校验的主库配置。 / Validated main database configuration.</returns>
+    public static DbConnectionConfig ResolveForStartup(IConfiguration configuration)
+    {
+        return Resolve(configuration, AppContext.BaseDirectory, MainDatabaseDiagnostics.Write);
+    }
+
     /// <summary>
     /// 解析主库连接配置（可注入基目录的测试入口）。
     /// </summary>
     /// <param name="configuration">host 配置。</param>
     /// <param name="baseDirectory">共享 Database.json 的查找基目录（生产为 AppContext.BaseDirectory，单测注入临时目录）。</param>
+    /// <param name="report">可选的启动诊断回调。 / Optional startup diagnostic callback.</param>
     /// <returns>主库连接配置（ConfigId=main）。</returns>
-    internal static DbConnectionConfig Resolve(IConfiguration configuration, string baseDirectory)
+    internal static DbConnectionConfig Resolve(IConfiguration configuration, string baseDirectory, Action<IConfiguration, DbConnectionConfig>? report = null)
     {
         var connectionConfig = LoadMainConnectionConfig(configuration);
 
@@ -42,7 +52,8 @@ public static class HostMainDbConnectionResolver
             var sharedFile = Path.Combine(baseDirectory, "Configuration", "Database.json");
             if (File.Exists(sharedFile))
             {
-                connectionConfig = LoadMainConnectionConfig(new ConfigurationBuilder().AddJsonFile(sharedFile, false, false).Build());
+                configuration = new ConfigurationBuilder().AddJsonFile(sharedFile, false, false).Build();
+                connectionConfig = LoadMainConnectionConfig(configuration);
             }
         }
 
@@ -52,7 +63,9 @@ public static class HostMainDbConnectionResolver
                 "数据库主库连接配置缺失：请通过启动参数 --DbType + --ConnectionString（或 DBTYPE + CONNECTIONSTRING 成对环境变量）提供，或在 DbConnection 配置节 / 输出目录共享 Database.json 中配置。");
         }
 
-        return MainDatabaseConnectionGuard.EnsureMainDatabase(connectionConfig);
+        MainDatabaseConnectionGuard.EnsureMainDatabase(connectionConfig);
+        report?.Invoke(configuration, connectionConfig);
+        return connectionConfig;
     }
 
     private static DbConnectionConfig? LoadMainConnectionConfig(IConfiguration configuration)

@@ -22,10 +22,10 @@ internal static class Program
         // builder.WebHost.UseUrls("http://0.0.0.0:20808");
         // builder.WebHost.UseSentry(options => { options.Dsn = "https://a680507a1eba0d3e2c458bc00b86d583@sentry.zilancreative.com/4"; });
 
-        var launcherOptions = OptionsBuilder.CreateWithDebug<LauncherOptions>(args);
+        var launcherOptions = OptionsBuilder.Create<LauncherOptions>(args);
 
         // 主库连接启动参数（--DbType/--ConnectionString 与 DBTYPE/CONNECTIONSTRING 环境变量，命令行优先）以最高优先级进入配置管线
-        builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions);
+        builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions, args);
         if (GameFrameX.Application.OwnershipMigration.OwnershipMigrationCommand.TryRun(builder.Configuration)) { return; }
 
         // 共享启动装配：日志 / 雪花 / CORS / JWT / MVC / HealthChecks / Swagger 收敛至 Core Bootstrap
@@ -50,7 +50,7 @@ internal static class Program
         builder.Services.AddHttpClient();
 
         // 主库连接统一走 DbConnection 节 / 共享 Database.json + DBTYPE/CONNECTIONSTRING 环境变量单一入口
-        var mainDbConfig = HostMainDbConnectionResolver.Resolve(builder.Configuration);
+        var mainDbConfig = HostMainDbConnectionResolver.ResolveForStartup(builder.Configuration);
         var sqlSugar = SqlSugarClientConfig.AddSqlSugarClientService(mainDbConfig, HubUserAuditHandler.Handle(httpContextAccessor));
 
         builder.Services.AddSingleton<ISqlSugarClient>(sqlSugar); // 主库

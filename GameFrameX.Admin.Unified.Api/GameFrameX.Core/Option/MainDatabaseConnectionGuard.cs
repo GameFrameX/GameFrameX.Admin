@@ -59,14 +59,14 @@ public static class MainDatabaseConnectionGuard
         if (connectionConfig.DbType == DbType.Sqlite && !isSqliteStyle)
         {
             throw new InvalidOperationException(
-                $"数据库连接配置 {configId} 的 DbType 为 Sqlite，但连接串不是 DataSource= 风格（\"{connectionString[..Math.Min(30, connectionString.Length)]}...\"）。" +
+                $"数据库连接配置 {configId} 的 DbType 为 Sqlite，但连接串不是 DataSource= 风格。" +
                 "切换数据库时 --DbType 与 --ConnectionString（环境变量形态 DBTYPE 与 CONNECTIONSTRING）必须成对设置。");
         }
 
         if (connectionConfig.DbType == DbType.PostgreSQL && isSqliteStyle)
         {
             throw new InvalidOperationException(
-                $"数据库连接配置 {configId} 的 DbType 为 PostgreSQL，但连接串是 DataSource= 风格（\"{connectionString[..Math.Min(30, connectionString.Length)]}...\"）。" +
+                $"数据库连接配置 {configId} 的 DbType 为 PostgreSQL，但连接串是 DataSource= 风格。" +
                 "切换数据库时 --DbType 与 --ConnectionString（环境变量形态 DBTYPE 与 CONNECTIONSTRING）必须成对设置。");
         }
     }
