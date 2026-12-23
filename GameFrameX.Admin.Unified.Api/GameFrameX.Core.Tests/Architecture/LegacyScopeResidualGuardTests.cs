@@ -49,7 +49,7 @@ public sealed class LegacyScopeResidualGuardTests
                         var group = $"{relativePath} {match.Value}";
                         counts[group] = counts.GetValueOrDefault(group) + 1;
                         if (violations.Count < 200)
-                            violations.Add($"{relativePath}:{index + 1}:{match.Index + 1}: {match.Value}");
+                            { violations.Add($"{relativePath}:{index + 1}:{match.Index + 1}: {match.Value}"); }
                     }
                 }
             }
@@ -100,7 +100,7 @@ public sealed class LegacyScopeResidualGuardTests
             .Where(path =>
             {
                 var relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
-                if (IsGeneratedScannerInput(relative, tracked)) return false;
+                if (IsGeneratedScannerInput(relative, tracked)) { return false; }
                 return relative.StartsWith("GameFrameX.Admin.Unified.Api/", StringComparison.Ordinal)
                     || relative.StartsWith("GameFrameX.Admin.Unified.Vue/src/", StringComparison.Ordinal)
                     || relative.Equals("GameFrameX.Admin.Unified.Vue/openapi.json", StringComparison.Ordinal)
@@ -202,7 +202,7 @@ public sealed class LegacyScopeResidualGuardTests
         var result = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var line in File.ReadLines(Path.Combine(Path.GetDirectoryName(GetWhitelistPath(root))!, "PaymentWireLocations.tsv")))
         {
-            if (line.StartsWith("#", StringComparison.Ordinal)) continue;
+            if (line.StartsWith("#", StringComparison.Ordinal)) { continue; }
             var parts = line.Split('\t');
             Assert.Equal(6, parts.Length);
             Assert.False(string.IsNullOrWhiteSpace(parts[4]));
@@ -223,11 +223,11 @@ public sealed class LegacyScopeResidualGuardTests
 
     private static bool ConsumeContract(Dictionary<string, int> remaining, string path, int line, string token, string source)
     {
-        if (source.Length > 2048) return false;
+        if (source.Length > 2048) { return false; }
         var key = ContractKey(path, line, token, source);
-        if (!remaining.TryGetValue(key, out var count) || count <= 0) return false;
-        if (count == 1) remaining.Remove(key);
-        else remaining[key] = count - 1;
+        if (!remaining.TryGetValue(key, out var count) || count <= 0) { return false; }
+        if (count == 1) { remaining.Remove(key); }
+        else { remaining[key] = count - 1; }
         return true;
     }
 
@@ -247,7 +247,7 @@ public sealed class LegacyScopeResidualGuardTests
             Assert.False(ConsumeContract(sites, fields[0], line, fields[2], fields[3] + " appId"));
             Assert.Contains(entry.Key, sites.Keys);
             for (var i = 0; i < entry.Value; ++i)
-                Assert.True(ConsumeContract(sites, fields[0], line, fields[2], fields[3]));
+                { Assert.True(ConsumeContract(sites, fields[0], line, fields[2], fields[3])); }
             Assert.False(ConsumeContract(sites, fields[0], line, fields[2], fields[3]));
         }
         Assert.Empty(sites);
@@ -270,7 +270,7 @@ public sealed class LegacyScopeResidualGuardTests
             Assert.NotEqual(source, changedType);
             foreach (var mutation in new[] { changedType, " " + source, source.Replace(fields[2], "ApplicationId"),
                          source.Replace(fields[2], fields[2] + fields[2]), source.Replace(fields[2], fields[2] == "AppId" ? "appId" : "AppId") })
-                Assert.False(ConsumeContract(sites, fields[0], line, fields[2], mutation));
+                { Assert.False(ConsumeContract(sites, fields[0], line, fields[2], mutation)); }
             Assert.Equal(1, sites[key]);
         }
     }

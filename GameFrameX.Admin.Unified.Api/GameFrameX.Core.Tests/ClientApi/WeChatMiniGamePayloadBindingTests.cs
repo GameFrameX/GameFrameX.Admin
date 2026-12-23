@@ -18,22 +18,24 @@ public sealed class WeChatMiniGamePayloadBindingTests
     [Fact]
     public async Task PayloadIssuer_BindsPendingOrder_AndReissuesForSamePayer()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await UnboundOrderAsync(db);
-        var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await UnboundOrderAsync(db);
+            var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
 
-        var first = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
-        var bound = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
+            var first = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
+            var bound = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
 
-        Assert.NotNull(first);
-        Assert.Equal(WeChatMiniGameSignature.PayerDigest(MiniGameApplicationIdentifier, "openid-1"), bound.ChannelPayerDigest);
-        Assert.Equal(options.MerchantScope, bound.MerchantScope);
+            Assert.NotNull(first);
+            Assert.Equal(WeChatMiniGameSignature.PayerDigest(MiniGameApplicationIdentifier, "openid-1"), bound.ChannelPayerDigest);
+            Assert.Equal(options.MerchantScope, bound.MerchantScope);
 
-        var repeated = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(bound), new HttpClient(), CancellationToken.None);
+            var repeated = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(bound), new HttpClient(), CancellationToken.None);
 
-        Assert.NotNull(repeated);
-        Assert.Equal(first!.Value.GetRawText(), repeated!.Value.GetRawText());
+            Assert.NotNull(repeated);
+            Assert.Equal(first!.Value.GetRawText(), repeated!.Value.GetRawText());
+        }
     }
 
     [Theory]
@@ -41,56 +43,62 @@ public sealed class WeChatMiniGamePayloadBindingTests
     [InlineData("closed")]
     public async Task PayloadIssuer_RefusesExpiredOrClosedOrder_WithoutBinding(string scenario)
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await UnboundOrderAsync(db);
-        var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
-        if (scenario == "expired")
+        using (var db = new ClientApiTestDb())
         {
-            await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.ExpiresAt == 1).Where(row => row.Id == order.Id).ExecuteCommandAsync();
-        }
-        else
-        {
-            await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid)
-                .Where(row => row.Id == order.Id).ExecuteCommandAsync();
-        }
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await UnboundOrderAsync(db);
+            var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+            if (scenario == "expired")
+            {
+                await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.ExpiresAt == 1).Where(row => row.Id == order.Id).ExecuteCommandAsync();
+            }
+            else
+            {
+                await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid)
+                    .Where(row => row.Id == order.Id).ExecuteCommandAsync();
+            }
 
-        var payload = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
+            var payload = await Provider(db, options, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
-        Assert.Null(payload);
-        var stored = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
-        Assert.Null(stored.ChannelPayerDigest);
-        Assert.Equal(options.MerchantScope, stored.MerchantScope);
+            Assert.Null(payload);
+            var stored = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
+            Assert.Null(stored.ChannelPayerDigest);
+            Assert.Equal(options.MerchantScope, stored.MerchantScope);
+        }
     }
 
     [Fact]
     public async Task PayloadIssuer_RefusesOrderAlreadyBoundToAnotherPayer()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-        var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
-        var digest = WeChatMiniGameSignature.PayerDigest(MiniGameApplicationIdentifier, "openid-1");
-        Assert.Equal(digest, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).ChannelPayerDigest);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
+            var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+            var digest = WeChatMiniGameSignature.PayerDigest(MiniGameApplicationIdentifier, "openid-1");
+            Assert.Equal(digest, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).ChannelPayerDigest);
 
-        var payload = await Provider(db, options, "openid-2").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
+            var payload = await Provider(db, options, "openid-2").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
-        Assert.Null(payload);
-        Assert.Equal(digest, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).ChannelPayerDigest);
+            Assert.Null(payload);
+            Assert.Equal(digest, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).ChannelPayerDigest);
+        }
     }
 
     [Fact]
     public async Task PayloadIssuer_RefusesOrderBoundUnderAnotherMerchantScope()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-        var otherMerchant = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
-        otherMerchant.OfferId = "offer-2-other";
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
+            var otherMerchant = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+            otherMerchant.OfferId = "offer-2-other";
 
-        var payload = await Provider(db, otherMerchant, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
+            var payload = await Provider(db, otherMerchant, "openid-1").CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
-        Assert.Null(payload);
+            Assert.Null(payload);
+        }
     }
 
     /// <summary>建单后只清掉签发时写入的付款人摘要，保留建单商户，得到一笔待支付、未过期的未绑定订单。</summary>

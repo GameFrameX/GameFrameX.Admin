@@ -23,7 +23,7 @@ public sealed class OnlineScopeContextFactory
         var gameArea = await ApplicationReadQuery.Apply(_gameAreaRepository.AsQueryable(), applicationId)
             .FirstAsync(u => u.Id == serverId && u.IsEnabled != false);
         if (gameArea == null)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
 
         return new OnlineScopeContext(serverId, requestSummary);
     }
@@ -45,7 +45,7 @@ public sealed class OnlineScopeContextFactory
         var gameArea = await ApplicationReadQuery.Apply(_gameAreaRepository.AsQueryable().Filter(null, true), applicationId)
             .FirstAsync(area => area.Id == serverId);
         if (gameArea == null)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
 
         return new OnlineScopeContext(serverId, requestSummary, true);
     }
@@ -56,7 +56,7 @@ public sealed class OnlineScopeContextFactory
         var context = new HttpContextAccessor().HttpContext;
         var route = (context?.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
         if (route == null)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         return ApplicationReadGuard.RequireAsync(_gameAreaRepository.Context, route, context!.Request.Method);
     }
 }

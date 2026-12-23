@@ -28,7 +28,7 @@ public sealed class AwaitedWriteGuardGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(records.Collect(), static (output, rows) =>
         {
             if (rows.Length > 0)
-                output.AddSource("ExecutedWriteGuards.g.cs", string.Join("\n", rows.OrderBy(row => row, StringComparer.Ordinal)));
+                { output.AddSource("ExecutedWriteGuards.g.cs", string.Join("\n", rows.OrderBy(row => row, StringComparer.Ordinal))); }
         });
     }
 
@@ -39,7 +39,7 @@ public sealed class AwaitedWriteGuardGenerator : IIncrementalGenerator
         if (model.GetDeclaredSymbol(method, ct) is not { IsGenericMethod: false, IsStatic: false } action
             || action.ContainingType.IsGenericType || action.Parameters.Any(parameter => parameter.RefKind != RefKind.None)
             || !IsPostAction(action, model.Compilation))
-            return null;
+            { return null; }
 
         var body = method.Body!;
         var expression = body.Statements[0] switch
@@ -49,7 +49,7 @@ public sealed class AwaitedWriteGuardGenerator : IIncrementalGenerator
             _ => null
         };
         if (expression is not AwaitExpressionSyntax awaited || model.GetOperation(awaited.Expression, ct) is not IInvocationOperation call)
-            return null;
+            { return null; }
 
         var guard = model.Compilation.GetTypeByMetadataName("GameFrameX.Core.Service.Application.ApplicationMutationGuard");
         if (guard?.ContainingAssembly.Name != "GameFrameX.Core"
@@ -60,7 +60,7 @@ public sealed class AwaitedWriteGuardGenerator : IIncrementalGenerator
             || call.Arguments[1].Parameter?.Ordinal != 1 || !call.Arguments[2].IsImplicit || !call.Arguments[3].IsImplicit
             || call.Arguments[1].Value.ConstantValue is not { HasValue: true, Value: string route }
             || !UsesInstanceDatabase(call.Arguments[0].Value, model.Compilation))
-            return null;
+            { return null; }
 
         var format = SymbolDisplayFormat.FullyQualifiedFormat;
         var types = action.Parameters.Select(p => "typeof(" + p.Type.ToDisplayString(format) + ")");
@@ -78,7 +78,7 @@ public sealed class AwaitedWriteGuardGenerator : IIncrementalGenerator
         {
             foreach (var attribute in slot.GetAttributes())
             {
-                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, nonAction)) return false;
+                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, nonAction)) { return false; }
                 hasPost |= SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, post);
             }
         }
@@ -89,7 +89,7 @@ public sealed class AwaitedWriteGuardGenerator : IIncrementalGenerator
     {
         // 两种表示都须以当前实例的只读字段为根。拒绝任意 getter、工厂调用或调用方数据库参数。
         if (value is IFieldReferenceOperation { Field.IsReadOnly: true, Instance: IInstanceReferenceOperation } direct)
-            return SymbolEqualityComparer.Default.Equals(direct.Field.Type, compilation.GetTypeByMetadataName("SqlSugar.ISqlSugarClient"));
+            { return SymbolEqualityComparer.Default.Equals(direct.Field.Type, compilation.GetTypeByMetadataName("SqlSugar.ISqlSugarClient")); }
 
         return value is IPropertyReferenceOperation
                {

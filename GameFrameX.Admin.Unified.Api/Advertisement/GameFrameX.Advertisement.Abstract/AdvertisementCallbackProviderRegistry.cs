@@ -64,15 +64,15 @@ public static class AdvertisementCallbackProviderRegistry
         var candidates = new Dictionary<string, Assembly>(StringComparer.Ordinal);
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly.IsDynamic) continue;
+            if (assembly.IsDynamic) { continue; }
             var name = assembly.GetName();
             if (name.Name?.StartsWith(AssemblyPrefix, StringComparison.Ordinal) == true)
-                candidates.TryAdd(name.FullName, assembly);
+                { candidates.TryAdd(name.FullName, assembly); }
             foreach (var reference in assembly.GetReferencedAssemblies())
             {
                 if (reference.Name?.StartsWith(AssemblyPrefix, StringComparison.Ordinal) == true
                     && !candidates.ContainsKey(reference.FullName))
-                    candidates.Add(reference.FullName, Assembly.Load(reference));
+                    { candidates.Add(reference.FullName, Assembly.Load(reference)); }
             }
         }
         foreach (var assembly in candidates.Values)

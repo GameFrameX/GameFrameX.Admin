@@ -154,14 +154,14 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
         {
             await _roleMenus.DeleteRoleMenuByRoleIdAsync(11);
         }
-        else if (operation == "roleUsers")
+        else { if (operation == "roleUsers")
         {
             await _userRoles.DeleteUserRoleByRoleIdAsync(11);
         }
         else
         {
             await _userRoles.DeleteUserRoleByUserIdAsync(1);
-        }
+        } }
         Assert.Null(_cache.Get<List<string>>(CacheConst.KeyUserButton + 1));
         Assert.Empty(await _menus.GetOwnMenuIdListAsync());
     }

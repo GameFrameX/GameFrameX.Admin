@@ -65,14 +65,14 @@ public class PackageBuildReportController : BaseController
             {
                 await UpsertAssetVersionAsync(package, input, language);
             }
-            else if (reportType == "release")
+            else { if (reportType == "release")
             {
                 await UpsertReleaseVersionAsync(package, input, language);
             }
             else
             {
                 return HttpJsonResultData<BaseOperationAckResponse>.Fail("未知上报类型（asset / release）");
-            }
+            } }
         }
         catch (VersionExceptions)
         {

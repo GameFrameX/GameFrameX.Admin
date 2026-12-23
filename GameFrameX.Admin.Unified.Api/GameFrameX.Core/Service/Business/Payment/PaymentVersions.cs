@@ -24,39 +24,45 @@ public static class PaymentVersions
             "xsolla" => Array.Empty<string>(),
             _ => throw new InvalidOperationException("未注册的支付渠道")
         };
-        using var document = JsonDocument.Parse(json);
-        var values = new List<string> { channel };
-        foreach (var name in fields)
+        using (var document = JsonDocument.Parse(json))
         {
-            var property = document.RootElement.EnumerateObject().SingleOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString()))
-                throw new InvalidOperationException($"缺少商户身份字段 {name}");
-            values.Add(property.Value.GetString()!);
+            var values = new List<string> { channel };
+            foreach (var name in fields)
+            {
+                var property = document.RootElement.EnumerateObject().SingleOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString()))
+                    { throw new InvalidOperationException($"缺少商户身份字段 {name}"); }
+                values.Add(property.Value.GetString()!);
+            }
+            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(values, JsonSerializerOptions.Default)));
         }
-        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(values, JsonSerializerOptions.Default)));
     }
 
     /// <summary>调用方在同一事务内写入配置并切换当前版本。旧指针比较避免并发覆盖。</summary>
     public static async Task PublishAsync(ISqlSugarClient db, GamePaymentConfigEntity config, string plain)
     {
         if (db.Ado.Transaction == null || config.Id <= 0 || config.ApplicationId <= 0 || config.PackageId <= 0)
-            throw new InvalidOperationException("发布版本必须有可信配置和事务");
+            { throw new InvalidOperationException("发布版本必须有可信配置和事务"); }
         if (config.PayChannel == "wechatminigame")
         {
-            if (!SecretCrypto.IsEncrypted(config.ConfigJson)) throw new InvalidOperationException("小游戏支付配置必须加密");
+            if (!SecretCrypto.IsEncrypted(config.ConfigJson)) { throw new InvalidOperationException("小游戏支付配置必须加密"); }
             var other = await db.Queryable<GamePaymentConfigEntity>().ClearFilter().SingleAsync(c =>
                 c.ApplicationId == config.ApplicationId && c.PackageId == config.PackageId && c.PayChannel == config.PayChannel &&
                 c.IsSandbox != config.IsSandbox && c.IsDeleted == false && c.IsEnabled == true);
             if (other != null)
             {
-                using var existing = JsonDocument.Parse(PaymentConfigCrypto.DecryptConfigJson(config.PayChannel, other.ConfigJson));
-                using var incoming = JsonDocument.Parse(plain);
-                foreach (var field in new[] { "AppId", "AppSecret", "MessagePushToken", "MessagePushEncodingAesKey", "RequirePurchaseEnvelope" })
+                using (var existing = JsonDocument.Parse(PaymentConfigCrypto.DecryptConfigJson(config.PayChannel, other.ConfigJson)))
                 {
-                    if (!existing.RootElement.TryGetProperty(field, out var previousField) ||
-                        !incoming.RootElement.TryGetProperty(field, out var nextField) ||
-                        !JsonElement.DeepEquals(previousField, nextField))
-                        throw new InvalidOperationException("小游戏两种环境必须使用相同登录和推送凭据");
+                    using (var incoming = JsonDocument.Parse(plain))
+                    {
+                        foreach (var field in new[] { "AppId", "AppSecret", "MessagePushToken", "MessagePushEncodingAesKey", "RequirePurchaseEnvelope" })
+                        {
+                            if (!existing.RootElement.TryGetProperty(field, out var previousField) ||
+                                !incoming.RootElement.TryGetProperty(field, out var nextField) ||
+                                !JsonElement.DeepEquals(previousField, nextField))
+                                { throw new InvalidOperationException("小游戏两种环境必须使用相同登录和推送凭据"); }
+                        }
+                    }
                 }
             }
         }
@@ -70,11 +76,11 @@ public static class PaymentVersions
             var current = await db.Queryable<GamePaymentConfigVersionEntity>().SingleAsync(v => v.Id == previous && v.ConfigId == config.Id &&
                 v.ApplicationId == config.ApplicationId && v.PackageId == config.PackageId && v.PayChannel == config.PayChannel &&
                 v.IsSandbox == config.IsSandbox && v.RevokedTime == null);
-            if (current == null) throw new InvalidOperationException("配置维度不可变，请新增配置");
-            if (current.Id != latest?.Id) throw new InvalidOperationException("当前版本指针已失效");
+            if (current == null) { throw new InvalidOperationException("配置维度不可变，请新增配置"); }
+            if (current.Id != latest?.Id) { throw new InvalidOperationException("当前版本指针已失效"); }
             if (await db.Updateable<GamePaymentConfigVersionEntity>().SetColumns(v => v.SupersededTime == now)
                 .Where(v => v.Id == previous && v.SupersededTime == null).ExecuteCommandAsync() != 1)
-                throw new InvalidOperationException("配置已被其他操作员更新");
+                { throw new InvalidOperationException("配置已被其他操作员更新"); }
         }
         var version = new GamePaymentConfigVersionEntity
         {
@@ -89,14 +95,14 @@ public static class PaymentVersions
         await db.Insertable(version).ExecuteCommandAsync();
         var changed = await db.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == version.Id)
             .Where(c => c.Id == config.Id && c.CurrentVersionId == previous).ExecuteCommandAsync();
-        if (changed != 1) throw new InvalidOperationException("版本指针已变更");
+        if (changed != 1) { throw new InvalidOperationException("版本指针已变更"); }
         config.CurrentVersionId = version.Id;
     }
 
     /// <summary>首次登记端点时固化有效的一层继承关系。普通凭据轮换不得扩大授权。</summary>
     private static async Task<string?> CaptureEndpointChildrenAsync(ISqlSugarClient db, GamePaymentConfigEntity config)
     {
-        if (config.PayChannel is not ("apple" or "xsolla")) return null;
+        if (config.PayChannel is not ("apple" or "xsolla")) { return null; }
         var children = await db.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>().ClearFilter()
             .Where(child => child.ApplicationId == config.ApplicationId && child.ParentPackageId == config.PackageId &&
                 child.PackageKind == PackageKindEnum.Derived && child.PlatformInheritanceMode == InheritanceModeEnum.Inherit &&
@@ -115,17 +121,17 @@ public static class PaymentVersions
     public static async Task RevokeAsync(ISqlSugarClient db, long applicationId, long configId, long versionId)
     {
         if (db.Ado.Transaction == null || applicationId <= 0 || configId <= 0 || versionId <= 0)
-            throw new InvalidOperationException("作废版本需要有效的应用和维护事务");
+            { throw new InvalidOperationException("作废版本需要有效的应用和维护事务"); }
         var config = await db.Queryable<GamePaymentConfigEntity>().ClearFilter().SingleAsync(c =>
             c.Id == configId && c.ApplicationId == applicationId);
-        if (config == null) throw new InvalidOperationException("支付配置不存在");
+        if (config == null) { throw new InvalidOperationException("支付配置不存在"); }
         var version = await db.Queryable<GamePaymentConfigVersionEntity>().ClearFilter().SingleAsync(v =>
             v.Id == versionId && v.ApplicationId == applicationId && v.ConfigId == configId && v.RevokedTime == null);
-        if (version == null) throw new InvalidOperationException("版本已失效");
+        if (version == null) { throw new InvalidOperationException("版本已失效"); }
         // 保守地保留全部尚未关单及已付原单的查询、退款与发货能力。
         if (await db.Queryable<GameOrderEntity>().ClearFilter().AnyAsync(o => o.PaymentConfigVersionId == versionId &&
             o.Status != OrderStatusEnum.Voided && o.Status != OrderStatusEnum.Refunded))
-            throw new InvalidOperationException("仍有订单使用该支付版本");
+            { throw new InvalidOperationException("仍有订单使用该支付版本"); }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (config.CurrentVersionId == versionId)
         {
@@ -133,12 +139,12 @@ public static class PaymentVersions
                 .SetColumns(c => new GamePaymentConfigEntity { CurrentVersionId = null, IsEnabled = false })
                 .Where(c => c.Id == configId && c.ApplicationId == applicationId && c.CurrentVersionId == versionId)
                 .ExecuteCommandAsync();
-            if (changed != 1) throw new InvalidOperationException("版本指针已变更");
+            if (changed != 1) { throw new InvalidOperationException("版本指针已变更"); }
         }
         var superseded = version.SupersededTime ?? now;
         var revoked = await db.Updateable<GamePaymentConfigVersionEntity>()
             .SetColumns(v => new GamePaymentConfigVersionEntity { RevokedTime = now, SupersededTime = superseded })
             .Where(v => v.Id == versionId && v.ConfigId == configId && v.RevokedTime == null).ExecuteCommandAsync();
-        if (revoked != 1) throw new InvalidOperationException("版本已失效");
+        if (revoked != 1) { throw new InvalidOperationException("版本已失效"); }
     }
 }

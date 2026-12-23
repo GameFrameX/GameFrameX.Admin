@@ -34,12 +34,12 @@ public static class AuthenticatedSubjectValidator
     /// <summary>后台任务按持久化账号复查有效状态；未保存账号类型时同时检查两类共享身份表。</summary>
     public static async Task<bool> IsActiveAsync(ISqlSugarClient sqlSugarClient, long userId, bool? superAdministrator = null)
     {
-        if (userId <= 0) return false;
+        if (userId <= 0) { return false; }
         if (superAdministrator != false && await sqlSugarClient.Queryable<SystemUserEntity>().ClearFilter()
             .AnyAsync(account => account.Id == userId && (account.IsDeleted == false || account.IsDeleted == null)
                                                      && (account.IsEnabled == true || account.IsEnabled == null)))
-            return true;
-        if (superAdministrator == true) return false;
+            { return true; }
+        if (superAdministrator == true) { return false; }
 
         return await sqlSugarClient.Queryable<UserEntity>().ClearFilter()
                                    .AnyAsync(account => account.Id == userId && (account.IsDeleted == false || account.IsDeleted == null)

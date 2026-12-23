@@ -14,7 +14,7 @@ public sealed class GameAreaMergeRehearsalTests
     public async Task Rehearsal_OnlineEnvelopeRoundtrip_RetiresSourcesFromClientButKeepsManagementRows()
     {
         using (var context = new GameAreaMergeTestContext())
-        using (var httpClient = new HttpClient())
+        { using (var httpClient = new HttpClient())
         {
             var plan = await context.ApproveAsync();
             await context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "rehearsal-backup" });
@@ -38,6 +38,6 @@ public sealed class GameAreaMergeRehearsalTests
                 Assert.Equal(101, source.MergedIntoServerId);
                 Assert.False(source.IsEnabled);
             }
-        }
+        } }
     }
 }

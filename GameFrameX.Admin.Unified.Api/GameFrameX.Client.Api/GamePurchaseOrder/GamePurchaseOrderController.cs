@@ -119,7 +119,7 @@ public sealed class GamePurchaseOrderController : BaseController
         {
             var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
             if (policy == null || !policy.IsContractEnabled)
-                return Error(PurchaseOrderErrorCode.NotConfigured);
+                { return Error(PurchaseOrderErrorCode.NotConfigured); }
             PurchaseOrderCatalogItem item;
             try
             {

@@ -87,9 +87,9 @@ public class GameTimeJobDispatchJob : IJob
             {
                 // 维护期间若旧扫描器仍在运行，归因列不全时整批停止认领；其他列错误交还调用方。
                 var inspection = GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.InspectScheduleEvidence(database);
-                if (!inspection.HasBlockingDifferences) throw;
+                if (!inspection.HasBlockingDifferences) { throw; }
                 foreach (var difference in inspection.Differences)
-                    _logger.LogError("调度扫描暂停 {Table}/{Columns}：{Detail}", difference.Table, difference.Key, difference.Detail);
+                    { _logger.LogError("调度扫描暂停 {Table}/{Columns}：{Detail}", difference.Table, difference.Key, difference.Detail); }
                 return;
             }
         }
@@ -168,45 +168,47 @@ public class GameTimeJobDispatchJob : IJob
                 var database = scope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
                 var instruction = new ApplicationExecutionContext(row.ApplicationId, row.SubmittedBy ?? 0, row.MailId)
                     { JobId = row.Id, InstructionVersion = row.InstructionVersion };
-                using var execution = instruction.Enter();
-                var applicationId = await RequireCurrentInstructionAsync(database, instruction);
-                var jobType = BusinessJobTypeResolver(row.Name);
-                if (jobType == null || !typeof(IScheduleJob).IsAssignableFrom(jobType))
+                using (var execution = instruction.Enter())
                 {
-                    // 无论解析成败都推进 NextRun：解析失败的行不得每轮到期（旧引擎空转缺陷的修正）。
-                    tracked.NextRun = GetNextOccurrence(row.Cron, Clock());
-                    _logger.LogWarning("定时任务 {Description} 的名称解析不到 IScheduleJob 实现: {Name}",
-                                       row.Description, row.Name);
-                    return;
-                }
-
-                var job = scope.ServiceProvider.GetService(jobType) as IScheduleJob;
-                if (job == null)
-                {
-                    tracked.NextRun = GetNextOccurrence(row.Cron, Clock());
-                    _logger.LogWarning("定时任务 {Description} 的实现未注册到 DI 容器: {Name}", row.Description, row.Name);
-                    return;
-                }
-
-                var innerTask = await job.ExecuteAsync(cancellationToken);
-                if (innerTask != null)
-                {
-                    await innerTask;
-                }
-
-                if (row.IsOnce && row.Id > 0)
-                {
-                    var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameTimeJobEntity>>();
-                    var removed = await repository.Context.Deleteable<GameTimeJobEntity>()
-                        .Where(item => item.Id == row.Id && item.ApplicationId == applicationId
-                            && item.InstructionVersion == row.InstructionVersion && item.IsOnce && item.RowVersion == row.RowVersion && item.MailId == row.MailId)
-                        .ExecuteCommandAsync();
-                    if (removed == 1)
+                    var applicationId = await RequireCurrentInstructionAsync(database, instruction);
+                    var jobType = BusinessJobTypeResolver(row.Name);
+                    if (jobType == null || !typeof(IScheduleJob).IsAssignableFrom(jobType))
                     {
-                        TrackedTasks.TryRemove(row.Id, out _);
-                        _logger.LogInformation("完成执行一次性定时任务并删除记录: {Description}", row.Description);
+                        // 无论解析成败都推进 NextRun：解析失败的行不得每轮到期（旧引擎空转缺陷的修正）。
+                        tracked.NextRun = GetNextOccurrence(row.Cron, Clock());
+                        _logger.LogWarning("定时任务 {Description} 的名称解析不到 IScheduleJob 实现: {Name}",
+                                           row.Description, row.Name);
+                        return;
                     }
-                    return;
+
+                    var job = scope.ServiceProvider.GetService(jobType) as IScheduleJob;
+                    if (job == null)
+                    {
+                        tracked.NextRun = GetNextOccurrence(row.Cron, Clock());
+                        _logger.LogWarning("定时任务 {Description} 的实现未注册到 DI 容器: {Name}", row.Description, row.Name);
+                        return;
+                    }
+
+                    var innerTask = await job.ExecuteAsync(cancellationToken);
+                    if (innerTask != null)
+                    {
+                        await innerTask;
+                    }
+
+                    if (row.IsOnce && row.Id > 0)
+                    {
+                        var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameTimeJobEntity>>();
+                        var removed = await repository.Context.Deleteable<GameTimeJobEntity>()
+                            .Where(item => item.Id == row.Id && item.ApplicationId == applicationId
+                                && item.InstructionVersion == row.InstructionVersion && item.IsOnce && item.RowVersion == row.RowVersion && item.MailId == row.MailId)
+                            .ExecuteCommandAsync();
+                        if (removed == 1)
+                        {
+                            TrackedTasks.TryRemove(row.Id, out _);
+                            _logger.LogInformation("完成执行一次性定时任务并删除记录: {Description}", row.Description);
+                        }
+                        return;
+                    }
                 }
             }
 
@@ -250,22 +252,22 @@ public class GameTimeJobDispatchJob : IJob
             && item.ApplicationId == instruction.ApplicationId && item.IsDeleted == false && item.IsEnabled == true);
         if (row == null || row.InstructionVersion != instruction.InstructionVersion || row.MailId != instruction.MailId
             || (row.SubmittedBy ?? 0) != instruction.UserId || row.InstructionVersion is not > 0)
-            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+            { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
         var system = row.Source == "System" && row.SubmittedBy == null && !(row.CreatedId > 0);
         if (system && row.MailId > 0 && (row.UpdateCount > 0 || row.UpdateTime > 0 || row.UpdatedId > 0))
-            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+            { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
         if (system)
         {
             if (!await database.Queryable<ApplicationEntity>().AnyAsync(app => app.Id == row.ApplicationId && app.IsEnabled == true && app.IsDeleted == false))
-                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         }
         else
-            await ApplicationMutationGuard.RequireAsync(database, row.InstructionVersion == 1 ? "api/gameTimeJob/add" : "api/gameTimeJob/update", row.ApplicationId, instruction.UserId);
+            { await ApplicationMutationGuard.RequireAsync(database, row.InstructionVersion == 1 ? "api/gameTimeJob/add" : "api/gameTimeJob/update", row.ApplicationId, instruction.UserId); }
         if (row.MailId > 0)
         {
             var mail = await database.Queryable<GameMailEntity>().FirstAsync(item => item.Id == row.MailId && item.IsDeleted == false);
             ApplicationMutationGuard.RequireSameApplication(row.ApplicationId, mail?.ApplicationId);
-            if (!system) await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", row.ApplicationId, instruction.UserId);
+            if (!system) { await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", row.ApplicationId, instruction.UserId); }
         }
         return row.ApplicationId;
     }

@@ -380,8 +380,10 @@ public class Startup
         }
 
         // ponytail: Startup 仍保留无参激活路径；若启动期改为构造注入，删除这个兜底。
-        using var provider = services.BuildServiceProvider();
-        return provider.GetRequiredService<T>();
+        using (var provider = services.BuildServiceProvider())
+        {
+            return provider.GetRequiredService<T>();
+        }
     }
 
     private static void AddAdminSwagger(IServiceCollection services)

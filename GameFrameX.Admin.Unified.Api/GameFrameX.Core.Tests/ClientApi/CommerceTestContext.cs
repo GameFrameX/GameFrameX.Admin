@@ -13,7 +13,7 @@ internal static class CommerceTestContext
     {
         db.InitBusinessTables(typeof(GameAppPackageEntity));
         if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == PackageId))
-            db.SeedPackage(PackageId, "commerce.fixture");
+            { db.SeedPackage(PackageId, "commerce.fixture"); }
         PlayerBusinessTestContext.Attach(controller, db, userId, packageId: PackageId);
         controller.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = PackageId;
     }

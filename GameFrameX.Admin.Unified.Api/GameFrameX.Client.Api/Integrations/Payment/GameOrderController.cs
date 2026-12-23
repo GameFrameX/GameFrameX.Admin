@@ -91,9 +91,9 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
 
         var source = await PRepository.AsSugarClient().Queryable<GameAppPackageEntity>().FirstAsync(x => x.Id == input.PackageId && x.ApplicationId == applicationId);
         if (!PaymentOptionSettingProvider.PackageMatchesScope(source))
-            return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+            { return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage); }
         if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
-            return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付");
+            { return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付"); }
         var database = PRepository.AsSugarClient();
         async Task<GameRoleEntity?> ReadRoleAsync()
         {
@@ -114,7 +114,7 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
             return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
         }
         if (gameRoleEntity.AreaId != input.AreaId)
-            return GameApiResult.Error<AddGameOrderEntityResponse>(PurchaseOrderErrorCode.ScopeMismatch, "角色与区服不匹配");
+            { return GameApiResult.Error<AddGameOrderEntityResponse>(PurchaseOrderErrorCode.ScopeMismatch, "角色与区服不匹配"); }
         await PlayerBusinessScope.RequireAsync(this, gameRoleEntity.UserId, input.AreaId, validatedIdentity: package.Identity);
         if (gameRoleEntity.IsSandbox == true &&
             await U2PurchaseSafetyGate.IsTargetApplicationAsync(PRepository.AsSugarClient(), applicationId) &&
@@ -162,7 +162,7 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         // 创建成功
         entity.Status = OrderStatusEnum.Unpaid;
         var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(PRepository.AsSugarClient(), source, out var reason);
-        if (effective == null) return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentInheritRejected, reason);
+        if (effective == null) { return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentInheritRejected, reason); }
         entity.SourcePackageId = input.PackageId;
         entity.EffectivePackageId = effective.Id;
         entity.IsSandbox = gameRoleEntity.IsSandbox ?? false;
@@ -199,9 +199,9 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         }
 
         if (HttpContext.Items.TryGetValue(PaymentOptionSettingProvider.BoundVersion, out var version) && version is long versionId)
-            entity.PaymentConfigVersionId = versionId;
+            { entity.PaymentConfigVersionId = versionId; }
         else
-            return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentConfigMissing, "缺配置");
+            { return GameApiResult.Error<AddGameOrderEntityResponse>(PaymentErrorCode.PaymentConfigMissing, "缺配置"); }
 
         var entityBase = new GameOrderBase
         {

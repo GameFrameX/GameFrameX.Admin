@@ -13,16 +13,18 @@ internal static class MenuSeedCatalogTestData
         var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_menu_seed_{Guid.NewGuid():N}.db");
         try
         {
-            using var db = new SqlSugarClient(new ConnectionConfig
+            using (var db = new SqlSugarClient(new ConnectionConfig
             {
                 DbType = DbType.Sqlite,
                 ConnectionString = $"DataSource={dbPath}",
                 InitKeyType = InitKeyType.Attribute,
                 IsAutoCloseConnection = true,
-            });
-            db.CodeFirst.InitTables<GlobalMenuEntity>();
-            db.Insertable(BuildSampleMenus()).ExecuteCommand();
-            MenuSeedCatalog.LoadFromDb(db);
+            }))
+            {
+                db.CodeFirst.InitTables<GlobalMenuEntity>();
+                db.Insertable(BuildSampleMenus()).ExecuteCommand();
+                MenuSeedCatalog.LoadFromDb(db);
+            }
         }
         finally
         {

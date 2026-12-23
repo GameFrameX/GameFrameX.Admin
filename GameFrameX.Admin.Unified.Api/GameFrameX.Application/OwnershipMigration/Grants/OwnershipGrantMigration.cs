@@ -22,7 +22,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
     {
         Validate(context);
         var saved = Load(db, context.ApplicationId);
-        if (saved != null) return Check(db, context, saved);
+        if (saved != null) { return Check(db, context, saved); }
         var result = new OwnershipMigrationResult();
         _ = Plan(db, context, result);
         return result;
@@ -45,13 +45,13 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
         {
             // 先保留旧角色的合法平台动作，不改变原角色或账号的标识。
             foreach (var menuId in role.RemovedMenuIds)
-                db.Ado.ExecuteCommand("DELETE FROM role_menu_entity WHERE role_id=@role AND menu_id=@menu",
-                    new SugarParameter("@role", role.SourceId), new SugarParameter("@menu", menuId));
+                { db.Ado.ExecuteCommand("DELETE FROM role_menu_entity WHERE role_id=@role AND menu_id=@menu",
+                    new SugarParameter("@role", role.SourceId), new SugarParameter("@menu", menuId)); }
             foreach (var menuId in role.PlatformMenuIds)
-                if (db.Ado.GetInt("SELECT count(*) FROM role_menu_entity WHERE role_id=@role AND menu_id=@menu",
+                { if (db.Ado.GetInt("SELECT count(*) FROM role_menu_entity WHERE role_id=@role AND menu_id=@menu",
                         new SugarParameter("@role", role.SourceId), new SugarParameter("@menu", menuId)) == 0)
-                    Insert(db, new RoleMenuEntity { Id = NextId(), RoleId = role.SourceId, MenuId = menuId });
-            if (role.ApplicationMenuIds.Count == 0) continue;
+                    { Insert(db, new RoleMenuEntity { Id = NextId(), RoleId = role.SourceId, MenuId = menuId }); } }
+            if (role.ApplicationMenuIds.Count == 0) { continue; }
             var template = new RoleEntity
             {
                 Id = role.TemplateId,
@@ -64,13 +64,13 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             };
             Insert(db, template);
             foreach (var menu in role.ApplicationMenuIds)
-                Insert(db, new RoleMenuEntity { Id = NextId(), RoleId = role.TemplateId, MenuId = menu });
+                { Insert(db, new RoleMenuEntity { Id = NextId(), RoleId = role.TemplateId, MenuId = menu }); }
             foreach (var user in role.UserIds)
-                Insert(db, new ApplicationMemberEntity
+                { Insert(db, new ApplicationMemberEntity
                 {
                     Id = NextId(), ApplicationId = context.ApplicationId, UserId = user, RoleId = role.TemplateId,
                     IsEnabled = true, IsDeleted = false,
-                });
+                }); }
         }
         db.Ado.ExecuteCommand($"CREATE TABLE IF NOT EXISTS {Ledger} (application_id bigint PRIMARY KEY, plan_json text NOT NULL)");
         db.Ado.ExecuteCommand($"INSERT INTO {Ledger} (application_id,plan_json) VALUES (@application,@plan)",
@@ -82,7 +82,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
     {
         Validate(context);
         var saved = Load(db, context.ApplicationId);
-        if (saved != null) return Check(db, context, saved);
+        if (saved != null) { return Check(db, context, saved); }
         var result = Inspect(db, context);
         Difference(result, Ledger, context.ApplicationId, "GRANTS_NOT_APPLIED", "权限迁移凭据尚未提交。");
         return result;
@@ -101,7 +101,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
         var validUsers = users.Where(Active).Select(row => Id(row, "id")).ToHashSet();
         var superIds = superusers.Select(row => Id(row, "id")).ToHashSet();
         foreach (var duplicate in validUsers.Where(superIds.Contains))
-            Difference(result, "user_entity", duplicate, "AMBIGUOUS_ACCOUNT_ID", "两个后台身份表存在相同 ID，不能判定授权接收者。");
+            { Difference(result, "user_entity", duplicate, "AMBIGUOUS_ACCOUNT_ID", "两个后台身份表存在相同 ID，不能判定授权接收者。"); }
         var roles = Rows(db, "role_entity", "id,is_enabled,is_deleted" + Optional(db, "role_entity", "usage,is_application_administrator"));
         var roleById = roles.ToDictionary(row => Id(row, "id"));
         var menus = Rows(db, "global_menu_entity", "id,pid,type,key,is_enabled,is_deleted,super_admin_only");
@@ -120,17 +120,17 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             var roleId = Id(binding, "role_id");
             if (!roleById.ContainsKey(roleId) || (!validUsers.Contains(userId) && !superIds.Contains(userId)
                 && !users.Any(row => Id(row, "id") == userId)))
-                Difference(result, "user_role_entity", roleId, "DANGLING_ROLE_ACCOUNT", "账号或角色引用不存在。");
+                { Difference(result, "user_role_entity", roleId, "DANGLING_ROLE_ACCOUNT", "账号或角色引用不存在。"); }
         }
         foreach (var binding in roleMenus.Where(row => !roleById.ContainsKey(Id(row, "role_id"))))
-            Difference(result, "role_menu_entity", Id(binding, "role_id"), "DANGLING_ROLE", "菜单绑定的角色不存在。");
+            { Difference(result, "role_menu_entity", Id(binding, "role_id"), "DANGLING_ROLE", "菜单绑定的角色不存在。"); }
         foreach (var role in roles)
         {
             var roleId = Id(role, "id");
             if (Number(role, "usage") == (long)RoleUsageEnum.ApplicationTemplate)
             {
                 if (userRoles.Any(row => Id(row, "role_id") == roleId))
-                    Difference(result, "user_role_entity", roleId, "TEMPLATE_GLOBAL_BINDING", "应用模板不能绑定为全局角色。");
+                    { Difference(result, "user_role_entity", roleId, "TEMPLATE_GLOBAL_BINDING", "应用模板不能绑定为全局角色。"); }
                 continue;
             }
             var own = roleMenus.Where(row => Id(row, "role_id") == roleId).Select(row => Id(row, "menu_id")).ToHashSet();
@@ -140,7 +140,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             // 旧页面自动继承的写动作不能转化成显式写权。只保留无歧义、非敏感的 GET 继承。
             foreach (var menu in menus.Where(row => Active(row) && Text(row, "key").StartsWith("permission:auto:", StringComparison.Ordinal)
                          && Id(row, "pid") > 0 && own.Contains(Id(row, "pid"))))
-                selected.Add(Id(menu, "id"));
+                { selected.Add(Id(menu, "id")); }
             foreach (var menuId in selected)
             {
                 if (!menuById.TryGetValue(menuId, out var menu))
@@ -148,7 +148,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
                     Difference(result, "role_menu_entity", menuId, "MISSING_MENU", "原角色引用的菜单不存在。");
                     continue;
                 }
-                if (!Active(menu) || Number(menu, "type") != 3) continue;
+                if (!Active(menu) || Number(menu, "type") != 3) { continue; }
                 var key = Text(menu, "key");
                 if (key == "systemUser:detail" || IsLegacyOrphan(key))
                 {
@@ -191,7 +191,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
                     }
                     scopes.Add(scope);
                 }
-                if (rejected) continue;
+                if (rejected) { continue; }
                 if (scopes.Count != 1)
                 {
                     Difference(result, "global_menu_endpoint_entity", menuId, "MIXED_ACTION_BINDING", "同一按钮混含不同授权范围，不能安全映射。");
@@ -223,9 +223,9 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             };
             // 超管只能复用已存在的显式成员关系，不从身份或全局角色推断应用成员。
             foreach (var binding in userRoles.Where(row => Id(row, "role_id") == roleId && superIds.Contains(Id(row, "user_id"))))
-                Difference(result, "user_role_entity", Id(binding, "user_id"), "SUPERADMIN_REQUIRES_EXPLICIT_MEMBERSHIP", "超管全局角色不自动生成应用成员。", false);
+                { Difference(result, "user_role_entity", Id(binding, "user_id"), "SUPERADMIN_REQUIRES_EXPLICIT_MEMBERSHIP", "超管全局角色不自动生成应用成员。", false); }
             if (members.Any(row => Id(row, "role_id") == roleId))
-                Difference(result, "application_member_entity", roleId, "PLATFORM_ROLE_MEMBER", "已有成员引用平台角色，需先提供可信模板映射。");
+                { Difference(result, "application_member_entity", roleId, "PLATFORM_ROLE_MEMBER", "已有成员引用平台角色，需先提供可信模板映射。"); }
             plan.Roles.Add(mapped);
         }
         result.Counts.Add(new("application_member_entity", members.Count,
@@ -242,32 +242,32 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             var ids = Rows(db, table, "id").Select(row => Id(row, "id")).Order().ToList();
             result.Counts.Add(new(table, plan.IdentityIds[table].Count, ids.Count));
             if (!ids.SequenceEqual(plan.IdentityIds[table]))
-                Difference(result, table, 0, "IDENTITY_IDS_CHANGED", "共享账号 ID 集合与迁移前不一致。");
+                { Difference(result, table, 0, "IDENTITY_IDS_CHANGED", "共享账号 ID 集合与迁移前不一致。"); }
         }
         var roleMenus = Rows(db, "role_menu_entity", "role_id,menu_id");
         var roles = Rows(db, "role_entity", "id,usage,is_application_administrator");
         var members = Rows(db, "application_member_entity", "application_id,user_id,role_id");
         var actualMembers = members.Select(MemberKey).ToHashSet();
         foreach (var key in plan.ExistingMemberships)
-            if (!actualMembers.Contains(key))
-                Difference(result, "application_member_entity", key, "PREEXISTING_MEMBERSHIP_CHANGED", "迁移前已有授权缺失。");
+            { if (!actualMembers.Contains(key))
+                { Difference(result, "application_member_entity", key, "PREEXISTING_MEMBERSHIP_CHANGED", "迁移前已有授权缺失。"); } }
         foreach (var role in plan.Roles)
         {
             CheckPlatformRole(role);
-            if (role.ApplicationMenuIds.Count == 0) continue;
+            if (role.ApplicationMenuIds.Count == 0) { continue; }
             var template = roles.SingleOrDefault(row => Id(row, "id") == role.TemplateId);
             if (template == null || Number(template, "usage") != (long)RoleUsageEnum.ApplicationTemplate || Flag(template, "is_application_administrator"))
-                Difference(result, "role_entity", role.TemplateId, "TEMPLATE_SCOPE_CHANGED", "迁移模板丢失、用途改变或升为管理员。");
+                { Difference(result, "role_entity", role.TemplateId, "TEMPLATE_SCOPE_CHANGED", "迁移模板丢失、用途改变或升为管理员。"); }
             CheckMenus(role.TemplateId, role.ApplicationMenuIds);
             foreach (var user in role.UserIds)
             {
                 var key = $"{context.ApplicationId}/{user}/{role.TemplateId}";
                 if (!actualMembers.Contains(key))
-                    Difference(result, "application_member_entity", key, "MEMBERSHIP_REVOKED", "迁移后成员已撤销，重跑不会恢复。", false);
+                    { Difference(result, "application_member_entity", key, "MEMBERSHIP_REVOKED", "迁移后成员已撤销，重跑不会恢复。", false); }
             }
             foreach (var member in members.Where(row => Id(row, "role_id") == role.TemplateId && Id(row, "application_id") == context.ApplicationId
                          && !role.UserIds.Contains(Id(row, "user_id")) && !plan.ExistingMemberships.Contains(MemberKey(row))))
-                Difference(result, "application_member_entity", MemberKey(member), "UNEXPECTED_MIGRATED_MEMBER", "迁移模板增加了原映射以外的成员。");
+                { Difference(result, "application_member_entity", MemberKey(member), "UNEXPECTED_MIGRATED_MEMBER", "迁移模板增加了原映射以外的成员。"); }
         }
         return result;
 
@@ -275,7 +275,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
         {
             var actual = roleMenus.Where(row => Id(row, "role_id") == roleId).Select(row => Id(row, "menu_id")).Order().ToList();
             if (!actual.SequenceEqual(expected))
-                Difference(result, "role_menu_entity", roleId, "ACTION_SET_CHANGED", "角色动作集合与迁移时确认的精确集合不一致。");
+                { Difference(result, "role_menu_entity", roleId, "ACTION_SET_CHANGED", "角色动作集合与迁移时确认的精确集合不一致。"); }
         }
 
         /// <summary>
@@ -291,10 +291,10 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             var actual = roleMenus.Where(row => Id(row, "role_id") == role.SourceId).Select(row => Id(row, "menu_id")).ToHashSet();
             var missing = role.PlatformMenuIds.Where(menuId => !actual.Contains(menuId)).Order().ToList();
             if (missing.Count > 0)
-                Difference(result, "role_menu_entity", role.SourceId, "PLATFORM_ACTION_SET_SHRUNK", "迁移授予的平台动作在迁移后被移除。");
+                { Difference(result, "role_menu_entity", role.SourceId, "PLATFORM_ACTION_SET_SHRUNK", "迁移授予的平台动作在迁移后被移除。"); }
             var extra = actual.Except(role.PlatformMenuIds).Order().ToList();
             if (extra.Count > 0)
-                Difference(result, "role_menu_entity", role.SourceId, "PLATFORM_ACTION_SET_EXPANDED", "平台角色新增动作（内置管理员种子回填或人工调整），不影响应用内授权边界。", false);
+                { Difference(result, "role_menu_entity", role.SourceId, "PLATFORM_ACTION_SET_EXPANDED", "平台角色新增动作（内置管理员种子回填或人工调整），不影响应用内授权边界。", false); }
         }
     }
 
@@ -306,7 +306,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
             var seen = new HashSet<long> { id };
             while (Id(current, "pid") > 0 && menus.TryGetValue(Id(current, "pid"), out var parent) && seen.Add(Id(parent, "id")))
             {
-                if (Number(parent, "type") == 3 || !Active(parent)) break;
+                if (Number(parent, "type") == 3 || !Active(parent)) { break; }
                 actions.Add(Id(parent, "id"));
                 current = parent;
             }
@@ -317,11 +317,11 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
         or "sessionKey:update" or "gameAppAssetPackageVersion:history" or "gameAppAssetPackageVersion:restore" or "gamePaymentConfigEntity:copyNotifyUrl";
     private static void Validate(OwnershipMigrationContext context)
     {
-        if (context.ApplicationId <= 0) throw new ArgumentOutOfRangeException(nameof(context));
+        if (context.ApplicationId <= 0) { throw new ArgumentOutOfRangeException(nameof(context)); }
     }
     private static void RequireSafe(OwnershipMigrationResult result)
     {
-        if (result.HasBlockingDifferences) throw new InvalidOperationException("权限迁移存在阻断差异，禁止写入或切换。");
+        if (result.HasBlockingDifferences) { throw new InvalidOperationException("权限迁移存在阻断差异，禁止写入或切换。"); }
     }
     private static void Insert<T>(ISqlSugarClient db, T entity) where T : class, new()
     {
@@ -335,7 +335,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
         ? db.Ado.GetDataTable($"SELECT {columns} FROM {table}").Rows.Cast<DataRow>().ToList() : new List<DataRow>();
     private static string Optional(ISqlSugarClient db, string table, string columns)
     {
-        if (!Exists(db, table)) return string.Empty;
+        if (!Exists(db, table)) { return string.Empty; }
         var names = db.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return string.Concat(columns.Split(',').Where(names.Contains).Select(name => "," + name));
     }
@@ -345,7 +345,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
     /// <summary>读取提供者布尔值；SQLite 混合空值列可返回字符串 0/1，其他非法表示仍抛错阻断迁移。</summary>
     private static bool Flag(DataRow row, string column)
     {
-        if (!row.Table.Columns.Contains(column) || row[column] == DBNull.Value) return false;
+        if (!row.Table.Columns.Contains(column) || row[column] == DBNull.Value) { return false; }
         return row[column] switch { "0" => false, "1" => true, var value => Convert.ToBoolean(value) };
     }
     private static bool Active(DataRow row) => !Flag(row, "is_deleted") && (!row.Table.Columns.Contains("is_enabled") || row["is_enabled"] == DBNull.Value || Flag(row, "is_enabled"));
@@ -354,7 +354,7 @@ public sealed class OwnershipGrantMigration : IOwnershipGrantMigration
         => result.Differences.Add(new(table, Convert.ToString(key) ?? string.Empty, code, detail, blocking));
     private static GrantPlan? Load(ISqlSugarClient db, long applicationId)
     {
-        if (!Exists(db, Ledger)) return null;
+        if (!Exists(db, Ledger)) { return null; }
         var json = db.Ado.GetString($"SELECT plan_json FROM {Ledger} WHERE application_id=@application", new SugarParameter("@application", applicationId));
         return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<GrantPlan>(json) ?? throw new InvalidOperationException("权限迁移凭据无效。");
     }

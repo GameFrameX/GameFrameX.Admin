@@ -187,13 +187,13 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
     {
         InsertRow(9012, "* * * * * *", true, 73);
         await DispatchAsync();
-        if (invalid == "membership") _database.MainDb.Deleteable<ApplicationMemberEntity>().Where(row => row.UserId == 201).ExecuteCommand();
-        if (invalid == "send-action") _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 401).ExecuteCommand();
-        if (invalid == "schedule-action") _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 402).ExecuteCommand();
-        if (invalid == "disabled") _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand();
-        if (invalid == "deleted") _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand();
-        if (invalid == "mail") _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 73).ExecuteCommand();
-        if (invalid == "missing-creator") _database.MainDb.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { CreatedId = null, SubmittedBy = null }).Where(row => row.Id == 9012).ExecuteCommand();
+        if (invalid == "membership") { _database.MainDb.Deleteable<ApplicationMemberEntity>().Where(row => row.UserId == 201).ExecuteCommand(); }
+        if (invalid == "send-action") { _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 401).ExecuteCommand(); }
+        if (invalid == "schedule-action") { _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 402).ExecuteCommand(); }
+        if (invalid == "disabled") { _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand(); }
+        if (invalid == "deleted") { _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand(); }
+        if (invalid == "mail") { _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 73).ExecuteCommand(); }
+        if (invalid == "missing-creator") { _database.MainDb.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { CreatedId = null, SubmittedBy = null }).Where(row => row.Id == 9012).ExecuteCommand(); }
         _fakeNow = _fakeNow.AddSeconds(2);
         await DispatchAsync();
         _fakeNow = _fakeNow.AddSeconds(2);

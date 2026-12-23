@@ -56,44 +56,52 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
     [InlineData("GET", "/api/GameWebShop/NotifyWebShop")]
     public async Task PaymentCallback_MultipleApplicationsRequirePackageRoute(string method, string path)
     {
-        using var database = new ClientApiTestDb();
-        database.SeedPackage(6001, "callback.a");
-        database.SeedApplication(8_000_000_002, "callback-b");
-        database.SeedPackage(6002, "callback.b", 8_000_000_002);
-        using var host = await new HostBuilder().ConfigureWebHost(web =>
+        using (var database = new ClientApiTestDb())
         {
-            web.UseTestServer();
-            web.ConfigureServices(services =>
+            database.SeedPackage(6001, "callback.a");
+            database.SeedApplication(8_000_000_002, "callback-b");
+            database.SeedPackage(6002, "callback.b", 8_000_000_002);
+            using (var host = await new HostBuilder().ConfigureWebHost(web =>
             {
-                services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
-                services.AddSingleton<PublicCallbackRouteResolver>();
-                services.AddControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
-            });
-            web.Configure(app => { app.UseRouting(); app.UseMiddleware<PublicCallbackResolutionMiddleware>(); app.UseEndpoints(endpoints => endpoints.MapControllers()); });
-        }).StartAsync();
-        using var response = await host.GetTestClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
-        Assert.Equal(404, (int)response.StatusCode);
+                web.UseTestServer();
+                web.ConfigureServices(services =>
+                {
+                    services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
+                    services.AddSingleton<PublicCallbackRouteResolver>();
+                    services.AddControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
+                });
+                web.Configure(app => { app.UseRouting(); app.UseMiddleware<PublicCallbackResolutionMiddleware>(); app.UseEndpoints(endpoints => endpoints.MapControllers()); });
+            }).StartAsync())
+            {
+                using (var response = await host.GetTestClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), path)))
+                {
+                    Assert.Equal(404, (int)response.StatusCode);
+                }
+            }
+        }
     }
 
     [Fact]
     public void PaymentRoute_RequiresBothSegmentsEvenWithOneApplication()
     {
-        using var database = new ClientApiTestDb();
-        database.SeedPackage(6001, "legacy.payment");
-        var context = new DefaultHttpContext();
-        context.SetEndpoint(new Endpoint(_ => Task.CompletedTask,
-            new EndpointMetadataCollection(new PublicCallbackEndpointAttribute("alipay", "payment")), "callback"));
-        var resolver = new PublicCallbackRouteResolver(database.MainDb);
-        Assert.False(resolver.Resolve(context).IsSuccess);
-        context.Request.RouteValues["packageId"] = 6001;
-        Assert.False(resolver.Resolve(context).IsSuccess);
-        context.Request.RouteValues["appId"] = database.TestApplication.Id;
-        Assert.Equal(6001, resolver.Resolve(context).Context!.PackageId);
-        context.Request.RouteValues["appId"] = 8_000_000_002;
-        var historical = database.SeedApplication(8_000_000_002, "historical-app");
-        historical.IsDeleted = true;
-        database.MainDb.Updateable(historical).ExecuteCommand();
-        Assert.False(resolver.Resolve(context).IsSuccess);
+        using (var database = new ClientApiTestDb())
+        {
+            database.SeedPackage(6001, "legacy.payment");
+            var context = new DefaultHttpContext();
+            context.SetEndpoint(new Endpoint(_ => Task.CompletedTask,
+                new EndpointMetadataCollection(new PublicCallbackEndpointAttribute("alipay", "payment")), "callback"));
+            var resolver = new PublicCallbackRouteResolver(database.MainDb);
+            Assert.False(resolver.Resolve(context).IsSuccess);
+            context.Request.RouteValues["packageId"] = 6001;
+            Assert.False(resolver.Resolve(context).IsSuccess);
+            context.Request.RouteValues["appId"] = database.TestApplication.Id;
+            Assert.Equal(6001, resolver.Resolve(context).Context!.PackageId);
+            context.Request.RouteValues["appId"] = 8_000_000_002;
+            var historical = database.SeedApplication(8_000_000_002, "historical-app");
+            historical.IsDeleted = true;
+            database.MainDb.Updateable(historical).ExecuteCommand();
+            Assert.False(resolver.Resolve(context).IsSuccess);
+        }
     }
 
     [Fact]

@@ -54,7 +54,7 @@ internal static class Program
 
         // 主库连接启动参数（--DbType/--ConnectionString 与 DBTYPE/CONNECTIONSTRING 环境变量，命令行优先）以最高优先级进入配置管线
         builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions);
-        if (GameFrameX.Application.OwnershipMigration.OwnershipMigrationCommand.TryRun(builder.Configuration)) return;
+        if (GameFrameX.Application.OwnershipMigration.OwnershipMigrationCommand.TryRun(builder.Configuration)) { return; }
 
         if (builder.Environment.IsDevelopment())
         {
@@ -229,16 +229,18 @@ internal static class Program
         // 后台定时刷新包映射（每 30 秒检查一次）
         _ = Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
-            while (await timer.WaitForNextTickAsync())
+            using (var timer = new PeriodicTimer(TimeSpan.FromSeconds(30)))
             {
-                try
+                while (await timer.WaitForNextTickAsync())
                 {
-                    await packageResolver.CheckAndRefreshAsync();
-                }
-                catch
-                {
-                    /* 静默失败，下次重试 */
+                    try
+                    {
+                        await packageResolver.CheckAndRefreshAsync();
+                    }
+                    catch
+                    {
+                        /* 静默失败，下次重试 */
+                    }
                 }
             }
         });

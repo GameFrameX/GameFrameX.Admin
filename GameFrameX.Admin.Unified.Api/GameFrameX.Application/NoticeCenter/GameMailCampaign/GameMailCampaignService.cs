@@ -329,7 +329,7 @@ public class GameMailCampaignService
     private async Task ClaimAsync(GameMailCampaignEntity entity, MailCampaignPublishStatus pending)
     {
         if (Repository.Context.Ado.Transaction != null)
-            throw new InvalidOperationException("发布占位必须独立提交后才能调用游戏服。");
+            { throw new InvalidOperationException("发布占位必须独立提交后才能调用游戏服。"); }
         var previous = entity.PublishStatus;
         // 旧库空版本首次写入视为零；部分 provider 将读取到的 NULL 映射为实体初始值 0。
         var expected = entity.RowVersion.GetValueOrDefault();
@@ -342,7 +342,7 @@ public class GameMailCampaignService
                 && p.PublishStatus == previous)
             .Where(p => p.RowVersion == expected || (expected == 0 && p.RowVersion == null))
             .ExecuteCommandAsync();
-        if (rows != 1) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        if (rows != 1) { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
         entity.RowVersion = claimedVersion;
         entity.PublishStatus = pending;
     }

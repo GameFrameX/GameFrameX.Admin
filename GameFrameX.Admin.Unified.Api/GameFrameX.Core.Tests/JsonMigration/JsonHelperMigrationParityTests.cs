@@ -57,7 +57,7 @@ public sealed class JsonHelperMigrationParityTests
             Assert.True(direct == helper, optionName + " / " + sample.Name + "\n直接调用: " + direct + "\nJsonHelper: " + helper);
 
             if (sample.Value is string[] strings)
-                Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, options), JsonHelper.SerializeToUtf8Bytes(sample.Value, options));
+                { Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, options), JsonHelper.SerializeToUtf8Bytes(sample.Value, options)); }
 
             var directBytes = direct;
             var helperBytes = Outcome(() => Encoding.UTF8.GetString(JsonHelper.SerializeToUtf8Bytes(sample.Value, options)));
@@ -70,11 +70,15 @@ public sealed class JsonHelperMigrationParityTests
     public async Task SerializeAsync_SameOptions_ProduceIdenticalBytes(string optionName, JsonSerializerOptions options)
     {
         var value = new Sample { Id = 7, Name = "中文<b>", Ids = new List<long> { 1, 9007199254740993 }, Day = DayOfWeek.Friday, At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), Inner = new Nested { Note = "备注", Amount = 12.34m, }, };
-        using var directStream = new MemoryStream();
-        await JsonSerializer.SerializeAsync(directStream, value, options);
-        using var helperStream = new MemoryStream();
-        await JsonHelper.SerializeAsync(helperStream, value, options);
-        Assert.True(directStream.ToArray().AsSpan().SequenceEqual(helperStream.ToArray()), optionName + "：SerializeAsync 字节不同");
+        using (var directStream = new MemoryStream())
+        {
+            await JsonSerializer.SerializeAsync(directStream, value, options);
+            using (var helperStream = new MemoryStream())
+            {
+                await JsonHelper.SerializeAsync(helperStream, value, options);
+                Assert.True(directStream.ToArray().AsSpan().SequenceEqual(helperStream.ToArray()), optionName + "：SerializeAsync 字节不同");
+            }
+        }
     }
 
     [Theory]

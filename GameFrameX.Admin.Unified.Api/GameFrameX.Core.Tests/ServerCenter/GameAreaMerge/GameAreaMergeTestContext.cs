@@ -41,18 +41,18 @@ internal sealed class GameAreaMergeTestContext : IDisposable
         PostgresTestDatabase? postgres = null;
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresTestDatabase.ConnectionStringEnvironmentVariable))
             && !PostgresTestDatabase.TryCreate(out postgres, out var reason, "c411_merge_regression"))
-            throw new InvalidOperationException(reason);
+            { throw new InvalidOperationException(reason); }
         _owner = new AuthorizationPipelineDatabase(postgres);
         ApplicationId = _owner.SeedApplicationAsync("merge-a").GetAwaiter().GetResult();
         OtherApplicationId = _owner.SeedApplicationAsync("merge-b").GetAwaiter().GetResult();
         foreach (var identifier in new long[] { 11, 12, 13 })
-            _owner.SeedBusinessUserAsync(identifier, $"merge-{identifier}").GetAwaiter().GetResult();
+            { _owner.SeedBusinessUserAsync(identifier, $"merge-{identifier}").GetAwaiter().GetResult(); }
         const long button = 782001;
         _owner.SeedButtonAsync(button, "merge-regression:operate").GetAwaiter().GetResult();
         var writer = _owner.SeedRoleAsync("merge-writer", RoleUsageEnum.ApplicationTemplate, false, button).GetAwaiter().GetResult();
         var reader = _owner.SeedRoleAsync("merge-no-actions", RoleUsageEnum.ApplicationTemplate, false).GetAwaiter().GetResult();
         foreach (var identifier in new long[] { 11, 12 })
-            _owner.SeedMembershipAsync(ApplicationId, identifier, writer).GetAwaiter().GetResult();
+            { _owner.SeedMembershipAsync(ApplicationId, identifier, writer).GetAwaiter().GetResult(); }
         _owner.SeedMembershipAsync(ApplicationId, 13, reader).GetAwaiter().GetResult();
         long endpointId = 782010;
         foreach (var action in new[] { "add", "dryRun", "approve", "execute", "cancel", "detail", "page" })
@@ -119,14 +119,16 @@ internal sealed class GameAreaMergeTestContext : IDisposable
         {
             return Task.Run(async () =>
             {
-                using var connection = new SqlSugarScope(new List<ConnectionConfig> { Database.CurrentConnectionConfig });
-                SqlSugarUnifiedConfig.ConfigureBaseFilters(connection);
-                ReadServiceTestAuthorization.Enter("api/gameAreaMerge/" + action, userId, ApplicationId);
-                var areas = new SqlSugarRepository<GameAreaEntity> { Context = connection };
-                var client = new GameAreaMergeClient(_httpClient, new OnlineServerEndpointResolver(), areas, new OnlineScopeContextFactory(areas));
-                var service = new GameAreaMergeService(new() { Context = connection }, areas, client, new CurrentUserContext(new HttpContextAccessor()));
-                try { await operation(service); return true; }
-                catch (GameFrameX.Core.Exceptions.BusinessException) { return false; }
+                using (var connection = new SqlSugarScope(new List<ConnectionConfig> { Database.CurrentConnectionConfig }))
+                {
+                    SqlSugarUnifiedConfig.ConfigureBaseFilters(connection);
+                    ReadServiceTestAuthorization.Enter("api/gameAreaMerge/" + action, userId, ApplicationId);
+                    var areas = new SqlSugarRepository<GameAreaEntity> { Context = connection };
+                    var client = new GameAreaMergeClient(_httpClient, new OnlineServerEndpointResolver(), areas, new OnlineScopeContextFactory(areas));
+                    var service = new GameAreaMergeService(new() { Context = connection }, areas, client, new CurrentUserContext(new HttpContextAccessor()));
+                    try { await operation(service); return true; }
+                    catch (GameFrameX.Core.Exceptions.BusinessException) { return false; }
+                }
             });
         }
     }
@@ -176,7 +178,7 @@ internal sealed class GameAreaMergeTestContext : IDisposable
             }
             if (action == "execute_server_merge")
             {
-                if (OnExecuteAsync != null) await OnExecuteAsync();
+                if (OnExecuteAsync != null) { await OnExecuteAsync(); }
                 cancellationToken.ThrowIfCancellationRequested();
             }
             var report = new GameAreaMergeReportResponse

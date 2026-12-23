@@ -38,30 +38,32 @@ public sealed class PlatformRateLimitConfigProvider
     /// </summary>
     public async Task RefreshAsync()
     {
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemConfigEntity>>();
-        var config = await repository.GetFirstAsync(u => u.Code == PlatformRateLimitConfigConstants.ConfigCode);
-        if (config == null || string.IsNullOrWhiteSpace(config.Value))
+        await using (var scope = _scopeFactory.CreateAsyncScope())
         {
-            var defaults = CreateDefaultSettings();
-            await repository.InsertAsync(new SystemConfigEntity
+            var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemConfigEntity>>();
+            var config = await repository.GetFirstAsync(u => u.Code == PlatformRateLimitConfigConstants.ConfigCode);
+            if (config == null || string.IsNullOrWhiteSpace(config.Value))
             {
-                Name = "平台限流配置",
-                Code = PlatformRateLimitConfigConstants.ConfigCode,
-                Value = Serialize(defaults),
-                SysFlag = YesNoEnum.Y,
-                GroupCode = "Security",
-                OrderNo = 30,
-                Remark = "平台私有请求限流配置",
-            });
+                var defaults = CreateDefaultSettings();
+                await repository.InsertAsync(new SystemConfigEntity
+                {
+                    Name = "平台限流配置",
+                    Code = PlatformRateLimitConfigConstants.ConfigCode,
+                    Value = Serialize(defaults),
+                    SysFlag = YesNoEnum.Y,
+                    GroupCode = "Security",
+                    OrderNo = 30,
+                    Remark = "平台私有请求限流配置",
+                });
 
-            _snapshot = defaults;
-            return;
+                _snapshot = defaults;
+                return;
+            }
+
+            var settings = Deserialize(config.Value);
+            Validate(settings);
+            _snapshot = settings;
         }
-
-        var settings = Deserialize(config.Value);
-        Validate(settings);
-        _snapshot = settings;
     }
 
     /// <summary>

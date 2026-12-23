@@ -83,8 +83,8 @@ public sealed class InitialAdminBootstrapTests : IDisposable
     public async Task FirstInstallWithEnv_CreatesSingleAdminWithNonSuperAdminMenus()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
-        using (var scope = CreateScope())
+        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
+        { using (var scope = CreateScope())
         {
             SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
             await InitialAdminBootstrap.RunAsync(scope);
@@ -104,15 +104,15 @@ public sealed class InitialAdminBootstrapTests : IDisposable
             Assert.Equal(ExpectedGrantableMenuIds(), grantedMenuIds.ToHashSet());
             Assert.Empty(grantedMenuIds.Where(MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains)
                                        .Except(MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds));
-        }
+        } } }
     }
 
     [Fact]
     public async Task SecondRun_IdempotentAndOnlyAddsMissingSeedMenus()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
-        using (var scope = CreateScope())
+        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
+        { using (var scope = CreateScope())
         {
             SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
             await InitialAdminBootstrap.RunAsync(scope);
@@ -136,15 +136,15 @@ public sealed class InitialAdminBootstrapTests : IDisposable
             Assert.Superset(ExpectedGrantableMenuIds(), grantedMenuIds.ToHashSet());
             Assert.Contains(987654321L, grantedMenuIds);
             Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
-        }
+        } } }
     }
 
     [Fact]
     public async Task WithoutEnv_SilentlyCreatesDefaultAdminAccount()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, null))
-        using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
-        using (var scope = CreateScope())
+        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
+        { using (var scope = CreateScope())
         {
             SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
             var output = string.Empty;
@@ -160,15 +160,15 @@ public sealed class InitialAdminBootstrapTests : IDisposable
             Assert.Contains(db.Queryable<UserRoleEntity>().ToList(), binding => binding.UserId == user.Id && binding.RoleId == role.Id);
             Assert.Contains("静默创建", output);
             Assert.DoesNotContain(InitialAdminBootstrap.DefaultInitialPassword, output);
-        }
+        } } }
     }
 
     [Fact]
     public async Task PartialEnv_WarnsAndCreatesNoAccount()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
-        using (var scope = CreateScope())
+        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
+        { using (var scope = CreateScope())
         {
             SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
             var output = await CaptureConsoleAsync(() => InitialAdminBootstrap.RunAsync(scope));
@@ -176,15 +176,15 @@ public sealed class InitialAdminBootstrapTests : IDisposable
             var db = scope.GetConnectionScope("main");
             Assert.Empty(db.Queryable<UserEntity>().Filter(null, true).ToList());
             Assert.Contains("必须成对设置", output);
-        }
+        } } }
     }
 
     [Fact]
     public async Task WeakPassword_FailsClosedWithoutLeakingPassword()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, "weak"))
-        using (var scope = CreateScope())
+        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, "weak"))
+        { using (var scope = CreateScope())
         {
             SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
 
@@ -202,24 +202,26 @@ public sealed class InitialAdminBootstrapTests : IDisposable
 
             var db = scope.GetConnectionScope("main");
             Assert.Empty(db.Queryable<UserEntity>().Filter(null, true).ToList());
-        }
+        } } }
     }
 
     private static async Task<string> CaptureConsoleAsync(Func<Task> action)
     {
         var originalOutput = Console.Out;
-        using var stringWriter = new StringWriter();
-        Console.SetOut(stringWriter);
-        try
+        using (var stringWriter = new StringWriter())
         {
-            await action();
-        }
-        finally
-        {
-            Console.SetOut(originalOutput);
-        }
+            Console.SetOut(stringWriter);
+            try
+            {
+                await action();
+            }
+            finally
+            {
+                Console.SetOut(originalOutput);
+            }
 
-        return stringWriter.ToString();
+            return stringWriter.ToString();
+        }
     }
 
     public void Dispose()

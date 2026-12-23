@@ -143,11 +143,13 @@ public sealed class ProjectScheduler
             return null;
         }
 
-        using var scope = _serviceProvider.CreateScope();
-        var job = (IJob)ActivatorUtilities.CreateInstance(scope.ServiceProvider, _jobBuilder.JobType);
-        var context = new JobExecutingContext { JobDetail = _jobBuilder.Detail, };
-        await job.ExecuteAsync(context, cancellationToken);
-        return context.Result;
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var job = (IJob)ActivatorUtilities.CreateInstance(scope.ServiceProvider, _jobBuilder.JobType);
+            var context = new JobExecutingContext { JobDetail = _jobBuilder.Detail, };
+            await job.ExecuteAsync(context, cancellationToken);
+            return context.Result;
+        }
     }
 
     /// <summary>

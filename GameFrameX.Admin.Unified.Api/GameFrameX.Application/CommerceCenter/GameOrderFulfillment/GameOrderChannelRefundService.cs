@@ -80,7 +80,7 @@ public class GameOrderChannelRefundService
     /// <summary>已接入支付但没有退款适配器的渠道，先于订单配置返回能力不足。</summary>
     private IRefundManager RequireRefundManager(string channel)
     {
-        if (_refundManagers.TryGetValue(channel, out var manager)) return manager;
+        if (_refundManagers.TryGetValue(channel, out var manager)) { return manager; }
         // 渠道注册表按已加载程序集建立。微信没有管理器，能力判定不应依赖主机加载顺序。
         var code = channel == "wechat" || PaymentChannelRegistry.TryGet(channel, out _)
             ? PaymentErrorCode.RefundNotSupported : PaymentErrorCode.PayChannelNotSupported;
@@ -101,7 +101,7 @@ public class GameOrderChannelRefundService
     private IPaymentOptionSetting? ResolveOptionSetting(string channel, Entity.Business.Game.GameOrderEntity order)
     {
         var isSandbox = order.IsSandbox ?? false;
-        if (order.PaymentConfigVersionId is not > 0 || order.IsSandbox == null) return null;
+        if (order.PaymentConfigVersionId is not > 0 || order.IsSandbox == null) { return null; }
         var best = _db.Queryable<GamePaymentConfigVersionEntity>().First(u => u.Id == order.PaymentConfigVersionId &&
             u.ApplicationId == order.ApplicationId && u.PackageId == order.EffectivePackageId && u.RevokedTime == null && u.IsDeleted == false &&
             u.PayChannel == channel && u.IsSandbox == isSandbox);
@@ -119,7 +119,7 @@ public class GameOrderChannelRefundService
         try
         {
             var plain = PaymentConfigCrypto.DecryptConfigJson(channel, best.ConfigJson);
-            if (PaymentVersions.Fingerprint(channel, plain) != best.MerchantFingerprint) return null;
+            if (PaymentVersions.Fingerprint(channel, plain) != best.MerchantFingerprint) { return null; }
             return JsonHelper.Deserialize(plain, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or System.Security.Cryptography.CryptographicException)

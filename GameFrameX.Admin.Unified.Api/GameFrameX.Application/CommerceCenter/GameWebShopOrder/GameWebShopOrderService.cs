@@ -75,13 +75,13 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameWebShopOrder/redo");
         if (Repository.Context.Ado.Transaction != null)
-            throw new InvalidOperationException("Order delivery requires an independently committed claim.");
+            { throw new InvalidOperationException("Order delivery requires an independently committed claim."); }
         var prepared = await InMutationTransactionAsync(async () =>
         {
         var entity = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
         await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
         if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" });
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" }); }
 
         if (entity.OrderStatus)
         {
@@ -161,7 +161,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
                 var entity = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, prepared.Entity.Id);
                 await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
                 if (entity.AreaId != prepared.Entity.AreaId || entity.RowVersion != prepared.Entity.RowVersion)
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "发货结果待核对，原记录已变化" });
+                    { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "发货结果待核对，原记录已变化" }); }
                 entity.OrderStatus = true;
                 GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
                     .Where(row => row.Id == entity.Id && row.IsDeleted == false && row.OrderStatus == false)

@@ -33,7 +33,7 @@ public class GamePaymentConfigService
     private async Task LockApplicationAsync(long applicationId)
     {
         var app = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<Entity.Business.ApplicationEntity>(Repository.Context, applicationId);
-        if (app?.IsEnabled != true || app.IsDeleted != false) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (app?.IsEnabled != true || app.IsDeleted != false) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
     }
 
     /// <summary>移除前复核所有版本的订单引用，和分包模式变更串行化。</summary>
@@ -76,8 +76,8 @@ public class GamePaymentConfigService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/add");
         ValidateConfigJson(input.ConfigJson);
         var payChannel = NormalizeChannel(input.PayChannel);
-        if (payChannel == MiniGameCredentialSchema.Channel) MiniGameCredentialSchema.Validate(input.ConfigJson);
-        if (input.PackageId is not > 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包");
+        if (payChannel == MiniGameCredentialSchema.Channel) { MiniGameCredentialSchema.Validate(input.ConfigJson); }
+        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包"); }
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox);
@@ -95,7 +95,7 @@ public class GamePaymentConfigService
             await ValidateScopeAsync(scope.PackageId, applicationId);
             var retired = await Repository.AsQueryable().ClearFilter().FirstAsync(c => c.ApplicationId == applicationId &&
                 c.PackageId == entity.PackageId && c.PayChannel == payChannel && c.IsSandbox == input.IsSandbox && c.IsDeleted == true);
-            if (retired == null) await Repository.InsertAsync(entity);
+            if (retired == null) { await Repository.InsertAsync(entity); }
             else
             {
                 entity.Id = retired.Id;
@@ -106,7 +106,7 @@ public class GamePaymentConfigService
             }
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
         });
-        if (!transaction.IsSuccess) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "支付配置发布失败，请核对商户身份及分包");
+        if (!transaction.IsSuccess) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "支付配置发布失败，请核对商户身份及分包"); }
         entity.ConfigJson = SensitiveFieldMask.MaskValue;
         return entity.Adapt<GamePaymentConfigResponse>();
     }
@@ -126,14 +126,14 @@ public class GamePaymentConfigService
         }
 
         var payChannel = NormalizeChannel(input.PayChannel);
-        if (payChannel == MiniGameCredentialSchema.Channel) MiniGameCredentialSchema.Validate(input.ConfigJson);
-        if (input.PackageId is not > 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包");
+        if (payChannel == MiniGameCredentialSchema.Channel) { MiniGameCredentialSchema.Validate(input.ConfigJson); }
+        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包"); }
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox, input.Id);
 
         if (entity.PackageId != scope.PackageId || entity.PayChannel != payChannel || entity.IsSandbox != input.IsSandbox)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "分包、渠道和环境不可修改，请新增支付配置");
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "分包、渠道和环境不可修改，请新增支付配置"); }
         ApplyScope(entity, scope);
         entity.PayChannel = payChannel;
         entity.IsSandbox = input.IsSandbox;
@@ -160,7 +160,7 @@ public class GamePaymentConfigService
                         .ExecuteCommandWithOptLockAsync(true);
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
         });
-        if (!transaction.IsSuccess) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "版本发布失败，请刷新并核对配置维度");
+        if (!transaction.IsSuccess) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "版本发布失败，请刷新并核对配置维度"); }
     }
 
     /// <summary>
@@ -189,7 +189,7 @@ public class GamePaymentConfigService
     public override async Task<GamePaymentConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         var response = entity.Adapt<GamePaymentConfigResponse>();
         response.ConfigJson = SensitiveFieldMask.MaskValue;
         response.Versions = await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigVersionEntity>()
@@ -225,7 +225,7 @@ public class GamePaymentConfigService
 
     public static PaymentConfigScope BuildScope(long? packageId)
     {
-        if (packageId is not > 0) throw new ArgumentOutOfRangeException(nameof(packageId), "分包必须为正整数");
+        if (packageId is not > 0) { throw new ArgumentOutOfRangeException(nameof(packageId), "分包必须为正整数"); }
         return new PaymentConfigScope(packageId.Value);
     }
 
@@ -233,7 +233,7 @@ public class GamePaymentConfigService
         IEnumerable<Entity.Business.Game.GamePaymentConfigEntity> configs,
         long? packageId)
     {
-        if (packageId is not > 0) return null;
+        if (packageId is not > 0) { return null; }
         var matches = configs.Where(c => c.PackageId == packageId).Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
     }

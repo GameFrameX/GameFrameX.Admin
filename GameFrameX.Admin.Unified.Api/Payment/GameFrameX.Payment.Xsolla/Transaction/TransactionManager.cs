@@ -118,7 +118,7 @@ public class TransactionManager
 
                 return transaction;
             }
-            else if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            else { if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 return null; // 交易不存在
             }
@@ -126,7 +126,7 @@ public class TransactionManager
             {
                 var errorContent = await response.Content.ReadAsStringAsync();
                 throw new HttpRequestException($"Xsolla API请求失败: {response.StatusCode}, 内容: {errorContent}");
-            }
+            } }
         }
         catch (Exception ex)
         {

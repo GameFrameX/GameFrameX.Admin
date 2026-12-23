@@ -40,14 +40,14 @@ internal static class ApplicationJobTestIdentity
             typeof(GlobalMenuEndpointEntity), typeof(UserEntity), typeof(SystemUserEntity));
         var db = database.MainDb;
         foreach (var app in new[] { ApplicationA, ApplicationB })
-            Insert(db, new ApplicationEntity { Id = app, Name = $"job-{app}", Code = $"job-{app}", IsEnabled = true, IsDeleted = false });
+            { Insert(db, new ApplicationEntity { Id = app, Name = $"job-{app}", Code = $"job-{app}", IsEnabled = true, IsDeleted = false }); }
         foreach (var userId in new[] { UserA, UserB })
         {
             Insert(db, new UserEntity { Id = userId, Account = $"job-{userId}", RealName = "job operator", AccountType = AccountTypeEnum.SystemAdmin, IsEnabled = true, IsDeleted = false });
             Insert(db, new RoleEntity { Id = userId + 100, Name = $"job-role-{userId}", Code = $"job-role-{userId}", Usage = RoleUsageEnum.ApplicationTemplate, IsApplicationAdministrator = false, IsEnabled = true, IsDeleted = false });
             Insert(db, new ApplicationMemberEntity { Id = userId + 1000, ApplicationId = userId == UserA ? ApplicationA : ApplicationB, UserId = userId, RoleId = userId + 100 });
             foreach (var menuId in new[] { SendMenu, ScheduleMenu })
-                Insert(db, new RoleMenuEntity { Id = userId * 10 + menuId, RoleId = userId + 100, MenuId = menuId });
+                { Insert(db, new RoleMenuEntity { Id = userId * 10 + menuId, RoleId = userId + 100, MenuId = menuId }); }
         }
         foreach (var menuId in new[] { SendMenu, ScheduleMenu })
         {
@@ -61,7 +61,7 @@ internal static class ApplicationJobTestIdentity
     private static void Insert<T>(ISqlSugarClient db, T row) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
-            if (property.GetValue(row) == null) property.SetValue(row, string.Empty);
+            { if (property.GetValue(row) == null) { property.SetValue(row, string.Empty); } }
         db.Insertable(row).ExecuteCommand();
     }
 }

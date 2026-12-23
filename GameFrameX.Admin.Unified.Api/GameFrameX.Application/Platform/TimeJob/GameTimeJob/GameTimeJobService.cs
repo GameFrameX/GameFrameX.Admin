@@ -73,7 +73,7 @@ public class GameTimeJobService
 
     private async Task RequireMailAsync(long applicationId, long mailId)
     {
-        if (mailId <= 0) return;
+        if (mailId <= 0) { return; }
         var mail = await Repository.Context.Queryable<GameMailEntity>().FirstAsync(row => row.Id == mailId && row.IsDeleted == false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, mail?.ApplicationId);
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/send", applicationId);

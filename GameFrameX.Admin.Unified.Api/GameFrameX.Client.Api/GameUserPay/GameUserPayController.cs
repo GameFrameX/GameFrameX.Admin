@@ -72,7 +72,7 @@ public class GameUserPayController : BaseController
         try
         {
             var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
-            if (role == null) return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+            if (role == null) { return GameApiResult.Error<GameUserPayCreateResponse>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
             var enableSandbox = role.IsSandbox == true;
             if (enableSandbox && await U2PurchaseSafetyGate.IsTargetApplicationAsync(database, applicationId) && U2PurchaseSafetyGate.IsAffectedProduct(request.Sku))
             {
@@ -80,7 +80,7 @@ public class GameUserPayController : BaseController
                     "该商品暂缓新购；已付订单、余额和已购权益仍保留，可在订单恢复后查询");
             }
             var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, enableSandbox, out var failure);
-            if (version == null) return GameApiResult.Error<GameUserPayCreateResponse>(failure, "未找到可用的分包支付版本");
+            if (version == null) { return GameApiResult.Error<GameUserPayCreateResponse>(failure, "未找到可用的分包支付版本"); }
             var id = SnowFlakeIdHelper.Instance.NextId();
             var entity = new GameOrderEntity
             {
@@ -120,7 +120,7 @@ public class GameUserPayController : BaseController
         }
         finally
         {
-            if (!committed) await database.Ado.RollbackTranAsync();
+            if (!committed) { await database.Ado.RollbackTranAsync(); }
         }
     }
 
@@ -145,7 +145,7 @@ public class GameUserPayController : BaseController
         var order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.OrderId == request.OrderId && x.AccountId == accountId);
         var database = _payOrderRepository.AsSugarClient();
         if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(database, applicationId))
-            return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage);
+            { return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage); }
 
         if (!await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
         {
@@ -233,12 +233,12 @@ public class GameUserPayController : BaseController
         {
             order = await _payOrderRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.OrderId == request.OrderId && x.AccountId == accountId);
         }
-        else if (!string.IsNullOrEmpty(request.ProductId))
+        else { if (!string.IsNullOrEmpty(request.ProductId))
         {
             order = await _payOrderRepository.AsQueryable()
                 .Where(x => x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.AccountId == accountId && x.ProductId == request.ProductId)
                 .OrderByDescending(x => x.Id).FirstAsync();
-        }
+        } }
 
         if (!await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
         {
@@ -277,7 +277,7 @@ public class GameUserPayController : BaseController
     /// <summary>按已认证应用、玩家和支付渠道认领稳定上报键。渠道回调更改订单号后仍可重放，只回写对账字段。</summary>
     internal async Task<HttpJsonResultData<object>> ReportForApplicationAsync(GameUserPayReportRequest request, long applicationId)
     {
-        if (string.IsNullOrWhiteSpace(request.OrderId) || request.PayChannel <= 0) return HttpJsonResultData<object>.ValidationError();
+        if (string.IsNullOrWhiteSpace(request.OrderId) || request.PayChannel <= 0) { return HttpJsonResultData<object>.ValidationError(); }
         var db = _payOrderRepository.AsSugarClient();
         if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db, applicationId))
         {
@@ -288,7 +288,7 @@ public class GameUserPayController : BaseController
         {
             // 键锁跨应用串行首次上报，避免同一流水被两个应用同时认领；数据库唯一索引保护最终写入。
             if (db.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
-                await db.Ado.ExecuteCommandAsync("SELECT pg_advisory_xact_lock(hashtextextended(@key, 413))", new SqlSugar.SugarParameter("@key", request.OrderId));
+                { await db.Ado.ExecuteCommandAsync("SELECT pg_advisory_xact_lock(hashtextextended(@key, 413))", new SqlSugar.SugarParameter("@key", request.OrderId)); }
             var result = await RecordReportAsync(request, applicationId);
             await db.Ado.CommitTranAsync();
             return result;
@@ -297,7 +297,7 @@ public class GameUserPayController : BaseController
         {
             await db.Ado.RollbackTranAsync();
             var winner = await FindReportedOrderAsync(request, applicationId);
-            if (winner == null) throw;
+            if (winner == null) { throw; }
             return await UpdateReportAsync(winner, applicationId, request);
         }
         catch
@@ -316,7 +316,7 @@ public class GameUserPayController : BaseController
             .Where(row => row.PayChannel == channel)
             .Take(2).ToListAsync();
         if (candidates.Count > 1)
-            throw new BadHttpRequestException("上报渠道无法确定", StatusCodes.Status403Forbidden);
+            { throw new BadHttpRequestException("上报渠道无法确定", StatusCodes.Status403Forbidden); }
         return candidates.FirstOrDefault() ?? await _payOrderRepository.GetFirstAsync(row =>
             row.ReportKey == request.OrderId || row.OrderId == request.OrderId);
     }
@@ -327,9 +327,9 @@ public class GameUserPayController : BaseController
         if (order == null)
         {
             var role = await RequireUniqueRoleAsync(applicationId, request.UserId);
-            if (role == null) return GameApiResult.Error<object>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+            if (role == null) { return GameApiResult.Error<object>(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
             var version = ResolveVersion(applicationId, request.PackageId, request.PayChannel, role.IsSandbox == true, out var failure);
-            if (version == null) return GameApiResult.Error<object>(failure, "未找到可用的分包支付版本");
+            if (version == null) { return GameApiResult.Error<object>(failure, "未找到可用的分包支付版本"); }
             order = new GameOrderEntity
             {
                 ApplicationId = applicationId,
@@ -374,7 +374,7 @@ public class GameUserPayController : BaseController
         if (order.ApplicationId != applicationId || order.SourcePackageId != request.PackageId || order.AccountId != account || order.PayChannel != channel
             || (order.ReportKey != null && order.ReportKey != request.OrderId)
             || !await CommerceOwnership.OrderFactsMatchAsync(_payOrderRepository.AsSugarClient(), order))
-            return GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
+            { return GameApiResult.Error<object>(OrderErrorCode.NotifyOrderNotFound, "订单不存在"); }
         ApplyReport(order, request);
         order.ReportKey = request.OrderId;
         var changed = await _payOrderRepository.AsUpdateable(order)
@@ -432,12 +432,12 @@ public class GameUserPayController : BaseController
         var db = _payOrderRepository.AsSugarClient();
         var channel = GamePayReceiptVerifier.MapChannelName(payChannel.ToString(CultureInfo.InvariantCulture));
         failure = PaymentErrorCode.PayChannelNotSupported;
-        if (channel.Length == 0) return null;
+        if (channel.Length == 0) { return null; }
         failure = PaymentErrorCode.PackageIdentityRequired;
         var source = db.Queryable<GameAppPackageEntity>().First(p => p.Id == packageId && p.ApplicationId == app);
-        if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) return null;
+        if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) { return null; }
         failure = PaymentErrorCode.PaymentConfigMissing;
-        if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable) return null;
+        if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable) { return null; }
         var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(db, source);
         if (effective == null)
         {
@@ -446,7 +446,7 @@ public class GameUserPayController : BaseController
         }
         var config = db.Queryable<GamePaymentConfigEntity>().Single(c => c.ApplicationId == app && c.PackageId == effective.Id &&
             c.PayChannel == channel && c.IsSandbox == sandbox && c.IsEnabled == true && c.IsDeleted == false);
-        if (config?.CurrentVersionId is not > 0) return null;
+        if (config?.CurrentVersionId is not > 0) { return null; }
         return db.Queryable<GamePaymentConfigVersionEntity>().Single(v => v.Id == config.CurrentVersionId &&
             v.ConfigId == config.Id && v.ApplicationId == app && v.PackageId == effective.Id && v.PayChannel == channel &&
             v.IsSandbox == sandbox && v.RevokedTime == null && v.IsDeleted == false);

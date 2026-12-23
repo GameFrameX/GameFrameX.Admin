@@ -21,10 +21,12 @@ public sealed class PlatformJwtStartupValidator : IHostedService
     /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var provider = scope.ServiceProvider.GetRequiredService<PlatformJwtRuntimeProvider>();
-        await provider.EnsureDefaultSettingsAsync();
-        await provider.GetRequiredSettingsAsync();
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var provider = scope.ServiceProvider.GetRequiredService<PlatformJwtRuntimeProvider>();
+            await provider.EnsureDefaultSettingsAsync();
+            await provider.GetRequiredSettingsAsync();
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken)

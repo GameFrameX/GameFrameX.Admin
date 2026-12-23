@@ -41,13 +41,15 @@ public class SqlSugarUnifiedConfigTests
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
 
-        using var scope = new SqlSugarScope(config);
-        var db = scope.GetConnectionScope("");
-        db.CodeFirst.InitTables(typeof(UnderlineProbeEntity));
+        using (var scope = new SqlSugarScope(config))
+        {
+            var db = scope.GetConnectionScope("");
+            db.CodeFirst.InitTables(typeof(UnderlineProbeEntity));
 
-        var entityInfo = db.EntityMaintenance.GetEntityInfo(typeof(UnderlineProbeEntity));
-        Assert.Equal("system_underline_probe_entity", entityInfo.DbTableName);
-        Assert.Equal("sample_value", entityInfo.Columns.Single(u => u.PropertyName == nameof(UnderlineProbeEntity.SampleValue)).DbColumnName);
+            var entityInfo = db.EntityMaintenance.GetEntityInfo(typeof(UnderlineProbeEntity));
+            Assert.Equal("system_underline_probe_entity", entityInfo.DbTableName);
+            Assert.Equal("sample_value", entityInfo.Columns.Single(u => u.PropertyName == nameof(UnderlineProbeEntity.SampleValue)).DbColumnName);
+        }
     }
 
     [Fact]
@@ -78,11 +80,13 @@ public class SqlSugarUnifiedConfigTests
             ConnectionString = "DataSource=:memory:",
             IsAutoCloseConnection = true,
         };
-        using var scope = new SqlSugarScope(config);
-        var db = scope.GetConnectionScope("");
+        using (var scope = new SqlSugarScope(config))
+        {
+            var db = scope.GetConnectionScope("");
 
-        var exception = Record.Exception(() => SqlSugarUnifiedConfig.ConfigureBaseFilters(db));
-        Assert.Null(exception);
+            var exception = Record.Exception(() => SqlSugarUnifiedConfig.ConfigureBaseFilters(db));
+            Assert.Null(exception);
+        }
     }
 
     // --- ConfigureClientFilters ---
@@ -96,11 +100,13 @@ public class SqlSugarUnifiedConfigTests
             ConnectionString = "DataSource=:memory:",
             IsAutoCloseConnection = true,
         };
-        using var scope = new SqlSugarScope(config);
-        var db = scope.GetConnectionScope("");
+        using (var scope = new SqlSugarScope(config))
+        {
+            var db = scope.GetConnectionScope("");
 
-        var exception = Record.Exception(() => SqlSugarUnifiedConfig.ConfigureClientFilters(db));
-        Assert.Null(exception);
+            var exception = Record.Exception(() => SqlSugarUnifiedConfig.ConfigureClientFilters(db));
+            Assert.Null(exception);
+        }
     }
 
     /// <summary>

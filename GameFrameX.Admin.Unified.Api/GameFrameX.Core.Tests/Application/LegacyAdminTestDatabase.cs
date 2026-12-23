@@ -45,7 +45,7 @@ internal sealed class LegacyAdminTestDatabase : IDisposable
             Insert(new UserEntity { Id = Actor, Account = "legacy-operator", AccountType = AccountTypeEnum.SystemAdmin });
             Insert(new RoleEntity { Id = Role, Name = "Explicit legacy actions", Code = "legacy-actions", Usage = RoleUsageEnum.ApplicationTemplate });
             Insert(new ApplicationMemberEntity { ApplicationId = ApplicationId, UserId = Actor, RoleId = Role });
-            foreach (var route in routes.Distinct()) Grant(route);
+            foreach (var route in routes.Distinct()) { Grant(route); }
             Console.WriteLine($"Legacy admin test database: {_postgres.DatabaseName}");
         }
         catch { Dispose(); throw; }
@@ -100,12 +100,12 @@ internal sealed class LegacyAdminTestDatabase : IDisposable
 
     public T Insert<T>(T entity) where T : EntityBase, new()
     {
-        if (entity.Id == 0) entity.Id = ++_identity;
+        if (entity.Id == 0) { entity.Id = ++_identity; }
         entity.IsEnabled ??= true;
         entity.IsDeleted ??= false;
         entity.RowVersion ??= 0;
         foreach (var property in typeof(T).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite))
-            if (property.GetValue(entity) == null) property.SetValue(entity, string.Empty);
+            { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
     }

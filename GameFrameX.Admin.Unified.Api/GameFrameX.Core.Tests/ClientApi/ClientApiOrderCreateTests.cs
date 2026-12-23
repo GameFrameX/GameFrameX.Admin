@@ -18,161 +18,173 @@ public sealed class ClientApiOrderCreateTests
     [Fact]
     public async Task GameOrder_Create_U2CandidateIsRejectedBeforeGameServerOrPersistence()
     {
-        using var db = new ClientApiTestDb();
-        db.SeedAreaClassify(10);
-        db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001, isSandbox: true);
-        await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
-            .SetColumns(application => application.Code == "jizhanluoma")
-            .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
-        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-        var controller = CreateController(db, new TestPaymentChannelFactory(), handler);
-        CommerceTestContext.Attach(controller, db);
+        using (var db = new ClientApiTestDb())
+        {
+            db.SeedAreaClassify(10);
+            db.SeedArea(2001, 10);
+            db.SeedRole(3001, 1001, 2001, isSandbox: true);
+            await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+                .SetColumns(application => application.Code == "jizhanluoma")
+                .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
+            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            var controller = CreateController(db, new TestPaymentChannelFactory(), handler);
+            CommerceTestContext.Attach(controller, db);
 
-        var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 100003 });
+            var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 100003 });
 
-        Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
-        Assert.Empty(handler.RequestPaths);
-        Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+            Assert.Empty(handler.RequestPaths);
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task GameOrder_Create_PersistsTrustedOrderWhenPaymentChannelSucceeds()
     {
-        using var db = new ClientApiTestDb();
-        db.SeedAreaClassify(10);
-        db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001);
-        var factory = new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay"));
-        var controller = CreateController(db, factory);
-        CommerceTestContext.Attach(controller, db);
-        controller.HttpContext.Items[GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.BoundVersion] = 991L;
-
-        var result = await controller.Create(new CreateGameOrderEntityRequest
+        using (var db = new ClientApiTestDb())
         {
-            PackageId = CommerceTestContext.PackageId,
-            RoleId = 3001,
-            AreaId = 2001,
-            PayChannel = "testpay",
-            Platform = "ios",
-            Channel = "official",
-            Sku = 9001,
-            Country = "CNY",
-            ClientIp = "127.0.0.1",
-        });
+            db.SeedAreaClassify(10);
+            db.SeedArea(2001, 10);
+            db.SeedRole(3001, 1001, 2001);
+            var factory = new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay"));
+            var controller = CreateController(db, factory);
+            CommerceTestContext.Attach(controller, db);
+            controller.HttpContext.Items[GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.BoundVersion] = 991L;
 
-        var root = ClientApiResultReader.Read(result);
-        var data = ClientApiResultReader.Data(root);
-        var saved = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.PlayerId == "3001");
-        Assert.Equal(0, ClientApiResultReader.Code(root));
-        Assert.Equal("provider-order-1", data.GetProperty("OrderId").GetString());
-        Assert.Equal(OrderStatusEnum.Unpaid, saved.Status);
-        Assert.Equal(650u, saved.Amount);
-        Assert.Equal(991L, saved.PaymentConfigVersionId);
-        Assert.Equal(saved.Id.ToString(), saved.OrderId);
+            var result = await controller.Create(new CreateGameOrderEntityRequest
+            {
+                PackageId = CommerceTestContext.PackageId,
+                RoleId = 3001,
+                AreaId = 2001,
+                PayChannel = "testpay",
+                Platform = "ios",
+                Channel = "official",
+                Sku = 9001,
+                Country = "CNY",
+                ClientIp = "127.0.0.1",
+            });
+
+            var root = ClientApiResultReader.Read(result);
+            var data = ClientApiResultReader.Data(root);
+            var saved = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.PlayerId == "3001");
+            Assert.Equal(0, ClientApiResultReader.Code(root));
+            Assert.Equal("provider-order-1", data.GetProperty("OrderId").GetString());
+            Assert.Equal(OrderStatusEnum.Unpaid, saved.Status);
+            Assert.Equal(650u, saved.Amount);
+            Assert.Equal(991L, saved.PaymentConfigVersionId);
+            Assert.Equal(saved.Id.ToString(), saved.OrderId);
+        }
     }
 
     [Fact]
     public async Task GameOrder_Create_SkipsPaymentOrderWhenGameServerReturnsNoPaymentRequired()
     {
-        using var db = new ClientApiTestDb();
-        db.SeedAreaClassify(10);
-        db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001);
-        var gameServer = new ClientApiRecordingHttpHandler();
-        const string path = "/game/api/req_player_create_order";
-        gameServer.SetJson(path, HttpJsonResultData<string>.Success("{\"IsNeedPay\":false}").ToString());
-        var controller = CreateController(db, new TestPaymentChannelFactory(), gameServer);
-        CommerceTestContext.Attach(controller, db);
+        using (var db = new ClientApiTestDb())
+        {
+            db.SeedAreaClassify(10);
+            db.SeedArea(2001, 10);
+            db.SeedRole(3001, 1001, 2001);
+            var gameServer = new ClientApiRecordingHttpHandler();
+            const string path = "/game/api/req_player_create_order";
+            gameServer.SetJson(path, HttpJsonResultData<string>.Success("{\"IsNeedPay\":false}").ToString());
+            var controller = CreateController(db, new TestPaymentChannelFactory(), gameServer);
+            CommerceTestContext.Attach(controller, db);
 
-        var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 9001 });
+            var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 9001 });
 
-        var root = ClientApiResultReader.Read(result);
-        Assert.Equal(0, ClientApiResultReader.Code(root));
-        Assert.False(ClientApiResultReader.Data(root).GetProperty("IsNeedPay").GetBoolean());
-        Assert.Equal(path, Assert.Single(gameServer.RequestPaths));
-        Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            var root = ClientApiResultReader.Read(result);
+            Assert.Equal(0, ClientApiResultReader.Code(root));
+            Assert.False(ClientApiResultReader.Data(root).GetProperty("IsNeedPay").GetBoolean());
+            Assert.Equal(path, Assert.Single(gameServer.RequestPaths));
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task GameOrder_Create_ValidatesAreaWithoutLegacyAppContext()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")));
-        CommerceTestContext.Attach(controller, db);
-
-        var result = await controller.Create(new CreateGameOrderEntityRequest
+        using (var db = new ClientApiTestDb())
         {
-            PackageId = CommerceTestContext.PackageId,
-            RoleId = 3001,
-            AreaId = 2001,
-            PayChannel = "testpay",
-            Platform = "ios",
-            Channel = "official",
-            Sku = 9001,
-            Country = "CNY",
-            ClientIp = "127.0.0.1",
-        });
+            var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")));
+            CommerceTestContext.Attach(controller, db);
 
-        var root = ClientApiResultReader.Read(result);
-        Assert.Equal((int)AreaErrorCode.AreaNotFound, ClientApiResultReader.Code(root));
-        Assert.Equal("区服不存在", ClientApiResultReader.Message(root));
+            var result = await controller.Create(new CreateGameOrderEntityRequest
+            {
+                PackageId = CommerceTestContext.PackageId,
+                RoleId = 3001,
+                AreaId = 2001,
+                PayChannel = "testpay",
+                Platform = "ios",
+                Channel = "official",
+                Sku = 9001,
+                Country = "CNY",
+                ClientIp = "127.0.0.1",
+            });
+
+            var root = ClientApiResultReader.Read(result);
+            Assert.Equal((int)AreaErrorCode.AreaNotFound, ClientApiResultReader.Code(root));
+            Assert.Equal("区服不存在", ClientApiResultReader.Message(root));
+        }
     }
 
     [Fact]
     public async Task GameOrder_Create_RejectsUnsupportedPayChannel()
     {
-        using var db = new ClientApiTestDb();
-        db.SeedAreaClassify(10);
-        db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001);
-        var controller = CreateController(db, new TestPaymentChannelFactory());
-        CommerceTestContext.Attach(controller, db);
-
-        var result = await controller.Create(new CreateGameOrderEntityRequest
+        using (var db = new ClientApiTestDb())
         {
-            PackageId = CommerceTestContext.PackageId,
-            RoleId = 3001,
-            AreaId = 2001,
-            PayChannel = "unknown",
-            Platform = "ios",
-            Channel = "official",
-            Sku = 9001,
-            Country = "CNY",
-            ClientIp = "127.0.0.1",
-        });
+            db.SeedAreaClassify(10);
+            db.SeedArea(2001, 10);
+            db.SeedRole(3001, 1001, 2001);
+            var controller = CreateController(db, new TestPaymentChannelFactory());
+            CommerceTestContext.Attach(controller, db);
 
-        var root = ClientApiResultReader.Read(result);
-        var orderCount = await db.MainDb.Queryable<GameOrderEntity>().CountAsync();
-        Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
-        Assert.Equal("不支持的支付渠道", ClientApiResultReader.Message(root));
-        Assert.Equal(0, orderCount);
+            var result = await controller.Create(new CreateGameOrderEntityRequest
+            {
+                PackageId = CommerceTestContext.PackageId,
+                RoleId = 3001,
+                AreaId = 2001,
+                PayChannel = "unknown",
+                Platform = "ios",
+                Channel = "official",
+                Sku = 9001,
+                Country = "CNY",
+                ClientIp = "127.0.0.1",
+            });
+
+            var root = ClientApiResultReader.Read(result);
+            var orderCount = await db.MainDb.Queryable<GameOrderEntity>().CountAsync();
+            Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
+            Assert.Equal("不支持的支付渠道", ClientApiResultReader.Message(root));
+            Assert.Equal(0, orderCount);
+        }
     }
 
     [Fact]
     public async Task Create_RejectsForeignRoleAndPackageBeforeGameServerRequest()
     {
-        using var db = new ClientApiTestDb();
-        db.SeedAreaClassify(10);
-        db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001);
-        db.SeedApplication(8_000_000_002, "order-other");
-        db.SeedAreaClassify(20, 8_000_000_002);
-        db.SeedArea(2002, 20);
-        db.SeedRole(3002, 1001, 2002);
-        db.SeedPackage(7002, "order.other", 8_000_000_002);
-        var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-        var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")), handler);
-        CommerceTestContext.Attach(controller, db);
-        var request = new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, AreaId = 2001, RoleId = 3002, PayChannel = "testpay", Sku = 9001 };
-        Assert.Equal(70200003, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request))));
-        request.RoleId = 3001;
-        // 跨应用分包按包身份不成立拒绝，不再回落为请求头/Items 取包。
-        request.PackageId = 7002;
-        var foreign = ClientApiResultReader.Read(await controller.Create(request));
-        Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(foreign));
-        Assert.Empty(handler.RequestPaths);
-        Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
+        using (var db = new ClientApiTestDb())
+        {
+            db.SeedAreaClassify(10);
+            db.SeedArea(2001, 10);
+            db.SeedRole(3001, 1001, 2001);
+            db.SeedApplication(8_000_000_002, "order-other");
+            db.SeedAreaClassify(20, 8_000_000_002);
+            db.SeedArea(2002, 20);
+            db.SeedRole(3002, 1001, 2002);
+            db.SeedPackage(7002, "order.other", 8_000_000_002);
+            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")), handler);
+            CommerceTestContext.Attach(controller, db);
+            var request = new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, AreaId = 2001, RoleId = 3002, PayChannel = "testpay", Sku = 9001 };
+            Assert.Equal(70200003, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request))));
+            request.RoleId = 3001;
+            // 跨应用分包按包身份不成立拒绝，不再回落为请求头/Items 取包。
+            request.PackageId = 7002;
+            var foreign = ClientApiResultReader.Read(await controller.Create(request));
+            Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(foreign));
+            Assert.Empty(handler.RequestPaths);
+            Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
+        }
     }
 
     private static GameOrderController CreateController(ClientApiTestDb db, IPaymentChannelFactory factory, ClientApiRecordingHttpHandler? handler = null)

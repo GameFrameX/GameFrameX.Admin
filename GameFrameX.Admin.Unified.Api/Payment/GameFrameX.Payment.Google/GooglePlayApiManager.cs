@@ -31,7 +31,7 @@ public sealed partial class GooglePlayApiManager : IDisposable
         ArgumentNullException.ThrowIfNull(settings);
         var key = settings.GooglePaymentServiceAccountKey;
         if (string.IsNullOrWhiteSpace(key))
-            throw new InvalidOperationException("Google Play 服务账号凭证缺失");
+            { throw new InvalidOperationException("Google Play 服务账号凭证缺失"); }
         var credential = CredentialFactory.FromJson<ServiceAccountCredential>(key)
             .ToGoogleCredential().CreateScoped(AndroidPublisherService.Scope.Androidpublisher);
         _androidPublisherService = new AndroidPublisherService(new BaseClientService.Initializer

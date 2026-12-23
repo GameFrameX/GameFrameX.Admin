@@ -47,7 +47,7 @@ public class GameAreaMergeClientTimeoutTests
                 .ConfigurePrimaryHttpMessageHandler(() => context.Handler);
 
             using (var provider = services.BuildServiceProvider())
-            using (var scope = provider.CreateScope())
+            { using (var scope = provider.CreateScope())
             {
                 context.For("add");
                 var service = scope.ServiceProvider.GetRequiredService<GameAreaMergeService>();
@@ -80,7 +80,7 @@ public class GameAreaMergeClientTimeoutTests
                 Assert.True(executionObserved);
                 Assert.Equal(GameAreaMergePlanStatus.Completed, completed.Status);
                 Assert.False(sharedClientResolved);
-            }
+            } }
         }
     }
 }

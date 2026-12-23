@@ -64,7 +64,7 @@ public sealed class PostgresTestDatabase : IDisposable
         }
 
         if (databasePrefix.Length == 0 || databasePrefix.Any(character => !(char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '_')))
-            throw new ArgumentException("测试库前缀只能使用小写字母、数字和下划线", nameof(databasePrefix));
+            { throw new ArgumentException("测试库前缀只能使用小写字母、数字和下划线", nameof(databasePrefix)); }
         var databaseName = databasePrefix + "_" + Guid.NewGuid().ToString("N");
         ExecuteNonQuery(maintainConnectionString, "CREATE DATABASE \"" + databaseName + "\"");
         database = new PostgresTestDatabase(databaseName, maintainConnectionString);

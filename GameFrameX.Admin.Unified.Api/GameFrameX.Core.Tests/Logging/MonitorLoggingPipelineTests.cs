@@ -168,30 +168,32 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     public async Task Page_WithUserIdentity_WritesOperationRowToMainDatabase()
     {
         var db = _db.GetConnectionScope(MainConfigId);
-        using var authorization = new ReadServiceTestAuthorization(db, ReadServiceTestAuthorization.ApplicationId, 2001, "api/logOperation/page");
-        authorization.Grant("api/monitorPipeline/page", "POST");
-        var statusCode = await PostAsync("/api/monitorPipeline/page", Identity, "{\"keyword\":\"query\"}", ReadServiceTestAuthorization.ApplicationId);
+        using (var authorization = new ReadServiceTestAuthorization(db, ReadServiceTestAuthorization.ApplicationId, 2001, "api/logOperation/page"))
+        {
+            authorization.Grant("api/monitorPipeline/page", "POST");
+            var statusCode = await PostAsync("/api/monitorPipeline/page", Identity, "{\"keyword\":\"query\"}", ReadServiceTestAuthorization.ApplicationId);
 
-        Assert.Equal(HttpStatusCode.OK, statusCode);
-        var rows = await db.Queryable<LogOperationEntity>()
-            .Where(u => u.RequestUrl.Contains("/api/monitorPipeline/page"))
-            .ToListAsync();
+            Assert.Equal(HttpStatusCode.OK, statusCode);
+            var rows = await db.Queryable<LogOperationEntity>()
+                .Where(u => u.RequestUrl.Contains("/api/monitorPipeline/page"))
+                .ToListAsync();
 
-        var row = Assert.Single(rows);
-        Assert.Equal("admin", row.Account);
-        Assert.Equal("GetPage", row.ActionName);
-        Assert.Contains("query", row.RequestParam);
-        Assert.Equal("Application", row.EventScope);
-        Assert.Equal(ReadServiceTestAuthorization.ApplicationId, row.ApplicationId);
-        Assert.Equal("monitorpipeline", row.SourceModule);
-        var context = new CurrentUserContext(new HttpContextAccessor());
-        var service = new LogOperationService(new() { Context = db }, new() { Context = db }, context);
-        var page = await authorization.For("api/logOperation/page", service).PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "admin" });
-        Assert.Equal(row.Id, Assert.Single(page.Items).Id);
+            var row = Assert.Single(rows);
+            Assert.Equal("admin", row.Account);
+            Assert.Equal("GetPage", row.ActionName);
+            Assert.Contains("query", row.RequestParam);
+            Assert.Equal("Application", row.EventScope);
+            Assert.Equal(ReadServiceTestAuthorization.ApplicationId, row.ApplicationId);
+            Assert.Equal("monitorpipeline", row.SourceModule);
+            var context = new CurrentUserContext(new HttpContextAccessor());
+            var service = new LogOperationService(new() { Context = db }, new() { Context = db }, context);
+            var page = await authorization.For("api/logOperation/page", service).PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "admin" });
+            Assert.Equal(row.Id, Assert.Single(page.Items).Id);
 
-        var mainDb = _db.GetConnectionScope(MainConfigId);
-        Assert.Single(await mainDb.Queryable<LogOperationEntity>().Where(u => u.RequestUrl.Contains("/api/monitorPipeline/page")).ToListAsync());
-        Assert.Empty(await db.Queryable<SystemLogVisitEntity>().Where(u => u.ActionName == "GetPage").ToListAsync());
+            var mainDb = _db.GetConnectionScope(MainConfigId);
+            Assert.Single(await mainDb.Queryable<LogOperationEntity>().Where(u => u.RequestUrl.Contains("/api/monitorPipeline/page")).ToListAsync());
+            Assert.Empty(await db.Queryable<SystemLogVisitEntity>().Where(u => u.ActionName == "GetPage").ToListAsync());
+        }
     }
 
     /// <summary>
@@ -402,11 +404,11 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     {
         const string plain = "unique-http-credential-23456";
         using (var client = _host.GetTestClient())
-        using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent("{\"Password\":\"" + plain + "\"}", Encoding.UTF8, "application/json")))
+        { using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent("{\"Password\":\"" + plain + "\"}", Encoding.UTF8, "application/json")))
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Contains(plain, await response.Content.ReadAsStringAsync());
-        }
+        } }
 
         await WaitDispatchDrainedAsync();
         var row = Assert.Single(await _db.GetConnectionScope(MainConfigId).Queryable<SystemLogOperationEntity>().ToListAsync());
@@ -421,11 +423,11 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
         const string hidden = "dup-key-inner-credential-45678";
         var body = "{\"Password\":\"" + echoed + "\",\"Remark\":\"{\\\"Password\\\":\\\"a\\\",\\\"Password\\\":\\\"" + hidden + "\\\"}\"}";
         using (var client = _host.GetTestClient())
-        using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent(body, Encoding.UTF8, "application/json")))
+        { using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent(body, Encoding.UTF8, "application/json")))
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Contains(echoed, await response.Content.ReadAsStringAsync());
-        }
+        } }
 
         await WaitDispatchDrainedAsync();
         var row = Assert.Single(await _db.GetConnectionScope(MainConfigId).Queryable<SystemLogOperationEntity>().ToListAsync());
@@ -497,7 +499,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
                     app.Use(async (context, next) =>
                     {
                         if (context.Request.Path == "/api/monitorPipeline/page" && context.Request.Headers.ContainsKey(ApplicationAuthorizationService.ApplicationIdHeaderName))
-                            await ApplicationReadGuard.RequireAsync(_db, "api/monitorPipeline/page");
+                            { await ApplicationReadGuard.RequireAsync(_db, "api/monitorPipeline/page"); }
                         await next();
                     });
                     app.UseEndpoints(endpoints =>
@@ -515,16 +517,16 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     private async Task<HttpStatusCode> PostAsync(string path, string identity, string json, long? applicationId = null)
     {
         using (var client = _host.GetTestClient())
-        using (var request = new HttpRequestMessage(HttpMethod.Post, path))
+        { using (var request = new HttpRequestMessage(HttpMethod.Post, path))
         {
             request.Headers.Add("X-Test-Identity", identity);
-            if (applicationId.HasValue) request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
+            if (applicationId.HasValue) { request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString()); }
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
             var response = await client.SendAsync(request);
             var statusCode = response.StatusCode;
             await WaitDispatchDrainedAsync();
             return statusCode;
-        }
+        } }
     }
 
     /// <summary>
@@ -549,14 +551,14 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             claims.Add(new Claim(ClaimConst.UserId, "1"));
             claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SuperAdmin).ToString()));
         }
-        else if (identity == Identity)
+        else { if (identity == Identity)
         {
             claims.Add(new Claim(ClaimConst.Account, "admin"));
             claims.Add(new Claim(ClaimConst.RealName, "管理员角色"));
             claims.Add(new Claim(ClaimConst.UserId, "2001"));
             claims.Add(new Claim("Id", ConfigId));
             claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.NormalUser).ToString()));
-        }
+        } }
 
         // 匿名：无 Claims 的未认证身份（authorizationClaims 输出 null）
         return new ClaimsPrincipal(new ClaimsIdentity(claims, TestSchemaName));

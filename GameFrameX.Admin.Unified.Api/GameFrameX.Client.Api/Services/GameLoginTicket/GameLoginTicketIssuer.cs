@@ -61,7 +61,7 @@ public sealed class GameLoginTicketIssuer
             descriptor.Subject.AddClaim(new Claim("purchaseTarget", $"{context.PurchaseApplicationId}:{context.AreaId}:{context.PurchasePackageId}"));
             descriptor.Subject.AddClaim(new Claim("purchasePackage", context.PurchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             var maxExpiry = now.AddMinutes(5).UtcDateTime;
-            if (descriptor.Expires == null || descriptor.Expires > maxExpiry) descriptor.Expires = maxExpiry;
+            if (descriptor.Expires == null || descriptor.Expires > maxExpiry) { descriptor.Expires = maxExpiry; }
             expiresAt = TimerHelper.DateTimeToSeconds(descriptor.Expires.Value, true);
         }
         var token = _handler.CreateToken(descriptor);

@@ -44,10 +44,10 @@ public static class ObjectStorageConfigNormalizer
             {
                 value = inputNode;
             }
-            else if (old != null && old.TryGetPropertyValue(field.Key, out var oldNode) && !IsEmptyNode(oldNode))
+            else { if (old != null && old.TryGetPropertyValue(field.Key, out var oldNode) && !IsEmptyNode(oldNode))
             {
                 value = oldNode;
-            }
+            } }
 
             if (field.Sensitive && IsMaskValue(value))
             {

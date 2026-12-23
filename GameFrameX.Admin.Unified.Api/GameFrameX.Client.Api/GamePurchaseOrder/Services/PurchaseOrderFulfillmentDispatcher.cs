@@ -175,7 +175,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
         var catalog = await _database.Queryable<GameOrderCatalogEntity>()
             .Where(row => row.ApplicationId == order.ApplicationId && row.CatalogVersion == order.CatalogVersion).FirstAsync();
         var destination = await ResolveBaseUrlAsync(order.AreaId);
-        if (!await MarkAttemptAsync(intent, now)) return;
+        if (!await MarkAttemptAsync(intent, now)) { return; }
         intent.State = PurchaseOrderDeliveryState.InFlight;
         var response = await _client.SendFulfillAsync(order, intent, catalog?.Digest ?? string.Empty, destination, cancellationToken);
         var verdict = Classify(response, intent, order);
@@ -284,10 +284,10 @@ public sealed class PurchaseOrderFulfillmentDispatcher
             {
                 await MarkOrderReviewAsync(order, now);
                 if (confirmedFailure && errorCode == "retry-exhausted")
-                    await RecordLedgerAsync(intent, order, FulfillmentStatusEnum.Failed, response.RawBody ?? "{}");
+                    { await RecordLedgerAsync(intent, order, FulfillmentStatusEnum.Failed, response.RawBody ?? "{}"); }
             }
         });
-        if (!transaction.IsSuccess) throw new InvalidOperationException("履约重试状态和账本写入失败", transaction.ErrorException);
+        if (!transaction.IsSuccess) { throw new InvalidOperationException("履约重试状态和账本写入失败", transaction.ErrorException); }
     }
 
     private async Task MoveToReviewAsync(GamePurchaseOrderFulfillmentEntity intent, GamePurchaseOrderEntity? order, string errorCode)
@@ -321,7 +321,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
         {
             if (existing.OrderId != order.GameOrderId || existing.DispatchProtocol != LedgerProtocol ||
                 existing.Status != FulfillmentStatusEnum.Failed || existing.Type != FulfillmentTypeEnum.Purchase)
-                throw new InvalidOperationException("发货标识与既有账本冲突");
+                { throw new InvalidOperationException("发货标识与既有账本冲突"); }
             if (status == FulfillmentStatusEnum.Success)
             {
                 var changed = await _database.Updateable<GameOrderFulfillmentEntity>()
@@ -330,7 +330,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
                         Status = FulfillmentStatusEnum.Success, ReceiverReceipt = rawAck, FailureReason = null!
                     })
                     .Where(row => row.Id == existing.Id && row.Status == FulfillmentStatusEnum.Failed).ExecuteCommandAsync();
-                if (changed != 1) throw new InvalidOperationException("发货账本已变更");
+                if (changed != 1) { throw new InvalidOperationException("发货账本已变更"); }
             }
             return;
         }
@@ -406,7 +406,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
                 var updated = await _database.Updateable<GameRoleEntity>()
                     .SetColumns(row => row.AllRecharge == (row.AllRecharge ?? 0) + credit)
                     .Where(row => row.Id == playerId && row.UserId == userId && row.AreaId == order.AreaId).ExecuteCommandAsync();
-                if (updated != 1) throw new InvalidOperationException("发货角色累充写入失败");
+                if (updated != 1) { throw new InvalidOperationException("发货角色累充写入失败"); }
             }
 
             await RecordLedgerAsync(intent, order, FulfillmentStatusEnum.Success, rawAck);

@@ -86,110 +86,114 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     {
         var path = request.RequestUri!.AbsolutePath;
         var wireBody = request.Content == null ? Array.Empty<byte>() : await request.Content.ReadAsByteArrayAsync(cancellationToken);
-        using var wrapper = JsonDocument.Parse(wireBody);
-        var body = Convert.FromBase64String(wrapper.RootElement.GetProperty("payload").GetString()!);
-        if (path == PurchaseOrderFulfillmentProtocol.FulfillPath)
+        using (var wrapper = JsonDocument.Parse(wireBody))
         {
-            FulfillCalls++;
-        }
-        else if (path == PurchaseOrderFulfillmentProtocol.ReceiptPath)
-        {
-            ReceiptCalls++;
-        }
-        else
-        {
-            return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeRejected, Message = "unknown path" });
-        }
-
-        if (!TryVerify(request, path, body, out var rejectReason))
-        {
-            RejectedCalls++;
-            return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeRejected, Message = rejectReason });
-        }
-
-        using var document = JsonDocument.Parse(body);
-        var root = document.RootElement;
-        var key = root.GetProperty("fulfillmentKey").GetString()!;
-        if (path == PurchaseOrderFulfillmentProtocol.FulfillPath)
-        {
-            if (FailNextTransport)
+            var body = Convert.FromBase64String(wrapper.RootElement.GetProperty("payload").GetString()!);
+            if (path == PurchaseOrderFulfillmentProtocol.FulfillPath)
             {
-                FailNextTransport = false;
-                throw new HttpRequestException("injected transport failure before processing");
+                FulfillCalls++;
             }
+            else { if (path == PurchaseOrderFulfillmentProtocol.ReceiptPath)
+            {
+                ReceiptCalls++;
+            }
+            else
+            {
+                return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeRejected, Message = "unknown path" });
+            } }
 
-            SeenEventIds.Add(root.GetProperty("eventId").GetString()!);
-            var grantSpec = root.GetProperty("grantSpec");
-            var grantDigest = PurchaseOrderCanonicalJson.Sha256Hex(PurchaseOrderCanonicalJson.Canonicalize(grantSpec));
-            if (grantDigest != root.GetProperty("grantDigest").GetString())
+            if (!TryVerify(request, path, body, out var rejectReason))
             {
                 RejectedCalls++;
-                return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeRejected, Message = "grant digest mismatch" });
+                return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeRejected, Message = rejectReason });
             }
 
-            if (NextFulfillCode is { } forced)
+            using (var document = JsonDocument.Parse(body))
             {
-                NextFulfillCode = null;
+                var root = document.RootElement;
+                var key = root.GetProperty("fulfillmentKey").GetString()!;
+                if (path == PurchaseOrderFulfillmentProtocol.FulfillPath)
+                {
+                    if (FailNextTransport)
+                    {
+                        FailNextTransport = false;
+                        throw new HttpRequestException("injected transport failure before processing");
+                    }
+
+                    SeenEventIds.Add(root.GetProperty("eventId").GetString()!);
+                    var grantSpec = root.GetProperty("grantSpec");
+                    var grantDigest = PurchaseOrderCanonicalJson.Sha256Hex(PurchaseOrderCanonicalJson.Canonicalize(grantSpec));
+                    if (grantDigest != root.GetProperty("grantDigest").GetString())
+                    {
+                        RejectedCalls++;
+                        return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeRejected, Message = "grant digest mismatch" });
+                    }
+
+                    if (NextFulfillCode is { } forced)
+                    {
+                        NextFulfillCode = null;
+                        return Json(new PurchaseOrderFulfillAcknowledgement
+                        {
+                            SchemaVersion = 1, Code = forced, Message = "injected", FulfillmentKey = key,
+                            OrderId = root.GetProperty("orderId").GetString(), GrantDigest = grantDigest,
+                            Granted = false, Final = forced == PurchaseOrderFulfillmentProtocol.CodeRejected
+                        });
+                    }
+
+                    var fresh = !_receipts.ContainsKey(key);
+                    var existing = _receipts.GetOrAdd(key, _ => new Receipt(Guid.NewGuid().ToString("D"), Interlocked.Increment(ref _revision).ToString(), grantDigest));
+                    var tamper = TamperNextAckOrderId;
+                    TamperNextAckOrderId = false;
+                    var ack = new PurchaseOrderFulfillAcknowledgement
+                    {
+                        SchemaVersion = 1,
+                        Code = fresh ? PurchaseOrderFulfillmentProtocol.CodeGranted : PurchaseOrderFulfillmentProtocol.CodeAlreadyGranted,
+                        FulfillmentKey = key,
+                        OrderId = tamper ? "PO261217WRONGORDER00000000000" : root.GetProperty("orderId").GetString(),
+                        Granted = true,
+                        Final = true,
+                        ReceiptId = existing.ReceiptId,
+                        EntitlementRevision = existing.Revision,
+                        GrantDigest = grantDigest,
+                        CommittedAt = _clock.GetUtcNow().ToUnixTimeSeconds(),
+                    };
+                    if (DropNextAckAfterPersist)
+                    {
+                        DropNextAckAfterPersist = false;
+                        throw new HttpRequestException("injected ACK loss after persist");
+                    }
+
+                    if (AfterGrant != null) { await AfterGrant(); }
+                    if (OmitAckField != null)
+                    {
+                        var incomplete = JsonNode.Parse(PurchaseOrderFulfillmentProtocol.Serialize(ack))!.AsObject();
+                        incomplete.Remove(OmitAckField);
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(incomplete.ToJsonString()) };
+                    }
+                    return Json(ack);
+                }
+
+                if (QueryResult != null) { return Json(QueryResult); }
+                if (!_receipts.TryGetValue(key, out var receipt))
+                {
+                    return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeUnknown, Message = "no record" });
+                }
+
                 return Json(new PurchaseOrderFulfillAcknowledgement
                 {
-                    SchemaVersion = 1, Code = forced, Message = "injected", FulfillmentKey = key,
-                    OrderId = root.GetProperty("orderId").GetString(), GrantDigest = grantDigest,
-                    Granted = false, Final = forced == PurchaseOrderFulfillmentProtocol.CodeRejected
+                    SchemaVersion = 1,
+                    Code = PurchaseOrderFulfillmentProtocol.CodeAlreadyGranted,
+                    FulfillmentKey = key,
+                    OrderId = root.GetProperty("orderId").GetString(),
+                    Granted = true,
+                    Final = true,
+                    ReceiptId = receipt.ReceiptId,
+                    EntitlementRevision = receipt.Revision,
+                    GrantDigest = receipt.GrantDigest,
+                    CommittedAt = _clock.GetUtcNow().ToUnixTimeSeconds(),
                 });
             }
-
-            var fresh = !_receipts.ContainsKey(key);
-            var existing = _receipts.GetOrAdd(key, _ => new Receipt(Guid.NewGuid().ToString("D"), Interlocked.Increment(ref _revision).ToString(), grantDigest));
-            var tamper = TamperNextAckOrderId;
-            TamperNextAckOrderId = false;
-            var ack = new PurchaseOrderFulfillAcknowledgement
-            {
-                SchemaVersion = 1,
-                Code = fresh ? PurchaseOrderFulfillmentProtocol.CodeGranted : PurchaseOrderFulfillmentProtocol.CodeAlreadyGranted,
-                FulfillmentKey = key,
-                OrderId = tamper ? "PO261217WRONGORDER00000000000" : root.GetProperty("orderId").GetString(),
-                Granted = true,
-                Final = true,
-                ReceiptId = existing.ReceiptId,
-                EntitlementRevision = existing.Revision,
-                GrantDigest = grantDigest,
-                CommittedAt = _clock.GetUtcNow().ToUnixTimeSeconds(),
-            };
-            if (DropNextAckAfterPersist)
-            {
-                DropNextAckAfterPersist = false;
-                throw new HttpRequestException("injected ACK loss after persist");
-            }
-
-            if (AfterGrant != null) await AfterGrant();
-            if (OmitAckField != null)
-            {
-                var incomplete = JsonNode.Parse(PurchaseOrderFulfillmentProtocol.Serialize(ack))!.AsObject();
-                incomplete.Remove(OmitAckField);
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(incomplete.ToJsonString()) };
-            }
-            return Json(ack);
         }
-
-        if (QueryResult != null) return Json(QueryResult);
-        if (!_receipts.TryGetValue(key, out var receipt))
-        {
-            return Json(new PurchaseOrderFulfillAcknowledgement { Code = PurchaseOrderFulfillmentProtocol.CodeUnknown, Message = "no record" });
-        }
-
-        return Json(new PurchaseOrderFulfillAcknowledgement
-        {
-            SchemaVersion = 1,
-            Code = PurchaseOrderFulfillmentProtocol.CodeAlreadyGranted,
-            FulfillmentKey = key,
-            OrderId = root.GetProperty("orderId").GetString(),
-            Granted = true,
-            Final = true,
-            ReceiptId = receipt.ReceiptId,
-            EntitlementRevision = receipt.Revision,
-            GrantDigest = receipt.GrantDigest,
-            CommittedAt = _clock.GetUtcNow().ToUnixTimeSeconds(),
-        });
     }
 
     private bool TryVerify(HttpRequestMessage request, string path, byte[] body, out string reason)

@@ -50,15 +50,15 @@ public class GameMailDeliveryJob : IScheduleJob
                         ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         var applicationId = await RequireDeliveryAsync(execution);
         var mailId = execution.MailId;
-        if (mailId <= 0) return Task.CompletedTask;
+        if (mailId <= 0) { return Task.CompletedTask; }
         _logger.LogInformation("GameMailDeliveryJob 执行时间: {ExecutionTime}, MailId: {MailId}", DateTime.Now, mailId);
 
         // 已发送可正常结束；发送中和未知结果必须保留待核对，不能当成成功清理任务。
         var gameMailEntity = await _mailRepository.GetSingleAsync(u => u.Id == mailId && u.ApplicationId == applicationId && u.IsDeleted == false, cancellationToken)
                              ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (gameMailEntity.Status == GameMailStatus.Sent) return Task.CompletedTask;
+        if (gameMailEntity.Status == GameMailStatus.Sent) { return Task.CompletedTask; }
         if (gameMailEntity.Status != GameMailStatus.Draft)
-            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+            { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
 
         var gameAreaEntity = await _gameAreaEntityRepository.GetSingleAsync(u => u.Id == gameMailEntity.AreaId && u.IsDeleted == false, cancellationToken)
                              ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
@@ -80,7 +80,7 @@ public class GameMailDeliveryJob : IScheduleJob
                                                     .Where(u => gameMailEntity.AreaId == u.AreaId && u.IsDeleted == false && playerIdList.Contains(u.Id.ToString()))
                                                     .ToList(m => m.Id);
             if (playerIdArray.Count != playerIdList.Distinct().Count())
-                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         }
 
         var reqPostMailRequest = new PostMailRequest
@@ -128,10 +128,10 @@ public class GameMailDeliveryJob : IScheduleJob
         var claimed = await GameMailDeliveryClaim.TryClaimAsync(db, mail, async () =>
         {
             if (execution.JobId.HasValue)
-                await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<GameTimeJobEntity>(db, execution.JobId.Value);
+                { await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<GameTimeJobEntity>(db, execution.JobId.Value); }
             await RequireDeliveryAsync(execution);
         });
-        if (!claimed) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        if (!claimed) { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
     }
 
     private Task<long> RequireDeliveryAsync(ApplicationExecutionContext execution) => execution.JobId.HasValue

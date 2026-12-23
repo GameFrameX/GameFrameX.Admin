@@ -11,8 +11,8 @@ public static class GameMailDeliveryClaim
     public static async Task<bool> TryClaimAsync(ISqlSugarClient database, GameMailEntity mail, Func<Task>? validateInstruction = null)
     {
         if (database.Ado.Transaction != null)
-            throw new InvalidOperationException("发送权必须在独立提交后才能调用游戏服。");
-        if (validateInstruction == null) return await ClaimDraftAsync(database, mail);
+            { throw new InvalidOperationException("发送权必须在独立提交后才能调用游戏服。"); }
+        if (validateInstruction == null) { return await ClaimDraftAsync(database, mail); }
         await database.Ado.BeginTranAsync();
         try
         {
@@ -52,6 +52,6 @@ public static class GameMailDeliveryClaim
             .Where(row => row.Id == mail.Id && row.ApplicationId == mail.ApplicationId && row.IsDeleted == false
                 && row.Status == GameMailStatus.Sending && row.RowVersion == claimedVersion)
             .ExecuteCommandAsync();
-        if (rows != 1) throw new InvalidOperationException("邮件发送结果未能落定，请核对游戏服记录；禁止重复发送。");
+        if (rows != 1) { throw new InvalidOperationException("邮件发送结果未能落定，请核对游戏服记录；禁止重复发送。"); }
     }
 }

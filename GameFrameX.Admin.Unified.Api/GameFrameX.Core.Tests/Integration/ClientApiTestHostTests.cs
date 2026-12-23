@@ -13,16 +13,20 @@ public class ClientApiTestHostTests
     public async Task TestHost_AppliesCorsPolicyAndMiddlewareOrder()
     {
         var observedSteps = new List<string>();
-        using var host = await CreateHostAsync(observedSteps);
-        using var client = host.GetTestClient();
-        var request = new HttpRequestMessage(HttpMethod.Get, "/health");
-        request.Headers.Add("Origin", "https://example.test");
+        using (var host = await CreateHostAsync(observedSteps))
+        {
+            using (var client = host.GetTestClient())
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, "/health");
+                request.Headers.Add("Origin", "https://example.test");
 
-        var response = await client.SendAsync(request);
+                var response = await client.SendAsync(request);
 
-        response.EnsureSuccessStatusCode();
-        Assert.Equal("*", response.Headers.GetValues("Access-Control-Allow-Origin").Single());
-        Assert.Equal(new[] { "Resolution", "Expiration", "AppResolution", "Endpoint", }, observedSteps);
+                response.EnsureSuccessStatusCode();
+                Assert.Equal("*", response.Headers.GetValues("Access-Control-Allow-Origin").Single());
+                Assert.Equal(new[] { "Resolution", "Expiration", "AppResolution", "Endpoint", }, observedSteps);
+            }
+        }
     }
 
     private static async Task<IHost> CreateHostAsync(ICollection<string> observedSteps)

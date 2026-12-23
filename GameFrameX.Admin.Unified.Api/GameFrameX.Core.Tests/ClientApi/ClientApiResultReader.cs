@@ -7,13 +7,15 @@ internal static class ClientApiResultReader
     public static JsonElement Read(object result)
     {
         var json = JsonSerializer.Serialize(result);
-        using var document = JsonDocument.Parse(json);
-        if (document.RootElement.TryGetProperty("Value", out var value))
+        using (var document = JsonDocument.Parse(json))
         {
-            return value.Clone();
-        }
+            if (document.RootElement.TryGetProperty("Value", out var value))
+            {
+                return value.Clone();
+            }
 
-        return document.RootElement.Clone();
+            return document.RootElement.Clone();
+        }
     }
 
     public static int Code(JsonElement root)
@@ -37,8 +39,10 @@ internal static class ClientApiResultReader
                 var trimmed = raw.TrimStart();
                 if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
                 {
-                    using var document = JsonDocument.Parse(raw);
-                    return document.RootElement.Clone();
+                    using (var document = JsonDocument.Parse(raw))
+                    {
+                        return document.RootElement.Clone();
+                    }
                 }
             }
         }

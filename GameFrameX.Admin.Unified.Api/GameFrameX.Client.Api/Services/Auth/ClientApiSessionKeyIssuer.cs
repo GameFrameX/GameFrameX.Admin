@@ -31,7 +31,7 @@ public sealed class ClientApiSessionKeyIssuer
     /// <param name="packageId">登录请求体声明并已核对的分包，写入会话绑定；之后的支付请求必须携带同一分包。</param>
     public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds, long applicationId, string? sessionKeyId = null, long? packageId = null)
     {
-        if (applicationId <= 0) throw new BadHttpRequestException("缺少可信应用上下文", 403);
+        if (applicationId <= 0) { throw new BadHttpRequestException("缺少可信应用上下文", 403); }
         var now = TimerHelper.UnixTimeSeconds();
 
         // ponytail: 每次登录插一行，过期行（ExpireTime < now）靠下一次登录签发顺带硬删；
@@ -53,7 +53,7 @@ public sealed class ClientApiSessionKeyIssuer
             Remark = "C7 auto-issue on login",
         };
         if (!await _repository.InsertAsync(entity))
-            throw new InvalidOperationException("会话密钥写入失败");
+            { throw new InvalidOperationException("会话密钥写入失败"); }
 
         // 登录响应一次性回显明文（库内密文，响应明文，与 Admin Add/Rotate 同构）
         return new ClientApiSessionKeyIssueResponse(entity.Kid, plainSecret, expireAtUnixSeconds);

@@ -93,10 +93,10 @@ public class GameHomeService : IAdminApiController
             {
                 areaRunningCount += row.Count;
             }
-            else if (row.ServerStatus == GameServerStatus.Maintenance)
+            else { if (row.ServerStatus == GameServerStatus.Maintenance)
             {
                 areaMaintenanceCount += row.Count;
-            }
+            } }
         }
 
         var onlineCount = canReadAreas ? await GameHomeOnlineCounter.GetTotalOnlineAsync(mainDb, _httpClientFactory, applicationId) : 0;

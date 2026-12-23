@@ -44,7 +44,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
         var applicationId = context == null ? null
             : GameFrameX.Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(context.Request);
         if (applicationId is not > 0)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         var target = applicationId.Value;
         return Repository.AsQueryable().Where(user => user.IsDeleted == false)
             .Where(user => SqlFunc.Subqueryable<Entity.Business.Game.GameAppPlayerProfileEntity>()

@@ -150,45 +150,51 @@ public sealed class PurchaseOrderFulfillmentClient
         var signature = PurchaseOrderFulfillmentCryptography.Sign(target.PrivateKeyPem,
             PurchaseOrderFulfillmentProtocol.BuildSigningString(target.Kid, timestamp, nonce, scope, method, path, payloadBytes));
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + path) { Content = new ByteArrayContent(bodyBytes) };
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        request.Headers.Add(PurchaseOrderFulfillmentProtocol.ProtocolHeader, PurchaseOrderFulfillmentProtocol.Version);
-        request.Headers.Add(PurchaseOrderFulfillmentProtocol.KidHeader, target.Kid);
-        request.Headers.Add(PurchaseOrderFulfillmentProtocol.TimestampHeader, timestamp.ToString(CultureInfo.InvariantCulture));
-        request.Headers.Add(PurchaseOrderFulfillmentProtocol.NonceHeader, nonce);
-        request.Headers.Add(PurchaseOrderFulfillmentProtocol.TargetHeader, scope);
-        request.Headers.Add(PurchaseOrderFulfillmentProtocol.SignatureHeader, signature);
-
-        using var client = _httpClientFactory.CreateClient(nameof(PurchaseOrderFulfillmentClient));
-        try
+        using (var request = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + path) { Content = new ByteArrayContent(bodyBytes) })
         {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
-            PurchaseOrderFulfillAcknowledgement? ack = null;
-            if (!string.IsNullOrWhiteSpace(raw))
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            request.Headers.Add(PurchaseOrderFulfillmentProtocol.ProtocolHeader, PurchaseOrderFulfillmentProtocol.Version);
+            request.Headers.Add(PurchaseOrderFulfillmentProtocol.KidHeader, target.Kid);
+            request.Headers.Add(PurchaseOrderFulfillmentProtocol.TimestampHeader, timestamp.ToString(CultureInfo.InvariantCulture));
+            request.Headers.Add(PurchaseOrderFulfillmentProtocol.NonceHeader, nonce);
+            request.Headers.Add(PurchaseOrderFulfillmentProtocol.TargetHeader, scope);
+            request.Headers.Add(PurchaseOrderFulfillmentProtocol.SignatureHeader, signature);
+
+            using (var client = _httpClientFactory.CreateClient(nameof(PurchaseOrderFulfillmentClient)))
             {
                 try
                 {
-                    ack = PurchaseOrderFulfillmentProtocol.ReadAcknowledgement(raw);
+                    using (var response = await client.SendAsync(request, cancellationToken))
+                    {
+                        var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+                        PurchaseOrderFulfillAcknowledgement? ack = null;
+                        if (!string.IsNullOrWhiteSpace(raw))
+                        {
+                            try
+                            {
+                                ack = PurchaseOrderFulfillmentProtocol.ReadAcknowledgement(raw);
+                            }
+                            catch (JsonException)
+                            {
+                                ack = null;
+                            }
+                        }
+
+                        return new PurchaseOrderFulfillResponse
+                        {
+                            TransportSucceeded = true,
+                            HttpStatus = (int)response.StatusCode,
+                            Ack = ack,
+                            RawBody = raw,
+                        };
+                    }
                 }
-                catch (JsonException)
+                catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or TimeoutException)
                 {
-                    ack = null;
+                    // 传输失败意味着结果未知：既不能当失败重发新意图，也不能当已发；由调用方按原意图核对。
+                    return new PurchaseOrderFulfillResponse { Error = "transport:" + exception.GetType().Name };
                 }
             }
-
-            return new PurchaseOrderFulfillResponse
-            {
-                TransportSucceeded = true,
-                HttpStatus = (int)response.StatusCode,
-                Ack = ack,
-                RawBody = raw,
-            };
-        }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or TimeoutException)
-        {
-            // 传输失败意味着结果未知：既不能当失败重发新意图，也不能当已发；由调用方按原意图核对。
-            return new PurchaseOrderFulfillResponse { Error = "transport:" + exception.GetType().Name };
         }
     }
 }

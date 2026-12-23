@@ -10,10 +10,10 @@ internal static class OperationsParentMutation
     internal static async Task<OperationsParentMutationEntity> ClaimAsync(ISqlSugarClient database, long applicationId,
         long targetId, string route, object snapshot, bool once = false)
     {
-        if (database.Ado.Transaction == null) throw new InvalidOperationException("Operation claim requires a transaction.");
+        if (database.Ado.Transaction == null) { throw new InvalidOperationException("Operation claim requires a transaction."); }
         if (await database.Queryable<OperationsParentMutationEntity>().ClearFilter()
             .AnyAsync(row => row.ApplicationId == applicationId && row.TargetId == targetId && (row.Completed == false || (once && row.Route == route))))
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "该操作已执行或结果待核对，不能重复下发" });
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "该操作已执行或结果待核对，不能重复下发" }); }
         var operation = new OperationsParentMutationEntity
         {
             ApplicationId = applicationId, TargetId = targetId, Route = route,
@@ -25,7 +25,7 @@ internal static class OperationsParentMutation
     /// <summary>与本地业务结果同事务确认操作，禁止先清理占位后写业务状态。</summary>
     internal static async Task CompleteAsync(ISqlSugarClient database, OperationsParentMutationEntity operation)
     {
-        if (database.Ado.Transaction == null) throw new InvalidOperationException("Operation completion requires a transaction.");
+        if (database.Ado.Transaction == null) { throw new InvalidOperationException("Operation completion requires a transaction."); }
         OperationsApplicationReferences.RequireSingleRow(await database.Updateable<OperationsParentMutationEntity>()
             .SetColumns(row => row.Completed == true)
             .Where(row => row.Id == operation.Id && row.ApplicationId == operation.ApplicationId && row.Completed == false)

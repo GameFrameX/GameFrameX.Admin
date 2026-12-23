@@ -29,18 +29,20 @@ public static class DynamicCSharpCompiler
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        using var assemblyStream = new MemoryStream();
-        var result = compilation.Emit(assemblyStream);
-        if (!result.Success)
+        using (var assemblyStream = new MemoryStream())
         {
-            var errors = result.Diagnostics
-                               .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-                               .Select(diagnostic => diagnostic.ToString());
-            throw BusinessError.Oh($"动态 C# 编译失败:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
-        }
+            var result = compilation.Emit(assemblyStream);
+            if (!result.Success)
+            {
+                var errors = result.Diagnostics
+                                   .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                                   .Select(diagnostic => diagnostic.ToString());
+                throw BusinessError.Oh($"动态 C# 编译失败:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+            }
 
-        assemblyStream.Position = 0;
-        return AssemblyLoadContext.Default.LoadFromStream(assemblyStream);
+            assemblyStream.Position = 0;
+            return AssemblyLoadContext.Default.LoadFromStream(assemblyStream);
+        }
     }
 
     private static IReadOnlyCollection<MetadataReference> GetMetadataReferences(IEnumerable<Assembly> additionalAssemblies)

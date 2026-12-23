@@ -35,10 +35,12 @@ public static class DataExportHelper
         var resolvedColumns = ResolveColumns<T>(columns);
         var dictionaryRows = ProjectRows(rows, resolvedColumns);
 
-        using var stream = new MemoryStream();
-        await stream.SaveAsAsync(dictionaryRows, excelType: ExcelType.XLSX);
-        var fileName = DateTime.Now.ToString("yyyyMMddHHmm") + fileSuffix + ".xlsx";
-        return new ExportedExcelPayload(stream.ToArray(), fileName);
+        using (var stream = new MemoryStream())
+        {
+            await stream.SaveAsAsync(dictionaryRows, excelType: ExcelType.XLSX);
+            var fileName = DateTime.Now.ToString("yyyyMMddHHmm") + fileSuffix + ".xlsx";
+            return new ExportedExcelPayload(stream.ToArray(), fileName);
+        }
     }
 
     /// <summary>

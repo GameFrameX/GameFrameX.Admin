@@ -49,29 +49,31 @@ public sealed class OnlineUserHubAuthorizationTests
     [InlineData(true)]
     public async Task ZeroGrantAndNonPlatformCallers_AllPushMethodsRejectedWithoutSideEffects(bool postgres)
     {
-        using var fixture = await HubTestFixture.CreateAsync(postgres);
-        var unauthorizedPrincipals = new[]
+        using (var fixture = await HubTestFixture.CreateAsync(postgres))
         {
-            CreateUnauthenticatedPrincipal(),
-            CreatePrincipal(ZeroGrantUserId, AccountTypeEnum.SystemAdmin),
-            CreatePrincipal(AppAdminOnlyUserId, AccountTypeEnum.SystemAdmin),
-            CreatePrincipal(MixedButtonUserId, AccountTypeEnum.SystemAdmin),
-            CreatePrincipal(DisabledPlatformUserId, AccountTypeEnum.SystemAdmin),
-            CreatePrincipal(DisabledSuperAdminId, AccountTypeEnum.SuperAdmin),
-        };
-
-        foreach (var principal in unauthorizedPrincipals)
-        {
-            var hub = fixture.CreateHub(principal);
-            foreach (var pushCase in RealPushCases)
+            var unauthorizedPrincipals = new[]
             {
-                var exception = await Assert.ThrowsAsync<BusinessException>(() => InvokePushAsync(hub, pushCase.Name, CreateMessage()));
-                Assert.Equal(403, exception.HttpStatusCode);
-                Assert.Equal((int)AuthErrorCode.Unauthorized, exception.Code);
-            }
-        }
+                CreateUnauthenticatedPrincipal(),
+                CreatePrincipal(ZeroGrantUserId, AccountTypeEnum.SystemAdmin),
+                CreatePrincipal(AppAdminOnlyUserId, AccountTypeEnum.SystemAdmin),
+                CreatePrincipal(MixedButtonUserId, AccountTypeEnum.SystemAdmin),
+                CreatePrincipal(DisabledPlatformUserId, AccountTypeEnum.SystemAdmin),
+                CreatePrincipal(DisabledSuperAdminId, AccountTypeEnum.SuperAdmin),
+            };
 
-        Assert.Empty(fixture.HubSpy.Deliveries);
+            foreach (var principal in unauthorizedPrincipals)
+            {
+                var hub = fixture.CreateHub(principal);
+                foreach (var pushCase in RealPushCases)
+                {
+                    var exception = await Assert.ThrowsAsync<BusinessException>(() => InvokePushAsync(hub, pushCase.Name, CreateMessage()));
+                    Assert.Equal(403, exception.HttpStatusCode);
+                    Assert.Equal((int)AuthErrorCode.Unauthorized, exception.Code);
+                }
+            }
+
+            Assert.Empty(fixture.HubSpy.Deliveries);
+        }
     }
 
     [SkippableTheory]
@@ -79,27 +81,29 @@ public sealed class OnlineUserHubAuthorizationTests
     [InlineData(true)]
     public async Task PlatformAuthorizedAndActiveSuperAdmin_AllPushMethodsSucceed(bool postgres)
     {
-        using var fixture = await HubTestFixture.CreateAsync(postgres);
-
-        var platformHub = fixture.CreateHub(CreatePrincipal(PlatformSenderUserId, AccountTypeEnum.SystemAdmin));
-        foreach (var pushCase in RealPushCases)
+        using (var fixture = await HubTestFixture.CreateAsync(postgres))
         {
-            await InvokePushAsync(platformHub, pushCase.Name, CreateMessage());
+
+            var platformHub = fixture.CreateHub(CreatePrincipal(PlatformSenderUserId, AccountTypeEnum.SystemAdmin));
+            foreach (var pushCase in RealPushCases)
+            {
+                await InvokePushAsync(platformHub, pushCase.Name, CreateMessage());
+            }
+
+            Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
+            Assert.Equal(new[] { "Client:conn-target", "All", "AllExcept:conn-target", "Clients:conn-target" },
+                fixture.HubSpy.Deliveries.Select(item => item.Target).ToArray());
+
+            fixture.HubSpy.Deliveries.Clear();
+
+            var superAdminHub = fixture.CreateHub(CreatePrincipal(ActiveSuperAdminId, AccountTypeEnum.SuperAdmin));
+            foreach (var pushCase in RealPushCases)
+            {
+                await InvokePushAsync(superAdminHub, pushCase.Name, CreateMessage());
+            }
+
+            Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
         }
-
-        Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
-        Assert.Equal(new[] { "Client:conn-target", "All", "AllExcept:conn-target", "Clients:conn-target" },
-            fixture.HubSpy.Deliveries.Select(item => item.Target).ToArray());
-
-        fixture.HubSpy.Deliveries.Clear();
-
-        var superAdminHub = fixture.CreateHub(CreatePrincipal(ActiveSuperAdminId, AccountTypeEnum.SuperAdmin));
-        foreach (var pushCase in RealPushCases)
-        {
-            await InvokePushAsync(superAdminHub, pushCase.Name, CreateMessage());
-        }
-
-        Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
     }
 
     [SkippableTheory]
@@ -107,21 +111,23 @@ public sealed class OnlineUserHubAuthorizationTests
     [InlineData(true)]
     public async Task PlatformRoleWithSingleAction_CannotInvokeOtherPushMethods(bool postgres)
     {
-        using var fixture = await HubTestFixture.CreateAsync(postgres);
-        var hub = fixture.CreateHub(CreatePrincipal(SingleActionPlatformUserId, AccountTypeEnum.SystemAdmin));
-
-        // 仅获授 sendUser 按钮，允许发单人，拒绝广播及其他方法。
-        await InvokePushAsync(hub, "SendUser", CreateMessage());
-        Assert.Single(fixture.HubSpy.Deliveries);
-
-        foreach (var denied in new[] { "SendAllUser", "SendOtherUser", "SendUsers" })
+        using (var fixture = await HubTestFixture.CreateAsync(postgres))
         {
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => InvokePushAsync(hub, denied, CreateMessage()));
-            Assert.Equal(403, exception.HttpStatusCode);
-            Assert.Equal((int)AuthErrorCode.Unauthorized, exception.Code);
-        }
+            var hub = fixture.CreateHub(CreatePrincipal(SingleActionPlatformUserId, AccountTypeEnum.SystemAdmin));
 
-        Assert.Single(fixture.HubSpy.Deliveries);
+            // 仅获授 sendUser 按钮，允许发单人，拒绝广播及其他方法。
+            await InvokePushAsync(hub, "SendUser", CreateMessage());
+            Assert.Single(fixture.HubSpy.Deliveries);
+
+            foreach (var denied in new[] { "SendAllUser", "SendOtherUser", "SendUsers" })
+            {
+                var exception = await Assert.ThrowsAsync<BusinessException>(() => InvokePushAsync(hub, denied, CreateMessage()));
+                Assert.Equal(403, exception.HttpStatusCode);
+                Assert.Equal((int)AuthErrorCode.Unauthorized, exception.Code);
+            }
+
+            Assert.Single(fixture.HubSpy.Deliveries);
+        }
     }
 
     private static Task InvokePushAsync(OnlineUserHub hub, string actionName, MessageRequest message)

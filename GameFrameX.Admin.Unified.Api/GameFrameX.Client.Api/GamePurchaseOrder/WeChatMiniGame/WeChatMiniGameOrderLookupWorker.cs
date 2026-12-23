@@ -16,21 +16,25 @@ public sealed class WeChatMiniGameOrderLookupWorker : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        using (var timer = new PeriodicTimer(TimeSpan.FromMinutes(1)))
         {
-            try
+            while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                await using var scope = _scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<WeChatMiniGameOrderLookup>().RunAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning("微信订单核对轮次未完成，错误类型 {ExceptionType}", exception.GetType().Name);
+                try
+                {
+                    await using (var scope = _scopes.CreateAsyncScope())
+                    {
+                        await scope.ServiceProvider.GetRequiredService<WeChatMiniGameOrderLookup>().RunAsync(stoppingToken);
+                    }
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogWarning("微信订单核对轮次未完成，错误类型 {ExceptionType}", exception.GetType().Name);
+                }
             }
         }
     }

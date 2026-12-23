@@ -18,7 +18,7 @@ public partial class GameOrderShipService
             .SetColumns(row => new GameOrderFulfillmentEntity { RejectionCount = count, NextRetryAt = next, ExplicitRetry = true })
             .Where(row => row.ApplicationId == applicationId && row.IdempotencyKey == key && row.Type == FulfillmentTypeEnum.Purchase &&
                 (row.Status == FulfillmentStatusEnum.Pending || row.Status == FulfillmentStatusEnum.Failed)).ExecuteCommandAsync();
-        if (changed != 1) throw new InvalidOperationException("明确拒绝与采购账本不一致");
+        if (changed != 1) { throw new InvalidOperationException("明确拒绝与采购账本不一致"); }
     }
 
     /// <summary>到期后在订单租约内复核状态。重复扫描、渠道回放及人工补发复用原采购键。</summary>
@@ -54,10 +54,12 @@ public partial class GameOrderShipService
             await gate.WaitAsync(cancellationToken);
             try
             {
-                await using var lease = await AcquireDatabaseLeaseAsync(orderId);
-                var order = await GetOrderAsync(orderId);
-                if (order.Status == OrderStatusEnum.NotShipped && order.PaymentConfigVersionId is > 0)
-                    await DispatchPurchaseAsync(orderId, true, order.IsSandbox == true, true, scheduledAt: now);
+                await using (var lease = await AcquireDatabaseLeaseAsync(orderId))
+                {
+                    var order = await GetOrderAsync(orderId);
+                    if (order.Status == OrderStatusEnum.NotShipped && order.PaymentConfigVersionId is > 0)
+                        { await DispatchPurchaseAsync(orderId, true, order.IsSandbox == true, true, scheduledAt: now); }
+                }
             }
             finally { gate.Release(); }
         }

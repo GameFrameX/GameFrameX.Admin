@@ -107,7 +107,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
 
         var serverIds = await ResolveLinkTargetServerIdsAsync(penalty);
         foreach (var serverId in serverIds)
-            await OperationsApplicationReferences.AreaAsync(_penaltyRepository.Context, serverId, applicationId);
+            { await OperationsApplicationReferences.AreaAsync(_penaltyRepository.Context, serverId, applicationId); }
         var results = new List<OnlinePenaltyLinkResultResponse>();
         foreach (var serverId in serverIds)
         {

@@ -37,19 +37,19 @@ internal static class OperationsApplicationReferences
                 await OptionalAreaAsync(database, value.AreaId, applicationId);
                 if (value.ChannelId > 0 && !await database.Queryable<GameRedeemCodeChannelEntity>()
                     .AnyAsync(u => u.Id == value.ChannelId && u.ApplicationId == applicationId && u.IsDeleted == false))
-                    NotFound();
+                    { NotFound(); }
                 await ItemsAsync(database, value.Contents, applicationId);
                 break;
             case GameMailTemplateEntity value:
                 if (value.CategoryId > 0 && !await database.Queryable<GameMailTemplateCategoryEntity>()
                     .AnyAsync(u => u.Id == value.CategoryId && u.ApplicationId == applicationId && u.IsDeleted == false))
-                    NotFound();
+                    { NotFound(); }
                 await ItemsAsync(database, value.DefaultAttachmentsJson, applicationId);
                 break;
             case GameRewardTemplateEntity value:
                 if (!await database.Queryable<GameRewardTemplateGroupEntity>()
                     .AnyAsync(u => u.Id == value.GroupId && u.ApplicationId == applicationId && u.IsDeleted == false))
-                    NotFound();
+                    { NotFound(); }
                 await ItemsAsync(database, value.RewardItemsJson, applicationId);
                 break;
             case GameAnnouncementEntity value:
@@ -68,26 +68,26 @@ internal static class OperationsApplicationReferences
             case GameOrderFulfillmentEntity value:
                 var order = await database.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == value.OrderId
                     && u.ApplicationId == applicationId && u.IsDeleted == false);
-                if (order == null) NotFound();
+                if (order == null) { NotFound(); }
                 await OrderAsync(database, order!, applicationId);
                 break;
             case GameRedeemCodeUseRecordEntity value:
                 await AreaAsync(database, value.AreaId, applicationId);
                 await RoleAsync(database, value.PlayerId, value.AreaId, applicationId);
                 if (!await database.Queryable<GameRedeemCodeEntity>().AnyAsync(u => u.Code == value.Code
-                    && u.ApplicationId == applicationId && (u.AreaId == value.AreaId || u.AreaId == 0) && u.IsDeleted == false)) NotFound();
+                    && u.ApplicationId == applicationId && (u.AreaId == value.AreaId || u.AreaId == 0) && u.IsDeleted == false)) { NotFound(); }
                 break;
             case GameWebShopOrderEntity value:
                 await AreaAsync(database, value.AreaId, applicationId);
                 await RoleAsync(database, value.RoleId, value.AreaId, applicationId);
                 if (!await database.Queryable<GameWebShopEntity>().AnyAsync(u => u.Id == value.GameShopId
-                    && u.ApplicationId == applicationId && u.IsDeleted == false)) NotFound();
+                    && u.ApplicationId == applicationId && u.IsDeleted == false)) { NotFound(); }
                 break;
             case GamePenaltyEntity value:
                 await OptionalAreaAsync(database, value.AreaId, applicationId);
                 await TargetAsync(database, value.TargetType, value.TargetId, value.AreaId, applicationId);
                 if (value.SourceReportId > 0 && !await database.Queryable<GameReportEntity>().AnyAsync(u => u.Id == value.SourceReportId
-                    && u.ApplicationId == applicationId && u.IsDeleted == false)) NotFound();
+                    && u.ApplicationId == applicationId && u.IsDeleted == false)) { NotFound(); }
                 break;
             case GameAntiCheatEventEntity value:
                 await OptionalAreaAsync(database, value.AreaId, applicationId);
@@ -95,9 +95,9 @@ internal static class OperationsApplicationReferences
                 break;
             case GameReportEntity value:
                 await OptionalAreaAsync(database, value.AreaId, applicationId);
-                if (value.ReporterId > 0) await ProfileAsync(database, value.ReporterId, applicationId);
+                if (value.ReporterId > 0) { await ProfileAsync(database, value.ReporterId, applicationId); }
                 await TargetAsync(database, value.TargetType, value.TargetId, value.AreaId, applicationId);
-                if (value.ResultPenaltyId > 0) await PenaltyAsync(database, value.ResultPenaltyId.Value, applicationId);
+                if (value.ResultPenaltyId > 0) { await PenaltyAsync(database, value.ResultPenaltyId.Value, applicationId); }
                 break;
             case GamePenaltyAppealEntity value:
                 await PenaltyAsync(database, value.PenaltyId, applicationId);
@@ -108,7 +108,7 @@ internal static class OperationsApplicationReferences
     internal static async Task AreaAsync(ISqlSugarClient database, long areaId, long applicationId)
     {
         if (!await database.Queryable<GameAreaEntity>().AnyAsync(u => u.Id == areaId
-            && u.ApplicationId == applicationId && u.IsDeleted == false)) NotFound();
+            && u.ApplicationId == applicationId && u.IsDeleted == false)) { NotFound(); }
     }
 
     private static Task OptionalAreaAsync(ISqlSugarClient database, long? areaId, long applicationId)
@@ -117,34 +117,34 @@ internal static class OperationsApplicationReferences
     private static async Task CatalogueAsync(ISqlSugarClient database, long id, long applicationId)
     {
         if (id > 0 && !await database.Queryable<GameGoodsCatalogueEntity>().AnyAsync(u => u.Id == id
-            && u.ApplicationId == applicationId && u.IsDeleted == false)) NotFound();
+            && u.ApplicationId == applicationId && u.IsDeleted == false)) { NotFound(); }
     }
 
     internal static async Task ProfileAsync(ISqlSugarClient database, long userId, long applicationId)
     {
-        if (!await database.Queryable<GameAppPlayerProfileEntity>().AnyAsync(u => u.UserId == userId && u.ApplicationId == applicationId)) NotFound();
+        if (!await database.Queryable<GameAppPlayerProfileEntity>().AnyAsync(u => u.UserId == userId && u.ApplicationId == applicationId)) { NotFound(); }
     }
 
     internal static async Task RoleAsync(ISqlSugarClient database, long roleId, long? areaId, long applicationId)
     {
         var role = await database.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == roleId && u.IsDeleted == false);
-        if (role == null || areaId is > 0 && role.AreaId != areaId) NotFound();
+        if (role == null || areaId is > 0 && role.AreaId != areaId) { NotFound(); }
         await AreaAsync(database, role!.AreaId, applicationId);
     }
 
     internal static async Task PenaltyAsync(ISqlSugarClient database, long penaltyId, long applicationId)
     {
         if (!await database.Queryable<GamePenaltyEntity>().AnyAsync(u => u.Id == penaltyId
-            && u.ApplicationId == applicationId && u.IsDeleted == false)) NotFound();
+            && u.ApplicationId == applicationId && u.IsDeleted == false)) { NotFound(); }
     }
 
     private static async Task TargetAsync(ISqlSugarClient database, PenaltyTargetTypeEnum type, string targetId, long? areaId, long applicationId)
     {
         if (type == PenaltyTargetTypeEnum.Account || type == PenaltyTargetTypeEnum.Role)
         {
-            if (!long.TryParse(targetId, out var id)) NotFound();
-            if (type == PenaltyTargetTypeEnum.Account) await ProfileAsync(database, id, applicationId);
-            else await RoleAsync(database, id, areaId, applicationId);
+            if (!long.TryParse(targetId, out var id)) { NotFound(); }
+            if (type == PenaltyTargetTypeEnum.Account) { await ProfileAsync(database, id, applicationId); }
+            else { await RoleAsync(database, id, areaId, applicationId); }
         }
     }
 
@@ -155,7 +155,7 @@ internal static class OperationsApplicationReferences
         if (order.AreaId > 0)
         {
             await AreaAsync(database, order.AreaId, applicationId);
-            if (!long.TryParse(order.PlayerId, out var roleId)) NotFound();
+            if (!long.TryParse(order.PlayerId, out var roleId)) { NotFound(); }
             await RoleAsync(database, roleId, order.AreaId, applicationId);
         }
     }
@@ -163,15 +163,15 @@ internal static class OperationsApplicationReferences
     /// <summary>按道具行 Id 或配置 Id 校验完整奖励数组，跨应用项和未知项整批拒绝。</summary>
     internal static async Task ItemsAsync(ISqlSugarClient database, string? json, long applicationId)
     {
-        if (string.IsNullOrWhiteSpace(json)) return;
+        if (string.IsNullOrWhiteSpace(json)) { return; }
         var items = JsonHelper.Deserialize<List<GamePropItem>>(json);
-        if (items == null || items.Any(item => item == null)) NotFound();
+        if (items == null || items.Any(item => item == null)) { NotFound(); }
         var ids = items.Where(u => u.Id > 0).Select(u => u.Id).Distinct().ToList();
         var configIds = items.Where(u => u.Id <= 0).Select(u => u.ItemId).Distinct().ToList();
-        if (configIds.Any(id => id <= 0)) NotFound();
+        if (configIds.Any(id => id <= 0)) { NotFound(); }
         var goods = await database.Queryable<GameGoodsEntity>().Where(u => u.ApplicationId == applicationId && u.IsDeleted == false
             && (ids.Contains(u.Id) || configIds.Contains(u.ConfigId))).ToListAsync();
-        if (ids.Any(id => !goods.Any(u => u.Id == id)) || configIds.Any(id => !goods.Any(u => u.ConfigId == id))) NotFound();
+        if (ids.Any(id => !goods.Any(u => u.Id == id)) || configIds.Any(id => !goods.Any(u => u.ConfigId == id))) { NotFound(); }
     }
 
     /// <summary>经父记录归属的编辑同时固定旧父记录和主键；校验新关联后保留原审计字段并执行乐观锁更新。</summary>
@@ -201,7 +201,7 @@ internal static class OperationsApplicationReferences
     /// <summary>应用条件更新必须实际命中单条目标，记录消失或归属改变不能被当作成功。</summary>
     internal static void RequireSingleRow(int count)
     {
-        if (count != 1) NotFound();
+        if (count != 1) { NotFound(); }
     }
 
     private static void NotFound() => throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);

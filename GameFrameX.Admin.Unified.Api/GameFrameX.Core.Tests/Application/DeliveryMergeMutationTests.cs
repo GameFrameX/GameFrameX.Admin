@@ -82,7 +82,7 @@ public sealed class DeliveryMergeMutationTests
                 Assert.NotNull(plan);
                 Assert.Equal(sources, plan.SourceServerIds);
                 Assert.False(string.IsNullOrWhiteSpace(plan.FailureMessage));
-                if (action == "execute_server_merge") Assert.Equal(GameAreaMergePlanStatus.Executing, plan.Status);
+                if (action == "execute_server_merge") { Assert.Equal(GameAreaMergePlanStatus.Executing, plan.Status); }
                 calls.Add(action);
                 if (unknown && action == "execute_server_merge")
                 {
@@ -109,7 +109,7 @@ public sealed class DeliveryMergeMutationTests
                     OnlineAdminApiPrefix = "online/admin", IsEnabled = true, IsDeleted = false, RowVersion = 0,
                 };
                 foreach (var property in typeof(GameAreaEntity).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
-                    if (property.GetValue(area) == null) property.SetValue(area, string.Empty);
+                    { if (property.GetValue(area) == null) { property.SetValue(area, string.Empty); } }
                 await db.Insertable(area).ExecuteCommandAsync();
                 participants.Add(area);
             }
@@ -119,71 +119,87 @@ public sealed class DeliveryMergeMutationTests
                 var area = new GameAreaEntity { ApplicationId = fixture.ApplicationB, Name = name, HttpManageUrl = remote.Urls.Single(),
                     OnlineAdminApiPrefix = "online/admin", IsEnabled = true, IsDeleted = false, RowVersion = 0 };
                 foreach (var property in typeof(GameAreaEntity).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
-                    if (property.GetValue(area) == null) property.SetValue(area, string.Empty);
+                    { if (property.GetValue(area) == null) { property.SetValue(area, string.Empty); } }
                 await db.Insertable(area).ExecuteCommandAsync();
                 controls.Add(area);
             }
             var controlPlan = new GameAreaMergePlanEntity { TargetServerId = controls[0].Id, SourceServerIds = controls[1].Id.ToString(),
                 Status = GameAreaMergePlanStatus.Approved, PlanId = "other-plan", Reason = "other-application", IsDeleted = false, RowVersion = 0 };
             await db.Insertable(controlPlan).ExecuteCommandAsync();
-            using var client = fixture.CreateClient();
-            using var added = await fixture.SendAsync(client, "api/gameAreaMerge/add", Member,
-                new { targetServerId = participants[0].Id, sourceServerIds = participants.Skip(1).Select(row => row.Id).ToArray(), reason = "normal merge" }, applicationId: fixture.ApplicationA);
-            var id = (await Data(added)).GetProperty("id").GetInt64();
-            using var dryRun = await fixture.SendAsync(client, "api/gameAreaMerge/dryRun", Member, new { id }, applicationId: fixture.ApplicationA);
-            await Data(dryRun);
-            using var approved = await fixture.SendAsync(client, "api/gameAreaMerge/approve", OperatorA,
-                new { id, reviewerOperatorId = OperatorA, reason = "reviewed" }, applicationId: fixture.ApplicationA);
-            await Data(approved);
-            using var denied = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
-                new { id = controlPlan.Id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationB);
-            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-            Assert.Equal(new[] { "plan_server_merge", "dry_run_server_merge" }, calls);
-            using var executed = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
-                new { id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationA);
-            var stored = await db.Queryable<GameAreaMergePlanEntity>().InSingleAsync(id);
-            if (unknown)
+            using (var client = fixture.CreateClient())
             {
-                Assert.NotEqual(HttpStatusCode.OK, executed.StatusCode);
-                Assert.Equal(GameAreaMergePlanStatus.Executing, stored.Status);
-                Assert.NotNull(stored.FailureMessage);
-                using var repeated = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
-                    new { id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationA);
-                Assert.NotEqual(HttpStatusCode.OK, repeated.StatusCode);
-                Assert.Equal(1, calls.Count(action => action == "execute_server_merge"));
-                foreach (var source in participants.Skip(1))
-                    Assert.NotEqual(GameServerStatus.Merged, (await db.Queryable<GameAreaEntity>().InSingleAsync(source.Id)).ServerStatus);
-            }
-            else
-            {
-                await Data(executed);
-                Assert.Equal(GameAreaMergePlanStatus.Completed, stored.Status);
-                Assert.Null(stored.FailureMessage);
-                foreach (var source in participants.Skip(1))
+                using (var added = await fixture.SendAsync(client, "api/gameAreaMerge/add", Member,
+                    new { targetServerId = participants[0].Id, sourceServerIds = participants.Skip(1).Select(row => row.Id).ToArray(), reason = "normal merge" }, applicationId: fixture.ApplicationA))
                 {
-                    var row = await db.Queryable<GameAreaEntity>().InSingleAsync(source.Id);
-                    Assert.Equal(GameServerStatus.Merged, row.ServerStatus);
-                    Assert.Equal(participants[0].Id, row.MergedIntoServerId);
-                    Assert.False(row.IsEnabled);
+                    var id = (await Data(added)).GetProperty("id").GetInt64();
+                    using (var dryRun = await fixture.SendAsync(client, "api/gameAreaMerge/dryRun", Member, new { id }, applicationId: fixture.ApplicationA))
+                    {
+                        await Data(dryRun);
+                        using (var approved = await fixture.SendAsync(client, "api/gameAreaMerge/approve", OperatorA,
+                            new { id, reviewerOperatorId = OperatorA, reason = "reviewed" }, applicationId: fixture.ApplicationA))
+                        {
+                            await Data(approved);
+                            using (var denied = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
+                                new { id = controlPlan.Id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationB))
+                            {
+                                Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+                                Assert.Equal(new[] { "plan_server_merge", "dry_run_server_merge" }, calls);
+                                using (var executed = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
+                                    new { id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationA))
+                                {
+                                    var stored = await db.Queryable<GameAreaMergePlanEntity>().InSingleAsync(id);
+                                    if (unknown)
+                                    {
+                                        Assert.NotEqual(HttpStatusCode.OK, executed.StatusCode);
+                                        Assert.Equal(GameAreaMergePlanStatus.Executing, stored.Status);
+                                        Assert.NotNull(stored.FailureMessage);
+                                        using (var repeated = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
+                                            new { id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationA))
+                                        {
+                                            Assert.NotEqual(HttpStatusCode.OK, repeated.StatusCode);
+                                            Assert.Equal(1, calls.Count(action => action == "execute_server_merge"));
+                                            foreach (var source in participants.Skip(1))
+                                                { Assert.NotEqual(GameServerStatus.Merged, (await db.Queryable<GameAreaEntity>().InSingleAsync(source.Id)).ServerStatus); }
+                                        }
+                                    }
+                                    else
+                                    {
+                                        await Data(executed);
+                                        Assert.Equal(GameAreaMergePlanStatus.Completed, stored.Status);
+                                        Assert.Null(stored.FailureMessage);
+                                        foreach (var source in participants.Skip(1))
+                                        {
+                                            var row = await db.Queryable<GameAreaEntity>().InSingleAsync(source.Id);
+                                            Assert.Equal(GameServerStatus.Merged, row.ServerStatus);
+                                            Assert.Equal(participants[0].Id, row.MergedIntoServerId);
+                                            Assert.False(row.IsEnabled);
+                                        }
+                                        using (var repeated = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
+                                            new { id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationA))
+                                        {
+                                            await Data(repeated);
+                                            Assert.Equal(1, calls.Count(action => action == "execute_server_merge"));
+                                        }
+                                    }
+                                    _output.WriteLine(JsonSerializer.Serialize(new { fixture.ApplicationA, fixture.ApplicationB, applicant = Member, reviewer = OperatorA,
+                                        stored.Id, stored.TargetServerId, stored.SourceServerIds, stored.RowVersion, stored.Status,
+                                        stored.ExecutionStartedTime, stored.CompletedTime, stored.FailureMessage, calls }));
+                                    var control = await db.Queryable<GameAreaMergePlanEntity>().InSingleAsync(controlPlan.Id);
+                                    Assert.Equal(GameAreaMergePlanStatus.Approved, control.Status);
+                                    Assert.Equal(controlPlan.RowVersion, control.RowVersion);
+                                    foreach (var area in controls) { Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled); }
+                                    _output.WriteLine(JsonSerializer.Serialize(new { kind = "other-application-control", fixture.ApplicationB,
+                                        control.Id, control.TargetServerId, control.SourceServerIds, control.Status, control.RowVersion }));
+                                }
+                            }
+                        }
+                    }
                 }
-                using var repeated = await fixture.SendAsync(client, "api/gameAreaMerge/execute", Member,
-                    new { id, backupConfirmed = true, backupIdentifier = "backup" }, applicationId: fixture.ApplicationA);
-                await Data(repeated);
-                Assert.Equal(1, calls.Count(action => action == "execute_server_merge"));
             }
-            _output.WriteLine(JsonSerializer.Serialize(new { fixture.ApplicationA, fixture.ApplicationB, applicant = Member, reviewer = OperatorA,
-                stored.Id, stored.TargetServerId, stored.SourceServerIds, stored.RowVersion, stored.Status,
-                stored.ExecutionStartedTime, stored.CompletedTime, stored.FailureMessage, calls }));
-            var control = await db.Queryable<GameAreaMergePlanEntity>().InSingleAsync(controlPlan.Id);
-            Assert.Equal(GameAreaMergePlanStatus.Approved, control.Status);
-            Assert.Equal(controlPlan.RowVersion, control.RowVersion);
-            foreach (var area in controls) Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled);
-            _output.WriteLine(JsonSerializer.Serialize(new { kind = "other-application-control", fixture.ApplicationB,
-                control.Id, control.TargetServerId, control.SourceServerIds, control.Status, control.RowVersion }));
         }
         finally
         {
-            if (remote != null) await remote.DisposeAsync();
+            if (remote != null) { await remote.DisposeAsync(); }
             await fixture.DisposeAsync();
         }
     }
@@ -203,7 +219,7 @@ public sealed class DeliveryMergeMutationTests
             {
                 var area = new GameAreaEntity { Name = name, ApplicationId = fixture.ApplicationA, IsDeleted = false, IsEnabled = true, RowVersion = 0 };
                 foreach (var property in typeof(GameAreaEntity).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
-                    if (property.GetValue(area) == null) property.SetValue(area, string.Empty);
+                    { if (property.GetValue(area) == null) { property.SetValue(area, string.Empty); } }
                 await db.Insertable(area).ExecuteCommandAsync();
                 areas.Add(area);
             }
@@ -213,18 +229,22 @@ public sealed class DeliveryMergeMutationTests
                 Reason = "created", Status = GameAreaMergePlanStatus.Draft, RowVersion = 0, IsDeleted = false,
             };
             await db.Insertable(plan).ExecuteCommandAsync();
-            using var client = fixture.CreateClient();
-            using var response = await fixture.SendAsync(client, "api/gameAreaMerge/cancel", Member,
-                new { id = plan.Id, reason = "cancelled after review" }, applicationId: fixture.ApplicationA);
-            await Data(response);
-            var stored = await db.Queryable<GameAreaMergePlanEntity>().InSingleAsync(plan.Id);
-            Assert.Equal(GameAreaMergePlanStatus.Cancelled, stored.Status);
-            Assert.Equal(Member, stored.CancelledByOperatorId);
-            Assert.Equal("cancelled after review", stored.CancellationReason);
-            Assert.NotNull(stored.CancelledTime);
-            _output.WriteLine(JsonSerializer.Serialize(new { kind = "merge-cancel", fixture.ApplicationA, stored.Id, stored.RowVersion,
-                stored.Status, stored.CancelledByOperatorId, stored.CancelledTime, stored.CancellationReason }));
-            foreach (var area in areas) Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled);
+            using (var client = fixture.CreateClient())
+            {
+                using (var response = await fixture.SendAsync(client, "api/gameAreaMerge/cancel", Member,
+                    new { id = plan.Id, reason = "cancelled after review" }, applicationId: fixture.ApplicationA))
+                {
+                    await Data(response);
+                    var stored = await db.Queryable<GameAreaMergePlanEntity>().InSingleAsync(plan.Id);
+                    Assert.Equal(GameAreaMergePlanStatus.Cancelled, stored.Status);
+                    Assert.Equal(Member, stored.CancelledByOperatorId);
+                    Assert.Equal("cancelled after review", stored.CancellationReason);
+                    Assert.NotNull(stored.CancelledTime);
+                    _output.WriteLine(JsonSerializer.Serialize(new { kind = "merge-cancel", fixture.ApplicationA, stored.Id, stored.RowVersion,
+                        stored.Status, stored.CancelledByOperatorId, stored.CancelledTime, stored.CancellationReason }));
+                    foreach (var area in areas) { Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled); }
+                }
+            }
         }
         finally { await fixture.DisposeAsync(); }
     }
@@ -233,8 +253,10 @@ public sealed class DeliveryMergeMutationTests
     {
         var text = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"HTTP {(int)response.StatusCode}: {text}");
-        using var document = JsonDocument.Parse(text);
-        Assert.Equal(0, document.RootElement.GetProperty("code").GetInt32());
-        return document.RootElement.GetProperty("data").Clone();
+        using (var document = JsonDocument.Parse(text))
+        {
+            Assert.Equal(0, document.RootElement.GetProperty("code").GetInt32());
+            return document.RootElement.GetProperty("data").Clone();
+        }
     }
 }

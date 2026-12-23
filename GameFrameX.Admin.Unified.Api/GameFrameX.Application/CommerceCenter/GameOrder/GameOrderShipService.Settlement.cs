@@ -11,16 +11,18 @@ public partial class GameOrderShipService
     /// <summary>独立 PostgreSQL 会话串行同单工作流，覆盖远端往返与短事务之间的间隙。进程中止关闭连接即释放锁，账本意图保留。</summary>
     private async Task<NpgsqlConnection?> AcquireDatabaseLeaseAsync(long orderId)
     {
-        if (_db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return null;
+        if (_db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) { return null; }
         var config = new NpgsqlConnectionStringBuilder(_db.CurrentConnectionConfig.ConnectionString) { Pooling = false };
         var session = new NpgsqlConnection(config.ConnectionString);
         try
         {
             await session.OpenAsync();
-            await using var command = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended('fulfillment:' || CAST(@id AS text), 413))", session);
-            command.Parameters.AddWithValue("id", orderId);
-            await command.ExecuteNonQueryAsync();
-            return session;
+            await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended('fulfillment:' || CAST(@id AS text), 413))", session))
+            {
+                command.Parameters.AddWithValue("id", orderId);
+                await command.ExecuteNonQueryAsync();
+                return session;
+            }
         }
         catch
         {
@@ -33,11 +35,11 @@ public partial class GameOrderShipService
     private async Task<GameOrderEntity> LockSettlementRowsAsync(long orderId)
     {
         var orders = _db.Queryable<GameOrderEntity>().Where(row => row.Id == orderId);
-        if (_db.CurrentConnectionConfig.DbType == DbType.PostgreSQL) orders = orders.TranLock(DbLockType.Wait);
+        if (_db.CurrentConnectionConfig.DbType == DbType.PostgreSQL) { orders = orders.TranLock(DbLockType.Wait); }
         var order = await orders.FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         var ledger = _db.Queryable<GameOrderFulfillmentEntity>().Where(row => row.ApplicationId == order.ApplicationId && row.OrderId == orderId)
             .OrderBy(row => row.Type).OrderBy(row => row.Id);
-        if (_db.CurrentConnectionConfig.DbType == DbType.PostgreSQL) ledger = ledger.TranLock(DbLockType.Wait);
+        if (_db.CurrentConnectionConfig.DbType == DbType.PostgreSQL) { ledger = ledger.TranLock(DbLockType.Wait); }
         await ledger.Select(row => row.Id).ToListAsync();
         return order;
     }
@@ -67,7 +69,7 @@ public partial class GameOrderShipService
         if (purchase != null && (purchase.DispatchProtocol != "keyed" || string.IsNullOrWhiteSpace(purchase.IdempotencyKey)
             || purchase.Status == FulfillmentStatusEnum.Success && order.Status == OrderStatusEnum.NotShipped
             || purchase.Status is FulfillmentStatusEnum.Failed or FulfillmentStatusEnum.GrantConfirmed && order.Status == OrderStatusEnum.Shipped))
-            throw new InvalidOperationException("采购账本与订单不一致，请核对");
+            { throw new InvalidOperationException("采购账本与订单不一致，请核对"); }
         return purchase;
     }
 }

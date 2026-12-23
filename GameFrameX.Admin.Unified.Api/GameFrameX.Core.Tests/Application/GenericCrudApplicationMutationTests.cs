@@ -35,23 +35,23 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
             EnsureAvailable();
             Database.Db.CodeFirst.InitTables<GameMailTemplateCategoryEntity>();
             foreach (var action in new[] { "add", "update", "delete" })
-                await Database.BindEndpointAsync("POST", (Prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+                { await Database.BindEndpointAsync("POST", (Prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton); }
             await ReloadEndpointCatalogAsync();
             var directory = Environment.GetEnvironmentVariable("GFX_C411_EVIDENCE_DIR");
-            if (string.IsNullOrEmpty(directory)) return;
+            if (string.IsNullOrEmpty(directory)) { return; }
             Directory.CreateDirectory(directory);
             var rows = new List<string> { "method\troute\tentity\tdeclaring_type\tclassification" };
             foreach (var endpoint in App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
             {
                 var descriptor = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
                 var declaring = descriptor?.MethodInfo.DeclaringType;
-                if (declaring == null || !declaring.IsGenericType) continue;
+                if (declaring == null || !declaring.IsGenericType) { continue; }
                 var definition = declaring.GetGenericTypeDefinition();
-                if (definition != typeof(BaseService<>) && definition != typeof(GenericCrudService<,,,,>)) continue;
+                if (definition != typeof(BaseService<>) && definition != typeof(GenericCrudService<,,,,>)) { continue; }
                 var verbs = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods;
-                if (verbs == null || !verbs.Contains("POST")) continue;
+                if (verbs == null || !verbs.Contains("POST")) { continue; }
                 var action = endpoint.RoutePattern.RawText?.Split('/').Last();
-                if (action is not ("add" or "update" or "delete")) continue;
+                if (action is not ("add" or "update" or "delete")) { continue; }
                 var entity = declaring.GenericTypeArguments[0];
                 var direct = OwnershipMigrationSchema.DirectEntityTypes.Contains(entity) && !OwnershipMigrationSchema.AuditEntityTypes.Contains(entity);
                 rows.Add($"POST\t{endpoint.RoutePattern.RawText}\t{entity.FullName}\t{definition.Name}\t{(direct ? "direct-application" : "entity-specific-policy")}");
@@ -63,34 +63,42 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
     [SkippableFact]
     public async Task ActualInheritedRoutes_AuthorizedApplication_CreateUpdateDelete_KeepResponseAndAudit()
     {
-        using var client = _fixture.CreateClient();
-        var sibling = await Seed(_fixture.ApplicationA);
-        var name = "category-" + Guid.NewGuid().ToString("N");
-        using var created = await _fixture.SendAsync(client, Prefix + "add", AuthorizationPipelineDatabase.Member,
-            new { Name = name, Description = "original", Icon = "mail", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA);
-        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
-        var response = JsonSerializer.Deserialize<JsonElement>(await created.Content.ReadAsStringAsync());
-        Assert.Equal(0, response.GetProperty("code").GetInt32());
-        var id = response.GetProperty("data").GetProperty("id").GetInt64();
-        var initial = await Row(id);
-        Assert.Equal(_fixture.ApplicationA, initial.ApplicationId);
-        Assert.True(initial.CreatedTime > 0);
-        using var updated = await _fixture.SendAsync(client, Prefix + "update", AuthorizationPipelineDatabase.Member,
-            new { Id = id, Name = name + "-updated", Description = "changed", Icon = "updated", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA);
-        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
-        var persisted = await Row(id);
-        Assert.Equal(name + "-updated", persisted.Name);
-        Assert.Equal(_fixture.ApplicationA, persisted.ApplicationId);
-        Assert.Equal(initial.CreatedId, persisted.CreatedId);
-        Assert.Equal(AuthorizationPipelineDatabase.Member, persisted.UpdatedId);
-        using var deleted = await _fixture.SendAsync(client, Prefix + "delete", AuthorizationPipelineDatabase.Member,
-            new { Id = id }, applicationId: _fixture.ApplicationA);
-        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
-        Assert.True((await Row(id)).IsDeleted);
-        var unchangedSibling = await Row(sibling.Id);
-        Assert.Equal(sibling.Name, unchangedSibling.Name);
-        Assert.Equal(sibling.RowVersion, unchangedSibling.RowVersion);
-        Assert.False(unchangedSibling.IsDeleted);
+        using (var client = _fixture.CreateClient())
+        {
+            var sibling = await Seed(_fixture.ApplicationA);
+            var name = "category-" + Guid.NewGuid().ToString("N");
+            using (var created = await _fixture.SendAsync(client, Prefix + "add", AuthorizationPipelineDatabase.Member,
+                new { Name = name, Description = "original", Icon = "mail", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA))
+            {
+                Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+                var response = JsonSerializer.Deserialize<JsonElement>(await created.Content.ReadAsStringAsync());
+                Assert.Equal(0, response.GetProperty("code").GetInt32());
+                var id = response.GetProperty("data").GetProperty("id").GetInt64();
+                var initial = await Row(id);
+                Assert.Equal(_fixture.ApplicationA, initial.ApplicationId);
+                Assert.True(initial.CreatedTime > 0);
+                using (var updated = await _fixture.SendAsync(client, Prefix + "update", AuthorizationPipelineDatabase.Member,
+                    new { Id = id, Name = name + "-updated", Description = "changed", Icon = "updated", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA))
+                {
+                    Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+                    var persisted = await Row(id);
+                    Assert.Equal(name + "-updated", persisted.Name);
+                    Assert.Equal(_fixture.ApplicationA, persisted.ApplicationId);
+                    Assert.Equal(initial.CreatedId, persisted.CreatedId);
+                    Assert.Equal(AuthorizationPipelineDatabase.Member, persisted.UpdatedId);
+                    using (var deleted = await _fixture.SendAsync(client, Prefix + "delete", AuthorizationPipelineDatabase.Member,
+                        new { Id = id }, applicationId: _fixture.ApplicationA))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+                        Assert.True((await Row(id)).IsDeleted);
+                        var unchangedSibling = await Row(sibling.Id);
+                        Assert.Equal(sibling.Name, unchangedSibling.Name);
+                        Assert.Equal(sibling.RowVersion, unchangedSibling.RowVersion);
+                        Assert.False(unchangedSibling.IsDeleted);
+                    }
+                }
+            }
+        }
     }
 
     [SkippableTheory]
@@ -99,30 +107,38 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
     [InlineData("delete")]
     public async Task ReadOnlyOrNonMember_RejectsEveryAction_WithoutDataOrDiffEvents(string action)
     {
-        using var client = _fixture.CreateClient();
-        var entity = await Seed(_fixture.ApplicationB);
-        var count = await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().CountAsync();
-        var events = 0;
-        _fixture.Database.Db.Aop.OnDiffLogEvent = _ => Interlocked.Increment(ref events);
-        try
+        using (var client = _fixture.CreateClient())
         {
-            using var readOnly = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
-                new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB);
-            Assert.Equal(HttpStatusCode.Forbidden, readOnly.StatusCode);
-            using var outsider = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Outsider,
-                new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB);
-            Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
-            using var missing = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
-                new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: long.MaxValue);
-            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-            Assert.Equal(count, await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().CountAsync());
-            var unchanged = await Row(entity.Id);
-            Assert.Equal(entity.Name, unchanged.Name);
-            Assert.False(unchanged.IsDeleted);
-            Assert.Equal(entity.RowVersion, unchanged.RowVersion);
-            Assert.Equal(0, events);
+            var entity = await Seed(_fixture.ApplicationB);
+            var count = await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().CountAsync();
+            var events = 0;
+            _fixture.Database.Db.Aop.OnDiffLogEvent = _ => Interlocked.Increment(ref events);
+            try
+            {
+                using (var readOnly = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
+                    new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB))
+                {
+                    Assert.Equal(HttpStatusCode.Forbidden, readOnly.StatusCode);
+                    using (var outsider = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Outsider,
+                        new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB))
+                    {
+                        Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
+                        using (var missing = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
+                            new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: long.MaxValue))
+                        {
+                            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+                            Assert.Equal(count, await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().CountAsync());
+                            var unchanged = await Row(entity.Id);
+                            Assert.Equal(entity.Name, unchanged.Name);
+                            Assert.False(unchanged.IsDeleted);
+                            Assert.Equal(entity.RowVersion, unchanged.RowVersion);
+                            Assert.Equal(0, events);
+                        }
+                    }
+                }
+            }
+            finally { _fixture.Database.Db.Aop.OnDiffLogEvent = null; }
         }
-        finally { _fixture.Database.Db.Aop.OnDiffLogEvent = null; }
     }
 
     [SkippableTheory]
@@ -130,22 +146,26 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
     [InlineData("delete")]
     public async Task AuthorizedA_CannotMutateActualBRow_AndHasNoDiffEvent(string action)
     {
-        using var client = _fixture.CreateClient();
-        var entity = await Seed(_fixture.ApplicationB);
-        var events = 0;
-        _fixture.Database.Db.Aop.OnDiffLogEvent = _ => Interlocked.Increment(ref events);
-        try
+        using (var client = _fixture.CreateClient())
         {
-            using var response = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
-                new { Id = entity.Id, Name = "cross-application", Description = "cross", Icon = "mail" }, applicationId: _fixture.ApplicationA);
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            var unchanged = await Row(entity.Id);
-            Assert.Equal(entity.Name, unchanged.Name);
-            Assert.Equal(_fixture.ApplicationB, unchanged.ApplicationId);
-            Assert.False(unchanged.IsDeleted);
-            Assert.Equal(0, events);
+            var entity = await Seed(_fixture.ApplicationB);
+            var events = 0;
+            _fixture.Database.Db.Aop.OnDiffLogEvent = _ => Interlocked.Increment(ref events);
+            try
+            {
+                using (var response = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
+                    new { Id = entity.Id, Name = "cross-application", Description = "cross", Icon = "mail" }, applicationId: _fixture.ApplicationA))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                    var unchanged = await Row(entity.Id);
+                    Assert.Equal(entity.Name, unchanged.Name);
+                    Assert.Equal(_fixture.ApplicationB, unchanged.ApplicationId);
+                    Assert.False(unchanged.IsDeleted);
+                    Assert.Equal(0, events);
+                }
+            }
+            finally { _fixture.Database.Db.Aop.OnDiffLogEvent = null; }
         }
-        finally { _fixture.Database.Db.Aop.OnDiffLogEvent = null; }
     }
 
     [SkippableFact]
@@ -165,53 +185,65 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
     [InlineData("delete")]
     public async Task ApplicationChangesAfterRead_PersistenceConditionCannotTouchMovedRow(string action)
     {
-        using var client = _fixture.CreateClient();
-        var entity = await Seed(_fixture.ApplicationA);
-        await using var connection = new Npgsql.NpgsqlConnection(_fixture.Database.Db.CurrentConnectionConfig.ConnectionString);
-        await connection.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
-        await using (var rowLock = new Npgsql.NpgsqlCommand("SELECT id FROM game_mail_template_category_entity WHERE id=@id FOR UPDATE", connection, transaction))
+        using (var client = _fixture.CreateClient())
         {
-            rowLock.Parameters.AddWithValue("id", entity.Id);
-            await rowLock.ExecuteScalarAsync();
-        }
-        var pending = _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
-            new { Id = entity.Id, Name = "raced", Description = "raced", Icon = "mail" }, applicationId: _fixture.ApplicationA);
-        var committed = false;
-        try
-        {
-            var deadline = DateTime.UtcNow.AddSeconds(10);
-            var waiting = false;
-            while (DateTime.UtcNow < deadline && !pending.IsCompleted)
+            var entity = await Seed(_fixture.ApplicationA);
+            await using (var connection = new Npgsql.NpgsqlConnection(_fixture.Database.Db.CurrentConnectionConfig.ConnectionString))
             {
-                await using (var refresh = new Npgsql.NpgsqlCommand("SELECT pg_stat_clear_snapshot()", connection, transaction))
-                    await refresh.ExecuteNonQueryAsync();
-                await using var activity = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%UPDATE%' AND query ILIKE '%game_mail_template_category_entity%')", connection, transaction);
-                waiting = (bool)(await activity.ExecuteScalarAsync())!;
-                if (waiting) break;
-                await Task.Delay(20);
+                await connection.OpenAsync();
+                await using (var transaction = await connection.BeginTransactionAsync())
+                {
+                    await using (var rowLock = new Npgsql.NpgsqlCommand("SELECT id FROM game_mail_template_category_entity WHERE id=@id FOR UPDATE", connection, transaction))
+                    {
+                        rowLock.Parameters.AddWithValue("id", entity.Id);
+                        await rowLock.ExecuteScalarAsync();
+                    }
+                    var pending = _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
+                        new { Id = entity.Id, Name = "raced", Description = "raced", Icon = "mail" }, applicationId: _fixture.ApplicationA);
+                    var committed = false;
+                    try
+                    {
+                        var deadline = DateTime.UtcNow.AddSeconds(10);
+                        var waiting = false;
+                        while (DateTime.UtcNow < deadline && !pending.IsCompleted)
+                        {
+                            await using (var refresh = new Npgsql.NpgsqlCommand("SELECT pg_stat_clear_snapshot()", connection, transaction))
+                                { await refresh.ExecuteNonQueryAsync(); }
+                            await using (var activity = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%UPDATE%' AND query ILIKE '%game_mail_template_category_entity%')", connection, transaction))
+                            {
+                                waiting = (bool)(await activity.ExecuteScalarAsync())!;
+                                if (waiting) { break; }
+                                await Task.Delay(20);
+                            }
+                        }
+                        Assert.True(waiting, "The real request must reach its SQL write while the original application row is locked.");
+                        await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_mail_template_category_entity SET application_id=@application WHERE id=@id", connection, transaction))
+                        {
+                            move.Parameters.AddWithValue("application", _fixture.ApplicationB);
+                            move.Parameters.AddWithValue("id", entity.Id);
+                            await move.ExecuteNonQueryAsync();
+                        }
+                        await transaction.CommitAsync();
+                        committed = true;
+                        using (var response = await pending)
+                        {
+                            Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+                            var persisted = await Row(entity.Id);
+                            Assert.Equal(_fixture.ApplicationB, persisted.ApplicationId);
+                            Assert.Equal(entity.Name, persisted.Name);
+                            Assert.False(persisted.IsDeleted);
+                            Assert.Equal(entity.RowVersion, persisted.RowVersion);
+                        }
+                    }
+                    finally
+                    {
+                        if (!committed) { await transaction.RollbackAsync(); }
+                        using (var completed = await pending)
+                        {
+                        }
+                    }
+                }
             }
-            Assert.True(waiting, "The real request must reach its SQL write while the original application row is locked.");
-            await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_mail_template_category_entity SET application_id=@application WHERE id=@id", connection, transaction))
-            {
-                move.Parameters.AddWithValue("application", _fixture.ApplicationB);
-                move.Parameters.AddWithValue("id", entity.Id);
-                await move.ExecuteNonQueryAsync();
-            }
-            await transaction.CommitAsync();
-            committed = true;
-            using var response = await pending;
-            Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
-            var persisted = await Row(entity.Id);
-            Assert.Equal(_fixture.ApplicationB, persisted.ApplicationId);
-            Assert.Equal(entity.Name, persisted.Name);
-            Assert.False(persisted.IsDeleted);
-            Assert.Equal(entity.RowVersion, persisted.RowVersion);
-        }
-        finally
-        {
-            if (!committed) await transaction.RollbackAsync();
-            using var completed = await pending;
         }
     }
 

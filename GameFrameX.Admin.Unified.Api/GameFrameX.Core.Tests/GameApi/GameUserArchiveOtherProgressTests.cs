@@ -18,53 +18,57 @@ public sealed class GameUserArchiveOtherProgressTests
     [Fact]
     public async Task OtherProgress_ReturnsSummary_WhenArchiveExists()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
-
-        await controller.Upload(new GameUserArchiveUploadRequest
+        using (var db = new ClientApiTestDb())
         {
-            UserId = 5001,
-            Version = "1.0.0",
-            SyncList = new List<string> { "item", },
-            User = new List<GameUserArchiveUserBranch>
-            {
-                new() { Gold = "999", Gem = "88", SkipProp = "7", Level = "66", Progress = 500, Energy = "30", Day = 3, },
-            },
-            Item = new List<string> { "item_1,1", },
-            CurrentTask = "task_9",
-            CurrentChapter = 5,
-            OrderChapterId = 2,
-            OrderGroupId = 8,
-            Name = "target_player",
-            Badge = "badge_1",
-            BadgeCount = 1,
-            Frame = "frame_1",
-            FrameCount = 2,
-        });
+            var controller = CreateController(db);
 
-        var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5001, Version = "1.0.0", });
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
-        Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
-        Assert.True(data.GetProperty("SyncTime").GetInt64() > 0);
-        Assert.Equal("999", data.GetProperty("Gold").GetString());
-        Assert.Equal("88", data.GetProperty("Gem").GetString());
-        Assert.Equal("66", data.GetProperty("Level").GetString());
-        Assert.Equal("task_9", data.GetProperty("CurrentTask").GetString());
-        Assert.Equal(5, data.GetProperty("CurrentChapter").GetInt64());
-        Assert.Equal(8, data.GetProperty("OrderGroupId").GetInt64());
-        Assert.Equal("badge_1", data.GetProperty("Badge").GetString());
-        Assert.Equal(2, data.GetProperty("FrameCount").GetInt64());
+            await controller.Upload(new GameUserArchiveUploadRequest
+            {
+                UserId = 5001,
+                Version = "1.0.0",
+                SyncList = new List<string> { "item", },
+                User = new List<GameUserArchiveUserBranch>
+                {
+                    new() { Gold = "999", Gem = "88", SkipProp = "7", Level = "66", Progress = 500, Energy = "30", Day = 3, },
+                },
+                Item = new List<string> { "item_1,1", },
+                CurrentTask = "task_9",
+                CurrentChapter = 5,
+                OrderChapterId = 2,
+                OrderGroupId = 8,
+                Name = "target_player",
+                Badge = "badge_1",
+                BadgeCount = 1,
+                Frame = "frame_1",
+                FrameCount = 2,
+            });
+
+            var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5001, Version = "1.0.0", });
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
+            Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
+            Assert.True(data.GetProperty("SyncTime").GetInt64() > 0);
+            Assert.Equal("999", data.GetProperty("Gold").GetString());
+            Assert.Equal("88", data.GetProperty("Gem").GetString());
+            Assert.Equal("66", data.GetProperty("Level").GetString());
+            Assert.Equal("task_9", data.GetProperty("CurrentTask").GetString());
+            Assert.Equal(5, data.GetProperty("CurrentChapter").GetInt64());
+            Assert.Equal(8, data.GetProperty("OrderGroupId").GetInt64());
+            Assert.Equal("badge_1", data.GetProperty("Badge").GetString());
+            Assert.Equal(2, data.GetProperty("FrameCount").GetInt64());
+        }
     }
 
     [Fact]
     public async Task OtherProgress_ReturnsRcodeOne_WhenNoArchive()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db);
+        using (var db = new ClientApiTestDb())
+        {
+            var controller = CreateController(db);
 
-        var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5999, Version = "1.0.0", });
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
-        Assert.Equal(1, data.GetProperty("Rcode").GetInt64());
+            var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5999, Version = "1.0.0", });
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
+            Assert.Equal(1, data.GetProperty("Rcode").GetInt64());
+        }
     }
 
     private static GameUserArchiveController CreateController(ClientApiTestDb db)

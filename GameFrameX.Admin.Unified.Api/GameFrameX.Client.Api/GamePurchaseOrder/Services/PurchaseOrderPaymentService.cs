@@ -91,7 +91,7 @@ public sealed class PurchaseOrderPaymentService
                     ? null
                     : await _database.Queryable<GamePurchaseOrderEntity>().Where(row => row.Id == repeated.PurchaseOrderId).FirstAsync();
                 if (repeatedOrder != null && !Matches(repeatedOrder, environment, fact))
-                    return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Mismatch, Order = repeatedOrder };
+                    { return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Mismatch, Order = repeatedOrder }; }
                 return new PurchaseOrderPaymentOutcome { Result = repeated.Result == PurchaseOrderTransactionResult.Confirmed ? PurchaseOrderTransactionResult.Duplicate : repeated.Result, Order = repeatedOrder };
             }
 
@@ -135,7 +135,7 @@ public sealed class PurchaseOrderPaymentService
             }
 
             if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0)
-                fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value };
+                { fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value }; }
 
             var latePaid = order.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid || (fact.PaidAt > 0 && fact.PaidAt >= order.ExpiresAt);
             var nextState = latePaid ? PurchaseOrderPaymentState.LatePaid : PurchaseOrderPaymentState.Paid;

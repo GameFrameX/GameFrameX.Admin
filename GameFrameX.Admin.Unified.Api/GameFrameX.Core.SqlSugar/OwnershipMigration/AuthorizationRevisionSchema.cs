@@ -17,10 +17,10 @@ public static class AuthorizationRevisionSchema
     {
         if (!db.DbMaintenance.IsAnyTable("application_authorization_revision", false)
             || db.Ado.GetInt("SELECT count(*) FROM application_authorization_revision WHERE id=1 AND revision>0") != 1)
-            yield return "application_authorization_revision";
+            { yield return "application_authorization_revision"; }
         foreach (var table in Tables)
-            if (db.DbMaintenance.IsAnyTable(table, false) && !HasTrigger(db, table))
-                yield return table;
+            { if (db.DbMaintenance.IsAnyTable(table, false) && !HasTrigger(db, table))
+                { yield return table; } }
     }
 
     private static bool HasTrigger(ISqlSugarClient db, string table) =>
@@ -30,7 +30,7 @@ public static class AuthorizationRevisionSchema
     /// <summary>新装和已有 PostgreSQL 升级使用相同的触发器。完整账号表只监听授权列；旧结构缺列时监听所有更新，保证后续补列也能触发复验。重复安装保持代次不变。</summary>
     public static bool Install(ISqlSugarClient db)
     {
-        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return false;
+        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) { return false; }
         var installed = db.Ado.GetInt("SELECT COUNT(*) FROM pg_class WHERE oid = to_regclass('application_authorization_revision')") == 1;
         if (!installed)
         {
@@ -40,14 +40,14 @@ public static class AuthorizationRevisionSchema
         var changed = !installed;
         foreach (var table in Tables)
         {
-            if (!db.DbMaintenance.IsAnyTable(table, false)) continue;
-            if (HasTrigger(db, table)) continue;
+            if (!db.DbMaintenance.IsAnyTable(table, false)) { continue; }
+            if (HasTrigger(db, table)) { continue; }
             var update = "UPDATE";
             if (table is "user_entity" or "system_user_entity")
             {
                 var columns = db.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToHashSet();
                 if (columns.IsSupersetOf(new[] { "is_deleted", "is_enabled", "account_type" }))
-                    update = "UPDATE OF is_deleted, is_enabled, account_type";
+                    { update = "UPDATE OF is_deleted, is_enabled, account_type"; }
             }
             db.Ado.ExecuteCommand($"CREATE OR REPLACE TRIGGER {Trigger} AFTER INSERT OR {update} OR DELETE OR TRUNCATE ON {table} FOR EACH STATEMENT EXECUTE FUNCTION advance_authorization_revision()");
             db.Ado.ExecuteCommand($"ALTER TABLE {table} ENABLE TRIGGER {Trigger}");

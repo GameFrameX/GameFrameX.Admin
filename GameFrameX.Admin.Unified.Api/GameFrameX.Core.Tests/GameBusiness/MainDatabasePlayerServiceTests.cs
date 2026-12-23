@@ -34,7 +34,7 @@ public sealed class MainDatabasePlayerServiceTests
     public async Task RolePage_FiltersAreaAndUpdatePreservesConcurrencyCheck()
     {
         using (var database = new LegacyAdminTestDatabase("gameRole/page", "gameRole/update"))
-        using (var client = new HttpClient())
+        { using (var client = new HttpClient())
         {
             database.SeedAreaClassify(300);
             database.SeedArea(10, 300);
@@ -57,6 +57,6 @@ public sealed class MainDatabasePlayerServiceTests
             Assert.Equal("changed", (await database.MainDb.Queryable<GameRoleEntity>().InSingleAsync(role.Id)).Name);
             await Assert.ThrowsAnyAsync<Exception>(() => database.CallAsync("gameRole/update", () => service.UpdateAsync(update)));
             await Assert.ThrowsAsync<BusinessException>(() => database.CallAsync("gameRole/update", () => service.UpdateAsync(new() { RoleId = "999" })));
-        }
+        } }
     }
 }

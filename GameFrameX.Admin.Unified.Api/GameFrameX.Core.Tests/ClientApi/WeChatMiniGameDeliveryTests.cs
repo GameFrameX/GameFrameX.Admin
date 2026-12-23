@@ -46,153 +46,167 @@ public sealed class WeChatMiniGameDeliveryTests
     [Fact]
     public async Task PayloadProvider_BuildsDocumentShapedSignData_AndBothSignatures()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var options = Options(applicationId: db.TestApplication.Id);
-        var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(options), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
-        var order = await CreateOrderAsync(db);
-        var payload = await provider.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var options = Options(applicationId: db.TestApplication.Id);
+            var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(options), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
+            var order = await CreateOrderAsync(db);
+            var payload = await provider.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
-        Assert.NotNull(payload);
-        var value = payload!.Value;
-        Assert.Equal("wechatminigame", value.GetProperty("channel").GetString());
-        var signData = value.GetProperty("signData").GetString()!;
-        Assert.Contains("\"mode\":\"goods\"", signData);
-        Assert.Contains("\"offerId\":\"" + OfferId + "\"", signData);
-        Assert.Contains("\"zoneId\":\"" + ZoneId + "\"", signData);
-        Assert.Contains("\"env\":1", signData);
-        Assert.Contains("\"goodsPrice\":12800", signData);
-        Assert.Contains("\"outTradeNo\":\"" + order.PublicOrderId + "\"", signData);
-        Assert.Equal(WeChatMiniGameSignature.ComputeClientPaySig(AppKey, signData), value.GetProperty("paySig").GetString());
-        Assert.Equal(WeChatMiniGameSignature.ComputeClientSignature("session-key", signData), value.GetProperty("signature").GetString());
+            Assert.NotNull(payload);
+            var value = payload!.Value;
+            Assert.Equal("wechatminigame", value.GetProperty("channel").GetString());
+            var signData = value.GetProperty("signData").GetString()!;
+            Assert.Contains("\"mode\":\"goods\"", signData);
+            Assert.Contains("\"offerId\":\"" + OfferId + "\"", signData);
+            Assert.Contains("\"zoneId\":\"" + ZoneId + "\"", signData);
+            Assert.Contains("\"env\":1", signData);
+            Assert.Contains("\"goodsPrice\":12800", signData);
+            Assert.Contains("\"outTradeNo\":\"" + order.PublicOrderId + "\"", signData);
+            Assert.Equal(WeChatMiniGameSignature.ComputeClientPaySig(AppKey, signData), value.GetProperty("paySig").GetString());
+            Assert.Equal(WeChatMiniGameSignature.ComputeClientSignature("session-key", signData), value.GetProperty("signature").GetString());
+        }
     }
 
     [Fact]
     public async Task PayloadProvider_WithoutSessionOrOptions_ReturnsUnavailable()
     {
-        using var db = new ClientApiTestDb();
-        var order = NewOrder();
-        var withoutSession = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options()), new StubSessionStore(null, null), new PurchaseOrderChannelBinding(db.MainDb));
-        var withoutOptions = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(null), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
+        using (var db = new ClientApiTestDb())
+        {
+            var order = NewOrder();
+            var withoutSession = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options()), new StubSessionStore(null, null), new PurchaseOrderChannelBinding(db.MainDb));
+            var withoutOptions = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(null), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
 
-        Assert.Null(await withoutSession.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
-        Assert.Null(await withoutOptions.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
+            Assert.Null(await withoutSession.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
+            Assert.Null(await withoutOptions.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
+        }
     }
 
     [Fact]
     public async Task DeliveryPush_VerifiedSignature_RecordsPaymentFact_AndWaitsForDurableGrant()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await CreateOrderAsync(db);
-        var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await CreateOrderAsync(db);
+            var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false);
 
-        var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
+            var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
 
-        Assert.Equal(200, status);
-        Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-        var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
-        Assert.Equal(PurchaseOrderPaymentState.Paid, refreshed.PaymentState);
-        Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-        Assert.Equal(PurchaseOrderTransactionResult.Confirmed,
-            (await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
-        var recorded = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
-        Assert.Null(recorded.PaidAt);
+            Assert.Equal(200, status);
+            Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
+            var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
+            Assert.Equal(PurchaseOrderPaymentState.Paid, refreshed.PaymentState);
+            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(PurchaseOrderTransactionResult.Confirmed,
+                (await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
+            var recorded = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
+            Assert.Null(recorded.PaidAt);
+        }
     }
 
     [Fact]
     public async Task DeliveryPush_TamperedSignatureOrEventSig_IsRejected_WithoutPaymentFact()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await CreateOrderAsync(db);
-        var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: true);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await CreateOrderAsync(db);
+            var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: true);
 
-        var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
+            var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
 
-        Assert.Equal(200, status);
-        Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-        var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
-        Assert.Equal(PurchaseOrderPaymentState.PendingPayment, refreshed.PaymentState);
-        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(200, status);
+            Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
+            var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
+            Assert.Equal(PurchaseOrderPaymentState.PendingPayment, refreshed.PaymentState);
+            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task PaymentDecision_UnknownOrders_AreSearchableByDigestOnly()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await CreateOrderAsync(db);
-        var file = Path.Combine(AppContext.BaseDirectory, $"delivery-{Guid.NewGuid():N}.log");
-        string[] ids = { "PO261217UNKNOWN00000000000001", "PO261217UNKNOWN00000000000002" };
-        try
+        using (var db = new ClientApiTestDb())
         {
-            using (var sink = new LoggerConfiguration().MinimumLevel.Warning().WriteTo.File(file).CreateLogger())
-            using (var factory = LoggerFactory.Create(builder => builder.AddSerilog(sink)))
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await CreateOrderAsync(db);
+            var file = Path.Combine(AppContext.BaseDirectory, $"delivery-{Guid.NewGuid():N}.log");
+            string[] ids = { "PO261217UNKNOWN00000000000001", "PO261217UNKNOWN00000000000002" };
+            try
             {
-                var logger = factory.CreateLogger<GamePurchaseOrderWeChatMiniGameController>();
-                foreach (var id in ids.Append(ids[0]))
+                using (var sink = new LoggerConfiguration().MinimumLevel.Warning().WriteTo.File(file).CreateLogger())
+                { using (var factory = LoggerFactory.Create(builder => builder.AddSerilog(sink)))
                 {
-                    var push = BuildDeliveryPush(order, false, false, outTradeNo: id);
-                    var (status, payload) = await NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature, logger);
-                    Assert.Equal(200, status);
-                    Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-                }
-            }
+                    var logger = factory.CreateLogger<GamePurchaseOrderWeChatMiniGameController>();
+                    foreach (var id in ids.Append(ids[0]))
+                    {
+                        var push = BuildDeliveryPush(order, false, false, outTradeNo: id);
+                        var (status, payload) = await NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature, logger);
+                        Assert.Equal(200, status);
+                        Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
+                    }
+                } }
 
-            var lines = File.ReadAllLines(file);
-            Assert.Equal(3, lines.Length);
-            foreach (var id in ids)
-            {
-                var digest = Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(id)));
-                Assert.Equal(id == ids[0] ? 2 : 1, lines.Count(line => line.Contains(digest, StringComparison.Ordinal)));
-                Assert.DoesNotContain(lines, line => line.Contains(id, StringComparison.Ordinal));
+                var lines = File.ReadAllLines(file);
+                Assert.Equal(3, lines.Length);
+                foreach (var id in ids)
+                {
+                    var digest = Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(id)));
+                    Assert.Equal(id == ids[0] ? 2 : 1, lines.Count(line => line.Contains(digest, StringComparison.Ordinal)));
+                    Assert.DoesNotContain(lines, line => line.Contains(id, StringComparison.Ordinal));
+                }
+                Assert.Empty(db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToList());
+                Assert.Empty(db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().ToList());
             }
-            Assert.Empty(db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToList());
-            Assert.Empty(db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().ToList());
-        }
-        finally
-        {
-            File.Delete(file);
+            finally
+            {
+                File.Delete(file);
+            }
         }
     }
 
     [Fact]
     public async Task DeliveryPush_UnknownOrder_RejectsWithoutChoosingEnvironment_AndAsksWeChatToRetry()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await CreateOrderAsync(db);
-        var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false, outTradeNo: "PO261217UNKNOWN00000000000001");
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await CreateOrderAsync(db);
+            var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false, outTradeNo: "PO261217UNKNOWN00000000000001");
 
-        var logger = new WeChatPurchaseSessionTests.BindingLogger();
-        var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature, logger);
+            var logger = new WeChatPurchaseSessionTests.BindingLogger();
+            var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature, logger);
 
-        Assert.Contains(logger.Warnings, warning => warning.Contains("无法绑定原单")
-            && warning.Contains(db.TestApplication.Id.ToString(CultureInfo.InvariantCulture))
-            && warning.Contains(CommerceTestContext.PackageId.ToString(CultureInfo.InvariantCulture)));
+            Assert.Contains(logger.Warnings, warning => warning.Contains("无法绑定原单")
+                && warning.Contains(db.TestApplication.Id.ToString(CultureInfo.InvariantCulture))
+                && warning.Contains(CommerceTestContext.PackageId.ToString(CultureInfo.InvariantCulture)));
 
-        Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-        // 无法定位原单时没有可信环境，禁止写入带环境的支付交易记录。
-        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
-        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
+            // 无法定位原单时没有可信环境，禁止写入带环境的支付交易记录。
+            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task DeliveryPush_AmountMismatch_IsIsolated_AndNeverGranted()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await CreateOrderAsync(db);
-        var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false, actualPrice: 1);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await CreateOrderAsync(db);
+            var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false, actualPrice: 1);
 
-        var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
+            var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
 
-        Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-        var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
-        Assert.Equal(PurchaseOrderPaymentState.PendingPayment, refreshed.PaymentState);
-        var transaction = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync();
-        Assert.Equal(PurchaseOrderTransactionResult.Mismatch, transaction.Result);
+            Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
+            var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
+            Assert.Equal(PurchaseOrderPaymentState.PendingPayment, refreshed.PaymentState);
+            var transaction = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync();
+            Assert.Equal(PurchaseOrderTransactionResult.Mismatch, transaction.Result);
+        }
     }
 
     [Theory]
@@ -203,14 +217,16 @@ public sealed class WeChatMiniGameDeliveryTests
     [InlineData("openid-1", "100121", "wx-txn-1", 1, true)]
     public async Task Delivery_RejectsUnboundEvidence(string payer, string product, string transaction, int env, bool wrongEventSignature)
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await CreateOrderAsync(db);
-        var push = BuildDeliveryPush(order, wrongEventSignature, false, payer: payer, productId: product, transactionId: transaction, environment: env);
-        var result = await NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature);
-        Assert.Equal(99999, result.Payload.GetProperty("ErrCode").GetInt32());
-        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-        Assert.Equal(PurchaseOrderPaymentState.PendingPayment, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync()).PaymentState);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await CreateOrderAsync(db);
+            var push = BuildDeliveryPush(order, wrongEventSignature, false, payer: payer, productId: product, transactionId: transaction, environment: env);
+            var result = await NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature);
+            Assert.Equal(99999, result.Payload.GetProperty("ErrCode").GetInt32());
+            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(PurchaseOrderPaymentState.PendingPayment, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync()).PaymentState);
+        }
     }
 
     internal static async Task<GamePurchaseOrderEntity> CreateOrderAsync(ClientApiTestDb db)
@@ -318,8 +334,10 @@ public sealed class WeChatMiniGameDeliveryTests
 
         var result = await controller.NotifyGoodsDelivery();
         var content = Assert.IsType<ContentResult>(result);
-        using var document = JsonDocument.Parse(content.Content ?? "{}");
-        return new Reply(httpContext.Response.StatusCode, document.RootElement.Clone());
+        using (var document = JsonDocument.Parse(content.Content ?? "{}"))
+        {
+            return new Reply(httpContext.Response.StatusCode, document.RootElement.Clone());
+        }
     }
 
     private static GamePurchaseOrderWeChatMiniGameController CallbackController(ClientApiTestDb db,
@@ -337,19 +355,21 @@ public sealed class WeChatMiniGameDeliveryTests
     [InlineData(false)]
     public async Task UrlChallenge_OnlyEchoesVerifiedProvider(bool valid)
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        db.SeedPackage(7001, "minigame-fixture");
-        var controller = CallbackController(db);
-        var http = new DefaultHttpContext();
-        http.Request.RouteValues["packageId"] = "7001";
-        var signature = WeChatMiniGameSignature.ComputePushSignature(Options().MessagePushToken, "1711111111", "fixture-nonce", null);
-        http.Request.QueryString = new QueryString("?timestamp=1711111111&nonce=fixture-nonce&echostr=fixture-echo&signature=" + (valid ? signature : "invalid"));
-        controller.ControllerContext = new ControllerContext { HttpContext = http };
-        var result = await controller.VerifyGoodsDeliveryUrl();
-        if (valid) Assert.Equal("fixture-echo", Assert.IsType<ContentResult>(result).Content);
-        else Assert.Equal(403, Assert.IsType<StatusCodeResult>(result).StatusCode);
-        Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync());
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            db.SeedPackage(7001, "minigame-fixture");
+            var controller = CallbackController(db);
+            var http = new DefaultHttpContext();
+            http.Request.RouteValues["packageId"] = "7001";
+            var signature = WeChatMiniGameSignature.ComputePushSignature(Options().MessagePushToken, "1711111111", "fixture-nonce", null);
+            http.Request.QueryString = new QueryString("?timestamp=1711111111&nonce=fixture-nonce&echostr=fixture-echo&signature=" + (valid ? signature : "invalid"));
+            controller.ControllerContext = new ControllerContext { HttpContext = http };
+            var result = await controller.VerifyGoodsDeliveryUrl();
+            if (valid) { Assert.Equal("fixture-echo", Assert.IsType<ContentResult>(result).Content); }
+            else { Assert.Equal(403, Assert.IsType<StatusCodeResult>(result).StatusCode); }
+            Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync());
+        }
     }
 
     internal sealed class StubOptionsProvider : IWeChatMiniGameOptionsProvider

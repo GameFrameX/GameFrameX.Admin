@@ -50,79 +50,89 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     private async Task ConcurrentAction(string action, string outcome, long? initialVersion)
     {
         _host.EnsureAvailable();
-        await using var remote = await Remote.Start(outcome);
-        var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaA);
-        await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
-            .Where(row => row.Id == area.Id).ExecuteCommandAsync();
-        EntityBase entity;
-        string table;
-        string stateColumn;
-        if (action == "send")
+        await using (var remote = await Remote.Start(outcome))
         {
-            var mail = NewMail(area.Id, initialVersion);
-            await InsertWithStoredVersion(mail, initialVersion); entity = mail;
-            table = _host.Db.EntityMaintenance.GetTableName<GameMailEntity>(); stateColumn = "status";
-        }
-        else
-        {
-            var campaign = NewCampaign(area.Id, action, initialVersion);
-            await InsertWithStoredVersion(campaign, initialVersion); entity = campaign;
-            table = _host.Db.EntityMaintenance.GetTableName<GameMailCampaignEntity>(); stateColumn = "publish_status";
-        }
-        var route = action == "send" ? "api/gameMail/send" : "api/gameMailCampaign/" + action;
-        var terminal = action == "revoke" ? 2 : 1;
-        if (outcome == "local-failure")
-        {
-            await _host.Db.Ado.ExecuteCommandAsync($"CREATE FUNCTION mailonce_write_failure() RETURNS trigger AS $$ BEGIN IF NEW.id = {entity.Id} AND NEW.{stateColumn} = {terminal} THEN RAISE EXCEPTION 'simulated local completion failure'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql");
-            await _host.Db.Ado.ExecuteCommandAsync($"CREATE TRIGGER mailonce_write_failure BEFORE UPDATE ON \"{table}\" FOR EACH ROW EXECUTE FUNCTION mailonce_write_failure()");
-        }
-        try
-        {
-            var first = _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = entity.Id });
-            await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-            using var second = await _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = entity.Id });
-            Assert.NotEqual(HttpStatusCode.OK, second.StatusCode);
-            Assert.Equal(1, remote.Calls);
-            remote.Release.TrySetResult();
-            using var completed = await first;
-            Assert.Equal(outcome == "success", completed.IsSuccessStatusCode);
-            using var replay = await _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = entity.Id });
-            Assert.NotEqual(HttpStatusCode.OK, replay.StatusCode);
-            Assert.Equal(1, remote.Calls);
+            var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaA);
+            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
+                .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            EntityBase entity;
+            string table;
+            string stateColumn;
             if (action == "send")
             {
-                var row = await _host.Db.Queryable<GameMailEntity>().InSingleAsync(entity.Id);
-                Assert.Equal(_host.A, row.ApplicationId);
-                Assert.Equal(outcome == "success" ? GameMailStatus.Sent : GameMailStatus.Sending, row.Status);
-                Assert.Equal(outcome == "success" ? 2L : 1L, row.RowVersion);
-                if (outcome != "success")
-                {
-                    using var execution = new GameFrameX.Core.Service.Application.ApplicationExecutionContext(_host.A, ApplicationTestHost.Member, entity.Id).Enter();
-                    await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() => _host.RunMailJob());
-                    Assert.Equal(1, remote.Calls);
-                    Assert.Equal(GameMailStatus.Sending, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(entity.Id)).Status);
-                }
+                var mail = NewMail(area.Id, initialVersion);
+                await InsertWithStoredVersion(mail, initialVersion); entity = mail;
+                table = _host.Db.EntityMaintenance.GetTableName<GameMailEntity>(); stateColumn = "status";
             }
             else
             {
-                var row = await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(entity.Id);
-                Assert.Equal(_host.A, row.ApplicationId);
-                Assert.Equal(outcome == "success" ? (action == "publish" ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Revoked)
-                    : (action == "publish" ? MailCampaignPublishStatus.Publishing : MailCampaignPublishStatus.Revoking), row.PublishStatus);
-                Assert.Equal(1L, row.RowVersion);
-                if (outcome == "success") Assert.Equal(777, row.ServerCampaignId);
+                var campaign = NewCampaign(area.Id, action, initialVersion);
+                await InsertWithStoredVersion(campaign, initialVersion); entity = campaign;
+                table = _host.Db.EntityMaintenance.GetTableName<GameMailCampaignEntity>(); stateColumn = "publish_status";
             }
-        }
-        finally
-        {
-            remote.Release.TrySetResult();
+            var route = action == "send" ? "api/gameMail/send" : "api/gameMailCampaign/" + action;
+            var terminal = action == "revoke" ? 2 : 1;
             if (outcome == "local-failure")
             {
-                await _host.Db.Ado.ExecuteCommandAsync($"DROP TRIGGER mailonce_write_failure ON \"{table}\"");
-                await _host.Db.Ado.ExecuteCommandAsync("DROP FUNCTION mailonce_write_failure()");
+                await _host.Db.Ado.ExecuteCommandAsync($"CREATE FUNCTION mailonce_write_failure() RETURNS trigger AS $$ BEGIN IF NEW.id = {entity.Id} AND NEW.{stateColumn} = {terminal} THEN RAISE EXCEPTION 'simulated local completion failure'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql");
+                await _host.Db.Ado.ExecuteCommandAsync($"CREATE TRIGGER mailonce_write_failure BEFORE UPDATE ON \"{table}\" FOR EACH ROW EXECUTE FUNCTION mailonce_write_failure()");
             }
-            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
-                .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            try
+            {
+                var first = _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = entity.Id });
+                await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                using (var second = await _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = entity.Id }))
+                {
+                    Assert.NotEqual(HttpStatusCode.OK, second.StatusCode);
+                    Assert.Equal(1, remote.Calls);
+                    remote.Release.TrySetResult();
+                    using (var completed = await first)
+                    {
+                        Assert.Equal(outcome == "success", completed.IsSuccessStatusCode);
+                        using (var replay = await _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = entity.Id }))
+                        {
+                            Assert.NotEqual(HttpStatusCode.OK, replay.StatusCode);
+                            Assert.Equal(1, remote.Calls);
+                            if (action == "send")
+                            {
+                                var row = await _host.Db.Queryable<GameMailEntity>().InSingleAsync(entity.Id);
+                                Assert.Equal(_host.A, row.ApplicationId);
+                                Assert.Equal(outcome == "success" ? GameMailStatus.Sent : GameMailStatus.Sending, row.Status);
+                                Assert.Equal(outcome == "success" ? 2L : 1L, row.RowVersion);
+                                if (outcome != "success")
+                                {
+                                    using (var execution = new GameFrameX.Core.Service.Application.ApplicationExecutionContext(_host.A, ApplicationTestHost.Member, entity.Id).Enter())
+                                    {
+                                        await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() => _host.RunMailJob());
+                                        Assert.Equal(1, remote.Calls);
+                                        Assert.Equal(GameMailStatus.Sending, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(entity.Id)).Status);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                var row = await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(entity.Id);
+                                Assert.Equal(_host.A, row.ApplicationId);
+                                Assert.Equal(outcome == "success" ? (action == "publish" ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Revoked)
+                                    : (action == "publish" ? MailCampaignPublishStatus.Publishing : MailCampaignPublishStatus.Revoking), row.PublishStatus);
+                                Assert.Equal(1L, row.RowVersion);
+                                if (outcome == "success") { Assert.Equal(777, row.ServerCampaignId); }
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                remote.Release.TrySetResult();
+                if (outcome == "local-failure")
+                {
+                    await _host.Db.Ado.ExecuteCommandAsync($"DROP TRIGGER mailonce_write_failure ON \"{table}\"");
+                    await _host.Db.Ado.ExecuteCommandAsync("DROP FUNCTION mailonce_write_failure()");
+                }
+                await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
+                    .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            }
         }
     }
 
@@ -141,45 +151,53 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     private async Task ScheduledAndSynchronousSend(bool scheduledFirst, long? initialVersion)
     {
         _host.EnsureAvailable();
-        await using var remote = await Remote.Start("success");
-        remote.ReleaseOnSecond = true;
-        var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaA);
-        await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
-            .Where(row => row.Id == area.Id).ExecuteCommandAsync();
-        try
+        await using (var remote = await Remote.Start("success"))
         {
-            var mail = NewMail(area.Id, initialVersion);
-            await InsertWithStoredVersion(mail, initialVersion);
-            async Task Job()
-            {
-                using var execution = new GameFrameX.Core.Service.Application.ApplicationExecutionContext(_host.A, ApplicationTestHost.Member, mail.Id).Enter();
-                await _host.RunMailJob();
-            }
-            async Task Sync()
-            {
-                using var response = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.A, new { id = mail.Id });
-                Assert.Equal(scheduledFirst ? false : true, response.IsSuccessStatusCode);
-            }
-            var first = scheduledFirst ? Job() : Sync();
-            await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-            if (scheduledFirst) await Sync();
-            else await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(Job);
-            remote.Release.TrySetResult();
-            await first;
-            Assert.Equal(1, remote.Calls);
-            var row = await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id);
-            Assert.Equal(GameMailStatus.Sent, row.Status);
-            Assert.Equal(2L, row.RowVersion);
-            await Job();
-            using var replay = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.A, new { id = mail.Id });
-            Assert.False(replay.IsSuccessStatusCode);
-            Assert.Equal(1, remote.Calls);
-        }
-        finally
-        {
-            remote.Release.TrySetResult();
-            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
+            remote.ReleaseOnSecond = true;
+            var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaA);
+            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
                 .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            try
+            {
+                var mail = NewMail(area.Id, initialVersion);
+                await InsertWithStoredVersion(mail, initialVersion);
+                async Task Job()
+                {
+                    using (var execution = new GameFrameX.Core.Service.Application.ApplicationExecutionContext(_host.A, ApplicationTestHost.Member, mail.Id).Enter())
+                    {
+                        await _host.RunMailJob();
+                    }
+                }
+                async Task Sync()
+                {
+                    using (var response = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.A, new { id = mail.Id }))
+                    {
+                        Assert.Equal(scheduledFirst ? false : true, response.IsSuccessStatusCode);
+                    }
+                }
+                var first = scheduledFirst ? Job() : Sync();
+                await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                if (scheduledFirst) { await Sync(); }
+                else { await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(Job); }
+                remote.Release.TrySetResult();
+                await first;
+                Assert.Equal(1, remote.Calls);
+                var row = await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id);
+                Assert.Equal(GameMailStatus.Sent, row.Status);
+                Assert.Equal(2L, row.RowVersion);
+                await Job();
+                using (var replay = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.A, new { id = mail.Id }))
+                {
+                    Assert.False(replay.IsSuccessStatusCode);
+                    Assert.Equal(1, remote.Calls);
+                }
+            }
+            finally
+            {
+                remote.Release.TrySetResult();
+                await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
+                    .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            }
         }
     }
 
@@ -187,29 +205,35 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     public async Task ApplicationReaderHasNoSendAction_WhileAuthorizedSenderDelivers()
     {
         _host.EnsureAvailable();
-        await using var remote = await Remote.Start("success");
-        remote.Release.TrySetResult();
-        var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaB);
-        await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
-            .Where(row => row.Id == area.Id).ExecuteCommandAsync();
-        try
+        await using (var remote = await Remote.Start("success"))
         {
-            var mail = new GameMailEntity { ApplicationId = _host.B, AreaId = area.Id, IsAllPost = true,
-                Title = "B-mail", SubTitle = "subject", Body = "body", AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = 0 };
-            await _host.Insert(mail);
-            using var reader = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.B, new { id = mail.Id });
-            Assert.Equal(HttpStatusCode.Forbidden, reader.StatusCode);
-            Assert.Equal(0, remote.Calls);
-            Assert.Equal(GameMailStatus.Draft, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id)).Status);
-            using var sender = await _host.Post("api/gameMail/send", ApplicationTestHost.OperatorA, _host.B, new { id = mail.Id });
-            Assert.Equal(HttpStatusCode.OK, sender.StatusCode);
-            Assert.Equal(1, remote.Calls);
-            Assert.Equal(GameMailStatus.Sent, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id)).Status);
-        }
-        finally
-        {
-            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
+            remote.Release.TrySetResult();
+            var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaB);
+            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
                 .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            try
+            {
+                var mail = new GameMailEntity { ApplicationId = _host.B, AreaId = area.Id, IsAllPost = true,
+                    Title = "B-mail", SubTitle = "subject", Body = "body", AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = 0 };
+                await _host.Insert(mail);
+                using (var reader = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.B, new { id = mail.Id }))
+                {
+                    Assert.Equal(HttpStatusCode.Forbidden, reader.StatusCode);
+                    Assert.Equal(0, remote.Calls);
+                    Assert.Equal(GameMailStatus.Draft, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id)).Status);
+                    using (var sender = await _host.Post("api/gameMail/send", ApplicationTestHost.OperatorA, _host.B, new { id = mail.Id }))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, sender.StatusCode);
+                        Assert.Equal(1, remote.Calls);
+                        Assert.Equal(GameMailStatus.Sent, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id)).Status);
+                    }
+                }
+            }
+            finally
+            {
+                await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
+                    .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            }
         }
     }
 
@@ -223,74 +247,88 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
             TitlesJson = "[]", ContentsJson = "[]", SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]",
             RowVersion = 0, PublishStatus = MailCampaignPublishStatus.Failed, LastServerCode = code };
         await _host.Insert(campaign);
-        using var publish = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id });
-        Assert.False(publish.IsSuccessStatusCode);
-        using var delete = await _host.Post("api/gameMailCampaign/delete", ApplicationTestHost.Member, _host.A, new { id = campaign.Id, rowVersion = 0 });
-        Assert.False(delete.IsSuccessStatusCode);
-        var row = await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(campaign.Id);
-        Assert.Equal(MailCampaignPublishStatus.Failed, row.PublishStatus);
-        Assert.Equal(code, row.LastServerCode);
-        Assert.Equal(0, row.RowVersion);
-        Assert.Equal(false, row.IsDeleted);
+        using (var publish = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id }))
+        {
+            Assert.False(publish.IsSuccessStatusCode);
+            using (var delete = await _host.Post("api/gameMailCampaign/delete", ApplicationTestHost.Member, _host.A, new { id = campaign.Id, rowVersion = 0 }))
+            {
+                Assert.False(delete.IsSuccessStatusCode);
+                var row = await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(campaign.Id);
+                Assert.Equal(MailCampaignPublishStatus.Failed, row.PublishStatus);
+                Assert.Equal(code, row.LastServerCode);
+                Assert.Equal(0, row.RowVersion);
+                Assert.Equal(false, row.IsDeleted);
+            }
+        }
     }
 
     [SkippableFact]
     public async Task ExplicitPublishRejection_CanRetry_AndKeepsServerReceipt()
     {
         _host.EnsureAvailable();
-        await using var remote = await Remote.Start("success");
-        remote.ResponseCode = 2;
-        remote.Release.TrySetResult();
-        var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaA);
-        await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
-            .Where(row => row.Id == area.Id).ExecuteCommandAsync();
-        try
+        await using (var remote = await Remote.Start("success"))
         {
-            var campaign = new GameMailCampaignEntity { ApplicationId = _host.A, AreaId = area.Id, Name = "retry-rejected",
-                TitlesJson = "[]", ContentsJson = "[]", SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]", RowVersion = 0 };
-            await _host.Insert(campaign);
-            using var rejected = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id });
-            Assert.False(rejected.IsSuccessStatusCode);
-            Assert.Equal(MailCampaignPublishStatus.Failed, (await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(campaign.Id)).PublishStatus);
-            remote.ResponseCode = 0;
-            using var retry = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id });
-            Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
-            var row = await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(campaign.Id);
-            Assert.Equal(MailCampaignPublishStatus.Published, row.PublishStatus);
-            Assert.Equal(777, row.ServerCampaignId);
-            Assert.Equal(1, row.PublishVersion);
-            Assert.Equal(2, remote.Calls);
-        }
-        finally
-        {
-            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
+            remote.ResponseCode = 2;
+            remote.Release.TrySetResult();
+            var area = await _host.Db.Queryable<GameAreaEntity>().InSingleAsync(_host.AreaA);
+            await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == remote.Url)
                 .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            try
+            {
+                var campaign = new GameMailCampaignEntity { ApplicationId = _host.A, AreaId = area.Id, Name = "retry-rejected",
+                    TitlesJson = "[]", ContentsJson = "[]", SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]", RowVersion = 0 };
+                await _host.Insert(campaign);
+                using (var rejected = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id }))
+                {
+                    Assert.False(rejected.IsSuccessStatusCode);
+                    Assert.Equal(MailCampaignPublishStatus.Failed, (await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(campaign.Id)).PublishStatus);
+                    remote.ResponseCode = 0;
+                    using (var retry = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id }))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+                        var row = await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(campaign.Id);
+                        Assert.Equal(MailCampaignPublishStatus.Published, row.PublishStatus);
+                        Assert.Equal(777, row.ServerCampaignId);
+                        Assert.Equal(1, row.PublishVersion);
+                        Assert.Equal(2, remote.Calls);
+                    }
+                }
+            }
+            finally
+            {
+                await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
+                    .Where(row => row.Id == area.Id).ExecuteCommandAsync();
+            }
         }
     }
 
     [Fact]
     public async Task Sqlite_IndependentConnections_CompeteOnSnapshot_AndPreserveUncertainClaim()
     {
-        using var fixture = new ClientApiTestDb();
-        fixture.InitBusinessTables(typeof(GameMailEntity));
-        var mail = new GameMailEntity { Id = 901, ApplicationId = 101, AreaId = 91, Title = "mail", SubTitle = "sub", Body = "body",
-            AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = 0, IsEnabled = true };
-        fixture.MainDb.Insertable(mail).ExecuteCommand();
-        var config = fixture.MainDb.CurrentConnectionConfig;
-        var winners = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+        using (var fixture = new ClientApiTestDb())
         {
-            using var database = GameFrameX.Core.SqlSugar.SqlSugarClientConfig.AddSqlSugarClientService(new ConnectionConfig
+            fixture.InitBusinessTables(typeof(GameMailEntity));
+            var mail = new GameMailEntity { Id = 901, ApplicationId = 101, AreaId = 91, Title = "mail", SubTitle = "sub", Body = "body",
+                AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = 0, IsEnabled = true };
+            fixture.MainDb.Insertable(mail).ExecuteCommand();
+            var config = fixture.MainDb.CurrentConnectionConfig;
+            var winners = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
             {
-                ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = config.ConnectionString,
-            });
-            return await GameMailDeliveryClaim.TryClaimAsync(database, mail);
-        })));
-        Assert.Single(winners.Where(winner => winner));
-        Assert.Equal(GameMailStatus.Sending, fixture.MainDb.Queryable<GameMailEntity>().InSingle(901).Status);
-        Assert.False(await GameMailDeliveryClaim.TryClaimAsync(fixture.MainDb, mail));
-        await GameMailDeliveryClaim.CompleteAsync(fixture.MainDb, mail);
-        Assert.Equal(GameMailStatus.Sent, fixture.MainDb.Queryable<GameMailEntity>().InSingle(901).Status);
-        Assert.False(await GameMailDeliveryClaim.TryClaimAsync(fixture.MainDb, mail));
+                using (var database = GameFrameX.Core.SqlSugar.SqlSugarClientConfig.AddSqlSugarClientService(new ConnectionConfig
+                {
+                    ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = config.ConnectionString,
+                }))
+                {
+                    return await GameMailDeliveryClaim.TryClaimAsync(database, mail);
+                }
+            })));
+            Assert.Single(winners.Where(winner => winner));
+            Assert.Equal(GameMailStatus.Sending, fixture.MainDb.Queryable<GameMailEntity>().InSingle(901).Status);
+            Assert.False(await GameMailDeliveryClaim.TryClaimAsync(fixture.MainDb, mail));
+            await GameMailDeliveryClaim.CompleteAsync(fixture.MainDb, mail);
+            Assert.Equal(GameMailStatus.Sent, fixture.MainDb.Queryable<GameMailEntity>().InSingle(901).Status);
+            Assert.False(await GameMailDeliveryClaim.TryClaimAsync(fixture.MainDb, mail));
+        }
     }
 
     private GameMailEntity NewMail(long areaId, long? version) => new()
@@ -317,7 +355,7 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
         var table = _host.Db.EntityMaintenance.GetTableName<T>();
         // 用原生 SQL 还原历史 NULL，绕过插入审计和实体默认值，并验证实际存储值。
         if (!version.HasValue)
-            Assert.Equal(1, await _host.Db.Ado.ExecuteCommandAsync($"UPDATE \"{table}\" SET row_version = NULL WHERE id = {entity.Id}"));
+            { Assert.Equal(1, await _host.Db.Ado.ExecuteCommandAsync($"UPDATE \"{table}\" SET row_version = NULL WHERE id = {entity.Id}")); }
         Assert.Equal(version.HasValue ? 0 : 1, await _host.Db.Ado.GetIntAsync(
             $"SELECT COUNT(*) FROM \"{table}\" WHERE id = {entity.Id} AND row_version IS NULL"));
         var stored = await _host.Db.Queryable<T>().InSingleAsync(entity.Id);
@@ -346,7 +384,7 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                 await context.Request.ReadFromJsonAsync<global::System.Text.Json.JsonElement>();
                 var calls = Interlocked.Increment(ref remote.Calls);
                 remote.Entered.TrySetResult();
-                if (remote.ReleaseOnSecond && calls == 2) remote.Release.TrySetResult();
+                if (remote.ReleaseOnSecond && calls == 2) { remote.Release.TrySetResult(); }
                 await remote.Release.Task;
                 if (outcome == "unknown") { context.Abort(); return; }
                 var payload = global::System.Text.Json.JsonSerializer.Serialize(new { Code = remote.ResponseCode, CampaignId = 777, Version = 1,

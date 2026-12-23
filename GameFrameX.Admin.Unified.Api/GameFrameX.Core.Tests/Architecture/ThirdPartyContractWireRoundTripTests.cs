@@ -35,37 +35,53 @@ public sealed class ThirdPartyContractWireRoundTripTests
     [Fact]
     public async Task Apple_ServerApi_UsesCamelCaseAndReadsResponse()
     {
-        using var key = global::System.Security.Cryptography.ECDsa.Create(global::System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
-        using var handler = new ProtocolHandler("{\"originalTransactionId\":\"tx-42\",\"success\":true}");
-        using var http = new HttpClient(handler);
-        var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
-        var result = await client.ExtendSubscriptionRenewalDate("tx-42", new ExtendRenewalDateRequest
+        using (var key = global::System.Security.Cryptography.ECDsa.Create(global::System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
         {
-            ExtendByDays = 2, RequestIdentifier = "request-1",
-        });
-        Assert.True(result.Success);
-        Assert.Equal("tx-42", result.OriginalTransactionId);
-        Assert.Equal("Bearer", handler.Scheme);
-        using var body = JsonDocument.Parse(handler.Body);
-        Assert.Equal(2, body.RootElement.GetProperty("extendByDays").GetInt32());
-        Assert.Equal("request-1", body.RootElement.GetProperty("requestIdentifier").GetString());
-        Assert.Equal(2, body.RootElement.EnumerateObject().Count());
+            using (var handler = new ProtocolHandler("{\"originalTransactionId\":\"tx-42\",\"success\":true}"))
+            {
+                using (var http = new HttpClient(handler))
+                {
+                    var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
+                    var result = await client.ExtendSubscriptionRenewalDate("tx-42", new ExtendRenewalDateRequest
+                    {
+                        ExtendByDays = 2, RequestIdentifier = "request-1",
+                    });
+                    Assert.True(result.Success);
+                    Assert.Equal("tx-42", result.OriginalTransactionId);
+                    Assert.Equal("Bearer", handler.Scheme);
+                    using (var body = JsonDocument.Parse(handler.Body))
+                    {
+                        Assert.Equal(2, body.RootElement.GetProperty("extendByDays").GetInt32());
+                        Assert.Equal("request-1", body.RootElement.GetProperty("requestIdentifier").GetString());
+                        Assert.Equal(2, body.RootElement.EnumerateObject().Count());
+                    }
+                }
+            }
+        }
     }
 
     [Fact]
     public async Task Apple_UploadMessage_UsesNestedCamelCase()
     {
-        using var key = global::System.Security.Cryptography.ECDsa.Create(global::System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
-        using var handler = new ProtocolHandler("{}");
-        using var http = new HttpClient(handler);
-        var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
-        await client.UploadMessage("message", new UploadMessageRequestBody
+        using (var key = global::System.Security.Cryptography.ECDsa.Create(global::System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
         {
-            Header = "header", Body = "body", Image = new UploadMessageImage { ImageIdentifier = "img", AltText = "alt" },
-        });
-        using var message = JsonDocument.Parse(handler.Body);
-        Assert.Equal("img", message.RootElement.GetProperty("image").GetProperty("imageIdentifier").GetString());
-        Assert.Equal("alt", message.RootElement.GetProperty("image").GetProperty("altText").GetString());
+            using (var handler = new ProtocolHandler("{}"))
+            {
+                using (var http = new HttpClient(handler))
+                {
+                    var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
+                    await client.UploadMessage("message", new UploadMessageRequestBody
+                    {
+                        Header = "header", Body = "body", Image = new UploadMessageImage { ImageIdentifier = "img", AltText = "alt" },
+                    });
+                    using (var message = JsonDocument.Parse(handler.Body))
+                    {
+                        Assert.Equal("img", message.RootElement.GetProperty("image").GetProperty("imageIdentifier").GetString());
+                        Assert.Equal("alt", message.RootElement.GetProperty("image").GetProperty("altText").GetString());
+                    }
+                }
+            }
+        }
     }
 
     [Fact]
@@ -85,25 +101,29 @@ public sealed class ThirdPartyContractWireRoundTripTests
     public async Task Xsolla_Transactions_ReadSnakeCaseAndPreserveReportQuery()
     {
         const string transaction = "{\"transaction_id\":42,\"external_id\":\"a+b\",\"is_sandbox\":true,\"user\":{\"id\":\"u\"},\"amount\":{\"amount\":6,\"currency\":\"CNY\"},\"purchase\":{\"items\":[{\"sku\":\"sku-1\",\"quantity\":1}]}}";
-        using var handler = new ProtocolHandler("{\"total_count\":1,\"transactions\":[" + transaction + "]}");
-        using var http = new HttpClient(handler);
-        var manager = new TransactionManager();
-        var options = new XsollaPayOptionSetting { XsollaPaymentMerchantId = 11, XsollaPaymentProjectId = 22, XsollaPaymentApiKey = "test" };
-        var page = await manager.FindTransactionsByExternalIdAsync(http, "a+b", options, true);
-        Assert.Contains("external_id=a%2Bb", handler.Query);
-        Assert.Equal(1, page!.TotalCount);
-        var item = Assert.Single(page.Transactions);
-        Assert.Equal(42, item.TransactionId);
-        Assert.True(item.IsSandbox);
-        Assert.Equal("u", item.User.Id);
-        Assert.Equal("CNY", item.Amount.Currency);
-        Assert.Equal("sku-1", Assert.Single(item.Purchase.Items).Sku);
-        handler.Response = transaction;
-        var detail = await manager.GetTransactionByIdAsync(http, 42, options, true);
-        Assert.Equal("a+b", detail!.ExternalId);
-        await Search.FindAsync(http, new Search.FindRequest { UserName = "a+b", TransactionId = "42" }, options);
-        Assert.Contains("user_name=a%2Bb", handler.Query);
-        Assert.Contains("transaction_id=42", handler.Query);
+        using (var handler = new ProtocolHandler("{\"total_count\":1,\"transactions\":[" + transaction + "]}"))
+        {
+            using (var http = new HttpClient(handler))
+            {
+                var manager = new TransactionManager();
+                var options = new XsollaPayOptionSetting { XsollaPaymentMerchantId = 11, XsollaPaymentProjectId = 22, XsollaPaymentApiKey = "test" };
+                var page = await manager.FindTransactionsByExternalIdAsync(http, "a+b", options, true);
+                Assert.Contains("external_id=a%2Bb", handler.Query);
+                Assert.Equal(1, page!.TotalCount);
+                var item = Assert.Single(page.Transactions);
+                Assert.Equal(42, item.TransactionId);
+                Assert.True(item.IsSandbox);
+                Assert.Equal("u", item.User.Id);
+                Assert.Equal("CNY", item.Amount.Currency);
+                Assert.Equal("sku-1", Assert.Single(item.Purchase.Items).Sku);
+                handler.Response = transaction;
+                var detail = await manager.GetTransactionByIdAsync(http, 42, options, true);
+                Assert.Equal("a+b", detail!.ExternalId);
+                await Search.FindAsync(http, new Search.FindRequest { UserName = "a+b", TransactionId = "42" }, options);
+                Assert.Contains("user_name=a%2Bb", handler.Query);
+                Assert.Contains("transaction_id=42", handler.Query);
+            }
+        }
     }
 
     private sealed class ProtocolHandler : HttpMessageHandler
@@ -137,23 +157,29 @@ public sealed class ThirdPartyContractWireRoundTripTests
         orderParams.Settings.ExternalId = "700505389293573";
         orderParams.Purchase.Items.Add(new OrderManager.OrderParamsCreateItem(2, "sku-9001"));
 
-        using var handler = new ProtocolHandler("{\"order_id\":42,\"token\":\"token\"}");
-        using var client = new HttpClient(handler);
-        var result = await new OrderManager().CreateAsync(client, orderParams, "127.0.0.1", new XsollaPayOptionSetting());
-        Assert.Equal(42, result.OrderId);
-        Assert.Equal("Basic", handler.Scheme);
-        var json = handler.Body;
-        _output.WriteLine(json);
+        using (var handler = new ProtocolHandler("{\"order_id\":42,\"token\":\"token\"}"))
+        {
+            using (var client = new HttpClient(handler))
+            {
+                var result = await new OrderManager().CreateAsync(client, orderParams, "127.0.0.1", new XsollaPayOptionSetting());
+                Assert.Equal(42, result.OrderId);
+                Assert.Equal("Basic", handler.Scheme);
+                var json = handler.Body;
+                _output.WriteLine(json);
 
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        Assert.Equal(2, root.GetProperty("purchase").GetProperty("items")[0].GetProperty("quantity").GetInt32());
-        Assert.Equal("sku-9001", root.GetProperty("purchase").GetProperty("items")[0].GetProperty("sku").GetString());
-        Assert.Equal("SGD", root.GetProperty("settings").GetProperty("currency").GetString());
-        Assert.Equal("700505389293573", root.GetProperty("settings").GetProperty("external_id").GetString());
-        Assert.Equal("1125905017757380608", root.GetProperty("user").GetProperty("id").GetProperty("value").GetString());
-        Assert.Equal("player@example.test", root.GetProperty("user").GetProperty("email").GetProperty("value").GetString());
-        Assert.True(root.GetProperty("sandbox").GetBoolean());
+                using (var document = JsonDocument.Parse(json))
+                {
+                    var root = document.RootElement;
+                    Assert.Equal(2, root.GetProperty("purchase").GetProperty("items")[0].GetProperty("quantity").GetInt32());
+                    Assert.Equal("sku-9001", root.GetProperty("purchase").GetProperty("items")[0].GetProperty("sku").GetString());
+                    Assert.Equal("SGD", root.GetProperty("settings").GetProperty("currency").GetString());
+                    Assert.Equal("700505389293573", root.GetProperty("settings").GetProperty("external_id").GetString());
+                    Assert.Equal("1125905017757380608", root.GetProperty("user").GetProperty("id").GetProperty("value").GetString());
+                    Assert.Equal("player@example.test", root.GetProperty("user").GetProperty("email").GetProperty("value").GetString());
+                    Assert.True(root.GetProperty("sandbox").GetBoolean());
+                }
+            }
+        }
     }
 
     [Fact]
@@ -214,11 +240,13 @@ public sealed class ThirdPartyContractWireRoundTripTests
         Assert.Equal("eyJ2ZXJzaW9uIjoiMS4wIn0=", webhook.Message.Data);
         Assert.Equal("msg-camel", webhook.Message.messageId);
         Assert.Equal("msg-snake", webhook.Message.message_id);
-        using var output = JsonDocument.Parse(webhook.ToString());
-        Assert.Equal("msg-snake", output.RootElement.GetProperty("message").GetProperty("message_id").GetString());
-        Assert.Equal("msg-camel", output.RootElement.GetProperty("message").GetProperty("messageId").GetString());
-        Assert.Equal("2025-07-22T15:24:02Z", webhook.Message.publishTime);
-        Assert.Equal("2025-07-22T15:24:02Z", webhook.Message.publish_time);
+        using (var output = JsonDocument.Parse(webhook.ToString()))
+        {
+            Assert.Equal("msg-snake", output.RootElement.GetProperty("message").GetProperty("message_id").GetString());
+            Assert.Equal("msg-camel", output.RootElement.GetProperty("message").GetProperty("messageId").GetString());
+            Assert.Equal("2025-07-22T15:24:02Z", webhook.Message.publishTime);
+            Assert.Equal("2025-07-22T15:24:02Z", webhook.Message.publish_time);
+        }
     }
 
     [Fact]
@@ -299,18 +327,22 @@ public sealed class ThirdPartyContractWireRoundTripTests
             VerificationCode = "123456",
         };
 
-        using var empty = JsonDocument.Parse(new SendEmailTemplateData().ToJson());
-        Assert.Equal(JsonValueKind.Null, empty.RootElement.GetProperty("verification_code").ValueKind);
-        var json = data.ToJson();
-        using var document = JsonDocument.Parse(json);
-        Assert.Equal("player@example.test", document.RootElement.GetProperty("username").GetString());
-        Assert.Equal("123456", document.RootElement.GetProperty("verification_code").GetString());
-        Assert.Equal("5", document.RootElement.GetProperty("expiry_minutes").GetString());
+        using (var empty = JsonDocument.Parse(new SendEmailTemplateData().ToJson()))
+        {
+            Assert.Equal(JsonValueKind.Null, empty.RootElement.GetProperty("verification_code").ValueKind);
+            var json = data.ToJson();
+            using (var document = JsonDocument.Parse(json))
+            {
+                Assert.Equal("player@example.test", document.RootElement.GetProperty("username").GetString());
+                Assert.Equal("123456", document.RootElement.GetProperty("verification_code").GetString());
+                Assert.Equal("5", document.RootElement.GetProperty("expiry_minutes").GetString());
 
-        var restored = SendEmailTemplateData.Parse("{\"username\":\"u1\",\"verification_code\":\"654321\",\"expiry_minutes\":\"10\"}")!;
-        Assert.Equal("u1", restored.Username);
-        Assert.Equal("654321", restored.VerificationCode);
-        Assert.Equal("10", restored.ExpiryMinutes);
+                var restored = SendEmailTemplateData.Parse("{\"username\":\"u1\",\"verification_code\":\"654321\",\"expiry_minutes\":\"10\"}")!;
+                Assert.Equal("u1", restored.Username);
+                Assert.Equal("654321", restored.VerificationCode);
+                Assert.Equal("10", restored.ExpiryMinutes);
+            }
+        }
     }
 
     [Fact]
@@ -319,20 +351,24 @@ public sealed class ThirdPartyContractWireRoundTripTests
         // 出站 Loki JSON：EventDataWrapper（event_name/event_data）与推送体（streams/stream/values）
         var wrapper = new GrafanaLokiAnalyticsEntry { EventName = "login", EventDataJson = "{\"uid\":1}" };
         var wrapperJson = wrapper.GetEventDataJson();
-        using var wrapperDocument = JsonDocument.Parse(wrapperJson);
-        Assert.Equal("login", wrapperDocument.RootElement.GetProperty("event_name").GetString());
-        Assert.Equal("{\"uid\":1}", wrapperDocument.RootElement.GetProperty("event_data").GetString());
+        using (var wrapperDocument = JsonDocument.Parse(wrapperJson))
+        {
+            Assert.Equal("login", wrapperDocument.RootElement.GetProperty("event_name").GetString());
+            Assert.Equal("{\"uid\":1}", wrapperDocument.RootElement.GetProperty("event_data").GetString());
 
-        var payload = new GrafanaLokiAnalyticsData();
-        var stream = new GrafanaLokiAnalyticsDataStreamsItem();
-        stream.Stream["app"] = "gameframex";
-        stream.Values.Add(new List<string> { "1734537180000000000", "line-1" });
-        payload.Streams.Add(stream);
-        var payloadJson = payload.ToJson();
-        using var payloadDocument = JsonDocument.Parse(payloadJson);
-        var firstStream = payloadDocument.RootElement.GetProperty("streams")[0];
-        Assert.Equal("gameframex", firstStream.GetProperty("stream").GetProperty("app").GetString());
-        Assert.Equal("line-1", firstStream.GetProperty("values")[0][1].GetString());
+            var payload = new GrafanaLokiAnalyticsData();
+            var stream = new GrafanaLokiAnalyticsDataStreamsItem();
+            stream.Stream["app"] = "gameframex";
+            stream.Values.Add(new List<string> { "1734537180000000000", "line-1" });
+            payload.Streams.Add(stream);
+            var payloadJson = payload.ToJson();
+            using (var payloadDocument = JsonDocument.Parse(payloadJson))
+            {
+                var firstStream = payloadDocument.RootElement.GetProperty("streams")[0];
+                Assert.Equal("gameframex", firstStream.GetProperty("stream").GetProperty("app").GetString());
+                Assert.Equal("line-1", firstStream.GetProperty("values")[0][1].GetString());
+            }
+        }
     }
 
     private sealed class QueryController : ControllerBase { }
@@ -342,24 +378,26 @@ public sealed class ThirdPartyContractWireRoundTripTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddControllers();
-        using var provider = services.BuildServiceProvider();
-        var context = new DefaultHttpContext { RequestServices = provider };
-        context.Request.QueryString = new QueryString("?" + string.Join("&", expectedByPropertyName.Values.Select((key, i) => $"{key}={i + 1}")));
-        var controller = new QueryController { ControllerContext = new ControllerContext { HttpContext = context } };
-        var input = new TType();
-        var query = new QueryStringValueProvider(BindingSource.Query, context.Request.Query, global::System.Globalization.CultureInfo.InvariantCulture);
-        Assert.True(await controller.TryUpdateModelAsync(input, "", query));
-        Assert.Equal(expectedByPropertyName.Count, typeof(TType).GetProperties(BindingFlags.Public | BindingFlags.Instance).Length);
-        foreach (var (propertyName, expectedName) in expectedByPropertyName)
+        using (var provider = services.BuildServiceProvider())
         {
-            var property = typeof(TType).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public)
-                            ?? throw new InvalidOperationException($"缺少属性 {typeof(TType).Name}.{propertyName}");
+            var context = new DefaultHttpContext { RequestServices = provider };
+            context.Request.QueryString = new QueryString("?" + string.Join("&", expectedByPropertyName.Values.Select((key, i) => $"{key}={i + 1}")));
+            var controller = new QueryController { ControllerContext = new ControllerContext { HttpContext = context } };
+            var input = new TType();
+            var query = new QueryStringValueProvider(BindingSource.Query, context.Request.Query, global::System.Globalization.CultureInfo.InvariantCulture);
+            Assert.True(await controller.TryUpdateModelAsync(input, "", query));
+            Assert.Equal(expectedByPropertyName.Count, typeof(TType).GetProperties(BindingFlags.Public | BindingFlags.Instance).Length);
+            foreach (var (propertyName, expectedName) in expectedByPropertyName)
+            {
+                var property = typeof(TType).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public)
+                                ?? throw new InvalidOperationException($"缺少属性 {typeof(TType).Name}.{propertyName}");
 
-            var fromQuery = property.GetCustomAttribute<FromQueryAttribute>();
-            Assert.True(fromQuery != null, $"{typeof(TType).Name}.{propertyName} 缺少 [FromQuery(Name)]，query 绑定将无法匹配原参数 {expectedName}");
-            Assert.Equal(expectedName, fromQuery.Name);
+                var fromQuery = property.GetCustomAttribute<FromQueryAttribute>();
+                Assert.True(fromQuery != null, $"{typeof(TType).Name}.{propertyName} 缺少 [FromQuery(Name)]，query 绑定将无法匹配原参数 {expectedName}");
+                Assert.Equal(expectedName, fromQuery.Name);
 
-            Assert.Equal(context.Request.Query[expectedName].ToString(), property.GetValue(input)?.ToString());
+                Assert.Equal(context.Request.Query[expectedName].ToString(), property.GetValue(input)?.ToString());
+            }
         }
     }
 }

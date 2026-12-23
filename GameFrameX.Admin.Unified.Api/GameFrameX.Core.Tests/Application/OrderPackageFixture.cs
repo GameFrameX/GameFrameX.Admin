@@ -8,7 +8,7 @@ internal static class OrderPackageFixture
 {
     internal static async Task BindAsync(ISqlSugarClient db, GameOrderEntity order)
     {
-        if (order.ApplicationId <= 0) return;
+        if (order.ApplicationId <= 0) { return; }
         var package = new GameAppPackageEntity
         {
             ApplicationId = order.ApplicationId, PackageName = Guid.NewGuid().ToString("N"),

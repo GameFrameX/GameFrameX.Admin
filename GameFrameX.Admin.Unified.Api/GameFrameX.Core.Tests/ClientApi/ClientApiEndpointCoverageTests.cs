@@ -82,7 +82,7 @@ public sealed class ClientApiEndpointCoverageTests
     [Fact]
     public async Task AdvertisementCallback_LegacyThreeSegmentRoute_ReturnsNotFound()
     {
-        using var host = await new HostBuilder()
+        using (var host = await new HostBuilder()
                          .ConfigureWebHost(webBuilder =>
                          {
                              webBuilder.UseTestServer();
@@ -97,12 +97,16 @@ public sealed class ClientApiEndpointCoverageTests
                                  app.UseEndpoints(endpoints => endpoints.MapControllers());
                              });
                          })
-                         .StartAsync();
+                         .StartAsync())
+        {
 
-        using var client = host.GetTestClient();
-        var response = await client.GetAsync("/api/GameAdWebHook/TopOnNotify/100/200/300"); // c406-keep
+            using (var client = host.GetTestClient())
+            {
+                var response = await client.GetAsync("/api/GameAdWebHook/TopOnNotify/100/200/300"); // c406-keep
 
-        Assert.Equal(StatusCodes.Status404NotFound, (int)response.StatusCode);
+                Assert.Equal(StatusCodes.Status404NotFound, (int)response.StatusCode);
+            }
+        }
     }
 
     private static IReadOnlyDictionary<string, DiscoveredEndpoint> DiscoverClientApiActions()

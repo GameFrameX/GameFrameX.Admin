@@ -25,15 +25,15 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
     /// <inheritdoc />
     public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId)
     {
-        if (packageId is not > 0) return null;
+        if (packageId is not > 0) { return null; }
         var rows = _source.WeChatMiniGames.Where(x => x.ApplicationId == applicationId &&
             x.PackageId == packageId && x.Enabled).ToArray();
-        if (rows.Length == 0) return null;
+        if (rows.Length == 0) { return null; }
         var first = rows[0];
         if (string.IsNullOrWhiteSpace(first.AppId) || string.IsNullOrWhiteSpace(first.AppSecret) ||
             rows.Any(x => x.AppId != first.AppId || x.AppSecret != first.AppSecret ||
                 x.MessagePushToken != first.MessagePushToken || x.MessagePushEncodingAesKey != first.MessagePushEncodingAesKey ||
-                x.RequirePurchaseEnvelope != first.RequirePurchaseEnvelope)) return null;
+                x.RequirePurchaseEnvelope != first.RequirePurchaseEnvelope)) { return null; }
 
         // 只投影共享凭据，调用方拿不到任何环境的支付密钥。
         return new WeChatMiniGameOptions
@@ -47,7 +47,7 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
     /// <inheritdoc />
     public WeChatMiniGameOptions? FindPayment(long applicationId, long packageId, string environment)
     {
-        if (packageId <= 0) return null;
+        if (packageId <= 0) { return null; }
         return Unique(_source.WeChatMiniGames.Where(x => x.ApplicationId == applicationId &&
             x.PackageId == packageId && x.Environment == environment));
     }

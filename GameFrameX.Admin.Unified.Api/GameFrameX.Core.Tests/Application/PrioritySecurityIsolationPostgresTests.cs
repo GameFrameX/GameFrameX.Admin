@@ -110,60 +110,80 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         await GrantAsync(readerRole, "api/gameMailCampaign/detail", "GET");
         await GrantAsync(pageOnlyRole, "api/gameMail/page");
 
-        using var client = _fixture.CreateClient();
-
-        // 1) 正例：本应用历史已发送邮件详情与列表一致，响应不泄露应用归属字段。
-        using var ownDetail = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", readerUser, applicationId: a);
-        Assert.Equal(HttpStatusCode.OK, ownDetail.StatusCode);
-        var ownText = await ownDetail.Content.ReadAsStringAsync();
-        Assert.Contains($"hist-mail-a-{marker}", ownText);
-        Assert.Contains("secret-body-a", ownText);
-        Assert.DoesNotContain("applicationId", ownText, StringComparison.OrdinalIgnoreCase);
-
-        var pageResult = await ReadDataAsync(await _fixture.SendAsync(client, "api/gameMail/page", readerUser, new { searchKey = marker, page = 1, pageSize = 20 }, applicationId: a));
-        Assert.Equal(1, pageResult.GetProperty("total").GetInt32());
-        Assert.Equal(ownSent.Id.ToString(), Assert.Single(pageResult.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
-
-        // 2) 跨应用、历史无归属、损坏区服关联详情必须与“不存在”完全一致，不泄露标题/内容/存在性。
-        // 2) 跨应用与损坏区服关联详情必须与“不存在”完全一致，不泄露标题/内容/存在性。
-        using var absentDetail = await _fixture.SendAsync(client, HttpMethod.Get, "api/gameMail/detail?id=999999999999", readerUser, applicationId: a);
-        Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
-        var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
-        foreach (var targetId in new[] { foreignSent.Id, brokenAreaMail.Id })
+        using (var client = _fixture.CreateClient())
         {
-            using var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={targetId}", readerUser, applicationId: a);
-            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-            var text = await hidden.Content.ReadAsStringAsync();
-            Assert.DoesNotContain("secret-body-", text);
-            Assert.DoesNotContain($"hist-mail-b-{marker}", text);
-            Assert.DoesNotContain($"hist-mail-broken-{marker}", text);
-            var json = JsonDocument.Parse(text).RootElement;
-            Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
-            Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
-        }
-        // 3) 运营邮件活动详情同样保持列表与详情一致。
-        using var ownCampResp = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={ownCampaign.Id}", readerUser, applicationId: a);
-        Assert.Equal(HttpStatusCode.OK, ownCampResp.StatusCode);
-        foreach (var targetId in new[] { foreignCampaign.Id, brokenCampaign.Id })
-        {
-            using var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={targetId}", readerUser, applicationId: a);
-            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-        }
 
-        // 4) 明确区分缺动作权限（403）与无应用授权（404）。
-        using var noAction = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", pageOnlyUser, applicationId: a);
-        Assert.Equal(HttpStatusCode.Forbidden, noAction.StatusCode);
-        using var noAppGrant = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", Outsider, applicationId: a);
-        Assert.Equal(HttpStatusCode.NotFound, noAppGrant.StatusCode);
+            // 1) 正例：本应用历史已发送邮件详情与列表一致，响应不泄露应用归属字段。
+            using (var ownDetail = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", readerUser, applicationId: a))
+            {
+                Assert.Equal(HttpStatusCode.OK, ownDetail.StatusCode);
+                var ownText = await ownDetail.Content.ReadAsStringAsync();
+                Assert.Contains($"hist-mail-a-{marker}", ownText);
+                Assert.Contains("secret-body-a", ownText);
+                Assert.DoesNotContain("applicationId", ownText, StringComparison.OrdinalIgnoreCase);
 
-        // 5) 发信路径对跨应用与不存在统一 404，且拒绝无副作用。
-        using var sendMissing = await _fixture.SendAsync(client, "api/gameMail/send", OperatorA, new { id = 999999999999L }, applicationId: a);
-        using var sendCross = await _fixture.SendAsync(client, "api/gameMail/send", OperatorA, new { id = foreignSent.Id }, applicationId: a);
-        Assert.Equal(HttpStatusCode.NotFound, sendMissing.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, sendCross.StatusCode);
-        Assert.Equal(
-            (await sendMissing.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetRawText(),
-            (await sendCross.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetRawText());
+                var pageResult = await ReadDataAsync(await _fixture.SendAsync(client, "api/gameMail/page", readerUser, new { searchKey = marker, page = 1, pageSize = 20 }, applicationId: a));
+                Assert.Equal(1, pageResult.GetProperty("total").GetInt32());
+                Assert.Equal(ownSent.Id.ToString(), Assert.Single(pageResult.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+
+                // 2) 跨应用、历史无归属、损坏区服关联详情必须与“不存在”完全一致，不泄露标题/内容/存在性。
+                // 2) 跨应用与损坏区服关联详情必须与“不存在”完全一致，不泄露标题/内容/存在性。
+                using (var absentDetail = await _fixture.SendAsync(client, HttpMethod.Get, "api/gameMail/detail?id=999999999999", readerUser, applicationId: a))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
+                    var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
+                    foreach (var targetId in new[] { foreignSent.Id, brokenAreaMail.Id })
+                    {
+                        using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={targetId}", readerUser, applicationId: a))
+                        {
+                            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+                            var text = await hidden.Content.ReadAsStringAsync();
+                            Assert.DoesNotContain("secret-body-", text);
+                            Assert.DoesNotContain($"hist-mail-b-{marker}", text);
+                            Assert.DoesNotContain($"hist-mail-broken-{marker}", text);
+                            var json = JsonDocument.Parse(text).RootElement;
+                            Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
+                            Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
+                        }
+                    }
+                    // 3) 运营邮件活动详情同样保持列表与详情一致。
+                    using (var ownCampResp = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={ownCampaign.Id}", readerUser, applicationId: a))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, ownCampResp.StatusCode);
+                        foreach (var targetId in new[] { foreignCampaign.Id, brokenCampaign.Id })
+                        {
+                            using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={targetId}", readerUser, applicationId: a))
+                            {
+                                Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+                            }
+                        }
+
+                        // 4) 明确区分缺动作权限（403）与无应用授权（404）。
+                        using (var noAction = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", pageOnlyUser, applicationId: a))
+                        {
+                            Assert.Equal(HttpStatusCode.Forbidden, noAction.StatusCode);
+                            using (var noAppGrant = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", Outsider, applicationId: a))
+                            {
+                                Assert.Equal(HttpStatusCode.NotFound, noAppGrant.StatusCode);
+
+                                // 5) 发信路径对跨应用与不存在统一 404，且拒绝无副作用。
+                                using (var sendMissing = await _fixture.SendAsync(client, "api/gameMail/send", OperatorA, new { id = 999999999999L }, applicationId: a))
+                                {
+                                    using (var sendCross = await _fixture.SendAsync(client, "api/gameMail/send", OperatorA, new { id = foreignSent.Id }, applicationId: a))
+                                    {
+                                        Assert.Equal(HttpStatusCode.NotFound, sendMissing.StatusCode);
+                                        Assert.Equal(HttpStatusCode.NotFound, sendCross.StatusCode);
+                                        Assert.Equal(
+                                            (await sendMissing.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetRawText(),
+                                            (await sendCross.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetRawText());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     [SkippableFact]
@@ -221,45 +241,57 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         await GrantAsync(orderReaderRole, "api/gameOrderFulfillment/detail", "GET");
         await GrantAsync(exportOnlyRole, "api/gameOrder/export");
 
-        using var client = _fixture.CreateClient();
-
-        // 1) B 订单只读角色可见 B 订单详情，跨应用/无归属/损坏父链均与不存在一致。
-        using var ownDetail = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={orderB.Id}", orderReader, applicationId: b);
-        Assert.Equal(HttpStatusCode.OK, ownDetail.StatusCode);
-        Assert.Contains($"ORD-B-{marker}", await ownDetail.Content.ReadAsStringAsync());
-
-        using var absentDetail = await _fixture.SendAsync(client, HttpMethod.Get, "api/gameOrder/detail?id=999999999999", orderReader, applicationId: b);
-        Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
-        var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
-        foreach (var hiddenId in new[] { orderA.Id, brokenOrder.Id })
+        using (var client = _fixture.CreateClient())
         {
-            using var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={hiddenId}", orderReader, applicationId: b);
-            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-            var text = await hidden.Content.ReadAsStringAsync();
-            Assert.DoesNotContain($"ORD-A-{marker}", text);
-            Assert.DoesNotContain($"ORD-BROKEN-{marker}", text);
-            var json = JsonDocument.Parse(text).RootElement;
-            Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
-            Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
-        }
-        // 2) 发货账本详情同样校验应用归属与有效区服。
-        using var ownLedger = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrderFulfillment/detail?id={ledgerB.Id}", orderReader, applicationId: b);
-        Assert.Equal(HttpStatusCode.OK, ownLedger.StatusCode);
-        foreach (var hiddenId in new[] { ledgerA.Id, brokenLedgerB.Id })
-        {
-            using var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrderFulfillment/detail?id={hiddenId}", orderReader, applicationId: b);
-            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-        }
 
-        // 3) 订单只读角色不能触发发信、导出、手工发货、汇总或越权授权。
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameMail/send", orderReader, new { id = 1L }, applicationId: b)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/export", orderReader, ExportPayload(), applicationId: b)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/send", orderReader, new { id = orderB.Id }, applicationId: b)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/summary", orderReader, new { }, applicationId: b)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/applicationMember/grant", orderReader, new { applicationId = b, userId = orderReader, roleIds = new[] { orderReaderRole } }, applicationId: b)).StatusCode);
+            // 1) B 订单只读角色可见 B 订单详情，跨应用/无归属/损坏父链均与不存在一致。
+            using (var ownDetail = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={orderB.Id}", orderReader, applicationId: b))
+            {
+                Assert.Equal(HttpStatusCode.OK, ownDetail.StatusCode);
+                Assert.Contains($"ORD-B-{marker}", await ownDetail.Content.ReadAsStringAsync());
 
-        // 4) 仅授 export 而不授 page 读取权，不能绕过查看边界导出订单。
-        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/export", exportOnlyUser, ExportPayload(), applicationId: b)).StatusCode);
+                using (var absentDetail = await _fixture.SendAsync(client, HttpMethod.Get, "api/gameOrder/detail?id=999999999999", orderReader, applicationId: b))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
+                    var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
+                    foreach (var hiddenId in new[] { orderA.Id, brokenOrder.Id })
+                    {
+                        using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={hiddenId}", orderReader, applicationId: b))
+                        {
+                            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+                            var text = await hidden.Content.ReadAsStringAsync();
+                            Assert.DoesNotContain($"ORD-A-{marker}", text);
+                            Assert.DoesNotContain($"ORD-BROKEN-{marker}", text);
+                            var json = JsonDocument.Parse(text).RootElement;
+                            Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
+                            Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
+                        }
+                    }
+                    // 2) 发货账本详情同样校验应用归属与有效区服。
+                    using (var ownLedger = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrderFulfillment/detail?id={ledgerB.Id}", orderReader, applicationId: b))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, ownLedger.StatusCode);
+                        foreach (var hiddenId in new[] { ledgerA.Id, brokenLedgerB.Id })
+                        {
+                            using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameOrderFulfillment/detail?id={hiddenId}", orderReader, applicationId: b))
+                            {
+                                Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+                            }
+                        }
+
+                        // 3) 订单只读角色不能触发发信、导出、手工发货、汇总或越权授权。
+                        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameMail/send", orderReader, new { id = 1L }, applicationId: b)).StatusCode);
+                        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/export", orderReader, ExportPayload(), applicationId: b)).StatusCode);
+                        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/send", orderReader, new { id = orderB.Id }, applicationId: b)).StatusCode);
+                        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/summary", orderReader, new { }, applicationId: b)).StatusCode);
+                        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/applicationMember/grant", orderReader, new { applicationId = b, userId = orderReader, roleIds = new[] { orderReaderRole } }, applicationId: b)).StatusCode);
+
+                        // 4) 仅授 export 而不授 page 读取权，不能绕过查看边界导出订单。
+                        Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/export", exportOnlyUser, ExportPayload(), applicationId: b)).StatusCode);
+                    }
+                }
+            }
+        }
     }
 
     [SkippableFact]
@@ -271,197 +303,209 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         var b = _fixture.ApplicationB;
         var marker = Guid.NewGuid().ToString("N")[..8];
 
-        await using var gameServerStub = await LoopbackFulfillmentStub.StartAsync();
-        var webRoot = Path.Combine(Path.GetTempPath(), $"u15-export-revoke-{marker}");
-        Directory.CreateDirectory(webRoot);
-
-        var staticBuilder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = webRoot });
-        staticBuilder.WebHost.UseUrls("http://127.0.0.1:0");
-        staticBuilder.Services.AddSingleton<ISqlSugarClient>(db);
-        await using var staticApp = staticBuilder.Build();
-        ManagedFileStaticAccess.UseManagedFileStaticAccess(staticApp);
-        StaticFileExtensions.UseStaticFiles(staticApp);
-        LocalObjectStorageAdapter.Configure(staticApp.Environment);
-        await staticApp.StartAsync();
-
-        var createdFileIds = new List<long>();
-        try
+        await using (var gameServerStub = await LoopbackFulfillmentStub.StartAsync())
         {
-            var areaA = await InsertAsync(new GameAreaEntity { ApplicationId = a, Name = $"exp-area-a-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
-            var areaB = await InsertAsync(new GameAreaEntity { ApplicationId = b, Name = $"exp-area-b-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
-            var roleB = await InsertAsync(new GameRoleEntity { AreaId = areaB.Id, UserId = 9001, Name = $"player-b-{marker}", IsSandbox = true });
-            await InsertAsync(new GameOrderEntity
+            var webRoot = Path.Combine(Path.GetTempPath(), $"u15-export-revoke-{marker}");
+            Directory.CreateDirectory(webRoot);
+
+            var staticBuilder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = webRoot });
+            staticBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+            staticBuilder.Services.AddSingleton<ISqlSugarClient>(db);
+            await using (var staticApp = staticBuilder.Build())
             {
-                ApplicationId = a, AreaId = areaA.Id, OrderId = $"EXPORT-SECRET-A-{marker}", Amount = 500,
-                Status = OrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
-            });
-            var orderB = await InsertAsync(new GameOrderEntity
-            {
-                ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
-                Status = OrderStatusEnum.NotShipped, PlayerId = roleB.Id.ToString(), AccountId = "9001", IsSandbox = true,
-                Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
-            });
+                ManagedFileStaticAccess.UseManagedFileStaticAccess(staticApp);
+                StaticFileExtensions.UseStaticFiles(staticApp);
+                LocalObjectStorageAdapter.Configure(staticApp.Environment);
+                await staticApp.StartAsync();
 
-            var operatorRole = await _fixture.Database.SeedRoleAsync($"order-exp-ship-{marker}", RoleUsageEnum.ApplicationTemplate, false);
-            var operatorUser = 81001L + Random.Shared.Next(1, 9000);
-            await SeedBusinessUserAsync(operatorUser, $"order-op-{marker}");
-            await _fixture.Database.SeedMembershipAsync(b, operatorUser, operatorRole);
-            await GrantAsync(operatorRole, "api/gameOrder/page");
-            await GrantAsync(operatorRole, "api/gameOrder/detail", "GET");
-            var exportMenuId = await GrantAsync(operatorRole, "api/gameOrder/export");
-            await GrantAsync(operatorRole, "api/gameOrder/send");
+                var createdFileIds = new List<long>();
+                try
+                {
+                    var areaA = await InsertAsync(new GameAreaEntity { ApplicationId = a, Name = $"exp-area-a-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
+                    var areaB = await InsertAsync(new GameAreaEntity { ApplicationId = b, Name = $"exp-area-b-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
+                    var roleB = await InsertAsync(new GameRoleEntity { AreaId = areaB.Id, UserId = 9001, Name = $"player-b-{marker}", IsSandbox = true });
+                    await InsertAsync(new GameOrderEntity
+                    {
+                        ApplicationId = a, AreaId = areaA.Id, OrderId = $"EXPORT-SECRET-A-{marker}", Amount = 500,
+                        Status = OrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
+                    });
+                    var orderB = await InsertAsync(new GameOrderEntity
+                    {
+                        ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
+                        Status = OrderStatusEnum.NotShipped, PlayerId = roleB.Id.ToString(), AccountId = "9001", IsSandbox = true,
+                        Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
+                    });
 
-            using var client = _fixture.CreateClient();
-            using var staticClient = new HttpClient { BaseAddress = new Uri(staticApp.Urls.Single()) };
+                    var operatorRole = await _fixture.Database.SeedRoleAsync($"order-exp-ship-{marker}", RoleUsageEnum.ApplicationTemplate, false);
+                    var operatorUser = 81001L + Random.Shared.Next(1, 9000);
+                    await SeedBusinessUserAsync(operatorUser, $"order-op-{marker}");
+                    await _fixture.Database.SeedMembershipAsync(b, operatorUser, operatorRole);
+                    await GrantAsync(operatorRole, "api/gameOrder/page");
+                    await GrantAsync(operatorRole, "api/gameOrder/detail", "GET");
+                    var exportMenuId = await GrantAsync(operatorRole, "api/gameOrder/export");
+                    await GrantAsync(operatorRole, "api/gameOrder/send");
 
-            // 1) 新格式导出：导出订单成功，返回受控文件标识与受控重取路径（无静态直链），工作簿仅含 B 订单。
-            using var exportResp = await _fixture.SendAsync(client, "api/gameOrder/export", operatorUser, ExportPayload(), applicationId: b);
-            Assert.Equal(HttpStatusCode.OK, exportResp.StatusCode);
-            Assert.True(exportResp.Headers.TryGetValues(ExportFilePersistence.ExportFileIdHeader, out var idHeaders), "导出响应必须返回 X-Export-File-Id");
-            Assert.True(exportResp.Headers.TryGetValues(ExportFilePersistence.ExportDownloadPathHeader, out var pathHeaders), "导出响应必须返回 X-Export-Download-Path");
-            var newFileId = long.Parse(idHeaders.Single());
-            var downloadPath = pathHeaders.Single();
-            createdFileIds.Add(newFileId);
-            Assert.Equal($"/api/file/exportDownload?id={newFileId}", downloadPath);
-            var exportText = ReadXlsxText(await exportResp.Content.ReadAsByteArrayAsync());
-            Assert.Contains($"EXPORT-VISIBLE-B-{marker}", exportText);
-            Assert.DoesNotContain($"EXPORT-SECRET-A-{marker}", exportText);
+                    using (var client = _fixture.CreateClient())
+                    {
+                        using (var staticClient = new HttpClient { BaseAddress = new Uri(staticApp.Urls.Single()) })
+                        {
 
-            var persistedNewFile = await db.Queryable<FileEntity>().ClearFilter().FirstAsync(row => row.Id == newFileId);
-            Assert.NotNull(persistedNewFile);
-            Assert.Equal("Application", persistedNewFile.FileScope);
-            Assert.Equal(b, persistedNewFile.ApplicationId);
-            Assert.Equal("gameOrder", persistedNewFile.SourceModule);
-            Assert.Equal(string.Empty, persistedNewFile.Url);
+                            // 1) 新格式导出：导出订单成功，返回受控文件标识与受控重取路径（无静态直链），工作簿仅含 B 订单。
+                            using (var exportResp = await _fixture.SendAsync(client, "api/gameOrder/export", operatorUser, ExportPayload(), applicationId: b))
+                            {
+                                Assert.Equal(HttpStatusCode.OK, exportResp.StatusCode);
+                                Assert.True(exportResp.Headers.TryGetValues(ExportFilePersistence.ExportFileIdHeader, out var idHeaders), "导出响应必须返回 X-Export-File-Id");
+                                Assert.True(exportResp.Headers.TryGetValues(ExportFilePersistence.ExportDownloadPathHeader, out var pathHeaders), "导出响应必须返回 X-Export-Download-Path");
+                                var newFileId = long.Parse(idHeaders.Single());
+                                var downloadPath = pathHeaders.Single();
+                                createdFileIds.Add(newFileId);
+                                Assert.Equal($"/api/file/exportDownload?id={newFileId}", downloadPath);
+                                var exportText = ReadXlsxText(await exportResp.Content.ReadAsByteArrayAsync());
+                                Assert.Contains($"EXPORT-VISIBLE-B-{marker}", exportText);
+                                Assert.DoesNotContain($"EXPORT-SECRET-A-{marker}", exportText);
 
-            // 2) 准备旧格式导出文件：
-            //    (a) 已迁移带应用归属、StorageConfigId=null 的本地 legacy 导出文件（旧主机绝对 URL）
-            //    (b) 未迁移/缺元数据（FileScope=Unknown 或 null / SourceModule 为空）的旧文件记录
-            //    (c) 磁盘孤儿旧导出文件（无 FileEntity 记录、非数字文件名）
-            var legacyDir = Path.Combine(webRoot, "Upload", "LegacyExport");
-            Directory.CreateDirectory(legacyDir);
-            var legacyMigrated = await InsertAsync(new FileEntity
-            {
-                ApplicationId = b, FileScope = "Application", SourceModule = "gameOrder", StorageConfigId = null,
-                Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_orders_b_{marker}", Suffix = ".xlsx",
-                Url = $"http://legacy-admin.internal:20802/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
-            });
-            createdFileIds.Add(legacyMigrated.Id);
-            await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyMigrated.Id}.xlsx"), $"LEGACY-MIGRATED-B-{marker}");
-            await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"legacy_orders_b_{marker}.xlsx"), $"LEGACY-NAMED-B-{marker}");
+                                var persistedNewFile = await db.Queryable<FileEntity>().ClearFilter().FirstAsync(row => row.Id == newFileId);
+                                Assert.NotNull(persistedNewFile);
+                                Assert.Equal("Application", persistedNewFile.FileScope);
+                                Assert.Equal(b, persistedNewFile.ApplicationId);
+                                Assert.Equal("gameOrder", persistedNewFile.SourceModule);
+                                Assert.Equal(string.Empty, persistedNewFile.Url);
 
-            var legacyUnknown = await InsertAsync(new FileEntity
-            {
-                ApplicationId = null, FileScope = "Unknown", SourceModule = null, StorageConfigId = null,
-                Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_unknown_{marker}", Suffix = ".xlsx",
-                Url = $"/Upload/LegacyExport/legacy_unknown_{marker}.xlsx",
-            });
-            createdFileIds.Add(legacyUnknown.Id);
-            await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyUnknown.Id}.xlsx"), "LEGACY-UNKNOWN-BYTES");
+                                // 2) 准备旧格式导出文件：
+                                //    (a) 已迁移带应用归属、StorageConfigId=null 的本地 legacy 导出文件（旧主机绝对 URL）
+                                //    (b) 未迁移/缺元数据（FileScope=Unknown 或 null / SourceModule 为空）的旧文件记录
+                                //    (c) 磁盘孤儿旧导出文件（无 FileEntity 记录、非数字文件名）
+                                var legacyDir = Path.Combine(webRoot, "Upload", "LegacyExport");
+                                Directory.CreateDirectory(legacyDir);
+                                var legacyMigrated = await InsertAsync(new FileEntity
+                                {
+                                    ApplicationId = b, FileScope = "Application", SourceModule = "gameOrder", StorageConfigId = null,
+                                    Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_orders_b_{marker}", Suffix = ".xlsx",
+                                    Url = $"http://legacy-admin.internal:20802/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
+                                });
+                                createdFileIds.Add(legacyMigrated.Id);
+                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyMigrated.Id}.xlsx"), $"LEGACY-MIGRATED-B-{marker}");
+                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"legacy_orders_b_{marker}.xlsx"), $"LEGACY-NAMED-B-{marker}");
 
-            // 数据库层检查约束阻断 FileScope=null 的脏文件记录。
-            await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new FileEntity
-            {
-                ApplicationId = null, FileScope = null, SourceModule = string.Empty, StorageConfigId = null,
-                Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_null_{marker}", Suffix = ".xlsx",
-                Url = $"/Upload/LegacyExport/legacy_null_{marker}.xlsx",
-            }));
+                                var legacyUnknown = await InsertAsync(new FileEntity
+                                {
+                                    ApplicationId = null, FileScope = "Unknown", SourceModule = null, StorageConfigId = null,
+                                    Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_unknown_{marker}", Suffix = ".xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_unknown_{marker}.xlsx",
+                                });
+                                createdFileIds.Add(legacyUnknown.Id);
+                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyUnknown.Id}.xlsx"), "LEGACY-UNKNOWN-BYTES");
 
-            // 数据库层检查约束同时阻断 Application 文件缺少 SourceModule 的记录；非导出源(file)也必须被 exportDownload 拒绝。
-            await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new FileEntity
-            {
-                ApplicationId = b, FileScope = "Application", SourceModule = null, StorageConfigId = null,
-                Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_nosource_{marker}", Suffix = ".xlsx",
-                Url = $"/Upload/LegacyExport/legacy_nosource_{marker}.xlsx",
-            }));
+                                // 数据库层检查约束阻断 FileScope=null 的脏文件记录。
+                                await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new FileEntity
+                                {
+                                    ApplicationId = null, FileScope = null, SourceModule = string.Empty, StorageConfigId = null,
+                                    Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_null_{marker}", Suffix = ".xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_null_{marker}.xlsx",
+                                }));
 
-            var legacyRegularFile = await InsertAsync(new FileEntity
-            {
-                ApplicationId = b, FileScope = "Application", SourceModule = "file", StorageConfigId = null,
-                Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_regular_{marker}", Suffix = ".xlsx",
-                Url = $"/Upload/LegacyExport/legacy_regular_{marker}.xlsx",
-            });
-            createdFileIds.Add(legacyRegularFile.Id);
-            await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyRegularFile.Id}.xlsx"), "LEGACY-REGULAR-BYTES");
-            var orphanUploadPath = Path.Combine(legacyDir, $"20250101_orphan_orders_{marker}.xlsx");
-            await global::System.IO.File.WriteAllTextAsync(orphanUploadPath, "ORPHAN-LEGACY-BYTES");
+                                // 数据库层检查约束同时阻断 Application 文件缺少 SourceModule 的记录；非导出源(file)也必须被 exportDownload 拒绝。
+                                await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new FileEntity
+                                {
+                                    ApplicationId = b, FileScope = "Application", SourceModule = null, StorageConfigId = null,
+                                    Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_nosource_{marker}", Suffix = ".xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_nosource_{marker}.xlsx",
+                                }));
 
-            // 3) 撤权前：新导出文件与已迁移旧导出文件均可受控重取；缺元数据旧文件拒绝；跨应用与静态直链全拒绝。
-            using (var reNew = await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b))
-            {
-                Assert.Equal(HttpStatusCode.OK, reNew.StatusCode);
-                Assert.Equal("no-store", reNew.Headers.CacheControl?.ToString());
-                var bytes = await reNew.Content.ReadAsByteArrayAsync();
-                Assert.Contains($"EXPORT-VISIBLE-B-{marker}", ReadXlsxText(bytes));
-                Assert.DoesNotContain($"EXPORT-SECRET-A-{marker}", ReadXlsxText(bytes));
-            }
+                                var legacyRegularFile = await InsertAsync(new FileEntity
+                                {
+                                    ApplicationId = b, FileScope = "Application", SourceModule = "file", StorageConfigId = null,
+                                    Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_regular_{marker}", Suffix = ".xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_regular_{marker}.xlsx",
+                                });
+                                createdFileIds.Add(legacyRegularFile.Id);
+                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyRegularFile.Id}.xlsx"), "LEGACY-REGULAR-BYTES");
+                                var orphanUploadPath = Path.Combine(legacyDir, $"20250101_orphan_orders_{marker}.xlsx");
+                                await global::System.IO.File.WriteAllTextAsync(orphanUploadPath, "ORPHAN-LEGACY-BYTES");
 
-            using (var reLegacy = await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", operatorUser, applicationId: b))
-            {
-                Assert.Equal(HttpStatusCode.OK, reLegacy.StatusCode);
-                Assert.Equal($"LEGACY-MIGRATED-B-{marker}", await reLegacy.Content.ReadAsStringAsync());
-            }
+                                // 3) 撤权前：新导出文件与已迁移旧导出文件均可受控重取；缺元数据旧文件拒绝；跨应用与静态直链全拒绝。
+                                using (var reNew = await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b))
+                                {
+                                    Assert.Equal(HttpStatusCode.OK, reNew.StatusCode);
+                                    Assert.Equal("no-store", reNew.Headers.CacheControl?.ToString());
+                                    var bytes = await reNew.Content.ReadAsByteArrayAsync();
+                                    Assert.Contains($"EXPORT-VISIBLE-B-{marker}", ReadXlsxText(bytes));
+                                    Assert.DoesNotContain($"EXPORT-SECRET-A-{marker}", ReadXlsxText(bytes));
+                                }
 
-            // 缺元数据旧文件不可因缺少字段而走 fallback 放行。
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyUnknown.Id}", operatorUser, applicationId: b)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyRegularFile.Id}", operatorUser, applicationId: b)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), OperatorA, applicationId: a)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", OperatorA, applicationId: a)).StatusCode);
+                                using (var reLegacy = await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", operatorUser, applicationId: b))
+                                {
+                                    Assert.Equal(HttpStatusCode.OK, reLegacy.StatusCode);
+                                    Assert.Equal($"LEGACY-MIGRATED-B-{marker}", await reLegacy.Content.ReadAsStringAsync());
+                                }
 
-            // 静态直链（新导出文件、旧主机 URL 映射的已迁移旧文件、未知归属旧文件、磁盘孤儿旧导出文件）一律 404。
-            foreach (var staticUrl in new[]
-            {
-                $"/Export/gameOrder/{newFileId}.xlsx",
-                $"/Upload/LegacyExport/{legacyMigrated.Id}.xlsx",
-                $"/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
-                $"/Upload/LegacyExport/{legacyUnknown.Id}.xlsx",
-                $"/Upload/LegacyExport/20250101_orphan_orders_{marker}.xlsx",
-            })
-            {
-                Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(staticUrl)).StatusCode);
-            }
+                                // 缺元数据旧文件不可因缺少字段而走 fallback 放行。
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyUnknown.Id}", operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyRegularFile.Id}", operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), OperatorA, applicationId: a)).StatusCode);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", OperatorA, applicationId: a)).StatusCode);
 
-            // 4) 仅撤销导出权限（保留 page/detail/send）：旧会话重取新导出文件与旧导出文件均 403，发货仍 200 且落账。
-            await db.Deleteable<RoleMenuEntity>().Where(rm => rm.RoleId == operatorRole && rm.MenuId == exportMenuId).ExecuteCommandAsync();
-            InvalidateMenuCache();
+                                // 静态直链（新导出文件、旧主机 URL 映射的已迁移旧文件、未知归属旧文件、磁盘孤儿旧导出文件）一律 404。
+                                foreach (var staticUrl in new[]
+                                {
+                                    $"/Export/gameOrder/{newFileId}.xlsx",
+                                    $"/Upload/LegacyExport/{legacyMigrated.Id}.xlsx",
+                                    $"/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
+                                    $"/Upload/LegacyExport/{legacyUnknown.Id}.xlsx",
+                                    $"/Upload/LegacyExport/20250101_orphan_orders_{marker}.xlsx",
+                                })
+                                {
+                                    Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(staticUrl)).StatusCode);
+                                }
 
-            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b)).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", operatorUser, applicationId: b)).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/export", operatorUser, ExportPayload(), applicationId: b)).StatusCode);
+                                // 4) 仅撤销导出权限（保留 page/detail/send）：旧会话重取新导出文件与旧导出文件均 403，发货仍 200 且落账。
+                                await db.Deleteable<RoleMenuEntity>().Where(rm => rm.RoleId == operatorRole && rm.MenuId == exportMenuId).ExecuteCommandAsync();
+                                InvalidateMenuCache();
 
-            using (var shipResp = await _fixture.SendAsync(client, "api/gameOrder/send", operatorUser, new { id = orderB.Id }, applicationId: b))
-            {
-                Assert.Equal(HttpStatusCode.OK, shipResp.StatusCode);
-            }
+                                Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameOrder/export", operatorUser, ExportPayload(), applicationId: b)).StatusCode);
 
-            Assert.Equal(1, gameServerStub.CallCount);
-            Assert.True(await db.Queryable<GameOrderFulfillmentEntity>()
-                .AnyAsync(row => row.ApplicationId == b && row.OrderId == orderB.Id && row.OperatorId == operatorUser && row.Status == FulfillmentStatusEnum.Success));
+                                using (var shipResp = await _fixture.SendAsync(client, "api/gameOrder/send", operatorUser, new { id = orderB.Id }, applicationId: b))
+                                {
+                                    Assert.Equal(HttpStatusCode.OK, shipResp.StatusCode);
+                                }
 
-            // 5) 撤销应用 B 成员授权：同一旧会话重取新旧文件与发货均 404。
-            await _fixture.Database.RevokeMembershipAsync(b, operatorUser);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", operatorUser, applicationId: b)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "api/gameOrder/send", operatorUser, new { id = orderB.Id }, applicationId: b)).StatusCode);
+                                Assert.Equal(1, gameServerStub.CallCount);
+                                Assert.True(await db.Queryable<GameOrderFulfillmentEntity>()
+                                    .AnyAsync(row => row.ApplicationId == b && row.OrderId == orderB.Id && row.OperatorId == operatorUser && row.Status == FulfillmentStatusEnum.Success));
 
-            // 6) 停用账号/匿名旧会话重取返回 401。
-            await db.Updateable<UserEntity>().SetColumns(u => u.IsEnabled == false).Where(u => u.Id == operatorUser).ExecuteCommandAsync();
-            Assert.Equal(HttpStatusCode.Unauthorized, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b)).StatusCode);
-            using var anonReq = new HttpRequestMessage(HttpMethod.Get, downloadPath);
-            anonReq.Headers.Add("X-Application-Id", b.ToString());
-            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(anonReq)).StatusCode);
-        }
-        finally
-        {
-            if (createdFileIds.Count > 0)
-            {
-                await db.Deleteable<FileEntity>().Where(row => createdFileIds.Contains(row.Id)).ExecuteCommandAsync();
-            }
+                                // 5) 撤销应用 B 成员授权：同一旧会话重取新旧文件与发货均 404。
+                                await _fixture.Database.RevokeMembershipAsync(b, operatorUser);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "api/gameOrder/send", operatorUser, new { id = orderB.Id }, applicationId: b)).StatusCode);
 
-            await staticApp.StopAsync();
-            if (Directory.Exists(webRoot))
-            {
-                Directory.Delete(webRoot, true);
+                                // 6) 停用账号/匿名旧会话重取返回 401。
+                                await db.Updateable<UserEntity>().SetColumns(u => u.IsEnabled == false).Where(u => u.Id == operatorUser).ExecuteCommandAsync();
+                                Assert.Equal(HttpStatusCode.Unauthorized, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b)).StatusCode);
+                                using (var anonReq = new HttpRequestMessage(HttpMethod.Get, downloadPath))
+                                {
+                                    anonReq.Headers.Add("X-Application-Id", b.ToString());
+                                    Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(anonReq)).StatusCode);
+                                }
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    if (createdFileIds.Count > 0)
+                    {
+                        await db.Deleteable<FileEntity>().Where(row => createdFileIds.Contains(row.Id)).ExecuteCommandAsync();
+                    }
+
+                    await staticApp.StopAsync();
+                    if (Directory.Exists(webRoot))
+                    {
+                        Directory.Delete(webRoot, true);
+                    }
+                }
             }
         }
     }
@@ -479,20 +523,26 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
     private static string ReadXlsxText(byte[] xlsxBytes)
     {
-        using var stream = new MemoryStream(xlsxBytes, writable: false);
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-        var builder = new StringBuilder();
-        foreach (var entry in archive.Entries)
+        using (var stream = new MemoryStream(xlsxBytes, writable: false))
         {
-            if (!entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!entry.FullName.StartsWith("xl/worksheets/", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(entry.FullName, "xl/sharedStrings.xml", StringComparison.OrdinalIgnoreCase))
-                continue;
-            using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-            builder.AppendLine(reader.ReadToEnd());
-        }
+            using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                var builder = new StringBuilder();
+                foreach (var entry in archive.Entries)
+                {
+                    if (!entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) { continue; }
+                    if (!entry.FullName.StartsWith("xl/worksheets/", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(entry.FullName, "xl/sharedStrings.xml", StringComparison.OrdinalIgnoreCase))
+                        { continue; }
+                    using (var reader = new StreamReader(entry.Open(), Encoding.UTF8))
+                    {
+                        builder.AppendLine(reader.ReadToEnd());
+                    }
+                }
 
-        return builder.ToString();
+                return builder.ToString();
+            }
+        }
     }
 
     private Task SeedBusinessUserAsync(long id, string account)
@@ -521,8 +571,10 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
     private void InvalidateMenuCache()
     {
-        using var scope = _fixture.App.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<GameFrameX.Core.Service.Menu.GlobalMenuService>().InvalidateEndpointPermissionMap();
+        using (var scope = _fixture.App.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<GameFrameX.Core.Service.Menu.GlobalMenuService>().InvalidateEndpointPermissionMap();
+        }
     }
 
     private async Task<T> InsertAsync<T>(T row) where T : class, new()
@@ -531,10 +583,10 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         {
             if (property.GetValue(row) == null
                 && property.Name is not "FileScope" and not "SourceModule" and not "AppleTransactionId" and not "ProviderTransactionId")
-                property.SetValue(row, string.Empty);
+                { property.SetValue(row, string.Empty); }
         }
 
-        if (row is GameOrderEntity order) await OrderPackageFixture.BindAsync(_fixture.Database.Db, order);
+        if (row is GameOrderEntity order) { await OrderPackageFixture.BindAsync(_fixture.Database.Db, order); }
         await _fixture.Database.Db.Insertable(row).ExecuteCommandAsync();
         return row;
     }

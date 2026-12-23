@@ -287,7 +287,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
         var missing = menuIds.Except(existing)
                              .Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id })
                              .ToList();
-        if (missing.Count > 0) await _client.Insertable(missing).ExecuteCommandAsync();
+        if (missing.Count > 0) { await _client.Insertable(missing).ExecuteCommandAsync(); }
     }
 
     public void Dispose()

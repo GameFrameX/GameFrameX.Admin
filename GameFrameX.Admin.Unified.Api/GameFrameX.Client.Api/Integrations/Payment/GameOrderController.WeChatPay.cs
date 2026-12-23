@@ -99,7 +99,7 @@ public partial class GameOrderController
                 var decryptor = clients.TryGetValue(setting, out var existing) ? existing :
                     await WechatTenpayClientFactory.GetClientAsync(setting);
                 resource = decryptor.DecryptEventResource<TransactionResource>(callbackEvent);
-                if (resource == null) continue;
+                if (resource == null) { continue; }
                 matchedSetting = setting;
                 break;
             }
@@ -108,9 +108,9 @@ public partial class GameOrderController
                 LogHelper.Warning("微信支付回调资源解密失败");
             }
         }
-        if (resource == null) return WechatPayFail("回调资源解密失败");
+        if (resource == null) { return WechatPayFail("回调资源解密失败"); }
         var decryptable = merchant.Where(s => s.WechatPayApiV3Secret == matchedSetting.WechatPayApiV3Secret);
-        if (CallbackVersions.Accept(HttpContext, decryptable) == null) return WechatPayFail("回调凭据不一致");
+        if (CallbackVersions.Accept(HttpContext, decryptable) == null) { return WechatPayFail("回调凭据不一致"); }
         if (resource.TradeState != "SUCCESS" || resource.Amount == null)
         {
             LogHelper.Warning($"微信支付回调交易状态异常 - outTradeNo:{resource.OutTradeNumber}, tradeState:{resource.TradeState}");
@@ -150,7 +150,7 @@ public partial class GameOrderController
 
             if (gameOrderEntity.Status != OrderStatusEnum.Unpaid &&
                 gameOrderEntity.ProviderTransactionId != resource.TransactionId)
-                return WechatPayFail("交易归属不一致");
+                { return WechatPayFail("交易归属不一致"); }
             gameOrderEntity.OrderId = orderId.ToString();
             if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
             {
@@ -171,9 +171,9 @@ public partial class GameOrderController
                     // 并发赢家可能在付款落库后中断。仅同一交易能继续原采购，重复投递由订单租约串行化。
                     var paid = await PRepository.AsSugarClient().Queryable<GameOrderEntity>().FirstAsync(o => o.Id == orderId);
                     if (paid == null || paid.ProviderTransactionId != resource.TransactionId)
-                        return WechatPayFail("交易归属不一致");
-                    if (paid.Status == OrderStatusEnum.Shipped) return WechatPaySuccess();
-                    if (paid.Status != OrderStatusEnum.NotShipped) return WechatPayFail("订单状态不允许发货");
+                        { return WechatPayFail("交易归属不一致"); }
+                    if (paid.Status == OrderStatusEnum.Shipped) { return WechatPaySuccess(); }
+                    if (paid.Status != OrderStatusEnum.NotShipped) { return WechatPayFail("订单状态不允许发货"); }
                     gameOrderEntity = paid;
                 }
             }

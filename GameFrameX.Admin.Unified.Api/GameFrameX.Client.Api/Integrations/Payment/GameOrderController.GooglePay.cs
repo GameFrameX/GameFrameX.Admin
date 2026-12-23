@@ -41,9 +41,9 @@ public partial class GameOrderController
                 var authorizationHeader = Request.Headers.Authorization.FirstOrDefault();
                 var verified = new List<GooglePaymentOptionSetting>();
                 if (!string.IsNullOrEmpty(authorizationHeader))
-                    foreach (var candidate in googlePaymentOptionSettings)
-                        if (await _googlePubSubPushAuthenticator.ValidateAsync(authorizationHeader, new[] { candidate }))
-                            verified.Add(candidate);
+                    { foreach (var candidate in googlePaymentOptionSettings)
+                        { if (await _googlePubSubPushAuthenticator.ValidateAsync(authorizationHeader, new[] { candidate }))
+                            { verified.Add(candidate); } } }
                 if (CallbackVersions.Accept(HttpContext, verified) == null)
                 {
                     LogHelper.Warning("Google Pub/Sub push JWT 校验失败，拒绝处理支付通知");
@@ -91,7 +91,7 @@ public partial class GameOrderController
 
                     var gameOrderEntity = await PRepository.GetSingleAsync(m => m.OrderId == orderId);
                     if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
-                        return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                        { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
                     if (gameOrderEntity != null)
                     {
                         return await _shipService.RefundAsync(gameOrderEntity.Id, $"Google Play refund: reason={voidedPurchase.VoidedReason}, source={voidedPurchase.VoidedSource}");
@@ -103,92 +103,94 @@ public partial class GameOrderController
                 if (googleWebHookInputGooglePlayNotification.OneTimeProductNotification != null)
                 {
                     // 处理一次性购买
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    var oneTimeProductNotification = googleWebHookInputGooglePlayNotification.OneTimeProductNotification;
-                    googlePaymentOptionSettings = googlePaymentOptionSettings.Where(setting =>
-                        !string.IsNullOrWhiteSpace(setting.GooglePaymentPackageName) &&
-                        setting.GooglePaymentPackageName == googleWebHookInputGooglePlayNotification.PackageName).ToList();
-                    if (googlePaymentOptionSettings.Count == 0)
-                        return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-                    var verificationResult = await _googlePlayPurchaseService.VerifyPurchaseAsync(googlePaymentOptionSettings,
-                                                                                                  googleWebHookInputGooglePlayNotification.PackageName,
-                                                                                                  oneTimeProductNotification.Sku,
-                                                                                                  oneTimeProductNotification.PurchaseToken);
-                    var productPurchase = verificationResult?.Purchase;
-
-                    if (productPurchase != null)
+                    using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
                     {
-                        if (CallbackVersions.Accept(HttpContext, new[] { verificationResult!.Setting }) == null ||
-                            !TryParsePaymentId(productPurchase.ObfuscatedExternalAccountId, out var orderId))
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                        var oneTimeProductNotification = googleWebHookInputGooglePlayNotification.OneTimeProductNotification;
+                        googlePaymentOptionSettings = googlePaymentOptionSettings.Where(setting =>
+                            !string.IsNullOrWhiteSpace(setting.GooglePaymentPackageName) &&
+                            setting.GooglePaymentPackageName == googleWebHookInputGooglePlayNotification.PackageName).ToList();
+                        if (googlePaymentOptionSettings.Count == 0)
+                            { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+                        var verificationResult = await _googlePlayPurchaseService.VerifyPurchaseAsync(googlePaymentOptionSettings,
+                                                                                                      googleWebHookInputGooglePlayNotification.PackageName,
+                                                                                                      oneTimeProductNotification.Sku,
+                                                                                                      oneTimeProductNotification.PurchaseToken);
+                        var productPurchase = verificationResult?.Purchase;
 
-                        var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-                        if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+                        if (productPurchase != null)
                         {
-                            // 订单信息找不到
-                            // Response.StatusCode = 400;
-                            LogHelper.InfoConsole($"订单信息找不到 -{orderId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-                        }
+                            if (CallbackVersions.Accept(HttpContext, new[] { verificationResult!.Setting }) == null ||
+                                !TryParsePaymentId(productPurchase.ObfuscatedExternalAccountId, out var orderId))
+                                { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
 
-                        var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
-                        if (gameRoleEntity == null)
-                        {
-                            // 用户角色ID不存在
-                            // Response.StatusCode = 400;
-                            LogHelper.InfoConsole($"用户角色ID不存在 -{productPurchase.ObfuscatedExternalAccountId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-                        }
-
-                        if ((gameOrderEntity.IsSandbox == true) != (productPurchase.PurchaseType is 0))
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-                        gameOrderEntity.OrderId = productPurchase.OrderId;
-                        if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
-                        {
-                            gameOrderEntity.Status = OrderStatusEnum.NotShipped;
-                            gameOrderEntity.ProviderTransactionId = productPurchase.OrderId;
-                            var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
-                                                                .UpdateColumns(u => new
-                                                                {
-                                                                    u.OrderId,
-                                                                    u.Status,
-                                                                    u.ProviderTransactionId,
-                                                                })
-                                                                .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
-                                                                .ExecuteCommandAsync(cts.Token);
-                            if (affectedRows <= 0)
+                            var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+                            if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
                             {
-                                // P0-03 并发回调已被认领（Status 已流转），幂等返回避免重复发货
-                                LogHelper.Info($"Google订单已被并发回调认领，跳过发货 - orderId:{gameOrderEntity.Id}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.Success();
-                            }
-                        }
-
-                        // 检查是否是沙盒模式 
-                        if (productPurchase.PurchaseType is 0)
-                        {
-                            // 沙盒模式
-                            // 检查账号是否是沙盒用户
-                            if (gameOrderEntity.IsSandbox is true)
-                            {
-                                // 是沙盒用户
-                                var sandboxResult = await SendOutGoods(gameOrderEntity, true, true);
-                                return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(sandboxResult, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
+                                // 订单信息找不到
+                                // Response.StatusCode = 400;
+                                LogHelper.InfoConsole($"订单信息找不到 -{orderId}");
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             }
 
-                            // 不是沙盒用户
-                            Response.StatusCode = 400;
-                            LogHelper.InfoConsole($"不是沙盒用户 - orderId:{gameOrderEntity.Id}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-                        }
+                            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
+                            if (gameRoleEntity == null)
+                            {
+                                // 用户角色ID不存在
+                                // Response.StatusCode = 400;
+                                LogHelper.InfoConsole($"用户角色ID不存在 -{productPurchase.ObfuscatedExternalAccountId}");
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            }
 
-                        // 发货
-                        var result = await SendOutGoods(gameOrderEntity, true);
-                        return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(result, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
-                    }
-                    else
-                    {
-                        LogHelper.Warning("订单验证返回空结果");
+                            if ((gameOrderEntity.IsSandbox == true) != (productPurchase.PurchaseType is 0))
+                                { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+                            gameOrderEntity.OrderId = productPurchase.OrderId;
+                            if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
+                            {
+                                gameOrderEntity.Status = OrderStatusEnum.NotShipped;
+                                gameOrderEntity.ProviderTransactionId = productPurchase.OrderId;
+                                var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
+                                                                    .UpdateColumns(u => new
+                                                                    {
+                                                                        u.OrderId,
+                                                                        u.Status,
+                                                                        u.ProviderTransactionId,
+                                                                    })
+                                                                    .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
+                                                                    .ExecuteCommandAsync(cts.Token);
+                                if (affectedRows <= 0)
+                                {
+                                    // P0-03 并发回调已被认领（Status 已流转），幂等返回避免重复发货
+                                    LogHelper.Info($"Google订单已被并发回调认领，跳过发货 - orderId:{gameOrderEntity.Id}");
+                                    return HttpJsonResultData<BaseOperationAckResponse>.Success();
+                                }
+                            }
+
+                            // 检查是否是沙盒模式
+                            if (productPurchase.PurchaseType is 0)
+                            {
+                                // 沙盒模式
+                                // 检查账号是否是沙盒用户
+                                if (gameOrderEntity.IsSandbox is true)
+                                {
+                                    // 是沙盒用户
+                                    var sandboxResult = await SendOutGoods(gameOrderEntity, true, true);
+                                    return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(sandboxResult, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
+                                }
+
+                                // 不是沙盒用户
+                                Response.StatusCode = 400;
+                                LogHelper.InfoConsole($"不是沙盒用户 - orderId:{gameOrderEntity.Id}");
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            }
+
+                            // 发货
+                            var result = await SendOutGoods(gameOrderEntity, true);
+                            return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(result, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
+                        }
+                        else
+                        {
+                            LogHelper.Warning("订单验证返回空结果");
+                        }
                     }
                 }
             }

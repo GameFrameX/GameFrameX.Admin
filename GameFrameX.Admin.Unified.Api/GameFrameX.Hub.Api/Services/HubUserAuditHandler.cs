@@ -35,14 +35,14 @@ public static class HubUserAuditHandler
                         entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
                     }
                 }
-                else if (user != null && entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
+                else { if (user != null && entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
                 {
                     var createdName = ((dynamic)entityInfo.EntityValue).CreatedName;
                     if (string.IsNullOrEmpty(createdName))
                     {
                         entityInfo.SetValue(user.FindFirst(ClaimConst.RealName)?.Value ?? user.FindFirst(ClaimConst.Account)?.Value);
                     }
-                }
+                } }
             }
 
             if (entityInfo.OperationType == DataFilterType.UpdateByObject)
@@ -51,10 +51,10 @@ public static class HubUserAuditHandler
                 {
                     entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
                 }
-                else if (user != null && entityInfo.PropertyName == nameof(EntityBasic.UpdatedName))
+                else { if (user != null && entityInfo.PropertyName == nameof(EntityBasic.UpdatedName))
                 {
                     entityInfo.SetValue(user.FindFirst(ClaimConst.RealName)?.Value ?? user.FindFirst(ClaimConst.Account)?.Value);
-                }
+                } }
             }
         };
     }

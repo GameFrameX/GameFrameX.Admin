@@ -13,7 +13,7 @@ public sealed class MainDatabaseAreaServiceTests
     public async Task DisabledArea_RemainsVisibleForManagementWithAuthorizedApplication()
     {
         using (var database = new LegacyAdminTestDatabase("gameArea/detail", "gameArea/page", "gameAreaClassify/update"))
-        using (var client = new HttpClient())
+        { using (var client = new HttpClient())
         {
             database.SeedAreaClassify(100);
             var area = database.SeedArea(101, 100, isEnabled: false);
@@ -28,7 +28,7 @@ public sealed class MainDatabaseAreaServiceTests
             Assert.Equal("Asia", row.ClassifyIdName);
             Assert.False(row.IsEnabled);
             Assert.Equal(area.Id, (await database.CallAsync("gameArea/detail", () => service.GetAsync(new() { Id = area.Id }))).Id);
-        }
+        } }
     }
 
     [Fact]

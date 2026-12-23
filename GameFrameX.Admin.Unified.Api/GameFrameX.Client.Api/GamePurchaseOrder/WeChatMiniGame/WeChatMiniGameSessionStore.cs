@@ -34,7 +34,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
             return null;
         }
 
-        if (!SecretCrypto.IsEncrypted(row.SessionKeyCipherText)) return null;
+        if (!SecretCrypto.IsEncrypted(row.SessionKeyCipherText)) { return null; }
         var sessionKey = SecretCrypto.Decrypt(row.SessionKeyCipherText);
         if (string.IsNullOrEmpty(sessionKey))
         {
@@ -49,14 +49,14 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
         CancellationToken cancellationToken)
     {
         var cipherText = SecretCrypto.Encrypt(sessionKey) ?? string.Empty;
-        if (!SecretCrypto.IsEncrypted(cipherText) || cipherText == sessionKey) throw new InvalidOperationException("渠道会话加密未配置");
+        if (!SecretCrypto.IsEncrypted(cipherText) || cipherText == sessionKey) { throw new InvalidOperationException("渠道会话加密未配置"); }
         Task<GamePurchaseOrderWeChatSessionEntity> FindAsync() => _database.Queryable<GamePurchaseOrderWeChatSessionEntity>()
             .Where(session => session.ApplicationId == applicationId && session.PackageId == packageId && session.WechatApplicationId == wechatApplicationId && session.OpenId == openId)
             .FirstAsync(cancellationToken);
         var existing = await FindAsync();
         if (existing != null)
         {
-            if (existing.UserId != userId) throw new InvalidOperationException("渠道身份已绑定其他账号");
+            if (existing.UserId != userId) { throw new InvalidOperationException("渠道身份已绑定其他账号"); }
             existing.SessionKeyCipherText = cipherText;
             existing.UnionId = string.IsNullOrEmpty(unionId) ? null : unionId;
             existing.ExpiresAt = expiresAt;
@@ -82,7 +82,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
         catch (Exception ex) when (Services.PurchaseOrderService.IsUniqueViolation(ex))
         {
             var winner = await FindAsync();
-            if (winner == null || winner.UserId != userId) throw new InvalidOperationException("渠道会话绑定冲突", ex);
+            if (winner == null || winner.UserId != userId) { throw new InvalidOperationException("渠道会话绑定冲突", ex); }
             await _database.Updateable<GamePurchaseOrderWeChatSessionEntity>()
                 .SetColumns(row => new GamePurchaseOrderWeChatSessionEntity { SessionKeyCipherText = cipherText, UnionId = unionId, ExpiresAt = expiresAt })
                 .Where(row => row.Id == winner.Id && row.UserId == userId && row.ExpiresAt <= expiresAt)

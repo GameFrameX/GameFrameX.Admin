@@ -86,7 +86,7 @@ public sealed class FulfillmentLedgerIdempotencyStore : IIdempotencyStore
         {
             _ledgerTemplate.IdempotencyKey = newRecord.IdempotencyKey;
             _ledgerTemplate.Status = FulfillmentStatusEnum.Pending;
-            if (_ledgerTemplate.Type == FulfillmentTypeEnum.Purchase) _ledgerTemplate.DispatchProtocol = "keyed";
+            if (_ledgerTemplate.Type == FulfillmentTypeEnum.Purchase) { _ledgerTemplate.DispatchProtocol = "keyed"; }
             await _db.Insertable(_ledgerTemplate).ExecuteCommandAsync();
             return true;
         }

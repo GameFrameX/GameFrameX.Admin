@@ -39,64 +39,72 @@ public sealed class PrivateSelfSignatureTests
             var available = PostgresTestDatabase.TryCreate(out isolated, out var reason);
             Skip.IfNot(available, reason);
         }
-        using var ownedDatabase = isolated;
-        var root = Path.Combine(Path.GetTempPath(), $"gfx_self_signature_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(root);
-        var config = isolated?.BuildDbConfig("main", false) ?? new DbConnectionConfig
+        using (var ownedDatabase = isolated)
         {
-            ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={root}/test.db",
-        };
-        SqlSugarSetup.SetDbConfig(config);
-        using var db = new SqlSugarScope(config);
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = root });
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddSingleton<ISqlSugarClient>(db);
-        await using var app = builder.Build();
-        app.UseManagedFileStaticAccess();
-        app.UseStaticFiles();
-        LocalObjectStorageAdapter.Configure(app.Environment);
-        db.CodeFirst.InitTables(typeof(FileEntity), typeof(UserEntity), typeof(SystemUserEntity), typeof(ObjectStorageConfigEntity));
-        var owner = new UserEntity { Id = 71, Account = "private-owner", RealName = "private-owner", Password = "", AccountType = AccountTypeEnum.SystemAdmin,
-            Signature = "Upload/Signature/1001.png", IsEnabled = true, IsDeleted = false };
-        foreach (var property in typeof(UserEntity).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
-            if (property.GetValue(owner) == null) property.SetValue(owner, string.Empty);
-        await db.Insertable(owner).ExecuteCommandAsync();
-        await db.Insertable(new FileEntity { Id = 1001, FileScope = "Self", SourceModule = "signature", OwnerUserId = 71,
-            FilePath = "Upload/Signature", Suffix = ".png", Url = "https://storage.test/Upload/Signature/1001.png", IsDeleted = false }).ExecuteCommandAsync();
-        Directory.CreateDirectory(root + "/Upload/Signature");
-        await global::System.IO.File.WriteAllTextAsync(root + "/Upload/Signature/1001.png", "private-signature-bytes");
-        var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, "71"),
-            new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SystemAdmin).ToString()) }, "test"));
-        var service = new FileService(new CurrentUserContext(accessor), new SqlSugarRepository<FileEntity>(db),
-            new SqlSugarRepository<ObjectStorageConfigEntity>(db), new DefaultObjectStorageAdapterFactory(), app.Services,
-            NullLogger<FileService>.Instance);
-        try
-        {
-            await Denied(service, 401);
-            accessor.HttpContext.User = principal;
-            var response = Assert.IsType<FileStreamResult>(await service.SelfSignatureAsync());
-            using (response.FileStream)
-            using (var reader = new StreamReader(response.FileStream))
-                Assert.Equal("private-signature-bytes", await reader.ReadToEndAsync());
-            Assert.Equal("no-store", accessor.HttpContext.Response.Headers.CacheControl);
-            Assert.False(accessor.HttpContext.Response.Headers.ContainsKey("Location"));
-            await db.Updateable<FileEntity>().SetColumns(row => row.OwnerUserId == 72).Where(row => row.Id == 1001).ExecuteCommandAsync();
-            await Denied(service, 404);
-            await db.Updateable<FileEntity>().SetColumns(row => row.OwnerUserId == 71).SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 1001).ExecuteCommandAsync();
-            await Denied(service, 404);
-            await db.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 71).ExecuteCommandAsync();
-            await Denied(service, 401);
-            await app.StartAsync();
-            using var anonymous = new HttpClient();
-            Assert.Equal(global::System.Net.HttpStatusCode.NotFound, (await anonymous.GetAsync(app.Urls.Single() + "/Upload/Signature/1001.png")).StatusCode);
-        }
-        finally
-        {
-            accessor.HttpContext = null;
-            await app.StopAsync();
-            db.Dispose();
-            Directory.Delete(root, true);
+            var root = Path.Combine(Path.GetTempPath(), $"gfx_self_signature_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(root);
+            var config = isolated?.BuildDbConfig("main", false) ?? new DbConnectionConfig
+            {
+                ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={root}/test.db",
+            };
+            SqlSugarSetup.SetDbConfig(config);
+            using (var db = new SqlSugarScope(config))
+            {
+                var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = root });
+                builder.WebHost.UseUrls("http://127.0.0.1:0");
+                builder.Services.AddSingleton<ISqlSugarClient>(db);
+                await using (var app = builder.Build())
+                {
+                    app.UseManagedFileStaticAccess();
+                    app.UseStaticFiles();
+                    LocalObjectStorageAdapter.Configure(app.Environment);
+                    db.CodeFirst.InitTables(typeof(FileEntity), typeof(UserEntity), typeof(SystemUserEntity), typeof(ObjectStorageConfigEntity));
+                    var owner = new UserEntity { Id = 71, Account = "private-owner", RealName = "private-owner", Password = "", AccountType = AccountTypeEnum.SystemAdmin,
+                        Signature = "Upload/Signature/1001.png", IsEnabled = true, IsDeleted = false };
+                    foreach (var property in typeof(UserEntity).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
+                        { if (property.GetValue(owner) == null) { property.SetValue(owner, string.Empty); } }
+                    await db.Insertable(owner).ExecuteCommandAsync();
+                    await db.Insertable(new FileEntity { Id = 1001, FileScope = "Self", SourceModule = "signature", OwnerUserId = 71,
+                        FilePath = "Upload/Signature", Suffix = ".png", Url = "https://storage.test/Upload/Signature/1001.png", IsDeleted = false }).ExecuteCommandAsync();
+                    Directory.CreateDirectory(root + "/Upload/Signature");
+                    await global::System.IO.File.WriteAllTextAsync(root + "/Upload/Signature/1001.png", "private-signature-bytes");
+                    var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+                    var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, "71"),
+                        new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SystemAdmin).ToString()) }, "test"));
+                    var service = new FileService(new CurrentUserContext(accessor), new SqlSugarRepository<FileEntity>(db),
+                        new SqlSugarRepository<ObjectStorageConfigEntity>(db), new DefaultObjectStorageAdapterFactory(), app.Services,
+                        NullLogger<FileService>.Instance);
+                    try
+                    {
+                        await Denied(service, 401);
+                        accessor.HttpContext.User = principal;
+                        var response = Assert.IsType<FileStreamResult>(await service.SelfSignatureAsync());
+                        using (response.FileStream)
+                        { using (var reader = new StreamReader(response.FileStream))
+                            { Assert.Equal("private-signature-bytes", await reader.ReadToEndAsync()); } }
+                        Assert.Equal("no-store", accessor.HttpContext.Response.Headers.CacheControl);
+                        Assert.False(accessor.HttpContext.Response.Headers.ContainsKey("Location"));
+                        await db.Updateable<FileEntity>().SetColumns(row => row.OwnerUserId == 72).Where(row => row.Id == 1001).ExecuteCommandAsync();
+                        await Denied(service, 404);
+                        await db.Updateable<FileEntity>().SetColumns(row => row.OwnerUserId == 71).SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 1001).ExecuteCommandAsync();
+                        await Denied(service, 404);
+                        await db.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 71).ExecuteCommandAsync();
+                        await Denied(service, 401);
+                        await app.StartAsync();
+                        using (var anonymous = new HttpClient())
+                        {
+                            Assert.Equal(global::System.Net.HttpStatusCode.NotFound, (await anonymous.GetAsync(app.Urls.Single() + "/Upload/Signature/1001.png")).StatusCode);
+                        }
+                    }
+                    finally
+                    {
+                        accessor.HttpContext = null;
+                        await app.StopAsync();
+                        db.Dispose();
+                        Directory.Delete(root, true);
+                    }
+                }
+            }
         }
     }
 

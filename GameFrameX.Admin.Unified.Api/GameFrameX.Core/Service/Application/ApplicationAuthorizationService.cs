@@ -261,7 +261,7 @@ public class ApplicationAuthorizationService
         }
 
         var candidateIds = ownMenuIds.Where(entry.BoundMenuIds.Contains).ToList();
-        if (candidateIds.Count == 0) return false;
+        if (candidateIds.Count == 0) { return false; }
         var isReadOnly = string.Equals(entry.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) || IsDeclaredReadAction(entry);
         var granted = await _menus.AsQueryable()
             .Where(menu => candidateIds.Contains(menu.Id) && menu.IsEnabled == true && menu.IsDeleted == false)
@@ -279,7 +279,7 @@ public class ApplicationAuthorizationService
         var endpoint = context?.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
         if (endpoint?.RoutePattern.RawText == null || !string.Equals(context!.Request.Method, entry.HttpMethod, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText), entry.RoutePath, StringComparison.OrdinalIgnoreCase))
-            return false;
+            { return false; }
         return endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.MethodInfo
             .IsDefined(typeof(ApplicationReadActionAttribute), true) == true;
     }

@@ -10,22 +10,22 @@ internal static class PaymentConfigRetirement
     {
         var query = db.Queryable<GamePaymentConfigEntity>().ClearFilter()
             .Where(c => c.ApplicationId == applicationId && c.PackageId == packageId && c.IsDeleted == false);
-        if (configId.HasValue) query = query.Where(c => c.Id == configId);
+        if (configId.HasValue) { query = query.Where(c => c.Id == configId); }
         var configs = await query.ToListAsync();
-        if (configId.HasValue && configs.Count != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (configId.HasValue && configs.Count != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         foreach (var config in configs)
         {
             if (rowVersion.HasValue && config.RowVersion != rowVersion)
-                throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+                { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
             var active = await db.Queryable<GameOrderEntity>().ClearFilter().AnyAsync(o =>
                 o.ApplicationId == applicationId && o.EffectivePackageId == packageId &&
                 o.Status != OrderStatusEnum.Completed && o.Status != OrderStatusEnum.Voided && o.Status != OrderStatusEnum.Refunded &&
                 SqlFunc.Subqueryable<GamePaymentConfigVersionEntity>().Where(v => v.Id == o.PaymentConfigVersionId && v.ConfigId == config.Id).Any());
-            if (active) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "配置仍有未完结订单");
+            if (active) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "配置仍有未完结订单"); }
             var changed = await db.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.IsDeleted == true)
                 .Where(c => c.Id == config.Id && c.ApplicationId == applicationId && c.IsDeleted == false &&
                     c.CurrentVersionId == config.CurrentVersionId).EnableDiffLogEvent().ExecuteCommandAsync();
-            if (changed != 1) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+            if (changed != 1) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
         }
     }
 }

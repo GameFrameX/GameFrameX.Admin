@@ -44,70 +44,74 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
     [Fact]
     public async Task SignatureKey_AddAndRotate_RevealPlaintextOnce_StoreCipherOnly()
     {
-        using var authorization = _db.AuthorizeAdmin("api/appSignatureKey/add", "api/appSignatureKey/rotate");
-        var service = new AppSignatureKeyService(
-            new Repository<AppSignatureKeyEntity>(_db.MainDb));
+        using (var authorization = _db.AuthorizeAdmin("api/appSignatureKey/add", "api/appSignatureKey/rotate"))
+        {
+            var service = new AppSignatureKeyService(
+                new Repository<AppSignatureKeyEntity>(_db.MainDb));
 
-        var added = await authorization.For("api/appSignatureKey/add", service).AddAsync(new AppSignatureKeyAddRequest { Remark = "unit-add", });
-        var storedAdded = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == added.Id);
-        Assert.StartsWith(SecretCrypto.EncryptedPrefix, storedAdded.Secret, StringComparison.Ordinal);
-        Assert.Equal(added.Secret, SecretCrypto.Decrypt(storedAdded.Secret));
+            var added = await authorization.For("api/appSignatureKey/add", service).AddAsync(new AppSignatureKeyAddRequest { Remark = "unit-add", });
+            var storedAdded = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == added.Id);
+            Assert.StartsWith(SecretCrypto.EncryptedPrefix, storedAdded.Secret, StringComparison.Ordinal);
+            Assert.Equal(added.Secret, SecretCrypto.Decrypt(storedAdded.Secret));
 
-        var rotated = await authorization.For("api/appSignatureKey/rotate", service).RotateAsync(new AppSignatureKeyRotateRequest { });
-        var storedRotated = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == rotated.Id);
-        Assert.StartsWith(SecretCrypto.EncryptedPrefix, storedRotated.Secret, StringComparison.Ordinal);
-        Assert.Equal(rotated.Secret, SecretCrypto.Decrypt(storedRotated.Secret));
-        Assert.NotEqual(storedAdded.Secret, storedRotated.Secret);
+            var rotated = await authorization.For("api/appSignatureKey/rotate", service).RotateAsync(new AppSignatureKeyRotateRequest { });
+            var storedRotated = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == rotated.Id);
+            Assert.StartsWith(SecretCrypto.EncryptedPrefix, storedRotated.Secret, StringComparison.Ordinal);
+            Assert.Equal(rotated.Secret, SecretCrypto.Decrypt(storedRotated.Secret));
+            Assert.NotEqual(storedAdded.Secret, storedRotated.Secret);
+        }
     }
 
 
     [Fact]
     public async Task AdvertisementConfig_AddEncryptsColumnsAndSensitiveJsonFields_MaskUpdatePreserves()
     {
-        using var authorization = _db.AuthorizeAdmin("api/advertisementCallbackConfig/add", "api/advertisementCallbackConfig/update");
-        var service = new AdvertisementCallbackConfigService(
-            new Repository<AdvertisementCallbackConfigEntity>(_db.MainDb),
-            new AdvertisementCallbackConfigSchemaProvider(),
-            new Repository<GameAppPackageEntity>(_db.MainDb));
-        var configJson = "{\"callbackUrl\":\"https://cb.example.com/hook\",\"signingSecret\":\"ad-plain-secret\"}";
-
-        var added = await authorization.For("api/advertisementCallbackConfig/add", service).AddAsync(new AddAdvertisementCallbackConfigRequest
+        using (var authorization = _db.AuthorizeAdmin("api/advertisementCallbackConfig/add", "api/advertisementCallbackConfig/update"))
         {
-            PackageId = 8801,
-            Provider = "Pangle",
-            CallbackUrl = "https://cb.example.com/hook",
-            SigningSecret = "ad-plain-secret",
-            ConfigJson = configJson,
-        });
+            var service = new AdvertisementCallbackConfigService(
+                new Repository<AdvertisementCallbackConfigEntity>(_db.MainDb),
+                new AdvertisementCallbackConfigSchemaProvider(),
+                new Repository<GameAppPackageEntity>(_db.MainDb));
+            var configJson = "{\"callbackUrl\":\"https://cb.example.com/hook\",\"signingSecret\":\"ad-plain-secret\"}";
 
-        var stored = _db.MainDb.Queryable<AdvertisementCallbackConfigEntity>().Filter(null, true).First(u => u.Id == added.Id);
-        Assert.StartsWith(SecretCrypto.EncryptedPrefix, stored.SigningSecret, StringComparison.Ordinal);
-        Assert.Equal("ad-plain-secret", SecretCrypto.Decrypt(stored.SigningSecret));
+            var added = await authorization.For("api/advertisementCallbackConfig/add", service).AddAsync(new AddAdvertisementCallbackConfigRequest
+            {
+                PackageId = 8801,
+                Provider = "Pangle",
+                CallbackUrl = "https://cb.example.com/hook",
+                SigningSecret = "ad-plain-secret",
+                ConfigJson = configJson,
+            });
 
-        // 字段级：callbackUrl 明文可读，signingSecret 密文可还原
-        var json = JsonNode.Parse(stored.ConfigJson)!.AsObject();
-        Assert.Equal("https://cb.example.com/hook", (string?)json["callbackUrl"]);
-        Assert.Equal("ad-plain-secret", SecretCrypto.Decrypt((string?)json["signingSecret"]));
+            var stored = _db.MainDb.Queryable<AdvertisementCallbackConfigEntity>().Filter(null, true).First(u => u.Id == added.Id);
+            Assert.StartsWith(SecretCrypto.EncryptedPrefix, stored.SigningSecret, StringComparison.Ordinal);
+            Assert.Equal("ad-plain-secret", SecretCrypto.Decrypt(stored.SigningSecret));
 
-        // 回传 ******：NormalizeConfigJson 用库内密文回填掩码字段，EncryptConfigJson 幂等保留原密文。
-        // 汇总列在掩码更新时重定基到 JSON 携带的密文（列与 JSON 各自独立加盐，本就不是同一密文串）——
-        // 断言语义保留：仍是密文、解出同一明文、且与 JSON 字段密文一致。
-        var cipherJsonBefore = stored.ConfigJson;
-        await authorization.For("api/advertisementCallbackConfig/update", service).UpdateAsync(new UpdateAdvertisementCallbackConfigRequest
-        {
-            Id = added.Id,
-            PackageId = 8801,
-            Provider = "Pangle",
-            CallbackUrl = "https://cb.example.com/hook",
-            SigningSecret = SensitiveFieldMask.MaskValue,
-            VerificationKeys = SensitiveFieldMask.MaskValue,
-            ConfigJson = "{\"callbackUrl\":\"https://cb.example.com/hook\",\"signingSecret\":\"******\"}",
-            RowVersion = stored.RowVersion,
-        });
-        stored = _db.MainDb.Queryable<AdvertisementCallbackConfigEntity>().Filter(null, true).First(u => u.Id == added.Id);
-        Assert.Equal(cipherJsonBefore, stored.ConfigJson);
-        Assert.StartsWith(SecretCrypto.EncryptedPrefix, stored.SigningSecret, StringComparison.Ordinal);
-        Assert.Equal("ad-plain-secret", SecretCrypto.Decrypt(stored.SigningSecret));
-        Assert.Equal((string?)JsonNode.Parse(stored.ConfigJson)!["signingSecret"], stored.SigningSecret);
+            // 字段级：callbackUrl 明文可读，signingSecret 密文可还原
+            var json = JsonNode.Parse(stored.ConfigJson)!.AsObject();
+            Assert.Equal("https://cb.example.com/hook", (string?)json["callbackUrl"]);
+            Assert.Equal("ad-plain-secret", SecretCrypto.Decrypt((string?)json["signingSecret"]));
+
+            // 回传 ******：NormalizeConfigJson 用库内密文回填掩码字段，EncryptConfigJson 幂等保留原密文。
+            // 汇总列在掩码更新时重定基到 JSON 携带的密文（列与 JSON 各自独立加盐，本就不是同一密文串）——
+            // 断言语义保留：仍是密文、解出同一明文、且与 JSON 字段密文一致。
+            var cipherJsonBefore = stored.ConfigJson;
+            await authorization.For("api/advertisementCallbackConfig/update", service).UpdateAsync(new UpdateAdvertisementCallbackConfigRequest
+            {
+                Id = added.Id,
+                PackageId = 8801,
+                Provider = "Pangle",
+                CallbackUrl = "https://cb.example.com/hook",
+                SigningSecret = SensitiveFieldMask.MaskValue,
+                VerificationKeys = SensitiveFieldMask.MaskValue,
+                ConfigJson = "{\"callbackUrl\":\"https://cb.example.com/hook\",\"signingSecret\":\"******\"}",
+                RowVersion = stored.RowVersion,
+            });
+            stored = _db.MainDb.Queryable<AdvertisementCallbackConfigEntity>().Filter(null, true).First(u => u.Id == added.Id);
+            Assert.Equal(cipherJsonBefore, stored.ConfigJson);
+            Assert.StartsWith(SecretCrypto.EncryptedPrefix, stored.SigningSecret, StringComparison.Ordinal);
+            Assert.Equal("ad-plain-secret", SecretCrypto.Decrypt(stored.SigningSecret));
+            Assert.Equal((string?)JsonNode.Parse(stored.ConfigJson)!["signingSecret"], stored.SigningSecret);
+        }
     }
 }

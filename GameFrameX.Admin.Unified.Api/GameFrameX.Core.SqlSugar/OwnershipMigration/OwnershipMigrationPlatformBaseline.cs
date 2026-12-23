@@ -12,12 +12,12 @@ public static class OwnershipMigrationPlatformBaseline
         var result = new OwnershipMigrationResult();
         var entity = db.EntityMaintenance.GetEntityInfo<GlobalMenuEntity>();
         if (!OwnershipMigrationDatabaseGate.Tables(db).Contains(entity.DbTableName, StringComparer.OrdinalIgnoreCase))
-            return result;
+            { return result; }
         var columns = db.DbMaintenance.GetColumnInfosByTableName(entity.DbTableName, false)
             .Select(column => column.DbColumnName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var column in entity.Columns.Where(column => !column.IsIgnore && !columns.Contains(column.DbColumnName)))
-            result.Differences.Add(new(entity.DbTableName, column.DbColumnName, "PLATFORM_COLUMN_MISSING",
-                "旧平台菜单缺少标准列；请根据对应版本备份核对并升级平台元数据后重跑维护，禁止按默认值推断权限。"));
+            { result.Differences.Add(new(entity.DbTableName, column.DbColumnName, "PLATFORM_COLUMN_MISSING",
+                "旧平台菜单缺少标准列；请根据对应版本备份核对并升级平台元数据后重跑维护，禁止按默认值推断权限。")); }
         return result;
     }
 }

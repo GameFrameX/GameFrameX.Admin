@@ -104,7 +104,7 @@ public class GamePenaltyAppealService
             var appeal = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GamePenaltyAppealEntity>(Repository.Context, input.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, appeal, applicationId);
             if (appeal.Status != AppealStatusEnum.Pending)
-                throw BusinessError.Oh("申诉已审核，不可重复审核");
+                { throw BusinessError.Oh("申诉已审核，不可重复审核"); }
             appeal.Status = approvedStatus;
             appeal.ReviewerId = reviewerId;
             appeal.ReviewRemark = input.Remark;

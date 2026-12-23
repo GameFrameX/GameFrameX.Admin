@@ -54,11 +54,11 @@ public class GameAppPackageResolver
     /// <remarks>Resolve ownership from a unique enabled server-side package registration.</remarks>
     public long? ResolveApplicationId(string? packageName)
     {
-        if (string.IsNullOrWhiteSpace(packageName)) return null;
+        if (string.IsNullOrWhiteSpace(packageName)) { return null; }
         var owners = _database.Queryable<GameAppPackageEntity>()
             .Where(p => p.PackageName == packageName && p.IsEnabled == true && p.IsDeleted == false)
             .Select(p => p.ApplicationId).Distinct().Take(2).ToList();
-        if (owners.Count != 1 || owners[0] <= 0) return null;
+        if (owners.Count != 1 || owners[0] <= 0) { return null; }
         var applicationId = owners[0];
         return _database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>()
             .Any(a => a.Id == applicationId && a.IsEnabled == true && a.IsDeleted == false) ? applicationId : null;
@@ -71,7 +71,7 @@ public class GameAppPackageResolver
         var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context, areaId: areaId);
         if (!string.IsNullOrWhiteSpace(packageName) && !await _database.Queryable<GameAppPackageEntity>()
             .AnyAsync(p => p.ApplicationId == applicationId && p.PackageName == packageName && p.IsEnabled == true && p.IsDeleted == false))
-            throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
+            { throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound); }
         return applicationId;
     }
 

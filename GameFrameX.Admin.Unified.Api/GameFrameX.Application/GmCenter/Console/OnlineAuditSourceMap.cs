@@ -187,7 +187,7 @@ public static class OnlineAuditSourceMap
                     return text;
                 }
             }
-            else if (container.TryGetProperty(key, out var numberValue) && numberValue.ValueKind == JsonValueKind.Number)
+            else { if (container.TryGetProperty(key, out var numberValue) && numberValue.ValueKind == JsonValueKind.Number)
             {
                 // 数字 Id（如 penaltyId=123）：原值字符串化，保留精确文本。
                 var raw = numberValue.GetRawText();
@@ -195,7 +195,7 @@ public static class OnlineAuditSourceMap
                 {
                     return raw;
                 }
-            }
+            } }
         }
 
         return null;

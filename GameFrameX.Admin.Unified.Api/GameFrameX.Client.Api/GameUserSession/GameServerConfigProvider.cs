@@ -15,7 +15,7 @@ public static class GameServerConfigProvider
     /// </summary>
     public static async Task<Dictionary<string, EffectiveConfig>> LoadEffectiveAsync(Repository<GameAppServerConfigEntity> repository, long applicationId)
     {
-        if (applicationId <= 0) throw new InvalidOperationException("登录配置缺少可信应用归属");
+        if (applicationId <= 0) { throw new InvalidOperationException("登录配置缺少可信应用归属"); }
         var rows = await repository.GetListAsync(u => u.ApplicationId == applicationId && u.Enabled);
         var effective = new Dictionary<string, EffectiveConfig>(StringComparer.Ordinal);
         foreach (var row in rows.OrderByDescending(u => u.Id))

@@ -26,7 +26,7 @@ internal static class Program
 
         // 主库连接启动参数（--DbType/--ConnectionString 与 DBTYPE/CONNECTIONSTRING 环境变量，命令行优先）以最高优先级进入配置管线
         builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions);
-        if (GameFrameX.Application.OwnershipMigration.OwnershipMigrationCommand.TryRun(builder.Configuration)) return;
+        if (GameFrameX.Application.OwnershipMigration.OwnershipMigrationCommand.TryRun(builder.Configuration)) { return; }
 
         // 共享启动装配：日志 / 雪花 / CORS / JWT / MVC / HealthChecks / Swagger 收敛至 Core Bootstrap
         builder.UseHostBootstrapLogging(launcherOptions);

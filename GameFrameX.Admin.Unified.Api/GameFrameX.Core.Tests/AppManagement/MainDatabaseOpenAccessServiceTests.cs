@@ -36,26 +36,28 @@ public sealed class MainDatabaseOpenAccessServiceTests : IDisposable
 
             database.MainDb.Insertable(user).ExecuteCommand();
             var repository = new SqlSugarRepository<GameAppOpenAccessEntity> { Context = database.MainDb };
-            using var authorization = database.AuthorizeAdmin("api/gameAppOpenAccess/add", "api/gameAppOpenAccess/page", "api/gameAppOpenAccess/revoke", "api/gameAppOpenAccess/enable");
-            var service = new GameAppOpenAccessService(repository,
-                new SqlSugarRepository<UserEntity> { Context = database.MainDb });
-            await Assert.ThrowsAnyAsync<Exception>(() => authorization.For("api/gameAppOpenAccess/add", service).AddAsync(new()
+            using (var authorization = database.AuthorizeAdmin("api/gameAppOpenAccess/add", "api/gameAppOpenAccess/page", "api/gameAppOpenAccess/revoke", "api/gameAppOpenAccess/enable"))
             {
-                BindUserId = 404, Scenario = "build", Purpose = "test", SubjectName = "builder", ScopesJson = "[\"package-report\"]",
-            }));
-            var created = await authorization.For("api/gameAppOpenAccess/add", service).AddAsync(new()
-            {
-                BindUserId = user.Id, Scenario = "build", Purpose = "test", SubjectName = "builder", ScopesJson = "[\"package-report\"]",
-            });
-            Assert.False(string.IsNullOrWhiteSpace(created.AccessSecret));
-            Assert.Single((await authorization.For("api/gameAppOpenAccess/page", service).PageAsync(new() { Scenario = "build" })).Items);
-            var stored = await repository.GetFirstAsync(x => x.Id == created.Id);
-            await authorization.For("api/gameAppOpenAccess/revoke", service).RevokeAsync(new() { Id = created.Id, RowVersion = stored.RowVersion, Reason = "retired" });
-            stored = await repository.AsQueryable().ClearFilter().FirstAsync(x => x.Id == created.Id);
-            Assert.False(stored.IsEnabled);
-            Assert.NotNull(stored.RevokedTime);
-            var error = await Assert.ThrowsAnyAsync<Exception>(() => authorization.For("api/gameAppOpenAccess/enable", service).EnableAsync(new() { Id = stored.Id, RowVersion = stored.RowVersion }));
-            Assert.Contains("凭证已撤销，不可启用", error.Message);
+                var service = new GameAppOpenAccessService(repository,
+                    new SqlSugarRepository<UserEntity> { Context = database.MainDb });
+                await Assert.ThrowsAnyAsync<Exception>(() => authorization.For("api/gameAppOpenAccess/add", service).AddAsync(new()
+                {
+                    BindUserId = 404, Scenario = "build", Purpose = "test", SubjectName = "builder", ScopesJson = "[\"package-report\"]",
+                }));
+                var created = await authorization.For("api/gameAppOpenAccess/add", service).AddAsync(new()
+                {
+                    BindUserId = user.Id, Scenario = "build", Purpose = "test", SubjectName = "builder", ScopesJson = "[\"package-report\"]",
+                });
+                Assert.False(string.IsNullOrWhiteSpace(created.AccessSecret));
+                Assert.Single((await authorization.For("api/gameAppOpenAccess/page", service).PageAsync(new() { Scenario = "build" })).Items);
+                var stored = await repository.GetFirstAsync(x => x.Id == created.Id);
+                await authorization.For("api/gameAppOpenAccess/revoke", service).RevokeAsync(new() { Id = created.Id, RowVersion = stored.RowVersion, Reason = "retired" });
+                stored = await repository.AsQueryable().ClearFilter().FirstAsync(x => x.Id == created.Id);
+                Assert.False(stored.IsEnabled);
+                Assert.NotNull(stored.RevokedTime);
+                var error = await Assert.ThrowsAnyAsync<Exception>(() => authorization.For("api/gameAppOpenAccess/enable", service).EnableAsync(new() { Id = stored.Id, RowVersion = stored.RowVersion }));
+                Assert.Contains("凭证已撤销，不可启用", error.Message);
+            }
         }
     }
 }

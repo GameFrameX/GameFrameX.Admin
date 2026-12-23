@@ -129,7 +129,7 @@ public class GameAppPackageService
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
             entity.IsEnabled = true;
-            if (entity.IsDefault) await ClearOtherDefaultsAsync(entity.Id, applicationId);
+            if (entity.IsDefault) { await ClearOtherDefaultsAsync(entity.Id, applicationId); }
             await Repository.AsInsertable(entity).ExecuteCommandAsync();
         });
 
@@ -158,14 +158,14 @@ public class GameAppPackageService
             if (input.RetireOwnPaymentConfigs)
             {
                 if (entity.PlatformInheritanceMode != InheritanceModeEnum.Inherit)
-                    throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
+                    { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected); }
                 await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/delete");
                 await GamePaymentConfig.PaymentConfigRetirement.RetireAsync(Repository.Context, applicationId, input.Id, null, null);
             }
             await ValidatePaymentModeAsync(entity);
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
-            if (input.IsDefault) await ClearOtherDefaultsAsync(input.Id, applicationId);
+            if (input.IsDefault) { await ClearOtherDefaultsAsync(input.Id, applicationId); }
             await Repository.AsUpdateable(entity)
                 .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName, })
                 .IgnoreColumns(true)
@@ -214,7 +214,7 @@ public class GameAppPackageService
                                          .Where(u => u.IsDeleted == false)
                                          .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
-            if (!input.IsEnabled) await RejectInheritedChildrenAsync(entity.Id);
+            if (!input.IsEnabled) { await RejectInheritedChildrenAsync(entity.Id); }
             entity.IsEnabled = input.IsEnabled;
             if (!input.IsEnabled)
             {
@@ -314,7 +314,7 @@ public class GameAppPackageService
 
         var parent = await Repository.GetFirstAsync(u => u.Id == parentPackageId.Value) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         ApplicationMutationGuard.RequireSameApplication(applicationId, parent.ApplicationId);
-        if (parent.IsEnabled != true || parent.IsDeleted == true) throw BusinessError.Oh(CommonErrorCode.NotFound);
+        if (parent.IsEnabled != true || parent.IsDeleted == true) { throw BusinessError.Oh(CommonErrorCode.NotFound); }
         if (parent.ParentPackageId.HasValue)
         {
             throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "子包最多只能继承一层母包");
@@ -350,25 +350,25 @@ public class GameAppPackageService
     {
         if (await Repository.IsAnyAsync(c => c.ParentPackageId == id && c.IsDeleted == false &&
                 c.PlatformInheritanceMode == InheritanceModeEnum.Inherit))
-            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "请先处理仍在继承此母包的子包");
+            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "请先处理仍在继承此母包的子包"); }
     }
 
     private async Task ValidatePaymentModeAsync(GameAppPackageEntity entity)
     {
         if (entity.Id > 0 && (entity.PlatformInheritanceMode != InheritanceModeEnum.Override ||
-            entity.ParentPackageId != null || entity.IsEnabled == false)) await RejectInheritedChildrenAsync(entity.Id);
-        if (entity.PlatformInheritanceMode is InheritanceModeEnum.Disable or InheritanceModeEnum.Override) return;
+            entity.ParentPackageId != null || entity.IsEnabled == false)) { await RejectInheritedChildrenAsync(entity.Id); }
+        if (entity.PlatformInheritanceMode is InheritanceModeEnum.Disable or InheritanceModeEnum.Override) { return; }
         if (entity.PlatformInheritanceMode != InheritanceModeEnum.Inherit || entity.ParentPackageId is not > 0 ||
             entity.PackageKind != PackageKindEnum.Derived)
-            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "只有子包可以继承母包支付配置");
+            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "只有子包可以继承母包支付配置"); }
         var parentId = entity.ParentPackageId.Value;
         if (!await Repository.IsAnyAsync(p => p.Id == parentId && p.ApplicationId == entity.ApplicationId &&
             p.IsEnabled == true && p.IsDeleted == false && p.ParentPackageId == null &&
             p.PackageKind != PackageKindEnum.Derived && p.PlatformInheritanceMode == InheritanceModeEnum.Override))
-            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "请选择同应用中启用自有支付配置的母包");
+            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "请选择同应用中启用自有支付配置的母包"); }
         if (entity.Id > 0 && await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigEntity>()
                 .ClearFilter().AnyAsync(c => c.PackageId == entity.Id && c.IsDeleted == false))
-            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "存在自有支付配置，不能同时继承母包");
+            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected, "存在自有支付配置，不能同时继承母包"); }
     }
 
     private async Task FillSnapshotsAsync(GameAppPackageEntity entity)
@@ -437,7 +437,7 @@ public class GameAppPackageService
         {
             var application = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<ApplicationEntity>(database, applicationId);
             if (application?.IsDeleted != false || application.IsEnabled != true)
-                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
             await write();
         });
     }

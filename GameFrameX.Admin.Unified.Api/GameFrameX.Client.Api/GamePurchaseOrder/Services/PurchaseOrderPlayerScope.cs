@@ -78,7 +78,7 @@ internal static class PurchaseOrderPlayerScope
         if (identity.SessionKeyId?.StartsWith("u2-session-", StringComparison.Ordinal) == true &&
             (!context.Items.TryGetValue(ApplicationRuntimeResolver.VerifiedSignatureKeyItem, out var verified) ||
              verified is not VerifiedSignatureKey { IsPlayerSession: true } session || session.Kid != identity.SessionKeyId))
-            throw Unauthenticated();
+            { throw Unauthenticated(); }
 
         // 会话绑定：令牌对应的会话必须已绑定同一分包，否则请求来源不可信。
         if (!await PaymentPackageScope.IsSessionPackageAsync(database, identity, applicationId, packageId))

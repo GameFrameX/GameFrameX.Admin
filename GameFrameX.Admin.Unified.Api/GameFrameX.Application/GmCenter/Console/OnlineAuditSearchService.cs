@@ -98,16 +98,16 @@ public class OnlineAuditSearchService : IAdminApiController
     private sealed record SearchCursor(long Time, string? Key);
     private static SearchCursor? ResolveCursor(string? cursor)
     {
-        if (string.IsNullOrWhiteSpace(cursor)) return null;
+        if (string.IsNullOrWhiteSpace(cursor)) { return null; }
         var parts = cursor.Split(':', 2);
         if (!long.TryParse(parts[0], out var time) || parts.Length == 2 && parts[1].Length == 0)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         if (parts.Length == 2)
         {
             var key = parts[1];
             if (key.Length < 2 || !"ABCD".Contains(key[0])
                 || key[0] != 'B' && (key.Length != 21 || !long.TryParse(key.AsSpan(1), out var id) || id.ToString("D20") != key[1..]))
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         }
         return new SearchCursor(time, parts.Length == 2 ? parts[1] : null);
     }
@@ -183,19 +183,19 @@ public class OnlineAuditSearchService : IAdminApiController
             foreach (var entry in data.Items.Select(OnlineAuditSourceMap.FromOnlineAuditEvent))
             {
                 entry.ServerId = input.ServerId;
-                if (IsAfter(entry, cursor) && MatchesFilters(entry, input)) mapped.Add(entry);
+                if (IsAfter(entry, cursor) && MatchesFilters(entry, input)) { mapped.Add(entry); }
             }
             mapped = mapped.OrderByDescending(entry => entry.OccurredAt).ThenBy(entry => entry.SortKey, StringComparer.Ordinal)
                 .DistinctBy(entry => entry.SortKey).Take(input.PageSize + 1).ToList();
-            if (!data.HasMore) break;
+            if (!data.HasMore) { break; }
             if (data.DescendingTime && data.Items.Count > 0)
             {
                 var window = local.Concat(mapped).OrderByDescending(entry => entry.OccurredAt).Take(input.PageSize + 1).ToList();
-                if (window.Count > input.PageSize && data.Items[^1].OccurredAt < window[^1].OccurredAt) break;
+                if (window.Count > input.PageSize && data.Items[^1].OccurredAt < window[^1].OccurredAt) { break; }
             }
             remoteCursor = data.NextCursor;
             if (string.IsNullOrEmpty(remoteCursor) || !visited.Add(remoteCursor))
-                throw new InvalidDataException("在线审计来源返回无效游标");
+                { throw new InvalidDataException("在线审计来源返回无效游标"); }
         } while (true);
         return mapped;
     }
@@ -272,7 +272,7 @@ public class OnlineAuditSearchService : IAdminApiController
         {
             var rows = await batch.Take(size).ToListAsync();
             matches.AddRange(rows.Select(map).Where(entry => IsAfter(entry, cursor) && MatchesFilters(entry, input)));
-            if (rows.Count < size) break;
+            if (rows.Count < size) { break; }
             var last = map(rows[^1]);
             batch = after(query.Clone(), last.OccurredAt, long.Parse(last.SortKey[1..]));
         }

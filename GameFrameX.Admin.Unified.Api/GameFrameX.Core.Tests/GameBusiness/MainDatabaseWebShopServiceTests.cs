@@ -12,7 +12,7 @@ public sealed class MainDatabaseWebShopServiceTests
     public async Task CreateAndFilter_PreserveCommodityWithAuthorizedApplication()
     {
         using (var database = new LegacyAdminTestDatabase("gameWebShop/add", "gameWebShop/page"))
-        using (var client = new HttpClient())
+        { using (var client = new HttpClient())
         {
             database.InitBusinessTables(typeof(GameWebShopEntity), typeof(GameGoodsEntity));
             var service = new GameWebShopService(new SqlSugarRepository<GameWebShopEntity>
@@ -29,6 +29,6 @@ public sealed class MainDatabaseWebShopServiceTests
             Assert.Equal(created.Id, row.Id);
             Assert.Equal("10", row.RealPrice);
             Assert.Empty((await database.CallAsync("gameWebShop/page", () => service.PageAsync(new() { Title = "missing" }))).Items);
-        }
+        } }
     }
 }

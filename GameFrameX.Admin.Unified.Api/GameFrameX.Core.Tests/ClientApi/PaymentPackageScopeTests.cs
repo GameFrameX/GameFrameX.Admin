@@ -20,43 +20,45 @@ public sealed class PaymentPackageScopeTests
     [InlineData("own-missing", "缺配置")]
     public void Resolver_DifferentiatesPackageFailureReasons(string scenario, string expected)
     {
-        using var fixture = new ClientApiTestDb();
-        fixture.InitBusinessTables(typeof(GamePaymentConfigEntity));
-        var db = fixture.MainDb;
-        var parent = fixture.SeedPackage(101, "master");
-        var source = fixture.SeedPackage(104, "child");
-        parent.PackageKind = PackageKindEnum.Master;
-        source.PackageKind = PackageKindEnum.Derived;
-        source.ParentPackageId = parent.Id;
-        source.PlatformInheritanceMode = InheritanceModeEnum.Inherit;
-        if (scenario == "foreign") parent.ApplicationId++;
-        if (scenario == "multi-level") parent.ParentPackageId = 102;
-        if (scenario == "parent-off") parent.PlatformInheritanceMode = InheritanceModeEnum.Disable;
-        if (scenario == "parent-deleted") parent.IsDeleted = true;
-        if (scenario == "parent-disabled") parent.IsEnabled = false;
-        if (scenario == "disabled") source.PlatformInheritanceMode = InheritanceModeEnum.Disable;
-        if (scenario is "own-off" or "own-missing") source.PlatformInheritanceMode = InheritanceModeEnum.Override;
-        db.Updateable(parent).ExecuteCommand();
-        db.Updateable(source).ExecuteCommand();
-        if (scenario is "other-channel" or "disabled" or "own-off")
-            db.Insertable(new GamePaymentConfigEntity
-            {
-                Id = 401, ApplicationId = source.ApplicationId, PackageId = source.Id,
-                PayChannel = scenario == "other-channel" ? "apple" : "google",
-                IsSandbox = scenario == "other-channel", IsEnabled = scenario == "disabled",
-                IsDeleted = false, ConfigJson = "{}", Remark = ""
-            }).ExecuteCommand();
+        using (var fixture = new ClientApiTestDb())
+        {
+            fixture.InitBusinessTables(typeof(GamePaymentConfigEntity));
+            var db = fixture.MainDb;
+            var parent = fixture.SeedPackage(101, "master");
+            var source = fixture.SeedPackage(104, "child");
+            parent.PackageKind = PackageKindEnum.Master;
+            source.PackageKind = PackageKindEnum.Derived;
+            source.ParentPackageId = parent.Id;
+            source.PlatformInheritanceMode = InheritanceModeEnum.Inherit;
+            if (scenario == "foreign") { parent.ApplicationId++; }
+            if (scenario == "multi-level") { parent.ParentPackageId = 102; }
+            if (scenario == "parent-off") { parent.PlatformInheritanceMode = InheritanceModeEnum.Disable; }
+            if (scenario == "parent-deleted") { parent.IsDeleted = true; }
+            if (scenario == "parent-disabled") { parent.IsEnabled = false; }
+            if (scenario == "disabled") { source.PlatformInheritanceMode = InheritanceModeEnum.Disable; }
+            if (scenario is "own-off" or "own-missing") { source.PlatformInheritanceMode = InheritanceModeEnum.Override; }
+            db.Updateable(parent).ExecuteCommand();
+            db.Updateable(source).ExecuteCommand();
+            if (scenario is "other-channel" or "disabled" or "own-off")
+                { db.Insertable(new GamePaymentConfigEntity
+                {
+                    Id = 401, ApplicationId = source.ApplicationId, PackageId = source.Id,
+                    PayChannel = scenario == "other-channel" ? "apple" : "google",
+                    IsSandbox = scenario == "other-channel", IsEnabled = scenario == "disabled",
+                    IsDeleted = false, ConfigJson = "{}", Remark = ""
+                }).ExecuteCommand(); }
 
-        var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(db, source, out var reason);
-        if (scenario is "missing" or "own-missing" or "own-off")
-        {
-            Assert.Equal(scenario == "missing" ? parent.Id : source.Id, effective?.Id);
-            Assert.Equal(expected, PaymentOptionSettingProvider.MissingReason(db, source, "google", false));
-        }
-        else
-        {
-            Assert.Null(effective);
-            Assert.Equal(expected, reason);
+            var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(db, source, out var reason);
+            if (scenario is "missing" or "own-missing" or "own-off")
+            {
+                Assert.Equal(scenario == "missing" ? parent.Id : source.Id, effective?.Id);
+                Assert.Equal(expected, PaymentOptionSettingProvider.MissingReason(db, source, "google", false));
+            }
+            else
+            {
+                Assert.Null(effective);
+                Assert.Equal(expected, reason);
+            }
         }
     }
 }

@@ -24,68 +24,74 @@ public class SystemAuthServiceSetupPasswordTests
     [Fact]
     public async Task Setup_NotConfigured_SetsArgon2idPasswordAndAutoLogin()
     {
-        using var host = new AuthTestHost();
-        UseUniqueClientIp(host);
-        var svc = host.BuildService();
-        await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
-
-        var output = await svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+        using (var host = new AuthTestHost())
         {
-            Password = "Abc12345",
-            ConfirmPassword = "Abc12345",
-        });
+            UseUniqueClientIp(host);
+            var svc = host.BuildService();
+            await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
 
-        // 自动登录：复用 CreateTokenAsync 链（Fake Jwt 返回固定令牌 + SuperAdmin 身份）
-        Assert.Equal("fake-access-token", output.AccessToken);
-        Assert.Equal("fake-refresh-token", output.RefreshToken);
+            var output = await svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+            {
+                Password = "Abc12345",
+                ConfirmPassword = "Abc12345",
+            });
 
-        // 落库：Argon2id 哈希 + 已配置 + 新密码可验过
-        var superAdmin = await host.GetSuperAdminAsync();
-        Assert.NotNull(superAdmin);
-        Assert.True(superAdmin!.PasswordConfigured);
-        Assert.StartsWith("$argon2id$", superAdmin.Password);
-        Assert.True(CryptogramUtility.VerifyPassword("Abc12345", superAdmin.Password));
+            // 自动登录：复用 CreateTokenAsync 链（Fake Jwt 返回固定令牌 + SuperAdmin 身份）
+            Assert.Equal("fake-access-token", output.AccessToken);
+            Assert.Equal("fake-refresh-token", output.RefreshToken);
+
+            // 落库：Argon2id 哈希 + 已配置 + 新密码可验过
+            var superAdmin = await host.GetSuperAdminAsync();
+            Assert.NotNull(superAdmin);
+            Assert.True(superAdmin!.PasswordConfigured);
+            Assert.StartsWith("$argon2id$", superAdmin.Password);
+            Assert.True(CryptogramUtility.VerifyPassword("Abc12345", superAdmin.Password));
+        }
     }
 
     [Fact]
     public async Task Setup_AlreadyConfigured_ThrowsFailClosed()
     {
-        using var host = new AuthTestHost();
-        UseUniqueClientIp(host);
-        var svc = host.BuildService();
-        // 字面播种「已配置」态：显式传 true 而非依赖默认参数，
-        // 测 fail-closed 真实路径——WHERE password_configured == false 不命中 → 0 行更新 → 30000018
-        await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: true);
-
-        var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+        using (var host = new AuthTestHost())
         {
-            Password = "Abc12345",
-            ConfirmPassword = "Abc12345",
-        }));
+            UseUniqueClientIp(host);
+            var svc = host.BuildService();
+            // 字面播种「已配置」态：显式传 true 而非依赖默认参数，
+            // 测 fail-closed 真实路径——WHERE password_configured == false 不命中 → 0 行更新 → 30000018
+            await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: true);
 
-        // fail-closed：已配置（无论向导设置或 seed 已配置）永久拒绝，且原密码不被覆盖
-        Assert.Equal(SystemUserErrorCode.SuperAdminPasswordAlreadyConfigured, (SystemUserErrorCode)ex.ErrorCode!);
-        var superAdmin = await host.GetSuperAdminAsync();
-        Assert.True(CryptogramUtility.VerifyPassword("123456", superAdmin!.Password));
+            var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+            {
+                Password = "Abc12345",
+                ConfirmPassword = "Abc12345",
+            }));
+
+            // fail-closed：已配置（无论向导设置或 seed 已配置）永久拒绝，且原密码不被覆盖
+            Assert.Equal(SystemUserErrorCode.SuperAdminPasswordAlreadyConfigured, (SystemUserErrorCode)ex.ErrorCode!);
+            var superAdmin = await host.GetSuperAdminAsync();
+            Assert.True(CryptogramUtility.VerifyPassword("123456", superAdmin!.Password));
+        }
     }
 
     [Fact]
     public async Task Setup_MismatchedConfirm_Throws()
     {
-        using var host = new AuthTestHost();
-        UseUniqueClientIp(host);
-        var svc = host.BuildService();
-        await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
-
-        var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+        using (var host = new AuthTestHost())
         {
-            Password = "Abc12345",
-            ConfirmPassword = "Abc54321",
-        }));
+            UseUniqueClientIp(host);
+            var svc = host.BuildService();
+            await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
 
-        Assert.Equal(SystemUserErrorCode.SetupPasswordConfirmMismatch, (SystemUserErrorCode)ex.ErrorCode!);
-        var superAdmin = await host.GetSuperAdminAsync();
-        Assert.False(superAdmin!.PasswordConfigured);
+            var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+            {
+                Password = "Abc12345",
+                ConfirmPassword = "Abc54321",
+            }));
+
+            Assert.Equal(SystemUserErrorCode.SetupPasswordConfirmMismatch, (SystemUserErrorCode)ex.ErrorCode!);
+            var superAdmin = await host.GetSuperAdminAsync();
+            Assert.False(superAdmin!.PasswordConfigured);
+        }
     }
 
     [Fact]
@@ -100,20 +106,22 @@ public class SystemAuthServiceSetupPasswordTests
                 PlatformPasswordPolicyConfigConstants.DefaultPasswordStrengthValidation,
                 PlatformPasswordPolicyConfigConstants.DefaultPasswordStrengthValidationMsg);
 
-            using var host = new AuthTestHost();
-            UseUniqueClientIp(host);
-            var svc = host.BuildService();
-            await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
-
-            var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+            using (var host = new AuthTestHost())
             {
-                Password = "abc123",
-                ConfirmPassword = "abc123",
-            }));
+                UseUniqueClientIp(host);
+                var svc = host.BuildService();
+                await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
 
-            Assert.Equal(PlatformPasswordPolicyConfigConstants.DefaultPasswordStrengthValidationMsg, ex.Message);
-            var superAdmin = await host.GetSuperAdminAsync();
-            Assert.False(superAdmin!.PasswordConfigured);
+                var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+                {
+                    Password = "abc123",
+                    ConfirmPassword = "abc123",
+                }));
+
+                Assert.Equal(PlatformPasswordPolicyConfigConstants.DefaultPasswordStrengthValidationMsg, ex.Message);
+                var superAdmin = await host.GetSuperAdminAsync();
+                Assert.False(superAdmin!.PasswordConfigured);
+            }
         }
         finally
         {
@@ -124,40 +132,44 @@ public class SystemAuthServiceSetupPasswordTests
     [Fact]
     public async Task Login_NotConfiguredSuperAdmin_ThrowsGuideError()
     {
-        using var host = new AuthTestHost();
-        UseUniqueClientIp(host);
-        var svc = host.BuildService();
-        await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
-
-        var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
+        using (var host = new AuthTestHost())
         {
-            Account = "superadmin",
-            Password = "123456",
-        }));
+            UseUniqueClientIp(host);
+            var svc = host.BuildService();
+            await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
 
-        // 未配置窗口内密码登录被拒并引导设置，不给"账号或密码错误"误导
-        Assert.Equal(SystemUserErrorCode.SuperAdminPasswordNotConfigured, (SystemUserErrorCode)ex.ErrorCode!);
+            var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
+            {
+                Account = "superadmin",
+                Password = "123456",
+            }));
+
+            // 未配置窗口内密码登录被拒并引导设置，不给"账号或密码错误"误导
+            Assert.Equal(SystemUserErrorCode.SuperAdminPasswordNotConfigured, (SystemUserErrorCode)ex.ErrorCode!);
+        }
     }
 
     [Fact]
     public async Task GetLoginConfig_ReportsSuperAdminPasswordConfiguredState()
     {
-        using var host = new AuthTestHost();
-        UseUniqueClientIp(host);
-        var svc = host.BuildService();
-
-        // 未配置：向导应展示
-        await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
-        var pending = await svc.GetLoginConfigAsync();
-        Assert.False(pending.Data.SuperAdminPasswordConfigured);
-
-        // 配置完成：向导收起
-        await svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+        using (var host = new AuthTestHost())
         {
-            Password = "Abc12345",
-            ConfirmPassword = "Abc12345",
-        });
-        var configured = await svc.GetLoginConfigAsync();
-        Assert.True(configured.Data.SuperAdminPasswordConfigured);
+            UseUniqueClientIp(host);
+            var svc = host.BuildService();
+
+            // 未配置：向导应展示
+            await host.SeedSuperAdminAsync("superadmin", "123456", passwordConfigured: false);
+            var pending = await svc.GetLoginConfigAsync();
+            Assert.False(pending.Data.SuperAdminPasswordConfigured);
+
+            // 配置完成：向导收起
+            await svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
+            {
+                Password = "Abc12345",
+                ConfirmPassword = "Abc12345",
+            });
+            var configured = await svc.GetLoginConfigAsync();
+            Assert.True(configured.Data.SuperAdminPasswordConfigured);
+        }
     }
 }

@@ -82,7 +82,7 @@ public sealed class GlobalCacheService : IAdminApiController
     private static void RequireKey(string key)
     {
         if (string.IsNullOrEmpty(key) || !key.StartsWith(NamespacePrefix, StringComparison.Ordinal))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
     }
 }
 

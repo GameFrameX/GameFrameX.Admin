@@ -72,7 +72,7 @@ internal sealed class ClientApiTestDb : IDisposable
     private long RequireApplication(long applicationId)
     {
         if (applicationId <= 0 || !MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == applicationId))
-            throw new InvalidOperationException($"Seed application {applicationId} before its business objects.");
+            { throw new InvalidOperationException($"Seed application {applicationId} before its business objects."); }
         return applicationId;
     }
 
@@ -596,7 +596,7 @@ internal sealed class ClientApiTestDb : IDisposable
             .WhereIF(applicationId.HasValue, x => x.ApplicationId == applicationId.Value)
             .ToList();
         if (packages.Count != 1)
-            throw new InvalidOperationException($"Seed exactly one package '{packageName}' before its configuration.");
+            { throw new InvalidOperationException($"Seed exactly one package '{packageName}' before its configuration."); }
         return RequireApplication(packages[0].ApplicationId);
     }
 

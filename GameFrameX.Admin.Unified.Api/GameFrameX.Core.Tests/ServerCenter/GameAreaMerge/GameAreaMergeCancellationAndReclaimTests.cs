@@ -37,13 +37,13 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
             {
                 plan = await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
             }
-            else if (state == GameAreaMergePlanStatus.Approved)
+            else { if (state == GameAreaMergePlanStatus.Approved)
             {
                 await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
                 context.Login(12);
                 plan = await context.For("approve").ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核" });
             }
-            else if (state == GameAreaMergePlanStatus.Failed)
+            else { if (state == GameAreaMergePlanStatus.Failed)
             {
                 await context.Database.Updateable<GameAreaMergePlanEntity>()
                     .SetColumns(item => new GameAreaMergePlanEntity
@@ -53,7 +53,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
                     })
                     .Where(item => item.Id == plan.Id)
                     .ExecuteCommandAsync();
-            }
+            } } }
 
             var cancelled = await context.For("cancel").CancelAsync(new() { Id = plan.Id, Reason = "取消错误的区服范围" });
 

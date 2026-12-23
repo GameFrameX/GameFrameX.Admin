@@ -25,57 +25,59 @@ public sealed class LogPagePostgresTests
         SqlSugarCache.Configure(new FakeCache());
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
         using (postgres)
-        using (var scope = new SqlSugarScope(postgres!.BuildDbConfig("main", false)))
+        { using (var scope = new SqlSugarScope(postgres!.BuildDbConfig("main", false)))
         {
             var database = scope.GetConnectionScope("main");
-            using var authorization = new AuditLogTestAuthorization(database);
-            database.CodeFirst.InitTables<SystemLogOperationEntity, LogOperationEntity, SystemUserEntity>();
-            database.Insertable(CreateLog<SystemLogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
-            database.Insertable(CreateLog<LogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
-            database.Insertable(CreateLog<SystemLogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
-            database.Insertable(CreateLog<LogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
-            var administrator = new SystemUserEntity { Id = 999, Account = "root-account", AccountType = AccountTypeEnum.SuperAdmin, IsDeleted = true };
-            foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null))
+            using (var authorization = new AuditLogTestAuthorization(database))
             {
-                property.SetValue(administrator, string.Empty);
-            }
-
-            database.Insertable(administrator).ExecuteCommand();
-            var rootRow = CreateLog<SystemLogOperationEntity>(3, 25, "root-account");
-            rootRow.CreatedId = 999;
-            rootRow.Message = "root-private-record";
-            database.Insertable(rootRow).ExecuteCommand();
-            var loginRow = CreateLog<SystemLogOperationEntity>(4, 20, "superadmin");
-            loginRow.CreatedId = 0;
-            loginRow.Message = "root-login-private-record";
-            database.Insertable(loginRow).ExecuteCommand();
-            var context = new CurrentUserContext(new HttpContextAccessor());
-            LogOperationService service = superAdmin
-                ? new GlobalLogOperationService(new() { Context = database }, new() { Context = database }, context)
-                : new LogOperationService(new() { Context = database }, new() { Context = database }, context);
-            var page = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 1, OrderBy = "createdTime", IsDescending = true });
-            Assert.Equal(superAdmin ? 4 : 2, page.Total);
-            Assert.Equal("current-admin", Assert.Single(page.Items).Account);
-            var filtered = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 10, OrderBy = "createdTime", SearchKey = "historical" });
-            Assert.Equal("historical-admin", Assert.Single(filtered.Items).Account);
-            var export = (FileStreamResult)await authorization.For(service, "export").ExportLogOpAsync(new LogRequest());
-            using (export.FileStream)
-            {
-                Assert.True(export.FileStream.Length > 0);
-                using (var archive = new global::System.IO.Compression.ZipArchive(export.FileStream))
+                database.CodeFirst.InitTables<SystemLogOperationEntity, LogOperationEntity, SystemUserEntity>();
+                database.Insertable(CreateLog<SystemLogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
+                database.Insertable(CreateLog<LogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
+                database.Insertable(CreateLog<SystemLogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
+                database.Insertable(CreateLog<LogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
+                var administrator = new SystemUserEntity { Id = 999, Account = "root-account", AccountType = AccountTypeEnum.SuperAdmin, IsDeleted = true };
+                foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null))
                 {
-                    var content = string.Join("", archive.Entries.Where(entry => entry.FullName.EndsWith(".xml")).Select(entry =>
+                    property.SetValue(administrator, string.Empty);
+                }
+
+                database.Insertable(administrator).ExecuteCommand();
+                var rootRow = CreateLog<SystemLogOperationEntity>(3, 25, "root-account");
+                rootRow.CreatedId = 999;
+                rootRow.Message = "root-private-record";
+                database.Insertable(rootRow).ExecuteCommand();
+                var loginRow = CreateLog<SystemLogOperationEntity>(4, 20, "superadmin");
+                loginRow.CreatedId = 0;
+                loginRow.Message = "root-login-private-record";
+                database.Insertable(loginRow).ExecuteCommand();
+                var context = new CurrentUserContext(new HttpContextAccessor());
+                LogOperationService service = superAdmin
+                    ? new GlobalLogOperationService(new() { Context = database }, new() { Context = database }, context)
+                    : new LogOperationService(new() { Context = database }, new() { Context = database }, context);
+                var page = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 1, OrderBy = "createdTime", IsDescending = true });
+                Assert.Equal(superAdmin ? 4 : 2, page.Total);
+                Assert.Equal("current-admin", Assert.Single(page.Items).Account);
+                var filtered = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 10, OrderBy = "createdTime", SearchKey = "historical" });
+                Assert.Equal("historical-admin", Assert.Single(filtered.Items).Account);
+                var export = (FileStreamResult)await authorization.For(service, "export").ExportLogOpAsync(new LogRequest());
+                using (export.FileStream)
+                {
+                    Assert.True(export.FileStream.Length > 0);
+                    using (var archive = new global::System.IO.Compression.ZipArchive(export.FileStream))
                     {
-                        using (var reader = new StreamReader(entry.Open()))
+                        var content = string.Join("", archive.Entries.Where(entry => entry.FullName.EndsWith(".xml")).Select(entry =>
                         {
-                            return reader.ReadToEnd();
-                        }
-                    }));
-                    Assert.Equal(superAdmin, content.Contains("root-private-record"));
-                    Assert.Equal(superAdmin, content.Contains("root-login-private-record"));
+                            using (var reader = new StreamReader(entry.Open()))
+                            {
+                                return reader.ReadToEnd();
+                            }
+                        }));
+                        Assert.Equal(superAdmin, content.Contains("root-private-record"));
+                        Assert.Equal(superAdmin, content.Contains("root-login-private-record"));
+                    }
                 }
             }
-        }
+        } }
     }
 
     private static TLog CreateLog<TLog>(long identity, long timestamp, string account) where TLog : LogOperationFields, new()

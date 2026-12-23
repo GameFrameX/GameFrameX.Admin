@@ -41,54 +41,57 @@ public sealed class CatalogUpgradePostgresTests
             await db.Insertable(new GlobalMenuEndpointEntity { EndpointId = endpoint.Id, MenuId = oldId, IsAuto = true }).ExecuteCommandAsync();
             var role = await fixture.Database.SeedRoleAsync("UPGRADE", RoleUsageEnum.ApplicationTemplate, false, oldId);
             await fixture.Database.SeedMembershipAsync(fixture.ApplicationA, AuthorizationPipelineDatabase.Outsider, role);
-            var beforeGrants = await Grants();
-            using var scope = fixture.App.Services.CreateScope();
-            var cache = scope.ServiceProvider.GetRequiredService<SystemCacheService>();
-            cache.Set(CacheConst.KeyUserMenu + "upgrade", "old");
-            cache.Set(CacheConst.KeyUserButton + "upgrade", "old");
-            await fixture.ReloadEndpointCatalogAsync();
-            Assert.Null(cache.Get<string>(CacheConst.KeyUserMenu + "upgrade"));
-            Assert.Null(cache.Get<string>(CacheConst.KeyUserButton + "upgrade"));
-            var map = cache.Get<Dictionary<string, EndpointPermissionEntry>>(CacheConst.KeyEndpointByRoute);
-            Assert.Equal(new[] { target }, map["POST api/file/uploadfilefrombase64"].BoundMenuIds.ToArray());
-            Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, definition => definition.Key == key);
-            Assert.Equal(beforeGrants, await Grants());
-            foreach (var binding in new ExpectedBinding[]
-            {
-                new("POST api/gamerole/select", "gameRoleEntity:page"),
-                new("POST api/gamerole/selectstring", "gameRoleEntity:page"),
-                new("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
-                new("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
-                new("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
-                new("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList"),
-            })
-                Assert.Equal(StableSeedId.Menu(binding.Owner), Assert.Single(map[binding.Route].BoundMenuIds));
-            Assert.Empty(map["POST api/gameorder/add"].BoundMenuIds);
-            Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, menu => menu.Key.StartsWith("permission:auto:"));
-            var snapshot = await Snapshot();
-            await fixture.ReloadEndpointCatalogAsync();
-            Assert.Equal(snapshot, await Snapshot());
-            Assert.Equal(beforeGrants, await Grants());
-
-            var reserved = MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds;
-            var readable = MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds;
-            var systemRole = await db.Queryable<RoleEntity>().SingleAsync(row => row.Code == CommonConst.SysAdminRole);
-            var sysGrants = (await db.Queryable<RoleMenuEntity>().Where(row => row.RoleId == systemRole.Id).Select(row => row.MenuId).ToListAsync()).ToHashSet();
-            foreach (var protectedKey in ProtectedKeys)
-            {
-                var id = StableSeedId.Menu(protectedKey);
-                Assert.Contains(id, reserved);
-                Assert.DoesNotContain(id, readable);
-                Assert.DoesNotContain(id, sysGrants);
-            }
-
             async Task<string> Grants() => JsonSerializer.Serialize(await db.Queryable<RoleMenuEntity>().OrderBy(row => row.Id).ToListAsync());
-            async Task<string> Snapshot() => JsonSerializer.Serialize(new
+
+            var beforeGrants = await Grants();
+            using (var scope = fixture.App.Services.CreateScope())
             {
-                menus = await db.Queryable<GlobalMenuEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
-                endpoints = await db.Queryable<GlobalApiEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
-                bindings = await db.Queryable<GlobalMenuEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
-            });
+                var cache = scope.ServiceProvider.GetRequiredService<SystemCacheService>();
+                cache.Set(CacheConst.KeyUserMenu + "upgrade", "old");
+                cache.Set(CacheConst.KeyUserButton + "upgrade", "old");
+                await fixture.ReloadEndpointCatalogAsync();
+                Assert.Null(cache.Get<string>(CacheConst.KeyUserMenu + "upgrade"));
+                Assert.Null(cache.Get<string>(CacheConst.KeyUserButton + "upgrade"));
+                var map = cache.Get<Dictionary<string, EndpointPermissionEntry>>(CacheConst.KeyEndpointByRoute);
+                Assert.Equal(new[] { target }, map["POST api/file/uploadfilefrombase64"].BoundMenuIds.ToArray());
+                Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, definition => definition.Key == key);
+                Assert.Equal(beforeGrants, await Grants());
+                foreach (var binding in new ExpectedBinding[]
+                {
+                    new("POST api/gamerole/select", "gameRoleEntity:page"),
+                    new("POST api/gamerole/selectstring", "gameRoleEntity:page"),
+                    new("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
+                    new("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
+                    new("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
+                    new("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList"),
+                })
+                    { Assert.Equal(StableSeedId.Menu(binding.Owner), Assert.Single(map[binding.Route].BoundMenuIds)); }
+                Assert.Empty(map["POST api/gameorder/add"].BoundMenuIds);
+                Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, menu => menu.Key.StartsWith("permission:auto:"));
+                var snapshot = await Snapshot();
+                await fixture.ReloadEndpointCatalogAsync();
+                Assert.Equal(snapshot, await Snapshot());
+                Assert.Equal(beforeGrants, await Grants());
+
+                var reserved = MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds;
+                var readable = MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds;
+                var systemRole = await db.Queryable<RoleEntity>().SingleAsync(row => row.Code == CommonConst.SysAdminRole);
+                var sysGrants = (await db.Queryable<RoleMenuEntity>().Where(row => row.RoleId == systemRole.Id).Select(row => row.MenuId).ToListAsync()).ToHashSet();
+                foreach (var protectedKey in ProtectedKeys)
+                {
+                    var id = StableSeedId.Menu(protectedKey);
+                    Assert.Contains(id, reserved);
+                    Assert.DoesNotContain(id, readable);
+                    Assert.DoesNotContain(id, sysGrants);
+                }
+
+                async Task<string> Snapshot() => JsonSerializer.Serialize(new
+                {
+                    menus = await db.Queryable<GlobalMenuEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
+                    endpoints = await db.Queryable<GlobalApiEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
+                    bindings = await db.Queryable<GlobalMenuEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
+                });
+            }
         }
         finally { await fixture.DisposeAsync(); }
     }

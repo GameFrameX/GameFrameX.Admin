@@ -28,7 +28,7 @@ public sealed class StandardMutationGenerator : IIncrementalGenerator
             static (syntax, ct) => ProveForwarder(syntax, ct));
         context.RegisterSourceOutput(proofs.Where(static entry => entry != null).Collect(), static (output, entries) =>
         {
-            if (entries.IsEmpty) return;
+            if (entries.IsEmpty) { return; }
             const string proof = @"namespace GameFrameX.Core.Authorization.Contracts
 {
     internal static class ExecutedMutationProof
@@ -52,7 +52,7 @@ public sealed class StandardMutationGenerator : IIncrementalGenerator
             || call.TargetMethod.Name != "ExecuteMutationAsync" || call.TargetMethod.IsVirtual
             || !SymbolEqualityComparer.Default.Equals(call.TargetMethod.ContainingType.OriginalDefinition, policyOwner)
             || call.Instance is not IInstanceReferenceOperation || call.Arguments.Length != 3)
-            return null;
+            { return null; }
 
         // 参数求值也不能执行用户代码。只允许原始入参、与路由相同的常量、以及绑定到当前实例的私有方法组。
         if (call.Arguments[0].Value is not IParameterReferenceOperation input
@@ -60,12 +60,12 @@ public sealed class StandardMutationGenerator : IIncrementalGenerator
             || call.Arguments[1].Value.ConstantValue is not { HasValue: true, Value: string route }
             || call.Arguments[2].Value is not IDelegateCreationOperation
                { Target: IMethodReferenceOperation { Instance: IInstanceReferenceOperation, Method.DeclaredAccessibility: Accessibility.Private } })
-            return null;
+            { return null; }
 
         var post = model.Compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.HttpPostAttribute");
         if (!action.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, post)
             && a.ConstructorArguments.Length == 1 && Equals(a.ConstructorArguments[0].Value, route)))
-            return null;
+            { return null; }
 
         var type = action.ContainingType;
         var parameter = action.Parameters[0];

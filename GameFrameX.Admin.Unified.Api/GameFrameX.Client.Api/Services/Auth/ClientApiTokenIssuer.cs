@@ -100,7 +100,7 @@ public sealed class ClientApiTokenIssuer
                 .Where(x => x.IsEnabled == true && x.IsDeleted == false);
             GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity? row;
             if (candidateApplication > 0)
-                row = await query.Where(x => x.ApplicationId == candidateApplication).OrderByDescending(x => x.Id).FirstAsync();
+                { row = await query.Where(x => x.ApplicationId == candidateApplication).OrderByDescending(x => x.Id).FirstAsync(); }
             else
             {
                 var rows = await query.Take(2).ToListAsync();

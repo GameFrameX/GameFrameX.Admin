@@ -49,10 +49,10 @@ public sealed class WeChatMiniGameOrderLookup
                 var claimed = await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.LastChannelQueryAt == now)
                     .Where(row => row.Id == order.Id && row.PaymentState == PurchaseOrderPaymentState.PendingPayment &&
                         (row.LastChannelQueryAt == null || row.LastChannelQueryAt < retryBefore)).ExecuteCommandAsync(cancellationToken);
-                if (claimed != 1) continue;
+                if (claimed != 1) { continue; }
                 if (options == null || !options.EnableOrderLookup)
                 {
-                    if (options == null) LogHelper.Warning($"小游戏到期未付订单原配置不可用 order={order.Id}");
+                    if (options == null) { LogHelper.Warning($"小游戏到期未付订单原配置不可用 order={order.Id}"); }
                     await CloseUnpaidAsync(order, now, options == null ? "configUnavailable" : "lookupDisabled");
                     continue;
                 }
@@ -74,7 +74,7 @@ public sealed class WeChatMiniGameOrderLookup
                     continue;
                 }
                 if (reviewQueue is { Length: > 64 })
-                    throw new InvalidOperationException("PaymentReviewQueue 不能超过 64 个字符");
+                    { throw new InvalidOperationException("PaymentReviewQueue 不能超过 64 个字符"); }
                 await _database.Updateable<GamePurchaseOrderEntity>().SetColumns(row => new GamePurchaseOrderEntity {
                     ChannelQueryObservation = observation.Status,
                     ObservedChannelTransactionId = row.ObservedChannelTransactionId ?? observation.TransactionId,
@@ -96,14 +96,14 @@ public sealed class WeChatMiniGameOrderLookup
 
     private async Task<Observation> ObserveAsync(WeChatMiniGameOptions options, GamePurchaseOrderEntity order, CancellationToken cancellationToken)
     {
-        if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)) return new Observation("accountUnavailable");
-        if (order.MerchantScope != options.MerchantScope) return new Observation("merchantUnavailable");
+        if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)) { return new Observation("accountUnavailable"); }
+        if (order.MerchantScope != options.MerchantScope) { return new Observation("merchantUnavailable"); }
         var session = await _sessions.FindLatestAsync(order.ApplicationId, order.SourcePackageId, options.AppId, userId, cancellationToken);
         if (session == null || string.IsNullOrEmpty(session.SessionKey) || string.IsNullOrEmpty(session.OpenId) ||
-            WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId) != order.ChannelPayerDigest) return new Observation("payerUnavailable");
+            WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId) != order.ChannelPayerDigest) { return new Observation("payerUnavailable"); }
         var response = await _client.QueryAsync(options, session, order.PublicOrderId, cancellationToken);
-        if (!response.Success) return new Observation("queryUnconfirmed");
-        if (response.ProductId != order.ProductId) return new Observation("productMismatch");
+        if (!response.Success) { return new Observation("queryUnconfirmed"); }
+        if (response.ProductId != order.ProductId) { return new Observation("productMismatch"); }
         return response.PayState switch
         {
             1 => new Observation("observedUnpaid"),

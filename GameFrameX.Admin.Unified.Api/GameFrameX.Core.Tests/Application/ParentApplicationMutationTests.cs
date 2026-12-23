@@ -29,8 +29,8 @@ public sealed class ParentApplicationMutationTests
             Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GamePenaltyEntity),
                 typeof(GamePenaltyAppealEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameAppPlayerProfileEntity));
             foreach (var controller in new[] { "gameRole", "gamePenaltyAppeal", "gameRedeemCodeUseRecord" })
-                foreach (var action in new[] { "add", "update", "delete" })
-                    await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+                { foreach (var action in new[] { "add", "update", "delete" })
+                    { await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton); } }
             await ReloadEndpointCatalogAsync();
         }
     }
@@ -70,9 +70,9 @@ public sealed class ParentApplicationMutationTests
             var a = await ParentsAsync(db, fixture.ApplicationA);
             var b = await ParentsAsync(db, fixture.ApplicationB);
             if (kind == "role")
-                await CheckAsync(db, fixture, "gameRole", a.Role, b.Role,
-                    new ChangeRequest { AreaId = a.Area.Id }, new ChangeRequest { AreaId = b.Area.Id });
-            else if (kind == "appeal")
+                { await CheckAsync(db, fixture, "gameRole", a.Role, b.Role,
+                    new ChangeRequest { AreaId = a.Area.Id }, new ChangeRequest { AreaId = b.Area.Id }); }
+            else { if (kind == "appeal")
             {
                 var first = await InsertAsync(db, new GamePenaltyAppealEntity { PenaltyId = a.Penalty.Id, AppellantId = 77, Reason = "original" });
                 var second = await InsertAsync(db, new GamePenaltyAppealEntity { PenaltyId = b.Penalty.Id, AppellantId = 77, Reason = "original" });
@@ -85,7 +85,7 @@ public sealed class ParentApplicationMutationTests
                 var second = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = b.Area.Id, PlayerId = b.Role.Id, Code = "code" });
                 await CheckAsync(db, fixture, "gameRedeemCodeUseRecord", first, second,
                     new ChangeRequest { AreaId = a.Area.Id, PlayerId = a.Role.Id }, new ChangeRequest { AreaId = b.Area.Id, PlayerId = b.Role.Id });
-            }
+            } }
         }
         finally { await fixture.DisposeAsync(); }
     }
@@ -102,25 +102,31 @@ public sealed class ParentApplicationMutationTests
             var db = fixture.Database.Db;
             var a = await ParentsAsync(db, fixture.ApplicationA);
             var b = await ParentsAsync(db, fixture.ApplicationB);
-            using var client = fixture.CreateClient();
-            foreach (var pair in new[] { new { ApplicationId = fixture.ApplicationA, a.Area.Id }, new { ApplicationId = fixture.ApplicationB, b.Area.Id } })
+            using (var client = fixture.CreateClient())
             {
-                using var response = await fixture.SendAsync(client, "api/gameRole/add", AuthorizationPipelineDatabase.OperatorA,
-                    new { AreaId = pair.Id, UserId = 77, Name = "created-role", Description = "created", RoleId = "77" }, applicationId: pair.ApplicationId);
-                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-                var payload = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
-                var row = await RowAsync<GameRoleEntity>(db, payload.GetProperty("data").GetProperty("id").GetInt64());
-                Assert.Equal(pair.Id, row.AreaId);
-                Assert.Equal("created-role", row.Name);
+                foreach (var pair in new[] { new { ApplicationId = fixture.ApplicationA, a.Area.Id }, new { ApplicationId = fixture.ApplicationB, b.Area.Id } })
+                {
+                    using (var response = await fixture.SendAsync(client, "api/gameRole/add", AuthorizationPipelineDatabase.OperatorA,
+                        new { AreaId = pair.Id, UserId = 77, Name = "created-role", Description = "created", RoleId = "77" }, applicationId: pair.ApplicationId))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                        var payload = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+                        var row = await RowAsync<GameRoleEntity>(db, payload.GetProperty("data").GetProperty("id").GetInt64());
+                        Assert.Equal(pair.Id, row.AreaId);
+                        Assert.Equal("created-role", row.Name);
+                    }
+                }
+                var before = await db.Queryable<GameRoleEntity>().CountAsync();
+                foreach (var areaId in new[] { b.Area.Id, long.MaxValue })
+                {
+                    using (var denied = await fixture.SendAsync(client, "api/gameRole/add", AuthorizationPipelineDatabase.Member,
+                        new { AreaId = areaId, UserId = 77, Name = "rejected-role", Description = "rejected", RoleId = "77" }, applicationId: fixture.ApplicationA))
+                    {
+                        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+                    }
+                }
+                Assert.Equal(before, await db.Queryable<GameRoleEntity>().CountAsync());
             }
-            var before = await db.Queryable<GameRoleEntity>().CountAsync();
-            foreach (var areaId in new[] { b.Area.Id, long.MaxValue })
-            {
-                using var denied = await fixture.SendAsync(client, "api/gameRole/add", AuthorizationPipelineDatabase.Member,
-                    new { AreaId = areaId, UserId = 77, Name = "rejected-role", Description = "rejected", RoleId = "77" }, applicationId: fixture.ApplicationA);
-                Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
-            }
-            Assert.Equal(before, await db.Queryable<GameRoleEntity>().CountAsync());
         }
         finally { await fixture.DisposeAsync(); }
     }
@@ -135,39 +141,47 @@ public sealed class ParentApplicationMutationTests
             var db = fixture.Database.Db;
             var a = await ParentsAsync(db, fixture.ApplicationA);
             var original = JsonSerializer.Serialize(await RowAsync<GameRoleEntity>(db, a.Role.Id));
-            await using var other = new Npgsql.NpgsqlConnection(db.CurrentConnectionConfig.ConnectionString);
-            await other.OpenAsync();
-            await using var move = new Npgsql.NpgsqlCommand("UPDATE game_area_entity SET application_id=@app WHERE id=@id", other);
-            move.Parameters.AddWithValue("app", fixture.ApplicationB);
-            move.Parameters.AddWithValue("id", a.Area.Id);
-            await db.Ado.BeginTranAsync();
-            Task<int>? pending = null;
-            try
+            await using (var other = new Npgsql.NpgsqlConnection(db.CurrentConnectionConfig.ConnectionString))
             {
-                await new Writer<GameRoleEntity>(db, "gameRole").UpdateAsync(new ChangeRequest
-                    { Id = a.Role.Id, AreaId = a.Area.Id, RowVersion = a.Role.RowVersion }, fixture.ApplicationA, AuthorizationPipelineDatabase.Member);
-                pending = move.ExecuteNonQueryAsync();
-                await using var observer = new Npgsql.NpgsqlConnection(db.CurrentConnectionConfig.ConnectionString);
-                await observer.OpenAsync();
-                var deadline = DateTime.UtcNow.AddSeconds(10);
-                var waiting = false;
-                while (DateTime.UtcNow < deadline && !pending.IsCompleted)
+                await other.OpenAsync();
+                await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_area_entity SET application_id=@app WHERE id=@id", other))
                 {
-                    await using var activity = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=@pid AND wait_event_type='Lock')", observer);
-                    activity.Parameters.AddWithValue("pid", other.ProcessID);
-                    waiting = (bool)(await activity.ExecuteScalarAsync())!;
-                    if (waiting) break;
-                    await Task.Delay(20);
+                    move.Parameters.AddWithValue("app", fixture.ApplicationB);
+                    move.Parameters.AddWithValue("id", a.Area.Id);
+                    await db.Ado.BeginTranAsync();
+                    Task<int>? pending = null;
+                    try
+                    {
+                        await new Writer<GameRoleEntity>(db, "gameRole").UpdateAsync(new ChangeRequest
+                            { Id = a.Role.Id, AreaId = a.Area.Id, RowVersion = a.Role.RowVersion }, fixture.ApplicationA, AuthorizationPipelineDatabase.Member);
+                        pending = move.ExecuteNonQueryAsync();
+                        await using (var observer = new Npgsql.NpgsqlConnection(db.CurrentConnectionConfig.ConnectionString))
+                        {
+                            await observer.OpenAsync();
+                            var deadline = DateTime.UtcNow.AddSeconds(10);
+                            var waiting = false;
+                            while (DateTime.UtcNow < deadline && !pending.IsCompleted)
+                            {
+                                await using (var activity = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=@pid AND wait_event_type='Lock')", observer))
+                                {
+                                    activity.Parameters.AddWithValue("pid", other.ProcessID);
+                                    waiting = (bool)(await activity.ExecuteScalarAsync())!;
+                                    if (waiting) { break; }
+                                    await Task.Delay(20);
+                                }
+                            }
+                            Assert.True(waiting, "The parent application change must wait on the mutation's database row lock.");
+                        }
+                    }
+                    finally
+                    {
+                        await db.Ado.RollbackTranAsync();
+                        if (pending != null) { Assert.Equal(1, await pending); }
+                    }
+                    Assert.Equal(original, JsonSerializer.Serialize(await RowAsync<GameRoleEntity>(db, a.Role.Id)));
+                    Assert.Equal(fixture.ApplicationB, (await RowAsync<GameAreaEntity>(db, a.Area.Id)).ApplicationId);
                 }
-                Assert.True(waiting, "The parent application change must wait on the mutation's database row lock.");
             }
-            finally
-            {
-                await db.Ado.RollbackTranAsync();
-                if (pending != null) Assert.Equal(1, await pending);
-            }
-            Assert.Equal(original, JsonSerializer.Serialize(await RowAsync<GameRoleEntity>(db, a.Role.Id)));
-            Assert.Equal(fixture.ApplicationB, (await RowAsync<GameAreaEntity>(db, a.Area.Id)).ApplicationId);
         }
         finally { await fixture.DisposeAsync(); }
     }
@@ -222,21 +236,33 @@ public sealed class ParentApplicationMutationTests
         Assert.Equal(beforeB, JsonSerializer.Serialize(await RowAsync<T>(db, b.Id)));
 
         // 实际 MVC 服务动作：B 只读、零成员、A 定位 B 原行均拒绝，随后 A/B 正常删除。
-        using var client = fixture.CreateClient();
-        using var reader = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Member, new { Id = b.Id }, applicationId: fixture.ApplicationB);
-        Assert.Equal(HttpStatusCode.Forbidden, reader.StatusCode);
-        using var outsider = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Outsider, new { Id = a.Id }, applicationId: fixture.ApplicationA);
-        Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
-        using var cross = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Member, new { Id = b.Id }, applicationId: fixture.ApplicationA);
-        Assert.Equal(HttpStatusCode.NotFound, cross.StatusCode);
-        Assert.Equal(beforeA, JsonSerializer.Serialize(await RowAsync<T>(db, a.Id)));
-        Assert.Equal(beforeB, JsonSerializer.Serialize(await RowAsync<T>(db, b.Id)));
-        using var deletedA = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Member, new { Id = a.Id }, applicationId: fixture.ApplicationA);
-        Assert.Equal(HttpStatusCode.OK, deletedA.StatusCode);
-        using var deletedB = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.OperatorA, new { Id = b.Id }, applicationId: fixture.ApplicationB);
-        Assert.Equal(HttpStatusCode.OK, deletedB.StatusCode);
-        Assert.True((await RowAsync<T>(db, a.Id)).IsDeleted);
-        Assert.True((await RowAsync<T>(db, b.Id)).IsDeleted);
+        using (var client = fixture.CreateClient())
+        {
+            using (var reader = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Member, new { Id = b.Id }, applicationId: fixture.ApplicationB))
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, reader.StatusCode);
+                using (var outsider = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Outsider, new { Id = a.Id }, applicationId: fixture.ApplicationA))
+                {
+                    Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
+                    using (var cross = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Member, new { Id = b.Id }, applicationId: fixture.ApplicationA))
+                    {
+                        Assert.Equal(HttpStatusCode.NotFound, cross.StatusCode);
+                        Assert.Equal(beforeA, JsonSerializer.Serialize(await RowAsync<T>(db, a.Id)));
+                        Assert.Equal(beforeB, JsonSerializer.Serialize(await RowAsync<T>(db, b.Id)));
+                        using (var deletedA = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.Member, new { Id = a.Id }, applicationId: fixture.ApplicationA))
+                        {
+                            Assert.Equal(HttpStatusCode.OK, deletedA.StatusCode);
+                            using (var deletedB = await fixture.SendAsync(client, "api/" + controller + "/delete", AuthorizationPipelineDatabase.OperatorA, new { Id = b.Id }, applicationId: fixture.ApplicationB))
+                            {
+                                Assert.Equal(HttpStatusCode.OK, deletedB.StatusCode);
+                                Assert.True((await RowAsync<T>(db, a.Id)).IsDeleted);
+                                Assert.True((await RowAsync<T>(db, b.Id)).IsDeleted);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private static async Task AssertNotFoundAsync(Func<Task> action)
@@ -263,7 +289,7 @@ public sealed class ParentApplicationMutationTests
     private static async Task<T> InsertAsync<T>(ISqlSugarClient db, T entity) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.PropertyType == typeof(string) && p.CanWrite))
-            if (property.GetValue(entity) == null) property.SetValue(entity, string.Empty);
+            { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
         await db.Insertable(entity).ExecuteCommandAsync();
         return entity;
     }

@@ -409,26 +409,28 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var application = await _host.SeedApplicationAsync("ROMA");
         var role = await TemplateAsync("MAIL");
-        using var session = _host.CreateSession();
-        session.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
-        await session.Db.Ado.BeginTranAsync();
-        try
+        using (var session = _host.CreateSession())
         {
-            await session.Members.GrantAsync(new ApplicationMemberChangeRequest
+            session.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+            await session.Db.Ado.BeginTranAsync();
+            try
             {
-                ApplicationId = application,
-                UserId = ApplicationTestHost.Member,
-                RoleIds = new List<long> { role },
-            });
-            Assert.True(await session.Db.Queryable<ApplicationMemberEntity>()
-                .AnyAsync(member => member.ApplicationId == application && member.UserId == ApplicationTestHost.Member));
-        }
-        finally
-        {
-            await session.Db.Ado.RollbackTranAsync();
-        }
+                await session.Members.GrantAsync(new ApplicationMemberChangeRequest
+                {
+                    ApplicationId = application,
+                    UserId = ApplicationTestHost.Member,
+                    RoleIds = new List<long> { role },
+                });
+                Assert.True(await session.Db.Queryable<ApplicationMemberEntity>()
+                    .AnyAsync(member => member.ApplicationId == application && member.UserId == ApplicationTestHost.Member));
+            }
+            finally
+            {
+                await session.Db.Ado.RollbackTranAsync();
+            }
 
-        Assert.Empty(await _host.MemberRoleIdsAsync(application, ApplicationTestHost.Member));
+            Assert.Empty(await _host.MemberRoleIdsAsync(application, ApplicationTestHost.Member));
+        }
     }
 
     [Fact]

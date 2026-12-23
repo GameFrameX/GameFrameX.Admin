@@ -72,11 +72,11 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var context = _httpContextAccessor.HttpContext;
         var packageId = ResolveCurrentPackageId(context, _database);
         // 无有效分包时不能退回全局配置；应用配置必须与分包归属一致。
-        if (!packageId.HasValue) return Array.Empty<IPaymentOptionSetting>();
+        if (!packageId.HasValue) { return Array.Empty<IPaymentOptionSetting>(); }
         var configs = GetPaymentConfigs(normalizedChannel, packageId);
         if (context != null && (context.Items.ContainsKey(PublicCallbackRouteContext.ItemKey) ||
                                 context.Request.RouteValues.ContainsKey("appId")))
-            return GetCallbackVersions(context, packageId.Value, normalizedChannel, configs);
+            { return GetCallbackVersions(context, packageId.Value, normalizedChannel, configs); }
         if (context != null && context.Items.ContainsKey(PaymentIsSandboxKey))
         {
             context.Items.Remove(BoundVersion);
@@ -87,11 +87,11 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
                     v.Id == config.CurrentVersionId && v.ConfigId == config.Id && v.ApplicationId == config.ApplicationId &&
                     v.PackageId == config.PackageId && v.PayChannel == normalizedChannel && v.IsSandbox == config.IsSandbox &&
                     v.RevokedTime == null && v.SupersededTime == null && v.IsDeleted == false);
-                if (bound == null) return Array.Empty<IPaymentOptionSetting>();
+                if (bound == null) { return Array.Empty<IPaymentOptionSetting>(); }
                 var plain = PaymentConfigCrypto.DecryptConfigJson(normalizedChannel, bound.ConfigJson);
-                if (PaymentVersions.Fingerprint(normalizedChannel, plain) != bound.MerchantFingerprint) return Array.Empty<IPaymentOptionSetting>();
+                if (PaymentVersions.Fingerprint(normalizedChannel, plain) != bound.MerchantFingerprint) { return Array.Empty<IPaymentOptionSetting>(); }
                 var option = DeserializeOptionSetting(normalizedChannel, plain);
-                if (option == null) return Array.Empty<IPaymentOptionSetting>();
+                if (option == null) { return Array.Empty<IPaymentOptionSetting>(); }
                 context.Items[BoundVersion] = bound.Id;
                 return new[] { NormalizeCallbackNotifyUrl(normalizedChannel, option, packageId) };
             }
@@ -145,10 +145,10 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var environments = GetRequestedEnvironments(context);
         var packageIdValue = packageId.GetValueOrDefault();
         var package = db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageIdValue && x.IsEnabled == true && x.IsDeleted == false);
-        if (package == null || package.ApplicationId <= 0) return new List<GamePaymentConfigEntity>();
+        if (package == null || package.ApplicationId <= 0) { return new List<GamePaymentConfigEntity>(); }
         var applicationId = package.ApplicationId;
         var effective = ResolveEffectivePackage(db, package);
-        if (effective == null) return new List<GamePaymentConfigEntity>();
+        if (effective == null) { return new List<GamePaymentConfigEntity>(); }
         var effectiveId = effective.Id;
         var query = db.Queryable<GamePaymentConfigEntity>()
                       .Where(u => u.ApplicationId == applicationId && u.PayChannel == channelName && u.IsEnabled == true &&
@@ -188,9 +188,9 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         foreach (var version in versions)
         {
             var plain = PaymentConfigCrypto.DecryptConfigJson(channel, version.ConfigJson);
-            if (PaymentVersions.Fingerprint(channel, plain) != version.MerchantFingerprint) continue;
+            if (PaymentVersions.Fingerprint(channel, plain) != version.MerchantFingerprint) { continue; }
             var setting = DeserializeOptionSetting(channel, plain);
-            if (setting != null) proof.Options.Add(setting, version);
+            if (setting != null) { proof.Options.Add(setting, version); }
         }
         if (proof.Options.Count == 0)
         {
@@ -206,12 +206,12 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 
     internal static IPaymentOptionSetting? ForOriginalOrder(ISqlSugarClient database, GameOrderEntity order, string channel)
     {
-        if (order.PaymentConfigVersionId is not > 0) return null;
+        if (order.PaymentConfigVersionId is not > 0) { return null; }
         var version = database.Queryable<GamePaymentConfigVersionEntity>().ClearFilter()
             .First(v => v.Id == order.PaymentConfigVersionId && v.ApplicationId == order.ApplicationId &&
                 v.PackageId == order.EffectivePackageId && v.PayChannel == channel && v.IsSandbox == order.IsSandbox &&
                 v.RevokedTime == null && v.IsDeleted == false);
-        if (version == null) return null;
+        if (version == null) { return null; }
         var plain = PaymentConfigCrypto.DecryptConfigJson(channel, version.ConfigJson);
         return PaymentVersions.Fingerprint(channel, plain) == version.MerchantFingerprint
             ? DeserializeOptionSetting(channel, plain) : null;
@@ -291,7 +291,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     /// <summary>按已验证应用约束分包；分包只取服务端已核对的上下文（回调路由或下单入口写入 Items），缺分包时不回退。</summary>
     private static long? ResolveCurrentPackageId(HttpContext? context, ISqlSugarClient db)
     {
-        if (context == null) return null;
+        if (context == null) { return null; }
         long? applicationId = null;
         if (context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem)
             || context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedLegacySignatureItem))
@@ -300,7 +300,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
             catch (BadHttpRequestException) { return null; }
         }
         var packageId = GetCurrentPackageId(context);
-        if (!packageId.HasValue) return null;
+        if (!packageId.HasValue) { return null; }
         var package = db.Queryable<GameAppPackageEntity>().First(u => u.Id == packageId.Value && u.IsEnabled == true);
         return PackageMatchesScope(package) && (!applicationId.HasValue || package.ApplicationId == applicationId.Value) ? packageId : null;
     }
@@ -359,25 +359,25 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     internal static GameAppPackageEntity? ResolveEffectivePackage(ISqlSugarClient db, GameAppPackageEntity source, out string reason)
     {
         reason = PaymentPackageScope.RejectedMessage;
-        if (!PackageMatchesScope(source)) return null;
-        if (source.PlatformInheritanceMode == InheritanceModeEnum.Override) return source;
+        if (!PackageMatchesScope(source)) { return null; }
+        if (source.PlatformInheritanceMode == InheritanceModeEnum.Override) { return source; }
         reason = "分包已关闭支付";
-        if (source.PlatformInheritanceMode != InheritanceModeEnum.Inherit) return null;
+        if (source.PlatformInheritanceMode != InheritanceModeEnum.Inherit) { return null; }
         reason = "继承与自有配置冲突";
-        if (db.Queryable<GamePaymentConfigEntity>().ClearFilter().Any(x => x.PackageId == source.Id && x.IsDeleted == false)) return null;
+        if (db.Queryable<GamePaymentConfigEntity>().ClearFilter().Any(x => x.PackageId == source.Id && x.IsDeleted == false)) { return null; }
         reason = "继承不成立";
-        if (source.PackageKind != PackageKindEnum.Derived || source.ParentPackageId is not > 0 || source.ParentPackageId == source.Id) return null;
+        if (source.PackageKind != PackageKindEnum.Derived || source.ParentPackageId is not > 0 || source.ParentPackageId == source.Id) { return null; }
         var parentId = source.ParentPackageId.Value;
         var parent = db.Queryable<GameAppPackageEntity>().ClearFilter().First(x => x.Id == parentId && x.ApplicationId == source.ApplicationId);
         if (parent == null || parent.ParentPackageId != null || parent.PackageKind == PackageKindEnum.Derived ||
-            parent.PlatformInheritanceMode == InheritanceModeEnum.Inherit) return null;
+            parent.PlatformInheritanceMode == InheritanceModeEnum.Inherit) { return null; }
         reason = "母包支付已关闭";
         return PackageMatchesScope(parent) && parent.PlatformInheritanceMode == InheritanceModeEnum.Override ? parent : null;
     }
 
     internal static string MissingReason(ISqlSugarClient db, GameAppPackageEntity source, string channel, bool sandbox)
     {
-        if (source.PlatformInheritanceMode == InheritanceModeEnum.Inherit) return "母包缺配置";
+        if (source.PlatformInheritanceMode == InheritanceModeEnum.Inherit) { return "母包缺配置"; }
         return db.Queryable<GamePaymentConfigEntity>().ClearFilter().Any(c => c.PackageId == source.Id && c.ApplicationId == source.ApplicationId &&
             c.PayChannel == channel && c.IsSandbox == sandbox && c.IsDeleted == false && c.IsEnabled == false) ? "支付配置已停用" : "缺配置";
     }

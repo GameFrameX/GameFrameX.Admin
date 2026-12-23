@@ -51,119 +51,129 @@ public sealed class ApplicationDeliveryAttributionTests
     [Fact]
     public async Task Startup_DefaultFallbacksStayInRegisteredApplication_UnknownPackageFails()
     {
-        using var db = Fixture();
-        foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
+        using (var db = Fixture())
         {
-            var owner = entry.Owner;
-            var package = entry.Package;
-            db.SeedPackage(owner + 10, "default", owner);
-            var release = db.SeedAppVersion(owner + 1, "default", owner);
-            release.ApplicationId = owner;
-            release.Platform = release.OldVersion = release.Language = release.Channel = "default";
-            release.DownloadUrl = $"https://example.test/{owner}";
-            db.MainDb.Updateable(release).ExecuteCommand();
-            var asset = db.SeedAssetPackageVersion(owner + 2, "default", owner);
-            asset.ApplicationId = owner;
-            asset.Platform = asset.AppVersion = asset.Language = asset.Channel = "default";
-            asset.ResourceVersion = owner.ToString();
-            db.MainDb.Updateable(asset).ExecuteCommand();
-            var remote = db.SeedRemoteConfig(owner + 3, "default", owner.ToString(), owner);
-            remote.ApplicationId = owner;
-            remote.Platform = remote.AppVersion = remote.Language = remote.Channel = "default";
-            db.MainDb.Updateable(remote).ExecuteCommand();
+            foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
+            {
+                var owner = entry.Owner;
+                var package = entry.Package;
+                db.SeedPackage(owner + 10, "default", owner);
+                var release = db.SeedAppVersion(owner + 1, "default", owner);
+                release.ApplicationId = owner;
+                release.Platform = release.OldVersion = release.Language = release.Channel = "default";
+                release.DownloadUrl = $"https://example.test/{owner}";
+                db.MainDb.Updateable(release).ExecuteCommand();
+                var asset = db.SeedAssetPackageVersion(owner + 2, "default", owner);
+                asset.ApplicationId = owner;
+                asset.Platform = asset.AppVersion = asset.Language = asset.Channel = "default";
+                asset.ResourceVersion = owner.ToString();
+                db.MainDb.Updateable(asset).ExecuteCommand();
+                var remote = db.SeedRemoteConfig(owner + 3, "default", owner.ToString(), owner);
+                remote.ApplicationId = owner;
+                remote.Platform = remote.AppVersion = remote.Language = remote.Channel = "default";
+                db.MainDb.Updateable(remote).ExecuteCommand();
+            }
+            var resolver = new GameAppPackageResolver(db.MainDb);
+            var versions = new GameAppVersionController(db.Repository<GameAppReleaseVersionEntity>(), new AppVersionFallbackMatcher(db.Repository<GameAppReleaseVersionEntity>(), resolver));
+            var assets = Assets(db, resolver);
+            var config = new GameRemoteConfigController(db.Repository<GameAppRemoteConfigEntity>(), new RemoteConfigDeliveryService(db.Repository<GameAppRemoteConfigEntity>(), resolver));
+            db.AttachContext(config);
+            using (var server = Client(db))
+            {
+                using (var client = server.CreateClient())
+                {
+                    foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
+                    {
+                        var owner = entry.Owner;
+                        var package = entry.Package;
+                        Assert.Equal($"https://example.test/{owner}", Data(await versions.GetInfo(new GameAppVersionRequest { PackageName = package, Platform = "ios" })).GetProperty("AppDownloadUrl").GetString());
+                        Assert.Equal(owner.ToString(), Data(await assets.GetInfo(new AssetPackageVersionRequest { PackageName = package, Platform = "ios", AssetPackageName = "main" })).GetProperty("Version").GetString());
+                        Assert.Equal(owner.ToString(), Data(await config.GetInfo(new RemoteConfigRequest { PackageName = package, Platform = "ios" })).GetProperty("Content").GetString());
+                        var body = new { PackageName = package, Platform = "ios", AppVersion = "1", Language = "zh-CN", Channel = "official", AssetPackageName = "main" };
+                        Assert.Equal($"https://example.test/{owner}", (await HttpData(await client.PostAsJsonAsync("/api/GameAppVersion/GetInfo", body))).GetProperty("AppDownloadUrl").GetString());
+                        Assert.Equal(owner.ToString(), (await HttpData(await client.PostAsJsonAsync("/api/GameAssetPackageVersion/GetInfo", body))).GetProperty("Version").GetString());
+                        Assert.Equal(owner.ToString(), (await HttpData(await client.PostAsJsonAsync("/api/GameRemoteConfig/GetInfo", body))).GetProperty("Content").GetString());
+                    }
+                    Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await versions.GetInfo(new GameAppVersionRequest { PackageName = "unknown" }))));
+                    Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await assets.GetInfo(new AssetPackageVersionRequest { PackageName = "unknown" }))));
+                    Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await config.GetInfo(new RemoteConfigRequest { PackageName = "unknown" }))));
+                }
+            }
         }
-        var resolver = new GameAppPackageResolver(db.MainDb);
-        var versions = new GameAppVersionController(db.Repository<GameAppReleaseVersionEntity>(), new AppVersionFallbackMatcher(db.Repository<GameAppReleaseVersionEntity>(), resolver));
-        var assets = Assets(db, resolver);
-        var config = new GameRemoteConfigController(db.Repository<GameAppRemoteConfigEntity>(), new RemoteConfigDeliveryService(db.Repository<GameAppRemoteConfigEntity>(), resolver));
-        db.AttachContext(config);
-        using var server = Client(db);
-        using var client = server.CreateClient();
-        foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
-        {
-            var owner = entry.Owner;
-            var package = entry.Package;
-            Assert.Equal($"https://example.test/{owner}", Data(await versions.GetInfo(new GameAppVersionRequest { PackageName = package, Platform = "ios" })).GetProperty("AppDownloadUrl").GetString());
-            Assert.Equal(owner.ToString(), Data(await assets.GetInfo(new AssetPackageVersionRequest { PackageName = package, Platform = "ios", AssetPackageName = "main" })).GetProperty("Version").GetString());
-            Assert.Equal(owner.ToString(), Data(await config.GetInfo(new RemoteConfigRequest { PackageName = package, Platform = "ios" })).GetProperty("Content").GetString());
-            var body = new { PackageName = package, Platform = "ios", AppVersion = "1", Language = "zh-CN", Channel = "official", AssetPackageName = "main" };
-            Assert.Equal($"https://example.test/{owner}", (await HttpData(await client.PostAsJsonAsync("/api/GameAppVersion/GetInfo", body))).GetProperty("AppDownloadUrl").GetString());
-            Assert.Equal(owner.ToString(), (await HttpData(await client.PostAsJsonAsync("/api/GameAssetPackageVersion/GetInfo", body))).GetProperty("Version").GetString());
-            Assert.Equal(owner.ToString(), (await HttpData(await client.PostAsJsonAsync("/api/GameRemoteConfig/GetInfo", body))).GetProperty("Content").GetString());
-        }
-        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await versions.GetInfo(new GameAppVersionRequest { PackageName = "unknown" }))));
-        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await assets.GetInfo(new AssetPackageVersionRequest { PackageName = "unknown" }))));
-        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await config.GetInfo(new RemoteConfigRequest { PackageName = "unknown" }))));
     }
 
     [Fact]
     public void PackageOwnership_AmbiguousNamesAndCrossApplicationParentsNeverFallback()
     {
-        using var db = Fixture();
-        var master = db.MainDb.Queryable<GameAppPackageEntity>().Single(p => p.Id == 22);
-        master.PackageKind = GameFrameX.Entity.Enum.PackageKindEnum.Master;
-        db.MainDb.Updateable(master).ExecuteCommand();
-        var child = db.MainDb.Queryable<GameAppPackageEntity>().Single(p => p.Id == 11);
-        child.ParentPackageId = master.Id;
-        child.PlatformInheritanceMode = GameFrameX.Entity.Enum.InheritanceModeEnum.Inherit;
-        db.MainDb.Updateable(child).ExecuteCommand();
-        var resolver = new GameAppPackageResolver(db.MainDb);
-        Assert.Equal("pkg-a", resolver.Resolve("pkg-a"));
-        db.SeedPackage(33, "pkg-a", 220);
-        Assert.Null(resolver.ResolveApplicationId("pkg-a"));
-        Assert.Equal("pkg-a", resolver.Resolve("pkg-a"));
-        Assert.Null(resolver.ResolveApplicationId("missing"));
-        Assert.Null(resolver.ResolveApplicationId(null));
+        using (var db = Fixture())
+        {
+            var master = db.MainDb.Queryable<GameAppPackageEntity>().Single(p => p.Id == 22);
+            master.PackageKind = GameFrameX.Entity.Enum.PackageKindEnum.Master;
+            db.MainDb.Updateable(master).ExecuteCommand();
+            var child = db.MainDb.Queryable<GameAppPackageEntity>().Single(p => p.Id == 11);
+            child.ParentPackageId = master.Id;
+            child.PlatformInheritanceMode = GameFrameX.Entity.Enum.InheritanceModeEnum.Inherit;
+            db.MainDb.Updateable(child).ExecuteCommand();
+            var resolver = new GameAppPackageResolver(db.MainDb);
+            Assert.Equal("pkg-a", resolver.Resolve("pkg-a"));
+            db.SeedPackage(33, "pkg-a", 220);
+            Assert.Null(resolver.ResolveApplicationId("pkg-a"));
+            Assert.Equal("pkg-a", resolver.Resolve("pkg-a"));
+            Assert.Null(resolver.ResolveApplicationId("missing"));
+            Assert.Null(resolver.ResolveApplicationId(null));
+        }
     }
 
     [Fact]
     public async Task SignedDelivery_AnnouncementsAreasDevicesAndSwitchesStayInApplication()
     {
-        using var db = Fixture();
-        foreach (var owner in new[] { 110L, 220L })
+        using (var db = Fixture())
         {
-            var category = db.SeedAreaClassify(owner + 1, owner);
-            var area = db.SeedArea(owner + 2, category.Id); area.ApplicationId = owner; db.MainDb.Updateable(area).ExecuteCommand();
-            db.SeedAnnouncement(owner + 3, null, "default", owner.ToString(), applicationId: owner);
-            db.SeedAnnouncement(owner + 4, area.Id, "default", $"area-{owner}");
-            db.SeedFeatureSwitch(Switch(owner));
+            foreach (var owner in new[] { 110L, 220L })
+            {
+                var category = db.SeedAreaClassify(owner + 1, owner);
+                var area = db.SeedArea(owner + 2, category.Id); area.ApplicationId = owner; db.MainDb.Updateable(area).ExecuteCommand();
+                db.SeedAnnouncement(owner + 3, null, "default", owner.ToString(), applicationId: owner);
+                db.SeedAnnouncement(owner + 4, area.Id, "default", $"area-{owner}");
+                db.SeedFeatureSwitch(Switch(owner));
+            }
+            var resolver = new GameAppPackageResolver(db.MainDb);
+            var announcements = new GameAnnouncementController(db.Repository<GameAnnouncementEntity>());
+            var areas = new GameAreaController(db.Repository<GameAreaEntity>(), FakeOptionsProvider.WithAreaPolicy(false));
+            var devices = Assets(db, resolver);
+            var switches = new GameFeatureSwitchController(new FeatureSwitchDeliveryResolver(db.Repository<GameAppFeatureSwitchEntity>()), resolver);
+            long? firstDevice = null;
+            foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
+            {
+                var owner = entry.Owner;
+                var package = entry.Package;
+                foreach (var controller in new Controller[] { announcements, areas, devices, switches }) { Trusted(db, controller, owner); }
+                Assert.Equal(owner.ToString(), Data(await announcements.List(new GameAnnouncementListRequest()))[0].GetProperty("Title").GetString());
+                var local = Data(await announcements.ListByAreaId(new GameAnnouncementListRequest { Id = owner + 2 }));
+                Assert.Equal(2, local.GetArrayLength());
+                Assert.Equal($"area-{owner}", local[0].GetProperty("Title").GetString());
+                var result = Data(await areas.GetAreaList(new GameAreaGetAreaListRequest { PackageName = package }));
+                Assert.Single(result.EnumerateArray());
+                Assert.Equal(owner + 2, result[0].GetProperty("GameAreaList")[0].GetProperty("Id").GetInt64());
+                var device = Data(await devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "same-device" })).GetProperty("DeviceId").GetInt64();
+                Assert.Equal(device, Data(await devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "same-device" })).GetProperty("DeviceId").GetInt64());
+                if (firstDevice.HasValue) { Assert.NotEqual(firstDevice.Value, device); }
+                firstDevice = device;
+                Assert.Equal(owner.ToString(), Data(await switches.GetInfo(new FeatureSwitchRequest { PackageName = package })).GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
+            }
+            db.SeedPackage(33, "pkg-a", 220);
+            Trusted(db, switches, 110);
+            Assert.Equal("110", Data(await switches.GetInfo(new FeatureSwitchRequest { PackageName = "pkg-a" })).GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
+            Trusted(db, announcements, 110);
+            Assert.Equal(404, (await Assert.ThrowsAsync<BadHttpRequestException>(() => announcements.ListByAreaId(new GameAnnouncementListRequest { Id = 222 }))).StatusCode);
+            Trusted(db, areas, 110);
+            Assert.Equal(404, (await Assert.ThrowsAsync<BadHttpRequestException>(() => areas.GetAreaList(new GameAreaGetAreaListRequest { PackageName = "pkg-b" }))).StatusCode);
+            Trusted(db, switches, 110);
+            Assert.Equal(404, (await Assert.ThrowsAsync<BadHttpRequestException>(() => switches.GetInfo(new FeatureSwitchRequest { PackageName = "pkg-b" }))).StatusCode);
+            db.AttachContext(devices);
+            Assert.Equal(403, (await Assert.ThrowsAsync<BadHttpRequestException>(() => devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "unowned" }))).StatusCode);
+            Assert.Equal(2, db.MainDb.Queryable<GameAppDeviceEntity>().Count());
         }
-        var resolver = new GameAppPackageResolver(db.MainDb);
-        var announcements = new GameAnnouncementController(db.Repository<GameAnnouncementEntity>());
-        var areas = new GameAreaController(db.Repository<GameAreaEntity>(), FakeOptionsProvider.WithAreaPolicy(false));
-        var devices = Assets(db, resolver);
-        var switches = new GameFeatureSwitchController(new FeatureSwitchDeliveryResolver(db.Repository<GameAppFeatureSwitchEntity>()), resolver);
-        long? firstDevice = null;
-        foreach (var entry in new[] { new { Owner = 110L, Package = "pkg-a" }, new { Owner = 220L, Package = "pkg-b" } })
-        {
-            var owner = entry.Owner;
-            var package = entry.Package;
-            foreach (var controller in new Controller[] { announcements, areas, devices, switches }) Trusted(db, controller, owner);
-            Assert.Equal(owner.ToString(), Data(await announcements.List(new GameAnnouncementListRequest()))[0].GetProperty("Title").GetString());
-            var local = Data(await announcements.ListByAreaId(new GameAnnouncementListRequest { Id = owner + 2 }));
-            Assert.Equal(2, local.GetArrayLength());
-            Assert.Equal($"area-{owner}", local[0].GetProperty("Title").GetString());
-            var result = Data(await areas.GetAreaList(new GameAreaGetAreaListRequest { PackageName = package }));
-            Assert.Single(result.EnumerateArray());
-            Assert.Equal(owner + 2, result[0].GetProperty("GameAreaList")[0].GetProperty("Id").GetInt64());
-            var device = Data(await devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "same-device" })).GetProperty("DeviceId").GetInt64();
-            Assert.Equal(device, Data(await devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "same-device" })).GetProperty("DeviceId").GetInt64());
-            if (firstDevice.HasValue) Assert.NotEqual(firstDevice.Value, device);
-            firstDevice = device;
-            Assert.Equal(owner.ToString(), Data(await switches.GetInfo(new FeatureSwitchRequest { PackageName = package })).GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
-        }
-        db.SeedPackage(33, "pkg-a", 220);
-        Trusted(db, switches, 110);
-        Assert.Equal("110", Data(await switches.GetInfo(new FeatureSwitchRequest { PackageName = "pkg-a" })).GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
-        Trusted(db, announcements, 110);
-        Assert.Equal(404, (await Assert.ThrowsAsync<BadHttpRequestException>(() => announcements.ListByAreaId(new GameAnnouncementListRequest { Id = 222 }))).StatusCode);
-        Trusted(db, areas, 110);
-        Assert.Equal(404, (await Assert.ThrowsAsync<BadHttpRequestException>(() => areas.GetAreaList(new GameAreaGetAreaListRequest { PackageName = "pkg-b" }))).StatusCode);
-        Trusted(db, switches, 110);
-        Assert.Equal(404, (await Assert.ThrowsAsync<BadHttpRequestException>(() => switches.GetInfo(new FeatureSwitchRequest { PackageName = "pkg-b" }))).StatusCode);
-        db.AttachContext(devices);
-        Assert.Equal(403, (await Assert.ThrowsAsync<BadHttpRequestException>(() => devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "unowned" }))).StatusCode);
-        Assert.Equal(2, db.MainDb.Queryable<GameAppDeviceEntity>().Count());
     }
 
     [Theory]
@@ -171,53 +181,65 @@ public sealed class ApplicationDeliveryAttributionTests
     [InlineData("release")]
     public async Task Hub_HttpHmac_ReportRetryIsOwned_CrossPackageUnknownOwnerAndReplayFail(string reportType)
     {
-        using var db = Fixture();
-        SeedMachine(db, 110, "machine-a");
-        SeedMachine(db, 220, "machine-b");
-        SeedMachine(db, 999, "machine-unknown");
-        using var server = Hub(db);
-        using var client = server.CreateClient();
-        var request = new PackageBuildReportRequest { PackageId = 11, ReportType = reportType, AppVersion = "1", AssetPackageName = "main", ResourceVersion = "2", RootPath = "https://example.test/assets", DownloadUrl = "https://example.test/release", Language = "default" };
-        var first = Signed("/api/PackageBuildReport/Report", request, "machine-a");
-        var signature = first.Headers.GetValues("Signature").Single();
-        Assert.Equal(0, await Code(await client.SendAsync(first)));
-        Assert.Equal(0, await Code(await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-a"))));
-        var replay = Signed("/api/PackageBuildReport/Report", request, "machine-a");
-        replay.Headers.Remove("Signature"); replay.Headers.Add("Signature", signature);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(replay)).StatusCode);
-        request.PackageId = 22;
-        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-a"))).StatusCode);
-        Assert.Equal(0, db.MainDb.Queryable<GameAppAssetPackageVersionEntity>().Count(x => x.ApplicationId == 220));
-        Assert.Equal(0, db.MainDb.Queryable<GameAppReleaseVersionEntity>().Count(x => x.ApplicationId == 220));
-        Assert.Equal(0, await Code(await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-b"))));
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-unknown"))).StatusCode);
-        if (reportType == "asset") Assert.Equal(new[] { 110L, 220L }, db.MainDb.Queryable<GameAppAssetPackageVersionEntity>().OrderBy(x => x.ApplicationId).ToList().Select(x => x.ApplicationId));
-        else Assert.Equal(new[] { 110L, 220L }, db.MainDb.Queryable<GameAppReleaseVersionEntity>().OrderBy(x => x.ApplicationId).ToList().Select(x => x.ApplicationId));
+        using (var db = Fixture())
+        {
+            SeedMachine(db, 110, "machine-a");
+            SeedMachine(db, 220, "machine-b");
+            SeedMachine(db, 999, "machine-unknown");
+            using (var server = Hub(db))
+            {
+                using (var client = server.CreateClient())
+                {
+                    var request = new PackageBuildReportRequest { PackageId = 11, ReportType = reportType, AppVersion = "1", AssetPackageName = "main", ResourceVersion = "2", RootPath = "https://example.test/assets", DownloadUrl = "https://example.test/release", Language = "default" };
+                    var first = Signed("/api/PackageBuildReport/Report", request, "machine-a");
+                    var signature = first.Headers.GetValues("Signature").Single();
+                    Assert.Equal(0, await Code(await client.SendAsync(first)));
+                    Assert.Equal(0, await Code(await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-a"))));
+                    var replay = Signed("/api/PackageBuildReport/Report", request, "machine-a");
+                    replay.Headers.Remove("Signature"); replay.Headers.Add("Signature", signature);
+                    Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(replay)).StatusCode);
+                    request.PackageId = 22;
+                    Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-a"))).StatusCode);
+                    Assert.Equal(0, db.MainDb.Queryable<GameAppAssetPackageVersionEntity>().Count(x => x.ApplicationId == 220));
+                    Assert.Equal(0, db.MainDb.Queryable<GameAppReleaseVersionEntity>().Count(x => x.ApplicationId == 220));
+                    Assert.Equal(0, await Code(await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-b"))));
+                    Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-unknown"))).StatusCode);
+                    if (reportType == "asset") { Assert.Equal(new[] { 110L, 220L }, db.MainDb.Queryable<GameAppAssetPackageVersionEntity>().OrderBy(x => x.ApplicationId).ToList().Select(x => x.ApplicationId)); }
+                    else { Assert.Equal(new[] { 110L, 220L }, db.MainDb.Queryable<GameAppReleaseVersionEntity>().OrderBy(x => x.ApplicationId).ToList().Select(x => x.ApplicationId)); }
+                }
+            }
+        }
     }
 
     [Fact]
     public async Task Hub_HttpHmac_SyncOnlyOwnConfigurationAndVersion()
     {
-        using var db = Fixture();
-        SeedMachine(db, 110, "machine-a"); SeedMachine(db, 220, "machine-b");
-        SeedMachine(db, 999, "machine-unknown");
-        db.SeedFeatureSwitch(Switch(110)); db.SeedFeatureSwitch(Switch(220));
-        using var server = Hub(db); using var client = server.CreateClient();
-        var first = await HttpData(await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-a")));
-        Assert.Equal("110", first.GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
-        var version = first.GetProperty("Version").GetString();
-        db.MainDb.Updateable<GameAppFeatureSwitchEntity>().SetColumns(x => x.ValueJson == "changed").Where(x => x.ApplicationId == 220).ExecuteCommand();
-        var next = await HttpData(await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { Version = version }, "machine-a")));
-        Assert.True(next.GetProperty("Unchanged").GetBoolean());
-        var other = await HttpData(await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-b")));
-        Assert.Equal("changed", other.GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
-        var tampered = Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-a"); tampered.Content = JsonContent.Create(new { Version = "tampered" });
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(tampered)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-unknown"))).StatusCode);
-        var duplicate = db.MainDb.Queryable<GameAppOpenAccessEntity>().Single(x => x.ApplicationId == 220);
-        duplicate.AccessKey = "machine-a";
-        db.MainDb.Updateable(duplicate).ExecuteCommand();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-a"))).StatusCode);
+        using (var db = Fixture())
+        {
+            SeedMachine(db, 110, "machine-a"); SeedMachine(db, 220, "machine-b");
+            SeedMachine(db, 999, "machine-unknown");
+            db.SeedFeatureSwitch(Switch(110)); db.SeedFeatureSwitch(Switch(220));
+            using (var server = Hub(db))
+            { using (var client = server.CreateClient())
+                                        {
+                var first = await HttpData(await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-a")));
+                Assert.Equal("110", first.GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
+                var version = first.GetProperty("Version").GetString();
+                db.MainDb.Updateable<GameAppFeatureSwitchEntity>().SetColumns(x => x.ValueJson == "changed").Where(x => x.ApplicationId == 220).ExecuteCommand();
+                var next = await HttpData(await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { Version = version }, "machine-a")));
+                Assert.True(next.GetProperty("Unchanged").GetBoolean());
+                var other = await HttpData(await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-b")));
+                Assert.Equal("changed", other.GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
+                var tampered = Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-a"); tampered.Content = JsonContent.Create(new { Version = "tampered" });
+                Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(tampered)).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-unknown"))).StatusCode);
+                var duplicate = db.MainDb.Queryable<GameAppOpenAccessEntity>().Single(x => x.ApplicationId == 220);
+                duplicate.AccessKey = "machine-a";
+                db.MainDb.Updateable(duplicate).ExecuteCommand();
+                Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Signed("/api/FeatureSwitchSync/Sync", new { }, "machine-a"))).StatusCode);
+              }
+            }
+        }
     }
 
     private static ClientApiTestDb Fixture()
@@ -286,6 +308,10 @@ public sealed class ApplicationDeliveryAttributionTests
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) }; request.Content.Headers.ContentType = new("application/json");
         request.Headers.Add("Signature", $"v2;{key};{time};{nonce};{Convert.ToBase64String(signature)}"); return request;
     }
-    private static async Task<int> Code(HttpResponseMessage response) { response.EnsureSuccessStatusCode(); using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()); return ClientApiResultReader.Code(json.RootElement); }
-    private static async Task<JsonElement> HttpData(HttpResponseMessage response) { response.EnsureSuccessStatusCode(); using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()); Assert.Equal(0, ClientApiResultReader.Code(json.RootElement)); return ClientApiResultReader.Data(json.RootElement).Clone(); }
+    private static async Task<int> Code(HttpResponseMessage response) { response.EnsureSuccessStatusCode(); using (var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+                                                                                                            { return ClientApiResultReader.Code(json.RootElement);     }
+                                                                                                                                                                                                                                                  }
+    private static async Task<JsonElement> HttpData(HttpResponseMessage response) { response.EnsureSuccessStatusCode(); using (var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+                                                                                                                        { Assert.Equal(0, ClientApiResultReader.Code(json.RootElement)); return ClientApiResultReader.Data(json.RootElement).Clone();     }
+                                                                                                                                                                                                                                                                                                                                     }
 }

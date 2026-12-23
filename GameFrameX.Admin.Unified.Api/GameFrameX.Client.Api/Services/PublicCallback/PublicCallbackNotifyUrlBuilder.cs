@@ -7,7 +7,7 @@ public static class PublicCallbackNotifyUrlBuilder
     {
         if (applicationId <= 0 || packageId is not > 0 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             uri.Scheme is not ("http" or "https") || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
-            action is not ("NotifyAliPay" or "NotifyWeChatPay" or "NotifyWebShop")) return null;
+            action is not ("NotifyAliPay" or "NotifyWeChatPay" or "NotifyWebShop")) { return null; }
         var path = FormattableString.Invariant($"/{applicationId}/{packageId}/{action}");
         return uri.AbsolutePath == "/" || uri.AbsolutePath == path ? uri.GetLeftPart(UriPartial.Authority) + path : null;
     }

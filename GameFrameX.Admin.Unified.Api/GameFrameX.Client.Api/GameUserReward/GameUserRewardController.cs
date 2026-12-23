@@ -81,7 +81,7 @@ public class GameUserRewardController : BaseController
             {
                 // 并发首次领取只能复用同应用的唯一记录，不能覆盖已获胜的 token。
                 entity = await _rewardRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId && x.RewardKey == request.Key);
-                if (entity == null) throw;
+                if (entity == null) { throw; }
             }
         }
 
@@ -99,7 +99,7 @@ public class GameUserRewardController : BaseController
             .Where(x => x.Id == entity.Id && x.ApplicationId == applicationId && x.Status == 0)
             .ExecuteCommandAsync();
         if (updated > 0)
-            return HttpJsonResultData<ReceiveRewardsResponse>.Success(new ReceiveRewardsResponse { Rcode = 0, });
+            { return HttpJsonResultData<ReceiveRewardsResponse>.Success(new ReceiveRewardsResponse { Rcode = 0, }); }
         var received = await _rewardRepository.GetFirstAsync(x => x.Id == entity.Id && x.ApplicationId == applicationId);
         return HttpJsonResultData<ReceiveRewardsResponse>.Success(new ReceiveRewardsResponse { Rcode = received?.LastToken == request.Token ? 0 : 1, });
     }

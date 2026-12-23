@@ -33,29 +33,31 @@ public sealed class PaymentOptionSettingDecryptClosureTests
         _ = Assembly.Load("GameFrameX.Payment.AliPay");
         try
         {
-            using var fixture = new LegacyAdminTestDatabase();
-            fixture.InitBusinessTables(typeof(GameAppPackageEntity), typeof(GamePaymentConfigEntity));
-            var package = fixture.Insert(new GameAppPackageEntity { ApplicationId = fixture.ApplicationId, PackageName = "pay.decrypt" });
-            var configJson = PaymentConfigCrypto.EncryptConfigJson("alipay",
-                "{\"AliPayAppId\":\"2021001\",\"AliPayMerchantPrivateKey\":\"plain-merchant-key\",\"AliPayGatewayUrl\":\"https://openapi.alipay.com/gateway.do\"}");
-            fixture.Insert(new GamePaymentConfigEntity
+            using (var fixture = new LegacyAdminTestDatabase())
             {
-                ApplicationId = fixture.ApplicationId, PackageId = package.Id, Id = 1900000004201, IsEnabled = true, PayChannel = "alipay", ConfigJson = configJson,
-            });
+                fixture.InitBusinessTables(typeof(GameAppPackageEntity), typeof(GamePaymentConfigEntity));
+                var package = fixture.Insert(new GameAppPackageEntity { ApplicationId = fixture.ApplicationId, PackageName = "pay.decrypt" });
+                var configJson = PaymentConfigCrypto.EncryptConfigJson("alipay",
+                    "{\"AliPayAppId\":\"2021001\",\"AliPayMerchantPrivateKey\":\"plain-merchant-key\",\"AliPayGatewayUrl\":\"https://openapi.alipay.com/gateway.do\"}");
+                fixture.Insert(new GamePaymentConfigEntity
+                {
+                    ApplicationId = fixture.ApplicationId, PackageId = package.Id, Id = 1900000004201, IsEnabled = true, PayChannel = "alipay", ConfigJson = configJson,
+                });
 
-            var httpContext = new DefaultHttpContext();
-            httpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package.Id;
-            var provider = new PaymentOptionSettingProvider(fixture.MainDb, new HttpContextAccessor { HttpContext = httpContext, });
+                var httpContext = new DefaultHttpContext();
+                httpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package.Id;
+                var provider = new PaymentOptionSettingProvider(fixture.MainDb, new HttpContextAccessor { HttpContext = httpContext, });
 
-            var setting = provider.GetOptionSetting<AliPayOptionSetting>("alipay");
+                var setting = provider.GetOptionSetting<AliPayOptionSetting>("alipay");
 
-            Assert.NotNull(setting);
-            Assert.Equal("2021001", setting.AliPayAppId);
-            Assert.Equal("2021001", setting.GetApplicationIdentifier());
-            Assert.Equal("91F6A6F409AF55AEF392DB07E1CA830078DD5F3651FAC6A68BA8134636A6C85A",
-                GameFrameX.Core.Service.Business.PaymentVersions.Fingerprint("alipay",
-                    PaymentConfigCrypto.DecryptConfigJson("alipay", configJson)));
-            Assert.Equal("plain-merchant-key", setting.AliPayMerchantPrivateKey);
+                Assert.NotNull(setting);
+                Assert.Equal("2021001", setting.AliPayAppId);
+                Assert.Equal("2021001", setting.GetApplicationIdentifier());
+                Assert.Equal("91F6A6F409AF55AEF392DB07E1CA830078DD5F3651FAC6A68BA8134636A6C85A",
+                    GameFrameX.Core.Service.Business.PaymentVersions.Fingerprint("alipay",
+                        PaymentConfigCrypto.DecryptConfigJson("alipay", configJson)));
+                Assert.Equal("plain-merchant-key", setting.AliPayMerchantPrivateKey);
+            }
         }
         finally
         {

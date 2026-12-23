@@ -76,26 +76,26 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
                     {
                         response.Location.Currency = "HKD";
                     }
-                    else if (response.Location.CountryLong == "Taipei" || response.Location.Region == "Taipei")
+                    else { if (response.Location.CountryLong == "Taipei" || response.Location.Region == "Taipei")
                     {
                         response.Location.Currency = "TWD";
                     }
-                    else if (response.Location.CountryLong == "China")
+                    else { if (response.Location.CountryLong == "China")
                     {
                         response.Location.Currency = "CNY";
                     }
-                    else if (response.Location.CountryLong == "Singapore")
+                    else { if (response.Location.CountryLong == "Singapore")
                     {
                         response.Location.Currency = "SGD";
                     }
-                    else if (response.Location.CountryLong == "Malaysia")
+                    else { if (response.Location.CountryLong == "Malaysia")
                     {
                         response.Location.Currency = "MYR";
                     }
                     else
                     {
                         response.Location.Currency = "USD";
-                    }
+                    } } } } }
 
                     break;
                 case "EMPTY_IP_ADDRESS":

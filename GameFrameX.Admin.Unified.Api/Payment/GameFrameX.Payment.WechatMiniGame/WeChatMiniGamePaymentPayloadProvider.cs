@@ -84,7 +84,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
 
         var digest = WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId);
         // 签发载荷前先把付款人摘要与商户作用域绑定到订单，绑定失败即视为渠道不可用。
-        if (!await _binding.TryBindAsync(order, digest, options.MerchantScope, cancellationToken)) return null;
+        if (!await _binding.TryBindAsync(order, digest, options.MerchantScope, cancellationToken)) { return null; }
 
         var signData = BuildSignData(options, order);
         var paySig = WeChatMiniGameSignature.ComputeClientPaySig(options.AppKey, signData);

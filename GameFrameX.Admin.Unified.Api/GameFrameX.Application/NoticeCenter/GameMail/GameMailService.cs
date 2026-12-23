@@ -147,7 +147,7 @@ public class GameMailService
         }
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
         if (existing.Status != GameMailStatus.Draft)
-            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+            { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
         await ValidateTargetsAsync(input, applicationId);
     }
 
@@ -171,7 +171,7 @@ public class GameMailService
         await ValidateTargetsAsync(validation, applicationId);
         entity.AttachmentsJson = validation.AttachmentsJson;
         if (entity.Status != GameMailStatus.Draft)
-            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+            { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
 
         List<long> playerIdArray;
 
@@ -211,7 +211,7 @@ public class GameMailService
         }
 
         if (!await GameMailDeliveryClaim.TryClaimAsync(Repository.Context, entity))
-            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+            { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
         var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
         if (resultData.IsSuccess)

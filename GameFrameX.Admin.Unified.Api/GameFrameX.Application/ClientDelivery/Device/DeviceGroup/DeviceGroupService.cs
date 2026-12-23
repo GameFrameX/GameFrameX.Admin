@@ -176,7 +176,7 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
         {
             var device = await ParentApplicationMutation.LockAsync<GameAppDeviceEntity>(Repository.Context, id);
             ApplicationMutationGuard.RequireSameApplication(applicationId, device.ApplicationId);
-            if (device.IsEnabled == false) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (device.IsEnabled == false) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         }
     }
 }

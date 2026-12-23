@@ -143,9 +143,9 @@ public sealed class GameAdvertisementRewardService
         var package = await CommerceOwnership.CallbackPackageAsync(database, context);
         if (package == null || package.Id != advertisementOptions.PackageId || resolution?.Role == null
             || resolution.Role.UserId != resolution.UserId)
-            return Fail(CodeGeneral, "角色或区服不存在", null);
+            { return Fail(CodeGeneral, "角色或区服不存在", null); }
         var area = await _areaRepository.AsQueryable().Filter(null, true).FirstAsync(x => x.Id == resolution.Role.AreaId && x.IsDeleted == false && x.ApplicationId == package.ApplicationId);
-        if (area == null) return Fail(CodeGeneral, "角色或区服不存在", null);
+        if (area == null) { return Fail(CodeGeneral, "角色或区服不存在", null); }
         var normalizedProvider = ClientApiOptionsProvider.NormalizeAdvertisementProvider(providerCanonical);
         var legacyKey = "adreward:" + normalizedProvider + ":" + payload.TransactionId;
         var legacy = await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == legacyKey);
@@ -153,7 +153,7 @@ public sealed class GameAdvertisementRewardService
             : "adreward:" + package.Id + ":" + normalizedProvider + ":" + payload.TransactionId;
         var previous = legacy ?? await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == idempotencyKey);
         if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.RoleId != resolution.Role.Id.ToString() || previous.UserId != resolution.UserId))
-            return Fail(CodeGeneral, "回调归属不一致", null);
+            { return Fail(CodeGeneral, "回调归属不一致", null); }
         var ledgerTemplate = BuildLedger(providerCanonical, package.Id, idempotencyKey, payload, resolution, TimerHelper.UnixTimeSeconds());
         var store = new AdvertisementRewardLedgerIdempotencyStore(_rewardRepository, ledgerTemplate);
         var coordinator = new IdempotencyCoordinator(store, SystemClock.Instance, AdvertisementRewardLedgerIdempotencyStore.CreateCoordinatorOptions());

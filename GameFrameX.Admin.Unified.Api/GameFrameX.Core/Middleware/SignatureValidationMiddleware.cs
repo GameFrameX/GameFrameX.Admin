@@ -124,7 +124,7 @@ public sealed class SignatureValidationMiddleware
                 return new SignatureRejection(SignatureRejectedCode, "签名头格式非法");
             }
         }
-        else if (parts.Length == 5 && parts[0] == "v2")
+        else { if (parts.Length == 5 && parts[0] == "v2")
         {
             keyId = parts[1];
             if (string.IsNullOrEmpty(keyId) || !long.TryParse(parts[2], out ts) || !ulong.TryParse(parts[3], out mid))
@@ -135,7 +135,7 @@ public sealed class SignatureValidationMiddleware
         else
         {
             return new SignatureRejection(SignatureRejectedCode, "签名头格式非法");
-        }
+        } }
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (Math.Abs(now - ts) > options.TimestampToleranceSeconds)
@@ -182,16 +182,16 @@ public sealed class SignatureValidationMiddleware
             if (matches.Length == 1)
             {
                 var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, SignatureRejectedCode);
-                if (replay == null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(matches[0].KeyId, matches[0].ApplicationId, matches[0].Kid);
+                if (replay == null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(matches[0].KeyId, matches[0].ApplicationId, matches[0].Kid); }
                 return replay;
             }
             if (matches.Length > 1)
-                return new SignatureRejection(SignatureRejectedCode, "签名归属不唯一");
+                { return new SignatureRejection(SignatureRejectedCode, "签名归属不唯一"); }
 
             if (VerifyHmac(Encoding.UTF8.GetBytes(options.Secret), message, provided))
             {
                 var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, SignatureRejectedCode);
-                if (replay == null) context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true;
+                if (replay == null) { context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true; }
                 return replay;
             }
             return new SignatureRejection(SignatureRejectedCode, "签名不匹配或归属不唯一");
@@ -199,7 +199,7 @@ public sealed class SignatureValidationMiddleware
 
         var lookup = await keyResolver.ResolveAsync(keyId);
         if (lookup.Result == SignatureKeyLookupResult.NotFound)
-            return new SignatureRejection(UnknownKeyIdRejectedCode, "签名 keyId 未知");
+            { return new SignatureRejection(UnknownKeyIdRejectedCode, "签名 keyId 未知"); }
 
         if (lookup.Result != SignatureKeyLookupResult.Active || lookup.Secret == null)
         {
@@ -222,7 +222,7 @@ public sealed class SignatureValidationMiddleware
             false => new SignatureRejection(SignatureRejectedCode, "消息 ID 已使用"),
             null => RegisterReplayGuard(cache, replayKey, options, SignatureRejectedCode),
         };
-        if (rejection == null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid) { IsPlayerSession = lookup.IsPlayerSession };
+        if (rejection == null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid) { IsPlayerSession = lookup.IsPlayerSession }; }
         return rejection;
     }
 

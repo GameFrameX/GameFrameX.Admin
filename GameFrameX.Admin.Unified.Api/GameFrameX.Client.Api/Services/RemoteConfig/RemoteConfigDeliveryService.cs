@@ -33,7 +33,7 @@ public sealed class RemoteConfigDeliveryService
     public async Task<GameAppRemoteConfigEntity?> MatchAsync(RemoteConfigDeliveryRequest request)
     {
         var applicationId = _resolver.ResolveApplicationId(request.PackageName);
-        if (!applicationId.HasValue) return null;
+        if (!applicationId.HasValue) { return null; }
         var packageNames = BuildPackageCandidates(request.PackageName, applicationId.Value);
         var candidates = await _repository.AsQueryable()
                                           .Where(x => x.ApplicationId == applicationId.Value)

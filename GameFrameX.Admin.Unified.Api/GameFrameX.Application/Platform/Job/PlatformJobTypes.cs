@@ -22,15 +22,15 @@ internal static class PlatformJobTypes
     internal static bool Contains(Type? type)
     {
         foreach (var entry in Types)
-            if (entry.Type == type) return true;
+            { if (entry.Type == type) { return true; } }
         return false;
     }
 
     internal static Type? Resolve(string? jobType, string? assemblyName)
     {
         foreach (var type in Types)
-            if (type.Type.FullName == jobType && type.AssemblyName == assemblyName)
-                return type.Type;
+            { if (type.Type.FullName == jobType && type.AssemblyName == assemblyName)
+                { return type.Type; } }
         return null;
     }
 

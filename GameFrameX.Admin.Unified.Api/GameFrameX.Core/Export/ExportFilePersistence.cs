@@ -72,53 +72,55 @@ public static class ExportFilePersistence
 
         try
         {
-            using var uploadStream = new MemoryStream(payload.Bytes, writable: false);
-            await target.Adapter.PutAsync(target.Context, uploadStream, objectKey, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", httpContext.RequestAborted);
+            using (var uploadStream = new MemoryStream(payload.Bytes, writable: false))
+            {
+                await target.Adapter.PutAsync(target.Context, uploadStream, objectKey, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", httpContext.RequestAborted);
 
-            var entity = new FileEntity
-            {
-                Id = fileId,
-                ApplicationId = applicationId,
-                FileScope = "Application",
-                SourceModule = sourceModule,
-                OwnerUserId = ownerUserId > 0 ? ownerUserId : null,
-                AuditSuperAdmin = auditSources == null ? null : new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).SuperAdmin,
-                AuditSources = auditSources == null || auditSources.Any(source => string.IsNullOrWhiteSpace(source) || !source.All(char.IsAsciiLetterOrDigit))
-                    ? null : string.Join(",", auditSources.Order(StringComparer.Ordinal)),
-                Provider = target.Provider,
-                StorageConfigId = target.StorageConfigId,
-                BucketName = target.Context.Bucket ?? string.Empty,
-                FileName = fileName,
-                Suffix = suffix,
-                SizeKb = ((long)(payload.Bytes.Length / 1024.0)).ToString(),
-                FilePath = filePath,
-                FileMd5 = string.Empty,
-                // 导出文件绝不暴露静态直链或公共外链，仅经受控下载端点实时鉴权读取。
-                Url = string.Empty,
-                IsDeleted = false,
-            };
+                var entity = new FileEntity
+                {
+                    Id = fileId,
+                    ApplicationId = applicationId,
+                    FileScope = "Application",
+                    SourceModule = sourceModule,
+                    OwnerUserId = ownerUserId > 0 ? ownerUserId : null,
+                    AuditSuperAdmin = auditSources == null ? null : new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).SuperAdmin,
+                    AuditSources = auditSources == null || auditSources.Any(source => string.IsNullOrWhiteSpace(source) || !source.All(char.IsAsciiLetterOrDigit))
+                        ? null : string.Join(",", auditSources.Order(StringComparer.Ordinal)),
+                    Provider = target.Provider,
+                    StorageConfigId = target.StorageConfigId,
+                    BucketName = target.Context.Bucket ?? string.Empty,
+                    FileName = fileName,
+                    Suffix = suffix,
+                    SizeKb = ((long)(payload.Bytes.Length / 1024.0)).ToString(),
+                    FilePath = filePath,
+                    FileMd5 = string.Empty,
+                    // 导出文件绝不暴露静态直链或公共外链，仅经受控下载端点实时鉴权读取。
+                    Url = string.Empty,
+                    IsDeleted = false,
+                };
 
-            try
-            {
-                await database.Insertable(entity).ExecuteCommandAsync();
-            }
-            catch
-            {
                 try
                 {
-                    await target.Adapter.DeleteAsync(target.Context, objectKey, default);
+                    await database.Insertable(entity).ExecuteCommandAsync();
                 }
                 catch
                 {
-                    // 忽略补偿删除次生异常，交由外层记录。
+                    try
+                    {
+                        await target.Adapter.DeleteAsync(target.Context, objectKey, default);
+                    }
+                    catch
+                    {
+                        // 忽略补偿删除次生异常，交由外层记录。
+                    }
+
+                    throw;
                 }
 
-                throw;
+                httpContext.Response.Headers[ExportFileIdHeader] = fileId.ToString();
+                httpContext.Response.Headers[ExportDownloadPathHeader] = $"/api/file/exportDownload?id={fileId}";
+                return fileId;
             }
-
-            httpContext.Response.Headers[ExportFileIdHeader] = fileId.ToString();
-            httpContext.Response.Headers[ExportDownloadPathHeader] = $"/api/file/exportDownload?id={fileId}";
-            return fileId;
         }
         catch (Exception ex)
         {

@@ -46,7 +46,7 @@ public class GameApiControllerRoutingTests
                 // MVC 的过滤器生命周期方法不参与 action 发现。
                 var definition = action.GetBaseDefinition();
                 if (definition.DeclaringType == typeof(Controller)
-                    && definition.Name == nameof(Controller.OnActionExecutionAsync)) continue;
+                    && definition.Name == nameof(Controller.OnActionExecutionAsync)) { continue; }
                 var hasVerb = action.GetCustomAttribute<HttpPostAttribute>() != null
                               || action.GetCustomAttribute<HttpGetAttribute>() != null
                               || action.GetCustomAttribute<HttpPutAttribute>() != null;

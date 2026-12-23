@@ -29,7 +29,7 @@ public static class ApplicationReferences
             var packages = new[] { "package_id", "source_package_id", "effective_package_id", "parent_package_id" }
                 .Where(columns.Contains).ToArray();
             var app = columns.Contains("application_id");
-            if (!app && packages.Length == 0) continue;
+            if (!app && packages.Length == 0) { continue; }
             yield return new Reference(info.DbTableName, app && !Logical.Contains(type.Name) &&
                 !OwnershipMigrationSchema.AuditEntityTypes.Contains(type), packages);
         }
@@ -38,25 +38,25 @@ public static class ApplicationReferences
     /// <summary>使用组合外键阻止同一个包号在错误的应用下被引用。</summary>
     public static void Ensure(ISqlSugarClient db, bool create)
     {
-        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return;
+        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) { return; }
         var app = db.EntityMaintenance.GetEntityInfoNoCache(typeof(ApplicationEntity)).DbTableName;
         var package = db.EntityMaintenance.GetEntityInfoNoCache(typeof(GameAppPackageEntity)).DbTableName;
         var count = 0;
         void Constraint(string table, string name, string definition)
         {
-            if (create) db.Ado.ExecuteCommand($"ALTER TABLE \"{table}\" ADD CONSTRAINT \"{name}\" {definition}");
+            if (create) { db.Ado.ExecuteCommand($"ALTER TABLE \"{table}\" ADD CONSTRAINT \"{name}\" {definition}"); }
             var actual = db.Ado.GetString(@"SELECT pg_get_constraintdef(oid) FROM pg_constraint
                 WHERE conrelid=to_regclass(@table) AND conname=@name AND convalidated",
                 new SugarParameter("@table", table), new SugarParameter("@name", name));
             if (!string.Equals(actual, definition, StringComparison.Ordinal))
-                throw new InvalidOperationException($"应用引用约束不匹配 {table}.{name}，期望 {definition}，实际 {actual}");
+                { throw new InvalidOperationException($"应用引用约束不匹配 {table}.{name}，期望 {definition}，实际 {actual}"); }
             count++;
         }
 
         Constraint(package, "uq_package_application_id", "UNIQUE (application_id, id)");
         foreach (var (table, physical, packages) in Inventory(db))
         {
-            if (!physical) continue;
+            if (!physical) { continue; }
             Constraint(table, "fk_business_application", $"FOREIGN KEY (application_id) REFERENCES {app}(id) ON DELETE RESTRICT");
             foreach (var column in packages)
             {
@@ -73,7 +73,7 @@ public static class ApplicationReferences
         Constraint("game_purchase_order_entity", "ck_mini_revision",
             "CHECK ((((channel)::text <> 'wechatminigame'::text) OR ((payment_config_version_id IS NOT NULL) AND (channel_config_revision IS NOT NULL) AND (channel_config_revision = payment_config_version_id) AND (channel_config_revision > 0) AND (length((merchant_scope)::text) > 0))))");
         foreach (var order in new[] { "game_order_entity", "game_purchase_order_entity" })
-            Constraint(order, "fk_payment_version", "FOREIGN KEY (application_id, effective_package_id, payment_config_version_id) REFERENCES game_payment_config_version_entity(application_id, package_id, id) ON DELETE RESTRICT");
+            { Constraint(order, "fk_payment_version", "FOREIGN KEY (application_id, effective_package_id, payment_config_version_id) REFERENCES game_payment_config_version_entity(application_id, package_id, id) ON DELETE RESTRICT"); }
         Console.WriteLine($"PostgreSQL 业务应用及分包已核验 {count} 项约束");
     }
 }

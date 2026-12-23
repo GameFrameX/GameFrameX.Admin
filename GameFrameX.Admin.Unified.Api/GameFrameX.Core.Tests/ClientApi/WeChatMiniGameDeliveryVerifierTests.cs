@@ -252,58 +252,62 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
     [Fact]
     public async Task DeliveryPush_SafeMode_ThroughCallback_RecordsPaymentFact()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-        var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
-        options.MessagePushEncodingAesKey = NewEncodingAesKey();
-        var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
-        var cipherText = EncryptPushMessage(options.MessagePushEncodingAesKey, MiniGameApplicationIdentifier, push.Body).CipherText;
-        var messageSignature = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, push.Timestamp, push.Nonce, cipherText);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
+            var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+            options.MessagePushEncodingAesKey = NewEncodingAesKey();
+            var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
+            var cipherText = EncryptPushMessage(options.MessagePushEncodingAesKey, MiniGameApplicationIdentifier, push.Body).CipherText;
+            var messageSignature = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, push.Timestamp, push.Nonce, cipherText);
 
-        var reply = await NotifyAsync(Controller(db, options), JsonSerializer.Serialize(new { Encrypt = cipherText }),
-            "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&msg_signature=" + messageSignature);
+            var reply = await NotifyAsync(Controller(db, options), JsonSerializer.Serialize(new { Encrypt = cipherText }),
+                "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&msg_signature=" + messageSignature);
 
-        Assert.Equal(200, reply.Status);
-        Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
-        Assert.Equal("等待游戏服持久回执", reply.Payload.GetProperty("ErrMsg").GetString());
-        var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
-        Assert.Equal(PurchaseOrderPaymentState.Paid, refreshed.PaymentState);
-        Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-        Assert.Equal(PurchaseOrderTransactionResult.Confirmed,
-            (await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
+            Assert.Equal(200, reply.Status);
+            Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
+            Assert.Equal("等待游戏服持久回执", reply.Payload.GetProperty("ErrMsg").GetString());
+            var refreshed = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == order.PublicOrderId);
+            Assert.Equal(PurchaseOrderPaymentState.Paid, refreshed.PaymentState);
+            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(PurchaseOrderTransactionResult.Confirmed,
+                (await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
+        }
     }
 
     [Fact]
     public async Task DeliveryPush_RepeatedNotification_AcknowledgesWithoutNewFulfillment()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-        var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
-        var query = "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + push.Signature;
-        var controller = Controller(db, WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id));
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
+            var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
+            var query = "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + push.Signature;
+            var controller = Controller(db, WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id));
 
-        var first = await NotifyAsync(controller, push.Body, query);
-        var repeated = await NotifyAsync(controller, push.Body, query);
+            var first = await NotifyAsync(controller, push.Body, query);
+            var repeated = await NotifyAsync(controller, push.Body, query);
 
-        Assert.Equal(99999, first.Payload.GetProperty("ErrCode").GetInt32());
-        Assert.Equal("等待游戏服持久回执", first.Payload.GetProperty("ErrMsg").GetString());
-        Assert.Equal(99999, repeated.Payload.GetProperty("ErrCode").GetInt32());
-        Assert.Equal("等待游戏服持久回执", repeated.Payload.GetProperty("ErrMsg").GetString());
-        Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-        Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(99999, first.Payload.GetProperty("ErrCode").GetInt32());
+            Assert.Equal("等待游戏服持久回执", first.Payload.GetProperty("ErrMsg").GetString());
+            Assert.Equal(99999, repeated.Payload.GetProperty("ErrCode").GetInt32());
+            Assert.Equal("等待游戏服持久回执", repeated.Payload.GetProperty("ErrMsg").GetString());
+            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
 
-        // 游戏服持久回执落地后同一笔通知再次到达：按官方约定回成功，但不再产生新的履约意图。
-        await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.DeliveryState == PurchaseOrderDeliveryState.Settled)
-            .Where(row => row.Id == order.Id).ExecuteCommandAsync();
-        var settled = await NotifyAsync(controller, push.Body, query);
+            // 游戏服持久回执落地后同一笔通知再次到达：按官方约定回成功，但不再产生新的履约意图。
+            await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.DeliveryState == PurchaseOrderDeliveryState.Settled)
+                .Where(row => row.Id == order.Id).ExecuteCommandAsync();
+            var settled = await NotifyAsync(controller, push.Body, query);
 
-        Assert.Equal(200, settled.Status);
-        Assert.Equal(0, settled.Payload.GetProperty("ErrCode").GetInt32());
-        Assert.Equal("Success", settled.Payload.GetProperty("ErrMsg").GetString());
-        Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-        Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(200, settled.Status);
+            Assert.Equal(0, settled.Payload.GetProperty("ErrCode").GetInt32());
+            Assert.Equal("Success", settled.Payload.GetProperty("ErrMsg").GetString());
+            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
+        }
     }
 
     [Theory]
@@ -316,21 +320,23 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
     [InlineData("missing-amount", "发货载荷缺少订单号或金额")]
     public async Task DeliveryPush_UnverifiableDeliveries_ReturnReasonVerbatim_WithoutRecordingPayment(string scenario, string expected)
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-        var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
-        var body = UnverifiableDelivery(options, order.PublicOrderId, scenario);
-        var signature = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, Timestamp, Nonce, null);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
+            var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+            var body = UnverifiableDelivery(options, order.PublicOrderId, scenario);
+            var signature = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, Timestamp, Nonce, null);
 
-        var reply = await NotifyAsync(Controller(db, options), body, "?timestamp=" + Timestamp + "&nonce=" + Nonce + "&signature=" + signature);
+            var reply = await NotifyAsync(Controller(db, options), body, "?timestamp=" + Timestamp + "&nonce=" + Nonce + "&signature=" + signature);
 
-        Assert.Equal(200, reply.Status);
-        Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
-        Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
-        Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
-        Assert.Equal(PurchaseOrderPaymentState.PendingPayment,
-            (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).PaymentState);
+            Assert.Equal(200, reply.Status);
+            Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
+            Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
+            Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
+            Assert.Equal(PurchaseOrderPaymentState.PendingPayment,
+                (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).PaymentState);
+        }
     }
 
     [Theory]
@@ -339,25 +345,27 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
     [InlineData("malformed-json", "消息体解析失败")]
     public async Task DeliveryPush_UnverifiablePushSignatures_ReturnReasonVerbatim(string scenario, string expected)
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-        var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
-        var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
-        var body = push.Body;
-        var signature = push.Signature;
-        if (scenario == "safe-mode-required") options.MessagePushEncodingAesKey = NewEncodingAesKey();
-        if (scenario == "plaintext-signature-tampered") signature = FlipLastCharacter(signature);
-        if (scenario == "malformed-json") body = "not-json";
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
+            var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
+            var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
+            var body = push.Body;
+            var signature = push.Signature;
+            if (scenario == "safe-mode-required") { options.MessagePushEncodingAesKey = NewEncodingAesKey(); }
+            if (scenario == "plaintext-signature-tampered") { signature = FlipLastCharacter(signature); }
+            if (scenario == "malformed-json") { body = "not-json"; }
 
-        var reply = await NotifyAsync(Controller(db, options), body, "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + signature);
+            var reply = await NotifyAsync(Controller(db, options), body, "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + signature);
 
-        Assert.Equal(200, reply.Status);
-        Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
-        Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
-        Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
-        Assert.Equal(PurchaseOrderPaymentState.PendingPayment,
-            (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).PaymentState);
+            Assert.Equal(200, reply.Status);
+            Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
+            Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
+            Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
+            Assert.Equal(PurchaseOrderPaymentState.PendingPayment,
+                (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id)).PaymentState);
+        }
     }
 
     private static void AssertRejection(WeChatMiniGameDeliveryVerification delivery, string reason)
@@ -456,13 +464,17 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
         var plain = random.Concat(length).Concat(Encoding.UTF8.GetBytes(message)).Concat(Encoding.UTF8.GetBytes(applicationIdentifier)).ToArray();
         var padding = (byte)(32 - plain.Length % 32);
         plain = plain.Concat(Enumerable.Repeat(padding, padding)).ToArray();
-        using var aes = Aes.Create();
-        aes.Key = key;
-        aes.Mode = CipherMode.CBC;
-        aes.IV = key[..16];
-        aes.Padding = PaddingMode.None;
-        using var encryptor = aes.CreateEncryptor();
-        return new EncryptedPush(Convert.ToBase64String(encryptor.TransformFinalBlock(plain, 0, plain.Length)));
+        using (var aes = Aes.Create())
+        {
+            aes.Key = key;
+            aes.Mode = CipherMode.CBC;
+            aes.IV = key[..16];
+            aes.Padding = PaddingMode.None;
+            using (var encryptor = aes.CreateEncryptor())
+            {
+                return new EncryptedPush(Convert.ToBase64String(encryptor.TransformFinalBlock(plain, 0, plain.Length)));
+            }
+        }
     }
 
     private static string FlipLastCharacter(string value)
@@ -490,8 +502,10 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
         controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         var content = Assert.IsType<ContentResult>(await controller.NotifyGoodsDelivery());
-        using var document = JsonDocument.Parse(content.Content ?? "{}");
-        return new Reply(content.StatusCode ?? 0, document.RootElement.Clone());
+        using (var document = JsonDocument.Parse(content.Content ?? "{}"))
+        {
+            return new Reply(content.StatusCode ?? 0, document.RootElement.Clone());
+        }
     }
 
     private sealed record EncryptedPush(string CipherText);

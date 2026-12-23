@@ -39,51 +39,55 @@ public sealed class PurchaseOrderFulfillmentWorker : BackgroundService
     /// <returns>循环任务 / Loop task</returns>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval);
-        var nextReconciliation = DateTimeOffset.MinValue;
-        bool backlogReported = false;
-        while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        using (var timer = new PeriodicTimer(Interval))
         {
-            try
+            var nextReconciliation = DateTimeOffset.MinValue;
+            bool backlogReported = false;
+            while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
             {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-                var dispatcher = scope.ServiceProvider.GetRequiredService<PurchaseOrderFulfillmentDispatcher>();
-                await dispatcher.DispatchDueAsync(_workerId, cancellationToken: stoppingToken).ConfigureAwait(false);
-                var now = TimeProvider.System.GetUtcNow();
-                var legacy = scope.ServiceProvider.GetRequiredService<GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService>();
-                await legacy.RetryDueAsync(now.ToUnixTimeSeconds(), stoppingToken);
-                if (now >= nextReconciliation)
+                try
                 {
-                    nextReconciliation = now.AddMinutes(1);
-                    await scope.ServiceProvider.GetRequiredService<LegacyPaymentExpiry>().RunAsync(now.ToUnixTimeSeconds(), stoppingToken);
-                    var reconciliation = scope.ServiceProvider.GetRequiredService<PurchaseOrderReconciliationService>();
-                    int repaired = await reconciliation.RepairMissingIntentsAsync();
-                    if (repaired > 0)
+                    await using (var scope = _scopeFactory.CreateAsyncScope())
                     {
-                        _logger.LogError("支付已确认但缺少履约意图，本轮补建 {RepairedCount} 条", repaired);
-                    }
+                        var dispatcher = scope.ServiceProvider.GetRequiredService<PurchaseOrderFulfillmentDispatcher>();
+                        await dispatcher.DispatchDueAsync(_workerId, cancellationToken: stoppingToken).ConfigureAwait(false);
+                        var now = TimeProvider.System.GetUtcNow();
+                        var legacy = scope.ServiceProvider.GetRequiredService<GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService>();
+                        await legacy.RetryDueAsync(now.ToUnixTimeSeconds(), stoppingToken);
+                        if (now >= nextReconciliation)
+                        {
+                            nextReconciliation = now.AddMinutes(1);
+                            await scope.ServiceProvider.GetRequiredService<LegacyPaymentExpiry>().RunAsync(now.ToUnixTimeSeconds(), stoppingToken);
+                            var reconciliation = scope.ServiceProvider.GetRequiredService<PurchaseOrderReconciliationService>();
+                            int repaired = await reconciliation.RepairMissingIntentsAsync();
+                            if (repaired > 0)
+                            {
+                                _logger.LogError("支付已确认但缺少履约意图，本轮补建 {RepairedCount} 条", repaired);
+                            }
 
-                    var overdue = await reconciliation.FindOverdueAsync(300);
-                    bool backlog = overdue.Count > 0;
-                    if (backlog && !backlogReported)
-                    {
-                        _logger.LogWarning("履约已超五分钟，扫描到 {OverdueCount} 条", overdue.Count);
+                            var overdue = await reconciliation.FindOverdueAsync(300);
+                            bool backlog = overdue.Count > 0;
+                            if (backlog && !backlogReported)
+                            {
+                                _logger.LogWarning("履约已超五分钟，扫描到 {OverdueCount} 条", overdue.Count);
+                            }
+                            else { if (!backlog && backlogReported)
+                            {
+                                _logger.LogInformation("超五分钟的履约积压已清空");
+                            } }
+                            backlogReported = backlog;
+                        }
                     }
-                    else if (!backlog && backlogReported)
-                    {
-                        _logger.LogInformation("超五分钟的履约积压已清空");
-                    }
-                    backlogReported = backlog;
                 }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception exception)
-            {
-                // 单轮失败不影响后续轮次；日志只含异常类型，不含订单或玩家标识。
-                _logger.LogWarning("履约投递轮次失败：{ExceptionType}", exception.GetType().Name);
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception exception)
+                {
+                    // 单轮失败不影响后续轮次；日志只含异常类型，不含订单或玩家标识。
+                    _logger.LogWarning("履约投递轮次失败：{ExceptionType}", exception.GetType().Name);
+                }
             }
         }
     }

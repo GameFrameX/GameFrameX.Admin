@@ -68,15 +68,15 @@ public sealed class ClientHubDtoWireSnapshotTests
 
     private static string WireName(Type type, PropertyInfo property)
     {
-        while (type.DeclaringType != null) type = type.DeclaringType;
+        while (type.DeclaringType != null) { type = type.DeclaringType; }
         if (type == typeof(AdMobCallbackRequest) || type == typeof(AdvertisementUnityAdsCallbackRequest)
             || type == typeof(GameWebShopEntityBuyNotifyRequest))
-            return property.GetCustomAttribute<FromQueryAttribute>()?.Name ?? property.Name;
+            { return property.GetCustomAttribute<FromQueryAttribute>()?.Name ?? property.Name; }
         if (type == typeof(GoogleWebHookRequest) || type == typeof(GoogleWebHookInputMessage))
-            return JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+            { return JsonNamingPolicy.CamelCase.ConvertName(property.Name); }
         if (type == typeof(TapdWebHookData) || type == typeof(XsollaWebHookRequest)
             || type == typeof(XsollaWebHookOrderPaidRequest) || type == typeof(XsollaWebHookUserValidationRequest))
-            return JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name);
+            { return JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name); }
         return property.Name;
     }
 

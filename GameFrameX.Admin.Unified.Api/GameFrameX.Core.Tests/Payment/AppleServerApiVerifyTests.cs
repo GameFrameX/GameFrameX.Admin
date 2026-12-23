@@ -247,10 +247,12 @@ public sealed class AppleServerApiVerifyTests
             Assert.Equal(GamePayVerifyState.Succeeded, result.State);
             Assert.Equal("t-271", result.ProviderTransactionId);
             Assert.Equal("sku.gold", result.ProductId);
-            using var receipt = global::System.Text.Json.JsonDocument.Parse(result.ReceiptJson);
-            Assert.Equal("8002", receipt.RootElement.GetProperty("PlayerId").GetString());
-            Assert.Equal("7001", receipt.RootElement.GetProperty("AccountId").GetString());
-            Assert.Single(handler.RequestUrls);
+            using (var receipt = global::System.Text.Json.JsonDocument.Parse(result.ReceiptJson))
+            {
+                Assert.Equal("8002", receipt.RootElement.GetProperty("PlayerId").GetString());
+                Assert.Equal("7001", receipt.RootElement.GetProperty("AccountId").GetString());
+                Assert.Single(handler.RequestUrls);
+            }
         }
     }
 

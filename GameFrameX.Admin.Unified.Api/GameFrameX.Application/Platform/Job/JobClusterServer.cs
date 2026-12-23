@@ -59,20 +59,22 @@ public class JobClusterServer : IJobClusterServer
                 //使用分布式锁
                 using (_cache.AcquireLock("lock:JobClusterServer:WaitingForAsync", 1000))
                 {
-                    using var scope = _serviceProvider.CreateScope();
-                    var _systemJobClusterRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobClusterEntity>>();
-                    // 在这里查询数据库，根据以下两种情况处理
-                    // 1) 如果作业集群表已有 status 为 ClusterStatus.Working 则继续循环
-                    // 2) 如果作业集群表中还没有其他服务或只有自己，则插入一条集群服务或调用 await WorkNowAsync(clusterId); 之后 return;
-                    // 3) 如果作业集群表中没有 status 为 ClusterStatus.Working 的，调用 await WorkNowAsync(clusterId); 之后 return;
-                    if (await _systemJobClusterRepository.IsAnyAsync(u => u.Status == ClusterStatus.Working))
+                    using (var scope = _serviceProvider.CreateScope())
                     {
-                        failureCount = 0;
-                        continue;
-                    }
+                        var _systemJobClusterRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobClusterEntity>>();
+                        // 在这里查询数据库，根据以下两种情况处理
+                        // 1) 如果作业集群表已有 status 为 ClusterStatus.Working 则继续循环
+                        // 2) 如果作业集群表中还没有其他服务或只有自己，则插入一条集群服务或调用 await WorkNowAsync(clusterId); 之后 return;
+                        // 3) 如果作业集群表中没有 status 为 ClusterStatus.Working 的，调用 await WorkNowAsync(clusterId); 之后 return;
+                        if (await _systemJobClusterRepository.IsAnyAsync(u => u.Status == ClusterStatus.Working))
+                        {
+                            failureCount = 0;
+                            continue;
+                        }
 
-                    await WorkNowAsync(clusterId);
-                    return;
+                        await WorkNowAsync(clusterId);
+                        return;
+                    }
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -103,24 +105,26 @@ public class JobClusterServer : IJobClusterServer
         {
             try
             {
-                using var scope = _serviceProvider.CreateScope();
-                var _systemJobClusterRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobClusterEntity>>();
-                if (upsert && await _systemJobClusterRepository.IsAnyAsync(u => u.ClusterId == clusterId))
+                using (var scope = _serviceProvider.CreateScope())
                 {
-                    await _systemJobClusterRepository.AsUpdateable()
-                                              .SetColumns(u => u.Status == status)
-                                              .Where(u => u.ClusterId == clusterId)
-                                              .ExecuteCommandAsync();
-                    return;
-                }
+                    var _systemJobClusterRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobClusterEntity>>();
+                    if (upsert && await _systemJobClusterRepository.IsAnyAsync(u => u.ClusterId == clusterId))
+                    {
+                        await _systemJobClusterRepository.AsUpdateable()
+                                                  .SetColumns(u => u.Status == status)
+                                                  .Where(u => u.ClusterId == clusterId)
+                                                  .ExecuteCommandAsync();
+                        return;
+                    }
 
-                if (upsert)
-                {
-                    await _systemJobClusterRepository.AsInsertable(new SystemJobClusterEntity { ClusterId = clusterId, Status = status, }).ExecuteCommandAsync();
-                    return;
-                }
+                    if (upsert)
+                    {
+                        await _systemJobClusterRepository.AsInsertable(new SystemJobClusterEntity { ClusterId = clusterId, Status = status, }).ExecuteCommandAsync();
+                        return;
+                    }
 
-                await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = status, }, u => u.ClusterId == clusterId);
+                    await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = status, }, u => u.ClusterId == clusterId);
+                }
             }
             catch (ObjectDisposedException) when (_applicationLifetime.ApplicationStopping.IsCancellationRequested)
             {
@@ -158,9 +162,11 @@ public class JobClusterServer : IJobClusterServer
     /// <returns></returns>
     private async Task WorkNowAsync(string clusterId)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var _systemJobClusterRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobClusterEntity>>();
-        // 在作业集群表中，更新 clusterId 的 status 为 ClusterStatus.Working
-        await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = ClusterStatus.Working, }, u => u.ClusterId == clusterId);
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var _systemJobClusterRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobClusterEntity>>();
+            // 在作业集群表中，更新 clusterId 的 status 为 ClusterStatus.Working
+            await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = ClusterStatus.Working, }, u => u.ClusterId == clusterId);
+        }
     }
 }

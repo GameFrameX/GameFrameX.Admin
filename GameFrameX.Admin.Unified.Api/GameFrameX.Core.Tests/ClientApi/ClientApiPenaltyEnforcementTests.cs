@@ -15,98 +15,112 @@ public sealed class ClientApiPenaltyEnforcementTests
     [Fact]
     public async Task Ban_ActiveUnexpired_ReturnsPenalty()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GamePenaltyEntity));
-        SeedPenalty(db, 1, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, null);
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GamePenaltyEntity));
+            SeedPenalty(db, 1, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, null);
 
-        var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
-        var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
+            var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
+            var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
 
-        Assert.NotNull(hit);
-        Assert.Equal(1, hit.Id);
+            Assert.NotNull(hit);
+            Assert.Equal(1, hit.Id);
+        }
     }
 
     [Fact]
     public async Task RestrictLogin_Active_BlocksLogin()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GamePenaltyEntity));
-        SeedPenalty(db, 2, PenaltyActionTypeEnum.RestrictLogin, PenaltyStatusEnum.Active, null);
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GamePenaltyEntity));
+            SeedPenalty(db, 2, PenaltyActionTypeEnum.RestrictLogin, PenaltyStatusEnum.Active, null);
 
-        var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
-        var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
+            var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
+            var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
 
-        Assert.NotNull(hit);
+            Assert.NotNull(hit);
+        }
     }
 
     [Fact]
     public async Task Mute_Active_NeverBlocksLogin()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GamePenaltyEntity));
-        SeedPenalty(db, 3, PenaltyActionTypeEnum.Mute, PenaltyStatusEnum.Active, null);
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GamePenaltyEntity));
+            SeedPenalty(db, 3, PenaltyActionTypeEnum.Mute, PenaltyStatusEnum.Active, null);
 
-        var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
-        var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
+            var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
+            var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
 
-        Assert.Null(hit);
+            Assert.Null(hit);
+        }
     }
 
     [Fact]
     public async Task Ban_Revoked_NeverBlocksLogin()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GamePenaltyEntity));
-        SeedPenalty(db, 4, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Revoked, null);
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GamePenaltyEntity));
+            SeedPenalty(db, 4, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Revoked, null);
 
-        var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
-        var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
+            var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
+            var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
 
-        Assert.Null(hit);
+            Assert.Null(hit);
+        }
     }
 
     [Fact]
     public async Task Ban_Expired_NeverBlocksLogin()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GamePenaltyEntity));
-        SeedPenalty(db, 5, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, DateTimeOffset.UtcNow.AddMinutes(-1));
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GamePenaltyEntity));
+            SeedPenalty(db, 5, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, DateTimeOffset.UtcNow.AddMinutes(-1));
 
-        var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
-        var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
+            var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
+            var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
 
-        Assert.Null(hit);
+            Assert.Null(hit);
+        }
     }
 
     [Fact]
     public async Task Ban_MainDatabaseDefault_BlocksAccount()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GamePenaltyEntity));
-        SeedPenalty(db, 6, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, null);
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GamePenaltyEntity));
+            SeedPenalty(db, 6, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, null);
 
-        var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
-        var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
+            var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
+            var hit = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Account, "user-1001");
 
-        Assert.NotNull(hit);
+            Assert.NotNull(hit);
+        }
     }
 
     [Fact]
     public async Task Ban_AreaScoped_OnlyMatchesSameArea()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GamePenaltyEntity));
-        SeedPenalty(db, 7, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, null, 2001);
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GamePenaltyEntity));
+            SeedPenalty(db, 7, PenaltyActionTypeEnum.Ban, PenaltyStatusEnum.Active, null, 2001);
 
-        var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
+            var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
 
-        // 同区服命中
-        var hitSame = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Role, "role-3001", 2001);
-        Assert.NotNull(hitSame);
+            // 同区服命中
+            var hitSame = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Role, "role-3001", 2001);
+            Assert.NotNull(hitSame);
 
-        // 异区服不命中（AreaId IS NULL OR AreaId = @areaId）
-        var hitOther = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Role, "role-3001", 9999);
-        Assert.Null(hitOther);
+            // 异区服不命中（AreaId IS NULL OR AreaId = @areaId）
+            var hitOther = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Role, "role-3001", 9999);
+            Assert.Null(hitOther);
+        }
     }
 
     private static void SeedPenalty(

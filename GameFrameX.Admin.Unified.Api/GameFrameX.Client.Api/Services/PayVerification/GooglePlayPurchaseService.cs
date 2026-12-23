@@ -19,16 +19,18 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
         {
             try
             {
-                using var publisher = new GooglePlayApiManager(setting);
-                var resolvedPackageName = string.IsNullOrWhiteSpace(packageName) ? setting.GooglePaymentPackageName : packageName;
-                var purchase = await publisher.VerifyPurchaseAsync(resolvedPackageName, productId, purchaseToken);
-                if (purchase != null)
+                using (var publisher = new GooglePlayApiManager(setting))
                 {
-                    return new GooglePlayPurchaseVerificationResponse
+                    var resolvedPackageName = string.IsNullOrWhiteSpace(packageName) ? setting.GooglePaymentPackageName : packageName;
+                    var purchase = await publisher.VerifyPurchaseAsync(resolvedPackageName, productId, purchaseToken);
+                    if (purchase != null)
                     {
-                        Purchase = purchase,
-                        Setting = setting,
-                    };
+                        return new GooglePlayPurchaseVerificationResponse
+                        {
+                            Purchase = purchase,
+                            Setting = setting,
+                        };
+                    }
                 }
             }
             catch (Exception ex)
@@ -55,8 +57,10 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
             return false;
         }
 
-        using var publisher = new GooglePlayApiManager(setting);
-        var resolvedPackageName = string.IsNullOrWhiteSpace(packageName) ? setting.GooglePaymentPackageName : packageName;
-        return await publisher.AcknowledgePurchaseAsync(resolvedPackageName, productId, purchaseToken, developerPayload);
+        using (var publisher = new GooglePlayApiManager(setting))
+        {
+            var resolvedPackageName = string.IsNullOrWhiteSpace(packageName) ? setting.GooglePaymentPackageName : packageName;
+            return await publisher.AcknowledgePurchaseAsync(resolvedPackageName, productId, purchaseToken, developerPayload);
+        }
     }
 }

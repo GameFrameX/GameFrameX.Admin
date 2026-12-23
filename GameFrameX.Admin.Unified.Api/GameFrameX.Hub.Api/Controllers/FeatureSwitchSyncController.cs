@@ -46,7 +46,7 @@ public class FeatureSwitchSyncController : BaseController
     {
         if (!HttpContext.Items.TryGetValue(GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem, out var owner)
             || owner is not long applicationId || applicationId <= 0)
-            throw new BadHttpRequestException("缺少可信机器应用归属", StatusCodes.Status403Forbidden);
+            { throw new BadHttpRequestException("缺少可信机器应用归属", StatusCodes.Status403Forbidden); }
         var result = await _deliveryResolver.ResolveAsync(new FeatureSwitchDeliveryQuery
         {
             ApplicationId = applicationId,

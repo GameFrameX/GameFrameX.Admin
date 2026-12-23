@@ -15,7 +15,7 @@ public interface IWeChatMiniGameOptionsProvider
     IEnumerable<WeChatMiniGameOptions> PushCredentials(long applicationId, long packageId)
     {
         var current = FindForPackage(applicationId, packageId);
-        if (current != null) yield return current;
+        if (current != null) { yield return current; }
     }
 
     /// <summary>按订单上绑定的来源包和环境获取支付凭据。</summary>

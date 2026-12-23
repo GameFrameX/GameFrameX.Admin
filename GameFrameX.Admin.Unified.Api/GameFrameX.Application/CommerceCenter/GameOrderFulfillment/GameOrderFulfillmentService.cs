@@ -118,7 +118,7 @@ public class GameOrderFulfillmentService
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/export");
         if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrderFulfillment/page"))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         // 导出权限不隐含查看权限，且范围在取数上限前进入 SQL。
         return await BuildPageQuery(input).Where(row => SqlFunc.Subqueryable<Entity.Business.Game.GameOrderFulfillmentEntity>()
             .Where(item => item.Id == row.Id && item.ApplicationId == applicationId && item.IsDeleted == false).Any()).Take(1000).ToListAsync();
@@ -138,7 +138,7 @@ public class GameOrderFulfillmentService
         // ：Unpaid 未收款无需渠道退款，直接本地作废；其余状态先渠道退款成功再扣本地账本
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/refund");
         var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Refund, input.Reason);
-        if (direct != null) return direct;
+        if (direct != null) { return direct; }
         var result = await _shipService.RefundAsync(order.Id, input.Reason, current => _channelRefundService.RefundByOrderAsync(current, input.Reason));
         EnsureActionSucceeded(result);
         return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Refund, };
@@ -154,9 +154,9 @@ public class GameOrderFulfillmentService
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/compensate");
         if (order.PaymentConfigVersionId is > 0)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "版本化订单只允许在系统重试耗尽后通过原发货号重发");
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "版本化订单只允许在系统重试耗尽后通过原发货号重发"); }
         var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Compensate, input.Reason);
-        if (direct != null) return direct;
+        if (direct != null) { return direct; }
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "人工补偿" : input.Reason;
         var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
         EnsureActionSucceeded(result);
@@ -173,7 +173,7 @@ public class GameOrderFulfillmentService
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/resend");
         var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Purchase, input.Reason);
-        if (direct != null) return direct;
+        if (direct != null) { return direct; }
         if (input.ReconcilePurchase)
         {
             EnsureActionSucceeded(await _shipService.ReconcilePurchaseAsync(order.Id));
@@ -192,13 +192,13 @@ public class GameOrderFulfillmentService
         if (direct == null)
         {
             if (order.OrderId?.StartsWith("PO", StringComparison.Ordinal) == true)
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "订单来源待核对");
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "订单来源待核对"); }
             return null;
         }
         var actor = _currentUserContext.UserId;
         reason = reason?.Trim();
         if (actor <= 0 || string.IsNullOrEmpty(reason) || reason.Length > 512)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "须提供已登录的操作员及有效原因");
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "须提供已登录的操作员及有效原因"); }
         await db.Insertable(new GamePurchaseOperatorRequestEntity
         {
             ApplicationId = order.ApplicationId, PurchaseOrderId = direct.Id, OperatorId = actor,
@@ -216,7 +216,7 @@ public class GameOrderFulfillmentService
             // 仅允许已授权的重发动作重新调度已耗尽重试的原意图。未知结果和退款冻结不可绕过。
             if (action != FulfillmentTypeEnum.Purchase || direct.PaymentState != PurchaseOrderPaymentState.Paid ||
                 direct.RefundState != PurchaseOrderRefundState.None || string.IsNullOrEmpty(direct.FulfillmentKey))
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "当前订单不允许人工补发");
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "当前订单不允许人工补发"); }
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var changed = await db.Updateable<GamePurchaseOrderFulfillmentEntity>()
                 .SetColumns(row => new GamePurchaseOrderFulfillmentEntity {
@@ -224,7 +224,7 @@ public class GameOrderFulfillmentService
                 }).Where(row => row.ApplicationId == direct.ApplicationId && row.PurchaseOrderId == direct.Id &&
                     row.FulfillmentKey == direct.FulfillmentKey && row.LeaseUntil <= now && row.AttemptCount >= 4 &&
                     row.State == PurchaseOrderDeliveryState.Review && row.LastErrorCode == "retry-exhausted").ExecuteCommandAsync();
-            if (changed != 1) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "尚未耗尽重试或已安排补发");
+            if (changed != 1) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "尚未耗尽重试或已安排补发"); }
             state = PurchaseOrderDeliveryState.Pending;
         }
         return new FulfillmentActionResponse { OrderId = order.Id, Type = action, PurchaseOrderState = state };
@@ -236,7 +236,7 @@ public class GameOrderFulfillmentService
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
         var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId && u.IsDeleted == false);
         if (fulfillment == null || fulfillment.OrderId <= 0)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
         var order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId && u.IsDeleted == false)
             ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);

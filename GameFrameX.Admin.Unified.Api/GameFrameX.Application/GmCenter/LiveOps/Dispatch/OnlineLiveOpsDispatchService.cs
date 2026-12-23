@@ -120,7 +120,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
         await OperationsApplicationReferences.AreaAsync(_mailCampaignRepository.Context, input.ServerId, applicationId);
         if (input.SegmentId is > 0 && !await _mailCampaignRepository.Context.Queryable<GameOnlinePlayerSegmentEntity>()
             .AnyAsync(u => u.Id == input.SegmentId && u.ApplicationId == applicationId && u.IsDeleted == false))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         if (!Enum.IsDefined(typeof(LiveOpsSourceKind), input.Source))
         {
             // 枚举值越界（如伪造 99）：ASP.NET 绑定不拒绝未知数值，入口显式拦截，杜绝落到 default 分支被静默路由。
@@ -362,7 +362,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     {
         var route = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext?.Request.Path.Value;
         if (string.IsNullOrWhiteSpace(route))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         return GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_mailCampaignRepository.Context, route);
     }
 
@@ -373,7 +373,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
         await OperationsApplicationReferences.AreaAsync(_mailCampaignRepository.Context, rollout.ServerId, applicationId);
         if (!await _mailCampaignRepository.Context.Queryable<GameOnlinePlayerSegmentEntity>()
             .AnyAsync(u => u.Id == rollout.SegmentId && u.ApplicationId == applicationId && u.IsDeleted == false))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
     }
 
     /// <summary>

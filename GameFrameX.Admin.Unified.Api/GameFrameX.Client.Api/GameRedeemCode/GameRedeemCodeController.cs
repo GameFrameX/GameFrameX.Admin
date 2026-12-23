@@ -62,7 +62,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
         var applicationId = packageOwner.Value;
         var role = await database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == input.RoleId && x.AreaId == input.AreaId && x.IsDeleted == false);
         if (role == null)
-            return GameApiResult.Error<BaseOperationAckResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在");
+            { return GameApiResult.Error<BaseOperationAckResponse>(GameRoleErrorCode.RoleNotFound, "角色不存在"); }
         await PlayerBusinessScope.RequireAsync(this, role.UserId, input.AreaId);
         var gameRedeemCodeEntity = await PRepository.GetAsync(m => m.Code == input.Code && m.ApplicationId == applicationId);
         if (gameRedeemCodeEntity == null)
@@ -70,7 +70,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
             return GameApiResult.Error<BaseOperationAckResponse>(RedeemCodeErrorCode.RedeemCodeNotFound, "兑换码不存在");
         }
         if (gameRedeemCodeEntity.AreaId > 0 && gameRedeemCodeEntity.AreaId != input.AreaId)
-            return GameApiResult.Error<BaseOperationAckResponse>(AreaErrorCode.AreaNotFound, "区服不存在");
+            { return GameApiResult.Error<BaseOperationAckResponse>(AreaErrorCode.AreaNotFound, "区服不存在"); }
 
         if (!gameRedeemCodeEntity.IsActive)
         {

@@ -32,8 +32,8 @@ public sealed class DeviceLoginHttpTests
                      new[] { "QQLogin", "qqId" }, new[] { "FacebookLogin", "facebookId" }, new[] { "GoogleLogin", "googleId" }, new[] { "AppleLogin", "appleId" } })
         {
             foreach (var value in new[] { "known", "unknown", "", " " })
-                foreach (var session in new[] { false, true })
-                    if (value != "known" || !session) yield return new object[] { endpoint[0], endpoint[1], value, session };
+                { foreach (var session in new[] { false, true })
+                    { if (value != "known" || !session) { yield return new object[] { endpoint[0], endpoint[1], value, session }; } } }
         }
     }
 
@@ -41,57 +41,73 @@ public sealed class DeviceLoginHttpTests
     [MemberData(nameof(RejectedLogins))]
     public async Task PublicIdentifier_RejectsWithoutWrites(string action, string field, string value, bool session)
     {
-        using var db = new ClientApiTestDb();
-        using var server = CreateServer(db);
-        using (var client = server.CreateClient())
+        using (var db = new ClientApiTestDb())
         {
-            if (value.Length == 0)
-                await db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
-                { DeviceId = "", WeChatId = "", QqId = "", FacebookId = "", GoogleId = "", AppleId = "" })
-                    .Where(x => x.Id == 3001).ExecuteCommandAsync();
-            var user = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
-            var bearer = session ? "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, user)).Token : "";
-            var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
-            using var response = await Send(client, db.TestApplication.Id, action, field, value, bearer);
-            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-            Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db));
+            using (var server = CreateServer(db))
+            {
+                using (var client = server.CreateClient())
+                {
+                    if (value.Length == 0)
+                        { await db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
+                        { DeviceId = "", WeChatId = "", QqId = "", FacebookId = "", GoogleId = "", AppleId = "" })
+                            .Where(x => x.Id == 3001).ExecuteCommandAsync(); }
+                    var user = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
+                    var bearer = session ? "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, user)).Token : "";
+                    var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
+                    using (var response = await Send(client, db.TestApplication.Id, action, field, value, bearer))
+                    {
+                        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                        Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db));
+                    }
+                }
+            }
         }
     }
 
     [Fact]
     public async Task DeviceBinding_ValidSelfSessionRelogs_AndForeignOrInvalidSessionCannot()
     {
-        using var db = new ClientApiTestDb();
-        using var server = CreateServer(db);
-        using (var client = server.CreateClient())
+        using (var db = new ClientApiTestDb())
         {
-            var foreign = db.SeedUser(3002, "foreign");
-            var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
-            var owner = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
-            var bearer = "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, owner)).Token;
-            var foreignToken = await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, foreign);
-            Assert.Equal(2, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
-            var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
-            foreach (var rejected in new[] { "Bearer " + foreignToken.Token, "Bearer invalid" })
+            using (var server = CreateServer(db))
             {
-                using var response = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", rejected);
-                Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-                Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db));
+                using (var client = server.CreateClient())
+                {
+                    var foreign = db.SeedUser(3002, "foreign");
+                    var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
+                    var owner = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
+                    var bearer = "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, owner)).Token;
+                    var foreignToken = await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, foreign);
+                    Assert.Equal(2, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
+                    var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
+                    foreach (var rejected in new[] { "Bearer " + foreignToken.Token, "Bearer invalid" })
+                    {
+                        using (var response = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", rejected))
+                        {
+                            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                            Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db));
+                        }
+                    }
+                    using (var success = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", bearer))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, success.StatusCode);
+                        using (var document = JsonDocument.Parse(await success.Content.ReadAsStringAsync()))
+                        {
+                            Assert.Equal(0, document.RootElement.GetProperty("code").GetInt32());
+                            var data = document.RootElement.GetProperty("data");
+                            Assert.Equal("3001", data.GetProperty("Id").GetString());
+                            Assert.Equal("Device", data.GetProperty("Provider").GetString());
+                            Assert.False(data.GetProperty("IsNewRegister").GetBoolean());
+                            Assert.True((await issuer.ValidateAsync(data.GetProperty("AccessToken").GetString()!)).IsValid);
+                            Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("SessionKeyId").GetString()));
+                            Assert.Matches("^[0-9a-f]{64}$", data.GetProperty("SessionKeySecret").GetString());
+                            Assert.Equal(2, await db.MainDb.Queryable<GameUserEntity>().CountAsync());
+                            Assert.Equal(1, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
+                            Assert.Equal(3, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
+                        }
+                    }
+                }
             }
-            using var success = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", bearer);
-            Assert.Equal(HttpStatusCode.OK, success.StatusCode);
-            using var document = JsonDocument.Parse(await success.Content.ReadAsStringAsync());
-            Assert.Equal(0, document.RootElement.GetProperty("code").GetInt32());
-            var data = document.RootElement.GetProperty("data");
-            Assert.Equal("3001", data.GetProperty("Id").GetString());
-            Assert.Equal("Device", data.GetProperty("Provider").GetString());
-            Assert.False(data.GetProperty("IsNewRegister").GetBoolean());
-            Assert.True((await issuer.ValidateAsync(data.GetProperty("AccessToken").GetString()!)).IsValid);
-            Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("SessionKeyId").GetString()));
-            Assert.Matches("^[0-9a-f]{64}$", data.GetProperty("SessionKeySecret").GetString());
-            Assert.Equal(2, await db.MainDb.Queryable<GameUserEntity>().CountAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
-            Assert.Equal(3, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
         }
     }
 
@@ -100,7 +116,7 @@ public sealed class DeviceLoginHttpTests
         db.InitBusinessTables(typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
         db.InitBusinessTables(typeof(GameAppPackageEntity));
         if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
-            db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");
+            { db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture"); }
         db.SeedUser(3001, "existing", deviceId: "known");
         var controller = new GameUserController(db.Repository<GameUserEntity>(),
             new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)),
@@ -143,9 +159,11 @@ public sealed class DeviceLoginHttpTests
         var nonce = Interlocked.Increment(ref _nonce).ToString(global::System.Globalization.CultureInfo.InvariantCulture);
         var message = CanonicalRequestBuilder.BuildV2Message("POST", path, "", kid, timestamp, nonce, Encoding.UTF8.GetBytes(body));
         var signature = CanonicalRequestBuilder.HmacSha256Base64(Encoding.UTF8.GetBytes("player-business-test"), message);
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-        request.Headers.TryAddWithoutValidation("Signature", $"v2;{kid};{timestamp};{nonce};{signature}");
-        if (bearer.Length > 0) request.Headers.TryAddWithoutValidation("Authorization", bearer);
-        return await client.SendAsync(request);
+        using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") })
+        {
+            request.Headers.TryAddWithoutValidation("Signature", $"v2;{kid};{timestamp};{nonce};{signature}");
+            if (bearer.Length > 0) { request.Headers.TryAddWithoutValidation("Authorization", bearer); }
+            return await client.SendAsync(request);
+        }
     }
 }

@@ -53,92 +53,106 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
     [Fact]
     public async Task TwoPackages_SameProvider_EachVerifiesOnlyWithOwnSecret_AndLedgerCarriesPackageId()
     {
-        using var db = CreateDb();
-        InsertConfig(db, 7401, PackageA, "secret-alpha");
-        InsertConfig(db, 7402, PackageB, "secret-beta");
+        using (var db = CreateDb())
+        {
+            InsertConfig(db, 7401, PackageA, "secret-alpha");
+            InsertConfig(db, 7402, PackageB, "secret-beta");
 
-        var alpha = await ReceiveTopOnAsync(db, PackageA, "TX-PKG-A", "secret-alpha");
-        Assert.True(alpha.IsValid, alpha.Message);
-        Assert.Equal(PackageA, (await SingleLedgerAsync(db)).PackageId);
+            var alpha = await ReceiveTopOnAsync(db, PackageA, "TX-PKG-A", "secret-alpha");
+            Assert.True(alpha.IsValid, alpha.Message);
+            Assert.Equal(PackageA, (await SingleLedgerAsync(db)).PackageId);
 
-        db.MainDb.Deleteable<GameAdvertisementRewardEntity>().ExecuteCommand();
-        var beta = await ReceiveTopOnAsync(db, PackageB, "TX-PKG-B", "secret-beta");
-        Assert.True(beta.IsValid, beta.Message);
-        Assert.Equal(PackageB, (await SingleLedgerAsync(db)).PackageId);
+            db.MainDb.Deleteable<GameAdvertisementRewardEntity>().ExecuteCommand();
+            var beta = await ReceiveTopOnAsync(db, PackageB, "TX-PKG-B", "secret-beta");
+            Assert.True(beta.IsValid, beta.Message);
+            Assert.Equal(PackageB, (await SingleLedgerAsync(db)).PackageId);
+        }
     }
 
     [Fact]
     public async Task CrossPackageSecret_IsRejected_NoLedger()
     {
-        using var db = CreateDb();
-        InsertConfig(db, 7401, PackageA, "secret-alpha");
-        InsertConfig(db, 7402, PackageB, "secret-beta");
+        using (var db = CreateDb())
+        {
+            InsertConfig(db, 7401, PackageA, "secret-alpha");
+            InsertConfig(db, 7402, PackageB, "secret-beta");
 
-        // 以包 B 的密钥签名，却走包 A 的回调路由：必须验签失败且不写账本
-        var result = await ReceiveTopOnAsync(db, PackageA, "TX-CROSS", "secret-beta");
+            // 以包 B 的密钥签名，却走包 A 的回调路由：必须验签失败且不写账本
+            var result = await ReceiveTopOnAsync(db, PackageA, "TX-CROSS", "secret-beta");
 
-        Assert.False(result.IsValid);
-        Assert.Equal(601, result.Code);
-        Assert.Empty(await db.MainDb.Queryable<GameAdvertisementRewardEntity>().ToListAsync());
+            Assert.False(result.IsValid);
+            Assert.Equal(601, result.Code);
+            Assert.Empty(await db.MainDb.Queryable<GameAdvertisementRewardEntity>().ToListAsync());
+        }
     }
 
     [Fact]
     public async Task PackageWithoutConfig_FailsClosed()
     {
-        using var db = CreateDb();
-        InsertConfig(db, 7401, PackageA, "secret-alpha");
+        using (var db = CreateDb())
+        {
+            InsertConfig(db, 7401, PackageA, "secret-alpha");
 
-        var result = await ReceiveTopOnAsync(db, PackageWithoutConfig, "TX-NOCONF", "secret-alpha");
+            var result = await ReceiveTopOnAsync(db, PackageWithoutConfig, "TX-NOCONF", "secret-alpha");
 
-        Assert.False(result.IsValid);
-        Assert.Empty(await db.MainDb.Queryable<GameAdvertisementRewardEntity>().ToListAsync());
+            Assert.False(result.IsValid);
+            Assert.Empty(await db.MainDb.Queryable<GameAdvertisementRewardEntity>().ToListAsync());
+        }
     }
 
     [Fact]
     public async Task DuplicatePackageProvider_SaveIsRejected()
     {
-        using var db = CreateDb();
-        using var authorization = new GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization(db.MainDb, "api/advertisementCallbackConfig/add");
-        db.MainDb.Updateable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
-            .SetColumns(x => x.ApplicationId == GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.ApplicationId)
-            .Where(x => x.Id == PackageA).ExecuteCommand();
-        authorization.Enter("api/advertisementCallbackConfig/add");
-        var service = CreateConfigService(db);
+        using (var db = CreateDb())
+        {
+            using (var authorization = new GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization(db.MainDb, "api/advertisementCallbackConfig/add"))
+            {
+                db.MainDb.Updateable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
+                    .SetColumns(x => x.ApplicationId == GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.ApplicationId)
+                    .Where(x => x.Id == PackageA).ExecuteCommand();
+                authorization.Enter("api/advertisementCallbackConfig/add");
+                var service = CreateConfigService(db);
 
-        await service.AddAsync(BuildAddRequest(PackageA, "secret-alpha"));
+                await service.AddAsync(BuildAddRequest(PackageA, "secret-alpha"));
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(BuildAddRequest(PackageA, "secret-alpha-2")));
+                var exception = await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(BuildAddRequest(PackageA, "secret-alpha-2")));
 
-        Assert.Equal((int)AdvertisementCallbackConfigErrorCode.PackageProviderAlreadyExists, exception.Code);
+                Assert.Equal((int)AdvertisementCallbackConfigErrorCode.PackageProviderAlreadyExists, exception.Code);
+            }
+        }
     }
 
     [Fact]
     public async Task MultipleMatchingRows_DirectInsert_ResolutionFailsClosed()
     {
-        using var db = CreateDb();
-        // 绕过服务层直接插两条同 (PackageId, Provider) 启用行：解析必须 fail-closed（不回退最新一条）
-        InsertConfig(db, 7401, PackageA, "secret-alpha");
-        InsertConfig(db, 7402, PackageA, "secret-alpha-dup");
+        using (var db = CreateDb())
+        {
+            // 绕过服务层直接插两条同 (PackageId, Provider) 启用行：解析必须 fail-closed（不回退最新一条）
+            InsertConfig(db, 7401, PackageA, "secret-alpha");
+            InsertConfig(db, 7402, PackageA, "secret-alpha-dup");
 
-        var provider = CreateOptionsProvider(db, PackageA);
-        Assert.Null(await provider.GetAdvertisementCallbackOptionsAsync());
+            var provider = CreateOptionsProvider(db, PackageA);
+            Assert.Null(await provider.GetAdvertisementCallbackOptionsAsync());
 
-        var result = await ReceiveTopOnAsync(db, PackageA, "TX-DUPCONF", "secret-alpha");
-        Assert.False(result.IsValid);
-        Assert.Empty(await db.MainDb.Queryable<GameAdvertisementRewardEntity>().ToListAsync());
+            var result = await ReceiveTopOnAsync(db, PackageA, "TX-DUPCONF", "secret-alpha");
+            Assert.False(result.IsValid);
+            Assert.Empty(await db.MainDb.Queryable<GameAdvertisementRewardEntity>().ToListAsync());
+        }
     }
 
     [Fact]
     public async Task EmptyRouteProvider_FailsClosed_EvenWithSingleConfig()
     {
-        using var db = CreateDb();
-        //  #22：路由上下文缺 provider 时不得退化为「该分包唯一配置」兜底选取，必须直接拒绝
-        InsertConfig(db, 7401, PackageA, "secret-alpha");
+        using (var db = CreateDb())
+        {
+            //  #22：路由上下文缺 provider 时不得退化为「该分包唯一配置」兜底选取，必须直接拒绝
+            InsertConfig(db, 7401, PackageA, "secret-alpha");
 
-        var context = new DefaultHttpContext();
-        context.Items[PublicCallbackRouteContext.ItemKey] = new PublicCallbackRouteContext(string.Empty, "ad", PackageA);
-        var provider = new ClientApiOptionsProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
-        Assert.Null(await provider.GetAdvertisementCallbackOptionsAsync());
+            var context = new DefaultHttpContext();
+            context.Items[PublicCallbackRouteContext.ItemKey] = new PublicCallbackRouteContext(string.Empty, "ad", PackageA);
+            var provider = new ClientApiOptionsProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
+            Assert.Null(await provider.GetAdvertisementCallbackOptionsAsync());
+        }
     }
 
     private static AddAdvertisementCallbackConfigRequest BuildAddRequest(long packageId, string signingSecret)

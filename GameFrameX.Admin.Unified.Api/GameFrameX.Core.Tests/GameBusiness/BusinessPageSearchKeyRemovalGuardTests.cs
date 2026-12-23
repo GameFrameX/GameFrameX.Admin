@@ -136,14 +136,14 @@ public sealed class BusinessPageSearchKeyRemovalGuardTests
             {
                 depth++;
             }
-            else if (source[i] == '}')
+            else { if (source[i] == '}')
             {
                 depth--;
                 if (depth == 0)
                 {
                     return source.Substring(openIndex, i - openIndex + 1);
                 }
-            }
+            } }
         }
 
         return string.Empty;

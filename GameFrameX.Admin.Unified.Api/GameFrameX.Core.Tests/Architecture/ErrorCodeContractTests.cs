@@ -188,10 +188,10 @@ public sealed class ErrorCodeContractTests
             {
                 problems.Add($"{member.EnumType.Name}.{member.Member}={member.Value}：缺少 [ErrorText] 中英双语文案");
             }
-            else if (string.IsNullOrWhiteSpace(text.ZhCN) || string.IsNullOrWhiteSpace(text.EnUS))
+            else { if (string.IsNullOrWhiteSpace(text.ZhCN) || string.IsNullOrWhiteSpace(text.EnUS))
             {
                 problems.Add($"{member.EnumType.Name}.{member.Member}={member.Value}：[ErrorText] 中文或英文文案为空");
-            }
+            } }
         }
 
         Assert.True(problems.Count == 0, string.Join("\n", problems));

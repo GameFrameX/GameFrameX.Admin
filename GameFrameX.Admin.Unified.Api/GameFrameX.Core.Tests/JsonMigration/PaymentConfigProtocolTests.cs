@@ -59,13 +59,15 @@ public sealed class PaymentConfigProtocolTests
     public void HistoricalConfig_BindsTheOriginalStringProperty()
     {
         var config = Assert.IsType<PaymentConfigContract>(Read(HistoricalJson, JsonSerializerOptions.Default));
-        using var document = JsonDocument.Parse(HistoricalBytes(2));
-        var first = document.RootElement.EnumerateObject().First();
-        var property = typeof(PaymentConfigContract).GetProperty(first.Name)!;
-        Assert.Equal(typeof(string), property.PropertyType);
-        Assert.Equal("wx-中文", property.GetValue(config));
-        Assert.Equal("m-1", config.MchId);
-        Assert.Equal("k<>&'", config.ApiKey);
-        Assert.True(config.IsSandbox);
+        using (var document = JsonDocument.Parse(HistoricalBytes(2)))
+        {
+            var first = document.RootElement.EnumerateObject().First();
+            var property = typeof(PaymentConfigContract).GetProperty(first.Name)!;
+            Assert.Equal(typeof(string), property.PropertyType);
+            Assert.Equal("wx-中文", property.GetValue(config));
+            Assert.Equal("m-1", config.MchId);
+            Assert.Equal("k<>&'", config.ApiKey);
+            Assert.True(config.IsSandbox);
+        }
     }
 }

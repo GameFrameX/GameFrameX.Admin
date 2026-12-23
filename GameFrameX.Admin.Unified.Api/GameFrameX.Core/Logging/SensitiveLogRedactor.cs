@@ -214,13 +214,13 @@ public static class SensitiveLogRedactor
                         changed = true;
                     }
                 }
-                else if (pair.Value != null)
+                else { if (pair.Value != null)
                 {
                     changed |= ReplaceSecretValues(pair.Value, secrets);
-                }
+                } }
             }
         }
-        else if (node is JsonArray array)
+        else { if (node is JsonArray array)
         {
             for (var index = 0; index < array.Count; index++)
             {
@@ -233,12 +233,12 @@ public static class SensitiveLogRedactor
                         changed = true;
                     }
                 }
-                else if (array[index] != null)
+                else { if (array[index] != null)
                 {
                     changed |= ReplaceSecretValues(array[index]!, secrets);
-                }
+                } }
             }
-        }
+        } }
 
         return changed;
     }
@@ -290,15 +290,15 @@ public static class SensitiveLogRedactor
                     {
                         secrets.Add(secret);
                     }
-                    else if (pair.Value is JsonValue scalarValue)
+                    else { if (pair.Value is JsonValue scalarValue)
                     {
                         // 数字/布尔等非字符串标量也可能被其他字段回显，按原始 JSON 文本收集。
                         secrets.Add(scalarValue.ToJsonString());
                     }
-                    else if (pair.Value != null)
+                    else { if (pair.Value != null)
                     {
                         CollectSecretValues(pair.Value, secrets, depth);
-                    }
+                    } } }
 
 
                     if (pair.Value?.ToJsonString() != JsonValue.Create(Mask)!.ToJsonString())
@@ -307,7 +307,7 @@ public static class SensitiveLogRedactor
                         changed = true;
                     }
                 }
-                else if (pair.Value is JsonValue scalar && scalar.TryGetValue<string>(out var text))
+                else { if (pair.Value is JsonValue scalar && scalar.TryGetValue<string>(out var text))
                 {
                     var redacted = RedactText(text, depth, secrets);
                     if (redacted != text)
@@ -316,13 +316,13 @@ public static class SensitiveLogRedactor
                         changed = true;
                     }
                 }
-                else if (pair.Value != null)
+                else { if (pair.Value != null)
                 {
                     changed |= RedactNode(pair.Value, secrets, depth + 1);
-                }
+                } } }
             }
         }
-        else if (node is JsonArray array)
+        else { if (node is JsonArray array)
         {
             for (var index = 0; index < array.Count; index++)
             {
@@ -335,12 +335,12 @@ public static class SensitiveLogRedactor
                         changed = true;
                     }
                 }
-                else if (array[index] != null)
+                else { if (array[index] != null)
                 {
                     changed |= RedactNode(array[index]!, secrets, depth + 1);
-                }
+                } }
             }
-        }
+        } }
 
         return changed;
     }
@@ -384,7 +384,7 @@ public static class SensitiveLogRedactor
                 }
             }
         }
-        else if (node is JsonArray array)
+        else { if (node is JsonArray array)
         {
             foreach (var item in array)
             {
@@ -393,6 +393,6 @@ public static class SensitiveLogRedactor
                     CollectSecretValues(item, secrets, depth + 1);
                 }
             }
-        }
+        } }
     }
 }

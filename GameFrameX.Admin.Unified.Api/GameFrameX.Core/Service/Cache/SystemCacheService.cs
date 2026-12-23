@@ -205,7 +205,7 @@ public class SystemCacheService : IAdminApiController
     private static void RequirePrefix(string prefix, string key)
     {
         if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, StringComparison.Ordinal))
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
     }
 
     private static async Task RequireCacheSourceAsync(string prefix, string key)

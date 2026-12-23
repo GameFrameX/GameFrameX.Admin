@@ -43,14 +43,16 @@ public class ExportLogResponse
     /// </summary>
     public static async Task<IActionResult> ExportAsExcelAsync(List<ExportLogResponse> logList, string fileNameSuffix, ISqlSugarClient? database = null, string? sourceModule = null)
     {
-        using var stream = new MemoryStream();
-        await stream.SaveAsAsync(logList, excelType: ExcelType.XLSX);
-        var payload = new GameFrameX.Core.Export.ExportedExcelPayload(stream.ToArray(), DateTime.Now.ToString("yyyyMMddHHmm") + fileNameSuffix + ".xlsx");
-        if (database != null && !string.IsNullOrWhiteSpace(sourceModule))
+        using (var stream = new MemoryStream())
         {
-            await GameFrameX.Core.Export.ExportFilePersistence.TryPersistAsync(database, sourceModule, payload, logList.Select(row => row.SourceModule).Distinct().ToArray());
-        }
+            await stream.SaveAsAsync(logList, excelType: ExcelType.XLSX);
+            var payload = new GameFrameX.Core.Export.ExportedExcelPayload(stream.ToArray(), DateTime.Now.ToString("yyyyMMddHHmm") + fileNameSuffix + ".xlsx");
+            if (database != null && !string.IsNullOrWhiteSpace(sourceModule))
+            {
+                await GameFrameX.Core.Export.ExportFilePersistence.TryPersistAsync(database, sourceModule, payload, logList.Select(row => row.SourceModule).Distinct().ToArray());
+            }
 
-        return GameFrameX.Core.Export.DataExportHelper.BuildFileStreamResult(payload);
+            return GameFrameX.Core.Export.DataExportHelper.BuildFileStreamResult(payload);
+        }
     }
 }

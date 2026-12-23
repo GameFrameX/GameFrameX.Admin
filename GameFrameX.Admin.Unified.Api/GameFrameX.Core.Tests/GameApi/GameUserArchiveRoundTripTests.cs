@@ -19,159 +19,171 @@ public sealed class GameUserArchiveRoundTripTests
     [Fact]
     public async Task UploadThenDownload_RoundTripsEveryBranchByteEquivalent()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, 2001);
-
-        var upload = await controller.Upload(CreateFullUpload(2001, 0));
-        var uploadRoot = ClientApiResultReader.Read(upload);
-        Assert.Equal(0, ClientApiResultReader.Code(uploadRoot));
-        var newSyncTime = ClientApiResultReader.Data(uploadRoot).GetProperty("NewSyncTime").GetInt64();
-        Assert.True(newSyncTime > 0, "成功上传必须下发新版本戳");
-
-        var download = await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2001, Version = "1.0.0", });
-        var downloadRoot = ClientApiResultReader.Read(download);
-        Assert.Equal(0, ClientApiResultReader.Code(downloadRoot));
-        var data = ClientApiResultReader.Data(downloadRoot);
-        Assert.Equal(newSyncTime, data.GetProperty("SyncTime").GetInt64());
-
-        foreach (var pair in BuildBranchData())
+        using (var db = new ClientApiTestDb())
         {
-            AssertBranchEqual(pair.Key, data.GetProperty(pair.Key), pair.Value);
+            var controller = CreateController(db, 2001);
+
+            var upload = await controller.Upload(CreateFullUpload(2001, 0));
+            var uploadRoot = ClientApiResultReader.Read(upload);
+            Assert.Equal(0, ClientApiResultReader.Code(uploadRoot));
+            var newSyncTime = ClientApiResultReader.Data(uploadRoot).GetProperty("NewSyncTime").GetInt64();
+            Assert.True(newSyncTime > 0, "成功上传必须下发新版本戳");
+
+            var download = await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2001, Version = "1.0.0", });
+            var downloadRoot = ClientApiResultReader.Read(download);
+            Assert.Equal(0, ClientApiResultReader.Code(downloadRoot));
+            var data = ClientApiResultReader.Data(downloadRoot);
+            Assert.Equal(newSyncTime, data.GetProperty("SyncTime").GetInt64());
+
+            foreach (var pair in BuildBranchData())
+            {
+                AssertBranchEqual(pair.Key, data.GetProperty(pair.Key), pair.Value);
+            }
+
+            Assert.Equal(string.Empty, data.GetProperty("Slot").GetString());
+            Assert.Equal(string.Empty, data.GetProperty("AdStatus").GetString());
+
+            var user = data.GetProperty("User")[0];
+            Assert.Equal("12345", user.GetProperty("Gold").GetString());
+            Assert.Equal("67", user.GetProperty("Gem").GetString());
+            Assert.Equal(850, user.GetProperty("Progress").GetInt64());
+            Assert.Equal(3, user.GetProperty("Day").GetInt64());
+
+            Assert.Equal("task_1001", data.GetProperty("CurrentTask").GetString());
+            Assert.Equal(3, data.GetProperty("CurrentChapter").GetInt64());
+            Assert.Equal(7, data.GetProperty("OrderGroupId").GetInt64());
+            Assert.Equal("cola_player", data.GetProperty("Name").GetString());
+            Assert.Equal("badge_9", data.GetProperty("Badge").GetString());
+            Assert.Equal(12, data.GetProperty("FrameCount").GetInt64());
         }
-
-        Assert.Equal(string.Empty, data.GetProperty("Slot").GetString());
-        Assert.Equal(string.Empty, data.GetProperty("AdStatus").GetString());
-
-        var user = data.GetProperty("User")[0];
-        Assert.Equal("12345", user.GetProperty("Gold").GetString());
-        Assert.Equal("67", user.GetProperty("Gem").GetString());
-        Assert.Equal(850, user.GetProperty("Progress").GetInt64());
-        Assert.Equal(3, user.GetProperty("Day").GetInt64());
-
-        Assert.Equal("task_1001", data.GetProperty("CurrentTask").GetString());
-        Assert.Equal(3, data.GetProperty("CurrentChapter").GetInt64());
-        Assert.Equal(7, data.GetProperty("OrderGroupId").GetInt64());
-        Assert.Equal("cola_player", data.GetProperty("Name").GetString());
-        Assert.Equal("badge_9", data.GetProperty("Badge").GetString());
-        Assert.Equal(12, data.GetProperty("FrameCount").GetInt64());
     }
 
     [Fact]
     public async Task Upload_PartialSyncList_DoesNotClearUntouchedBranches()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, 2002);
-
-        var first = await controller.Upload(CreateFullUpload(2002, 0));
-        var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(first)).GetProperty("NewSyncTime").GetInt64();
-
-        // 只提交 item（syncList=["item"]），其余表全部空数组且不在 syncList —— 不得视为清空
-        var partial = new GameUserArchiveUploadRequest
+        using (var db = new ClientApiTestDb())
         {
-            UserId = 2002,
-            Version = "1.0.0",
-            SyncTime = firstSync,
-            SyncList = new List<string> { "item", },
-            User = new List<GameUserArchiveUserBranch> { CreateUserBranch(), },
-            Item = new List<string> { "item_99,5", },
-            CurrentTask = "task_1002",
-        };
-        var second = await controller.Upload(partial);
-        Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(second)));
+            var controller = CreateController(db, 2002);
 
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                  await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2002, Version = "1.0.0", })));
-        AssertBranchEqual("Item", data.GetProperty("Item"), new List<string> { "item_99,5", });
-        AssertBranchEqual("Energy", data.GetProperty("Energy"), BuildBranchData()["Energy"]);
-        AssertBranchEqual("Board", data.GetProperty("Board"), BuildBranchData()["Board"]);
-        Assert.Equal("task_1002", data.GetProperty("CurrentTask").GetString());
+            var first = await controller.Upload(CreateFullUpload(2002, 0));
+            var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(first)).GetProperty("NewSyncTime").GetInt64();
+
+            // 只提交 item（syncList=["item"]），其余表全部空数组且不在 syncList —— 不得视为清空
+            var partial = new GameUserArchiveUploadRequest
+            {
+                UserId = 2002,
+                Version = "1.0.0",
+                SyncTime = firstSync,
+                SyncList = new List<string> { "item", },
+                User = new List<GameUserArchiveUserBranch> { CreateUserBranch(), },
+                Item = new List<string> { "item_99,5", },
+                CurrentTask = "task_1002",
+            };
+            var second = await controller.Upload(partial);
+            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(second)));
+
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
+                                                      await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2002, Version = "1.0.0", })));
+            AssertBranchEqual("Item", data.GetProperty("Item"), new List<string> { "item_99,5", });
+            AssertBranchEqual("Energy", data.GetProperty("Energy"), BuildBranchData()["Energy"]);
+            AssertBranchEqual("Board", data.GetProperty("Board"), BuildBranchData()["Board"]);
+            Assert.Equal("task_1002", data.GetProperty("CurrentTask").GetString());
+        }
     }
 
     [Fact]
     public async Task Upload_SyncListWithEmptyArray_ClearsBranch()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, 2003);
-
-        var first = await controller.Upload(CreateFullUpload(2003, 0));
-        var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(first)).GetProperty("NewSyncTime").GetInt64();
-
-        // board 在 syncList 且数组为空 —— 清空该表（arrDiscardSyncKey 语义）
-        var clearRequest = new GameUserArchiveUploadRequest
+        using (var db = new ClientApiTestDb())
         {
-            UserId = 2003,
-            Version = "1.0.0",
-            SyncTime = firstSync,
-            SyncList = new List<string> { "board", },
-            User = new List<GameUserArchiveUserBranch> { CreateUserBranch(), },
-        };
-        Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Upload(clearRequest))));
+            var controller = CreateController(db, 2003);
 
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                  await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2003, Version = "1.0.0", })));
-        Assert.Equal(0, data.GetProperty("Board").GetArrayLength());
-        AssertBranchEqual("Item", data.GetProperty("Item"), BuildBranchData()["Item"]);
+            var first = await controller.Upload(CreateFullUpload(2003, 0));
+            var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(first)).GetProperty("NewSyncTime").GetInt64();
+
+            // board 在 syncList 且数组为空 —— 清空该表（arrDiscardSyncKey 语义）
+            var clearRequest = new GameUserArchiveUploadRequest
+            {
+                UserId = 2003,
+                Version = "1.0.0",
+                SyncTime = firstSync,
+                SyncList = new List<string> { "board", },
+                User = new List<GameUserArchiveUserBranch> { CreateUserBranch(), },
+            };
+            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Upload(clearRequest))));
+
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
+                                                      await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2003, Version = "1.0.0", })));
+            Assert.Equal(0, data.GetProperty("Board").GetArrayLength());
+            AssertBranchEqual("Item", data.GetProperty("Item"), BuildBranchData()["Item"]);
+        }
     }
 
     [Fact]
     public async Task Upload_SyncTimeMismatch_ReturnsBodyRcode3_KeepsServerArchive()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, 2004);
+        using (var db = new ClientApiTestDb())
+        {
+            var controller = CreateController(db, 2004);
 
-        var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                       await controller.Upload(CreateFullUpload(2004, 0)))).GetProperty("NewSyncTime").GetInt64();
+            var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
+                                                           await controller.Upload(CreateFullUpload(2004, 0)))).GetProperty("NewSyncTime").GetInt64();
 
-        // 期望值与服务端当前版本戳不符 → 乐观锁冲突：信封 code=0 + body Rcode=3
-        // （客户端 SyncModel 上传 rcode==3 分支：强制 Download 后重放；信封错误码会被
-        // HandleResponse 折叠成传输失败，永远到不了那个分支——2026-09-07 修复）
-        var stale = CreateFullUpload(2004, 999999);
-        stale.CurrentTask = "task_should_not_land";
-        var result = ClientApiResultReader.Read(await controller.Upload(stale));
-        Assert.Equal(0, ClientApiResultReader.Code(result));
-        Assert.Equal(3, ClientApiResultReader.Data(result).GetProperty("Rcode").GetInt64());
+            // 期望值与服务端当前版本戳不符 → 乐观锁冲突：信封 code=0 + body Rcode=3
+            // （客户端 SyncModel 上传 rcode==3 分支：强制 Download 后重放；信封错误码会被
+            // HandleResponse 折叠成传输失败，永远到不了那个分支——2026-09-07 修复）
+            var stale = CreateFullUpload(2004, 999999);
+            stale.CurrentTask = "task_should_not_land";
+            var result = ClientApiResultReader.Read(await controller.Upload(stale));
+            Assert.Equal(0, ClientApiResultReader.Code(result));
+            Assert.Equal(3, ClientApiResultReader.Data(result).GetProperty("Rcode").GetInt64());
 
-        // 冲突上传不得改写服务端档（版本戳与内容均保持首传状态）
-        var download = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                      await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2004, Version = "1.0.0", })));
-        Assert.Equal(firstSync, download.GetProperty("SyncTime").GetInt64());
-        Assert.Equal("task_1001", download.GetProperty("CurrentTask").GetString());
+            // 冲突上传不得改写服务端档（版本戳与内容均保持首传状态）
+            var download = ClientApiResultReader.Data(ClientApiResultReader.Read(
+                                                          await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2004, Version = "1.0.0", })));
+            Assert.Equal(firstSync, download.GetProperty("SyncTime").GetInt64());
+            Assert.Equal("task_1001", download.GetProperty("CurrentTask").GetString());
+        }
     }
 
     [Fact]
     public async Task Upload_SuccessiveUploads_AdvanceNewSyncTime()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, 2005);
+        using (var db = new ClientApiTestDb())
+        {
+            var controller = CreateController(db, 2005);
 
-        var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                       await controller.Upload(CreateFullUpload(2005, 0)))).GetProperty("NewSyncTime").GetInt64();
-        var secondSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                        await controller.Upload(CreateFullUpload(2005, firstSync)))).GetProperty("NewSyncTime").GetInt64();
+            var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
+                                                           await controller.Upload(CreateFullUpload(2005, 0)))).GetProperty("NewSyncTime").GetInt64();
+            var secondSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
+                                                            await controller.Upload(CreateFullUpload(2005, firstSync)))).GetProperty("NewSyncTime").GetInt64();
 
-        Assert.True(secondSync > firstSync, "连续成功上传的版本戳必须单调递增（乐观锁防重放）");
+            Assert.True(secondSync > firstSync, "连续成功上传的版本戳必须单调递增（乐观锁防重放）");
+        }
     }
 
     [Fact]
     public async Task Upload_SyncListNull_DoesNotThrow()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, 2006);
+        using (var db = new ClientApiTestDb())
+        {
+            var controller = CreateController(db, 2006);
 
-        // 客户端发 "syncList": null 会覆盖 property initializer = new()，InSyncList 必须 null 兜底
-        // 否则 22 个 InSyncList 调用首个就 NRE（线上崩溃复现）
-        var request = CreateFullUpload(2006, 0);
-        request.SyncList = null!;
+            // 客户端发 "syncList": null 会覆盖 property initializer = new()，InSyncList 必须 null 兜底
+            // 否则 22 个 InSyncList 调用首个就 NRE（线上崩溃复现）
+            var request = CreateFullUpload(2006, 0);
+            request.SyncList = null!;
 
-        var result = ClientApiResultReader.Read(await controller.Upload(request));
-        Assert.Equal(0, ClientApiResultReader.Code(result));
+            var result = ClientApiResultReader.Read(await controller.Upload(request));
+            Assert.Equal(0, ClientApiResultReader.Code(result));
 
-        // 兜底语义：SyncList 为 null 等价于「未命中任何表」，22 张分表下行均为空数组
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                  await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2006, Version = "1.0.0", })));
-        Assert.Equal(0, data.GetProperty("Board").GetArrayLength());
-        Assert.Equal(0, data.GetProperty("Item").GetArrayLength());
-        Assert.Equal(0, data.GetProperty("Energy").GetArrayLength());
+            // 兜底语义：SyncList 为 null 等价于「未命中任何表」，22 张分表下行均为空数组
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
+                                                      await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2006, Version = "1.0.0", })));
+            Assert.Equal(0, data.GetProperty("Board").GetArrayLength());
+            Assert.Equal(0, data.GetProperty("Item").GetArrayLength());
+            Assert.Equal(0, data.GetProperty("Energy").GetArrayLength());
+        }
     }
 
     private static GameUserArchiveController CreateController(ClientApiTestDb db, long userId)

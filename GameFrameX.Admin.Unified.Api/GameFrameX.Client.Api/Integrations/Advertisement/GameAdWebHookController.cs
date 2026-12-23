@@ -73,7 +73,7 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
         }
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
         if (package == null || package.Id != advertisementOptions.PackageId)
-            return Json(new { code = 0, isValid = false, msg = "分包不存在", });
+            { return Json(new { code = 0, isValid = false, msg = "分包不存在", }); }
 
         var entity = await PRepository.GetSingleAsync(m => m.TransId == input.TransId && m.PackageId == package.Id);
         if (entity != null)

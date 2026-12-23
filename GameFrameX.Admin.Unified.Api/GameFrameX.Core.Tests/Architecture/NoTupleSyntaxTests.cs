@@ -31,13 +31,13 @@ public sealed class NoTupleSyntaxTests
 
     private static IEnumerable<string> SourceFiles(string directory)
     {
-        foreach (var file in Directory.EnumerateFiles(directory, "*.cs")) yield return file;
+        foreach (var file in Directory.EnumerateFiles(directory, "*.cs")) { yield return file; }
         foreach (var child in Directory.EnumerateDirectories(directory))
         {
             var name = Path.GetFileName(child);
-            if (name is "bin" or "obj") continue;
-            if (name == "gfx-doc" && new DirectoryInfo(child).LinkTarget != null) continue;
-            foreach (var file in SourceFiles(child)) yield return file;
+            if (name is "bin" or "obj") { continue; }
+            if (name == "gfx-doc" && new DirectoryInfo(child).LinkTarget != null) { continue; }
+            foreach (var file in SourceFiles(child)) { yield return file; }
         }
     }
 

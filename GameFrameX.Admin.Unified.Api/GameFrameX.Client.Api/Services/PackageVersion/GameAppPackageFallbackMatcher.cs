@@ -55,7 +55,7 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     public async Task<TEntity?> MatchAsync(TRequest request)
     {
         var applicationId = Resolver.ResolveApplicationId(request.PackageName);
-        if (!applicationId.HasValue) return null;
+        if (!applicationId.HasValue) { return null; }
         // 第1轮：原始包名匹配
         var result = await TryMatchWithFallbackAsync(request, applicationId.Value);
 

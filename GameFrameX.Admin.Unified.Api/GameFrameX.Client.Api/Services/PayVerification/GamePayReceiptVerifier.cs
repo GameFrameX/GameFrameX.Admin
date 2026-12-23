@@ -97,7 +97,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                     IsSandbox = order.IsSandbox == true,
                 };
             }
-            else if (!string.IsNullOrEmpty(request.TransactionId))
+            else { if (!string.IsNullOrEmpty(request.TransactionId))
             {
                 // 新路径前置（fail-closed）：开关未启用 / Server API 凭证缺失即拒绝，绝不静默回退旧路径
                 if (optionSetting is not ApplePaymentOptionSetting appleSetting)
@@ -130,7 +130,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             else
             {
                 return GamePayVerifyResponse.Rejected("Apple 需提供收据数据（StoreKit 1 receiptData）或交易ID（StoreKit 2 transactionId）");
-            }
+            } }
         }
         else
         {

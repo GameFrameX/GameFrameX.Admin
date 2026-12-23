@@ -154,8 +154,8 @@ public class RefundManagerContractTests
         var order = new GameFrameX.Entity.Business.Game.GameOrderEntity { PayChannel = channel };
         var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
         {
-            if (query) await service.QueryByOrderAsync(order);
-            else await service.RefundByOrderAsync(order, "test");
+            if (query) { await service.QueryByOrderAsync(order); }
+            else { await service.RefundByOrderAsync(order, "test"); }
         });
         Assert.Equal((int)expected, error.Code);
     }
@@ -177,8 +177,8 @@ public class RefundManagerContractTests
         };
         var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
         {
-            if (query) await service.QueryByOrderAsync(order);
-            else await service.RefundByOrderAsync(order, "test");
+            if (query) { await service.QueryByOrderAsync(order); }
+            else { await service.RefundByOrderAsync(order, "test"); }
         });
         Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundConfigMissing, error.Code);
     }

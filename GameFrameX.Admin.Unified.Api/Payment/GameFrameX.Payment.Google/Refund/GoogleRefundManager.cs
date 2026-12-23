@@ -97,21 +97,23 @@ public sealed class GoogleRefundManager : IRefundManager
 
         try
         {
-            using var publisher = new GooglePlayApiManager(settings);
-            var voidedPurchases = await publisher.GetVoidedPurchasesAsync(settings.GooglePaymentPackageName);
-
-            foreach (var voidedPurchase in voidedPurchases)
+            using (var publisher = new GooglePlayApiManager(settings))
             {
-                // 只能按购买令牌匹配：已作废交易不含可用于比对的其它订单标识。
-                if (voidedPurchase.PurchaseToken == context.TransactionId)
-                {
-                    return PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.Refunded,
-                        $"purchaseToken 命中已作废交易：transactionId={context.TransactionId}, voidedTimeMillis={voidedPurchase.VoidedTimeMillis}, voidedReason={voidedPurchase.VoidedReason}");
-                }
-            }
+                var voidedPurchases = await publisher.GetVoidedPurchasesAsync(settings.GooglePaymentPackageName);
 
-            return PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.None,
-                $"未在已作废交易中命中 transactionId={context.TransactionId}（注意：Google 按.purchaseToken 匹配，订单未持久化 purchaseToken 时该查询无法精确判断）");
+                foreach (var voidedPurchase in voidedPurchases)
+                {
+                    // 只能按购买令牌匹配：已作废交易不含可用于比对的其它订单标识。
+                    if (voidedPurchase.PurchaseToken == context.TransactionId)
+                    {
+                        return PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.Refunded,
+                            $"purchaseToken 命中已作废交易：transactionId={context.TransactionId}, voidedTimeMillis={voidedPurchase.VoidedTimeMillis}, voidedReason={voidedPurchase.VoidedReason}");
+                    }
+                }
+
+                return PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.None,
+                    $"未在已作废交易中命中 transactionId={context.TransactionId}（注意：Google 按.purchaseToken 匹配，订单未持久化 purchaseToken 时该查询无法精确判断）");
+            }
         }
         catch (Exception ex)
         {

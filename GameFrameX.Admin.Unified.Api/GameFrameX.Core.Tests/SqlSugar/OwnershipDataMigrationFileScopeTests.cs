@@ -20,30 +20,32 @@ public sealed class OwnershipDataMigrationFileScopeTests
     [InlineData(true)]
     public void LegacyFilesWithoutMap_BlockInspectAndApply_AndPartialMapStillBlocksUnmappedRows(bool postgres)
     {
-        using var database = CreateDatabase(postgres);
-        var db = database.Db;
-        SeedLegacyFiles(db, includeOwnershipColumns: false);
-        var before = FileSnapshot(db);
-
-        var defaultMigration = new OwnershipDataMigration();
-        var defaultInspect = defaultMigration.Inspect(db, Target);
-        Assert.True(defaultInspect.HasBlockingDifferences);
-        Assert.Equal(3, defaultInspect.Differences.Count(d => d.Table == "file_entity" && d.Code == "UnknownFileScope" && d.Blocking));
-        Assert.Throws<InvalidOperationException>(() => defaultMigration.Apply(db, Target));
-        Assert.Equal(before, FileSnapshot(db));
-
-        var partialMap = new OwnershipFileScopeMap(new[]
+        using (var database = CreateDatabase(postgres))
         {
-            new OwnershipFileScopeMap.Entry(1001, "Application", "file"),
-            new OwnershipFileScopeMap.Entry(1002, "Platform", "file"),
-        });
-        var partialMigration = new OwnershipDataMigration(partialMap);
-        var partialInspect = partialMigration.Inspect(db, Target);
-        Assert.True(partialInspect.HasBlockingDifferences);
-        Assert.Contains(partialInspect.Differences, d => d.Table == "file_entity" && d.Key == "1003" && d.Code == "UnknownFileScope" && d.Blocking);
-        Assert.Equal(2, partialInspect.Differences.Count(d => d.Table == "file_entity" && d.Code == "FileScopeClassified" && !d.Blocking));
-        Assert.Throws<InvalidOperationException>(() => partialMigration.Apply(db, Target));
-        Assert.Equal(before, FileSnapshot(db));
+            var db = database.Db;
+            SeedLegacyFiles(db, includeOwnershipColumns: false);
+            var before = FileSnapshot(db);
+
+            var defaultMigration = new OwnershipDataMigration();
+            var defaultInspect = defaultMigration.Inspect(db, Target);
+            Assert.True(defaultInspect.HasBlockingDifferences);
+            Assert.Equal(3, defaultInspect.Differences.Count(d => d.Table == "file_entity" && d.Code == "UnknownFileScope" && d.Blocking));
+            Assert.Throws<InvalidOperationException>(() => defaultMigration.Apply(db, Target));
+            Assert.Equal(before, FileSnapshot(db));
+
+            var partialMap = new OwnershipFileScopeMap(new[]
+            {
+                new OwnershipFileScopeMap.Entry(1001, "Application", "file"),
+                new OwnershipFileScopeMap.Entry(1002, "Platform", "file"),
+            });
+            var partialMigration = new OwnershipDataMigration(partialMap);
+            var partialInspect = partialMigration.Inspect(db, Target);
+            Assert.True(partialInspect.HasBlockingDifferences);
+            Assert.Contains(partialInspect.Differences, d => d.Table == "file_entity" && d.Key == "1003" && d.Code == "UnknownFileScope" && d.Blocking);
+            Assert.Equal(2, partialInspect.Differences.Count(d => d.Table == "file_entity" && d.Code == "FileScopeClassified" && !d.Blocking));
+            Assert.Throws<InvalidOperationException>(() => partialMigration.Apply(db, Target));
+            Assert.Equal(before, FileSnapshot(db));
+        }
     }
 
     [SkippableTheory]
@@ -51,59 +53,61 @@ public sealed class OwnershipDataMigrationFileScopeTests
     [InlineData(true)]
     public void ExplicitFileScopeMap_ClassifiesAllThreeScopes_SatisfiesSchemaCheck_AndIsIdempotent(bool postgres)
     {
-        using var database = CreateDatabase(postgres);
-        var db = database.Db;
-        SeedLegacyFiles(db, includeOwnershipColumns: false);
-        var before = FileSnapshot(db);
+        using (var database = CreateDatabase(postgres))
+        {
+            var db = database.Db;
+            SeedLegacyFiles(db, includeOwnershipColumns: false);
+            var before = FileSnapshot(db);
 
-        var map = OwnershipFileScopeMap.Parse(@"{
+            var map = OwnershipFileScopeMap.Parse(@"{
           ""files"": [
             { ""fileId"": 1001, ""fileScope"": ""Application"", ""sourceModule"": ""gameMail"" },
             { ""fileId"": 1002, ""fileScope"": ""Platform"", ""sourceModule"": ""file"" },
             { ""fileId"": 1003, ""fileScope"": ""Self"", ""sourceModule"": ""avatar"", ""ownerUserId"": 7001 }
           ]
         }");
-        var migration = new OwnershipDataMigration(map);
-        var inspected = migration.Inspect(db, Target);
-        Assert.False(inspected.HasBlockingDifferences);
-        Assert.Equal(3, inspected.Differences.Count(d => d.Table == "file_entity" && d.Code == "FileScopeClassified" && !d.Blocking));
-        Assert.Equal(before, FileSnapshot(db));
+            var migration = new OwnershipDataMigration(map);
+            var inspected = migration.Inspect(db, Target);
+            Assert.False(inspected.HasBlockingDifferences);
+            Assert.Equal(3, inspected.Differences.Count(d => d.Table == "file_entity" && d.Code == "FileScopeClassified" && !d.Blocking));
+            Assert.Equal(before, FileSnapshot(db));
 
-        var schema = new OwnershipMigrationSchema();
-        db.Ado.BeginTran();
-        try
-        {
-            schema.Prepare(db);
-            migration.Apply(db, Target);
-            var afterFirst = FileSnapshot(db);
-            migration.Apply(db, Target);
-            Assert.Equal(afterFirst, FileSnapshot(db));
+            var schema = new OwnershipMigrationSchema();
+            db.Ado.BeginTran();
+            try
+            {
+                schema.Prepare(db);
+                migration.Apply(db, Target);
+                var afterFirst = FileSnapshot(db);
+                migration.Apply(db, Target);
+                Assert.Equal(afterFirst, FileSnapshot(db));
 
-            var verifiedWithMap = migration.Verify(db, Target);
-            Assert.False(verifiedWithMap.HasBlockingDifferences);
-            var verifiedWithoutMap = new OwnershipDataMigration().Verify(db, Target);
-            Assert.False(verifiedWithoutMap.HasBlockingDifferences);
+                var verifiedWithMap = migration.Verify(db, Target);
+                Assert.False(verifiedWithMap.HasBlockingDifferences);
+                var verifiedWithoutMap = new OwnershipDataMigration().Verify(db, Target);
+                Assert.False(verifiedWithoutMap.HasBlockingDifferences);
 
-            schema.Complete(db);
-            Assert.DoesNotContain(schema.Verify(db).Differences, d => d.Table == "file_entity" && d.Blocking);
-            db.Ado.CommitTran();
+                schema.Complete(db);
+                Assert.DoesNotContain(schema.Verify(db).Differences, d => d.Table == "file_entity" && d.Blocking);
+                db.Ado.CommitTran();
+            }
+            catch
+            {
+                db.Ado.RollbackTran();
+                throw;
+            }
+
+            Assert.Equal(1L, Scalar(db, "SELECT COUNT(*) FROM file_entity WHERE id=1001 AND file_scope='Application' AND application_id=915001 AND source_module='gameMail' AND owner_user_id IS NULL"));
+            Assert.Equal(1L, Scalar(db, "SELECT COUNT(*) FROM file_entity WHERE id=1002 AND file_scope='Platform' AND application_id IS NULL AND source_module='file' AND owner_user_id IS NULL"));
+            Assert.Equal(1L, Scalar(db, "SELECT COUNT(*) FROM file_entity WHERE id=1003 AND file_scope='Self' AND application_id IS NULL AND source_module='avatar' AND owner_user_id=7001"));
+
+            var conflictingMap = new OwnershipFileScopeMap(new[]
+            {
+                new OwnershipFileScopeMap.Entry(1001, "Platform", "file"),
+            });
+            var conflictResult = new OwnershipDataMigration(conflictingMap).Verify(db, Target);
+            Assert.Contains(conflictResult.Differences, d => d.Table == "file_entity" && d.Key == "1001" && d.Code == "ConflictingFileScope" && d.Blocking);
         }
-        catch
-        {
-            db.Ado.RollbackTran();
-            throw;
-        }
-
-        Assert.Equal(1L, Scalar(db, "SELECT COUNT(*) FROM file_entity WHERE id=1001 AND file_scope='Application' AND application_id=915001 AND source_module='gameMail' AND owner_user_id IS NULL"));
-        Assert.Equal(1L, Scalar(db, "SELECT COUNT(*) FROM file_entity WHERE id=1002 AND file_scope='Platform' AND application_id IS NULL AND source_module='file' AND owner_user_id IS NULL"));
-        Assert.Equal(1L, Scalar(db, "SELECT COUNT(*) FROM file_entity WHERE id=1003 AND file_scope='Self' AND application_id IS NULL AND source_module='avatar' AND owner_user_id=7001"));
-
-        var conflictingMap = new OwnershipFileScopeMap(new[]
-        {
-            new OwnershipFileScopeMap.Entry(1001, "Platform", "file"),
-        });
-        var conflictResult = new OwnershipDataMigration(conflictingMap).Verify(db, Target);
-        Assert.Contains(conflictResult.Differences, d => d.Table == "file_entity" && d.Key == "1001" && d.Code == "ConflictingFileScope" && d.Blocking);
     }
 
     [SkippableTheory]
@@ -111,27 +115,29 @@ public sealed class OwnershipDataMigrationFileScopeTests
     [InlineData(true)]
     public void InvalidOrConflictingFileMappings_AreBlockedWithoutWrites(bool postgres)
     {
-        using var database = CreateDatabase(postgres);
-        var db = database.Db;
-        SeedLegacyFiles(db, includeOwnershipColumns: true);
-        db.Ado.ExecuteCommand("UPDATE file_entity SET file_scope='Platform',application_id=NULL,source_module='file',owner_user_id=NULL WHERE id=1002");
-        var before = FileSnapshot(db);
-
-        var badMap = new OwnershipFileScopeMap(new[]
+        using (var database = CreateDatabase(postgres))
         {
-            new OwnershipFileScopeMap.Entry(1001, "Application", "file", ApplicationId: 999999),
-            new OwnershipFileScopeMap.Entry(1002, "Application", "file"),
-            new OwnershipFileScopeMap.Entry(1003, "Self", "signature", OwnerUserId: 999999),
-            new OwnershipFileScopeMap.Entry(9999, "Platform", "file"),
-        });
-        var migration = new OwnershipDataMigration(badMap);
-        var inspect = migration.Inspect(db, Target);
-        Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "1001" && d.Code == "ConflictingApplication" && d.Blocking);
-        Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "1002" && d.Code == "ConflictingFileScope" && d.Blocking);
-        Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "1003" && d.Code == "DanglingFileOwner" && d.Blocking);
-        Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "9999" && d.Code == "UnknownMappedFile" && d.Blocking);
-        Assert.Throws<InvalidOperationException>(() => migration.Apply(db, Target));
-        Assert.Equal(before, FileSnapshot(db));
+            var db = database.Db;
+            SeedLegacyFiles(db, includeOwnershipColumns: true);
+            db.Ado.ExecuteCommand("UPDATE file_entity SET file_scope='Platform',application_id=NULL,source_module='file',owner_user_id=NULL WHERE id=1002");
+            var before = FileSnapshot(db);
+
+            var badMap = new OwnershipFileScopeMap(new[]
+            {
+                new OwnershipFileScopeMap.Entry(1001, "Application", "file", ApplicationId: 999999),
+                new OwnershipFileScopeMap.Entry(1002, "Application", "file"),
+                new OwnershipFileScopeMap.Entry(1003, "Self", "signature", OwnerUserId: 999999),
+                new OwnershipFileScopeMap.Entry(9999, "Platform", "file"),
+            });
+            var migration = new OwnershipDataMigration(badMap);
+            var inspect = migration.Inspect(db, Target);
+            Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "1001" && d.Code == "ConflictingApplication" && d.Blocking);
+            Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "1002" && d.Code == "ConflictingFileScope" && d.Blocking);
+            Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "1003" && d.Code == "DanglingFileOwner" && d.Blocking);
+            Assert.Contains(inspect.Differences, d => d.Table == "file_entity" && d.Key == "9999" && d.Code == "UnknownMappedFile" && d.Blocking);
+            Assert.Throws<InvalidOperationException>(() => migration.Apply(db, Target));
+            Assert.Equal(before, FileSnapshot(db));
+        }
     }
 
     [Fact]
@@ -160,7 +166,7 @@ public sealed class OwnershipDataMigrationFileScopeTests
             @"[{""fileId"":1,""fileScope"":""Platform"",""sourceModule"":""file"",""extraField"":1}]",
         };
         foreach (var payload in badPayloads)
-            Assert.Throws<ArgumentException>(() => OwnershipFileScopeMap.Parse(payload));
+            { Assert.Throws<ArgumentException>(() => OwnershipFileScopeMap.Parse(payload)); }
     }
 
     [Fact]
@@ -212,7 +218,7 @@ public sealed class OwnershipDataMigrationFileScopeTests
         {
             Environment.ExitCode = previousExitCode;
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            if (Directory.Exists(tempDirectory)) Directory.Delete(tempDirectory, true);
+            if (Directory.Exists(tempDirectory)) { Directory.Delete(tempDirectory, true); }
         }
     }
 
@@ -221,54 +227,56 @@ public sealed class OwnershipDataMigrationFileScopeTests
     [InlineData(true)]
     public void Coordinator_AppliesExplicitFileScopeMap_Commits_AndRepeatedApplyIsIdempotent(bool postgres)
     {
-        using var database = CreateDatabase(postgres);
-        var db = database.Db;
-        SeedLegacyFiles(db, includeOwnershipColumns: false);
-        db.Ado.ExecuteCommand("CREATE TABLE game_user_entity(id bigint PRIMARY KEY);");
-
-        var map = new OwnershipFileScopeMap(new[]
+        using (var database = CreateDatabase(postgres))
         {
-            new OwnershipFileScopeMap.Entry(1001, "Application", "file"),
-            new OwnershipFileScopeMap.Entry(1002, "Platform", "file"),
-            new OwnershipFileScopeMap.Entry(1003, "Self", "avatar", OwnerUserId: 7001),
-        });
-        var coordinator = new OwnershipMigrationCoordinator(new FileOnlySchema(), new OwnershipDataMigration(map), new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration());
-        var before = FileSnapshot(db);
+            var db = database.Db;
+            SeedLegacyFiles(db, includeOwnershipColumns: false);
+            db.Ado.ExecuteCommand("CREATE TABLE game_user_entity(id bigint PRIMARY KEY);");
 
-        var simulated = coordinator.Run(db, "simulate", Target.ApplicationId);
-        Assert.False(simulated.Result.HasBlockingDifferences);
-        Assert.Equal(3, simulated.Result.Differences.Count(d => d.Code == "FileScopeClassified" && !d.Blocking));
-        Assert.Equal(before, FileSnapshot(db));
-
-        var applied = coordinator.Run(db, "apply", Target.ApplicationId, writesPaused: true, backupId: "file-scope-backup");
-        Assert.True(applied.Committed);
-        Assert.True(applied.CanSwitch);
-        Assert.False(applied.Result.HasBlockingDifferences);
-        var afterApply = FileSnapshot(db);
-
-        var verifiedWithoutMap = new OwnershipMigrationCoordinator(new FileOnlySchema(), new OwnershipDataMigration(), new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration())
-            .Run(db, "verify", Target.ApplicationId);
-        Assert.True(verifiedWithoutMap.CanSwitch);
-        Assert.False(verifiedWithoutMap.Committed);
-        Assert.False(verifiedWithoutMap.Result.HasBlockingDifferences);
-
-        var repeated = coordinator.Run(db, "apply", Target.ApplicationId, writesPaused: true, backupId: "file-scope-backup");
-        Assert.True(repeated.CanSwitch);
-        Assert.False(repeated.Committed);
-        Assert.False(repeated.Result.HasBlockingDifferences);
-        Assert.Equal(afterApply, FileSnapshot(db));
-        if (postgres)
-        {
-            // 两张旧账号表起初没有账号类型列。后补该列后，授权写入仍须推进已安装的代次。
-            foreach (var table in new[] { "user_entity", "system_user_entity" })
+            var map = new OwnershipFileScopeMap(new[]
             {
-                var beforeRevision = db.Ado.GetLong(AuthorizationRevisionSchema.ReadSql);
-                db.Ado.ExecuteCommand($"ALTER TABLE {table} ADD COLUMN account_type integer");
-                db.Ado.ExecuteCommand($"UPDATE {table} SET account_type=1");
-                Assert.True(db.Ado.GetLong(AuthorizationRevisionSchema.ReadSql) > beforeRevision);
-            }
-        }
+                new OwnershipFileScopeMap.Entry(1001, "Application", "file"),
+                new OwnershipFileScopeMap.Entry(1002, "Platform", "file"),
+                new OwnershipFileScopeMap.Entry(1003, "Self", "avatar", OwnerUserId: 7001),
+            });
+            var coordinator = new OwnershipMigrationCoordinator(new FileOnlySchema(), new OwnershipDataMigration(map), new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration());
+            var before = FileSnapshot(db);
 
+            var simulated = coordinator.Run(db, "simulate", Target.ApplicationId);
+            Assert.False(simulated.Result.HasBlockingDifferences);
+            Assert.Equal(3, simulated.Result.Differences.Count(d => d.Code == "FileScopeClassified" && !d.Blocking));
+            Assert.Equal(before, FileSnapshot(db));
+
+            var applied = coordinator.Run(db, "apply", Target.ApplicationId, writesPaused: true, backupId: "file-scope-backup");
+            Assert.True(applied.Committed);
+            Assert.True(applied.CanSwitch);
+            Assert.False(applied.Result.HasBlockingDifferences);
+            var afterApply = FileSnapshot(db);
+
+            var verifiedWithoutMap = new OwnershipMigrationCoordinator(new FileOnlySchema(), new OwnershipDataMigration(), new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration())
+                .Run(db, "verify", Target.ApplicationId);
+            Assert.True(verifiedWithoutMap.CanSwitch);
+            Assert.False(verifiedWithoutMap.Committed);
+            Assert.False(verifiedWithoutMap.Result.HasBlockingDifferences);
+
+            var repeated = coordinator.Run(db, "apply", Target.ApplicationId, writesPaused: true, backupId: "file-scope-backup");
+            Assert.True(repeated.CanSwitch);
+            Assert.False(repeated.Committed);
+            Assert.False(repeated.Result.HasBlockingDifferences);
+            Assert.Equal(afterApply, FileSnapshot(db));
+            if (postgres)
+            {
+                // 两张旧账号表起初没有账号类型列。后补该列后，授权写入仍须推进已安装的代次。
+                foreach (var table in new[] { "user_entity", "system_user_entity" })
+                {
+                    var beforeRevision = db.Ado.GetLong(AuthorizationRevisionSchema.ReadSql);
+                    db.Ado.ExecuteCommand($"ALTER TABLE {table} ADD COLUMN account_type integer");
+                    db.Ado.ExecuteCommand($"UPDATE {table} SET account_type=1");
+                    Assert.True(db.Ado.GetLong(AuthorizationRevisionSchema.ReadSql) > beforeRevision);
+                }
+            }
+
+        }
     }
 
     private static IConfiguration BuildCommandConfig(string dbPath, string mode, string reportPath, string? fileScopeMap = null)
@@ -282,7 +290,7 @@ public sealed class OwnershipDataMigrationFileScopeTests
             ["DbConnection:DbType"] = "Sqlite",
             ["DbConnection:ConnectionString"] = $"Data Source={dbPath}",
         };
-        if (fileScopeMap is not null) values["MigrationFileScopeMap"] = fileScopeMap;
+        if (fileScopeMap is not null) { values["MigrationFileScopeMap"] = fileScopeMap; }
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 

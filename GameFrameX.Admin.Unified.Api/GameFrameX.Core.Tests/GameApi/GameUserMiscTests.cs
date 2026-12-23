@@ -19,50 +19,54 @@ public sealed class GameUserMiscTests
     [Fact]
     public async Task MarkLogout_PersistsRecord()
     {
-        using var db = new ClientApiTestDb();
-        var controller = CreateController(db, 4001);
+        using (var db = new ClientApiTestDb())
+        {
+            var controller = CreateController(db, 4001);
 
-        var result = await controller.MarkLogout(new MarkLogoutRequest { UserId = 4001, Version = "1.0.0", });
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
-        Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
+            var result = await controller.MarkLogout(new MarkLogoutRequest { UserId = 4001, Version = "1.0.0", });
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
+            Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
 
-        var records = db.MainDb.Queryable<GameUserLogoutRecordEntity>().Where(x => x.UserId == 4001).ToList();
-        Assert.Single(records);
-        Assert.Equal("1.0.0", records[0].ClientVersion);
-        Assert.True(records[0].LogoutTime > 0);
+            var records = db.MainDb.Queryable<GameUserLogoutRecordEntity>().Where(x => x.UserId == 4001).ToList();
+            Assert.Single(records);
+            Assert.Equal("1.0.0", records[0].ClientVersion);
+            Assert.True(records[0].LogoutTime > 0);
+        }
     }
 
     [Fact]
     public async Task RandomRobots_FillsRequestedCount_AndRespectsExclusions()
     {
-        using var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GameUserArchiveEntity));
-        var archiveController = CreateArchiveController(db, 4101);
-        // 真实档 2 个（4101/4102），exclude 4101 → 请 3 个：真实 1 + 合成 2 凑满
-        await archiveController.Upload(MakeUpload(4101, "real_one"));
-        PlayerBusinessTestContext.Attach(archiveController, db, 4102);
-        await archiveController.Upload(MakeUpload(4102, "real_two"));
+        using (var db = new ClientApiTestDb())
+        {
+            db.InitBusinessTables(typeof(GameUserArchiveEntity));
+            var archiveController = CreateArchiveController(db, 4101);
+            // 真实档 2 个（4101/4102），exclude 4101 → 请 3 个：真实 1 + 合成 2 凑满
+            await archiveController.Upload(MakeUpload(4101, "real_one"));
+            PlayerBusinessTestContext.Attach(archiveController, db, 4102);
+            await archiveController.Upload(MakeUpload(4102, "real_two"));
 
-        var controller = CreateController(db, 4002);
-        var result = await controller.RandomRobots(new RandomRobotsRequest
-        {
-            UserId = 4002,
-            ExcludeUserIds = new List<long> { 4101, },
-            RobotCount = 3,
-        });
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
-        Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
-        var robots = data.GetProperty("Robots");
-        Assert.Equal(3, robots.GetArrayLength());
-        var ids = new HashSet<long>();
-        for (var i = 0; i < robots.GetArrayLength(); i++)
-        {
-            var id = robots[i].GetProperty("UserId").GetInt64();
-            Assert.NotEqual(4101, id);
-            Assert.DoesNotContain(id, ids);
-            Assert.True(robots[i].GetProperty("UserId").GetInt64() > 0);
-            Assert.False(string.IsNullOrEmpty(robots[i].GetProperty("Name").GetString()));
-            Assert.False(string.IsNullOrEmpty(robots[i].GetProperty("Icon").GetString()));
+            var controller = CreateController(db, 4002);
+            var result = await controller.RandomRobots(new RandomRobotsRequest
+            {
+                UserId = 4002,
+                ExcludeUserIds = new List<long> { 4101, },
+                RobotCount = 3,
+            });
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
+            Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
+            var robots = data.GetProperty("Robots");
+            Assert.Equal(3, robots.GetArrayLength());
+            var ids = new HashSet<long>();
+            for (var i = 0; i < robots.GetArrayLength(); i++)
+            {
+                var id = robots[i].GetProperty("UserId").GetInt64();
+                Assert.NotEqual(4101, id);
+                Assert.DoesNotContain(id, ids);
+                Assert.True(robots[i].GetProperty("UserId").GetInt64() > 0);
+                Assert.False(string.IsNullOrEmpty(robots[i].GetProperty("Name").GetString()));
+                Assert.False(string.IsNullOrEmpty(robots[i].GetProperty("Icon").GetString()));
+            }
         }
     }
 

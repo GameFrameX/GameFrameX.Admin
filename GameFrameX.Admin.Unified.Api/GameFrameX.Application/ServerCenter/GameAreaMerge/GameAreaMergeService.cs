@@ -78,7 +78,7 @@ public class GameAreaMergeService : IAdminApiController
                 || entity.Status == GameAreaMergePlanStatus.Approved
                 || entity.Status == GameAreaMergePlanStatus.Failed;
             if (!canCancelStatus || entity.ExecutionStartedTime != null || IsPending(entity))
-                throw BusinessError.Oh(AreaMergeErrorCode.CancellationNotAllowed);
+                { throw BusinessError.Oh(AreaMergeErrorCode.CancellationNotAllowed); }
             entity.Status = GameAreaMergePlanStatus.Cancelled;
             entity.CancelledByOperatorId = _currentUser.UserId;
             entity.CancelledTime = Now();
@@ -156,7 +156,7 @@ public class GameAreaMergeService : IAdminApiController
         var areas = await _areaRepository.AsQueryable().ClearFilter()
             .Where(area => participants.Contains(area.Id)).ToListAsync();
         if (areas.Any(area => area.ServerStatus == GameServerStatus.Merged || area.IsEnabled != true))
-            throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers);
+            { throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers); }
         var active = await _repository.AsQueryable().ClearFilter().Where(row => SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == row.TargetServerId && area.ApplicationId == applicationId).Any()
             && row.IsDeleted == false && row.Id != plan.Id
             && (row.Status != GameAreaMergePlanStatus.Failed || row.FailureMessage == PendingResult)
@@ -164,7 +164,7 @@ public class GameAreaMergeService : IAdminApiController
             .Select(row => new GameAreaMergePlanEntity { Id = row.Id, SourceServerIds = row.SourceServerIds, TargetServerId = row.TargetServerId })
             .ToListAsync();
         if (active.Any(row => Sources(row).Append(row.TargetServerId).Intersect(participants).Any()))
-            throw BusinessError.Oh(AreaMergeErrorCode.SourceReserved);
+            { throw BusinessError.Oh(AreaMergeErrorCode.SourceReserved); }
     }
 
     /// <summary>仅草稿或失败计划可重新预演；保存报告供复核。</summary>
@@ -179,8 +179,8 @@ public class GameAreaMergeService : IAdminApiController
             {
                 EnsureState(plan, GameAreaMergePlanStatus.Draft, GameAreaMergePlanStatus.Failed);
                 if (IsPending(plan) || string.IsNullOrWhiteSpace(plan.PlanId))
-                    throw BusinessError.Oh(AreaMergeErrorCode.InvalidState);
-                if (plan.Status == GameAreaMergePlanStatus.Failed) await RequireAvailableParticipantsAsync(plan, applicationId);
+                    { throw BusinessError.Oh(AreaMergeErrorCode.InvalidState); }
+                if (plan.Status == GameAreaMergePlanStatus.Failed) { await RequireAvailableParticipantsAsync(plan, applicationId); }
                 plan.FailureMessage = PendingResult;
                 await PersistAsync(plan);
                 return plan;
@@ -190,7 +190,7 @@ public class GameAreaMergeService : IAdminApiController
             {
                 report = await _client.DispatchAsync("dry_run_server_merge", entity.TargetServerId, entity.SourceServerIds);
                 ValidateReport(entity, report, true);
-                if (!report.DryRun) throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport);
+                if (!report.DryRun) { throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport); }
             }
             catch (Exception)
             {
@@ -266,11 +266,11 @@ public class GameAreaMergeService : IAdminApiController
     {
         var entity = await MutateAsync(input.Id, "execute", async (plan, _) =>
         {
-            if (plan.Status == GameAreaMergePlanStatus.Completed) return plan;
+            if (plan.Status == GameAreaMergePlanStatus.Completed) { return plan; }
             if (plan.Status != GameAreaMergePlanStatus.Approved && !IsExecutionReclaimable(plan))
-                throw BusinessError.Oh(AreaMergeErrorCode.InvalidState);
+                { throw BusinessError.Oh(AreaMergeErrorCode.InvalidState); }
             if (!input.BackupConfirmed || string.IsNullOrWhiteSpace(input.BackupIdentifier))
-                throw BusinessError.Oh(AreaMergeErrorCode.BackupRequired);
+                { throw BusinessError.Oh(AreaMergeErrorCode.BackupRequired); }
             plan.BackupIdentifier = input.BackupIdentifier.Trim();
             plan.BackupConfirmed = true;
             plan.ExecutionStartedTime = Now();
@@ -279,7 +279,7 @@ public class GameAreaMergeService : IAdminApiController
             await PersistAsync(plan);
             return plan;
         });
-        if (entity.Status == GameAreaMergePlanStatus.Completed) return ToResponse(entity);
+        if (entity.Status == GameAreaMergePlanStatus.Completed) { return ToResponse(entity); }
         // Server 合服协议支持 AlreadyExecuted 回放；超时或网关/服务不可用等结果未知场景保留 Executing，
         // 仅明确派发失败可释放占用；无法证明结果的报告保留执行占位，以供核对。
         GameAreaMergeReportResponse report;
@@ -294,7 +294,7 @@ public class GameAreaMergeService : IAdminApiController
         }
         ValidateReport(entity, report, true);
         if (report.DryRun || report.GlobalDomainRowsTouched != 0)
-            throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport);
+            { throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport); }
         return await MutateAsync(entity.Id, "execute", async (plan, applicationId) =>
         {
             RequireSnapshot(plan, entity);
@@ -307,7 +307,7 @@ public class GameAreaMergeService : IAdminApiController
                 IsEnabled = false,
             }).Where(area => sources.Contains(area.Id) && area.ApplicationId == applicationId && area.IsDeleted == false)
                 .ExecuteCommandAsync();
-            if (rows != sources.Length) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (rows != sources.Length) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
             plan.ExecutionReportSnapshot = JsonHelper.Serialize(report, JsonSerializerOptions.Default);
             plan.Status = GameAreaMergePlanStatus.Completed;
             plan.CompletedTime = Now();
@@ -333,7 +333,7 @@ public class GameAreaMergeService : IAdminApiController
     private async Task<T> TransactionAsync<T>(Func<Task<T>> mutation)
     {
         // 外层事务会将占位回滚并跨远端请求持锁，必须由本服务完成提交。
-        if (_repository.Context.Ado.Transaction != null) throw BusinessError.Oh(AreaMergeErrorCode.InvalidState);
+        if (_repository.Context.Ado.Transaction != null) { throw BusinessError.Oh(AreaMergeErrorCode.InvalidState); }
         await _repository.Context.Ado.BeginTranAsync();
         try
         {
@@ -354,7 +354,7 @@ public class GameAreaMergeService : IAdminApiController
     {
         if (current.RowVersion != snapshot.RowVersion || current.TargetServerId != snapshot.TargetServerId
             || current.SourceServerIds != snapshot.SourceServerIds || current.PlanId != snapshot.PlanId)
-            throw BusinessError.Oh(AreaMergeErrorCode.InvalidState);
+            { throw BusinessError.Oh(AreaMergeErrorCode.InvalidState); }
     }
 
     /// <summary>
@@ -401,7 +401,7 @@ public class GameAreaMergeService : IAdminApiController
             .Where(row => row.Id == entity.Id && row.IsDeleted == false
                 && row.TargetServerId == entity.TargetServerId && row.SourceServerIds == entity.SourceServerIds)
             .ExecuteCommandWithOptLockAsync(true);
-        if (rows != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
     }
 
     private void RequireOperator()
@@ -451,8 +451,8 @@ public class GameAreaMergeService : IAdminApiController
         var values = (entity.SourceServerIds ?? string.Empty).Split(',');
         var ids = new long[values.Length];
         for (var index = 0; index < values.Length; index++)
-            if (!long.TryParse(values[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out ids[index]) || ids[index] <= 0)
-                throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers, new { planId = entity.Id });
+            { if (!long.TryParse(values[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out ids[index]) || ids[index] <= 0)
+                { throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers, new { planId = entity.Id }); } }
         return ids;
     }
 

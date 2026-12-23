@@ -216,7 +216,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                                      .Filter(null, true)
                                      .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         if (applicationId.HasValue)
-            ApplicationMutationGuard.RequireSameApplication(applicationId.Value, (entity as GameFrameX.Entity.Business.ChannelDefinitionEntity)?.ApplicationId);
+            { ApplicationMutationGuard.RequireSameApplication(applicationId.Value, (entity as GameFrameX.Entity.Business.ChannelDefinitionEntity)?.ApplicationId); }
         if (entity.Scope != ManagedScope)
         {
             throw BusinessError.Oh("渠道不属于当前管理入口");

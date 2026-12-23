@@ -54,7 +54,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         mainDb = provider;
         var controller = new FeatureSwitchSyncController(new FeatureSwitchDeliveryResolver(repository));
         var context = new DefaultHttpContext();
-        if (includeContext) context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L;
+        if (includeContext) { context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L; }
         controller.ControllerContext = new ControllerContext { HttpContext = context, };
         return controller;
     }

@@ -144,12 +144,12 @@ public class GameOrderShipServiceTests : IDisposable
         for (var i = 0; i < 4; ++i)
         {
             _handler.EnqueueFail("/game/api/req_player_send_item");
-            if (i == 0) Assert.False((await _service.ShipAsync(id, true)).IsSuccess);
-            else await _service.RetryDueAsync(long.MaxValue, default);
+            if (i == 0) { Assert.False((await _service.ShipAsync(id, true)).IsSuccess); }
+            else { await _service.RetryDueAsync(long.MaxValue, default); }
             var failed = Assert.Single(await FulfillmentsAsync(id));
             Assert.Equal(i + 1, failed.RejectionCount);
             Assert.False((await _service.ShipAsync(id, true)).IsSuccess);
-            if (i < 3) Assert.False((await _service.CompensateAsync(id, "manual", 42)).IsSuccess);
+            if (i < 3) { Assert.False((await _service.CompensateAsync(id, "manual", 42)).IsSuccess); }
         }
         await _service.RetryDueAsync(long.MaxValue, default);
         Assert.Equal(4, _handler.Count("/game/api/req_player_send_item"));
@@ -307,23 +307,25 @@ public class GameOrderShipServiceTests : IDisposable
     public async Task ManualSend_BusinessRejectionRaisesAdminErrorAndKeepsFailedLedger()
     {
         const string route = "api/gameOrder/send";
-        using var authorization = new ReadServiceTestAuthorization(_db, route);
-        authorization.Enter(route);
-        var orderId = await SeedOrderAsync(OrderStatusEnum.NotShipped);
-        var service = new GameOrderService(new(_db), _service,
-            new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
-        _handler.EnqueueFail("/game/api/req_player_send_item");
-        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() => service.SendAsync(new() { Id = orderId }));
-        Assert.False(string.IsNullOrEmpty(error.Message));
-        var rejected = Assert.Single(await FulfillmentsAsync(orderId));
-        Assert.Equal(FulfillmentStatusEnum.Failed, rejected.Status);
-        Assert.True(rejected.OperatorId > 0);
-        Assert.False(string.IsNullOrWhiteSpace(rejected.FailureReason));
-        Assert.Equal(OrderStatusEnum.NotShipped, (await _db.Queryable<GameOrderEntity>().InSingleAsync(orderId)).Status);
-        Assert.Equal(1, _handler.Count("/game/api/req_player_send_item"));
-        await service.SendAsync(new() { Id = orderId });
-        Assert.Equal(2, _handler.Count("/game/api/req_player_send_item"));
-        Assert.Single((await FulfillmentsAsync(orderId)).Where(row => row.Status == FulfillmentStatusEnum.Success));
+        using (var authorization = new ReadServiceTestAuthorization(_db, route))
+        {
+            authorization.Enter(route);
+            var orderId = await SeedOrderAsync(OrderStatusEnum.NotShipped);
+            var service = new GameOrderService(new(_db), _service,
+                new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
+            _handler.EnqueueFail("/game/api/req_player_send_item");
+            var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() => service.SendAsync(new() { Id = orderId }));
+            Assert.False(string.IsNullOrEmpty(error.Message));
+            var rejected = Assert.Single(await FulfillmentsAsync(orderId));
+            Assert.Equal(FulfillmentStatusEnum.Failed, rejected.Status);
+            Assert.True(rejected.OperatorId > 0);
+            Assert.False(string.IsNullOrWhiteSpace(rejected.FailureReason));
+            Assert.Equal(OrderStatusEnum.NotShipped, (await _db.Queryable<GameOrderEntity>().InSingleAsync(orderId)).Status);
+            Assert.Equal(1, _handler.Count("/game/api/req_player_send_item"));
+            await service.SendAsync(new() { Id = orderId });
+            Assert.Equal(2, _handler.Count("/game/api/req_player_send_item"));
+            Assert.Single((await FulfillmentsAsync(orderId)).Where(row => row.Status == FulfillmentStatusEnum.Success));
+        }
     }
 
     [Fact]

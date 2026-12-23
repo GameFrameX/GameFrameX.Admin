@@ -44,7 +44,7 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
     public void InitDatabase_FirstInstallWithoutEnv_SuperAdminAwaitingWizard()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, null))
-        using (var scope = CreateScope("main"))
+        { using (var scope = CreateScope("main"))
         {
             var config = CreateConfig("main");
 
@@ -56,7 +56,7 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
             // 向导路径：密码留空、未配置，等待 SetupSuperAdminPassword 端点初始化
             Assert.False(superAdmin.PasswordConfigured);
             Assert.Equal(string.Empty, superAdmin.Password);
-        }
+        } }
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
     public void InitDatabase_SecondRun_SuperAdminPasswordAndStateUnchanged()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, null))
-        using (var scope = CreateScope("main"))
+        { using (var scope = CreateScope("main"))
         {
             var config = CreateConfig("main");
 
@@ -97,14 +97,14 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
             var secondSuperAdmin = mainDb.Queryable<SystemUserEntity>().First(u => u.Id == SuperAdminUserId);
             Assert.Equal("$argon2id$modified-by-user", secondSuperAdmin.Password);
             Assert.True(secondSuperAdmin.PasswordConfigured);
-        }
+        } }
     }
 
     [Fact]
     public void InitDatabase_FirstInstallPrintsWizardGuide_SecondRunPrintsNothing()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, null))
-        using (var scope = CreateScope("main"))
+        { using (var scope = CreateScope("main"))
         {
             var config = CreateConfig("main");
 
@@ -118,14 +118,14 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
             // 二次初始化（重启语义）：行已存在不插入，不再打印任何初始化指引
             var secondRunOutput = CaptureConsole(() => SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes));
             Assert.DoesNotContain("首次安装", secondRunOutput);
-        }
+        } }
     }
 
     [Fact]
     public void InitDatabase_FirstInstallWithEnv_PrintsEnvironmentGuidance()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, "Headless@2026"))
-        using (var scope = CreateScope("main"))
+        { using (var scope = CreateScope("main"))
         {
             var config = CreateConfig("main");
 
@@ -134,7 +134,7 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
             // env 路径打印：指引密码来自环境变量，不回显明文
             Assert.Contains(SystemUserSeedData.InitialPasswordEnvironmentVariable, firstRunOutput);
             Assert.DoesNotContain("Headless@2026", firstRunOutput);
-        }
+        } }
     }
 
     private static string CaptureConsole(Action action)

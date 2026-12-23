@@ -169,9 +169,9 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
                 var package = await _database.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
                     .FirstAsync(x => x.Id == route.PackageId && x.IsEnabled == true && x.IsDeleted == false);
                 applicationId = package?.ApplicationId ?? 0;
-                if (applicationId <= 0) throw new BadHttpRequestException("分包归属不可判定", 404);
+                if (applicationId <= 0) { throw new BadHttpRequestException("分包归属不可判定", 404); }
             }
-            else applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context);
+            else { applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context); }
             _effectivePolicyRow = await _database.Queryable<ClientApiPolicyEntity>()
                 .Where(c => c.ApplicationId == applicationId && c.IsEnabled == true && c.IsDeleted == false)
                 .OrderByDescending(c => c.Id)

@@ -83,9 +83,9 @@ public class GameUserController : BaseController<GameUserEntity>
                     AppleLoginRequest value when !string.IsNullOrWhiteSpace(value.AppleId) => await PRepository.GetFirstAsync(x => x.AppleId == value.AppleId),
                     _ => null,
                 };
-                if (user != null) await RequireSelfAsync(user.Id);
+                if (user != null) { await RequireSelfAsync(user.Id); }
                 else
-                    throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+                    { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
             }
         }
         else
@@ -113,7 +113,7 @@ public class GameUserController : BaseController<GameUserEntity>
                 GameUserResetEntityRequest value => new SelfIdentityRequest((await PRepository.GetFirstAsync(x => x.Email == value.UserName))?.Id ?? 0, null),
                 _ => new SelfIdentityRequest(0L, null),
             };
-            if (identity.UserId <= 0) throw new BadHttpRequestException("身份不可判定", 403);
+            if (identity.UserId <= 0) { throw new BadHttpRequestException("身份不可判定", 403); }
             await RequireSelfAsync(identity.UserId, identity.Token);
         }
         await next();
@@ -128,7 +128,7 @@ public class GameUserController : BaseController<GameUserEntity>
         }
         var identity = await _clientApiTokenIssuer.ValidateAsync(token);
         if (!identity.IsValid || identity.UserId != userId)
-            throw new BadHttpRequestException("授权无效", 403);
+            { throw new BadHttpRequestException("授权无效", 403); }
     }
 
     #region WeChat
@@ -149,7 +149,7 @@ public class GameUserController : BaseController<GameUserEntity>
 
         var entity = await PRepository.GetFirstAsync(m => m.WeChatId == input.WeChatId);
         if (entity == null)
-            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
 
         if (entity.Status == GameUserStatus.Deleted)
         {
@@ -273,7 +273,7 @@ public class GameUserController : BaseController<GameUserEntity>
 
         var entity = await PRepository.GetFirstAsync(m => m.QqId == input.QQId);
         if (entity == null)
-            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
 
         if (entity.Status == GameUserStatus.Deleted)
         {
@@ -398,7 +398,7 @@ public class GameUserController : BaseController<GameUserEntity>
 
         var entity = await PRepository.GetFirstAsync(m => m.FacebookId == input.FacebookId);
         if (entity == null)
-            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
 
         if (entity.Status == GameUserStatus.Deleted)
         {
@@ -760,10 +760,10 @@ public class GameUserController : BaseController<GameUserEntity>
         }
 
         if (string.IsNullOrWhiteSpace(input.DeviceId))
-            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
         var entity = await PRepository.GetFirstAsync(m => m.DeviceId == input.DeviceId);
         if (entity == null)
-            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
         await RequireSelfAsync(entity.Id);
 
         if (entity.Status == GameUserStatus.Deleted)
@@ -878,7 +878,7 @@ public class GameUserController : BaseController<GameUserEntity>
 
         var entity = await PRepository.GetFirstAsync(m => m.AppleId == input.AppleId);
         if (entity == null)
-            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
 
         if (entity.Status == GameUserStatus.Deleted)
         {
@@ -1002,7 +1002,7 @@ public class GameUserController : BaseController<GameUserEntity>
 
         var entity = await PRepository.GetFirstAsync(m => m.GoogleId == input.GoogleId);
         if (entity == null)
-            throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403);
+            { throw new BadHttpRequestException("外部身份尚无可验证的登录凭证", 403); }
 
         if (entity.Status == GameUserStatus.Deleted)
         {
@@ -1232,7 +1232,7 @@ public class GameUserController : BaseController<GameUserEntity>
         entity.Status = GameUserStatus.Active;
         entity.Password = passwords.Hash(input.Password);
         EnsureUserStringDefaults(entity);
-        if (!await repository.InsertAsync(entity)) throw new InvalidOperationException("账号创建失败");
+        if (!await repository.InsertAsync(entity)) { throw new InvalidOperationException("账号创建失败"); }
         return entity;
     }
 
@@ -1260,10 +1260,10 @@ public class GameUserController : BaseController<GameUserEntity>
             var sessionKeyId = Guid.NewGuid().ToString("N");
             // 同一账号的首次建档串行，避免 PostgreSQL 唯一冲突使整个登录事务失效。
             if (database.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
-                await database.Queryable<GameUserEntity>().Where(x => x.Id == entity.Id)
-                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync();
+                { await database.Queryable<GameUserEntity>().Where(x => x.Id == entity.Id)
+                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync(); }
             if (provider is "Device" or "WeChat" or "QQ" or "Facebook" or "Google" or "Apple")
-                await RequireActiveSourceSessionAsync(entity.Id, applicationId);
+                { await RequireActiveSourceSessionAsync(entity.Id, applicationId); }
             await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
             var token = await _clientApiTokenIssuer.IssueAsync(entity, provider, applicationId, sessionKeyId);
             // 会话绑定登录分包：之后的支付与准支付请求必须携带同一分包。
@@ -1291,14 +1291,14 @@ public class GameUserController : BaseController<GameUserEntity>
         var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? authorization[7..].Trim() : string.Empty;
         var identity = await _clientApiTokenIssuer.ValidateAsync(token);
         if (!identity.IsValid || identity.UserId != userId || identity.ApplicationId != applicationId || string.IsNullOrEmpty(identity.SessionKeyId))
-            throw new BadHttpRequestException("重登会话无效", 403);
+            { throw new BadHttpRequestException("重登会话无效", 403); }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var source = PRepository.Context.Queryable<SessionKeyEntity>().Where(row => row.ApplicationId == applicationId
             && row.Kid == identity.SessionKeyId && row.IsEnabled == true && row.IsDeleted == false
             && (row.NotBeforeTime == null || row.NotBeforeTime <= now) && (row.ExpireTime == null || row.ExpireTime > now));
         if (PRepository.Context.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
-            source = source.TranLock(SqlSugar.DbLockType.Wait);
-        if (await source.FirstAsync() == null) throw new BadHttpRequestException("重登会话已失效", 403);
+            { source = source.TranLock(SqlSugar.DbLockType.Wait); }
+        if (await source.FirstAsync() == null) { throw new BadHttpRequestException("重登会话已失效", 403); }
     }
 
     private GetGameUserEntityResponse CreateAccountOutput(GameUserEntity entity)

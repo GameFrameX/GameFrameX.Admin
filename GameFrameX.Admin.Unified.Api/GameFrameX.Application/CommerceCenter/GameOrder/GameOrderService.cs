@@ -39,7 +39,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrder/export");
         if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrder/page"))
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         return await ExportCoreAsync(input.Query, input.Columns.Where(column => ExportFields.Contains(column.Field)).ToList(), input.Range, "游戏订单");
     }
 
@@ -204,7 +204,7 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
         var result = await _shipService.CompensateAsync(input.Id, "人工补发", _currentUserContext.UserId);
-        if (!result.IsSuccess) throw BusinessError.Oh(result.Message ?? "人工补发失败");
+        if (!result.IsSuccess) { throw BusinessError.Oh(result.Message ?? "人工补发失败"); }
     }
 
     private class AggregateRow

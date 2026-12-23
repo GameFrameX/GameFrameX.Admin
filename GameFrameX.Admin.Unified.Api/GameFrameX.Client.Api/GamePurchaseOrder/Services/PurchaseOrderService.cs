@@ -101,9 +101,9 @@ public sealed class PurchaseOrderService
         var existing = await _database.Queryable<GamePurchaseOrderEntity>().FirstAsync(order => order.ApplicationId == scope.ApplicationId &&
             order.AccountId == scope.AccountId && order.ClientRequestId == clientRequestId);
         if (existing != null && existing.SourcePackageId != scope.SourcePackageId)
-            throw new PurchaseOrderException(PaymentErrorCode.PaymentOrderPackageMismatch);
+            { throw new PurchaseOrderException(PaymentErrorCode.PaymentOrderPackageMismatch); }
         if (existing != null && (existing.PlayerId != scope.PlayerId || existing.AreaId != scope.AreaId))
-            throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+            { throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch); }
         return existing;
     }
 
@@ -145,9 +145,9 @@ public sealed class PurchaseOrderService
 
             // 锁内再次确认幂等命中后才判定新单环境。不存在或读取失败不能当作正式角色。
             var source = await _database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == caller.SourcePackageId && p.ApplicationId == caller.ApplicationId);
-            if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) throw new PurchaseOrderException(PaymentErrorCode.PackageIdentityRequired);
+            if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) { throw new PurchaseOrderException(PaymentErrorCode.PackageIdentityRequired); }
             if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
-                throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付");
+                { throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付"); }
             GameRoleEntity? role;
             try
             {
@@ -159,14 +159,14 @@ public sealed class PurchaseOrderService
                 LogHelper.Warning($"角色环境读取失败 role={caller.PlayerId} type={error.GetType().Name}");
                 throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
             }
-            if (role == null) throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
-            if (role.AreaId != caller.AreaId) throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+            if (role == null) { throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
+            if (role.AreaId != caller.AreaId) { throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch); }
             var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(_database, source, out var reason);
-            if (effective == null) throw new PurchaseOrderException(PaymentErrorCode.PaymentInheritRejected, reason);
+            if (effective == null) { throw new PurchaseOrderException(PaymentErrorCode.PaymentInheritRejected, reason); }
             scope = caller.WithEnvironment(role.IsSandbox == true ? PurchaseOrderEnvironment.Sandbox : PurchaseOrderEnvironment.Release);
             if (await U2PurchaseSafetyGate.IsTargetApplicationAsync(_database, caller.ApplicationId) &&
                 U2PurchaseSafetyGate.BlocksNewPurchase(item, scope.Environment))
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.PurchasePaused);
+                { throw new PurchaseOrderException(PurchaseOrderErrorCode.PurchasePaused); }
 
             qualificationKey = item.OncePerSeason ? PurchaseOrderCanonicalJson.Sha256Hex(JsonHelper.Serialize(new[]
             {
@@ -191,14 +191,14 @@ public sealed class PurchaseOrderService
             }
             var expiresAt = now + Math.Max(60, policy.OrderPayableSeconds);
             if (item.SeasonRequired && policy.SeasonEndAt is long seasonEnd)
-                expiresAt = Math.Min(expiresAt, seasonEnd);
+                { expiresAt = Math.Min(expiresAt, seasonEnd); }
 
             var payment = intent.Channel == "wechatminigame"
                 ? miniGame.FindPayment(scope.ApplicationId, scope.SourcePackageId, scope.Environment) : null;
             if (intent.Channel == "wechatminigame" && (payment == null || payment.RequirePurchaseEnvelope ||
                 payment.VersionId <= 0 || payment.EffectivePackageId != effective.Id))
-                throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing,
-                    PaymentOptionSettingProvider.MissingReason(_database, source, intent.Channel, role.IsSandbox == true));
+                { throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing,
+                    PaymentOptionSettingProvider.MissingReason(_database, source, intent.Channel, role.IsSandbox == true)); }
             var publicOrderId = NewPublicOrderId(now);
             var gameOrder = await _database.Insertable(new GameOrderEntity
             {
@@ -276,7 +276,7 @@ public sealed class PurchaseOrderService
             if (winner == null)
             {
                 if (qualificationKey != null && await _database.Queryable<GamePurchaseOrderEntity>().AnyAsync(row => row.QualificationKey == qualificationKey))
-                    throw new PurchaseOrderException(PurchaseOrderErrorCode.OfferUnavailable);
+                    { throw new PurchaseOrderException(PurchaseOrderErrorCode.OfferUnavailable); }
                 throw;
             }
 

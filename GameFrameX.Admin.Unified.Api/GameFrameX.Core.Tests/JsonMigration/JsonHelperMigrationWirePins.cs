@@ -428,8 +428,10 @@ internal static class JsonHelperMigrationWirePins
         context.Response.Body = new MemoryStream();
         await write(context);
         context.Response.Body.Position = 0;
-        using var reader = new StreamReader(context.Response.Body, Encoding.UTF8);
-        return reader.ReadToEnd();
+        using (var reader = new StreamReader(context.Response.Body, Encoding.UTF8))
+        {
+            return reader.ReadToEnd();
+        }
     }
 
     private static void CaptureAuditAndConfigSnippets(IDictionary<string, string> values)

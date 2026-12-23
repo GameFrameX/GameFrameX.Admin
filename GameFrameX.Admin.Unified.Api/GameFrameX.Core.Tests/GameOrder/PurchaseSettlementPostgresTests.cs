@@ -23,11 +23,13 @@ public sealed class PurchaseSettlementPostgresTests
     [SkippableFact]
     public async Task MissingProtocolCannotDispatchOrSettle()
     {
-        await using var fixture = await SettlementFixture.StartAsync();
-        await fixture.SeedLedgerAsync(FulfillmentStatusEnum.GrantConfirmed, null);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.ReconcilePurchaseAsync(fixture.Order.Id));
-        Assert.Empty(fixture.Grants);
-        Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
+        await using (var fixture = await SettlementFixture.StartAsync())
+        {
+            await fixture.SeedLedgerAsync(FulfillmentStatusEnum.GrantConfirmed, null);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.ReconcilePurchaseAsync(fixture.Order.Id));
+            Assert.Empty(fixture.Grants);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
+        }
     }
 
     [SkippableTheory]
@@ -41,81 +43,91 @@ public sealed class PurchaseSettlementPostgresTests
     [InlineData(true, "parallel")]
     public async Task RefundIntent_ConvergesAfterPurchaseConfirmation(bool confirmed, string sequence)
     {
-        await using var fixture = await SettlementFixture.StartAsync();
-        var order = fixture.Order;
-        var key = $"purchase:{order.ApplicationId}:{order.Id}";
-        using var sender = new HttpClient(new SocketsHttpHandler { UseProxy = false });
-        using var seed = await sender.PostAsJsonAsync(fixture.Url + "/game/api/req_player_send_item", new { OrderId = order.Id, IdempotencyKey = key });
-        seed.EnsureSuccessStatusCode();
-        await fixture.SeedLedgerAsync(confirmed ? FulfillmentStatusEnum.GrantConfirmed : FulfillmentStatusEnum.AwaitingConfirmation, "keyed");
-        fixture.TrustReceipt = true;
-        using var other = new SqlSugarClient(fixture.Db.CurrentConnectionConfig);
-        var refund = new GameOrderShipService(other, new LoopbackFactory());
-        await Observation("initial", null);
-        if (sequence == "parallel")
+        await using (var fixture = await SettlementFixture.StartAsync())
         {
-            var results = await Task.WhenAll(fixture.Service.ReconcilePurchaseAsync(order.Id), refund.RefundAsync(order.Id));
-            Assert.Contains(results, result => result.IsSuccess);
-            await Observation("parallel", string.Join(",", results.Select(item => item.IsSuccess)));
-        }
-        else if (sequence == "confirm-first")
-        {
-            Assert.True((await fixture.Service.ReconcilePurchaseAsync(order.Id)).IsSuccess);
-            Assert.Equal(101, (await fixture.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
-            await Observation("confirmation", "success");
-            Assert.True((await refund.RefundAsync(order.Id)).IsSuccess);
-        }
-        else
-        {
-            Assert.Equal(confirmed, (await refund.RefundAsync(order.Id)).IsSuccess);
-            await Observation("first-refund", confirmed ? "success" : "pending");
-            if (sequence == "repeat")
+            var order = fixture.Order;
+            var key = $"purchase:{order.ApplicationId}:{order.Id}";
+            using (var sender = new HttpClient(new SocketsHttpHandler { UseProxy = false }))
             {
-                Assert.Equal(confirmed, (await refund.RefundAsync(order.Id)).IsSuccess);
-                await Observation("repeat-refund", confirmed ? "success" : "pending");
-            }
-            Assert.True((await fixture.Service.ReconcilePurchaseAsync(order.Id)).IsSuccess);
-        }
-        Assert.True((await refund.RefundAsync(order.Id)).IsSuccess);
-        Assert.Equal(OrderStatusEnum.Refunded, (await fixture.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
-        Assert.Equal(0, (await fixture.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
-        var rows = await fixture.Db.Queryable<GameOrderFulfillmentEntity>().OrderBy(row => row.Type).ToListAsync();
-        Assert.Equal(new[] { FulfillmentTypeEnum.Purchase, FulfillmentTypeEnum.Refund }, rows.Select(row => row.Type));
-        Assert.All(rows, row => Assert.Equal(FulfillmentStatusEnum.Success, row.Status));
-        Assert.Equal(1, fixture.SendRequests);
-        Assert.Single(fixture.Grants);
-        Assert.Equal(1, fixture.RevokeRequests);
-        Assert.Single(fixture.Revokes);
-        await Observation("terminal-replay", "success");
+                using (var seed = await sender.PostAsJsonAsync(fixture.Url + "/game/api/req_player_send_item", new { OrderId = order.Id, IdempotencyKey = key }))
+                {
+                    seed.EnsureSuccessStatusCode();
+                    await fixture.SeedLedgerAsync(confirmed ? FulfillmentStatusEnum.GrantConfirmed : FulfillmentStatusEnum.AwaitingConfirmation, "keyed");
+                    fixture.TrustReceipt = true;
+                    using (var other = new SqlSugarClient(fixture.Db.CurrentConnectionConfig))
+                    {
+                        var refund = new GameOrderShipService(other, new LoopbackFactory());
+                        await Observation("initial", null);
+                        if (sequence == "parallel")
+                        {
+                            var results = await Task.WhenAll(fixture.Service.ReconcilePurchaseAsync(order.Id), refund.RefundAsync(order.Id));
+                            Assert.Contains(results, result => result.IsSuccess);
+                            await Observation("parallel", string.Join(",", results.Select(item => item.IsSuccess)));
+                        }
+                        else { if (sequence == "confirm-first")
+                        {
+                            Assert.True((await fixture.Service.ReconcilePurchaseAsync(order.Id)).IsSuccess);
+                            Assert.Equal(101, (await fixture.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+                            await Observation("confirmation", "success");
+                            Assert.True((await refund.RefundAsync(order.Id)).IsSuccess);
+                        }
+                        else
+                        {
+                            Assert.Equal(confirmed, (await refund.RefundAsync(order.Id)).IsSuccess);
+                            await Observation("first-refund", confirmed ? "success" : "pending");
+                            if (sequence == "repeat")
+                            {
+                                Assert.Equal(confirmed, (await refund.RefundAsync(order.Id)).IsSuccess);
+                                await Observation("repeat-refund", confirmed ? "success" : "pending");
+                            }
+                            Assert.True((await fixture.Service.ReconcilePurchaseAsync(order.Id)).IsSuccess);
+                        } }
+                        Assert.True((await refund.RefundAsync(order.Id)).IsSuccess);
+                        Assert.Equal(OrderStatusEnum.Refunded, (await fixture.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
+                        Assert.Equal(0, (await fixture.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+                        var rows = await fixture.Db.Queryable<GameOrderFulfillmentEntity>().OrderBy(row => row.Type).ToListAsync();
+                        Assert.Equal(new[] { FulfillmentTypeEnum.Purchase, FulfillmentTypeEnum.Refund }, rows.Select(row => row.Type));
+                        Assert.All(rows, row => Assert.Equal(FulfillmentStatusEnum.Success, row.Status));
+                        Assert.Equal(1, fixture.SendRequests);
+                        Assert.Single(fixture.Grants);
+                        Assert.Equal(1, fixture.RevokeRequests);
+                        Assert.Single(fixture.Revokes);
+                        await Observation("terminal-replay", "success");
 
-        async Task Observation(string stage, string? result)
-        {
-            var snapshot = await fixture.Db.Queryable<GameOrderFulfillmentEntity>().OrderBy(row => row.Type).ToListAsync();
-            var persisted = await fixture.Db.Queryable<GameOrderEntity>().SingleAsync();
-            var role = await fixture.Db.Queryable<GameRoleEntity>().SingleAsync();
-            _output.WriteLine(JsonSerializer.Serialize(new { confirmed, sequence, stage, result, order = persisted.Status.ToString(),
-                recharge = role.AllRecharge, purchase = snapshot[0].Status.ToString(), refund = snapshot.ElementAtOrDefault(1)?.Status.ToString(),
-                requestCount = fixture.SendRequests, actualGrantCount = fixture.Grants.Count, revokeRequests = fixture.RevokeRequests, actualRevokeCount = fixture.Revokes.Count }));
+                        async Task Observation(string stage, string? result)
+                        {
+                            var snapshot = await fixture.Db.Queryable<GameOrderFulfillmentEntity>().OrderBy(row => row.Type).ToListAsync();
+                            var persisted = await fixture.Db.Queryable<GameOrderEntity>().SingleAsync();
+                            var role = await fixture.Db.Queryable<GameRoleEntity>().SingleAsync();
+                            _output.WriteLine(JsonSerializer.Serialize(new { confirmed, sequence, stage, result, order = persisted.Status.ToString(),
+                                recharge = role.AllRecharge, purchase = snapshot[0].Status.ToString(), refund = snapshot.ElementAtOrDefault(1)?.Status.ToString(),
+                                requestCount = fixture.SendRequests, actualGrantCount = fixture.Grants.Count, revokeRequests = fixture.RevokeRequests, actualRevokeCount = fixture.Revokes.Count }));
+                        }
+                    }
+                }
+            }
         }
     }
 
     [SkippableFact]
     public async Task ConfirmedPurchase_RefundSettlesOnceAfterNormalShipping()
     {
-        await using var f = await SettlementFixture.StartAsync();
-        Assert.True((await f.Service.ShipAsync(f.Order.Id, true)).IsSuccess);
-        Assert.Equal(101, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
-        Assert.True((await f.Service.RefundAsync(f.Order.Id)).IsSuccess);
-        Assert.True((await f.Service.RefundAsync(f.Order.Id)).IsSuccess);
-        Assert.Equal(OrderStatusEnum.Refunded, (await f.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
-        Assert.Equal(0, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
-        var ledgers = await f.Db.Queryable<GameOrderFulfillmentEntity>().OrderBy(row => row.Type).ToListAsync();
-        Assert.Equal(new[] { FulfillmentTypeEnum.Purchase, FulfillmentTypeEnum.Refund }, ledgers.Select(row => row.Type));
-        Assert.All(ledgers, row => Assert.Equal(FulfillmentStatusEnum.Success, row.Status));
-        Assert.Single(f.Grants);
-        Assert.Single(f.Revokes);
-        Assert.Equal(1, f.SendRequests);
-        Assert.Equal(1, f.RevokeRequests);
+        await using (var f = await SettlementFixture.StartAsync())
+        {
+            Assert.True((await f.Service.ShipAsync(f.Order.Id, true)).IsSuccess);
+            Assert.Equal(101, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            Assert.True((await f.Service.RefundAsync(f.Order.Id)).IsSuccess);
+            Assert.True((await f.Service.RefundAsync(f.Order.Id)).IsSuccess);
+            Assert.Equal(OrderStatusEnum.Refunded, (await f.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
+            Assert.Equal(0, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            var ledgers = await f.Db.Queryable<GameOrderFulfillmentEntity>().OrderBy(row => row.Type).ToListAsync();
+            Assert.Equal(new[] { FulfillmentTypeEnum.Purchase, FulfillmentTypeEnum.Refund }, ledgers.Select(row => row.Type));
+            Assert.All(ledgers, row => Assert.Equal(FulfillmentStatusEnum.Success, row.Status));
+            Assert.Single(f.Grants);
+            Assert.Single(f.Revokes);
+            Assert.Equal(1, f.SendRequests);
+            Assert.Equal(1, f.RevokeRequests);
+        }
     }
 
     [SkippableTheory]
@@ -123,30 +135,32 @@ public sealed class PurchaseSettlementPostgresTests
     [InlineData(false)]
     public async Task Pending_FinalNotGranted_ReusesKeyOnlyOnExplicitRetry(bool refundFirst)
     {
-        await using var f = await SettlementFixture.StartAsync();
-        await f.SeedLedgerAsync(FulfillmentStatusEnum.Pending, "keyed");
-        Assert.False((await f.Service.ReconcilePurchaseAsync(f.Order.Id)).IsSuccess);
-        if (refundFirst) Assert.False((await f.Service.RefundAsync(f.Order.Id)).IsSuccess);
-        f.TrustReceipt = true;
-        Assert.True((await f.Service.ReconcilePurchaseAsync(f.Order.Id)).IsSuccess);
-        Assert.Empty(f.Grants);
-        Assert.Empty(f.Revokes);
-        if (refundFirst)
+        await using (var f = await SettlementFixture.StartAsync())
         {
-            Assert.Equal(OrderStatusEnum.Voided, (await f.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
-            Assert.Equal(FulfillmentStatusEnum.Voided, (await f.Db.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Type == FulfillmentTypeEnum.Refund)).Status);
-            Assert.Equal(0, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
-        }
-        else
-        {
-            var prior = await f.Db.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
-            Assert.Equal(FulfillmentStatusEnum.Failed, prior.Status);
-            Assert.False((await f.Service.ShipAsync(f.Order.Id, true)).IsSuccess);
-            Assert.Equal(0, f.SendRequests);
-            Assert.True((await f.Service.CompensateAsync(f.Order.Id, "核对后重试", 71)).IsSuccess);
-            Assert.Equal(prior.IdempotencyKey, Assert.Single(f.Grants));
-            Assert.Equal(1, f.SendRequests);
-            Assert.Equal(101, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            await f.SeedLedgerAsync(FulfillmentStatusEnum.Pending, "keyed");
+            Assert.False((await f.Service.ReconcilePurchaseAsync(f.Order.Id)).IsSuccess);
+            if (refundFirst) { Assert.False((await f.Service.RefundAsync(f.Order.Id)).IsSuccess); }
+            f.TrustReceipt = true;
+            Assert.True((await f.Service.ReconcilePurchaseAsync(f.Order.Id)).IsSuccess);
+            Assert.Empty(f.Grants);
+            Assert.Empty(f.Revokes);
+            if (refundFirst)
+            {
+                Assert.Equal(OrderStatusEnum.Voided, (await f.Db.Queryable<GameOrderEntity>().SingleAsync()).Status);
+                Assert.Equal(FulfillmentStatusEnum.Voided, (await f.Db.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Type == FulfillmentTypeEnum.Refund)).Status);
+                Assert.Equal(0, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            }
+            else
+            {
+                var prior = await f.Db.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
+                Assert.Equal(FulfillmentStatusEnum.Failed, prior.Status);
+                Assert.False((await f.Service.ShipAsync(f.Order.Id, true)).IsSuccess);
+                Assert.Equal(0, f.SendRequests);
+                Assert.True((await f.Service.CompensateAsync(f.Order.Id, "核对后重试", 71)).IsSuccess);
+                Assert.Equal(prior.IdempotencyKey, Assert.Single(f.Grants));
+                Assert.Equal(1, f.SendRequests);
+                Assert.Equal(101, (await f.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            }
         }
     }
 

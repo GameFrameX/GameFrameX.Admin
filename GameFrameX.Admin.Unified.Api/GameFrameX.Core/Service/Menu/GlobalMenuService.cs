@@ -58,8 +58,8 @@ public class GlobalMenuService : IAdminApiController
     {
         var menuIds = await GetEffectiveMenuIdListAsync();
         if (roleUsage.HasValue)
-            menuIds = await new MenuActionScopeService(_sqlSugarClient).FilterRoleMenuIdsAsync(roleUsage.Value, menuIds);
-        if (menuIds.Count == 0) return new List<MenuResponse>();
+            { menuIds = await new MenuActionScopeService(_sqlSugarClient).FilterRoleMenuIdsAsync(roleUsage.Value, menuIds); }
+        if (menuIds.Count == 0) { return new List<MenuResponse>(); }
         var menuTree = await _systemMenuRepository.AsQueryable()
             .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false && menuIds.Contains(menu.Id))
             .WhereIF(!roleUsage.HasValue, menu => menu.Type != MenuTypeEnum.Button)
@@ -348,7 +348,7 @@ public class GlobalMenuService : IAdminApiController
     /// <summary>按正式端点绑定和当前有效角色计算权限，平台身份不传导至应用。</summary>
     private async Task<List<long>> GetEffectiveMenuIdListAsync()
     {
-        if (_currentUserContext.UserId <= 0) return new List<long>();
+        if (_currentUserContext.UserId <= 0) { return new List<long>(); }
         var menus = await _systemMenuRepository.AsQueryable()
             .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false).ToListAsync();
         var byId = menus.ToDictionary(menu => menu.Id);
@@ -364,7 +364,7 @@ public class GlobalMenuService : IAdminApiController
             // 混合绑定不推断成任何一侧的合法动作，避免平台按钮意外携带应用权。
             var platform = endpointById[group.First().EndpointId].IsPlatformScoped;
             if (group.All(binding => endpointById[binding.EndpointId].IsPlatformScoped == platform))
-                (platform ? platformButtons : applicationButtons).Add(group.Key);
+                { (platform ? platformButtons : applicationButtons).Add(group.Key); }
         }
 
         var platformRoles = await new SqlSugarRepository<UserRoleEntity>(_sqlSugarClient).AsQueryable()
@@ -398,10 +398,10 @@ public class GlobalMenuService : IAdminApiController
             if (roles.Any(role => role.IsApplicationAdministrator))
             {
                 effective.UnionWith(applicationButtons);
-                if (effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page"))) effective.Add(copyCallback);
+                if (effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page"))) { effective.Add(copyCallback); }
                 effective.Add(StableSeedId.Menu("route:applicationMembers"));
                 foreach (var action in new[] { "page", "grantableRoles", "grant", "revoke" })
-                    effective.Add(StableSeedId.Menu("applicationMember:" + action));
+                    { effective.Add(StableSeedId.Menu("applicationMember:" + action)); }
             }
             else
             {
@@ -410,15 +410,15 @@ public class GlobalMenuService : IAdminApiController
                     .Where(binding => roleIds.Contains(binding.RoleId)).Select(binding => binding.MenuId).ToListAsync();
                 effective.UnionWith(grants.Where(applicationButtons.Contains));
                 if (grants.Contains(copyCallback) && effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page")))
-                    effective.Add(copyCallback);
+                    { effective.Add(copyCallback); }
             }
         }
 
         // 处罚生效状态是同一处罚分页的第二种视图，沿用该应用的处罚读取授权。
         if (effective.Contains(StableSeedId.Menu("gamePenaltyEntity:page")))
-            effective.Add(StableSeedId.Menu("route:penaltyEnforcement"));
+            { effective.Add(StableSeedId.Menu("route:penaltyEnforcement")); }
         if (effective.Contains(StableSeedId.Menu("onlinePlayerTimeline:execute")))
-            effective.Add(StableSeedId.Menu("route:controlledOperation"));
+            { effective.Add(StableSeedId.Menu("route:controlledOperation")); }
         effective.Add(StableSeedId.Menu("route:systemUserCenter"));
         effective.Add(StableSeedId.Menu("route:applicationManagement"));
         // 只沿已授权动作向上补导航；绝不由页面向下继承其他按钮或端点。
@@ -437,10 +437,10 @@ public class GlobalMenuService : IAdminApiController
                 ? new[] { "systemLogOp", "systemLogEx", "systemLogVis", "systemLogDiff" }
                 : new[] { "globalLogOperation", "globalLogException", "globalLogVisit", "globalLogDiff" };
             if (!prefixes.Any(prefix => effective.Contains(StableSeedId.Menu(prefix + ":page"))))
-                effective.Remove(StableSeedId.Menu("route:" + scope));
+                { effective.Remove(StableSeedId.Menu("route:" + scope)); }
         }
         if (!effective.Contains(StableSeedId.Menu("route:applicationAudit")) && !effective.Contains(StableSeedId.Menu("route:globalAudit")))
-            effective.Remove(StableSeedId.Menu("route:audit"));
+            { effective.Remove(StableSeedId.Menu("route:audit")); }
         return effective.Where(id => byId.ContainsKey(id) && (_currentUserContext.SuperAdmin
             || !MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains(id)
             || (byId[id].Type == MenuTypeEnum.Button && MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds.Contains(id)))).ToList();

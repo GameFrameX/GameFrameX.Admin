@@ -47,7 +47,7 @@ public static class ManagedFileStaticAccess
     public static async Task<bool> CanServeAsync(ISqlSugarClient database, string path, string absoluteUrl)
     {
         var normalized = NormalizePath(path);
-        if (string.IsNullOrEmpty(normalized)) return false;
+        if (string.IsNullOrEmpty(normalized)) { return false; }
         var trimmed = normalized.TrimStart('/');
         var name = Path.GetFileNameWithoutExtension(normalized);
         var generated = long.TryParse(name, out var id) && id > 0;
@@ -62,9 +62,9 @@ public static class ManagedFileStaticAccess
         var files = candidates.Where(file => MatchesPath(file, path, normalized, trimmed, absoluteUrl, generated, id)).ToList();
         if (files.Count == 0)
         {
-            if (generated) return false;
-            if (ProtectedDirectoryPrefixes.Any(prefix => normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) return false;
-            if (!string.IsNullOrEmpty(suffix) && ProtectedDocumentExtensions.Contains(suffix)) return false;
+            if (generated) { return false; }
+            if (ProtectedDirectoryPrefixes.Any(prefix => normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) { return false; }
+            if (!string.IsNullOrEmpty(suffix) && ProtectedDocumentExtensions.Contains(suffix)) { return false; }
             return true;
         }
 
@@ -75,7 +75,7 @@ public static class ManagedFileStaticAccess
 
     private static string NormalizePath(string rawPath)
     {
-        if (string.IsNullOrWhiteSpace(rawPath)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(rawPath)) { return string.Empty; }
         var withoutQuery = rawPath.Split('?', '#')[0];
         string decoded;
         try
@@ -98,7 +98,7 @@ public static class ManagedFileStaticAccess
 
     private static bool MatchesPath(FileEntity file, string rawPath, string normalized, string trimmed, string absoluteUrl, bool generated, long id)
     {
-        if (generated && file.Id == id) return true;
+        if (generated && file.Id == id) { return true; }
         if (!string.IsNullOrWhiteSpace(file.Url))
         {
             if (string.Equals(file.Url, rawPath, StringComparison.OrdinalIgnoreCase)
@@ -124,11 +124,11 @@ public static class ManagedFileStaticAccess
         var directory = (file.FilePath ?? string.Empty).Replace('\\', '/').Trim('/');
         var fileSuffix = file.Suffix ?? string.Empty;
         var idPath = string.IsNullOrEmpty(directory) ? $"/{file.Id}{fileSuffix}" : $"/{directory}/{file.Id}{fileSuffix}";
-        if (string.Equals(idPath, normalized, StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(idPath, normalized, StringComparison.OrdinalIgnoreCase)) { return true; }
         if (!string.IsNullOrWhiteSpace(file.FileName))
         {
             var namedPath = string.IsNullOrEmpty(directory) ? $"/{file.FileName}{fileSuffix}" : $"/{directory}/{file.FileName}{fileSuffix}";
-            if (string.Equals(namedPath, normalized, StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.Equals(namedPath, normalized, StringComparison.OrdinalIgnoreCase)) { return true; }
         }
 
         return false;

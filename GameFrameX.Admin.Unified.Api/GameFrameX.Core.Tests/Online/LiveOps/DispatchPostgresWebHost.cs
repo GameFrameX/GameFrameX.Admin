@@ -35,7 +35,7 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
     public async Task InitializeAsync()
     {
         if (!PostgresTestDatabase.TryCreate(out _database, out _unavailable, "gfx_dispatch"))
-            return;
+            { return; }
         var config = _database!.BuildDbConfig("main", false);
         config.MoreSettings.IsAutoRemoveDataCache = false;
         _db = new SqlSugarClient(config);
@@ -48,10 +48,10 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
         var webBin = Path.Combine(testsBin.Parent!.Parent!.Parent!.Parent!.FullName, "GameFrameX.Web.Api", "bin",
             testsBin.Parent.Name, testsBin.Name);
         foreach (var file in Directory.EnumerateFiles(webBin, "*.dll").Concat(Directory.EnumerateFiles(webBin, "*.json")))
-            File.Copy(file, Path.Combine(_work.FullName, Path.GetFileName(file)));
+            { File.Copy(file, Path.Combine(_work.FullName, Path.GetFileName(file))); }
         var configuration = _work.CreateSubdirectory("Configuration");
         foreach (var file in Directory.EnumerateFiles(Path.Combine(webBin, "Configuration"), "*.json"))
-            File.Copy(file, Path.Combine(configuration.FullName, Path.GetFileName(file)));
+            { File.Copy(file, Path.Combine(configuration.FullName, Path.GetFileName(file))); }
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var address = new Uri($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}");
@@ -75,40 +75,46 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
         _web.BeginOutputReadLine();
         _web.BeginErrorReadLine();
         _root = new HttpClient { BaseAddress = address };
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        while (true)
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2)))
         {
-            Assert.False(_web.HasExited, "正式 Web 在就绪前退出");
-            try
+            while (true)
             {
-                using var ready = await _root.GetAsync("/health", timeout.Token);
-                if (ready.IsSuccessStatusCode) break;
+                Assert.False(_web.HasExited, "正式 Web 在就绪前退出");
+                try
+                {
+                    using (var ready = await _root.GetAsync("/health", timeout.Token))
+                    {
+                        if (ready.IsSuccessStatusCode) { break; }
+                    }
+                }
+                catch (HttpRequestException) { }
+                await Task.Delay(200, timeout.Token);
             }
-            catch (HttpRequestException) { }
-            await Task.Delay(200, timeout.Token);
+            await LoginAsync(_root, "superadmin", password);
+            ApplicationA = await AddApplicationAsync("WIRE_A");
+            ApplicationB = await AddApplicationAsync("WIRE_B");
+            _button = (await _db.Queryable<GlobalMenuEntity>().SingleAsync(row => row.Key == "onlineLiveOpsDispatch:dispatch")).Id;
+            const string role = "wire_dispatch";
+            await SuccessAsync(_root, "role/add", new { name = role, code = role, usage = 1, isEnabled = true, menuIdList = new[] { _button } });
+            _role = (await _db.Queryable<RoleEntity>().SingleAsync(row => row.Code == role)).Id;
+            const string account = "wire_member";
+            await SuccessAsync(_root, "user/add", new { account, realName = account, accountType = 888, roleIdList = Array.Empty<long>() });
+            var user = (await _db.Queryable<UserEntity>().SingleAsync(row => row.Account == account)).Id;
+            var credentials = await SuccessAsync(_root, "user/resetPwd", new { id = user });
+            await SuccessAsync(_root, "applicationMember/grant", new { applicationId = ApplicationA, userId = user, roleIds = new[] { _role } }, ApplicationA);
+            Member = new HttpClient { BaseAddress = address };
+            await LoginAsync(Member, account, Property(credentials, "NewPassword").GetString()!);
         }
-        await LoginAsync(_root, "superadmin", password);
-        ApplicationA = await AddApplicationAsync("WIRE_A");
-        ApplicationB = await AddApplicationAsync("WIRE_B");
-        _button = (await _db.Queryable<GlobalMenuEntity>().SingleAsync(row => row.Key == "onlineLiveOpsDispatch:dispatch")).Id;
-        const string role = "wire_dispatch";
-        await SuccessAsync(_root, "role/add", new { name = role, code = role, usage = 1, isEnabled = true, menuIdList = new[] { _button } });
-        _role = (await _db.Queryable<RoleEntity>().SingleAsync(row => row.Code == role)).Id;
-        const string account = "wire_member";
-        await SuccessAsync(_root, "user/add", new { account, realName = account, accountType = 888, roleIdList = Array.Empty<long>() });
-        var user = (await _db.Queryable<UserEntity>().SingleAsync(row => row.Account == account)).Id;
-        var credentials = await SuccessAsync(_root, "user/resetPwd", new { id = user });
-        await SuccessAsync(_root, "applicationMember/grant", new { applicationId = ApplicationA, userId = user, roleIds = new[] { _role } }, ApplicationA);
-        Member = new HttpClient { BaseAddress = address };
-        await LoginAsync(Member, account, Property(credentials, "NewPassword").GetString()!);
     }
 
     internal async Task<HttpResponseMessage> AddConfigAsync(Dictionary<string, object> fields)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/gameAppRemoteConfig/add");
-        request.Headers.Add("X-Application-Id", ApplicationA.ToString());
-        request.Content = JsonContent.Create(fields);
-        return await _root.SendAsync(request);
+        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/gameAppRemoteConfig/add"))
+        {
+            request.Headers.Add("X-Application-Id", ApplicationA.ToString());
+            request.Content = JsonContent.Create(fields);
+            return await _root.SendAsync(request);
+        }
     }
 
     internal Task<JsonElement> PublishMailAsync(long id) =>
@@ -132,13 +138,17 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
 
     private static async Task<JsonElement> SuccessAsync(HttpClient client, string route, object body, long? application = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/" + route) { Content = JsonContent.Create(body) };
-        if (application.HasValue) request.Headers.Add("X-Application-Id", application.Value.ToString());
-        using var response = await client.SendAsync(request);
-        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(response.IsSuccessStatusCode && result.GetProperty("code").GetInt32() == 0,
-            $"{route} HTTP {(int)response.StatusCode}, code {result.GetProperty("code")}");
-        return result.TryGetProperty("data", out var data) ? data : default;
+        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/" + route) { Content = JsonContent.Create(body) })
+        {
+            if (application.HasValue) { request.Headers.Add("X-Application-Id", application.Value.ToString()); }
+            using (var response = await client.SendAsync(request))
+            {
+                var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.True(response.IsSuccessStatusCode && result.GetProperty("code").GetInt32() == 0,
+                    $"{route} HTTP {(int)response.StatusCode}, code {result.GetProperty("code")}");
+                return result.TryGetProperty("data", out var data) ? data : default;
+            }
+        }
     }
 
     internal async Task SeedAsync(int source, long application, long key, long server, string url)
@@ -166,7 +176,7 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
     private async Task InsertAsync<T>(T entity) where T : class, new()
     {
         foreach (var field in typeof(T).GetProperties().Where(field => field.CanWrite && field.PropertyType == typeof(string) && field.GetValue(entity) == null))
-            field.SetValue(entity, string.Empty);
+            { field.SetValue(entity, string.Empty); }
         await _db.Insertable(entity).ExecuteCommandAsync();
     }
 

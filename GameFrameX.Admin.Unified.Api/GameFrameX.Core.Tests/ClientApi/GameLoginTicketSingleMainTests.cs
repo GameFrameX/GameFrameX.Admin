@@ -57,7 +57,7 @@ public sealed class GameLoginTicketSingleMainTests : IDisposable
     public async Task SigningAndPublishing_ShareLeaseAndAlgorithmFilters_AndPreserveExistingKid()
     {
         using (var database = new ClientApiTestDb())
-        using (var rsa = RSA.Create(2048))
+        { using (var rsa = RSA.Create(2048))
         {
             database.InitBusinessTables(typeof(GameLoginTicketKeyEntity));
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -83,6 +83,6 @@ public sealed class GameLoginTicketSingleMainTests : IDisposable
             var published = Assert.Single(await resolver.GetPublicKeysAsync());
             Assert.Equal("10-app-20-existing", signing.Kid);
             Assert.Equal(signing.Kid, published.Kid);
-        }
+        } }
     }
 }

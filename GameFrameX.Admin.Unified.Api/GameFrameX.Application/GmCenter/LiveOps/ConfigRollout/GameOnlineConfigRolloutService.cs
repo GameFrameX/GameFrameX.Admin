@@ -147,9 +147,9 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         await ParentApplicationMutation.ValidateAsync(_repository.Context, target, applicationId);
         if (target.ConfigKind != input.ConfigKind || target.ConfigKey != configKey
             || target.ConfigVersion != input.TargetVersion)
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         if (target.Status == OnlineConfigRolloutStatus.Dispatching)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "目标版本结果待核对" });
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "目标版本结果待核对" }); }
         await EnsureSegmentSyncedAsync(target.SegmentId, applicationId);
 
         var entity = new GameOnlineConfigRolloutEntity
@@ -256,7 +256,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
             await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, operation.ApplicationId);
             if (entity.RowVersion != original.RowVersion || entity.ServerId != original.ServerId || entity.SegmentId != original.SegmentId
                 || entity.ConfigKind != original.ConfigKind || entity.ConfigKey != original.ConfigKey || entity.Status != OnlineConfigRolloutStatus.Dispatching)
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "下发结果待核对，原版本已变化" });
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "下发结果待核对，原版本已变化" }); }
             await LockSourceAsync(entity.ConfigKind, entity.ConfigKey, operation.ApplicationId);
             var previous = await LockPublishedAsync(entity, operation.ApplicationId);
             foreach (var row in previous)
@@ -288,7 +288,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
             await ParentApplicationMutation.ValidateAsync(_repository.Context, row, applicationId);
             if (row.ConfigKind != entity.ConfigKind || row.ConfigKey != entity.ConfigKey || row.ServerId != entity.ServerId
                 || row.Status != OnlineConfigRolloutStatus.Published)
-                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
             rows[index] = row;
         }
         return rows;
@@ -298,7 +298,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     private async Task LockSourceAsync(OnlineConfigRolloutKind kind, string key, long applicationId)
     {
         if (!long.TryParse(key, out var id) || id <= 0)
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         long actual;
         switch (kind)
         {
@@ -324,7 +324,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     private async Task<T> InTransactionAsync<T>(Func<Task<T>> action)
     {
         if (_repository.Context.Ado.Transaction != null)
-            throw new InvalidOperationException("Rollout dispatch requires an independently committed operation.");
+            { throw new InvalidOperationException("Rollout dispatch requires an independently committed operation."); }
         await _repository.Context.Ado.BeginTranAsync();
         try
         {

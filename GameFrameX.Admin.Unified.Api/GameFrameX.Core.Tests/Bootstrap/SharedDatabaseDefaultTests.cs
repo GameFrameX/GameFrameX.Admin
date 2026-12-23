@@ -47,7 +47,9 @@ public sealed class SharedDatabaseDefaultTests
         var main = HostMainDbConnectionResolver.Resolve(configuration);
 
         Assert.Equal(DbType.Sqlite, main.DbType);
-        using var database = new SqlSugarScope(main);
-        Assert.Equal(42, database.Ado.GetInt("SELECT 42"));
+        using (var database = new SqlSugarScope(main))
+        {
+            Assert.Equal(42, database.Ado.GetInt("SELECT 42"));
+        }
     }
 }

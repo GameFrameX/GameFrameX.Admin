@@ -36,7 +36,7 @@ public sealed class CodeFirstSchemaEvolutionPostgresTests
     {
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var unavailableReason), unavailableReason);
         using (postgres)
-        using (var scope = CreateScope(postgres, out var config))
+        { using (var scope = CreateScope(postgres, out var config))
         {
             var mainDatabase = scope.GetConnectionScope("main");
             SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), typeof(SystemUserEntity) });
@@ -44,36 +44,39 @@ public sealed class CodeFirstSchemaEvolutionPostgresTests
             mainDatabase.Ado.ExecuteCommand("ALTER TABLE global_menu_entity DROP COLUMN super_admin_only");
             mainDatabase.Ado.ExecuteCommand("ALTER TABLE global_menu_entity DROP COLUMN allow_admin_when_super_admin_only");
             if (!completed)
-                mainDatabase.Ado.ExecuteCommand("DROP TABLE system_ownership_migration_entity");
+                { mainDatabase.Ado.ExecuteCommand("DROP TABLE system_ownership_migration_entity"); }
+            string Snapshot() => mainDatabase.Ado.GetString("SELECT row_to_json(menu)::text FROM global_menu_entity menu WHERE id=990001")
+                + string.Join(",", mainDatabase.Ado.SqlQuery<string>("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='global_menu_entity' ORDER BY ordinal_position"));
+
             var before = Snapshot();
 
             var startup = Assert.Throws<InvalidOperationException>(() =>
                 SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), typeof(SystemUserEntity) }));
             Assert.Contains("维护入口", startup.Message);
-            using var maintenance = GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationDatabaseGate.Open(config);
-            var coordinator = new GameFrameX.Application.OwnershipMigration.OwnershipMigrationCoordinator(
-                new GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema(),
-                new GameFrameX.Application.OwnershipMigration.Data.OwnershipDataMigration(),
-                new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration());
-            var report = coordinator.Run(maintenance, mode, 71, mode == "apply", mode == "apply" ? "test-backup" : "");
-            Assert.False(report.CanSwitch);
-            Assert.False(report.Committed);
-            Assert.Equal(completed ? "fresh-completed" : "legacy", report.Classification);
-            Assert.Equal(new[] { "allow_admin_when_super_admin_only", "super_admin_only" },
-                report.Result.Differences.OrderBy(item => item.Key).Select(item => item.Key));
-            Assert.All(report.Result.Differences, item =>
+            using (var maintenance = GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationDatabaseGate.Open(config))
             {
-                Assert.True(item.Blocking);
-                Assert.Equal("global_menu_entity", item.Table);
-                Assert.Equal("PLATFORM_COLUMN_MISSING", item.Code);
-            });
-            Assert.Equal(before, Snapshot());
-            Assert.Equal(0, mainDatabase.Ado.GetInt("SELECT COUNT(*) FROM application_entity"));
-            Assert.Equal(completed, mainDatabase.DbMaintenance.IsAnyTable("system_ownership_migration_entity", false));
+                var coordinator = new GameFrameX.Application.OwnershipMigration.OwnershipMigrationCoordinator(
+                    new GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema(),
+                    new GameFrameX.Application.OwnershipMigration.Data.OwnershipDataMigration(),
+                    new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration());
+                var report = coordinator.Run(maintenance, mode, 71, mode == "apply", mode == "apply" ? "test-backup" : "");
+                Assert.False(report.CanSwitch);
+                Assert.False(report.Committed);
+                Assert.Equal(completed ? "fresh-completed" : "legacy", report.Classification);
+                Assert.Equal(new[] { "allow_admin_when_super_admin_only", "super_admin_only" },
+                    report.Result.Differences.OrderBy(item => item.Key).Select(item => item.Key));
+                Assert.All(report.Result.Differences, item =>
+                {
+                    Assert.True(item.Blocking);
+                    Assert.Equal("global_menu_entity", item.Table);
+                    Assert.Equal("PLATFORM_COLUMN_MISSING", item.Code);
+                });
+                Assert.Equal(before, Snapshot());
+                Assert.Equal(0, mainDatabase.Ado.GetInt("SELECT COUNT(*) FROM application_entity"));
+                Assert.Equal(completed, mainDatabase.DbMaintenance.IsAnyTable("system_ownership_migration_entity", false));
 
-            string Snapshot() => mainDatabase.Ado.GetString("SELECT row_to_json(menu)::text FROM global_menu_entity menu WHERE id=990001")
-                + string.Join(",", mainDatabase.Ado.SqlQuery<string>("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='global_menu_entity' ORDER BY ordinal_position"));
-        }
+            }
+        } }
     }
 
 

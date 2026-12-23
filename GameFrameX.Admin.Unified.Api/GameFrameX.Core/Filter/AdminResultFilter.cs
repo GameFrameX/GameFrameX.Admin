@@ -49,7 +49,7 @@ public sealed class AdminResultFilter : IAsyncActionFilter, IAsyncExceptionFilte
         if (env?.IsDevelopment() == true && context.Exception is not BusinessException and not VersionExceptions)
         {
             var stack = context.Exception.StackTrace ?? "<no stack>";
-            if (stack.Length > 4000) stack = stack[..4000] + "...";
+            if (stack.Length > 4000) { stack = stack[..4000] + "..."; }
             error = new AdminExceptionResult(error.StatusCode, $"{error.Message}\n[STACK]\n{stack}", error.Code);
             var lf = http.RequestServices.GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) as Microsoft.Extensions.Logging.ILoggerFactory;
             lf?.CreateLogger("AdminResultFilter").LogError(context.Exception, "Unhandled exception");
