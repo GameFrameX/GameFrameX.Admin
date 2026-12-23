@@ -26,8 +26,30 @@ public sealed class PurchaseOrderContractTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddHostControllers();
-        using var provider = services.BuildServiceProvider();
-        return provider.GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
+        using (var provider = services.BuildServiceProvider())
+        {
+            return provider.GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
+        }
+    }
+
+    [Fact]
+    public void PurchasePagePreservesPublishedSnapshotKeys()
+    {
+        var snapshot = new PurchaseOrderSnapshotResponse
+        {
+            OrderId = "order", PlayerId = "3004", Env = "sandbox", PaymentState = "paid",
+            PayPayload = JsonSerializer.SerializeToElement(new { marker = true }),
+        };
+        var page = new PurchaseOrderPageResponse { Items = new[] { snapshot } };
+
+        // 独立固定协议拼写，防止调用方与响应成员同步改名后仍通过。
+        var wire = JsonSerializer.SerializeToElement(page, HostJson);
+        var item = Assert.Single(wire.GetProperty("Items").EnumerateArray());
+        Assert.Equal("order", item.GetProperty("OrderId").GetString());
+        Assert.Equal("3004", item.GetProperty("PlayerId").GetString());
+        Assert.Equal("sandbox", item.GetProperty("Env").GetString());
+        Assert.Equal("paid", item.GetProperty("PaymentState").GetString());
+        Assert.True(item.GetProperty("PayPayload").GetProperty("marker").GetBoolean());
     }
 
     [Fact]
@@ -38,7 +60,7 @@ public sealed class PurchaseOrderContractTests
         Assert.Equal(PurchaseOrderIntentParser.Parse(PurchaseOrderTestContext.Create()).Digest,
             PurchaseOrderIntentParser.Parse(JsonSerializer.Deserialize<CreatePurchaseOrderRequest>(wire, HostJson)!).Digest);
         foreach (var json in new[] { wire.Replace("\"PlayerId\"", "\"roleId\""), wire.Insert(1, "\"RoleId\":\"3001\",") })
-            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CreatePurchaseOrderRequest>(json, HostJson));
+            { Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CreatePurchaseOrderRequest>(json, HostJson)); }
         const string old = "{\"roleId\":\"3001\"}";
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PageGameOrderEntityRequest>(old, HostJson));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PageGameOrderFulfillmentEntityRequest>(old, HostJson));
@@ -53,39 +75,45 @@ public sealed class PurchaseOrderContractTests
         {
             PlayerId = "3001", OrderId = "abc", GrantSpec = JsonSerializer.SerializeToElement(new { permanent = true }),
         });
-        using var body = JsonDocument.Parse(bytes);
-        Assert.Equal("3001", body.RootElement.GetProperty("playerId").GetString());
-        Assert.Equal("abc", body.RootElement.GetProperty("orderId").GetString());
-        Assert.False(body.RootElement.TryGetProperty("roleId", out _));
-        Assert.Equal("abc", PurchaseOrderFulfillmentProtocol.ReadAcknowledgement("{\"orderId\":\"abc\"}")!.OrderId);
-        foreach (var bad in new[] { "{\"roleId\":1}", "{\"code\":\"0\"}", "{\"code\":1,\"code\":0}" })
-            Assert.Throws<JsonException>(() => PurchaseOrderFulfillmentProtocol.ReadAcknowledgement(bad));
+        using (var body = JsonDocument.Parse(bytes))
+        {
+            Assert.Equal("3001", body.RootElement.GetProperty("playerId").GetString());
+            Assert.Equal("abc", body.RootElement.GetProperty("orderId").GetString());
+            Assert.False(body.RootElement.TryGetProperty("roleId", out _));
+            Assert.Equal("abc", PurchaseOrderFulfillmentProtocol.ReadAcknowledgement("{\"orderId\":\"abc\"}")!.OrderId);
+            foreach (var bad in new[] { "{\"roleId\":1}", "{\"code\":\"0\"}", "{\"code\":1,\"code\":0}" })
+                { Assert.Throws<JsonException>(() => PurchaseOrderFulfillmentProtocol.ReadAcknowledgement(bad)); }
+        }
     }
 
     [Fact]
     public async Task NewTablesUsePlayerIdOnly()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        db.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
-        foreach (var table in new[] { "game_order_entity", "game_purchase_order_entity", "game_purchase_order_page_snapshot_entity", "game_order_fulfillment_entity" })
+        using (var db = new ClientApiTestDb())
         {
-            var columns = db.MainDb.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToList();
-            Assert.Contains("player_id", columns);
-            Assert.DoesNotContain("role_id", columns);
-            Assert.DoesNotContain("historical_credit", columns);
-            Assert.DoesNotContain("recharge_evidence", columns);
+            await PurchaseOrderTestContext.SeedAsync(db);
+            db.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
+            foreach (var table in new[] { "game_order_entity", "game_purchase_order_entity", "game_purchase_order_page_snapshot_entity", "game_order_fulfillment_entity" })
+            {
+                var columns = db.MainDb.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToList();
+                Assert.Contains("player_id", columns);
+                Assert.DoesNotContain("role_id", columns);
+                Assert.DoesNotContain("historical_credit", columns);
+                Assert.DoesNotContain("recharge_evidence", columns);
+            }
         }
     }
 
     [Fact]
     public async Task DirectPolicyBlocksOtherPaymentEntriesEvenWhenPaused()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(row => row.IsContractEnabled == false)
-            .Where(row => row.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
-        Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db.MainDb, db.TestApplication.Id));
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(row => row.IsContractEnabled == false)
+                .Where(row => row.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
+            Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db.MainDb, db.TestApplication.Id));
+        }
     }
 
     [Theory]
@@ -95,51 +123,59 @@ public sealed class PurchaseOrderContractTests
     [InlineData(1900000000L, false)]
     public async Task NormalSeasonUsesConfiguredOpeningAndExclusiveEnd(long instant, bool open)
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var controller = PurchaseOrderTestContext.CreateController(db, clock: new MutableTimeProvider(instant));
-        var result = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
-        Assert.Equal(open, ClientApiResultReader.Code(result) == 0);
-        Assert.Equal(open ? 1 : 0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var controller = PurchaseOrderTestContext.CreateController(db, clock: new MutableTimeProvider(instant));
+            var result = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+            Assert.Equal(open, ClientApiResultReader.Code(result) == 0);
+            Assert.Equal(open ? 1 : 0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task Snapshot_SerializesWithPascalCaseWireNames_AndStringIdentifiers()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var controller = PurchaseOrderTestContext.CreateController(db);
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var controller = PurchaseOrderTestContext.CreateController(db);
 
-        var envelope = await controller.CreateOrder(PurchaseOrderTestContext.Create());
-        var json = JsonSerializer.Serialize(envelope, HostJson);
-        using var document = JsonDocument.Parse(json);
-        var data = document.RootElement.GetProperty("data");
+            var envelope = await controller.CreateOrder(PurchaseOrderTestContext.Create());
+            var json = JsonSerializer.Serialize(envelope, HostJson);
+            using (var document = JsonDocument.Parse(json))
+            {
+                var data = document.RootElement.GetProperty("data");
 
-        Assert.Equal(JsonValueKind.String, data.GetProperty("OrderId").ValueKind);
-        Assert.Equal(JsonValueKind.String, data.GetProperty("PlayerId").ValueKind);
-        Assert.False(data.TryGetProperty("roleId", out _));
-        Assert.Equal(JsonValueKind.String, data.GetProperty("AreaId").ValueKind);
-        Assert.Equal(JsonValueKind.Number, data.GetProperty("AmountMinor").ValueKind);
-        Assert.Equal(JsonValueKind.Number, data.GetProperty("ExpiresAt").ValueKind);
-        Assert.All(data.EnumerateObject(), property => Assert.True(char.IsUpper(property.Name[0]), property.Name));
-        Assert.Equal("code", document.RootElement.EnumerateObject().First().Name);
+                Assert.Equal(JsonValueKind.String, data.GetProperty("OrderId").ValueKind);
+                Assert.Equal(JsonValueKind.String, data.GetProperty("PlayerId").ValueKind);
+                Assert.False(data.TryGetProperty("roleId", out _));
+                Assert.Equal(JsonValueKind.String, data.GetProperty("AreaId").ValueKind);
+                Assert.Equal(JsonValueKind.Number, data.GetProperty("AmountMinor").ValueKind);
+                Assert.Equal(JsonValueKind.Number, data.GetProperty("ExpiresAt").ValueKind);
+                Assert.All(data.EnumerateObject(), property => Assert.True(char.IsUpper(property.Name[0]), property.Name));
+                Assert.Equal("code", document.RootElement.EnumerateObject().First().Name);
+            }
+        }
     }
 
     [Fact]
     public async Task Request_BindsFromCamelCaseJson()
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var controller = PurchaseOrderTestContext.CreateController(db);
-        const string json = @"{""protocolVersion"":""1"",""clientRequestId"":""00000000-0000-4000-8000-000000000021"",""playerId"":""3001"",""areaId"":""2001"",
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var controller = PurchaseOrderTestContext.CreateController(db);
+            const string json = @"{""protocolVersion"":""1"",""clientRequestId"":""00000000-0000-4000-8000-000000000021"",""playerId"":""3001"",""areaId"":""2001"",
              ""productId"":""100122"",""offerKey"":""offer_AdvancedBattlePassAndLevels"",""channel"":""wechatminigame"",
              ""catalogVersion"":""catalog-test-v1"",""seasonId"":""season-2026"",""packageId"":7001}";
 
-        var request = JsonSerializer.Deserialize<CreatePurchaseOrderRequest>(json, HostJson)!;
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(request)));
+            var request = JsonSerializer.Deserialize<CreatePurchaseOrderRequest>(json, HostJson)!;
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(request)));
 
-        Assert.Equal(19800, data.GetProperty("AmountMinor").GetInt64());
-        Assert.Equal("00000000-0000-4000-8000-000000000021", data.GetProperty("ClientRequestId").GetString());
+            Assert.Equal(19800, data.GetProperty("AmountMinor").GetInt64());
+            Assert.Equal("00000000-0000-4000-8000-000000000021", data.GetProperty("ClientRequestId").GetString());
+        }
     }
 
     [Fact]
@@ -163,49 +199,55 @@ public sealed class PurchaseOrderContractTests
     [InlineData("unknown")]
     public async Task UnsupportedPurchaseKindNeverCreatesAnOrder(string kind)
     {
-        using var db = new ClientApiTestDb();
-        await PurchaseOrderTestContext.SeedAsync(db);
-        var content = PurchaseOrderTestContext.CatalogContent.Replace("\"productType\":", $"\"purchaseKind\": \"{kind}\", \"productType\":");
-        var document = PurchaseOrderCatalogDocument.Parse(content);
-        Assert.NotEqual(PurchaseOrderCatalogDocument.Parse(PurchaseOrderTestContext.CatalogContent).Digest, document.Digest);
-        await db.MainDb.Updateable<GameOrderCatalogEntity>().SetColumns(row => new GameOrderCatalogEntity { Content = content, Digest = document.Digest })
-            .Where(row => row.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
-        var controller = PurchaseOrderTestContext.CreateController(db);
-        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()))));
-        Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-        Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var content = PurchaseOrderTestContext.CatalogContent.Replace("\"productType\":", $"\"purchaseKind\": \"{kind}\", \"productType\":");
+            var document = PurchaseOrderCatalogDocument.Parse(content);
+            Assert.NotEqual(PurchaseOrderCatalogDocument.Parse(PurchaseOrderTestContext.CatalogContent).Digest, document.Digest);
+            await db.MainDb.Updateable<GameOrderCatalogEntity>().SetColumns(row => new GameOrderCatalogEntity { Content = content, Digest = document.Digest })
+                .Where(row => row.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
+            var controller = PurchaseOrderTestContext.CreateController(db);
+            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()))));
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task Publish_ComputesDigest_AndIsIdempotentForSameContent()
     {
-        using var db = new ClientApiTestDb();
-        var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
+        using (var db = new ClientApiTestDb())
+        {
+            var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
 
-        var first = await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
-        var second = await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
+            var first = await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
+            var second = await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
 
-        Assert.Equal(first, second);
-        Assert.Equal(64, first.Length);
-        Assert.Equal(1, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
-        var row = await db.MainDb.Queryable<GameOrderCatalogEntity>().SingleAsync();
-        Assert.Equal(PurchaseOrderTestContext.CatalogVersion, row.CatalogVersion);
-        Assert.Equal(PurchaseOrderCatalogStatus.Enabled, row.Status);
-        Assert.Equal(first, row.Digest);
+            Assert.Equal(first, second);
+            Assert.Equal(64, first.Length);
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
+            var row = await db.MainDb.Queryable<GameOrderCatalogEntity>().SingleAsync();
+            Assert.Equal(PurchaseOrderTestContext.CatalogVersion, row.CatalogVersion);
+            Assert.Equal(PurchaseOrderCatalogStatus.Enabled, row.Status);
+            Assert.Equal(first, row.Digest);
+        }
     }
 
     [Fact]
     public async Task Publish_RejectsChangedContent_ForExistingVersion()
     {
-        using var db = new ClientApiTestDb();
-        var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
-        await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
-        var changed = PurchaseOrderTestContext.CatalogContent.Replace("\"amountMinor\": 12800", "\"amountMinor\": 12801");
+        using (var db = new ClientApiTestDb())
+        {
+            var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
+            await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
+            var changed = PurchaseOrderTestContext.CatalogContent.Replace("\"amountMinor\": 12800", "\"amountMinor\": 12801");
 
-        await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001, changed));
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001, changed));
 
-        var row = await db.MainDb.Queryable<GameOrderCatalogEntity>().SingleAsync();
-        Assert.Contains("\"amountMinor\": 12800", row.Content);
+            var row = await db.MainDb.Queryable<GameOrderCatalogEntity>().SingleAsync();
+            Assert.Contains("\"amountMinor\": 12800", row.Content);
+        }
     }
 
     [Fact]
@@ -226,83 +268,91 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task Publish_RejectsMalformedDocuments()
     {
-        using var db = new ClientApiTestDb();
-        var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
+        using (var db = new ClientApiTestDb())
+        {
+            var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
 
-        // 缺少商品清单。
-        await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001, "{\"catalogVersion\":\"x\"}"));
-        // 金额不是正整数分。
-        await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
-            PurchaseOrderTestContext.CatalogContent.Replace("\"amountMinor\": 12800", "\"amountMinor\": -1")));
-        // 同一 productId 下 offerKey 重复，无法唯一解析。
-        await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
-            PurchaseOrderTestContext.CatalogContent.Replace(
-                "\"productId\": \"100122\", \"offerKey\": \"offer_AdvancedBattlePassAndLevels\"",
-                "\"productId\": \"100121\", \"offerKey\": \"offer_AdvancedBattlePass\"")));
-        // 缺少不可变发放规格。
-        await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
-            PurchaseOrderTestContext.CatalogContent.Replace(
-                "\"grantSpec\": { \"rewardType\": \"offerPremiumBattlepass\", \"battlepassTypeId\": \"normal\", \"tier\": \"advanced\", \"extraLevels\": 7 }", "\"grantSpec\": null")));
-        // 非 ISO 三字母币种。
-        await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
-            PurchaseOrderTestContext.CatalogContent.Replace("\"currency\": \"CNY\", \"channels\"", "\"currency\": \"人民币\", \"channels\"")));
-        Assert.Equal(0, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
+            // 缺少商品清单。
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001, "{\"catalogVersion\":\"x\"}"));
+            // 金额不是正整数分。
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+                PurchaseOrderTestContext.CatalogContent.Replace("\"amountMinor\": 12800", "\"amountMinor\": -1")));
+            // 同一 productId 下 offerKey 重复，无法唯一解析。
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+                PurchaseOrderTestContext.CatalogContent.Replace(
+                    "\"productId\": \"100122\", \"offerKey\": \"offer_AdvancedBattlePassAndLevels\"",
+                    "\"productId\": \"100121\", \"offerKey\": \"offer_AdvancedBattlePass\"")));
+            // 缺少不可变发放规格。
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+                PurchaseOrderTestContext.CatalogContent.Replace(
+                    "\"grantSpec\": { \"rewardType\": \"offerPremiumBattlepass\", \"battlepassTypeId\": \"normal\", \"tier\": \"advanced\", \"extraLevels\": 7 }", "\"grantSpec\": null")));
+            // 非 ISO 三字母币种。
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+                PurchaseOrderTestContext.CatalogContent.Replace("\"currency\": \"CNY\", \"channels\"", "\"currency\": \"人民币\", \"channels\"")));
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
+        }
     }
 
     [Fact]
     public async Task Publish_FrozenApplicationCatalogs_DoNotCrossApplications()
     {
-        using var db = new ClientApiTestDb();
-        var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
-        await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
+        using (var db = new ClientApiTestDb())
+        {
+            var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
+            await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
 
-        await publisher.PublishAsync(5002, PurchaseOrderTestContext.CatalogContent);
+            await publisher.PublishAsync(5002, PurchaseOrderTestContext.CatalogContent);
 
-        Assert.Equal(2, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
+            Assert.Equal(2, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
+        }
     }
 
     [SkippableFact]
     public void Postgres_PurchaseSchema_PreservesWidthsNullabilityAndUniqueIndexes()
     {
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
-        using var database = postgres!;
-        using var db = new ClientApiTestDb(database);
-        db.InitBusinessTables(typeof(GamePurchaseOrderEntity), typeof(GamePurchaseOrderPolicyEntity),
-            typeof(GamePurchaseWeChatBindingEntity), typeof(GamePurchaseOrderChannelTransactionEntity),
-            typeof(GamePurchaseSignatureNonceEntity));
-
-        void CheckColumns<T>(int length, params string[] names)
+        using (var database = postgres!)
         {
-            var entity = db.MainDb.EntityMaintenance.GetEntityInfo<T>();
-            foreach (var name in names)
+            using (var db = new ClientApiTestDb(database))
             {
-                var column = entity.Columns.Single(c => c.PropertyName == name).DbColumnName;
-                var condition = length switch
+                db.InitBusinessTables(typeof(GamePurchaseOrderEntity), typeof(GamePurchaseOrderPolicyEntity),
+                    typeof(GamePurchaseWeChatBindingEntity), typeof(GamePurchaseOrderChannelTransactionEntity),
+                    typeof(GamePurchaseSignatureNonceEntity));
+
+                void CheckColumns<T>(int length, params string[] names)
                 {
-                    0 => "is_nullable = 'YES'",
-                    -1 => "is_nullable = 'NO' AND column_default IS NULL",
-                    _ => $"character_maximum_length = {length}"
-                };
-                Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{entity.DbTableName.ToLowerInvariant()}' AND column_name = '{column}' AND {condition}") == 1,
-                    $"{entity.DbTableName}.{column} expected {condition}");
+                    var entity = db.MainDb.EntityMaintenance.GetEntityInfo<T>();
+                    foreach (var name in names)
+                    {
+                        var column = entity.Columns.Single(c => c.PropertyName == name).DbColumnName;
+                        var condition = length switch
+                        {
+                            0 => "is_nullable = 'YES'",
+                            -1 => "is_nullable = 'NO' AND column_default IS NULL",
+                            _ => $"character_maximum_length = {length}"
+                        };
+                        Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{entity.DbTableName.ToLowerInvariant()}' AND column_name = '{column}' AND {condition}") == 1,
+                            $"{entity.DbTableName}.{column} expected {condition}");
+                    }
+                }
+
+                CheckColumns<GamePurchaseOrderEntity>(0, "SeasonStartAt", "SeasonEndAt", "PaymentObservedAt", "ObservedChannelPaidAt", "PaymentReviewDueAt");
+                CheckColumns<GamePurchaseOrderPolicyEntity>(0, "SeasonStartAt", "SeasonEndAt");
+                CheckColumns<GamePurchaseWeChatBindingEntity>(-1, "ApplicationId", "UserId");
+                CheckColumns<GamePurchaseOrderEntity>(256, "QualificationKey", "MerchantScope", "ChannelPayerDigest", "ChannelQueryObservation", "PaymentReviewOwner");
+                CheckColumns<GamePurchaseOrderEntity>(256, "ObservedChannelTransactionId");
+                CheckColumns<GamePurchaseOrderPolicyEntity>(256, "BattlePassSeason");
+                CheckColumns<GamePurchaseWeChatBindingEntity>(256, "WeChatApplicationId");
+                CheckColumns<GamePurchaseWeChatBindingEntity>(256, "PayerDigest", "VerificationSource");
+                CheckColumns<GamePurchaseOrderChannelTransactionEntity>(256, "MerchantScope");
+                CheckColumns<GamePurchaseSignatureNonceEntity>(256, "Digest");
+
+                foreach (var index in new[] { "ux_game_purchase_order_qualification", "ux_game_purchase_order_provider_transaction",
+                             "ux_game_purchase_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest" })
+                {
+                    Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass('{index}') AND indisvalid AND indisunique") == 1, index);
+                }
             }
-        }
-
-        CheckColumns<GamePurchaseOrderEntity>(0, "SeasonStartAt", "SeasonEndAt", "PaymentObservedAt", "ObservedChannelPaidAt", "PaymentReviewDueAt");
-        CheckColumns<GamePurchaseOrderPolicyEntity>(0, "SeasonStartAt", "SeasonEndAt");
-        CheckColumns<GamePurchaseWeChatBindingEntity>(-1, "ApplicationId", "UserId");
-        CheckColumns<GamePurchaseOrderEntity>(256, "QualificationKey", "MerchantScope", "ChannelPayerDigest", "ChannelQueryObservation", "PaymentReviewOwner");
-        CheckColumns<GamePurchaseOrderEntity>(256, "ObservedChannelTransactionId");
-        CheckColumns<GamePurchaseOrderPolicyEntity>(256, "BattlePassSeason");
-        CheckColumns<GamePurchaseWeChatBindingEntity>(256, "WeChatApplicationId");
-        CheckColumns<GamePurchaseWeChatBindingEntity>(256, "PayerDigest", "VerificationSource");
-        CheckColumns<GamePurchaseOrderChannelTransactionEntity>(256, "MerchantScope");
-        CheckColumns<GamePurchaseSignatureNonceEntity>(256, "Digest");
-
-        foreach (var index in new[] { "ux_game_purchase_order_qualification", "ux_game_purchase_order_provider_transaction",
-                     "ux_game_purchase_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest" })
-        {
-            Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass('{index}') AND indisvalid AND indisunique") == 1, index);
         }
     }
 
@@ -312,68 +362,70 @@ public sealed class PurchaseOrderContractTests
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
         using (postgres!)
         {
-            using var db = new ClientApiTestDb(postgres!);
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var request = PurchaseOrderTestContext.Create();
-
-            // 先串行建立 20 个各自持有请求上下文的调用方（身份夹具写入不并发），再并发提交同一请求键。
-            // 抑制执行上下文流动，模拟彼此独立的请求：每个任务得到独立的 SqlSugarScope 作用域，而不是共享测试线程的连接。
-            var callers = Enumerable.Range(0, 20).Select(_ => PurchaseOrderTestContext.CreateController(db)).ToArray();
-            var pending = new List<Task<int>>();
-            using (ExecutionContext.SuppressFlow())
+            using (var db = new ClientApiTestDb(postgres!))
             {
-                foreach (var caller in callers)
+                await PurchaseOrderTestContext.SeedAsync(db);
+                var request = PurchaseOrderTestContext.Create();
+
+                // 先串行建立 20 个各自持有请求上下文的调用方（身份夹具写入不并发），再并发提交同一请求键。
+                // 抑制执行上下文流动，模拟彼此独立的请求：每个任务得到独立的 SqlSugarScope 作用域，而不是共享测试线程的连接。
+                var callers = Enumerable.Range(0, 20).Select(_ => PurchaseOrderTestContext.CreateController(db)).ToArray();
+                var pending = new List<Task<int>>();
+                using (ExecutionContext.SuppressFlow())
                 {
-                    var controller = caller;
-                    pending.Add(Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.CreateOrder(request)))));
+                    foreach (var caller in callers)
+                    {
+                        var controller = caller;
+                        pending.Add(Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.CreateOrder(request)))));
+                    }
                 }
+
+                var results = await Task.WhenAll(pending);
+
+                Assert.All(results, code => Assert.Equal(0, code));
+                var orders = await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync();
+                var order = Assert.Single(orders);
+                Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+                Assert.True(order.ChannelConfigRevision is > 0);
+                Assert.Equal(order.PaymentConfigVersionId, order.ChannelConfigRevision);
+                Assert.False(string.IsNullOrWhiteSpace(order.MerchantScope));
+                var duplicate = new GamePurchaseOrderEntity
+                {
+                    Id = 123456789,
+                    SourcePackageId = order.SourcePackageId,
+                    EffectivePackageId = order.EffectivePackageId,
+                    PaymentConfigVersionId = order.PaymentConfigVersionId,
+                    ChannelConfigRevision = order.ChannelConfigRevision,
+                    MerchantScope = order.MerchantScope,
+                    ApplicationId = order.ApplicationId,
+                    Environment = order.Environment,
+                    AccountId = order.AccountId,
+                    PlayerId = order.PlayerId,
+                    AreaId = order.AreaId,
+                    PublicOrderId = "PO261217DUPLICATE0000000000",
+                    ClientRequestId = order.ClientRequestId,
+                    IntentDigest = order.IntentDigest,
+                    CatalogVersion = order.CatalogVersion,
+                    ProductId = order.ProductId,
+                    OfferKey = order.OfferKey,
+                    ProductType = order.ProductType,
+                    GrantSpecJson = order.GrantSpecJson,
+                    GrantDigest = order.GrantDigest,
+                    Channel = order.Channel,
+                    Currency = order.Currency,
+                    PaymentState = order.PaymentState,
+                    DeliveryState = order.DeliveryState,
+                    RefundState = order.RefundState,
+                    GameOrderId = 1,
+                };
+                var failure = await Assert.ThrowsAnyAsync<Exception>(() => db.MainDb.Insertable(duplicate).ExecuteCommandAsync());
+                // 唯一索引必须由数据库自身拒绝（PostgreSQL 23505），不依赖应用层预检。
+                var rejected = Assert.IsType<Npgsql.PostgresException>(failure.GetBaseException());
+                Assert.Equal("23505", rejected.SqlState);
+                Assert.Contains("ux_game_purchase_order_request", rejected.ConstraintName);
+                Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+                Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
             }
-
-            var results = await Task.WhenAll(pending);
-
-            Assert.All(results, code => Assert.Equal(0, code));
-            var orders = await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync();
-            var order = Assert.Single(orders);
-            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-            Assert.True(order.ChannelConfigRevision is > 0);
-            Assert.Equal(order.PaymentConfigVersionId, order.ChannelConfigRevision);
-            Assert.False(string.IsNullOrWhiteSpace(order.MerchantScope));
-            var duplicate = new GamePurchaseOrderEntity
-            {
-                Id = 123456789,
-                SourcePackageId = order.SourcePackageId,
-                EffectivePackageId = order.EffectivePackageId,
-                PaymentConfigVersionId = order.PaymentConfigVersionId,
-                ChannelConfigRevision = order.ChannelConfigRevision,
-                MerchantScope = order.MerchantScope,
-                ApplicationId = order.ApplicationId,
-                Environment = order.Environment,
-                AccountId = order.AccountId,
-                PlayerId = order.PlayerId,
-                AreaId = order.AreaId,
-                PublicOrderId = "PO261217DUPLICATE0000000000",
-                ClientRequestId = order.ClientRequestId,
-                IntentDigest = order.IntentDigest,
-                CatalogVersion = order.CatalogVersion,
-                ProductId = order.ProductId,
-                OfferKey = order.OfferKey,
-                ProductType = order.ProductType,
-                GrantSpecJson = order.GrantSpecJson,
-                GrantDigest = order.GrantDigest,
-                Channel = order.Channel,
-                Currency = order.Currency,
-                PaymentState = order.PaymentState,
-                DeliveryState = order.DeliveryState,
-                RefundState = order.RefundState,
-                GameOrderId = 1,
-            };
-            var failure = await Assert.ThrowsAnyAsync<Exception>(() => db.MainDb.Insertable(duplicate).ExecuteCommandAsync());
-            // 唯一索引必须由数据库自身拒绝（PostgreSQL 23505），不依赖应用层预检。
-            var rejected = Assert.IsType<Npgsql.PostgresException>(failure.GetBaseException());
-            Assert.Equal("23505", rejected.SqlState);
-            Assert.Contains("ux_game_purchase_order_request", rejected.ConstraintName);
-            Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
         }
     }
 
@@ -383,25 +435,27 @@ public sealed class PurchaseOrderContractTests
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
         using (postgres!)
         {
-            using var db = new ClientApiTestDb(postgres!);
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var first = PurchaseOrderTestContext.CreateController(db);
-            var second = PurchaseOrderTestContext.CreateController(db);
-            var advanced = PurchaseOrderTestContext.Create();
-            var premium = PurchaseOrderTestContext.Create(clientRequestId: Guid.NewGuid().ToString("D"), productId: "100122", offerKey: "offer_AdvancedBattlePassAndLevels");
-            Task<int>[] requests;
-            using (ExecutionContext.SuppressFlow())
+            using (var db = new ClientApiTestDb(postgres!))
             {
-                requests = new[] {
-                    Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await first.CreateOrder(advanced)))),
-                    Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await second.CreateOrder(premium))))
-                };
+                await PurchaseOrderTestContext.SeedAsync(db);
+                var first = PurchaseOrderTestContext.CreateController(db);
+                var second = PurchaseOrderTestContext.CreateController(db);
+                var advanced = PurchaseOrderTestContext.Create();
+                var premium = PurchaseOrderTestContext.Create(clientRequestId: Guid.NewGuid().ToString("D"), productId: "100122", offerKey: "offer_AdvancedBattlePassAndLevels");
+                Task<int>[] requests;
+                using (ExecutionContext.SuppressFlow())
+                {
+                    requests = new[] {
+                        Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await first.CreateOrder(advanced)))),
+                        Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await second.CreateOrder(premium))))
+                    };
+                }
+                var codes = await Task.WhenAll(requests);
+                Assert.Single(codes, code => code == 0);
+                Assert.Single(codes, code => code == (int)PurchaseOrderErrorCode.OfferUnavailable);
+                Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+                Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
             }
-            var codes = await Task.WhenAll(requests);
-            Assert.Single(codes, code => code == 0);
-            Assert.Single(codes, code => code == (int)PurchaseOrderErrorCode.OfferUnavailable);
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -411,42 +465,46 @@ public sealed class PurchaseOrderContractTests
         Skip.IfNot(PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
         using (pg!)
         {
-            using var db = new ClientApiTestDb(pg!);
-            db.InitBusinessTables(typeof(GamePurchaseSignatureNonceEntity));
-            var request = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-            var action = new Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor { ControllerName = "GamePurchaseOrder", ActionName = "QueryOrder" };
-            request.SetEndpoint(new Microsoft.AspNetCore.Http.Endpoint(null, new Microsoft.AspNetCore.Http.EndpointMetadataCollection(action), "fixture"));
-            // HttpContextAccessor uses AsyncLocal; set the scope in each independent caller.
-            var expires = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600;
-            var tasks = new List<Task<bool?>>();
-            using (ExecutionContext.SuppressFlow())
+            using (var db = new ClientApiTestDb(pg!))
             {
-                for (var i = 0; i < 12; i++)
+                db.InitBusinessTables(typeof(GamePurchaseSignatureNonceEntity));
+                var request = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+                var action = new Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor { ControllerName = "GamePurchaseOrder", ActionName = "QueryOrder" };
+                request.SetEndpoint(new Microsoft.AspNetCore.Http.Endpoint(null, new Microsoft.AspNetCore.Http.EndpointMetadataCollection(action), "fixture"));
+                // HttpContextAccessor uses AsyncLocal; set the scope in each independent caller.
+                var expires = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600;
+                var tasks = new List<Task<bool?>>();
+                using (ExecutionContext.SuppressFlow())
                 {
-                    tasks.Add(Task.Run(async () =>
+                    for (var i = 0; i < 12; i++)
                     {
-                        var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = request };
-                        var guard = new PurchaseSessionSignatureResolver(null!, accessor, db.MainDb, null!, null!);
-                        return await guard.ClaimAsync("synthetic-duplicate", expires);
-                    }));
+                        tasks.Add(Task.Run(async () =>
+                        {
+                            var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = request };
+                            var guard = new PurchaseSessionSignatureResolver(null!, accessor, db.MainDb, null!, null!);
+                            return await guard.ClaimAsync("synthetic-duplicate", expires);
+                        }));
+                    }
                 }
+                var results = await Task.WhenAll(tasks);
+                Assert.Single(results, accepted => accepted == true);
+                Assert.Equal(11, results.Count(accepted => accepted == false));
+                Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseSignatureNonceEntity>().CountAsync());
             }
-            var results = await Task.WhenAll(tasks);
-            Assert.Single(results, accepted => accepted == true);
-            Assert.Equal(11, results.Count(accepted => accepted == false));
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseSignatureNonceEntity>().CountAsync());
         }
     }
 
     private static string ReorderItems(string content)
     {
-        using var document = JsonDocument.Parse(content);
-        var items = document.RootElement.GetProperty("items").EnumerateArray().Reverse().Select(item => item.GetRawText()).ToList();
-        var builder = new StringBuilder();
-        builder.Append("{\"catalogVersion\":\"").Append(document.RootElement.GetProperty("catalogVersion").GetString())
-            .Append("\",\"applicationCode\":\"fixture\",\"currency\":\"CNY\",\"items\":[");
-        builder.Append(string.Join(",\n  ", items));
-        builder.Append("]}");
-        return builder.ToString();
+        using (var document = JsonDocument.Parse(content))
+        {
+            var items = document.RootElement.GetProperty("items").EnumerateArray().Reverse().Select(item => item.GetRawText()).ToList();
+            var builder = new StringBuilder();
+            builder.Append("{\"catalogVersion\":\"").Append(document.RootElement.GetProperty("catalogVersion").GetString())
+                .Append("\",\"applicationCode\":\"fixture\",\"currency\":\"CNY\",\"items\":[");
+            builder.Append(string.Join(",\n  ", items));
+            builder.Append("]}");
+            return builder.ToString();
+        }
     }
 }
