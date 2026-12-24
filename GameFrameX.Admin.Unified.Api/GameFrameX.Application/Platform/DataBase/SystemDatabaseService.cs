@@ -1,4 +1,6 @@
 using GameFrameX.Core.Authorization;
+using GameFrameX.Entity.Routing;
+using System.Reflection.Emit;
 using GameFrameX.Application.Platform.DataBase.Dto;
 using GameFrameX.Core.Extension.Const;
 using GameFrameX.Core.Option;
@@ -136,7 +138,8 @@ public class SystemDatabaseService : IAdminApiController
         EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.RenameColumn(input.TableName, input.OldColumnName, input.ColumnName);
-        if (db.DbMaintenance.IsAnyColumnRemark(input.ColumnName, input.TableName))
+        // PostgreSQL 的 COMMENT 直接覆盖旧值，驱动不支持先查询备注是否存在。
+        if (db.CurrentConnectionConfig.DbType != SqlSugar.DbType.PostgreSQL && db.DbMaintenance.IsAnyColumnRemark(input.ColumnName, input.TableName))
         {
             db.DbMaintenance.DeleteColumnRemark(input.ColumnName, input.TableName);
         }
@@ -177,13 +180,30 @@ public class SystemDatabaseService : IAdminApiController
         }
 
         var db = GetValidConnection(input.ConfigId);
-        var typeBuilder = db.DynamicBuilder().CreateClass(input.TableName, new SugarTable { TableName = input.TableName, TableDescription = input.Description, });
+        // 前缀已由 EnsurePhysicalTableAllowed 校验。动态类型也须参与与静态实体相同的归属检查。
+        var marker = ResolveDatabaseOwnership(input.ConfigId) == DatabaseOwnership.Business
+            ? typeof(BusinessTableAttribute)
+            : input.TableName.StartsWith("global_", StringComparison.Ordinal) ? typeof(GlobalTableAttribute) : typeof(PlatformTableAttribute);
+        static CustomAttributeBuilder MapAttribute<T>(T attribute, params string[] names) where T : Attribute
+        {
+            var properties = names.Select(name => typeof(T).GetProperty(name)!).ToArray();
+            return new CustomAttributeBuilder(typeof(T).GetConstructor(Type.EmptyTypes)!, Array.Empty<object>(),
+                properties, properties.Select(property => property.GetValue(attribute)!).ToArray());
+        }
+
+        var attributes = new List<CustomAttributeBuilder>
+        {
+            new(marker.GetConstructor(Type.EmptyTypes)!, Array.Empty<object>()),
+            MapAttribute(new SugarTable { TableName = input.TableName, TableDescription = input.Description },
+                nameof(SugarTable.TableName), nameof(SugarTable.TableDescription)),
+        };
+        var properties = new List<PropertyMetadata>();
         input.DbColumnInfoList.ForEach(u =>
         {
             var columnName = u.DbColumnName?.Trim() ?? string.Empty;
             var dbColumnName = UtilMethods.ToUnderLine(columnName);
             // 虚拟类都默认string类型，具体以列数据类型为准
-            typeBuilder.CreateProperty(dbColumnName, typeof(string), new SugarColumn
+            var column = new SugarColumn
             {
                 IsPrimaryKey = u.IsPrimarykey == 1,
                 IsIdentity = u.IsIdentity == 1,
@@ -192,9 +212,21 @@ public class SystemDatabaseService : IAdminApiController
                 IsNullable = u.IsNullable == 1,
                 DecimalDigits = u.DecimalDigits,
                 ColumnDescription = u.ColumnDescription,
-            });
+            };
+            var metadata = MapAttribute(column, nameof(SugarColumn.IsPrimaryKey), nameof(SugarColumn.IsIdentity),
+                nameof(SugarColumn.ColumnDataType), nameof(SugarColumn.Length), nameof(SugarColumn.IsNullable),
+                nameof(SugarColumn.DecimalDigits), nameof(SugarColumn.ColumnDescription));
+            properties.Add(new PropertyMetadata { Name = dbColumnName, Type = typeof(string), CustomAttributes = new() { metadata } });
         });
-        db.CodeFirst.InitTables(typeBuilder.BuilderType());
+        var entity = DynamicBuilderHelper.CreateDynamicClass(input.TableName, properties, classCustomAttributes: attributes);
+        // CodeFirst 对已有表会尝试更新，新增授权不得用于改变现有表。
+        var physicalName = SqlSugarEntityBoundary.GetPhysicalTableName(entity, input.TableName);
+        EnsurePhysicalTableAllowed(input.ConfigId, physicalName);
+        if (db.DbMaintenance.IsAnyTable(physicalName, false))
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
+        db.CodeFirst.InitTables(entity);
     }
 
     /// <summary>

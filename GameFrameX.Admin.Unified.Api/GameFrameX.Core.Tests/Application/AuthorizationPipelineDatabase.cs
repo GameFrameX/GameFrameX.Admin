@@ -45,6 +45,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
 
     private static readonly Type[] EntityTypes =
     {
+        typeof(GameFrameX.Entity.Business.Game.GameDockerTagEntity),
         typeof(SystemUserEntity),
         typeof(GlobalMenuEntity),
         // 菜单种子必须参与同一初始化流程，端点目录和权限模板依赖真实菜单基线。

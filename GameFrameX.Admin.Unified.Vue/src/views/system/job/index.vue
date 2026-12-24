@@ -263,7 +263,17 @@ import {formatUnix} from '../../../utils/formatTime.ts'
 import {usePrimeTablePage} from '../../../composables';
 
 const userInfo = useUserInfoStore();
-const canOperateJob = (action: string) => platformJobs.value ? userInfo.isSuperAdmin : auth('systemJob:' + action);
+const jobPermissions = {
+  addJobTrigger: () => auth('systemJob:addJobTrigger'),
+  runJob: () => auth('systemJob:runJob'),
+  startJob: () => auth('systemJob:startJob'),
+  pauseJob: () => auth('systemJob:pauseJob'),
+  startTrigger: () => auth('systemJob:startTrigger'),
+  pauseTrigger: () => auth('systemJob:pauseTrigger'),
+  updateJobTrigger: () => auth('systemJob:updateJobTrigger'),
+  deleteJobTrigger: () => auth('systemJob:deleteJobTrigger'),
+};
+const canOperateJob = (action: keyof typeof jobPermissions) => platformJobs.value ? userInfo.isSuperAdmin : jobPermissions[action]();
 const canViewPlatform = computed(() => auth('globalSystemJob:page'));
 const canViewApplication = computed(() => auth('systemJob:pageJobDetail'));
 const preferPlatform = ref(false);

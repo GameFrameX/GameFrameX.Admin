@@ -226,7 +226,7 @@ const loadScopedOptions = async () => {
     ? (await globalPlatformSelectPost(select)).data.data ?? [] : []
   getEnumPackageData.value = auth('gameAppPackage:page')
     ? (await gameAppPackagePagePost(params)).data.data?.items ?? [] : []
-  getEnumDockerTag.value = auth('permission:auto:gamedockertag:select')
+  getEnumDockerTag.value = auth('gameDockerEntity:page')
     ? (await gameDockerTagSelectPost(select)).data.data ?? [] : []
   getGameAppVersionDefinitionData.value = auth('gameAppVersionDefinition:page')
     ? (await gameAppVersionDefinitionPagePost(params)).data.data?.items ?? [] : []

@@ -441,6 +441,33 @@ public class GlobalMenuService : IAdminApiController
         }
         if (!effective.Contains(StableSeedId.Menu("route:applicationAudit")) && !effective.Contains(StableSeedId.Menu("route:globalAudit")))
             { effective.Remove(StableSeedId.Menu("route:audit")); }
+        // 六个数据库写动作不接受超管隐式全选、应用角色或其他端点的授权。
+        var restricted = menus.Where(menu => DatabaseMutationPermission.IsRestricted(menu.Id, menu.Key)).ToList();
+        var explicitGrants = new HashSet<long>();
+        if (_currentUserContext.SuperAdmin && restricted.Count != 0 && platformRoles.Count != 0)
+        {
+            var restrictedIds = restricted.Select(menu => menu.Id).ToList();
+            explicitGrants = (await new SqlSugarRepository<UserRoleEntity>(_sqlSugarClient).AsQueryable()
+                .InnerJoin<RoleMenuEntity>((user, grant) => user.RoleId == grant.RoleId)
+                .Where((user, grant) => user.UserId == _currentUserContext.UserId && platformRoles.Contains(user.RoleId)
+                    && restrictedIds.Contains(grant.MenuId)
+                    && (user.IsDeleted == null || user.IsDeleted == false) && (user.IsEnabled == null || user.IsEnabled == true)
+                    && (grant.IsDeleted == null || grant.IsDeleted == false) && (grant.IsEnabled == null || grant.IsEnabled == true))
+                .Select((user, grant) => grant.MenuId).ToListAsync()).ToHashSet();
+        }
+        foreach (var menu in restricted)
+        {
+            if (!explicitGrants.Contains(menu.Id)
+                || !platformButtons.Contains(menu.Id) || menu.Type != MenuTypeEnum.Button
+                || menu.Key == null || menu.Id != StableSeedId.Menu(menu.Key)
+                || !bindings.Any(binding => binding.MenuId == menu.Id
+                    && binding.IsEnabled != false && endpointById.TryGetValue(binding.EndpointId, out var endpoint)
+                    && endpoint.HttpMethod == "POST" && DatabaseMutationPermission.ForRoute(endpoint.RoutePath) == menu.Key))
+            {
+                effective.Remove(menu.Id);
+            }
+        }
+
         return effective.Where(id => byId.ContainsKey(id) && (_currentUserContext.SuperAdmin
             || !MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains(id)
             || (byId[id].Type == MenuTypeEnum.Button && MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds.Contains(id)))).ToList();

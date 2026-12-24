@@ -93,6 +93,11 @@ function main() {
     readFileSync(KEYS_FILE, 'utf-8').split('\n').map(s => s.trim()).filter(Boolean)
   );
 
+  // 退役动作只允许作为拒绝测试输入，不能靠给负例补键消除告警。
+  if (knownKeys.has('gameOrderFulfillment:deliver')) {
+    throw new Error('退役发货动作不得出现在按钮清单');
+  }
+
   const ignoredByFile = existsSync(IGNORED_FILE)
     ? JSON.parse(readFileSync(IGNORED_FILE, 'utf-8'))
     : {};
@@ -124,6 +129,17 @@ function main() {
         consumed.add(m[1]);
         if (!knownKeys.has(m[1]) && !isIgnored(file, m[1])) {
           literalMissing.push([rel(file), m[1]]);
+        }
+      }
+    }
+
+    // 首参之外的显式动作也必须核对，动态参数不视为已通过。
+    for (const call of content.matchAll(/\bhasAnyAuth\s*\(([^()]*)\)/g)) {
+      for (const match of call[1].matchAll(/,\s*['"]([^'"]+)['"]/g)) {
+        literalCount++;
+        consumed.add(match[1]);
+        if (!knownKeys.has(match[1]) && !isIgnored(file, match[1])) {
+          literalMissing.push([rel(file), match[1]]);
         }
       }
     }

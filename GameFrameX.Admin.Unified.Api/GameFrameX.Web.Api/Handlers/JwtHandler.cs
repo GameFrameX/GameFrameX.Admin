@@ -115,6 +115,20 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             return false;
         }
 
+        var databaseAction = DatabaseMutationPermission.ForRoute(entry.RoutePath);
+        if (databaseAction != null)
+        {
+            var requiredMenu = GameFrameX.Core.Const.MenuSeed.StableSeedId.Menu(databaseAction);
+            if (!isSuperAdmin || !entry.IsPlatformScoped || entry.IsPublic || entry.IsAuthenticatedOnly
+                || !HttpMethods.IsPost(httpContext.Request.Method) || !entry.BoundMenuIds.Contains(requiredMenu)
+                || !(await systemMenuService.GetOwnMenuIdListAsync()).Contains(requiredMenu))
+            {
+                return false;
+            }
+            httpContext.Items[ApplicationMutationGuard.PlatformActionKey] = true;
+            return true;
+        }
+
         // 混合资源仍保留应用动作绑定；真实对象加载后由服务在副作用前选择平台、应用或个人所有者校验。
         if (httpContext.GetEndpoint()?.Metadata.GetMetadata<MixedScopedAttribute>() != null)
         {

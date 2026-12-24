@@ -11,7 +11,7 @@
             @reset="onReset"
         >
           <template #buttons>
-            <Button v-for="action in uploadActions.filter(item => auth('systemFile:' + item))" :key="action"
+            <Button v-for="action in uploadActions.filter(item => uploadPermissions[item]())" :key="action"
                     @click="openUploadDialog(action)" class="search-form-button">
               <i class="fa-solid fa-plus mr-1"></i>
               {{ uploadLabel(action) }}
@@ -126,6 +126,14 @@ const editSysFileRef = ref<InstanceType<typeof EditSysFile>>()
 const fileInputRef = ref<HTMLInputElement>()
 const uploadActions = ['uploadFile', 'uploadFiles', 'uploadFileFromBase64', 'platformUploadFile', 'platformUploadFiles', 'platformUploadFileFromBase64'] as const
 type UploadAction = typeof uploadActions[number]
+const uploadPermissions: Record<UploadAction, () => boolean> = {
+  uploadFile: () => auth('systemFile:uploadFile'),
+  uploadFiles: () => auth('systemFile:uploadFiles'),
+  uploadFileFromBase64: () => auth('systemFile:uploadFileFromBase64'),
+  platformUploadFile: () => auth('systemFile:platformUploadFile'),
+  platformUploadFiles: () => auth('systemFile:platformUploadFiles'),
+  platformUploadFileFromBase64: () => auth('systemFile:platformUploadFileFromBase64'),
+}
 const selectedFiles = ref<File[]>([])
 const uploadAction = ref<UploadAction>('uploadFile')
 const batchUpload = computed(() => uploadAction.value.endsWith('Files'))
@@ -220,7 +228,7 @@ const onFileSelect = (event: Event) => {
 const uploadFile = async () => {
   const action = uploadAction.value
   const [file] = selectedFiles.value
-  if (!file || !auth('systemFile:' + action)) return
+  if (!file || !uploadPermissions[action]()) return
   if (action.endsWith('FromBase64')) {
     const data = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()

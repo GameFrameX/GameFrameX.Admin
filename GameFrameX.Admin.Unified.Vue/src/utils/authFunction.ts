@@ -17,7 +17,7 @@ export function auth(value: string): boolean {
 
 /**
  * 多个权限验证（满足任一），用于操作列 v-if 等场景
- * @example v-if="hasAnyAuth('x:update', 'x:delete')"
+ * @example v-if="hasAnyAuth(updatePermission, deletePermission)"
  * @param permissions 一个或多个权限值
  * @returns 拥有任一权限返回 true，参数为空时返回 false
  */

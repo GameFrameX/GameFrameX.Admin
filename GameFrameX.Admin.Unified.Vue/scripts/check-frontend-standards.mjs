@@ -496,6 +496,8 @@ function collectPermissionDeclarations() {
 function checkPermissions() {
     const definitions = loadMenuDefinitions()
     if (definitions === null) return true
+    const explicitActions = join(BACKEND_ROOT, 'GameFrameX.Core', 'Const', 'MenuSeed', 'ExplicitActionMenus.cs')
+    definitions.push(...parseGlobalMenuSeedDefinitions(readText(explicitActions)))
     const allowlist = loadAllowlist().permissions ?? {}
     const seedPermissions = new Set(
         definitions

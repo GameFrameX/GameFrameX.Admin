@@ -13,19 +13,19 @@
             <Select v-model="state.tableName" :options="tableDataOptions" optionLabel="label" optionValue="value"
                     :placeholder="t('system.database.tableName')" filter showClear class="w100" @change="onQueryColumn"/>
           </div>
-          <Button @click="openEditTable" v-auth="'permission:auto:systemdatabase:updatetable'">
+          <Button @click="openEditTable" v-if="userInfo.isSuperAdmin" v-auth="'systemDatabase:updateTable'">
             <i class="fa-solid fa-pen-to-square mr-1"></i>
             {{ t('system.database.editTable') }}
           </Button>
-          <Button severity="danger" @click="delTable" v-auth="'permission:auto:systemdatabase:deletetable'">
+          <Button severity="danger" @click="delTable" v-if="userInfo.isSuperAdmin" v-auth="'systemDatabase:deleteTable'">
             <i class="fa-solid fa-trash mr-1"></i>
             {{ t('system.database.deleteTableBtn') }}
           </Button>
-          <Button severity="secondary" @click="openAddTable" v-auth="'permission:auto:systemdatabase:addtable'">
+          <Button severity="secondary" @click="openAddTable" v-if="userInfo.isSuperAdmin" v-auth="'systemDatabase:addTable'">
             <i class="fa-solid fa-plus mr-1"></i>
             {{ t('system.database.addTable') }}
           </Button>
-          <Button severity="secondary" @click="openAddColumn" v-auth="'permission:auto:systemdatabase:addcolumn'">
+          <Button severity="secondary" @click="openAddColumn" v-if="userInfo.isSuperAdmin" v-auth="'systemDatabase:addColumn'">
             <i class="fa-solid fa-plus mr-1"></i>
             {{ t('system.database.addColumn') }}
           </Button>
@@ -62,11 +62,11 @@
           <Column field="columnDescription" :header="t('common.label.description')"/>
           <Column :header="t('common.table.action')" style="width: 140px" align="center">
             <template #body="{ data }">
-              <Button link @click="openEditColumn(data)" v-auth="'permission:auto:systemdatabase:updatecolumn'">
+              <Button link @click="openEditColumn(data)" v-if="userInfo.isSuperAdmin" v-auth="'systemDatabase:updateColumn'">
                 <i class="fa-solid fa-pen-to-square mr-1"></i>
                 {{ t('common.button.edit') }}
               </Button>
-              <Button link severity="danger" @click="delColumn(data)" v-auth="'permission:auto:systemdatabase:deletecolumn'">
+              <Button link severity="danger" @click="delColumn(data)" v-if="userInfo.isSuperAdmin" v-auth="'systemDatabase:deleteColumn'">
                 <i class="fa-solid fa-trash mr-1"></i>
                 {{ t('common.button.delete') }}
               </Button>
@@ -85,6 +85,7 @@
 
 <script lang="ts" setup name="systemDatabase">
 
+import {useUserInfoStore} from '../../../stores/userInfo';
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess, showError} from '../../../utils/message.ts';
 import EditTable from '/@/views/system/database/component/EditTable.vue';
@@ -108,6 +109,7 @@ import {
   DeleteDbColumnInput
 } from '../../../api/_shared/data-contracts.ts';
 
+const userInfo = useUserInfoStore();
 const editTableRef = ref<InstanceType<typeof EditTable>>();
 const editColumnRef = ref<InstanceType<typeof EditColumn>>();
 const addTableRef = ref<InstanceType<typeof AddTable>>();
