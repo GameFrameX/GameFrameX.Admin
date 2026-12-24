@@ -46,3 +46,25 @@ check_request_parameters() {
     fi
   done
 }
+
+# 正式请求的原始响应只经管道传递，curl 错误文本可能含地址，按退出码记录原因。
+production_request() {
+  local logger correlation user_agent content_type='application/json; charset=UTF-8'
+  logger="$(dirname "${BASH_SOURCE[0]}")/deployment-log.mjs"
+  correlation="${CNB_COMMIT:-local}-$SERVICE-$$-$RANDOM"
+  if [[ ${DEPLOY_LOG_CHANNEL:-} != true ]]; then exec 4>&2; fi
+  user_agent=$(command curl -q --version 2>/dev/null | sed -n '1s/^curl \([^ ]*\).*/curl\/\1/p') || user_agent=''
+  printf '%s' "$BODY" | node "$logger" request "$SERVICE" "$correlation" "$content_type" "${user_agent:-[无法读取 curl 版本]}" 2>/dev/null || {
+    echo '[DEPLOY] 请求日志处理失败，未发送' >&4
+    return 1
+  }
+  {
+    local code=0
+    printf '%s' "$BODY" |
+      curl -q --no-location --max-redirs 0 --noproxy '*' -s --max-time 180 -i -w '\n%{http_code} %{time_total}' \
+        --config <(printf '%s\n' "url = \"$(curl_config_quote "$DEPLOY_API_URL")\"" \
+                                 "header = \"Authorization: Bearer $(curl_config_quote "$DEPLOY_API_KEY")\"") \
+        -X POST -H "Content-Type: $content_type" --data-binary @- 2>/dev/null || code=$?
+    printf '\n%d' "$code"
+  } | node "$logger" response "$SERVICE" "$correlation" 2>/dev/null
+}

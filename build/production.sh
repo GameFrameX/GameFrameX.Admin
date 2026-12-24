@@ -144,9 +144,9 @@ deploy_batch() {
     export IMAGE_TAG
     IMAGE_TAG=$(image_name "$service")
     states[index]=未知
-    # 共享脚本的输出仅提取状态码，禁止透传响应、地址或成功文案。
+    # 描述符 4 仅用于脱敏事件，状态判断独立于日志正文。
     code=0
-    result=$(bash "build/deploy-$service.sh" 2>&1) || code=$?
+    result=$(DEPLOY_LOG_CHANNEL=true bash "build/deploy-$service.sh" 4>&2 2>&1) || code=$?
     if [[ $code == 0 && $result =~ \[DEPLOY\]\ HTTP\ (2[0-9]{2})$'\n' ]]; then
       states[index]="已受理 HTTP ${BASH_REMATCH[1]}"
     elif [[ $code == 28 ]]; then

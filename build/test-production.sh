@@ -48,8 +48,8 @@ curl() {
   [[ -z ${!PRODUCTION_@} && ${DEPLOY_REQUEST:-} == true ]] || exit 90
   [[ $1 == -q && $2 == --no-location && $3 == --max-redirs && $4 == 0 && $5 == --noproxy && $6 == '*' ]] || exit 91
   shift 6
-  [[ $* == '-s --max-time 180 -o /dev/null -w %{http_code} --config '* ]] || exit 92
-  shift 8
+  [[ $* == '-s --max-time 180 -i -w \n%{http_code} %{time_total} --config '* ]] || exit 92
+  shift 7
   local configuration
   configuration=$(cat "$1")
   [[ $configuration == "url = \"$DEPLOY_API_URL\""$'\n'"header = \"Authorization: Bearer private-marker\"" ]] || exit 93
@@ -63,13 +63,14 @@ curl() {
       "web-api":env.DEPLOY_WEB_CONTAINER_NAME, "client-api":env.DEPLOY_CLIENT_CONTAINER_NAME,
       "hub-api":env.DEPLOY_HUB_CONTAINER_NAME, "web-vue":env.DEPLOY_WEB_VUE_CONTAINER_NAME
     }[.ImageName | split("/") | last])' >/dev/null || exit 96
+  local status=200
   if [[ $IMAGE_TAG == */client-api:* ]]; then
     echo private-marker >&2
-    if [[ ${SECOND_RESULT:-} == timeout ]]; then return 28; fi
-    echo "${SECOND_RESULT:-200}"
-  else
-    echo 200
+    status=${SECOND_RESULT:-200}
+    if [[ $status == timeout ]]; then printf '\n000 180.001'; return 28; fi
   fi
+  printf 'HTTP/1.1 %s result\r\nContent-Type: application/json\r\nSet-Cookie: session=hidden-cookie\r\nX-Trace: visible-trace\r\n\r\n' "$status"
+  printf '%s\n%s 0.125' "${RESPONSE_BODY-}" "$status"
 }
 # 显式在子进程定义替身，避免依赖 Bash 对导出函数的支持。
 bash() { command bash -c "$(declare -f curl)"$'\n''source "$1"' offline "$1"; }
@@ -251,6 +252,7 @@ for failure in 400 500 timeout 301 302 303 307 308; do
 done
 echo 'PASS 首次前拒绝推进、批中及末次后观察、摘要、第二请求 500 和超时四服务核查清单'
 # 复现 Python 启动 Bash 时的区域设置。直接检查子进程退出码及原始输出。
+python3 -B build/test-deployment-log.py
 python3 -B build/test-production-process.py
 ruby -EUTF-8 build/test-production-pipeline.rb
 echo 'PASS：四服务离线测试、授权、端点、重跑、入口日志及演示默认值'

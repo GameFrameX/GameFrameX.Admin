@@ -54,7 +54,7 @@ for service, prefix in (("web-api", "WEB"), ("client-api", "CLIENT"), ("hub-api"
             environment[f"DEPLOY_{prefix}_IP_ADDRESS"] = "10.8.0.2"
         if mode == "production":
             environment["DEPLOY_REQUEST"] = "true"
-        result = subprocess.run(["bash", "-c", 'exec 3>&1 1>&2; curl() { cat >&3; echo 200; }; source "$1"',
+        result = subprocess.run(["bash", "-c", 'exec 3>&1 1>&2; curl() { cat >&3; if [[ ${DEPLOY_REQUEST:-} == true ]]; then printf "\\n200 0.125"; else echo 200; fi; }; source "$1"',
                                  "offline", f"build/deploy-{service}.sh"], env=environment, capture_output=True, check=True)
         body = json.loads(result.stdout)
         assert all(body[field.lower()] == value for field, value in mappings.items())

@@ -88,7 +88,7 @@ def run_configuration(setup, parameters, action, failure = nil)
       configuration=$(cat "$2")
       [[ $configuration == "url = \"$CASE_DEPLOY_API_URL\""$'\n'"header = \"Authorization: Bearer $CASE_DEPLOY_API_KEY\"" ]] || exit 92
       jq -c . >&3
-      echo 200
+      printf '\n200 0.125'
     }
     run_case "$1" 2>&1
   BASH
