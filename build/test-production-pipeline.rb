@@ -38,7 +38,7 @@ require 'open3'
 services = %w[WEB CLIENT HUB WEB_VUE]
 objects = {}
 services.each_with_index do |service, index|
-  prefix = "PRODUCTION_#{service}_"
+  prefix = "DEPLOY_#{service}_"
   objects[prefix + 'PORTS'] = {(18080 + index).to_s => '8080'}
   objects[prefix + 'VOLUMES'] = {"/fixture/space #{index}" => '/container/data'}
   settings = if service == 'WEB_VUE'
@@ -50,15 +50,15 @@ services.each_with_index do |service, index|
   objects[prefix + 'ENVIRONMENTS'] = settings
 end
 scalars = {
-  'PRODUCTION_OPERATOR_ID' => '123',
-  'PRODUCTION_API_URL' => 'https://production.invalid/createAndStart',
-  'PRODUCTION_API_KEY' => 'private-marker._~+/==',
-  'PRODUCTION_AUTH_USERNAME' => 'reader+fixture',
-  'PRODUCTION_AUTH_PASSWORD' => 'private-marker:%$#\\ "引号"  ',
-  'PRODUCTION_NETWORK_NAME' => 'Fixture.NET_1'
+  'DEPLOY_OPERATOR_ID' => '123',
+  'DEPLOY_API_URL' => 'https://production.invalid/createAndStart',
+  'DEPLOY_API_KEY' => 'private-marker._~+/==',
+  'DEPLOY_AUTH_USERNAME' => 'reader+fixture',
+  'DEPLOY_AUTH_PASSWORD' => 'private-marker:%$#\\ "引号"  ',
+  'DEPLOY_NETWORK_NAME' => 'Fixture.NET_1'
 }
-services.each { |service| scalars["PRODUCTION_#{service}_CONTAINER_NAME"] = "Fixture.#{service}" }
-authentication = %w[PRODUCTION_AUTH_USERNAME PRODUCTION_AUTH_PASSWORD]
+services.each { |service| scalars["DEPLOY_#{service}_CONTAINER_NAME"] = "Fixture.#{service}" }
+authentication = %w[DEPLOY_AUTH_USERNAME DEPLOY_AUTH_PASSWORD]
 def block_document(parameters)
   parameters.map do |key, value|
     "#{key}: |-\n" + value.lines.map { |line| '  ' + line }.join
@@ -78,7 +78,7 @@ def run_configuration(setup, parameters, action, failure = nil)
   environment = {'PATH' => ENV.fetch('PATH')}
   parameters.each { |key, value| environment['CASE_' + key] = value }
   script = setup + <<~'BASH'
-    for key in ${!CASE_PRODUCTION_@}; do
+    for key in ${!CASE_DEPLOY_@}; do
       export "${key#CASE_}=${!key}"
     done
     curl() {
@@ -86,7 +86,7 @@ def run_configuration(setup, parameters, action, failure = nil)
       [[ $# -ge 2 ]] || exit 91
       local configuration
       configuration=$(cat "$2")
-      [[ $configuration == "url = \"$CASE_PRODUCTION_API_URL\""$'\n'"header = \"Authorization: Bearer $CASE_PRODUCTION_API_KEY\"" ]] || exit 92
+      [[ $configuration == "url = \"$CASE_DEPLOY_API_URL\""$'\n'"header = \"Authorization: Bearer $CASE_DEPLOY_API_KEY\"" ]] || exit 92
       jq -c . >&3
       echo 200
     }
@@ -109,12 +109,15 @@ def verify_requests(setup, parameters, services, objects)
   requests = run_configuration(setup, parameters, 'release')
   raise unless requests.size == 4
   services.zip(requests).each do |service, request|
-    raise unless request['ContainerName'] == parameters.fetch("PRODUCTION_#{service}_CONTAINER_NAME")
-    raise unless request['NetworkConfig'] == {'Name' => parameters.fetch('PRODUCTION_NETWORK_NAME'), 'IsRecreate' => false}
-    raise unless request['Auth'] == {'Username' => parameters.fetch('PRODUCTION_AUTH_USERNAME'),
-                                     'Password' => parameters.fetch('PRODUCTION_AUTH_PASSWORD'), 'Registry' => 'docker.cnb.cool'}
+    image = service == 'WEB_VUE' ? 'web-vue' : service.downcase + '-api'
+    raise unless request['ImageName'] == "docker.cnb.cool/gameframex/gameframex.admin/production/#{image}"
+    raise unless request['Tag'] == 'a' * 40 && request['IsRecreate'] == true
+    raise unless request['ContainerName'] == parameters.fetch("DEPLOY_#{service}_CONTAINER_NAME")
+    raise unless request['NetworkConfig'] == {'Name' => parameters.fetch('DEPLOY_NETWORK_NAME'), 'IsRecreate' => false}
+    raise unless request['Auth'] == {'Username' => parameters.fetch('DEPLOY_AUTH_USERNAME'),
+                                     'Password' => parameters.fetch('DEPLOY_AUTH_PASSWORD'), 'Registry' => 'docker.cnb.cool'}
     %w[PORTS VOLUMES ENVIRONMENTS].each do |field|
-      raise unless request[field.downcase] == objects.fetch("PRODUCTION_#{service}_#{field}")
+      raise unless request[field.downcase] == objects.fetch("DEPLOY_#{service}_#{field}")
     end
   end
   requests
@@ -133,22 +136,22 @@ verify_requests(setup, parsed.merge(parsed.slice(*authentication).transform_valu
 invalid = objects.keys.map { |key| [{key => "{\n\"private-marker\": true\n}"}, key] }
 ['[]', 'null', '{}{}', '{"x":"private-marker"', '{"1":"2","1":"3"}', '{"1":2}', '{"0":"2"}',
  '{"65536":"2"}', '{"1":"65536"}', '{"1":"2\n"}', '{"1":"2","3":{}}'].each do |value|
-  invalid << [{'PRODUCTION_WEB_PORTS' => value}, 'PRODUCTION_WEB_PORTS']
+  invalid << [{'DEPLOY_WEB_PORTS' => value}, 'DEPLOY_WEB_PORTS']
 end
-invalid << [{'PRODUCTION_HUB_PORTS' => compact.fetch('PRODUCTION_WEB_PORTS')}, '宿主机端口冲突']
-invalid << [{'PRODUCTION_API_KEY' => "private-marker\nsecond"}, 'PRODUCTION_API_KEY']
+invalid << [{'DEPLOY_HUB_PORTS' => compact.fetch('DEPLOY_WEB_PORTS')}, '宿主机端口冲突']
+invalid << [{'DEPLOY_API_KEY' => "private-marker\nsecond"}, 'DEPLOY_API_KEY']
 %w[WEB CLIENT HUB].each do |service|
-  key = "PRODUCTION_#{service}_ENVIRONMENTS"
+  key = "DEPLOY_#{service}_ENVIRONMENTS"
   invalid << [{key => JSON.generate(objects[key].reject { |name, _| name == 'GAMEFRAMEX_SECRET_ENCRYPTION_KEY' })}, key]
 end
-invalid << [{'PRODUCTION_HUB_ENVIRONMENTS' => compact['PRODUCTION_HUB_ENVIRONMENTS'].sub('"GAMEFRAMEX_SECRET_ENCRYPTION_KEY":"fixture"', '"GAMEFRAMEX_SECRET_ENCRYPTION_KEY":"different"')}, '三端不一致']
+invalid << [{'DEPLOY_HUB_ENVIRONMENTS' => compact['DEPLOY_HUB_ENVIRONMENTS'].sub('"GAMEFRAMEX_SECRET_ENCRYPTION_KEY":"fixture"', '"GAMEFRAMEX_SECRET_ENCRYPTION_KEY":"different"')}, '三端不一致']
 (scalars.keys - authentication).each do |field|
   parsed = YAML.safe_load(block_document(field => "#{scalars[field]}\nprivate-marker"))
   invalid << [parsed, field]
   invalid << [{field => "#{scalars[field]}\r\nprivate-marker"}, field]
 end
 authentication.each { |field| invalid << [{field => " \n\t "}, field] }
-invalid << [{'PRODUCTION_API_KEY' => 'private-marker second'}, 'PRODUCTION_API_KEY']
+invalid << [{'DEPLOY_API_KEY' => 'private-marker second'}, 'DEPLOY_API_KEY']
 invalid.each do |changes, reason|
   %w[validate release].each { |action| run_configuration(setup, blocks.merge(changes), action, reason) }
 end
@@ -156,7 +159,7 @@ puts "PASS 22 项 YAML |-、单行、CRLF 四请求等价，认证多行、转�
 
 # 前端直接使用配置值。模拟 curl 已独立核对部署接口和 Bearer 头。
 raise unless stages.first.fetch('script').split.include?('nodejs')
-frontend = 'PRODUCTION_WEB_VUE_ENVIRONMENTS'
+frontend = 'DEPLOY_WEB_VUE_ENVIRONMENTS'
 addresses = [
   'https://xn--bcher-kva.invalid/', 'https://API.XN--FIQS8S.invalid:8443/Mixed?q=1',
   'https://api-two.invalid', 'https://API-Three.invalid:8443/V1/%E6%B5%8B%E8%AF%95/?client=A+B&v=2',

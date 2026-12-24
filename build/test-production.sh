@@ -7,16 +7,16 @@ export CNB_REPO_SLUG=GameFrameX/GameFrameX.Admin CNB_BRANCH=main CNB_DEFAULT_BRA
 export CNB_EVENT=web_trigger_admin_production CNB_BUILD_USER=AlianBlank CNB_BUILD_USER_ID=123
 export CNB_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa CNB_DOCKER_REGISTRY=docker.cnb.cool
 export CNB_BRANCH_SHA=$CNB_COMMIT CNB_IS_RETRY=false
-export PRODUCTION_OPERATOR_ID=123
-export PRODUCTION_API_URL=https://production.invalid/createAndStart PRODUCTION_API_KEY=private-marker
-export PRODUCTION_AUTH_USERNAME=reader PRODUCTION_AUTH_PASSWORD=private-marker
-export PRODUCTION_NETWORK_NAME=production-test
+export DEPLOY_OPERATOR_ID=123
+export DEPLOY_API_URL=https://production.invalid/createAndStart DEPLOY_API_KEY=private-marker
+export DEPLOY_AUTH_USERNAME=reader DEPLOY_AUTH_PASSWORD=private-marker
+export DEPLOY_NETWORK_NAME=production-test
 for name in WEB CLIENT HUB WEB_VUE; do
-  export "PRODUCTION_${name}_CONTAINER_NAME=production-$name"
-  export "PRODUCTION_${name}_PORTS={}" "PRODUCTION_${name}_VOLUMES={}"
-  export "PRODUCTION_${name}_ENVIRONMENTS="'{"DBTYPE":"PostgreSQL","CONNECTIONSTRING":"fixture","GAMEFRAMEX_SECRET_ENCRYPTION_KEY":"fixture"}'
+  export "DEPLOY_${name}_CONTAINER_NAME=production-$name"
+  export "DEPLOY_${name}_PORTS={}" "DEPLOY_${name}_VOLUMES={}"
+  export "DEPLOY_${name}_ENVIRONMENTS="'{"DBTYPE":"PostgreSQL","CONNECTIONSTRING":"fixture","GAMEFRAMEX_SECRET_ENCRYPTION_KEY":"fixture"}'
 done
-export PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid"}'
+export DEPLOY_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid"}'
 
 timeout() { [[ $1 == 15 && $2 == git ]] || exit 90; shift; "$@"; }
 git() {
@@ -45,22 +45,23 @@ docker() {
   [[ ${FAIL_PUSH:-} != true ]] || exit 97
 }
 curl() {
+  [[ -z ${!PRODUCTION_@} && ${DEPLOY_REQUEST:-} == true ]] || exit 90
   [[ $1 == -q && $2 == --no-location && $3 == --max-redirs && $4 == 0 && $5 == --noproxy && $6 == '*' ]] || exit 91
   shift 6
   [[ $* == '-s --max-time 180 -o /dev/null -w %{http_code} --config '* ]] || exit 92
   shift 8
   local configuration
   configuration=$(cat "$1")
-  [[ $configuration == "url = \"$PRODUCTION_API_URL\""$'\n'"header = \"Authorization: Bearer private-marker\"" ]] || exit 93
+  [[ $configuration == "url = \"$DEPLOY_API_URL\""$'\n'"header = \"Authorization: Bearer private-marker\"" ]] || exit 93
   shift
   [[ $* == '-X POST -H Content-Type: application/json; charset=UTF-8 --data-binary @-' ]] || exit 94
   echo "mock-request $IMAGE_TAG" >&3
   jq -e '(.ImageName + ":" + .Tag) == env.IMAGE_TAG and .Tag == env.CNB_COMMIT and
     .Auth == {Username:"reader", Password:"private-marker", Registry:"docker.cnb.cool"} and
-    .NetworkConfig == {Name:env.PRODUCTION_NETWORK_NAME, IsRecreate:false} and
+    .NetworkConfig == {Name:env.DEPLOY_NETWORK_NAME, IsRecreate:false} and
     .ContainerName == ({
-      "web-api":env.PRODUCTION_WEB_CONTAINER_NAME, "client-api":env.PRODUCTION_CLIENT_CONTAINER_NAME,
-      "hub-api":env.PRODUCTION_HUB_CONTAINER_NAME, "web-vue":env.PRODUCTION_WEB_VUE_CONTAINER_NAME
+      "web-api":env.DEPLOY_WEB_CONTAINER_NAME, "client-api":env.DEPLOY_CLIENT_CONTAINER_NAME,
+      "hub-api":env.DEPLOY_HUB_CONTAINER_NAME, "web-vue":env.DEPLOY_WEB_VUE_CONTAINER_NAME
     }[.ImageName | split("/") | last])' >/dev/null || exit 96
   if [[ $IMAGE_TAG == */client-api:* ]]; then
     echo private-marker >&2
@@ -81,7 +82,7 @@ assert_rejection() {
 for action in validate release; do
   if output=$(source build/production.sh "$action" 2>&1); then exit 1; fi
   assert_rejection "$output"
-  [[ $output == *"PRODUCTION_API_URL 端点未审批"* ]]
+  [[ $output == *"DEPLOY_API_URL 端点未审批"* ]]
 done
 
 # 仅在测试进程内为虚构部署接口配置独立摘要。
@@ -89,11 +90,11 @@ fixture_script=$(sed "s/^readonly deployment_endpoint_digest=.*/readonly deploym
 run_case() { (eval "$fixture_script") 3>&1; }
 # 仅从标准输入读取，地址不进入命令参数、输出或文件。仅在显式选择私有模式时读取。
 verify_http() (
-  export PRODUCTION_API_URL="$1"
+  export DEPLOY_API_URL="$1"
   fixture_script=$2
   for action in validate build release; do
     output=$(run_case "$action" 2>&1) || exit 1
-    [[ $output != *"$PRODUCTION_API_URL"* && $output != *private-marker* ]] || exit 1
+    [[ $output != *"$DEPLOY_API_URL"* && $output != *private-marker* ]] || exit 1
   done
   [[ $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]] || exit 1
 )
@@ -109,7 +110,7 @@ if [[ ${1:-} == --private-http ]]; then
   if [[ $authority == *:1 ]]; then alternate_port=2; fi
   for variant in "http://${authority%%:*}:$alternate_port$path" "$address/" "${address/http:/https:}" "$address?other" "$address#other"; do
     for action in validate release; do
-      if output=$(fixture_script=$private_script PRODUCTION_API_URL=$variant run_case "$action" 2>&1); then exit 1; fi
+      if output=$(fixture_script=$private_script DEPLOY_API_URL=$variant run_case "$action" 2>&1); then exit 1; fi
       assert_rejection "$output"
       [[ $output != *"$address"* ]]
     done
@@ -123,16 +124,16 @@ http_script=$(sed "s/^readonly http_deployment_endpoint_digest=.*/readonly http_
 verify_http "$sample" "$http_script"
 for variant in "$sample/" "$sample?query" "$sample#fragment" "${sample/8123/8124}" "${sample/http:/https:}" "${sample/production/demo}" "${sample/Start/start}"; do
   for action in validate release; do
-    if output=$(fixture_script=$http_script PRODUCTION_API_URL=$variant run_case "$action" 2>&1); then exit 1; fi
+    if output=$(fixture_script=$http_script DEPLOY_API_URL=$variant run_case "$action" 2>&1); then exit 1; fi
     assert_rejection "$output"
   done
 done
 echo 'PASS 独立 HTTP 摘要、端口、路径、协议、原文和请求配置'
 for action in validate release; do
-  if output=$(PRODUCTION_API_URL=private-marker run_case "$action" 2>&1); then exit 1; fi
+  if output=$(DEPLOY_API_URL=private-marker run_case "$action" 2>&1); then exit 1; fi
   assert_rejection "$output"
-  [[ $output == *"PRODUCTION_API_URL 格式错误"* ]]
-  for field in PRODUCTION_NETWORK_NAME PRODUCTION_{WEB,CLIENT,HUB,WEB_VUE}_CONTAINER_NAME; do
+  [[ $output == *"DEPLOY_API_URL 格式错误"* ]]
+  for field in DEPLOY_NETWORK_NAME DEPLOY_{WEB,CLIENT,HUB,WEB_VUE}_CONTAINER_NAME; do
     for invalid in '' ' ' ' bad' 'private-marker/' '--option' 'x;echo' 'a:b' $'a\nb' 'admin.DeMo-01'; do
       if output=$(export "$field=$invalid"; run_case "$action" 2>&1); then exit 1; fi
       assert_rejection "$output"
@@ -140,10 +141,10 @@ for action in validate release; do
     done
   done
   output=$(
-    export PRODUCTION_NETWORK_NAME=GameNet_42.ops PRODUCTION_WEB_CONTAINER_NAME=Console_01
-    export PRODUCTION_CLIENT_CONTAINER_NAME=Client.api PRODUCTION_HUB_CONTAINER_NAME=Hub-42
-    export PRODUCTION_WEB_VUE_CONTAINER_NAME=42Frontend
-    export DEPLOY_NETWORK_NAME=demo DEPLOY_WEB_CONTAINER_NAME=demo
+    export DEPLOY_NETWORK_NAME=GameNet_42.ops DEPLOY_WEB_CONTAINER_NAME=Console_01
+    export DEPLOY_CLIENT_CONTAINER_NAME=Client.api DEPLOY_HUB_CONTAINER_NAME=Hub-42
+    export DEPLOY_WEB_VUE_CONTAINER_NAME=42Frontend
+    export PRODUCTION_NETWORK_NAME=demo PRODUCTION_WEB_CONTAINER_NAME=demo
     run_case "$action" 2>&1
   )
   if [[ $action == release ]]; then
@@ -182,22 +183,46 @@ for action in validate build release; do
 done
 overrides=(
   CNB_IS_RETRY= CNB_IS_RETRY=1 CNB_IS_RETRY=unknown CNB_IS_RETRY=' ' CNB_IS_RETRY=False
-  PRODUCTION_API_URL=https://demo.invalid/path PRODUCTION_API_URL=https://production.invalid/other
-  PRODUCTION_API_URL=https://production.invalid:443/createAndStart
-  PRODUCTION_API_URL=https://production.invalid/createAndStart/
-  PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"http://production.invalid"}'
-  PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://bad..invalid"}'
-  PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid\\n"}'
-  PRODUCTION_CLIENT_CONTAINER_NAME=production-WEB PRODUCTION_WEB_CONTAINER_NAME=x
-  PRODUCTION_NETWORK_NAME=bridge PRODUCTION_NETWORK_NAME=host PRODUCTION_NETWORK_NAME=none
+  DEPLOY_API_URL=https://demo.invalid/path DEPLOY_API_URL=https://production.invalid/other
+  DEPLOY_API_URL=https://production.invalid:443/createAndStart
+  DEPLOY_API_URL=https://production.invalid/createAndStart/
+  DEPLOY_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"http://production.invalid"}'
+  DEPLOY_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://bad..invalid"}'
+  DEPLOY_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid\\n"}'
+  DEPLOY_CLIENT_CONTAINER_NAME=production-WEB DEPLOY_WEB_CONTAINER_NAME=x
+  DEPLOY_NETWORK_NAME=bridge DEPLOY_NETWORK_NAME=host DEPLOY_NETWORK_NAME=none
   CNB_EVENT=push CNB_EVENT=tag_push CNB_EVENT=pull_request CNB_BRANCH=main-test
   CNB_REPO_SLUG=fork/admin CNB_BUILD_USER=someone CNB_BUILD_USER_ID=456 CNB_IS_RETRY=true CNB_BRANCH_SHA=old
-  SAME_NAME_TAG=true REMOTE_HEAD=old PRODUCTION_AUTH_PASSWORD=' '
-  PRODUCTION_WEB_VUE_PORTS='{}{}' PRODUCTION_WEB_VUE_ENVIRONMENTS='{}'
-  PRODUCTION_API_URL=http://production.invalid/path PRODUCTION_NETWORK_NAME=demo PRODUCTION_HUB_ENVIRONMENTS='{}'
+  SAME_NAME_TAG=true REMOTE_HEAD=old DEPLOY_AUTH_PASSWORD=' '
+  DEPLOY_WEB_VUE_PORTS='{}{}' DEPLOY_WEB_VUE_ENVIRONMENTS='{}'
+  DEPLOY_API_URL=http://production.invalid/path DEPLOY_NETWORK_NAME=demo DEPLOY_HUB_ENVIRONMENTS='{}'
 )
-for parameter in PRODUCTION_{OPERATOR_ID,API_URL,API_KEY,AUTH_USERNAME,AUTH_PASSWORD,NETWORK_NAME} \
-                 PRODUCTION_{WEB,CLIENT,HUB,WEB_VUE}_{CONTAINER_NAME,PORTS,VOLUMES,ENVIRONMENTS}; do
+parameters=(DEPLOY_{OPERATOR_ID,API_URL,API_KEY,AUTH_USERNAME,AUTH_PASSWORD,NETWORK_NAME}
+            DEPLOY_{WEB,CLIENT,HUB,WEB_VUE}_{CONTAINER_NAME,PORTS,VOLUMES,ENVIRONMENTS})
+for action in validate release; do
+  # 即使旧字段全部有效，任何新字段缺失也必须在推送前失败。
+  for missing in all "${parameters[@]}"; do
+    if output=$(
+      for parameter in "${parameters[@]}"; do
+        export "PRODUCTION_${parameter#DEPLOY_}=${!parameter}"
+        if [[ $missing == all || $missing == "$parameter" ]]; then unset "$parameter"; fi
+      done
+      run_case "$action" 2>&1
+    ); then exit 1; fi
+    assert_rejection "$output"
+    [[ $output == *"DEPLOY_"* && $output != *"PRODUCTION_"* ]]
+  done
+done
+output=$(
+  for parameter in "${parameters[@]}"; do export "PRODUCTION_${parameter#DEPLOY_}=demo"; done
+  export DEPLOY_AUTH_REGISTRY=demo.invalid DEPLOY_REQUEST=false DEPLOY_NETWORK_GATEWAY=10.8.0.1
+  export DEPLOY_AUTH_EMAIL=demo@example.invalid DEPLOY_{WEB,CLIENT,HUB,WEB_VUE}_IP_ADDRESS=10.8.0.2
+  export IMAGE_TAG=demo.invalid/demo:demo TAG=demo IMAGE_NAME=demo
+  run_case release 2>&1
+)
+[[ $(printf '%s\n' "$output" | grep -c mock-request) == 4 && $output != *private-marker* && $output != *.invalid* ]]
+echo 'PASS 22 项新字段逐一缺失、仅旧配置拒绝、旧值冲突与演示参数隔离'
+for parameter in "${parameters[@]}"; do
   overrides+=("$parameter=")
 done
 for override in "${overrides[@]}"; do
@@ -216,8 +241,8 @@ for point in web-api web-vue; do
   [[ $(grep -c '已受理 HTTP 200 健康未核验' < <(printf '%s\n' "$output")) == 4 && $(grep -c ' sha256:' < <(printf '%s\n' "$output")) == 4 ]]
   [[ $output != *部署成功* && $output != *private-marker* ]]
 done
-for failure in 500 timeout 301 302 303 307 308; do
-  if output=$(fixture_script=$http_script PRODUCTION_API_URL=$sample SECOND_RESULT=$failure ADVANCE_AFTER=client-api run_case release 2>&1); then exit 1; fi
+for failure in 400 500 timeout 301 302 303 307 308; do
+  if output=$(fixture_script=$http_script DEPLOY_API_URL=$sample SECOND_RESULT=$failure ADVANCE_AFTER=client-api run_case release 2>&1); then exit 1; fi
   [[ $output == *批次失败* && $output == *"client-api 后 main 已推进至"* && $(printf '%s\n' "$output" | grep -c mock-request) == 2 ]]
   [[ $output == *"web-api 已受理 HTTP 200 健康未核验"* && $output == *"client-api 未知"* ]]
   [[ $output == *"hub-api 未发 健康未核验"* && $output == *"web-vue 未发 健康未核验"* ]]

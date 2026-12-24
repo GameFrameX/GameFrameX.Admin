@@ -28,8 +28,8 @@ check_head() {
   [[ $remote == "$CNB_COMMIT"$'\t'refs/heads/main ]] || reject 主分支已变化或存在同名标签
 }
 
-map_parameter() {
-  local source="PRODUCTION_$1" target="DEPLOY_$1" value
+check_parameter() {
+  local source="DEPLOY_$1" value
   value=${!source:-}
   [[ $value =~ [^[:space:]] ]] || reject "$source 不得为空或纯空白"
   case $1 in
@@ -38,7 +38,7 @@ map_parameter() {
     API_URL) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source 地址不能包含换行" ;;
     *) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source Docker 名称不能包含换行" ;;
   esac
-  export "$target=$value"
+  export "$source"
 }
 
 # 仅经独立复核后在受保护主分支固定完整地址摘要。空值禁用，禁止由 imports 指定。
@@ -48,9 +48,9 @@ readonly http_deployment_endpoint_digest='09666fb1aa5ec758edc3f7a046f114416d252d
 
 check_endpoint() {
   local digest
-  [[ $2 =~ ^[0-9a-f]{64}$ ]] || reject 'PRODUCTION_API_URL 端点未审批'
-  digest=$(printf '%s' "$1" | sha256sum) || reject 'PRODUCTION_API_URL 摘要计算失败'
-  [[ ${digest%% *} == "$2" ]] || reject 'PRODUCTION_API_URL 端点不匹配'
+  [[ $2 =~ ^[0-9a-f]{64}$ ]] || reject 'DEPLOY_API_URL 端点未审批'
+  digest=$(printf '%s' "$1" | sha256sum) || reject 'DEPLOY_API_URL 摘要计算失败'
+  [[ ${digest%% *} == "$2" ]] || reject 'DEPLOY_API_URL 端点不匹配'
 }
 
 # 按原文验证，不修改大小写或添加前缀。演示标记按独立名称段判断。
@@ -61,7 +61,7 @@ check_resource_name() {
   if [[ $value =~ (^|[_.-])[Dd][Ee][Mm][Oo]([_.-]|$) ]]; then
     reject "$field 不允许使用演示名称"
   fi
-  if [[ $field == PRODUCTION_NETWORK_NAME ]]; then
+  if [[ $field == DEPLOY_NETWORK_NAME ]]; then
     case $value in
       bridge|host|none) reject "$field 不允许使用 Docker 内置网络" ;;
     esac
@@ -71,43 +71,44 @@ check_resource_name() {
 }
 
 check_configuration() {
-  [[ ${PRODUCTION_OPERATOR_ID:-} =~ ^[1-9][0-9]*$ ]] || reject 'PRODUCTION_OPERATOR_ID 必须是单行十进制数字 ID'
-  [[ $PRODUCTION_OPERATOR_ID == "$CNB_BUILD_USER_ID" ]] || reject 'PRODUCTION_OPERATOR_ID 未授权操作员'
+  [[ ${DEPLOY_OPERATOR_ID:-} =~ ^[1-9][0-9]*$ ]] || reject 'DEPLOY_OPERATOR_ID 必须是单行十进制数字 ID'
+  [[ $DEPLOY_OPERATOR_ID == "$CNB_BUILD_USER_ID" ]] || reject 'DEPLOY_OPERATOR_ID 未授权操作员'
   local parameter service field variable
   local -a containers=()
   export DEPLOY_AUTH_REGISTRY="$registry"
   for parameter in API_URL API_KEY AUTH_USERNAME AUTH_PASSWORD NETWORK_NAME; do
-    map_parameter "$parameter"
+    check_parameter "$parameter"
   done
   [[ $DEPLOY_API_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9_./-]+$ ]] ||
-    reject 'PRODUCTION_API_URL 格式错误，要求 HTTP 或 HTTPS、主机、可选数字端口和路径'
-  check_resource_name PRODUCTION_NETWORK_NAME "$DEPLOY_NETWORK_NAME"
+    reject 'DEPLOY_API_URL 格式错误，要求 HTTP 或 HTTPS、主机、可选数字端口和路径'
+  check_resource_name DEPLOY_NETWORK_NAME "$DEPLOY_NETWORK_NAME"
   if [[ $DEPLOY_API_URL == http://* ]]; then
     check_endpoint "$DEPLOY_API_URL" "$http_deployment_endpoint_digest"
   else
     check_endpoint "$DEPLOY_API_URL" "$deployment_endpoint_digest"
   fi
   for service in WEB CLIENT HUB WEB_VUE; do
-    map_parameter "${service}_CONTAINER_NAME"
+    check_parameter "${service}_CONTAINER_NAME"
     variable="DEPLOY_${service}_CONTAINER_NAME"
-    check_resource_name "PRODUCTION_${service}_CONTAINER_NAME" "${!variable}"
+    check_resource_name "$variable" "${!variable}"
     containers+=("${!variable}")
     for field in PORTS VOLUMES ENVIRONMENTS; do
-      map_deployment_object "PRODUCTION_${service}_$field" "DEPLOY_${service}_$field" || exit 1
+      variable="DEPLOY_${service}_$field"
+      map_deployment_object "$variable" "$variable" || exit 1
     done
     if [[ $service == WEB_VUE ]]; then
       printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS" | node build/validate-frontend-url.mjs 2>/dev/null ||
-        reject 'PRODUCTION_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTPS 地址，禁止用户信息、空白和控制字符'
+        reject 'DEPLOY_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTPS 地址，禁止用户信息、空白和控制字符'
     else
       variable="DEPLOY_${service}_ENVIRONMENTS"
-      jq -e '.DBTYPE == "PostgreSQL" and ([.CONNECTIONSTRING,.GAMEFRAMEX_SECRET_ENCRYPTION_KEY] | all(type == "string" and test("[^[:space:]]")))' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "PRODUCTION_${service}_ENVIRONMENTS 需要 PostgreSQL、非空 CONNECTIONSTRING 和 GAMEFRAMEX_SECRET_ENCRYPTION_KEY"
+      jq -e '.DBTYPE == "PostgreSQL" and ([.CONNECTIONSTRING,.GAMEFRAMEX_SECRET_ENCRYPTION_KEY] | all(type == "string" and test("[^[:space:]]")))' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "DEPLOY_${service}_ENVIRONMENTS 需要 PostgreSQL、非空 CONNECTIONSTRING 和 GAMEFRAMEX_SECRET_ENCRYPTION_KEY"
     fi
   done
   jq -ne '[env.DEPLOY_WEB_PORTS, env.DEPLOY_CLIENT_PORTS, env.DEPLOY_HUB_PORTS, env.DEPLOY_WEB_VUE_PORTS]
-    | map(fromjson | keys[]) | length == (unique | length)' >/dev/null 2>&1 || reject 'PRODUCTION_*_PORTS 宿主机端口冲突'
+    | map(fromjson | keys[]) | length == (unique | length)' >/dev/null 2>&1 || reject 'DEPLOY_*_PORTS 宿主机端口冲突'
   printf '%s\n' "${containers[@]}" | jq -Res 'split("\n")[:-1] | unique | length == 4' >/dev/null || reject 重复容器
   jq -ne '[env.DEPLOY_WEB_ENVIRONMENTS, env.DEPLOY_CLIENT_ENVIRONMENTS, env.DEPLOY_HUB_ENVIRONMENTS]
-    | map(fromjson | .GAMEFRAMEX_SECRET_ENCRYPTION_KEY) | unique | length == 1' >/dev/null 2>&1 || reject 'PRODUCTION_*_ENVIRONMENTS 的 GAMEFRAMEX_SECRET_ENCRYPTION_KEY 三端不一致'
+    | map(fromjson | .GAMEFRAMEX_SECRET_ENCRYPTION_KEY) | unique | length == 1' >/dev/null 2>&1 || reject 'DEPLOY_*_ENVIRONMENTS 的 GAMEFRAMEX_SECRET_ENCRYPTION_KEY 三端不一致'
 }
 
 image_name() { printf '%s/gameframex/gameframex.admin/production/%s:%s' "$registry" "$1" "$CNB_COMMIT"; }
@@ -136,7 +137,8 @@ report_batch() {
 
 deploy_batch() {
   local index result code
-  export PRODUCTION_REQUEST=true
+  # 内部模式标记由正式入口强制指定，不从配置导入。
+  export DEPLOY_REQUEST=true
   for index in "${!services[@]}"; do
     service=${services[index]}
     export IMAGE_TAG
@@ -161,7 +163,8 @@ deploy_batch() {
 }
 
 # 防止旧 imports 或演示变量进入正式请求子进程。
-unset {PRODUCTION,DEPLOY}_{NETWORK_GATEWAY,AUTH_EMAIL,{WEB,CLIENT,HUB,WEB_VUE}_IP_ADDRESS} SUBNET
+unset "${!PRODUCTION_@}"
+unset ANONYMOUS_PULL DEPLOY_{NETWORK_GATEWAY,AUTH_EMAIL,{WEB,CLIENT,HUB,WEB_VUE}_IP_ADDRESS} SUBNET
 
 # 只使用本次按钮事件的只读提交，不跟随构建期间的新提交。
 check_source

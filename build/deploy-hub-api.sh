@@ -64,7 +64,7 @@ fi
 TAG="${IMAGE_TAG##*:}"
 IMAGE_NAME="${IMAGE_TAG%:*}"
 # 正式调用固定由 Docker 分配。非正式调用保留已有显式参数。
-if [[ ${PRODUCTION_REQUEST:-} == true ]]; then
+if [[ ${DEPLOY_REQUEST:-} == true ]]; then
   unset DEPLOY_AUTH_EMAIL DEPLOY_NETWORK_GATEWAY DEPLOY_HUB_IP_ADDRESS
 fi
 unset SUBNET
@@ -76,7 +76,7 @@ fi
 is_single_object() { printf '%s' "$1" | jq -e -s 'length == 1 and (.[0] | type) == "object"' > /dev/null 2>&1; }
 
 for name in DEPLOY_HUB_PORTS DEPLOY_HUB_VOLUMES DEPLOY_HUB_ENVIRONMENTS; do
-  if [[ ${PRODUCTION_REQUEST:-} != true && -z ${!name:-} ]]; then
+  if [[ ${DEPLOY_REQUEST:-} != true && -z ${!name:-} ]]; then
     printf -v "$name" '%s' '{}'
   fi
   map_deployment_object "$name" "$name" || exit 1
@@ -120,7 +120,7 @@ curl_config_quote() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; printf
 
 # 正式请求忽略用户 curl 配置，禁止跟随重定向和转交凭据。
 request_options=()
-if [[ ${PRODUCTION_REQUEST:-} == true ]]; then
+if [[ ${DEPLOY_REQUEST:-} == true ]]; then
   request_options=(-q --no-location --max-redirs 0 --noproxy '*')
 fi
 HTTP_CODE=$(

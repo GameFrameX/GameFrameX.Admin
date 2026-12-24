@@ -53,7 +53,7 @@ for service, prefix in (("web-api", "WEB"), ("client-api", "CLIENT"), ("hub-api"
             environment.update(DEPLOY_NETWORK_GATEWAY="10.8.0.1", DEPLOY_AUTH_EMAIL="reader@example.invalid")
             environment[f"DEPLOY_{prefix}_IP_ADDRESS"] = "10.8.0.2"
         if mode == "production":
-            environment["PRODUCTION_REQUEST"] = "true"
+            environment["DEPLOY_REQUEST"] = "true"
         result = subprocess.run(["bash", "-c", 'exec 3>&1 1>&2; curl() { cat >&3; echo 200; }; source "$1"',
                                  "offline", f"build/deploy-{service}.sh"], env=environment, capture_output=True, check=True)
         body = json.loads(result.stdout)
