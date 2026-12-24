@@ -121,9 +121,14 @@ echo "[DEPLOY] 部署 ${SERVICE}"
 # curl 配置文件里双引号字符串的反斜杠转义。
 curl_config_quote() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; printf '%s' "${s}"; }
 
+# 正式请求忽略用户 curl 配置，禁止跟随重定向和转交凭据。
+request_options=()
+if [[ ${PRODUCTION_REQUEST:-} == true ]]; then
+  request_options=(-q --no-location --max-redirs 0 --noproxy '*')
+fi
 HTTP_CODE=$(
   printf '%s' "${BODY}" \
-    | curl -s --max-time 180 -o /dev/null -w "%{http_code}" \
+    | curl ${request_options[@]+"${request_options[@]}"} -s --max-time 180 -o /dev/null -w "%{http_code}" \
         --config <(printf '%s\n' "url = \"$(curl_config_quote "${DEPLOY_API_URL}")\"" \
                              "header = \"Authorization: Bearer $(curl_config_quote "${DEPLOY_API_KEY}")\"") \
         -X POST -H "Content-Type: application/json; charset=UTF-8" --data-binary @-

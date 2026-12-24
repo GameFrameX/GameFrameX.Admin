@@ -13,5 +13,11 @@ main:
         - name: 构建四个正式镜像
           script: bash build/production.sh build
         - name: 复核授权并发布正式环境
+          # 同仓所有正式发布共用一把锁，覆盖推镜像和全部请求。
+          lock:
+            key: admin-production-release
+            expires: 3600
+            wait: false
+          timeout: 1800s
           imports: https://cnb.cool/GameFrameX/GameFrameX.Admin.Production.Secrets/-/blob/main/production.yml
           script: bash build/production.sh release

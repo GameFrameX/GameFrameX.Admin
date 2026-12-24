@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 无网络测试。用 shell 函数替代所有外部边界，在子 shell 内执行真实请求组装。
+set +x
 set -euo pipefail
 unset BASH_ENV
 export CNB_REPO_SLUG=GameFrameX/GameFrameX.Admin CNB_BRANCH=main CNB_DEFAULT_BRANCH=main
@@ -19,11 +20,16 @@ for name in WEB CLIENT HUB WEB_VUE; do
 done
 export PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid"}'
 
+timeout() { [[ $1 == 15 && $2 == git ]] || exit 90; shift; "$@"; }
 git() {
   case "$1" in
     rev-parse) echo "${CHECKOUT_HEAD:-$CNB_COMMIT}" ;;
     ls-remote)
       [[ $* == *"refs/heads/main refs/tags/main" ]] || exit 95
+      if [[ ${ADVANCE_MAIN:-} == true && ${service:-} == web-vue ]] ||
+         [[ -n ${ADVANCE_AFTER:-} && ${service:-} == "$ADVANCE_AFTER" && ${states[${index:-0}]:-未发} != 未发 ]]; then
+        REMOTE_HEAD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      fi
       if [[ ${SAME_NAME_TAG:-} == true ]]; then printf '%s\trefs/tags/main\n' "$CNB_COMMIT"; fi
       printf '%s\trefs/heads/main\n' "${REMOTE_HEAD:-$CNB_COMMIT}" ;;
     *) exit 99 ;;
@@ -33,19 +39,35 @@ docker() {
   case "$1" in
     build) echo "mock-build $5" ;;
     push)
-      echo "mock-push $2"
-      if [[ ${ADVANCE_MAIN:-} == true ]]; then REMOTE_HEAD=old; fi ;;
+      echo "mock-push $2" >&3
+      echo "$CNB_COMMIT: digest: sha256:${MOCK_DIGEST:-$CNB_COMMIT${CNB_COMMIT:0:24}} size: 123" ;;
     *) exit 94 ;;
   esac
   [[ $* == *"docker.cnb.cool/gameframex/gameframex.admin/production/"*":$CNB_COMMIT"* ]] || exit 98
   [[ ${FAIL_PUSH:-} != true ]] || exit 97
 }
 curl() {
-  echo "mock-request $IMAGE_TAG" >&2
+  [[ $1 == -q && $2 == --no-location && $3 == --max-redirs && $4 == 0 && $5 == --noproxy && $6 == '*' ]] || exit 91
+  shift 6
+  [[ $* == '-s --max-time 180 -o /dev/null -w %{http_code} --config '* ]] || exit 92
+  shift 8
+  local configuration
+  configuration=$(cat "$1")
+  [[ $configuration == "url = \"$PRODUCTION_API_URL\""$'\n'"header = \"Authorization: Bearer private-marker\"" ]] || exit 93
+  shift
+  [[ $* == '-X POST -H Content-Type: application/json; charset=UTF-8 --data-binary @-' ]] || exit 94
+  echo "mock-request $IMAGE_TAG" >&3
   jq -e '(.ImageName + ":" + .Tag) == env.IMAGE_TAG and .Tag == env.CNB_COMMIT and .Auth.Password == "private-marker" and (.ContainerName | startswith("production-"))' >/dev/null || exit 96
-  echo 200
+  if [[ $IMAGE_TAG == */client-api:* ]]; then
+    echo private-marker >&2
+    if [[ ${SECOND_RESULT:-} == timeout ]]; then return 28; fi
+    echo "${SECOND_RESULT:-200}"
+  else
+    echo 200
+  fi
 }
-bash() { (source "$1"); }
+# 显式在子进程定义替身，避免依赖 Bash 对导出函数的支持。
+bash() { command bash -c "$(declare -f curl)"$'\n''source "$1"' offline "$1"; }
 # 真实脚本未批准时，即使环境尝试注入摘要也必须失败。
 deployment_endpoint_digest=d5016848943f74979aac5f4fb019c1674aa3ba770618053d63728e3b264f49fe
 frontend_endpoint_digest=d2b81e0e5213d2ae8cb347d551377cae09702116242b58296a9d07fcb4c8ee0e
@@ -55,12 +77,57 @@ assert_rejection() {
 }
 if output=$(source build/production.sh release 2>&1); then exit 1; fi
 assert_rejection "$output"
-[[ $output == *端点未审批* ]]
+[[ $output == *端点不匹配* ]]
 
 # 只在测试进程中替换两条常量声明，生产代码无测试开关。
 fixture_script=$(sed -e "s/^readonly deployment_endpoint_digest=.*/readonly deployment_endpoint_digest=$deployment_endpoint_digest/" \
                -e "s/^readonly frontend_endpoint_digest=.*/readonly frontend_endpoint_digest=$frontend_endpoint_digest/" build/production.sh)
-run_case() { (eval "$fixture_script"); }
+run_case() { (eval "$fixture_script") 3>&1; }
+# 仅从标准输入读取，地址不进入命令参数、输出或文件。仅替换前端测试摘要。
+verify_http() (
+  export PRODUCTION_API_URL="$1"
+  fixture_script=$2
+  for action in validate build release; do
+    output=$(run_case "$action" 2>&1) || exit 1
+    [[ $output != *"$PRODUCTION_API_URL"* && $output != *private-marker* ]] || exit 1
+  done
+  [[ $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]] || exit 1
+  if output=$(source build/production.sh release 2>&1); then exit 1; fi
+  assert_rejection "$output" || exit 1
+)
+if [[ ${1:-} == --private-http ]]; then
+  IFS= read -rs address || [[ -n ${address:-} ]]
+  [[ $address == http://* ]] || exit 1
+  private_script=$(sed "s/^readonly frontend_endpoint_digest=.*/readonly frontend_endpoint_digest=$frontend_endpoint_digest/" build/production.sh)
+  verify_http "$address" "$private_script"
+  if output=$(PRODUCTION_API_URL=$address source build/production.sh validate 2>&1); then exit 1; fi
+  [[ $output == *端点未审批* && $output != *"$address"* ]]
+  authority=${address#http://}
+  path=/${authority#*/}
+  authority=${authority%%/*}
+  alternate_port=1
+  if [[ $authority == *:1 ]]; then alternate_port=2; fi
+  for variant in "http://${authority%%:*}:$alternate_port$path" "$address/" "${address/http:/https:}" "$address?other" "$address#other"; do
+    for action in validate release; do
+      if output=$(fixture_script=$private_script PRODUCTION_API_URL=$variant run_case "$action" 2>&1); then exit 1; fi
+      assert_rejection "$output"
+      [[ $output != *"$address"* ]]
+    done
+  done
+  echo 'PASS 私有 HTTP 原文匹配、四请求离线组装、前端未启用'
+  exit 0
+fi
+sample=http://production.invalid:8123/createAndStart
+sample_digest=$(printf %s "$sample" | sha256sum)
+http_script=$(sed "s/^readonly http_deployment_endpoint_digest=.*/readonly http_deployment_endpoint_digest=${sample_digest%% *}/" <<<"$fixture_script")
+verify_http "$sample" "$http_script"
+for variant in "$sample/" "$sample?query" "$sample#fragment" "${sample/8123/8124}" "${sample/http:/https:}" "${sample/production/demo}" "${sample/Start/start}"; do
+  for action in validate release; do
+    if output=$(fixture_script=$http_script PRODUCTION_API_URL=$variant run_case "$action" 2>&1); then exit 1; fi
+    assert_rejection "$output"
+  done
+done
+echo 'PASS 独立 HTTP 摘要、端口、路径、协议、原文和请求配置'
 for action in validate build release; do
   if output=$(unset CNB_IS_RETRY; run_case "$action" 2>&1); then exit 1; fi
   assert_rejection "$output"
@@ -86,7 +153,7 @@ for action in validate build release; do
   case $action in
     validate) [[ -z $output ]] ;;
     build) [[ $(grep -c mock-build <<<"$output") == 4 ]] ;;
-    release) [[ $(grep -c mock-push <<<"$output") == 4 && $(grep -c mock-request <<<"$output") == 4 ]] ;;
+    release) [[ $(grep -c mock-push <<<"$output") == 4 && $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]] ;;
   esac
 done
 overrides=(
@@ -94,6 +161,7 @@ overrides=(
   PRODUCTION_API_URL=https://demo.invalid/path PRODUCTION_API_URL=https://production.invalid/other
   PRODUCTION_API_URL=https://production.invalid:443/createAndStart
   PRODUCTION_API_URL=https://production.invalid/createAndStart/
+  PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"http://production.invalid"}'
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://demo.invalid"}'
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid\\n"}'
   PRODUCTION_WEB_IP_ADDRESS=10.9.0.1 PRODUCTION_CLIENT_IP_ADDRESS=10.10.0.1
@@ -116,6 +184,23 @@ if output=$(ADVANCE_MAIN=true run_case release 2>&1); then exit 1; fi
 [[ $(grep -c mock-push <<<"$output") == 4 && $output == *主分支已变化* && $output != *mock-request* ]]
 if output=$(FAIL_PUSH=true run_case release 2>&1); then exit 1; fi
 [[ $(grep -c mock-push <<<"$output") == 1 && $output != *mock-request* ]]
+if output=$(MOCK_DIGEST=bad run_case release 2>&1); then exit 1; fi
+[[ $output == *镜像摘要无法确认* && $output != *mock-request* ]]
+for point in web-api web-vue; do
+  output=$(ADVANCE_AFTER=$point run_case release 2>&1)
+  [[ $output == *"$point 后 main 已推进至"* && $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]]
+  [[ $(grep -c '已受理 HTTP 200 健康未核验' <<<"$output") == 4 && $(grep -c ' sha256:' <<<"$output") == 4 ]]
+  [[ $output != *部署成功* && $output != *private-marker* ]]
+done
+for failure in 500 timeout 301 302 303 307 308; do
+  if output=$(fixture_script=$http_script PRODUCTION_API_URL=$sample SECOND_RESULT=$failure ADVANCE_AFTER=client-api run_case release 2>&1); then exit 1; fi
+  [[ $output == *批次失败* && $output == *"client-api 后 main 已推进至"* && $(printf '%s\n' "$output" | grep -c mock-request) == 2 ]]
+  [[ $output == *"web-api 已受理 HTTP 200 健康未核验"* && $output == *"client-api 未知"* ]]
+  [[ $output == *"hub-api 未发 健康未核验"* && $output == *"web-vue 未发 健康未核验"* ]]
+  [[ $output != *private-marker* && $output != *.invalid* && $output != *部署成功* ]]
+  if [[ $failure == timeout ]]; then [[ $output == *请求超时* ]]; else [[ $output == *"未知 HTTP $failure"* ]]; fi
+done
+echo 'PASS 首次前拒绝推进、批中及末次后观察、摘要、第二请求 500 和超时四服务核查清单'
 # 用只读演示配置替代容器文件，单独截取配置内容和日志，不启动 nginx。
 python3 - <<'PY'
 from pathlib import Path
@@ -146,6 +231,19 @@ raise unless button['event'] == event && pipeline.keys == ['main'] && pipeline['
 jobs = pipeline['main'][event]
 raise unless jobs.length == 1
 stages = jobs.first.fetch('stages')
+release = stages.last
+raise unless release.fetch('lock') == {'key' => 'admin-production-release', 'expires' => 3600, 'wait' => false}
+raise unless release.fetch('timeout') == '1800s'
+# 离线按 CNB 锁语义模拟不同提交竞争同一发布任务，不能证明平台实际调度。
+locks = {release.fetch('lock').fetch('key') => Mutex.new}
+lock = locks.fetch('admin-production-release')
+lock.synchronize do
+  contender = Thread.new { locks.fetch(release.fetch('lock').fetch('key')).try_lock }
+  raise if contender.value
+end
+raise unless lock.try_lock
+lock.unlock
+puts 'PASS 发布任务锁配置及离线竞争模拟，锁释放后可重新获取'
 source = 'https://cnb.cool/GameFrameX/GameFrameX.Admin.Production.Secrets/-/blob/main/production.yml'
 raise unless stages.map { |stage| stage['imports'] } == [nil, source, nil, source]
 raise unless stages.drop(1).map { |stage| stage['script'] } == %w[validate build release].map { |action| "bash build/production.sh #{action}" }
