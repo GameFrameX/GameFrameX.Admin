@@ -47,6 +47,23 @@ check_endpoint() {
   [[ ${digest%% *} == "$2" ]] || reject 端点不匹配
 }
 
+# 按原文验证，不修改大小写或添加前缀。演示标记按独立名称段判断。
+check_resource_name() {
+  local LC_ALL=C field=$1 value=$2
+  [[ $value =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] ||
+    reject "$field 名称须以字母或数字开头，仅允许英文字母、数字、点、下划线和连字符"
+  if [[ $value =~ (^|[_.-])[Dd][Ee][Mm][Oo]([_.-]|$) ]]; then
+    reject "$field 不允许使用演示名称"
+  fi
+  if [[ $field == PRODUCTION_NETWORK_NAME ]]; then
+    case $value in
+      bridge|host|none) reject "$field 不允许使用 Docker 内置网络" ;;
+    esac
+  else
+    [[ ${#value} -ge 2 ]] || reject "$field 容器名至少两个字符"
+  fi
+}
+
 check_configuration() {
   [[ ${PRODUCTION_OPERATOR_ID:-} == "$CNB_BUILD_USER_ID" ]] || reject 未授权操作员
   local parameter service field variable
@@ -57,8 +74,7 @@ check_configuration() {
   done
   [[ $DEPLOY_API_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9_./-]+$ ]] ||
     reject 'PRODUCTION_API_URL 格式错误，要求 HTTP 或 HTTPS、主机、可选数字端口和路径'
-  [[ $DEPLOY_NETWORK_NAME == production-* ]] ||
-    reject 'PRODUCTION_NETWORK_NAME 必须以 production- 开头'
+  check_resource_name PRODUCTION_NETWORK_NAME "$DEPLOY_NETWORK_NAME"
   if [[ $DEPLOY_API_URL == http://* ]]; then
     check_endpoint "$DEPLOY_API_URL" "$http_deployment_endpoint_digest"
   else
@@ -69,7 +85,7 @@ check_configuration() {
       map_parameter "${service}_$field"
     done
     variable="DEPLOY_${service}_CONTAINER_NAME"
-    [[ ${!variable} == production-* ]] || reject "$variable"
+    check_resource_name "PRODUCTION_${service}_CONTAINER_NAME" "${!variable}"
     containers+=("${!variable}")
     for field in PORTS VOLUMES ENVIRONMENTS; do
       variable="DEPLOY_${service}_$field"

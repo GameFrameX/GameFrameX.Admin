@@ -57,7 +57,11 @@ curl() {
   echo "mock-request $IMAGE_TAG" >&3
   jq -e '(.ImageName + ":" + .Tag) == env.IMAGE_TAG and .Tag == env.CNB_COMMIT and
     .Auth == {Username:"reader", Password:"private-marker", Registry:"docker.cnb.cool"} and
-    .NetworkConfig == {Name:"production-test", IsRecreate:false} and (.ContainerName | startswith("production-"))' >/dev/null || exit 96
+    .NetworkConfig == {Name:env.PRODUCTION_NETWORK_NAME, IsRecreate:false} and
+    .ContainerName == ({
+      "web-api":env.PRODUCTION_WEB_CONTAINER_NAME, "client-api":env.PRODUCTION_CLIENT_CONTAINER_NAME,
+      "hub-api":env.PRODUCTION_HUB_CONTAINER_NAME, "web-vue":env.PRODUCTION_WEB_VUE_CONTAINER_NAME
+    }[.ImageName | split("/") | last])' >/dev/null || exit 96
   if [[ $IMAGE_TAG == */client-api:* ]]; then
     echo private-marker >&2
     if [[ ${SECOND_RESULT:-} == timeout ]]; then return 28; fi
@@ -129,16 +133,29 @@ for variant in "$sample/" "$sample?query" "$sample#fragment" "${sample/8123/8124
 done
 echo 'PASS 独立 HTTP 摘要、端口、路径、协议、原文和请求配置'
 for action in validate release; do
-  for field in PRODUCTION_API_URL PRODUCTION_NETWORK_NAME; do
-    if output=$(export "$field=private-marker"; run_case "$action" 2>&1); then exit 1; fi
-    assert_rejection "$output"
-    case $field in
-      PRODUCTION_API_URL) [[ $output == *"PRODUCTION_API_URL 格式错误"* ]] ;;
-      PRODUCTION_NETWORK_NAME) [[ $output == *"PRODUCTION_NETWORK_NAME 必须以 production- 开头"* ]] ;;
-    esac
+  if output=$(PRODUCTION_API_URL=private-marker run_case "$action" 2>&1); then exit 1; fi
+  assert_rejection "$output"
+  [[ $output == *"PRODUCTION_API_URL 格式错误"* ]]
+  for field in PRODUCTION_NETWORK_NAME PRODUCTION_{WEB,CLIENT,HUB,WEB_VUE}_CONTAINER_NAME; do
+    for invalid in '' ' ' ' bad' 'private-marker/' '--option' 'x;echo' 'a:b' $'a\nb' 'admin.DeMo-01'; do
+      if output=$(export "$field=$invalid"; run_case "$action" 2>&1); then exit 1; fi
+      assert_rejection "$output"
+      [[ $output == *"$field"* ]]
+    done
   done
+  output=$(
+    export PRODUCTION_NETWORK_NAME=GameNet_42.ops PRODUCTION_WEB_CONTAINER_NAME=Console_01
+    export PRODUCTION_CLIENT_CONTAINER_NAME=Client.api PRODUCTION_HUB_CONTAINER_NAME=Hub-42
+    export PRODUCTION_WEB_VUE_CONTAINER_NAME=42Frontend
+    export DEPLOY_NETWORK_NAME=demo DEPLOY_WEB_CONTAINER_NAME=demo
+    run_case "$action" 2>&1
+  )
+  if [[ $action == release ]]; then
+    [[ $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]]
+    [[ $output != *GameNet_42.ops* && $output != *Console_01* ]]
+  fi
 done
-echo 'PASS 地址格式与网络名前缀单独诊断，不输出参数值'
+echo 'PASS 五项自定义名称原样传递、无效名和演示名拒绝、地址诊断脱敏'
 for action in validate build release; do
   if output=$(unset CNB_IS_RETRY; run_case "$action" 2>&1); then exit 1; fi
   assert_rejection "$output"
@@ -175,7 +192,8 @@ overrides=(
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"http://production.invalid"}'
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://demo.invalid"}'
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid\\n"}'
-  PRODUCTION_CLIENT_CONTAINER_NAME=production-WEB
+  PRODUCTION_CLIENT_CONTAINER_NAME=production-WEB PRODUCTION_WEB_CONTAINER_NAME=x
+  PRODUCTION_NETWORK_NAME=bridge PRODUCTION_NETWORK_NAME=host PRODUCTION_NETWORK_NAME=none
   CNB_EVENT=push CNB_EVENT=tag_push CNB_EVENT=pull_request CNB_BRANCH=main-test
   CNB_REPO_SLUG=fork/admin CNB_BUILD_USER=someone CNB_BUILD_USER_ID=456 CNB_IS_RETRY=true CNB_BRANCH_SHA=old
   SAME_NAME_TAG=true REMOTE_HEAD=old PRODUCTION_AUTH_PASSWORD=' '
