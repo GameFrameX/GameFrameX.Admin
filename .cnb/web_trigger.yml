@@ -2,7 +2,7 @@ branch:
   - reg: '^main$'
     buttons:
       - name: 部署正式环境
-        description: 仅限负责人，部署密钥仓库中已批准的 main 当前提交
+        description: 仅限负责人，部署点击时 main 的最新提交
         event: web_trigger_admin_production
         permissions:
           roles: [owner]

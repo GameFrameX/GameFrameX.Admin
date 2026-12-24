@@ -6,7 +6,7 @@ export CNB_REPO_SLUG=GameFrameX/GameFrameX.Admin CNB_BRANCH=main CNB_DEFAULT_BRA
 export CNB_EVENT=web_trigger_admin_production CNB_BUILD_USER=AlianBlank CNB_BUILD_USER_ID=123
 export CNB_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa CNB_DOCKER_REGISTRY=docker.cnb.cool
 export CNB_BRANCH_SHA=$CNB_COMMIT CNB_IS_RETRY=false
-export PRODUCTION_OPERATOR_ID=123 PRODUCTION_APPROVED_COMMIT=$CNB_COMMIT
+export PRODUCTION_OPERATOR_ID=123
 export PRODUCTION_API_URL=https://production.invalid/createAndStart PRODUCTION_API_KEY=private-marker
 export PRODUCTION_AUTH_USERNAME=reader PRODUCTION_AUTH_PASSWORD=private-marker PRODUCTION_AUTH_EMAIL=test@example.invalid
 export PRODUCTION_NETWORK_NAME=production-test PRODUCTION_NETWORK_GATEWAY=10.9.0.1
@@ -21,7 +21,7 @@ export PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.inva
 
 git() {
   case "$1" in
-    rev-parse) echo "$CNB_COMMIT" ;;
+    rev-parse) echo "${CHECKOUT_HEAD:-$CNB_COMMIT}" ;;
     ls-remote)
       [[ $* == *"refs/heads/main refs/tags/main" ]] || exit 95
       if [[ ${SAME_NAME_TAG:-} == true ]]; then printf '%s\trefs/tags/main\n' "$CNB_COMMIT"; fi
@@ -30,13 +30,19 @@ git() {
   esac
 }
 docker() {
-  echo "mock-$1"
+  case "$1" in
+    build) echo "mock-build $5" ;;
+    push)
+      echo "mock-push $2"
+      if [[ ${ADVANCE_MAIN:-} == true ]]; then REMOTE_HEAD=old; fi ;;
+    *) exit 94 ;;
+  esac
   [[ $* == *"docker.cnb.cool/gameframex/gameframex.admin/production/"*":$CNB_COMMIT"* ]] || exit 98
   [[ ${FAIL_PUSH:-} != true ]] || exit 97
 }
 curl() {
-  echo mock-request >&2
-  jq -e '.Tag == env.CNB_COMMIT and .Auth.Password == "private-marker" and (.ContainerName | startswith("production-"))' >/dev/null || exit 96
+  echo "mock-request $IMAGE_TAG" >&2
+  jq -e '(.ImageName + ":" + .Tag) == env.IMAGE_TAG and .Tag == env.CNB_COMMIT and .Auth.Password == "private-marker" and (.ContainerName | startswith("production-"))' >/dev/null || exit 96
   echo 200
 }
 bash() { (source "$1"); }
@@ -58,12 +64,25 @@ run_case() { (eval "$fixture_script"); }
 for action in validate build release; do
   if output=$(unset CNB_IS_RETRY; run_case "$action" 2>&1); then exit 1; fi
   assert_rejection "$output"
+  for mismatch in CNB_IS_RETRY=true CNB_COMMIT= CNB_BRANCH_SHA= CNB_BRANCH_SHA=old CHECKOUT_HEAD=old REMOTE_HEAD=old; do
+    if output=$(export "$mismatch"; run_case "$action" 2>&1); then exit 1; fi
+    assert_rejection "$output"
+  done
 done
 output=$(CNB_IS_RETRY=0 run_case validate 2>&1)
 [[ -z $output ]]
 for action in validate build release; do
   output=$(run_case "$action" 2>&1) || { echo "失败 $action"; exit 1; }
   [[ $output != *private-marker* && $output != *.invalid* ]]
+  if [[ $action != validate ]]; then
+    operations=(build)
+    if [[ $action == release ]]; then operations=(push request); fi
+    for service in web-api client-api hub-api web-vue; do
+      for operation in "${operations[@]}"; do
+        grep -Fxq "mock-$operation docker.cnb.cool/gameframex/gameframex.admin/production/$service:$CNB_COMMIT" <<<"$output"
+      done
+    done
+  fi
   case $action in
     validate) [[ -z $output ]] ;;
     build) [[ $(grep -c mock-build <<<"$output") == 4 ]] ;;
@@ -81,17 +100,22 @@ overrides=(
   PRODUCTION_CLIENT_CONTAINER_NAME=production-WEB
   CNB_EVENT=push CNB_EVENT=tag_push CNB_EVENT=pull_request CNB_BRANCH=main-test
   CNB_REPO_SLUG=fork/admin CNB_BUILD_USER=someone CNB_BUILD_USER_ID=456 CNB_IS_RETRY=true CNB_BRANCH_SHA=old
-  SAME_NAME_TAG=true REMOTE_HEAD=old PRODUCTION_APPROVED_COMMIT=old PRODUCTION_AUTH_PASSWORD=' '
+  SAME_NAME_TAG=true REMOTE_HEAD=old PRODUCTION_AUTH_PASSWORD=' '
   PRODUCTION_WEB_VUE_PORTS='{}{}' PRODUCTION_WEB_VUE_ENVIRONMENTS='{}'
   PRODUCTION_API_URL=http://production.invalid/path PRODUCTION_NETWORK_NAME=demo PRODUCTION_HUB_ENVIRONMENTS='{}'
 )
-for parameter in "${!PRODUCTION_@}"; do overrides+=("$parameter="); done
+for parameter in PRODUCTION_{OPERATOR_ID,API_URL,API_KEY,AUTH_USERNAME,AUTH_PASSWORD,AUTH_EMAIL,NETWORK_NAME,NETWORK_GATEWAY} \
+                 PRODUCTION_{WEB,CLIENT,HUB,WEB_VUE}_{CONTAINER_NAME,IP_ADDRESS,PORTS,VOLUMES,ENVIRONMENTS}; do
+  overrides+=("$parameter=")
+done
 for override in "${overrides[@]}"; do
   if output=$(export "$override"; run_case release 2>&1); then echo "意外放行 ${override%%=*}"; exit 1; fi
   assert_rejection "$output"
 done
+if output=$(ADVANCE_MAIN=true run_case release 2>&1); then exit 1; fi
+[[ $(grep -c mock-push <<<"$output") == 4 && $output == *主分支已变化* && $output != *mock-request* ]]
 if output=$(FAIL_PUSH=true run_case release 2>&1); then exit 1; fi
-[[ $output == mock-push ]]
+[[ $(grep -c mock-push <<<"$output") == 1 && $output != *mock-request* ]]
 # 用只读演示配置替代容器文件，单独截取配置内容和日志，不启动 nginx。
 python3 - <<'PY'
 from pathlib import Path

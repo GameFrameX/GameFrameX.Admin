@@ -42,8 +42,7 @@ check_endpoint() {
 }
 
 check_configuration() {
-  [[ ${PRODUCTION_OPERATOR_ID:-} == "$CNB_BUILD_USER_ID" &&
-     ${PRODUCTION_APPROVED_COMMIT:-} == "$CNB_COMMIT" ]] || reject 未授权操作或版本
+  [[ ${PRODUCTION_OPERATOR_ID:-} == "$CNB_BUILD_USER_ID" ]] || reject 未授权操作员
   local parameter service field variable
   local -a addresses=() containers=()
   export DEPLOY_AUTH_REGISTRY="$registry"
@@ -87,10 +86,14 @@ check_configuration() {
 
 image_name() { printf '%s/gameframex/gameframex.admin/production/%s:%s' "$registry" "$1" "$CNB_COMMIT"; }
 
+# 只使用本次按钮事件的只读提交，不跟随构建期间的新提交。
 check_source
+readonly CNB_COMMIT
 case ${1:-} in
   validate) check_configuration; check_head ;;
   build)
+    check_head
+    echo "正式镜像构建版本 $CNB_COMMIT"
     for service in "${services[@]}"; do
       context=GameFrameX.Admin.Unified.Api
       dockerfile="$context/Dockerfile.$service"
@@ -103,6 +106,7 @@ case ${1:-} in
   release)
     check_configuration
     check_head
+    echo "正式镜像发布版本 $CNB_COMMIT"
     for service in "${services[@]}"; do
       docker push "$(image_name "$service")"
     done
