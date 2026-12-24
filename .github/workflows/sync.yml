@@ -1,26 +1,55 @@
-name: Sync Github To Image (External)
+name: Sync Admin mirrors
 
 on:
   push:
-    branches:
-      - '**'
-    tags-ignore:
-      - '**'
-  #schedule:
-    # 定时任务，每天 UTC 时间 0 点运行
-    #- cron: "0 0 * * *"
+    branches: ['**']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  sync-gitee:
-    # 引用外部仓库的可重用工作流
-    # 格式: {owner}/{repo}/.github/workflows/{filename}@{ref}
-    uses: GameFrameX/public-github-actions/.github/workflows/sync.yml@main
-    with:
-      # 传递参数给外部工作流
-      target_branch: ${{ github.ref_name }}
-      repository_name: ${{ github.repository }}
-      # Gitee 免费版不支持 LFS、本仓图片已转普通文件直存：跳过 LFS 上传防止历史指针阻塞镜像推送
-      skip_lfs: true
-    # 组织级别已配置密钥，可以使用 inherit 继承所有密钥
-    secrets: inherit
+  synchronize:
+    if: github.repository == 'GameFrameX/GameFrameX.Admin' && github.ref_type == 'branch' && github.event.deleted != true
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mirror: [CNB, Gitee]
+    env:
+      GIT_LFS_SKIP_PUSH: '1'
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 仅向现有仓库推送当前提交和分支。远端分叉时由 Git 拒绝，禁止覆盖和同步标签。
+      - name: Fast-forward CNB
+        if: matrix.mirror == 'CNB'
+        env:
+          CNB_SYNC_TOKEN: ${{ secrets.CNB_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CNB_SYNC_TOKEN"
+          git -c credential.helper= \
+            -c 'credential.helper=!f() { if test "$1" = get; then printf "username=cnb\npassword=%s\n" "$CNB_SYNC_TOKEN"; fi; }; f' \
+            push --no-follow-tags https://cnb.cool/GameFrameX/GameFrameX.Admin.git "$GITHUB_SHA:$GITHUB_REF"
+
+      - name: Fast-forward Gitee
+        if: matrix.mirror == 'Gitee'
+        env:
+          GITEE_ID_RSA: ${{ secrets.GITEE_ID_RSA }}
+          GITEE_DOMAIN_URL: ${{ vars.GITEE_DOMAIN_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$GITEE_ID_RSA"
+          [[ "$GITEE_DOMAIN_URL" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          mkdir -p -m 700 ~/.ssh
+          ssh-keyscan -H "$GITEE_DOMAIN_URL" >> ~/.ssh/known_hosts
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null' EXIT
+          ssh-add - <<<"$GITEE_ID_RSA"
+          unset GITEE_ID_RSA
+          git push --no-follow-tags "git@$GITEE_DOMAIN_URL:GameFrameX/GameFrameX.Admin.git" "$GITHUB_SHA:$GITHUB_REF"

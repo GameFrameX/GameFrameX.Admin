@@ -34,6 +34,6 @@ window.__env__ = {
 }
 EOF
 
-echo "[entrypoint] VITE_API_URL = $VITE_API_URL"
+echo "[entrypoint] Runtime configuration loaded"
 
 exec nginx -g 'daemon off;'
