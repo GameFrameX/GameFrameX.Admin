@@ -41,7 +41,8 @@ COPY ["Payment/GameFrameX.Payment.Wechat/GameFrameX.Payment.Wechat.csproj", "Pay
 
 
 # Restore dependencies
-RUN dotnet restore "GameFrameX.Web.Api/GameFrameX.Web.Api.csproj"
+RUN case "$TARGETARCH" in arm64) RID=linux-arm64 ;; *) RID=linux-x64 ;; esac && \
+    dotnet restore "GameFrameX.Web.Api/GameFrameX.Web.Api.csproj" -r "$RID" -p:Configuration=Release -p:SelfContained=false -p:UseAppHost=false
 
 # Copy source code
 COPY . .
@@ -49,7 +50,7 @@ COPY . .
 # Build and publish
 WORKDIR "/src/GameFrameX.Web.Api"
 RUN case "$TARGETARCH" in arm64) RID=linux-arm64 ;; *) RID=linux-x64 ;; esac && \
-    dotnet publish "GameFrameX.Web.Api.csproj" -c Release -r ${RID} --self-contained false -o /app/publish /p:UseAppHost=false
+    dotnet publish "GameFrameX.Web.Api.csproj" -r "$RID" -p:Configuration=Release -p:SelfContained=false -p:UseAppHost=false --no-restore -o /app/publish
 
 # Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

@@ -2,6 +2,7 @@
 set +x
 set -euo pipefail
 source build/deployment-parameters.sh
+source build/production-images.sh
 
 reject() { echo "正式部署校验失败：$1" >&2; exit 1; }
 services=(web-api client-api hub-api web-vue)
@@ -174,15 +175,8 @@ case ${1:-} in
   build)
     check_head
     echo "正式镜像构建版本 $CNB_COMMIT"
-    for service in "${services[@]}"; do
-      context=GameFrameX.Admin.Unified.Api
-      dockerfile="$context/Dockerfile.$service"
-      if [[ $service == web-vue ]]; then
-        context=.
-        dockerfile=GameFrameX.Admin.Unified.Vue/Dockerfile
-      fi
-      docker build -f "$dockerfile" -t "$(image_name "$service")" "$context"
-    done ;;
+    unset "${!DEPLOY_@}"
+    build_images || reject 镜像构建失败 ;;
   release)
     check_configuration
     check_head

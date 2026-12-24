@@ -50,3 +50,17 @@ GameFrameX.Admin.Unified.Api/LICENSE
 # postgres-data：root compose 的 PostgreSQL bind mount 数据目录（GB 级，绝不上传）
 postgres-data
 GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/data
+
+# 正式前端只需要 Vue 树与两个运行时文件。
+.workbuddy
+GameFrameX.Admin.Unified.Vue/e2e
+GameFrameX.Admin.Unified.Vue/openapi.json
+GameFrameX.Admin.Unified.Vue/package-lock.json
+GameFrameX.Admin.Unified.Vue/*.md
+GameFrameX.Admin.Unified.Vue/.fh-analyze.mjs
+GameFrameX.Admin.Unified.Vue/.env.*.local
+GameFrameX.Admin.Unified.Vue/.env.local
+GameFrameX.Admin.Unified.Vue/**/*.test.ts
+build/*
+!build/default.conf
+!build/entrypoint.sh

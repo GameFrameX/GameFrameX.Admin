@@ -35,7 +35,7 @@ git() {
 }
 docker() {
   case "$1" in
-    build) echo "mock-build $5" ;;
+    build) echo "mock-build $5" >&3 ;;
     push)
       echo "mock-push $2" >&3
       echo "$CNB_COMMIT: digest: sha256:${MOCK_DIGEST:-$CNB_COMMIT${CNB_COMMIT:0:24}} size: 123" ;;

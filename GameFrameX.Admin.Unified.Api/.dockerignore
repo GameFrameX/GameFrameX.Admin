@@ -25,3 +25,14 @@
 **/values.dev.yaml
 LICENSE
 README.md
+GameFrameX.Core.Tests
+GameFrameX.MutationGenerator
+.sonarqube
+.claude
+docs
+gfx-doc
+grafana
+**/*.md
+**/.DS_Store
+**/.env.*
+GameFrameX.Web.Api/data
