@@ -45,13 +45,12 @@ map_parameter() {
 readonly deployment_endpoint_digest=''
 # 唯一的 HTTP 例外。只核对完整原文，不能提供传输加密或响应真实性。
 readonly http_deployment_endpoint_digest='09666fb1aa5ec758edc3f7a046f114416d252d432b69828e9d414ed12704dc01'
-readonly frontend_endpoint_digest=''
 
 check_endpoint() {
   local digest
-  [[ $2 =~ ^[0-9a-f]{64}$ ]] || reject 端点未审批
-  digest=$(printf '%s' "$1" | sha256sum) || reject 端点摘要
-  [[ ${digest%% *} == "$2" ]] || reject 端点不匹配
+  [[ $2 =~ ^[0-9a-f]{64}$ ]] || reject 'PRODUCTION_API_URL 端点未审批'
+  digest=$(printf '%s' "$1" | sha256sum) || reject 'PRODUCTION_API_URL 摘要计算失败'
+  [[ ${digest%% *} == "$2" ]] || reject 'PRODUCTION_API_URL 端点不匹配'
 }
 
 # 按原文验证，不修改大小写或添加前缀。演示标记按独立名称段判断。
@@ -97,8 +96,8 @@ check_configuration() {
       map_deployment_object "PRODUCTION_${service}_$field" "DEPLOY_${service}_$field" || exit 1
     done
     if [[ $service == WEB_VUE ]]; then
-      jq -e '.VITE_API_URL | strings | select(test("[[:cntrl:]]") | not) | test("^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_./-]*)?$")' < <(printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS") >/dev/null 2>&1 || reject "PRODUCTION_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTPS 地址"
-      check_endpoint "$(jq -r '.VITE_API_URL' < <(printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS"))" "$frontend_endpoint_digest"
+      printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS" | python3 -I -B build/validate-frontend-url.py 2>/dev/null ||
+        reject 'PRODUCTION_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTPS 地址，禁止用户信息、空白和控制字符'
     else
       variable="DEPLOY_${service}_ENVIRONMENTS"
       jq -e '.DBTYPE == "PostgreSQL" and ([.CONNECTIONSTRING,.GAMEFRAMEX_SECRET_ENCRYPTION_KEY] | all(type == "string" and test("[^[:space:]]")))' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "PRODUCTION_${service}_ENVIRONMENTS 需要 PostgreSQL、非空 CONNECTIONSTRING 和 GAMEFRAMEX_SECRET_ENCRYPTION_KEY"

@@ -6,7 +6,7 @@ main:
         - docker
       stages:
         - name: 安装部署工具
-          script: apk add --no-cache bash curl git jq
+          script: apk add --no-cache bash curl git jq python3
         - name: 校验授权与全部正式配置
           imports: https://cnb.cool/GameFrameX/GameFrameX.Admin.Production.Secrets/-/blob/main/production.yml
           script: bash build/production.sh validate

@@ -74,20 +74,20 @@ curl() {
 bash() { command bash -c "$(declare -f curl)"$'\n''source "$1"' offline "$1"; }
 # 真实脚本未批准时，即使环境尝试注入摘要也必须失败。
 deployment_endpoint_digest=d5016848943f74979aac5f4fb019c1674aa3ba770618053d63728e3b264f49fe
-frontend_endpoint_digest=d2b81e0e5213d2ae8cb347d551377cae09702116242b58296a9d07fcb4c8ee0e
-export deployment_endpoint_digest frontend_endpoint_digest
+export deployment_endpoint_digest
 assert_rejection() {
   [[ $1 == *校验失败* && $1 != *mock-* && $1 != *private-marker* && $1 != *.invalid* ]]
 }
-if output=$(source build/production.sh release 2>&1); then exit 1; fi
-assert_rejection "$output"
-[[ $output == *端点不匹配* ]]
+for action in validate release; do
+  if output=$(source build/production.sh "$action" 2>&1); then exit 1; fi
+  assert_rejection "$output"
+  [[ $output == *"PRODUCTION_API_URL 端点未审批"* ]]
+done
 
-# 只在测试进程中替换两条常量声明，生产代码无测试开关。
-fixture_script=$(sed -e "s/^readonly deployment_endpoint_digest=.*/readonly deployment_endpoint_digest=$deployment_endpoint_digest/" \
-               -e "s/^readonly frontend_endpoint_digest=.*/readonly frontend_endpoint_digest=$frontend_endpoint_digest/" build/production.sh)
+# 仅在测试进程内为虚构部署接口配置独立摘要。
+fixture_script=$(sed "s/^readonly deployment_endpoint_digest=.*/readonly deployment_endpoint_digest=$deployment_endpoint_digest/" build/production.sh)
 run_case() { (eval "$fixture_script") 3>&1; }
-# 仅从标准输入读取，地址不进入命令参数、输出或文件。仅替换前端测试摘要。
+# 仅从标准输入读取，地址不进入命令参数、输出或文件。仅在显式选择私有模式时读取。
 verify_http() (
   export PRODUCTION_API_URL="$1"
   fixture_script=$2
@@ -96,16 +96,12 @@ verify_http() (
     [[ $output != *"$PRODUCTION_API_URL"* && $output != *private-marker* ]] || exit 1
   done
   [[ $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]] || exit 1
-  if output=$(source build/production.sh release 2>&1); then exit 1; fi
-  assert_rejection "$output" || exit 1
 )
 if [[ ${1:-} == --private-http ]]; then
   IFS= read -rs address || [[ -n ${address:-} ]]
   [[ $address == http://* ]] || exit 1
-  private_script=$(sed "s/^readonly frontend_endpoint_digest=.*/readonly frontend_endpoint_digest=$frontend_endpoint_digest/" build/production.sh)
+  private_script=$(cat build/production.sh)
   verify_http "$address" "$private_script"
-  if output=$(PRODUCTION_API_URL=$address source build/production.sh validate 2>&1); then exit 1; fi
-  [[ $output == *端点未审批* && $output != *"$address"* ]]
   authority=${address#http://}
   path=/${authority#*/}
   authority=${authority%%/*}
@@ -118,7 +114,7 @@ if [[ ${1:-} == --private-http ]]; then
       [[ $output != *"$address"* ]]
     done
   done
-  echo 'PASS 私有 HTTP 原文匹配、四请求离线组装、前端未启用'
+  echo 'PASS 私有 HTTP 原文匹配、四请求离线组装'
   exit 0
 fi
 sample=http://production.invalid:8123/createAndStart
@@ -190,7 +186,7 @@ overrides=(
   PRODUCTION_API_URL=https://production.invalid:443/createAndStart
   PRODUCTION_API_URL=https://production.invalid/createAndStart/
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"http://production.invalid"}'
-  PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://demo.invalid"}'
+  PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://bad..invalid"}'
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid\\n"}'
   PRODUCTION_CLIENT_CONTAINER_NAME=production-WEB PRODUCTION_WEB_CONTAINER_NAME=x
   PRODUCTION_NETWORK_NAME=bridge PRODUCTION_NETWORK_NAME=host PRODUCTION_NETWORK_NAME=none

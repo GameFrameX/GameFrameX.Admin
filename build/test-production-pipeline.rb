@@ -153,3 +153,32 @@ invalid.each do |changes, reason|
   %w[validate release].each { |action| run_configuration(setup, blocks.merge(changes), action, reason) }
 end
 puts "PASS 22 项 YAML |-、单行、CRLF 四请求等价，认证多行、转义与空格保真，#{invalid.size * 2} 项非法输入及脱敏检查"
+
+# 前端直接使用配置值。模拟 curl 已独立核对部署接口和 Bearer 头。
+raise unless stages.first.fetch('script').split.include?('python3')
+frontend = 'PRODUCTION_WEB_VUE_ENVIRONMENTS'
+addresses = [
+  'https://api-two.invalid', 'https://API-Three.invalid:8443/V1/%E6%B5%8B%E8%AF%95/?client=A+B&v=2',
+  'https://192.0.2.1:443/', 'https://[2001:db8::1]/api/'
+]
+addresses.each do |address|
+  expected = objects.merge(frontend => objects.fetch(frontend).merge('VITE_API_URL' => address))
+  parameters = blocks.merge(frontend => JSON.pretty_generate(expected.fetch(frontend)))
+  verify_requests(setup, parameters, services, expected)
+end
+invalid_addresses = [
+  nil, '', ' ', 'http://private-marker.invalid', 'https://', 'https:///missing', '//private-marker.invalid',
+  'https://private-marker.invalid:0', 'https://private-marker.invalid:65536', 'https://invalid:abc',
+  'https://private-marker.invalid:', 'https://private-marker@api.invalid', 'https://-bad.invalid',
+  'https://bad..invalid', 'https://999.0.0.1', 'https://[bad]', 'https://[::1]bad',
+  'https://private-marker.invalid/%0A', 'https://private-marker.invalid/%GG',
+  "https://private-marker.invalid/\r\nsecond", "https://private-marker.invalid/\t",
+  "https://private-marker.invalid/\u0000", "https://private-marker.invalid/\u007f",
+  'https://private-marker.invalid/ bad', 'https://private-marker.invalid/"', 'https://private-marker.invalid/\bad'
+]
+invalid_addresses.each do |address|
+  settings = address.nil? ? {} : {'VITE_API_URL' => address}
+  parameters = blocks.merge(frontend => JSON.generate(settings))
+  %w[validate release].each { |action| run_configuration(setup, parameters, action, 'VITE_API_URL') }
+end
+puts "PASS 前端 HTTPS 原文传递 #{addresses.size} 组，非法输入 #{invalid_addresses.size * 2} 次零推送零请求"
