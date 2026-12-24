@@ -128,6 +128,17 @@ for variant in "$sample/" "$sample?query" "$sample#fragment" "${sample/8123/8124
   done
 done
 echo 'PASS 独立 HTTP 摘要、端口、路径、协议、原文和请求配置'
+for action in validate release; do
+  for field in PRODUCTION_API_URL PRODUCTION_NETWORK_NAME; do
+    if output=$(export "$field=private-marker"; run_case "$action" 2>&1); then exit 1; fi
+    assert_rejection "$output"
+    case $field in
+      PRODUCTION_API_URL) [[ $output == *"PRODUCTION_API_URL 格式错误"* ]] ;;
+      PRODUCTION_NETWORK_NAME) [[ $output == *"PRODUCTION_NETWORK_NAME 必须以 production- 开头"* ]] ;;
+    esac
+  done
+done
+echo 'PASS 地址格式与网络名前缀单独诊断，不输出参数值'
 for action in validate build release; do
   if output=$(unset CNB_IS_RETRY; run_case "$action" 2>&1); then exit 1; fi
   assert_rejection "$output"
@@ -201,6 +212,34 @@ for failure in 500 timeout 301 302 303 307 308; do
   if [[ $failure == timeout ]]; then [[ $output == *请求超时* ]]; else [[ $output == *"未知 HTTP $failure"* ]]; fi
 done
 echo 'PASS 首次前拒绝推进、批中及末次后观察、摘要、第二请求 500 和超时四服务核查清单'
+# 复现 Python 启动 Bash 时的区域设置。直接检查子进程退出码及原始输出。
+python3 -B - <<'PYTHON'
+from pathlib import Path
+import os
+import subprocess
+
+setup = Path("build/test-production.sh").read_text(encoding="utf-8").split("# 仅从标准输入读取", 1)[0]
+# 仅在内存中向父 shell 插入一次推进，位置在最后一次 check_head 之后、首请求之前。
+boundary = "    check_head\n    deploy_batch ;;"
+assert Path("build/production.sh").read_text(encoding="utf-8").count(boundary) == 1
+advance = """fixture_script=$(printf '%s' "$fixture_script" | sed 's/^    deploy_batch ;;/    REMOTE_HEAD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; deploy_batch ;;/')
+"""
+for failure, expected, requests in [("", 0, 4), ("500", 1, 2), ("timeout", 1, 2), ("308", 1, 2)]:
+    result = subprocess.run(["bash", "-c", setup + advance + "run_case release 2>&1"],
+                            env={"PATH": os.environ["PATH"], "SECOND_RESULT": failure, "LC_CTYPE": "UTF-8"},
+                            capture_output=True)
+    output = (result.stdout + result.stderr).decode("utf-8", errors="strict")
+    assert result.returncode == expected and output.count("mock-request ") == requests
+    assert output.count("main 已推进至 " + "b" * 40) == requests
+    assert output.count("健康未核验") == 4 and "批次 " + "a" * 40 + "，受理不代表健康" in output
+    assert "private-marker" not in output and ".invalid" not in output
+    assert all(line.endswith(":" + "a" * 40) for line in output.splitlines() if line.startswith("mock-request "))
+    if failure:
+        assert "client-api 未知" in output and output.count("未发 健康未核验") == 2
+    else:
+        assert output.count("已受理 HTTP 200 健康未核验") == 4
+print("PASS 首请求前单次推进、真实退出码、严格 UTF-8 与四服务中文汇总")
+PYTHON
 # 用只读演示配置替代容器文件，单独截取配置内容和日志，不启动 nginx。
 python3 - <<'PY'
 from pathlib import Path

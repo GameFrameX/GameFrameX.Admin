@@ -55,8 +55,10 @@ check_configuration() {
   for parameter in API_URL API_KEY AUTH_USERNAME AUTH_PASSWORD AUTH_EMAIL NETWORK_NAME NETWORK_GATEWAY; do
     map_parameter "$parameter"
   done
-  [[ $DEPLOY_API_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9_./-]+$ &&
-     $DEPLOY_NETWORK_NAME == production-* ]] || reject 正式部署地址或网络
+  [[ $DEPLOY_API_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9_./-]+$ ]] ||
+    reject 'PRODUCTION_API_URL 格式错误，要求 HTTP 或 HTTPS、主机、可选数字端口和路径'
+  [[ $DEPLOY_NETWORK_NAME == production-* ]] ||
+    reject 'PRODUCTION_NETWORK_NAME 必须以 production- 开头'
   if [[ $DEPLOY_API_URL == http://* ]]; then
     check_endpoint "$DEPLOY_API_URL" "$http_deployment_endpoint_digest"
   else
@@ -112,7 +114,7 @@ observe_main() {
 
 report_batch() {
   local index
-  echo "批次 $CNB_COMMIT，受理不代表健康，实际状态待核查"
+  echo "批次 ${CNB_COMMIT}，受理不代表健康，实际状态待核查"
   for index in "${!services[@]}"; do
     echo "${services[index]} ${states[index]} 健康未核验"
   done
