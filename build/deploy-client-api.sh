@@ -33,12 +33,7 @@ fi
 
 # 部署 API 按 Bearer 令牌鉴权（值 = Docker.Admin 的 DOCKER_ADMIN_API_KEY）。
 # 缺失即中止：不发无鉴权请求，也不把部署静默跳过。
-DEPLOY_API_KEY="${DEPLOY_API_KEY:-}"
-DEPLOY_API_KEY="${DEPLOY_API_KEY//[[:space:]]/}"
-if [ -z "${DEPLOY_API_KEY}" ]; then
-  echo "[ERROR] DEPLOY_API_KEY 未配置，无法通过部署 API 鉴权，已中止部署" >&2
-  exit 1
-fi
+check_request_parameters DEPLOY_CLIENT_CONTAINER_NAME || exit 1
 
 # 参数检查：只在内存里做，任何一项不通过都在发出请求之前退出。
 for name in IMAGE_TAG DEPLOY_AUTH_USERNAME DEPLOY_AUTH_PASSWORD DEPLOY_AUTH_REGISTRY \

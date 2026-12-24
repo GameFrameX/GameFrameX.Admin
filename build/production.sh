@@ -31,7 +31,13 @@ check_head() {
 map_parameter() {
   local source="PRODUCTION_$1" target="DEPLOY_$1" value
   value=${!source:-}
-  [[ $value =~ [^[:space:]] && $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source 必须为非空单行字符串"
+  [[ $value =~ [^[:space:]] ]] || reject "$source 不得为空或纯空白"
+  case $1 in
+    AUTH_USERNAME|AUTH_PASSWORD) ;; # JSON 字符串，保留空格、换行和转义
+    API_KEY) valid_deployment_token "$value" || reject "$source 用于 HTTP 请求头，禁止空白或控制字符" ;;
+    API_URL) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source 地址不能包含换行" ;;
+    *) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source Docker 名称不能包含换行" ;;
+  esac
   export "$target=$value"
 }
 
@@ -66,7 +72,8 @@ check_resource_name() {
 }
 
 check_configuration() {
-  [[ ${PRODUCTION_OPERATOR_ID:-} == "$CNB_BUILD_USER_ID" ]] || reject 未授权操作员
+  [[ ${PRODUCTION_OPERATOR_ID:-} =~ ^[1-9][0-9]*$ ]] || reject 'PRODUCTION_OPERATOR_ID 必须是单行十进制数字 ID'
+  [[ $PRODUCTION_OPERATOR_ID == "$CNB_BUILD_USER_ID" ]] || reject 'PRODUCTION_OPERATOR_ID 未授权操作员'
   local parameter service field variable
   local -a containers=()
   export DEPLOY_AUTH_REGISTRY="$registry"

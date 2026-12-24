@@ -65,9 +65,11 @@ for service, prefix in (("web-api", "WEB"), ("client-api", "CLIENT"), ("hub-api"
             network.update(Subnet="10.8.0.0", Gateway="10.8.0.1", IpAddress="10.8.0.2")
             authentication.update(Email="reader@example.invalid")
         assert body["NetworkConfig"] == network and body["Auth"] == authentication
-    for field in mappings:
-        name = f"DEPLOY_{prefix}_{field}"
-        invalid = {**environment, name: '{"private-marker":42}'}
+    invalid_values = {f"DEPLOY_{prefix}_{field}": '{"private-marker":42}' for field in mappings}
+    for name in ("DEPLOY_API_KEY", "DEPLOY_API_URL", "DEPLOY_NETWORK_NAME", f"DEPLOY_{prefix}_CONTAINER_NAME"):
+        invalid_values[name] = "private-marker\r\nsecond"
+    for name, value in invalid_values.items():
+        invalid = {**environment, name: value}
         result = subprocess.run(["bash", "-c", 'curl() { echo unexpected; }; source "$1"',
                                  "offline", f"build/deploy-{service}.sh"], env=invalid, capture_output=True)
         assert result.returncode == 1 and name.encode() in result.stderr

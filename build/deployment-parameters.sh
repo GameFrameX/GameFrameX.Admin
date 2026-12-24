@@ -26,3 +26,23 @@ map_deployment_object() {
   fi
   export "$target=$normalized"
 }
+
+# curl 配置与 Bearer 请求头必须单行，不能通过删除字符来修复输入。
+valid_deployment_token() {
+  [[ -n $1 && ! $1 =~ [[:space:][:cntrl:]] ]]
+}
+
+check_request_parameters() {
+  local field value
+  if ! valid_deployment_token "${DEPLOY_API_KEY:-}"; then
+    echo '[ERROR] DEPLOY_API_KEY 用于 HTTP 请求头，不能为空或含空白、控制字符' >&2
+    return 1
+  fi
+  for field in DEPLOY_API_URL DEPLOY_NETWORK_NAME "$1"; do
+    value=${!field:-}
+    if [[ $value == *$'\r'* || $value == *$'\n'* ]]; then
+      echo "[ERROR] ${field} 地址或 Docker 名称不能包含换行" >&2
+      return 1
+    fi
+  done
+}
