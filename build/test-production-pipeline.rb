@@ -95,7 +95,7 @@ def run_configuration(setup, parameters, action, failure = nil)
   output, status = Open3.capture2e(environment, 'bash', '-c', script, 'offline', action, unsetenv_others: true)
   bodies, messages = output.lines.partition { |line| line.start_with?('{') }
   logs = messages.join
-  raise '日志包含虚构参数值' if logs.match?(/private-marker|\.invalid|reader\+fixture|Fixture\./)
+  raise '日志包含虚构参数值' if logs.match?(/xn--|XN--|private-marker|\.invalid|reader\+fixture|Fixture\./)
   if failure
     raise "未安全拒绝 #{failure}" unless status.exitstatus == 1 && bodies.empty? && !logs.include?('mock-push') && logs.include?(failure)
   else
@@ -155,9 +155,10 @@ end
 puts "PASS 22 项 YAML |-、单行、CRLF 四请求等价，认证多行、转义与空格保真，#{invalid.size * 2} 项非法输入及脱敏检查"
 
 # 前端直接使用配置值。模拟 curl 已独立核对部署接口和 Bearer 头。
-raise unless stages.first.fetch('script').split.include?('python3')
+raise unless stages.first.fetch('script').split.include?('nodejs')
 frontend = 'PRODUCTION_WEB_VUE_ENVIRONMENTS'
 addresses = [
+  'https://xn--bcher-kva.invalid/', 'https://API.XN--FIQS8S.invalid:8443/Mixed?q=1',
   'https://api-two.invalid', 'https://API-Three.invalid:8443/V1/%E6%B5%8B%E8%AF%95/?client=A+B&v=2',
   'https://192.0.2.1:443/', 'https://[2001:db8::1]/api/'
 ]
@@ -167,6 +168,8 @@ addresses.each do |address|
   verify_requests(setup, parameters, services, expected)
 end
 invalid_addresses = [
+  'https://xn--a.invalid/', 'https://xn--abc.invalid/', 'https://sub.XN--0.invalid/',
+  'https://xn--bcher-kva.xn--a.invalid/', 'https://127.1/', 'https://0x7f000001/',
   nil, '', ' ', 'http://private-marker.invalid', 'https://', 'https:///missing', '//private-marker.invalid',
   'https://private-marker.invalid:0', 'https://private-marker.invalid:65536', 'https://invalid:abc',
   'https://private-marker.invalid:', 'https://private-marker@api.invalid', 'https://-bad.invalid',

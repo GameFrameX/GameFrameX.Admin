@@ -96,7 +96,7 @@ check_configuration() {
       map_deployment_object "PRODUCTION_${service}_$field" "DEPLOY_${service}_$field" || exit 1
     done
     if [[ $service == WEB_VUE ]]; then
-      printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS" | python3 -I -B build/validate-frontend-url.py 2>/dev/null ||
+      printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS" | node build/validate-frontend-url.mjs 2>/dev/null ||
         reject 'PRODUCTION_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTPS 地址，禁止用户信息、空白和控制字符'
     else
       variable="DEPLOY_${service}_ENVIRONMENTS"
