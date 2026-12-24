@@ -9,12 +9,10 @@ export CNB_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa CNB_DOCKER_REGISTRY=d
 export CNB_BRANCH_SHA=$CNB_COMMIT CNB_IS_RETRY=false
 export PRODUCTION_OPERATOR_ID=123
 export PRODUCTION_API_URL=https://production.invalid/createAndStart PRODUCTION_API_KEY=private-marker
-export PRODUCTION_AUTH_USERNAME=reader PRODUCTION_AUTH_PASSWORD=private-marker PRODUCTION_AUTH_EMAIL=test@example.invalid
-export PRODUCTION_NETWORK_NAME=production-test PRODUCTION_NETWORK_GATEWAY=10.9.0.1
-number=1
+export PRODUCTION_AUTH_USERNAME=reader PRODUCTION_AUTH_PASSWORD=private-marker
+export PRODUCTION_NETWORK_NAME=production-test
 for name in WEB CLIENT HUB WEB_VUE; do
-  number=$((number+1))
-  export "PRODUCTION_${name}_CONTAINER_NAME=production-$name" "PRODUCTION_${name}_IP_ADDRESS=10.9.0.$number"
+  export "PRODUCTION_${name}_CONTAINER_NAME=production-$name"
   export "PRODUCTION_${name}_PORTS={}" "PRODUCTION_${name}_VOLUMES={}"
   export "PRODUCTION_${name}_ENVIRONMENTS="'{"DBTYPE":"PostgreSQL","CONNECTIONSTRING":"fixture","GAMEFRAMEX_SECRET_ENCRYPTION_KEY":"fixture"}'
 done
@@ -57,7 +55,9 @@ curl() {
   shift
   [[ $* == '-X POST -H Content-Type: application/json; charset=UTF-8 --data-binary @-' ]] || exit 94
   echo "mock-request $IMAGE_TAG" >&3
-  jq -e '(.ImageName + ":" + .Tag) == env.IMAGE_TAG and .Tag == env.CNB_COMMIT and .Auth.Password == "private-marker" and (.ContainerName | startswith("production-"))' >/dev/null || exit 96
+  jq -e '(.ImageName + ":" + .Tag) == env.IMAGE_TAG and .Tag == env.CNB_COMMIT and
+    .Auth == {Username:"reader", Password:"private-marker", Registry:"docker.cnb.cool"} and
+    .NetworkConfig == {Name:"production-test", IsRecreate:false} and (.ContainerName | startswith("production-"))' >/dev/null || exit 96
   if [[ $IMAGE_TAG == */client-api:* ]]; then
     echo private-marker >&2
     if [[ ${SECOND_RESULT:-} == timeout ]]; then return 28; fi
@@ -119,7 +119,7 @@ if [[ ${1:-} == --private-http ]]; then
 fi
 sample=http://production.invalid:8123/createAndStart
 sample_digest=$(printf %s "$sample" | sha256sum)
-http_script=$(sed "s/^readonly http_deployment_endpoint_digest=.*/readonly http_deployment_endpoint_digest=${sample_digest%% *}/" <<<"$fixture_script")
+http_script=$(sed "s/^readonly http_deployment_endpoint_digest=.*/readonly http_deployment_endpoint_digest=${sample_digest%% *}/" < <(printf '%s\n' "$fixture_script"))
 verify_http "$sample" "$http_script"
 for variant in "$sample/" "$sample?query" "$sample#fragment" "${sample/8123/8124}" "${sample/http:/https:}" "${sample/production/demo}" "${sample/Start/start}"; do
   for action in validate release; do
@@ -157,14 +157,14 @@ for action in validate build release; do
     if [[ $action == release ]]; then operations=(push request); fi
     for service in web-api client-api hub-api web-vue; do
       for operation in "${operations[@]}"; do
-        grep -Fxq "mock-$operation docker.cnb.cool/gameframex/gameframex.admin/production/$service:$CNB_COMMIT" <<<"$output"
+        grep -Fxq "mock-$operation docker.cnb.cool/gameframex/gameframex.admin/production/$service:$CNB_COMMIT" < <(printf '%s\n' "$output")
       done
     done
   fi
   case $action in
     validate) [[ -z $output ]] ;;
-    build) [[ $(grep -c mock-build <<<"$output") == 4 ]] ;;
-    release) [[ $(grep -c mock-push <<<"$output") == 4 && $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]] ;;
+    build) [[ $(grep -c mock-build < <(printf '%s\n' "$output")) == 4 ]] ;;
+    release) [[ $(grep -c mock-push < <(printf '%s\n' "$output")) == 4 && $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]] ;;
   esac
 done
 overrides=(
@@ -175,7 +175,6 @@ overrides=(
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"http://production.invalid"}'
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://demo.invalid"}'
   PRODUCTION_WEB_VUE_ENVIRONMENTS='{"VITE_API_URL":"https://production.invalid\\n"}'
-  PRODUCTION_WEB_IP_ADDRESS=10.9.0.1 PRODUCTION_CLIENT_IP_ADDRESS=10.10.0.1
   PRODUCTION_CLIENT_CONTAINER_NAME=production-WEB
   CNB_EVENT=push CNB_EVENT=tag_push CNB_EVENT=pull_request CNB_BRANCH=main-test
   CNB_REPO_SLUG=fork/admin CNB_BUILD_USER=someone CNB_BUILD_USER_ID=456 CNB_IS_RETRY=true CNB_BRANCH_SHA=old
@@ -183,8 +182,8 @@ overrides=(
   PRODUCTION_WEB_VUE_PORTS='{}{}' PRODUCTION_WEB_VUE_ENVIRONMENTS='{}'
   PRODUCTION_API_URL=http://production.invalid/path PRODUCTION_NETWORK_NAME=demo PRODUCTION_HUB_ENVIRONMENTS='{}'
 )
-for parameter in PRODUCTION_{OPERATOR_ID,API_URL,API_KEY,AUTH_USERNAME,AUTH_PASSWORD,AUTH_EMAIL,NETWORK_NAME,NETWORK_GATEWAY} \
-                 PRODUCTION_{WEB,CLIENT,HUB,WEB_VUE}_{CONTAINER_NAME,IP_ADDRESS,PORTS,VOLUMES,ENVIRONMENTS}; do
+for parameter in PRODUCTION_{OPERATOR_ID,API_URL,API_KEY,AUTH_USERNAME,AUTH_PASSWORD,NETWORK_NAME} \
+                 PRODUCTION_{WEB,CLIENT,HUB,WEB_VUE}_{CONTAINER_NAME,PORTS,VOLUMES,ENVIRONMENTS}; do
   overrides+=("$parameter=")
 done
 for override in "${overrides[@]}"; do
@@ -192,15 +191,15 @@ for override in "${overrides[@]}"; do
   assert_rejection "$output"
 done
 if output=$(ADVANCE_MAIN=true run_case release 2>&1); then exit 1; fi
-[[ $(grep -c mock-push <<<"$output") == 4 && $output == *主分支已变化* && $output != *mock-request* ]]
+[[ $(grep -c mock-push < <(printf '%s\n' "$output")) == 4 && $output == *主分支已变化* && $output != *mock-request* ]]
 if output=$(FAIL_PUSH=true run_case release 2>&1); then exit 1; fi
-[[ $(grep -c mock-push <<<"$output") == 1 && $output != *mock-request* ]]
+[[ $(grep -c mock-push < <(printf '%s\n' "$output")) == 1 && $output != *mock-request* ]]
 if output=$(MOCK_DIGEST=bad run_case release 2>&1); then exit 1; fi
 [[ $output == *镜像摘要无法确认* && $output != *mock-request* ]]
 for point in web-api web-vue; do
   output=$(ADVANCE_AFTER=$point run_case release 2>&1)
   [[ $output == *"$point 后 main 已推进至"* && $(printf '%s\n' "$output" | grep -c mock-request) == 4 ]]
-  [[ $(grep -c '已受理 HTTP 200 健康未核验' <<<"$output") == 4 && $(grep -c ' sha256:' <<<"$output") == 4 ]]
+  [[ $(grep -c '已受理 HTTP 200 健康未核验' < <(printf '%s\n' "$output")) == 4 && $(grep -c ' sha256:' < <(printf '%s\n' "$output")) == 4 ]]
   [[ $output != *部署成功* && $output != *private-marker* ]]
 done
 for failure in 500 timeout 301 302 303 307 308; do
@@ -213,79 +212,6 @@ for failure in 500 timeout 301 302 303 307 308; do
 done
 echo 'PASS 首次前拒绝推进、批中及末次后观察、摘要、第二请求 500 和超时四服务核查清单'
 # 复现 Python 启动 Bash 时的区域设置。直接检查子进程退出码及原始输出。
-python3 -B - <<'PYTHON'
-from pathlib import Path
-import os
-import subprocess
-
-setup = Path("build/test-production.sh").read_text(encoding="utf-8").split("# 仅从标准输入读取", 1)[0]
-# 仅在内存中向父 shell 插入一次推进，位置在最后一次 check_head 之后、首请求之前。
-boundary = "    check_head\n    deploy_batch ;;"
-assert Path("build/production.sh").read_text(encoding="utf-8").count(boundary) == 1
-advance = """fixture_script=$(printf '%s' "$fixture_script" | sed 's/^    deploy_batch ;;/    REMOTE_HEAD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; deploy_batch ;;/')
-"""
-for failure, expected, requests in [("", 0, 4), ("500", 1, 2), ("timeout", 1, 2), ("308", 1, 2)]:
-    result = subprocess.run(["bash", "-c", setup + advance + "run_case release 2>&1"],
-                            env={"PATH": os.environ["PATH"], "SECOND_RESULT": failure, "LC_CTYPE": "UTF-8"},
-                            capture_output=True)
-    output = (result.stdout + result.stderr).decode("utf-8", errors="strict")
-    assert result.returncode == expected and output.count("mock-request ") == requests
-    assert output.count("main 已推进至 " + "b" * 40) == requests
-    assert output.count("健康未核验") == 4 and "批次 " + "a" * 40 + "，受理不代表健康" in output
-    assert "private-marker" not in output and ".invalid" not in output
-    assert all(line.endswith(":" + "a" * 40) for line in output.splitlines() if line.startswith("mock-request "))
-    if failure:
-        assert "client-api 未知" in output and output.count("未发 健康未核验") == 2
-    else:
-        assert output.count("已受理 HTTP 200 健康未核验") == 4
-print("PASS 首请求前单次推进、真实退出码、严格 UTF-8 与四服务中文汇总")
-PYTHON
-# 用只读演示配置替代容器文件，单独截取配置内容和日志，不启动 nginx。
-python3 - <<'PY'
-from pathlib import Path
-import subprocess
-script = Path("build/entrypoint.sh").read_text()
-script = script.replace('  sed -n ', """  printf '%s' '{"VITE_API_URL":"https://default.invalid"}' | sed -n """)
-script = script.replace(' "$CONFIG_FILE" | head', ' | head')
-script = script.replace('cat > "$CONFIG_FILE"', 'cat >&3').replace("exec nginx -g 'daemon off;'", "")
-for address in ("", "https://override.invalid"):
-    result = subprocess.run(["sh", "-c", "exec 3>&1 1>&2\n" + script],
-                            env={"VITE_API_URL": address}, capture_output=True, text=True, check=True)
-    assert '"VITE_API_URL": "' + (address or "https://default.invalid") + '"' in result.stdout
-    assert ".invalid" not in result.stderr and "VITE_API_URL" not in result.stderr
-PY
-
-ruby -EUTF-8 -ryaml - <<'RUBY'
-# encoding: UTF-8
-buttons = YAML.load_file('.cnb/web_trigger.yml')
-pipeline = YAML.load_file('.cnb.yml')
-event = 'web_trigger_admin_production'
-raise unless buttons.keys == ['branch'] && buttons['branch'].length == 1
-branch = buttons['branch'].first
-raise unless branch.keys.sort == %w[buttons reg] && branch['reg'] == '^main$' && branch['buttons'].length == 1
-button = branch['buttons'].first
-raise unless button.keys.sort == %w[description event name permissions]
-raise unless button['name'] == '部署正式环境' && button['permissions'] == {'roles' => ['owner']}
-raise unless button['event'] == event && pipeline.keys == ['main'] && pipeline['main'].keys == [event]
-jobs = pipeline['main'][event]
-raise unless jobs.length == 1
-stages = jobs.first.fetch('stages')
-release = stages.last
-raise unless release.fetch('lock') == {'key' => 'admin-production-release', 'expires' => 3600, 'wait' => false}
-raise unless release.fetch('timeout') == '1800s'
-# 离线按 CNB 锁语义模拟不同提交竞争同一发布任务，不能证明平台实际调度。
-locks = {release.fetch('lock').fetch('key') => Mutex.new}
-lock = locks.fetch('admin-production-release')
-lock.synchronize do
-  contender = Thread.new { locks.fetch(release.fetch('lock').fetch('key')).try_lock }
-  raise if contender.value
-end
-raise unless lock.try_lock
-lock.unlock
-puts 'PASS 发布任务锁配置及离线竞争模拟，锁释放后可重新获取'
-source = 'https://cnb.cool/GameFrameX/GameFrameX.Admin.Production.Secrets/-/blob/main/production.yml'
-raise unless stages.map { |stage| stage['imports'] } == [nil, source, nil, source]
-raise unless stages.drop(1).map { |stage| stage['script'] } == %w[validate build release].map { |action| "bash build/production.sh #{action}" }
-puts 'PASS 代码 → main → 部署正式环境 → web_trigger_admin_production，仅 Owner，无参数'
-RUBY
+python3 -B build/test-production-process.py
+ruby -EUTF-8 build/test-production-pipeline.rb
 echo 'PASS：四服务离线测试、授权、端点、重跑、入口日志及演示默认值'

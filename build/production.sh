@@ -50,9 +50,9 @@ check_endpoint() {
 check_configuration() {
   [[ ${PRODUCTION_OPERATOR_ID:-} == "$CNB_BUILD_USER_ID" ]] || reject 未授权操作员
   local parameter service field variable
-  local -a addresses=() containers=()
+  local -a containers=()
   export DEPLOY_AUTH_REGISTRY="$registry"
-  for parameter in API_URL API_KEY AUTH_USERNAME AUTH_PASSWORD AUTH_EMAIL NETWORK_NAME NETWORK_GATEWAY; do
+  for parameter in API_URL API_KEY AUTH_USERNAME AUTH_PASSWORD NETWORK_NAME; do
     map_parameter "$parameter"
   done
   [[ $DEPLOY_API_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9_./-]+$ ]] ||
@@ -65,14 +65,12 @@ check_configuration() {
     check_endpoint "$DEPLOY_API_URL" "$deployment_endpoint_digest"
   fi
   for service in WEB CLIENT HUB WEB_VUE; do
-    for field in CONTAINER_NAME IP_ADDRESS PORTS VOLUMES ENVIRONMENTS; do
+    for field in CONTAINER_NAME PORTS VOLUMES ENVIRONMENTS; do
       map_parameter "${service}_$field"
     done
     variable="DEPLOY_${service}_CONTAINER_NAME"
     [[ ${!variable} == production-* ]] || reject "$variable"
     containers+=("${!variable}")
-    variable="DEPLOY_${service}_IP_ADDRESS"
-    addresses+=("${!variable}")
     for field in PORTS VOLUMES ENVIRONMENTS; do
       variable="DEPLOY_${service}_$field"
       jq -es 'length == 1 and (.[0] | type == "object")' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "$variable"
@@ -86,12 +84,6 @@ check_configuration() {
     fi
   done
   printf '%s\n' "${containers[@]}" | jq -Res 'split("\n")[:-1] | unique | length == 4' >/dev/null || reject 重复容器
-  printf '%s\n' "$DEPLOY_NETWORK_GATEWAY" "${addresses[@]}" | jq -Res '
-    split("\n")[:-1] | map(split(".")) |
-    all(length == 4 and all(test("^(0|[1-9][0-9]{0,2})$") and tonumber < 256)
-        and (last | tonumber | . > 0 and . < 255)) and
-    (unique | length == 5) and (map(.[0:3]) | unique | length == 1)
-  ' >/dev/null 2>&1 || reject 网络地址
   jq -ne '[env.DEPLOY_WEB_ENVIRONMENTS, env.DEPLOY_CLIENT_ENVIRONMENTS, env.DEPLOY_HUB_ENVIRONMENTS]
     | map(fromjson | .GAMEFRAMEX_SECRET_ENCRYPTION_KEY) | unique | length == 1' >/dev/null 2>&1 || reject 加密密钥不一致
 }
@@ -145,6 +137,9 @@ deploy_batch() {
     [[ ${states[index]} == 已受理* ]] || reject 批次失败，停止后续请求，禁止自动回滚
   done
 }
+
+# 防止旧 imports 或演示变量进入正式请求子进程。
+unset {PRODUCTION,DEPLOY}_{NETWORK_GATEWAY,AUTH_EMAIL,{WEB,CLIENT,HUB,WEB_VUE}_IP_ADDRESS} SUBNET
 
 # 只使用本次按钮事件的只读提交，不跟随构建期间的新提交。
 check_source

@@ -40,8 +40,8 @@ fi
 
 # 参数检查：只在内存里做，任何一项不通过都在发出请求之前退出。
 for name in IMAGE_TAG DEPLOY_AUTH_USERNAME DEPLOY_AUTH_PASSWORD DEPLOY_AUTH_REGISTRY \
-            DEPLOY_AUTH_EMAIL DEPLOY_NETWORK_NAME DEPLOY_NETWORK_GATEWAY \
-            DEPLOY_CLIENT_IP_ADDRESS DEPLOY_CLIENT_CONTAINER_NAME; do
+            DEPLOY_NETWORK_NAME \
+            DEPLOY_CLIENT_CONTAINER_NAME; do
   if [ -z "${!name+x}" ]; then
     echo "[ERROR] 缺少部署参数 ${name}" >&2
     exit 1
@@ -66,7 +66,14 @@ fi
 
 TAG="${IMAGE_TAG##*:}"
 IMAGE_NAME="${IMAGE_TAG%:*}"
-SUBNET="${DEPLOY_NETWORK_GATEWAY%.*}.0"
+# 正式调用固定由 Docker 分配。非正式调用保留已有显式参数。
+if [[ ${PRODUCTION_REQUEST:-} == true ]]; then
+  unset DEPLOY_AUTH_EMAIL DEPLOY_NETWORK_GATEWAY DEPLOY_CLIENT_IP_ADDRESS
+fi
+unset SUBNET
+if [[ -n ${DEPLOY_NETWORK_GATEWAY:-} ]]; then
+  export SUBNET="${DEPLOY_NETWORK_GATEWAY%.*}.0"
+fi
 
 # jq 把纯空白输入和连续多个值都当作合法输入，所以要求恰好是一个 JSON 对象。
 is_single_object() { printf '%s' "$1" | jq -e -s 'length == 1 and (.[0] | type) == "object"' > /dev/null 2>&1; }
@@ -83,25 +90,22 @@ for name in DEPLOY_CLIENT_PORTS DEPLOY_CLIENT_VOLUMES DEPLOY_CLIENT_ENVIRONMENTS
 done
 
 # 请求体组装：值全部取自 jq 自己的环境，不经过命令行参数。
-export TAG IMAGE_NAME SUBNET
+export TAG IMAGE_NAME
 BODY="$(
   jq -n '{
   ImageName: $ENV.IMAGE_NAME,
   Tag: $ENV.TAG,
   IsRecreate: true,
-  Auth: {
+  Auth: ({
     Username: $ENV.DEPLOY_AUTH_USERNAME,
     Password: $ENV.DEPLOY_AUTH_PASSWORD,
-    Registry: $ENV.DEPLOY_AUTH_REGISTRY,
-    Email: $ENV.DEPLOY_AUTH_EMAIL
-  },
-  NetworkConfig: {
+    Registry: $ENV.DEPLOY_AUTH_REGISTRY
+  } + (if ($ENV.DEPLOY_AUTH_EMAIL // "") != "" then {Email: $ENV.DEPLOY_AUTH_EMAIL} else {} end)),
+  NetworkConfig: ({
     Name: $ENV.DEPLOY_NETWORK_NAME,
-    Subnet: $ENV.SUBNET,
-    Gateway: $ENV.DEPLOY_NETWORK_GATEWAY,
-    IpAddress: $ENV.DEPLOY_CLIENT_IP_ADDRESS,
     IsRecreate: false
-  },
+  } + (if $ENV.SUBNET then {Subnet: $ENV.SUBNET, Gateway: $ENV.DEPLOY_NETWORK_GATEWAY} else {} end)
+    + (if ($ENV.DEPLOY_CLIENT_IP_ADDRESS // "") != "" then {IpAddress: $ENV.DEPLOY_CLIENT_IP_ADDRESS} else {} end)),
   ContainerName: $ENV.DEPLOY_CLIENT_CONTAINER_NAME,
   ports: ($ENV.DEPLOY_CLIENT_PORTS | fromjson),
   volumes: ($ENV.DEPLOY_CLIENT_VOLUMES | fromjson),
