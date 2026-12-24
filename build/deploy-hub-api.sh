@@ -22,6 +22,8 @@ if [[ $- == *x* ]]; then
   set +x
 fi
 
+source "$(dirname "${BASH_SOURCE[0]}")/deployment-parameters.sh"
+
 SERVICE="hub-api"
 
 if [ -z "${DEPLOY_API_URL:-}" ]; then
@@ -79,14 +81,10 @@ fi
 is_single_object() { printf '%s' "$1" | jq -e -s 'length == 1 and (.[0] | type) == "object"' > /dev/null 2>&1; }
 
 for name in DEPLOY_HUB_PORTS DEPLOY_HUB_VOLUMES DEPLOY_HUB_ENVIRONMENTS; do
-  if [ -z "${!name+x}" ] || [ -z "${!name}" ]; then
+  if [[ ${PRODUCTION_REQUEST:-} != true && -z ${!name:-} ]]; then
     printf -v "$name" '%s' '{}'
   fi
-  if ! is_single_object "${!name}"; then
-    echo "[ERROR] ${name} 必须是单个 JSON 对象" >&2
-    exit 1
-  fi
-  export "${name}"
+  map_deployment_object "$name" "$name" || exit 1
 done
 
 # 请求体组装：值全部取自 jq 自己的环境，不经过命令行参数。

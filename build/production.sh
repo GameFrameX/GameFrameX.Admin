@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set +x
 set -euo pipefail
+source build/deployment-parameters.sh
 
 reject() { echo "正式部署校验失败：$1" >&2; exit 1; }
 services=(web-api client-api hub-api web-vue)
@@ -30,7 +31,7 @@ check_head() {
 map_parameter() {
   local source="PRODUCTION_$1" target="DEPLOY_$1" value
   value=${!source:-}
-  [[ $value =~ [^[:space:]] && $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source"
+  [[ $value =~ [^[:space:]] && $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source 必须为非空单行字符串"
   export "$target=$value"
 }
 
@@ -81,27 +82,26 @@ check_configuration() {
     check_endpoint "$DEPLOY_API_URL" "$deployment_endpoint_digest"
   fi
   for service in WEB CLIENT HUB WEB_VUE; do
-    for field in CONTAINER_NAME PORTS VOLUMES ENVIRONMENTS; do
-      map_parameter "${service}_$field"
-    done
+    map_parameter "${service}_CONTAINER_NAME"
     variable="DEPLOY_${service}_CONTAINER_NAME"
     check_resource_name "PRODUCTION_${service}_CONTAINER_NAME" "${!variable}"
     containers+=("${!variable}")
     for field in PORTS VOLUMES ENVIRONMENTS; do
-      variable="DEPLOY_${service}_$field"
-      jq -es 'length == 1 and (.[0] | type == "object")' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "$variable"
+      map_deployment_object "PRODUCTION_${service}_$field" "DEPLOY_${service}_$field" || exit 1
     done
     if [[ $service == WEB_VUE ]]; then
-      jq -e '.VITE_API_URL | strings | select(test("[[:cntrl:]]") | not) | test("^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_./-]*)?$")' < <(printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS") >/dev/null 2>&1 || reject 前端接口
+      jq -e '.VITE_API_URL | strings | select(test("[[:cntrl:]]") | not) | test("^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_./-]*)?$")' < <(printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS") >/dev/null 2>&1 || reject "PRODUCTION_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTPS 地址"
       check_endpoint "$(jq -r '.VITE_API_URL' < <(printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS"))" "$frontend_endpoint_digest"
     else
       variable="DEPLOY_${service}_ENVIRONMENTS"
-      jq -e '.DBTYPE == "PostgreSQL" and ([.CONNECTIONSTRING,.GAMEFRAMEX_SECRET_ENCRYPTION_KEY] | all(type == "string" and test("[^[:space:]]")))' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "$variable"
+      jq -e '.DBTYPE == "PostgreSQL" and ([.CONNECTIONSTRING,.GAMEFRAMEX_SECRET_ENCRYPTION_KEY] | all(type == "string" and test("[^[:space:]]")))' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "PRODUCTION_${service}_ENVIRONMENTS 需要 PostgreSQL、非空 CONNECTIONSTRING 和 GAMEFRAMEX_SECRET_ENCRYPTION_KEY"
     fi
   done
+  jq -ne '[env.DEPLOY_WEB_PORTS, env.DEPLOY_CLIENT_PORTS, env.DEPLOY_HUB_PORTS, env.DEPLOY_WEB_VUE_PORTS]
+    | map(fromjson | keys[]) | length == (unique | length)' >/dev/null 2>&1 || reject 'PRODUCTION_*_PORTS 宿主机端口冲突'
   printf '%s\n' "${containers[@]}" | jq -Res 'split("\n")[:-1] | unique | length == 4' >/dev/null || reject 重复容器
   jq -ne '[env.DEPLOY_WEB_ENVIRONMENTS, env.DEPLOY_CLIENT_ENVIRONMENTS, env.DEPLOY_HUB_ENVIRONMENTS]
-    | map(fromjson | .GAMEFRAMEX_SECRET_ENCRYPTION_KEY) | unique | length == 1' >/dev/null 2>&1 || reject 加密密钥不一致
+    | map(fromjson | .GAMEFRAMEX_SECRET_ENCRYPTION_KEY) | unique | length == 1' >/dev/null 2>&1 || reject 'PRODUCTION_*_ENVIRONMENTS 的 GAMEFRAMEX_SECRET_ENCRYPTION_KEY 三端不一致'
 }
 
 image_name() { printf '%s/gameframex/gameframex.admin/production/%s:%s' "$registry" "$1" "$CNB_COMMIT"; }

@@ -45,8 +45,10 @@ for service, prefix in (("web-api", "WEB"), ("client-api", "CLIENT"), ("hub-api"
                            DEPLOY_NETWORK_NAME="fixture", DEPLOY_AUTH_REGISTRY="registry.invalid",
                            DEPLOY_AUTH_USERNAME="reader", DEPLOY_AUTH_PASSWORD="fixture")
         environment[f"DEPLOY_{prefix}_CONTAINER_NAME"] = service
-        for field in ("PORTS", "VOLUMES", "ENVIRONMENTS"):
-            environment[f"DEPLOY_{prefix}_{field}"] = "{}"
+        mappings = {"PORTS": {"18080": "8080"}, "VOLUMES": {"/fixture path": "/data"},
+                    "ENVIRONMENTS": {"QUOTED": '  private-marker "test" \\line\nnext  '}}
+        for field, mapping in mappings.items():
+            environment[f"DEPLOY_{prefix}_{field}"] = json.dumps(mapping, indent=2)
         if mode != "automatic":
             environment.update(DEPLOY_NETWORK_GATEWAY="10.8.0.1", DEPLOY_AUTH_EMAIL="reader@example.invalid")
             environment[f"DEPLOY_{prefix}_IP_ADDRESS"] = "10.8.0.2"
@@ -55,10 +57,19 @@ for service, prefix in (("web-api", "WEB"), ("client-api", "CLIENT"), ("hub-api"
         result = subprocess.run(["bash", "-c", 'exec 3>&1 1>&2; curl() { cat >&3; echo 200; }; source "$1"',
                                  "offline", f"build/deploy-{service}.sh"], env=environment, capture_output=True, check=True)
         body = json.loads(result.stdout)
+        assert all(body[field.lower()] == value for field, value in mappings.items())
+        assert b"private-marker" not in result.stderr
         network = {"Name": "fixture", "IsRecreate": False}
         authentication = {"Username": "reader", "Password": "fixture", "Registry": "registry.invalid"}
         if mode == "explicit":
             network.update(Subnet="10.8.0.0", Gateway="10.8.0.1", IpAddress="10.8.0.2")
             authentication.update(Email="reader@example.invalid")
         assert body["NetworkConfig"] == network and body["Auth"] == authentication
+    for field in mappings:
+        name = f"DEPLOY_{prefix}_{field}"
+        invalid = {**environment, name: '{"private-marker":42}'}
+        result = subprocess.run(["bash", "-c", 'curl() { echo unexpected; }; source "$1"',
+                                 "offline", f"build/deploy-{service}.sh"], env=invalid, capture_output=True)
+        assert result.returncode == 1 and name.encode() in result.stderr
+        assert b"private-marker" not in result.stderr + result.stdout and not result.stdout
 print("PASS 四脚本 12 组显式兼容、缺省、正式忽略旧参数，逐键核对请求体")
