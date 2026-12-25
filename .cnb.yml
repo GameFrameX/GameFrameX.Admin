@@ -11,6 +11,8 @@ main:
           imports: https://cnb.cool/GameFrameX/GameFrameX.Admin.Production.Secrets/-/blob/main/production.yml
           script: bash build/production.sh validate
         - name: 构建四个正式镜像
+          # 复用同一份 Registry 配置。脚本在构建前清空导入变量。
+          imports: https://cnb.cool/GameFrameX/GameFrameX.Admin.Production.Secrets/-/blob/main/production.yml
           script: bash build/production.sh build
         - name: 复核授权并发布正式环境
           # 同仓所有正式发布共用一把锁，覆盖推镜像和全部请求。

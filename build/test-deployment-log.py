@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 
-setup = Path("build/test-production.sh").read_text().split("# 仅从标准输入读取", 1)[0]
+setup = Path("build/test-production.sh").read_text().split("# 离线用例开始", 1)[0]
 services = ["web-api", "client-api", "hub-api", "web-vue"]
 marker = "[REDACTED]"
 problem = {
@@ -51,6 +51,7 @@ for failure, payload in [("", '{"result":"accepted"}'), ("400", json.dumps(probl
         body = request["body"]
         assert set(body) == {"ImageName", "Tag", "Auth", "IsRecreate", "NetworkConfig", "ContainerName", "ports", "volumes", "environments"}
         assert body["NetworkConfig"] == {"Name": marker}
+        assert body["Auth"]["Registry"] == marker and body["ImageName"].startswith(marker + "/")
         assert body["Auth"]["Password"] == marker and set(body["environments"].values()) == {marker}
         if index == 1 and failure == "timeout":
             assert response["transportError"]["code"] == 28 and response["durationSeconds"] == 180.001
@@ -72,7 +73,7 @@ for failure, payload in [("", '{"result":"accepted"}'), ("400", json.dumps(probl
         assert "禁止自动回滚" in output and output.count("未发 健康未核验") == 2
 print("PASS 四服务成对日志、400 字段详情、500、非 JSON、解析异常、超时、空响应、凭据回显和失败阻断")
 
-# 单独用管道向日志模块注入边界数据，不放宽正式入口的 URL 白名单。
+# 单独用管道向日志模块注入边界数据，覆盖正式入口拒绝的用户信息。
 def render(event, data):
     result = subprocess.run(["bash", "-c",
                              'node build/deployment-log.mjs "$1" web-api test application/json curl/fixture 4>&1 1>/dev/null',

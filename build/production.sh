@@ -6,15 +6,13 @@ source build/production-images.sh
 
 reject() { echo "正式部署校验失败：$1" >&2; exit 1; }
 services=(web-api client-api hub-api web-vue)
-registry=docker.cnb.cool
 repository=GameFrameX/GameFrameX.Admin
 
 check_source() {
   [[ ${CNB_REPO_SLUG:-} == "$repository" && ${CNB_BRANCH:-} == main &&
      ${CNB_DEFAULT_BRANCH:-} == main && ${CNB_EVENT:-} == web_trigger_admin_production &&
-     ${CNB_BUILD_USER:-} == AlianBlank && ${CNB_BUILD_USER_ID:-} =~ ^[1-9][0-9]*$ &&
-     ${CNB_COMMIT:-} =~ ^[0-9a-f]{40}$ && ${CNB_BRANCH_SHA:-} == "$CNB_COMMIT" &&
-     ${CNB_DOCKER_REGISTRY:-} == "$registry" ]] || reject 来源或操作员
+     ${CNB_BUILD_USER:-} =~ ^[^[:space:][:cntrl:]]+$ && ${CNB_BUILD_USER_ID:-} =~ ^[1-9][0-9]*$ &&
+     ${CNB_COMMIT:-} =~ ^[0-9a-f]{40}$ && ${CNB_BRANCH_SHA:-} == "$CNB_COMMIT" ]] || reject 来源或操作员
   case ${CNB_IS_RETRY:-} in false|0) ;; *) reject 重跑或状态不明 ;; esac
   [[ $(git rev-parse HEAD) == "$CNB_COMMIT" ]] || reject 工作区版本
 }
@@ -36,32 +34,17 @@ check_parameter() {
   case $1 in
     AUTH_USERNAME|AUTH_PASSWORD) ;; # JSON 字符串，保留空格、换行和转义
     API_KEY) valid_deployment_token "$value" || reject "$source 用于 HTTP 请求头，禁止空白或控制字符" ;;
-    API_URL) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source 地址不能包含换行" ;;
+    API_URL|AUTH_REGISTRY) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source 地址不能包含换行" ;;
     *) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source Docker 名称不能包含换行" ;;
   esac
   export "$source"
 }
 
-# 仅经独立复核后在受保护主分支固定完整地址摘要。空值禁用，禁止由 imports 指定。
-readonly deployment_endpoint_digest=''
-# 唯一的 HTTP 例外。只核对完整原文，不能提供传输加密或响应真实性。
-readonly http_deployment_endpoint_digest='09666fb1aa5ec758edc3f7a046f114416d252d432b69828e9d414ed12704dc01'
-
-check_endpoint() {
-  local digest
-  [[ $2 =~ ^[0-9a-f]{64}$ ]] || reject 'DEPLOY_API_URL 端点未审批'
-  digest=$(printf '%s' "$1" | sha256sum) || reject 'DEPLOY_API_URL 摘要计算失败'
-  [[ ${digest%% *} == "$2" ]] || reject 'DEPLOY_API_URL 端点不匹配'
-}
-
-# 按原文验证，不修改大小写或添加前缀。演示标记按独立名称段判断。
+# 原样传递 Docker 名称，禁止内置网络。
 check_resource_name() {
   local LC_ALL=C field=$1 value=$2
   [[ $value =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] ||
     reject "$field 名称须以字母或数字开头，仅允许英文字母、数字、点、下划线和连字符"
-  if [[ $value =~ (^|[_.-])[Dd][Ee][Mm][Oo]([_.-]|$) ]]; then
-    reject "$field 不允许使用演示名称"
-  fi
   if [[ $field == DEPLOY_NETWORK_NAME ]]; then
     case $value in
       bridge|host|none) reject "$field 不允许使用 Docker 内置网络" ;;
@@ -71,23 +54,26 @@ check_resource_name() {
   fi
 }
 
-check_configuration() {
+check_operator() {
   [[ ${DEPLOY_OPERATOR_ID:-} =~ ^[1-9][0-9]*$ ]] || reject 'DEPLOY_OPERATOR_ID 必须是单行十进制数字 ID'
   [[ $DEPLOY_OPERATOR_ID == "$CNB_BUILD_USER_ID" ]] || reject 'DEPLOY_OPERATOR_ID 未授权操作员'
+}
+
+check_registry() {
+  check_parameter AUTH_REGISTRY
+  printf '%s' "$DEPLOY_AUTH_REGISTRY" | node build/validate-deployment-url.mjs DEPLOY_AUTH_REGISTRY 2>/dev/null ||
+    reject 'DEPLOY_AUTH_REGISTRY 格式错误，要求镜像仓主机及可选端口，不含协议、路径或凭据'
+}
+
+check_configuration() {
   local parameter service field variable
   local -a containers=()
-  export DEPLOY_AUTH_REGISTRY="$registry"
   for parameter in API_URL API_KEY AUTH_USERNAME AUTH_PASSWORD NETWORK_NAME; do
     check_parameter "$parameter"
   done
-  [[ $DEPLOY_API_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9_./-]+$ ]] ||
-    reject 'DEPLOY_API_URL 格式错误，要求 HTTP 或 HTTPS、主机、可选数字端口和路径'
+  printf '%s' "$DEPLOY_API_URL" | node build/validate-deployment-url.mjs DEPLOY_API_URL 2>/dev/null ||
+    reject 'DEPLOY_API_URL 格式错误，要求合法 HTTP 或 HTTPS 地址，禁止用户信息、空白或控制字符'
   check_resource_name DEPLOY_NETWORK_NAME "$DEPLOY_NETWORK_NAME"
-  if [[ $DEPLOY_API_URL == http://* ]]; then
-    check_endpoint "$DEPLOY_API_URL" "$http_deployment_endpoint_digest"
-  else
-    check_endpoint "$DEPLOY_API_URL" "$deployment_endpoint_digest"
-  fi
   for service in WEB CLIENT HUB WEB_VUE; do
     check_parameter "${service}_CONTAINER_NAME"
     variable="DEPLOY_${service}_CONTAINER_NAME"
@@ -98,11 +84,12 @@ check_configuration() {
       map_deployment_object "$variable" "$variable" || exit 1
     done
     if [[ $service == WEB_VUE ]]; then
-      printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS" | node build/validate-frontend-url.mjs 2>/dev/null ||
-        reject 'DEPLOY_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTPS 地址，禁止用户信息、空白和控制字符'
+      printf '%s' "$DEPLOY_WEB_VUE_ENVIRONMENTS" | node build/validate-deployment-url.mjs VITE_API_URL 2>/dev/null ||
+        reject 'DEPLOY_WEB_VUE_ENVIRONMENTS 的 VITE_API_URL 必须是合法 HTTP 或 HTTPS 地址，禁止用户信息、空白和控制字符'
     else
       variable="DEPLOY_${service}_ENVIRONMENTS"
-      jq -e '.DBTYPE == "PostgreSQL" and ([.CONNECTIONSTRING,.GAMEFRAMEX_SECRET_ENCRYPTION_KEY] | all(type == "string" and test("[^[:space:]]")))' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "DEPLOY_${service}_ENVIRONMENTS 需要 PostgreSQL、非空 CONNECTIONSTRING 和 GAMEFRAMEX_SECRET_ENCRYPTION_KEY"
+      jq -e '(.DBTYPE | type == "string" and test("^[A-Za-z][A-Za-z0-9_]*\\z")) and
+        ([.CONNECTIONSTRING,.GAMEFRAMEX_SECRET_ENCRYPTION_KEY] | all(type == "string" and test("[^[:space:]]")))' < <(printf '%s' "${!variable}") >/dev/null 2>&1 || reject "DEPLOY_${service}_ENVIRONMENTS 需要 DBTYPE 类型名、非空 CONNECTIONSTRING 和 GAMEFRAMEX_SECRET_ENCRYPTION_KEY"
     fi
   done
   jq -ne '[env.DEPLOY_WEB_PORTS, env.DEPLOY_CLIENT_PORTS, env.DEPLOY_HUB_PORTS, env.DEPLOY_WEB_VUE_PORTS]
@@ -169,13 +156,17 @@ unset ANONYMOUS_PULL DEPLOY_{NETWORK_SUBNET,NETWORK_GATEWAY,AUTH_EMAIL,{WEB,CLIE
 
 # 只使用本次按钮事件的只读提交，不跟随构建期间的新提交。
 check_source
+check_operator
+check_registry
+# 仅保留构建标签需要的主机和端口，禁止从平台默认仓库或其他变量回退。
+readonly registry="$DEPLOY_AUTH_REGISTRY"
 readonly CNB_COMMIT
 case ${1:-} in
   validate) check_configuration; check_head ;;
   build)
+    unset "${!DEPLOY_@}"
     check_head
     echo "正式镜像构建版本 $CNB_COMMIT"
-    unset "${!DEPLOY_@}"
     build_images || reject 镜像构建失败 ;;
   release)
     check_configuration

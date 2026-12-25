@@ -5,7 +5,7 @@ import re
 import shlex
 import subprocess
 
-setup = Path("build/test-production.sh").read_text(encoding="utf-8").split("# 仅从标准输入读取", 1)[0]
+setup = Path("build/test-production.sh").read_text(encoding="utf-8").split("# 离线用例开始", 1)[0]
 # 仅在内存中向父 shell 插入一次推进，位置在最后一次 check_head 之后、首请求之前。
 boundary = "    check_head\n    deploy_batch ;;"
 assert Path("build/production.sh").read_text(encoding="utf-8").count(boundary) == 1

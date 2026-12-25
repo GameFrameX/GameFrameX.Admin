@@ -72,7 +72,7 @@ production_request() {
   {
     local code=0
     printf '%s' "$BODY" |
-      curl -q --no-location --max-redirs 0 --noproxy '*' -s --max-time 180 -i -w '\n%{http_code} %{time_total}' \
+      curl -q --globoff --no-location --max-redirs 0 --noproxy '*' -s --max-time 180 -i -w '\n%{http_code} %{time_total}' \
         --config <(printf '%s\n' "url = \"$(curl_config_quote "$DEPLOY_API_URL")\"" \
                                  "header = \"Authorization: Bearer $(curl_config_quote "$DEPLOY_API_KEY")\"") \
         -X POST -H "Content-Type: $content_type" --data-binary @- 2>/dev/null || code=$?
