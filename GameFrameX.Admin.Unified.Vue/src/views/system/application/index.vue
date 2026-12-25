@@ -15,6 +15,8 @@
         <Message v-if="error" severity="error" class="mb-3">{{ error }}</Message>
         <DataTable :value="store.applications" :loading="store.loading" dataKey="id">
           <template #empty>{{ t('application.empty') }}</template>
+          <Column field="id" :header="t('application.applicationId')" headerStyle="text-align: right"
+                  bodyStyle="text-align: right; white-space: nowrap" bodyClass="tabular-nums" />
           <Column field="name" :header="t('application.name')" />
           <Column field="code" :header="t('application.code')" />
           <Column :header="t('application.actions')">
