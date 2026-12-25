@@ -16,6 +16,7 @@ export interface ApplicationOption {
     id: string;
     name: string;
     code?: string | null;
+    isDefault?: boolean;
 }
 
 export const useApplicationStore = defineStore('application', () => {
@@ -34,7 +35,7 @@ export const useApplicationStore = defineStore('application', () => {
     async function readApplications(): Promise<ApplicationOption[]> {
         const response = await getAPI(Application).applicationMyListPost();
         return (response.data.data?.items ?? []).map(item => ({
-            id: String(item.id), name: item.name ?? '', code: item.code,
+            id: String(item.id), name: item.name ?? '', code: item.code, isDefault: item.isDefault,
         }));
     }
 
@@ -88,7 +89,10 @@ export const useApplicationStore = defineStore('application', () => {
                 const visible = await readApplications();
                 if (operation !== currentOperation) return;
                 applications.value = visible;
-                const id = applications.value.some(item => item.id === remembered) ? remembered : '';
+                // 仅初始化且没有历史选择时使用服务端默认项。撤权或历史选择失效时不跨应用跳转。
+                const id = !navigate && !remembered
+                    ? visible.find(item => item.isDefault)?.id ?? ''
+                    : visible.find(item => item.id === remembered)?.id ?? '';
                 if (remembered && !id && accountId) {
                     useServerStore().setSelectionScope(accountId, remembered);
                     useServerStore().resetServers();
@@ -149,7 +153,7 @@ export const useApplicationStore = defineStore('application', () => {
 
     let routeCheck: Promise<void> | undefined;
 
-    /** 路由守卫已卸载旧壳。三个读取属于同一轮核权，版本在途中变化时须整轮重读。 */
+    /** 路由守卫已卸载旧内容。三个读取属于同一轮核权，版本在途中变化时须整轮重读。 */
     function verifyRoute(): Promise<void> {
         if (routeCheck) return routeCheck;
         const currentOperation = ++operation;

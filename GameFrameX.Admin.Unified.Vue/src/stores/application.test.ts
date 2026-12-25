@@ -30,6 +30,20 @@ beforeEach(() => {
 });
 
 describe('application context', () => {
+    it('uses the exact default ID only when there is no remembered selection', async () => {
+        const id = '9223372036854775806';
+        myList.mockResolvedValue({data: {data: {items: [{id: '101'}, {id, isDefault: true}]}}});
+        const store = useApplicationStore();
+        await store.initialize('alice');
+        expect(store.selectedApplicationId).toBe(id);
+        local.set('selectedApplication:bob', '101');
+        await store.initialize('bob');
+        expect(store.selectedApplicationId).toBe('101');
+        local.set('selectedApplication:carol', 'revoked');
+        await store.initialize('carol');
+        expect(store.selectedApplicationId).toBe('');
+    });
+
     it('validates remembered selection against the current account visible list before restoring it', async () => {
         local.set('selectedApplication:alice', '101');
         local.set('selectedApplication:bob', '101');
