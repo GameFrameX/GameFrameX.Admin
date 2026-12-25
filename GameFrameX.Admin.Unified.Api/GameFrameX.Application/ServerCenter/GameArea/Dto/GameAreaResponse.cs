@@ -135,7 +135,7 @@ public class GameAreaResponse : IBasePageResponse<Entity.Business.Game.GameAreaE
     /// <summary>
     /// 包id。可选访问策略。
     /// </summary>
-    public long? PackageId { get; set; } = 0;
+    public long? PackageId { get; set; }
 
     /// <summary>
     /// 运行参数

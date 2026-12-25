@@ -187,11 +187,10 @@ export interface AddGameAreaEntityRequest {
    * @format int64
    */
   lastMaintenanceTime: number;
-  /**
-   * 游戏版本号
-   * @minLength 1
-   */
-  serverVersion: string;
+  /** 可选分包，未绑定时为 null。 */
+  packageId?: string | null;
+  /** 游戏版本号 */
+  serverVersion?: string | null;
   /** 服务器的 Docker 容器 ID */
   serverContainerId?: string | null;
   /**
@@ -435,11 +434,10 @@ export interface UpdateGameAreaEntityRequest {
    * @format int64
    */
   lastMaintenanceTime: number;
-  /**
-   * 游戏版本号
-   * @minLength 1
-   */
-  serverVersion: string;
+  /** 可选分包，未绑定时为 null。 */
+  packageId?: string | null;
+  /** 游戏版本号 */
+  serverVersion?: string | null;
   /** 服务器的 Docker 容器 ID */
   serverContainerId?: string | null;
   /**
@@ -483,8 +481,6 @@ export interface UpdateGameAreaEntityRequest {
   channelId?: string;
   /** 平台id */
   platformId?: string;
-  /** 包id */
-  packageId?: string;
 }
 
 export interface GameAreaAddPostData {

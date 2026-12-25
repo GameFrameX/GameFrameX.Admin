@@ -20,10 +20,5 @@ public class UpdateGameAreaEntityRequest : GameAreaBaseRequest
     /// </summary>
     public long PlatformId { get; set; }
 
-    /// <summary>
-    /// 包id
-    /// </summary>
-    public long PackageId { get; set; }
-
     // Id、ServerParams 及其余公共字段已从 GameAreaBaseRequest 继承
 }

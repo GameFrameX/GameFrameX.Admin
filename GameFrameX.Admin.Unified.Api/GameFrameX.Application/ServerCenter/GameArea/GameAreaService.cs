@@ -127,9 +127,9 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// </summary>
     protected override async Task OnAddingAsync(AddGameAreaEntityRequest input)
     {
-        NormalizeEndpointPrefixes(input);
+        NormalizeAreaInput(input);
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/add");
-        await RequireClassificationAsync(applicationId, input.ClassifyId);
+        await RequireAreaReferencesAsync(applicationId, input);
     }
 
     /// <summary>
@@ -138,8 +138,8 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
     protected override async Task OnUpdatingAsync(UpdateGameAreaEntityRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/update");
-        await RequireClassificationAsync(applicationId, input.ClassifyId);
-        NormalizeEndpointPrefixes(input);
+        await RequireAreaReferencesAsync(applicationId, input);
+        NormalizeAreaInput(input);
         var existing = await GetAreaForManagementAsync(input.Id);
         if (existing == null)
         {
@@ -148,12 +148,26 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
 
     }
 
+    private async Task RequireAreaReferencesAsync(long applicationId, GameAreaBaseRequest input)
+    {
+        await RequireClassificationAsync(applicationId, input.ClassifyId);
+        if (input.PackageId is long packageId)
+        {
+            var package = await Repository.Context.Queryable<Entity.Business.Game.App.GameAppPackageEntity>().ClearFilter()
+                .FirstAsync(item => item.Id == packageId && item.ApplicationId == applicationId && item.IsDeleted == false);
+            ApplicationMutationGuard.RequireSameApplication(applicationId, package?.ApplicationId);
+        }
+    }
+
     /// <summary>
     /// 归一化区服 Server HTTP 接口前缀（来源 change）：Trim 空白与首尾斜杠；
     /// <para>ClientDispatch/Fulfillment 空值回填默认 <c>game/api</c>（保证历史路径不回归）；Gm/Control 允许空（空表示不构造对应能力 URL）。</para>
     /// </summary>
-    private static void NormalizeEndpointPrefixes(GameAreaBaseRequest input)
+    private static void NormalizeAreaInput(GameAreaBaseRequest input)
     {
+        // 版本号可独立清空，沿用存量非空列的空字符串表示。
+        input.ServerVersion ??= string.Empty;
+        input.AppVersion ??= string.Empty;
         input.ClientDispatchApiPrefix = NormalizeApiPrefix(input.ClientDispatchApiPrefix, GameServerEndpointUrlBuilder.DefaultApiPrefix);
         input.FulfillmentApiPrefix = NormalizeApiPrefix(input.FulfillmentApiPrefix, GameServerEndpointUrlBuilder.DefaultApiPrefix);
 #pragma warning disable CS8625 // null 作为 fallback 表示允许保留空（Gm/Control 前缀允许空，与 ClientDispatch/Fulfillment 必填不同）

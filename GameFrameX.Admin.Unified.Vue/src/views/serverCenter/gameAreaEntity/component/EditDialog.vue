@@ -45,13 +45,7 @@
         </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
-      <FormLabel name="serverVersion">{{ t('message.gameBusiness.area.serverVersionLabel') }}</FormLabel>
-      <FormField name="serverVersion" v-slot="{ props: fProps, invalid, error }">
-        <FieldHelp name="serverVersion" :label="t('message.gameBusiness.area.serverVersionLabel')" kind="select">
-          <Select filter v-bind="fProps" v-model="ruleForm.serverVersion" :options="dockerTagOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.serverVersionLabel')" class="w-full" showClear/>
-        </FieldHelp>
-        <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
-      </FormField>
+      <TextField v-model="ruleForm.serverVersion" name="serverVersion" :label="t('message.gameBusiness.area.serverVersionLabel')" :placeholder="t('message.gameBusiness.area.serverVersionLabel')" :aria-label="t('message.gameBusiness.area.serverVersionLabel')"/>
       <FormLabel name="language">{{ t('message.gameBusiness.area.language') }}</FormLabel>
       <FormField name="language" v-slot="{ props: fProps, invalid, error }">
         <FieldHelp name="language" :label="t('message.gameBusiness.area.language')" kind="select">
@@ -96,13 +90,7 @@
         </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
-      <FormLabel name="appVersion">{{ t('message.gameBusiness.area.gameAppVersionDefinition') }}</FormLabel>
-      <FormField name="appVersion" v-slot="{ props: fProps, invalid, error }">
-        <FieldHelp name="appVersion" :label="t('message.gameBusiness.area.gameAppVersionDefinition')" kind="select">
-          <Select filter v-bind="fProps" v-model="ruleForm.appVersion" :options="gameAppVersionDefinitionOptions" optionLabel="label" optionValue="value" :placeholder="t('message.gameBusiness.area.gameAppVersionDefinition')" class="w-full" showClear/>
-        </FieldHelp>
-        <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
-      </FormField>
+      <TextField v-model="ruleForm.appVersion" name="appVersion" :label="t('message.gameBusiness.area.gameAppVersionDefinition')" :placeholder="t('message.gameBusiness.area.gameAppVersionDefinition')" :aria-label="t('message.gameBusiness.area.gameAppVersionDefinition')"/>
       <TextareaField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512" :autoResize="true" rows="3"/>
       <TextareaField v-model="ruleForm.allowedPlayerProfile" name="allowedPlayerProfile" :label="t('message.gameBusiness.area.allowedPlayerProfile')" :placeholder="t('message.gameBusiness.area.pleaseEnterAllowedPlayerProfile')" maxlength="4096" :autoResize="true" rows="3"/>
       <TextareaField v-model="ruleForm.serverEvents" name="serverEvents" :label="t('message.gameBusiness.area.serverEvents')" :placeholder="t('message.gameBusiness.area.pleaseEnterServerEvents')" maxlength="4096" :autoResize="true" rows="3"/>
@@ -126,8 +114,6 @@ import {systemEnumEnumDataListGet} from '../../../../api/systemEnum';
 import { channelDefinitionAvailableGet } from '../../../../api/channelDefinition'
 import { globalPlatformSelectPost } from '../../../../api/globalPlatform'
 import { gameAppPackagePagePost } from '../../../../api/gameAppPackage'
-import { gameDockerTagSelectPost } from '../../../../api/gameDockerTag'
-import { gameAppVersionDefinitionPagePost } from '../../../../api/gameAppVersionDefinition'
 import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
 import {isEnabled} from '../../../../utils/isEnabled.ts'
 
@@ -145,8 +131,6 @@ const getEnumLanguageData = ref<any>([])
 const getEnumChannelData = ref<any>([])
 const getEnumPlatformData = ref<any>([])
 const getEnumPackageData = ref<any>([])
-const getEnumDockerTag = ref<any>([])
-const getGameAppVersionDefinitionData = ref<any>([])
 const gameAreaClassifyEntityClassifyIdDropdownList = ref<any>([])
 
 const serverStatusOptions = computed(() =>
@@ -181,21 +165,6 @@ const packageOptions = computed(() =>
           value: item.id
         }))
 )
-// select 字典结构 {id, value(名称), label(描述)}：镜像名做显示与取值（serverVersion 落库值）
-const dockerTagOptions = computed(() =>
-    getEnumDockerTag.value.map((item: any) => ({
-      label: item.value,
-      value: item.value
-    }))
-)
-const gameAppVersionDefinitionOptions = computed(() =>
-    getGameAppVersionDefinitionData.value
-
-        .map((item: any) => ({
-          label: `[${item.name}] ${item.description}`,
-          value: item.name
-        }))
-)
 // select 字典结构 {id, value(名称), label(描述)}：分类下拉显示名称而非描述
 const classifyIdOptions = computed(() =>
     gameAreaClassifyEntityClassifyIdDropdownList.value.map((item: any) => ({
@@ -210,9 +179,7 @@ const rules = {
   tcpSocketUrl: [{required: true, message: t('message.gameBusiness.area.pleaseEnterTcpSocketUrl'), trigger: 'blur'}],
   webSocketUrl: [{required: true, message: t('message.gameBusiness.area.pleaseEnterWebSocketUrl'), trigger: 'blur'}],
   capacity: [{required: true, message: t('message.gameBusiness.area.pleaseEnterMaxPlayers'), trigger: 'blur'}],
-  serverVersion: [{required: true, message: t('message.gameBusiness.pleaseEnterGameVersion'), trigger: 'blur'}],
   serverType: [{required: true, message: t('message.gameBusiness.area.pleaseEnterServerType'), trigger: 'blur'}],
-  appVersion: [{required: true, message: t('message.gameBusiness.pleaseSelectGameAppVersionDefinition'), trigger: 'blur'}],
 }
 
 const loadScopedOptions = async () => {
@@ -226,16 +193,15 @@ const loadScopedOptions = async () => {
     ? (await globalPlatformSelectPost(select)).data.data ?? [] : []
   getEnumPackageData.value = auth('gameAppPackage:page')
     ? (await gameAppPackagePagePost(params)).data.data?.items ?? [] : []
-  getEnumDockerTag.value = auth('gameDockerEntity:page')
-    ? (await gameDockerTagSelectPost(select)).data.data ?? [] : []
-  getGameAppVersionDefinitionData.value = auth('gameAppVersionDefinition:page')
-    ? (await gameAppVersionDefinitionPagePost(params)).data.data?.items ?? [] : []
   gameAreaClassifyEntityClassifyIdDropdownList.value = auth('gameAreaClassifyEntity:select')
     ? (await gameAreaClassifySelectPost(select)).data.data ?? [] : []
 }
 
 const beforeOpen = async (form: any, isEditor: boolean) => {
   await loadScopedOptions()
+  form.packageId ??= null
+  form.serverVersion ??= ''
+  form.appVersion ??= ''
   if (form.channelId == 0 || form.channelId == null) {
     form.channelId = getEnumChannelData.value.find((x: any) => x.isDefault)?.id ?? 0
   }

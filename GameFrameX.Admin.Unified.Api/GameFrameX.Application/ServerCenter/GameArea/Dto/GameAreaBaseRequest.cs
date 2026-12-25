@@ -80,10 +80,14 @@ public abstract class GameAreaBaseRequest : BaseUpdateRequest
     public long? LastMaintenanceTime { get; set; }
 
     /// <summary>
+    /// 可选分包，未绑定时为 null。
+    /// </summary>
+    public long? PackageId { get; set; }
+
+    /// <summary>
     /// 游戏版本号
     /// </summary>
-    [Required(ErrorMessage = "游戏版本号不能为空")]
-    public string ServerVersion { get; set; } = null!;
+    public string? ServerVersion { get; set; }
 
     /// <summary>
     /// 服务器的 Docker 容器 ID
@@ -111,7 +115,7 @@ public abstract class GameAreaBaseRequest : BaseUpdateRequest
     /// <summary>
     /// 客户端版本
     /// </summary>
-    public string AppVersion { get; set; } = string.Empty;
+    public string? AppVersion { get; set; }
 
     /// <summary>
     /// 指定可以加入此服务器的玩家类型
