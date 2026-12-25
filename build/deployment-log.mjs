@@ -144,7 +144,7 @@ function response(input) {
 try {
   for (const [name, value] of Object.entries(process.env)) {
     if (/^DEPLOY_.*_ENVIRONMENTS$/.test(name)) remember(JSON.parse(value));
-    else if (name !== 'DEPLOY_AUTH_REGISTRY' && (sensitive(name) || /^DEPLOY_(API_URL|NETWORK_NAME|.*_CONTAINER_NAME)$/.test(name))) remember(value);
+    else if (name !== 'DEPLOY_AUTH_REGISTRY' && (sensitive(name) || /^DEPLOY_(API_URL|NETWORK_NAME|NETWORK_SUBNET|NETWORK_GATEWAY|.*_CONTAINER_NAME)$/.test(name))) remember(value);
   }
   const endpoint = new URL(process.env.DEPLOY_API_URL);
   remember(endpoint.hostname);

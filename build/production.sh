@@ -37,6 +37,7 @@ check_parameter() {
     AUTH_USERNAME|AUTH_PASSWORD) ;; # JSON 字符串，保留空格、换行和转义
     API_KEY) valid_deployment_token "$value" || reject "$source 用于 HTTP 请求头，禁止空白或控制字符" ;;
     API_URL) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source 地址不能包含换行" ;;
+    NETWORK_SUBNET|NETWORK_GATEWAY) valid_deployment_token "$value" || reject "$source 禁止空白或控制字符" ;;
     *) [[ $value != *$'\r'* && $value != *$'\n'* ]] || reject "$source Docker 名称不能包含换行" ;;
   esac
   export "$source"
@@ -77,11 +78,12 @@ check_configuration() {
   local parameter service field variable
   local -a containers=()
   export DEPLOY_AUTH_REGISTRY="$registry"
-  for parameter in API_URL API_KEY AUTH_USERNAME AUTH_PASSWORD NETWORK_NAME; do
+  for parameter in API_URL API_KEY AUTH_USERNAME AUTH_PASSWORD NETWORK_NAME NETWORK_SUBNET NETWORK_GATEWAY; do
     check_parameter "$parameter"
   done
   [[ $DEPLOY_API_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9_./-]+$ ]] ||
     reject 'DEPLOY_API_URL 格式错误，要求 HTTP 或 HTTPS、主机、可选数字端口和路径'
+  valid_production_network || reject 'DEPLOY_NETWORK_SUBNET 须为不含前缀的 IPv4 /24 网络地址，DEPLOY_NETWORK_GATEWAY 须为同网段可用主机地址'
   check_resource_name DEPLOY_NETWORK_NAME "$DEPLOY_NETWORK_NAME"
   if [[ $DEPLOY_API_URL == http://* ]]; then
     check_endpoint "$DEPLOY_API_URL" "$http_deployment_endpoint_digest"
@@ -165,7 +167,7 @@ deploy_batch() {
 
 # 防止旧 imports 或演示变量进入正式请求子进程。
 unset "${!PRODUCTION_@}"
-unset ANONYMOUS_PULL DEPLOY_{NETWORK_GATEWAY,AUTH_EMAIL,{WEB,CLIENT,HUB,WEB_VUE}_IP_ADDRESS} SUBNET
+unset ANONYMOUS_PULL DEPLOY_{AUTH_EMAIL,{WEB,CLIENT,HUB,WEB_VUE}_IP_ADDRESS} SUBNET
 
 # 只使用本次按钮事件的只读提交，不跟随构建期间的新提交。
 check_source

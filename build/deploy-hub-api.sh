@@ -5,7 +5,7 @@ set -euo pipefail
 # Hub-API 部署脚本
 #
 # 通过 HTTP POST 触发远程部署 API
-# 所有配置通过环境变量传入 (由 GitHub Actions Secrets 提供)
+# 所有配置通过环境变量传入 (由正式配置或 GitHub Actions Secrets 提供)
 #
 # 正式请求通过独立通道输出脱敏日志，其他调用仅输出服务名、状态和结果。
 #
@@ -62,14 +62,7 @@ fi
 
 TAG="${IMAGE_TAG##*:}"
 IMAGE_NAME="${IMAGE_TAG%:*}"
-# 正式调用固定由 Docker 分配。非正式调用保留已有显式参数。
-if [[ ${DEPLOY_REQUEST:-} == true ]]; then
-  unset DEPLOY_AUTH_EMAIL DEPLOY_NETWORK_GATEWAY DEPLOY_HUB_IP_ADDRESS
-fi
-unset SUBNET
-if [[ -n ${DEPLOY_NETWORK_GATEWAY:-} ]]; then
-  export SUBNET="${DEPLOY_NETWORK_GATEWAY%.*}.0"
-fi
+prepare_deployment_network DEPLOY_HUB_IP_ADDRESS || exit 1
 
 # jq 把纯空白输入和连续多个值都当作合法输入，所以要求恰好是一个 JSON 对象。
 is_single_object() { printf '%s' "$1" | jq -e -s 'length == 1 and (.[0] | type) == "object"' > /dev/null 2>&1; }

@@ -32,6 +32,30 @@ valid_deployment_token() {
   [[ -n $1 && ! $1 =~ [[:space:][:cntrl:]] ]]
 }
 
+# Docker.Admin 的网络接口在纯 IPv4 网络地址后追加 /24，正式配置只校验，不推算。
+valid_production_network() {
+  jq -ne '
+    def address: select(type == "string" and test("^(0|[1-9][0-9]{0,2})([.](0|[1-9][0-9]{0,2})){3}\\z"))
+      | split(".") | map(tonumber) | select(all(. <= 255));
+    (env.DEPLOY_NETWORK_SUBNET | address) as $subnet |
+    (env.DEPLOY_NETWORK_GATEWAY | address) as $gateway |
+    $subnet[0] > 0 and $subnet[0] != 127 and $subnet[0] < 224 and
+    $subnet[3] == 0 and $gateway[:3] == $subnet[:3] and $gateway[3] > 0 and $gateway[3] < 255
+  ' >/dev/null 2>&1
+}
+
+prepare_deployment_network() {
+  unset SUBNET
+  if [[ ${DEPLOY_REQUEST:-} == true ]]; then
+    valid_production_network || { echo '[ERROR] DEPLOY_NETWORK_SUBNET 或 DEPLOY_NETWORK_GATEWAY 无效' >&2; return 1; }
+    unset DEPLOY_AUTH_EMAIL "$1"
+    export SUBNET="$DEPLOY_NETWORK_SUBNET"
+  elif [[ -n ${DEPLOY_NETWORK_GATEWAY:-} ]]; then
+    # 仅保留演示及旧显式调用的网关处理方式。
+    export SUBNET="${DEPLOY_NETWORK_GATEWAY%.*}.0"
+  fi
+}
+
 check_request_parameters() {
   local field value
   if ! valid_deployment_token "${DEPLOY_API_KEY:-}"; then

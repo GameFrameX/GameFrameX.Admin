@@ -10,7 +10,7 @@ export CNB_BRANCH_SHA=$CNB_COMMIT CNB_IS_RETRY=false
 export DEPLOY_OPERATOR_ID=123
 export DEPLOY_API_URL=https://production.invalid/createAndStart DEPLOY_API_KEY=private-marker
 export DEPLOY_AUTH_USERNAME=reader DEPLOY_AUTH_PASSWORD=private-marker
-export DEPLOY_NETWORK_NAME=production-test
+export DEPLOY_NETWORK_NAME=production-test DEPLOY_NETWORK_SUBNET=192.0.2.0 DEPLOY_NETWORK_GATEWAY=192.0.2.37
 for name in WEB CLIENT HUB WEB_VUE; do
   export "DEPLOY_${name}_CONTAINER_NAME=production-$name"
   export "DEPLOY_${name}_PORTS={}" "DEPLOY_${name}_VOLUMES={}"
@@ -58,12 +58,13 @@ curl() {
   echo "mock-request $IMAGE_TAG" >&3
   jq -e '(.ImageName + ":" + .Tag) == env.IMAGE_TAG and .Tag == env.CNB_COMMIT and
     .Auth == {Username:"reader", Password:"private-marker", Registry:"docker.cnb.cool"} and
-    .NetworkConfig == {Name:env.DEPLOY_NETWORK_NAME, IsRecreate:false} and
+    .NetworkConfig == {Name:env.DEPLOY_NETWORK_NAME, Subnet:env.DEPLOY_NETWORK_SUBNET, Gateway:env.DEPLOY_NETWORK_GATEWAY, IsRecreate:false} and
     .ContainerName == ({
       "web-api":env.DEPLOY_WEB_CONTAINER_NAME, "client-api":env.DEPLOY_CLIENT_CONTAINER_NAME,
       "hub-api":env.DEPLOY_HUB_CONTAINER_NAME, "web-vue":env.DEPLOY_WEB_VUE_CONTAINER_NAME
     }[.ImageName | split("/") | last])' >/dev/null || exit 96
   local status=200
+  if [[ $IMAGE_TAG == */web-api:* ]]; then status=${FIRST_RESULT:-200}; fi
   if [[ $IMAGE_TAG == */client-api:* ]]; then
     echo private-marker >&2
     status=${SECOND_RESULT:-200}
@@ -198,7 +199,7 @@ overrides=(
   DEPLOY_WEB_VUE_PORTS='{}{}' DEPLOY_WEB_VUE_ENVIRONMENTS='{}'
   DEPLOY_API_URL=http://production.invalid/path DEPLOY_NETWORK_NAME=demo DEPLOY_HUB_ENVIRONMENTS='{}'
 )
-parameters=(DEPLOY_{OPERATOR_ID,API_URL,API_KEY,AUTH_USERNAME,AUTH_PASSWORD,NETWORK_NAME}
+parameters=(DEPLOY_{OPERATOR_ID,API_URL,API_KEY,AUTH_USERNAME,AUTH_PASSWORD,NETWORK_NAME,NETWORK_SUBNET,NETWORK_GATEWAY}
             DEPLOY_{WEB,CLIENT,HUB,WEB_VUE}_{CONTAINER_NAME,PORTS,VOLUMES,ENVIRONMENTS})
 for action in validate release; do
   # 即使旧字段全部有效，任何新字段缺失也必须在推送前失败。
@@ -216,13 +217,13 @@ for action in validate release; do
 done
 output=$(
   for parameter in "${parameters[@]}"; do export "PRODUCTION_${parameter#DEPLOY_}=demo"; done
-  export DEPLOY_AUTH_REGISTRY=demo.invalid DEPLOY_REQUEST=false DEPLOY_NETWORK_GATEWAY=10.8.0.1
+  export DEPLOY_AUTH_REGISTRY=demo.invalid DEPLOY_REQUEST=false SUBNET=10.8.0.0
   export DEPLOY_AUTH_EMAIL=demo@example.invalid DEPLOY_{WEB,CLIENT,HUB,WEB_VUE}_IP_ADDRESS=10.8.0.2
   export IMAGE_TAG=demo.invalid/demo:demo TAG=demo IMAGE_NAME=demo
   run_case release 2>&1
 )
 [[ $(printf '%s\n' "$output" | grep -c mock-request) == 4 && $output != *private-marker* && $output != *.invalid* ]]
-echo 'PASS 22 项新字段逐一缺失、仅旧配置拒绝、旧值冲突与演示参数隔离'
+echo 'PASS 24 项新字段逐一缺失、仅旧配置拒绝、旧值冲突与演示参数隔离'
 for parameter in "${parameters[@]}"; do
   overrides+=("$parameter=")
 done
@@ -242,6 +243,10 @@ for point in web-api web-vue; do
   [[ $(grep -c '已受理 HTTP 200 健康未核验' < <(printf '%s\n' "$output")) == 4 && $(grep -c ' sha256:' < <(printf '%s\n' "$output")) == 4 ]]
   [[ $output != *部署成功* && $output != *private-marker* ]]
 done
+if output=$(FIRST_RESULT=400 run_case release 2>&1); then exit 1; fi
+[[ $(printf '%s\n' "$output" | grep -c mock-push) == 4 && $(printf '%s\n' "$output" | grep -c mock-request) == 1 ]]
+[[ $output == *"web-api 未知 HTTP 400"* && $(printf '%s\n' "$output" | grep -c '未发 健康未核验') == 3 ]]
+echo 'PASS 首次请求 400 后停止，其余三个未发'
 for failure in 400 500 timeout 301 302 303 307 308; do
   if output=$(fixture_script=$http_script DEPLOY_API_URL=$sample SECOND_RESULT=$failure ADVANCE_AFTER=client-api run_case release 2>&1); then exit 1; fi
   [[ $output == *批次失败* && $output == *"client-api 后 main 已推进至"* && $(printf '%s\n' "$output" | grep -c mock-request) == 2 ]]

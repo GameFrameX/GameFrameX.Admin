@@ -11,7 +11,7 @@ problem = {
     "title": "Validation failed", "errors": {"ports": ["invalid port"], "volumes": ["missing path"]},
     "nested": [{"X-Signature": "signature-value", "Password": "unknown-password", "Authorization": "Bearer hidden-token",
                 "connectionString": "Server=machine;Password=database-value", "environments": {"CUSTOM": "unknown-value"}}],
-    "echo": ["fixture", "reader", "private-marker", "hidden-cookie", "unknown-password", "database-value",
+    "echo": ["192.0.2.0/24", "192.0.2.37", "fixture", "reader", "private-marker", "hidden-cookie", "unknown-password", "database-value",
              "secret-elsewhere", "signature-value", "unknown-value", "Bearer other-token", "pwd=inline-value"],
     "message": "bad\n::error::spoof\r##vso[task.complete]\u001b[2J\u2028[DEPLOY] HTTP 200\n"
 }
@@ -23,7 +23,7 @@ for failure, payload in [("", '{"result":"accepted"}'), ("400", json.dumps(probl
                                      OTHER_SECRET="secret-elsewhere"), capture_output=True, text=True)
     output = result.stdout + result.stderr
     assert result.returncode == (1 if failure else 0)
-    for forbidden in ("private-marker", "reader", ".invalid", "hidden-cookie", "signature-value", "unknown-password",
+    for forbidden in ("192.0.2.", "private-marker", "reader", ".invalid", "hidden-cookie", "signature-value", "unknown-password",
                       "hidden-token", "database-value", "secret-elsewhere", "other-token", "inline-value", "unknown-value",
                       "private-text", "fixture", "::error", "##vso", "\x1b", "\u2028"):
         assert forbidden not in output, forbidden
@@ -50,6 +50,7 @@ for failure, payload in [("", '{"result":"accepted"}'), ("400", json.dumps(probl
         assert inferred["Content-Length"]["value"] > 0
         body = request["body"]
         assert set(body) == {"ImageName", "Tag", "Auth", "IsRecreate", "NetworkConfig", "ContainerName", "ports", "volumes", "environments"}
+        assert body["NetworkConfig"] == {"Name": marker, "Subnet": marker, "Gateway": marker, "IsRecreate": False}
         assert body["Auth"]["Password"] == marker and set(body["environments"].values()) == {marker}
         if index == 1 and failure == "timeout":
             assert response["transportError"]["code"] == 28 and response["durationSeconds"] == 180.001
