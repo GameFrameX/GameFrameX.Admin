@@ -1,6 +1,6 @@
 <template>
   <div>
-    <section v-if="navigationAccess !== 'ready' || (application.loadFailed && route.path !== '/login')" class="p-4" role="status" data-testid="route-access">
+    <section v-if="navigationAccess === 'checking' || navigationAccess === 'failed' || (application.loadFailed && route.path !== '/login')" class="p-4" role="status" data-testid="route-access">
       <template v-if="navigationAccess === 'failed' || application.loadFailed">
         <p>{{ t('applicationContext.failed') }}</p>
         <Button :label="t('applicationContext.retry')" @click="retryNavigation" />

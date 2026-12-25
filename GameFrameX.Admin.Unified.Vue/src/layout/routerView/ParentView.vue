@@ -1,14 +1,14 @@
 <template>
   <div class="layout-parent">
     <ApplicationEmpty v-if="application.loadFailed"/>
-    <router-view v-if="application.ready && !application.loading" v-slot="{ Component }">
+    <router-view v-if="navigationAccess === 'ready' && application.ready && !application.loading" v-slot="{ Component }">
       <transition :name="setTransitionName" mode="out-in">
         <keep-alive :key="application.revision" :include="getKeepAliveNames">
           <component :is="Component" :key="state.refreshRouterViewKey" class="w100" v-show="!isIframePage"/>
         </keep-alive>
       </transition>
     </router-view>
-    <transition v-if="application.ready && !application.loading" :key="application.revision" :name="setTransitionName" mode="out-in">
+    <transition v-if="navigationAccess === 'ready' && application.ready && !application.loading" :key="application.revision" :name="setTransitionName" mode="out-in">
       <Iframes class="w100" v-show="isIframePage" :refreshKey="state.iframeRefreshKey" :name="setTransitionName"
                :list="state.iframeList"/>
     </transition>
@@ -17,6 +17,7 @@
 
 <script setup lang="ts" name="layoutParentView">
 import {defineAsyncComponent, computed, reactive, nextTick, watch, onMounted} from 'vue';
+import {navigationAccess} from '../../router';
 import {useRoute, useRouter} from 'vue-router';
 import {storeToRefs} from 'pinia';
 import {useKeepAliveNamesStore} from '../../stores/keepAliveNames';

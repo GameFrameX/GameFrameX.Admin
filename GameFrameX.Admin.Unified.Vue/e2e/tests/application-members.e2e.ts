@@ -47,7 +47,14 @@ async function createApplication(page: Page, name: string) {
   await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toBeEnabled();
   await applications(page);
   await expect(page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: '当前应用', exact: true })).toBeVisible();
-  return String(envelope.data.id ?? envelope.data.Id);
+  const applicationId = envelope.data.id ?? envelope.data.Id;
+  expect(typeof applicationId).toBe('string');
+  const header = page.getByRole('columnheader', { name: '应用 ID', exact: true });
+  const cell = page.getByRole('row').filter({ hasText: name }).getByRole('cell').first();
+  await expect(header).toHaveCSS('text-align', 'right');
+  await expect(cell).toHaveCSS('text-align', 'right');
+  await expect(cell).toHaveText(applicationId);
+  return applicationId;
 }
 async function selectApplication(page: Page, name: string) {
   await applications(page);
@@ -96,22 +103,24 @@ async function grantAdministrator(page: Page, accountId: string, account: string
   await expect(page.getByRole('row').filter({ hasText: account })).toBeVisible();
 }
 
-test('应用与成员：真实创建、跨应用授予、已有会话切换及单应用撤权', async ({ page, browser }) => {
+test('应用与成员：真实创建、跨应用授予、已有会话切换及单应用撤权', async ({ page: initialPage, browser }) => {
   test.skip(process.env.E2E_APPLICATION_MEMBERS_ISOLATED !== '1', '仅在显式启用的独占新库运行成员写入验收');
   test.setTimeout(360_000);
   expect(process.env.E2E_ACCOUNT, '必须提供独占新库账号').toBeTruthy();
   expect(process.env.E2E_SUPERADMIN_ACCOUNT).toBeTruthy();
   const account = process.env.E2E_ACCOUNT!;
   const evidence: RequestEvidence[] = [];
-  recordRequests(page, 'existing-account', evidence);
-  await signIn(page, account, process.env.E2E_PASSWORD!);
-  await applications(page);
-  await expect(page.getByText('尚未获得应用授权，请联系应用管理员。', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '应用成员', exact: true })).toHaveCount(0);
-  await shot(page, 'zero-authorized-applications');
+  recordRequests(initialPage, 'existing-account', evidence);
+  await signIn(initialPage, account, process.env.E2E_PASSWORD!);
+  await applications(initialPage);
+  await expect(initialPage.getByText('尚未获得应用授权，请联系应用管理员。', { exact: true })).toBeVisible();
+  await expect(initialPage.getByRole('link', { name: '应用成员', exact: true })).toHaveCount(0);
+  await shot(initialPage, 'zero-authorized-applications');
 
   const context = await browser.newContext({ baseURL: process.env.E2E_APP_URL, locale: 'zh-CN', storageState: { cookies: [], origins: [] } });
   const owner = await context.newPage();
+  const page = await browser.newPage({ baseURL: process.env.E2E_APP_URL, locale: 'zh-CN', storageState: { cookies: [], origins: [] } });
+  recordRequests(page, 'fresh-login', evidence);
   recordRequests(owner, 'application-owner', evidence);
   try {
     await signIn(owner, process.env.E2E_SUPERADMIN_ACCOUNT!, process.env.E2E_SUPERADMIN_PASSWORD!);
@@ -130,6 +139,24 @@ test('应用与成员：真实创建、跨应用授予、已有会话切换及�
     await grantAdministrator(owner, accountId, account, applicationA);
     await shot(owner, 'application-A-member-granted');
     const applicationB = await createApplication(owner, nameB);
+    // 从无历史偏好的登录态核对默认应用，B 此时尚未授权。
+    await initialPage.close();
+    await signIn(page, account, process.env.E2E_PASSWORD!);
+    await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText(nameA);
+    const sidebar = await page.locator('.p-panelmenu').first().elementHandle();
+    await applications(page);
+    expect(await sidebar?.evaluate(element => element.isConnected)).toBe(true);
+    await expect(page.getByRole('row').filter({ hasText: nameB })).toHaveCount(0);
+    await expect(page.getByRole('cell', { name: applicationA, exact: true })).toBeVisible();
+    await shot(page, 'authorized-A-only');
+    const allowed = apiResponse(page, 'applicationMember/page');
+    await navigateByMenu(page, '应用成员', '系统');
+    const request = (await allowed).request();
+    const forbidden = await page.request.post(request.url(), {
+      headers: { authorization: request.headers().authorization },
+      data: { ...request.postDataJSON(), applicationId: applicationB },
+    });
+    expect(forbidden.status()).toBe(404);
     await grantAdministrator(owner, accountId, account, applicationB);
     await shot(owner, 'application-B-member-granted');
     const roleRevoked = apiResponse(owner, 'applicationMember/revoke');
@@ -188,6 +215,7 @@ test('应用与成员：真实创建、跨应用授予、已有会话切换及�
     await shot(page, 'B-membership-unaffected');
   } finally {
     await test.info().attach('application-member-requests', { body: Buffer.from(JSON.stringify(evidence, null, 2)), contentType: 'application/json' });
+    await page.close();
     await context.close();
   }
 });

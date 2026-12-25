@@ -103,8 +103,8 @@ export function formatTwoStageRoutes(arr: any) {
     return newArr;
 }
 
-// 核权期间整个壳（包括传送到 body 的对话框）离开 DOM。仅最新的已提交导航可以恢复它。
-export const navigationAccess = ref<'checking' | 'failed' | 'ready'>('ready');
+// 普通导航仅卸载旧内容，首次加载和历史跳转隐藏整个布局。仅最新的已提交导航可以恢复它。
+export const navigationAccess = ref<'checking' | 'navigating' | 'failed' | 'ready'>('ready');
 let pendingRoute: RouteLocationNormalized | undefined;
 let retryPath = '';
 // 更新动态匹配器后 Vue Router 会重新进入守卫。只交接本次重定向的已核验记录。
@@ -129,7 +129,7 @@ window.addEventListener('pageshow', event => {
 });
 
 // 路由加载前
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
     NProgress.configure({showSpinner: false});
     if (to.meta.title) NProgress.start();
     const rematch = verifiedRematch;
@@ -155,14 +155,17 @@ router.beforeEach(async (to) => {
     const {routesList} = storeToRefs(storesRoutesList);
     const requestRoutes = useThemeConfigStore(pinia).themeConfig.isRequestRoutes;
     // 显式切换应用时，菜单重建本身会跳转至选择页。
-    if (application.loading && navigationAccess.value !== 'checking' && to.path !== '/application-context') return false;
+    if (application.loading && navigationAccess.value === 'ready' && to.path !== '/application-context') return false;
     const alreadyVerified = rematch && to.redirectedFrom === rematch.origin && to.fullPath === rematch.path
         && to.matched.at(-1) === rematch.record && application.revision === rematch.revision && application.ready && !application.loading;
     const bootstrap = routesList.value.length === 0;
     const contextPage = to.path === '/application-context';
     const verifyContextPage = !!application.selectedApplicationId && !application.loading;
     if (!alreadyVerified && (bootstrap || (requestRoutes && (!contextPage || verifyContextPage)))) {
-        navigationAccess.value = 'checking';
+        const preserveLayout = !bootstrap && from.path !== '/login' && from.matched.length > 0
+            && window.location.hash.slice(1) === from.fullPath && to.fullPath !== from.fullPath
+            && (navigationAccess.value === 'ready' || navigationAccess.value === 'navigating');
+        navigationAccess.value = preserveLayout ? 'navigating' : 'checking';
         retryPath = to.fullPath;
         await nextTick();
         if (pendingRoute !== to) return false;
@@ -210,7 +213,7 @@ router.beforeEach(async (to) => {
 
 // 懒加载页面也可能在核权完成后加载失败，保持整壳隐藏并开放重试。
 router.onError((_error, to) => {
-    if (pendingRoute === to && navigationAccess.value === 'checking') {
+    if (pendingRoute === to && navigationAccess.value !== 'ready') {
         retryPath = to.fullPath;
         navigationAccess.value = 'failed';
     }
