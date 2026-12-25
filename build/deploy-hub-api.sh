@@ -86,11 +86,11 @@ BODY="$(
     Password: $ENV.DEPLOY_AUTH_PASSWORD,
     Registry: $ENV.DEPLOY_AUTH_REGISTRY
   } + (if ($ENV.DEPLOY_AUTH_EMAIL // "") != "" then {Email: $ENV.DEPLOY_AUTH_EMAIL} else {} end)),
-  NetworkConfig: ({
-    Name: $ENV.DEPLOY_NETWORK_NAME,
-    IsRecreate: false
-  } + (if $ENV.SUBNET then {Subnet: $ENV.SUBNET, Gateway: $ENV.DEPLOY_NETWORK_GATEWAY} else {} end)
-    + (if ($ENV.DEPLOY_HUB_IP_ADDRESS // "") != "" then {IpAddress: $ENV.DEPLOY_HUB_IP_ADDRESS} else {} end)),
+  NetworkConfig: ({Name: $ENV.DEPLOY_NETWORK_NAME} + (if $ENV.DEPLOY_REQUEST == "true" then {} else
+    {IsRecreate: false}
+    + (if $ENV.SUBNET then {Subnet: $ENV.SUBNET, Gateway: $ENV.DEPLOY_NETWORK_GATEWAY} else {} end)
+    + (if ($ENV.DEPLOY_HUB_IP_ADDRESS // "") != "" then {IpAddress: $ENV.DEPLOY_HUB_IP_ADDRESS} else {} end)
+  end)),
   ContainerName: $ENV.DEPLOY_HUB_CONTAINER_NAME,
   ports: ($ENV.DEPLOY_HUB_PORTS | fromjson),
   volumes: ($ENV.DEPLOY_HUB_VOLUMES | fromjson),

@@ -55,9 +55,7 @@ scalars = {
   'DEPLOY_API_KEY' => 'private-marker._~+/==',
   'DEPLOY_AUTH_USERNAME' => 'reader+fixture',
   'DEPLOY_AUTH_PASSWORD' => 'private-marker:%$#\\ "引号"  ',
-  'DEPLOY_NETWORK_NAME' => 'Fixture.NET_1',
-  'DEPLOY_NETWORK_SUBNET' => '203.0.113.0',
-  'DEPLOY_NETWORK_GATEWAY' => '203.0.113.73'
+  'DEPLOY_NETWORK_NAME' => 'Fixture.NET_1'
 }
 services.each { |service| scalars["DEPLOY_#{service}_CONTAINER_NAME"] = "Fixture.#{service}" }
 authentication = %w[DEPLOY_AUTH_USERNAME DEPLOY_AUTH_PASSWORD]
@@ -72,7 +70,7 @@ raise unless compact == single_lines
 document = block_document(scalars.merge(objects.transform_values { |value| JSON.pretty_generate(value) }))
 blocks = YAML.safe_load(document)
 windows = YAML.safe_load(document.gsub("\n", "\r\n"))
-raise unless blocks.size == 24 && blocks == windows && blocks.slice(*scalars.keys) == scalars
+raise unless blocks.size == 22 && blocks == windows && blocks.slice(*scalars.keys) == scalars
 raise unless objects.keys.all? { |key| blocks.fetch(key).include?("\n") }
 
 setup = File.read('build/test-production.sh').split('# 仅从标准输入读取', 2).first
@@ -115,9 +113,7 @@ def verify_requests(setup, parameters, services, objects)
     raise unless request['ImageName'] == "docker.cnb.cool/gameframex/gameframex.admin/production/#{image}"
     raise unless request['Tag'] == 'a' * 40 && request['IsRecreate'] == true
     raise unless request['ContainerName'] == parameters.fetch("DEPLOY_#{service}_CONTAINER_NAME")
-    raise unless request['NetworkConfig'] == {'Name' => parameters.fetch('DEPLOY_NETWORK_NAME'),
-                                              'Subnet' => parameters.fetch('DEPLOY_NETWORK_SUBNET'),
-                                              'Gateway' => parameters.fetch('DEPLOY_NETWORK_GATEWAY'), 'IsRecreate' => false}
+    raise unless request['NetworkConfig'] == {'Name' => parameters.fetch('DEPLOY_NETWORK_NAME')}
     raise unless request['Auth'] == {'Username' => parameters.fetch('DEPLOY_AUTH_USERNAME'),
                                      'Password' => parameters.fetch('DEPLOY_AUTH_PASSWORD'), 'Registry' => 'docker.cnb.cool'}
     %w[PORTS VOLUMES ENVIRONMENTS].each do |field|
@@ -156,16 +152,10 @@ invalid << [{'DEPLOY_HUB_ENVIRONMENTS' => compact['DEPLOY_HUB_ENVIRONMENTS'].sub
 end
 authentication.each { |field| invalid << [{field => " \n\t "}, field] }
 invalid << [{'DEPLOY_API_KEY' => 'private-marker second'}, 'DEPLOY_API_KEY']
-['', ' ', '203.0.113.0/24', '203.0.113.1', '203.0.113.00', '203.0.112.0', '203.0.113.0 ', '::'].each do |value|
-  invalid << [{'DEPLOY_NETWORK_SUBNET' => value}, 'DEPLOY_NETWORK_SUBNET']
-end
-['', ' ', '203.0.113.0', '203.0.113.255', '203.0.113.256', '203.0.113.01', '203.0.113.1/24', '198.51.100.1', '::1'].each do |value|
-  invalid << [{'DEPLOY_NETWORK_GATEWAY' => value}, 'DEPLOY_NETWORK_GATEWAY']
-end
 invalid.each do |changes, reason|
   %w[validate release].each { |action| run_configuration(setup, blocks.merge(changes), action, reason) }
 end
-puts "PASS 24 项 YAML |-、单行、CRLF 四请求等价，认证多行、转义与空格保真，#{invalid.size * 2} 项非法输入及脱敏检查"
+puts "PASS 22 项 YAML |-、单行、CRLF 四请求等价，认证多行、转义与空格保真，#{invalid.size * 2} 项非法输入及脱敏检查"
 
 # 前端直接使用配置值。模拟 curl 已独立核对部署接口和 Bearer 头。
 raise unless stages.first.fetch('script').split.include?('nodejs')

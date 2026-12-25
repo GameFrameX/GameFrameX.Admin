@@ -64,13 +64,13 @@ for service, prefix in (("web-api", "WEB"), ("client-api", "CLIENT"), ("hub-api"
         network = {"Name": "fixture", "IsRecreate": False}
         authentication = {"Username": "reader", "Password": "fixture", "Registry": "registry.invalid"}
         if mode == "production":
-            network.update(Subnet="198.51.100.0", Gateway="198.51.100.254")
+            network = {"Name": "fixture"}
         if mode == "explicit":
             network.update(Subnet="10.8.0.0", Gateway="10.8.0.1", IpAddress="10.8.0.2")
             authentication.update(Email="reader@example.invalid")
         assert body["NetworkConfig"] == network and body["Auth"] == authentication
     invalid_values = {f"DEPLOY_{prefix}_{field}": '{"private-marker":42}' for field in mappings}
-    for name in ("DEPLOY_NETWORK_SUBNET", "DEPLOY_NETWORK_GATEWAY", "DEPLOY_API_KEY", "DEPLOY_API_URL", "DEPLOY_NETWORK_NAME", f"DEPLOY_{prefix}_CONTAINER_NAME"):
+    for name in ("DEPLOY_API_KEY", "DEPLOY_API_URL", "DEPLOY_NETWORK_NAME", f"DEPLOY_{prefix}_CONTAINER_NAME"):
         invalid_values[name] = "private-marker\r\nsecond"
     for name, value in invalid_values.items():
         invalid = {**environment, name: value}
@@ -78,7 +78,7 @@ for service, prefix in (("web-api", "WEB"), ("client-api", "CLIENT"), ("hub-api"
                                  "offline", f"build/deploy-{service}.sh"], env=invalid, capture_output=True)
         assert result.returncode == 1 and name.encode() in result.stderr
         assert b"private-marker" not in result.stderr + result.stdout and not result.stdout
-print("PASS 四脚本 12 组显式兼容、缺省、正式显式网络与动态地址，逐键核对请求体")
+print("PASS 四脚本 12 组显式兼容、缺省、正式仅传网络名与动态地址，逐键核对请求体")
 
 # 同一离线入口先 build，再按构建结果决定是否 release。通过父进程标记核验 wait。
 simulation = r'''
