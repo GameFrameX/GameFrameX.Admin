@@ -443,18 +443,22 @@ public sealed class GameUserPayTests
         }
     }
 
-    [Fact]
-    public async Task Report_UnknownOrder_ToleratedAndRecorded()
+    [Theory]
+    [InlineData("pay_unknown")]
+    [InlineData("PO-ordinary-8004")]
+    public async Task Report_UnknownOrder_ToleratedAndRecorded(string orderId)
     {
         using (var db = new ClientApiTestDb())
         {
             var controller = CreateController(db, new FakePayReceiptVerifier(), userId: 7302);
 
             var root = ClientApiResultReader.Read(await controller.Report(
-                                                      MakeReport(7302, "pay_unknown", 199)));
+                                                      MakeReport(7302, orderId, 199)));
             Assert.Equal(0, ClientApiResultReader.Code(root));
 
-            var row = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == "pay_unknown");
+            var row = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == orderId);
+            Assert.Equal(orderId, row.ReportKey);
+            Assert.Null(row.PaymentState);
             Assert.Equal("7302", row.AccountId);
             Assert.Equal("sku.gem", row.ProductId);
             Assert.Equal(199, row.RealMoney);

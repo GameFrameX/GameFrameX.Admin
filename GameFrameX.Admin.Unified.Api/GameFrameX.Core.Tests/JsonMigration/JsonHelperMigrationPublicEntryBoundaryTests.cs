@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 using GameFrameX.Foundation.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
+using GameFrameX.Client.Api.GameOrder.Fulfillment;
 using GameFrameX.Email.TencentSes;
 
 namespace GameFrameX.Core.Tests.JsonMigration;

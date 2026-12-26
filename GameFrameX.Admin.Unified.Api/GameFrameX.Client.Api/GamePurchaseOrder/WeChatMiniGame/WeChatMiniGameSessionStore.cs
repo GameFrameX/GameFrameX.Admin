@@ -79,7 +79,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
                 ExpiresAt = expiresAt,
             }).ExecuteCommandAsync(cancellationToken);
         }
-        catch (Exception ex) when (Services.PurchaseOrderService.IsUniqueViolation(ex))
+        catch (Exception ex) when (GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderService.IsUniqueViolation(ex))
         {
             var winner = await FindAsync();
             if (winner == null || winner.UserId != userId) { throw new InvalidOperationException("渠道会话绑定冲突", ex); }

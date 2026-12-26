@@ -1,5 +1,5 @@
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
@@ -97,12 +97,11 @@ public sealed class PaymentConfigVersionTests
                 Assert.Equal(original.AppKey, source.FindBound(app, 7001, 7001, "sandbox", original.VersionId)?.AppKey);
                 Assert.Null(source.FindBound(app, 7001, 7001, "release", original.VersionId));
                 Assert.Null(source.FindBound(app, 7001, 7002, "sandbox", original.VersionId));
-                db.InitBusinessTables(typeof(GamePurchaseOrderEntity));
+                db.InitBusinessTables(typeof(GameOrderEntity));
                 var order = WeChatMiniGameDeliveryTests.NewOrder();
                 order.ApplicationId = app;
-                order.ClientRequestId = "00000000-0000-4000-8000-000000000093";
-                order.IntentDigest = order.CatalogVersion = order.ProductType = order.GrantDigest = "fixture";
-                order.GrantSpecJson = "{}";
+                order.CatalogVersion = order.ProductType = order.GrantDigest = "fixture";
+                order.Content = "{}";
                 order.PaymentState = "pendingPayment";
                 order.DeliveryState = order.RefundState = "none";
                 order.ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
@@ -113,7 +112,7 @@ public sealed class PaymentConfigVersionTests
                 Assert.Contains(push, x => x.MessagePushToken == original.MessagePushToken);
                 Assert.Contains(push, x => x.MessagePushToken == current.MessagePushToken);
                 Assert.All(push, x => Assert.True(string.IsNullOrEmpty(x.AppKey)));
-                await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == order.Id).ExecuteCommandAsync();
+                await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == order.Id).ExecuteCommandAsync();
                 Assert.DoesNotContain(source.PushCredentials(app, 7001), x => x.MessagePushToken == original.MessagePushToken);
                 package.PackageKind = PackageKindEnum.Master;
                 await db.MainDb.Updateable(package).ExecuteCommandAsync();

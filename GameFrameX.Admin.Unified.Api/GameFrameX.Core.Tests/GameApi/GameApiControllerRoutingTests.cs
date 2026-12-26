@@ -47,7 +47,7 @@ public class GameApiControllerRoutingTests
                 var definition = action.GetBaseDefinition();
                 if (definition.DeclaringType == typeof(Controller)
                     && definition.Name == nameof(Controller.OnActionExecutionAsync)) { continue; }
-                var hasVerb = action.GetCustomAttribute<HttpPostAttribute>() != null
+                var hasVerb = action.IsDefined(typeof(HttpPostAttribute))
                               || action.GetCustomAttribute<HttpGetAttribute>() != null
                               || action.GetCustomAttribute<HttpPutAttribute>() != null;
                 if (!hasVerb)

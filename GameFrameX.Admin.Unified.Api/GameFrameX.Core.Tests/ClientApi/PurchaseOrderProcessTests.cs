@@ -9,9 +9,9 @@ using GameFrameX.Core.Service.Business;
 using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
-using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GameOrder.Fulfillment;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.GameApi;
@@ -100,40 +100,38 @@ public sealed class PurchaseOrderProcessTests
                     snapshot.MerchantFingerprint = PaymentVersions.Fingerprint(config.PayChannel, json);
                     await db.MainDb.Updateable(snapshot).ExecuteCommandAsync();
                 }
-                var orders = new List<GamePurchaseOrderEntity>();
+                var orders = new List<GameOrderEntity>();
                 foreach (var sku in new[] { "100121", "100122" })
                 {
-                    var offer = sku == "100121" ? "offer_AdvancedBattlePass" : "offer_AdvancedBattlePassAndLevels";
-                    var create = PurchaseOrderTestContext.Create(Guid.NewGuid().ToString(), sku, offer, catalogVersion: version, playerId: sku == "100121" ? "3001" : "3004", seasonId: "season-2026");
+                    var create = PurchaseOrderTestContext.Create(db.TestApplication.Id, sku, playerId: sku == "100121" ? "3001" : "3004");
                     var requestJson = JsonSerializer.Serialize(create);
-                    Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CreatePurchaseOrderRequest>(requestJson.Replace("\"PlayerId\"", "\"roleId\"")));
+                    Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CreateOrderRequest>(requestJson.Replace("\"PlayerId\"", "\"roleId\"")));
                     var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(create));
                     Assert.Equal(create.PlayerId, db.MainDb.Ado.GetString(
-                        "select player_id from game_purchase_order_entity where public_order_id = @id", new { id }));
-                    Assert.Equal(0, db.MainDb.Ado.GetInt("select count(*) from information_schema.columns where table_schema = 'public' and table_name in ('game_purchase_order_entity','game_order_entity','game_purchase_order_page_snapshot_entity','game_order_fulfillment_entity') and column_name = 'role_id'"));
+                        "select player_id from game_order_entity where order_id = @id", new { id }));
+                    Assert.Equal(0, db.MainDb.Ado.GetInt("select count(*) from information_schema.columns where table_schema = 'public' and table_name in ('game_order_entity','game_purchase_order_page_snapshot_entity','game_order_fulfillment_entity') and column_name = 'role_id'"));
                     Assert.Contains("player_id", db.MainDb.Ado.GetString("select indexdef from pg_indexes where indexname = 'idx_game_purchase_order_pending'"));
-                    Assert.Equal(id, PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(create)));
-                    orders.Add(await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(o => o.PublicOrderId == id));
+                    orders.Add(await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(o => o.OrderId == id));
                     Assert.Equal("sandbox", orders.Last().Environment);
                 }
 
                 await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == false)
                     .Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
-                var blocked = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(Guid.NewGuid().ToString(), catalogVersion: version)));
+                var blocked = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
                 Assert.NotEqual(0, blocked.GetProperty(PurchaseProcessFixtureFields.Code).GetInt32());
                 Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db.MainDb, db.TestApplication.Id));
                 var recoveryPage = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.ListPendingOrders(
                     new ListPendingPurchaseOrdersRequest { ProtocolVersion = "1", PlayerId = "3001", AreaId = "2001", PackageId = CommerceTestContext.PackageId })));
-                Assert.Equal(new[] { orders[0].PublicOrderId }, recoveryPage.GetProperty(nameof(PurchaseOrderPageResponse.Items)).EnumerateArray()
+                Assert.Equal(new[] { orders[0].OrderId }, recoveryPage.GetProperty(nameof(PurchaseOrderPageResponse.Items)).EnumerateArray()
                     .Select(item => item.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString()).Order());
                 foreach (var order in orders)
                 {
-                    var query = new QueryPurchaseOrderRequest { ProtocolVersion = "1", PlayerId = order.PlayerId, AreaId = "2001", OrderId = order.PublicOrderId, PackageId = CommerceTestContext.PackageId };
+                    var query = new QueryPurchaseOrderRequest { ProtocolVersion = "1", PlayerId = order.PlayerId, AreaId = "2001", OrderId = order.OrderId, PackageId = CommerceTestContext.PackageId };
                     var recovered = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.QueryOrder(query)));
-                    Assert.Equal(order.PublicOrderId, recovered.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
+                    Assert.Equal(order.OrderId, recovered.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
                     Assert.Equal(order.PlayerId, recovered.GetProperty(nameof(PurchaseOrderSnapshotResponse.PlayerId)).GetString());
                     Assert.False(recovered.TryGetProperty("roleId", out _));
-                    var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false, actualPrice: order.AmountMinor, transactionId: "wx-" + order.ProductId);
+                    var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false, actualPrice: order.Amount, transactionId: "wx-" + order.ProductId);
                     for (int i = 0; i < 20; i++)
                     {
                         var reply = await WeChatMiniGameDeliveryTests.NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature);
@@ -219,14 +217,14 @@ public sealed class PurchaseOrderProcessTests
                                             Trace($"bindings accepted app={db.TestApplication.Id} area=2001 package=7001 environment=sandbox players=3001,3004");
                                             foreach (var item in orders)
                                             {
-                                                var paid = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(x => x.Id == item.Id);
+                                                var paid = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(x => x.Id == item.Id);
                                                 var payment = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync(x => x.PurchaseOrderId == item.Id);
                                                 Assert.Equal(PurchaseOrderPaymentState.Paid, paid.PaymentState);
                                                 Assert.Equal(PurchaseOrderTransactionResult.Confirmed, payment.Result);
                                                 Assert.Equal(paid.ProviderTransactionId, payment.ProviderTransactionId);
-                                                Assert.Equal(paid.AmountMinor, payment.AmountMinor);
+                                                Assert.Equal(paid.Amount, payment.AmountMinor);
                                                 Assert.Equal(paid.Environment, payment.Environment);
-                                                Trace($"order={paid.PublicOrderId} key={paid.FulfillmentKey} payment={payment.Result} amount={payment.AmountMinor} digest={paid.GrantDigest}");
+                                                Trace($"order={paid.OrderId} key={paid.FulfillmentKey} payment={payment.Result} amount={payment.AmountMinor} digest={paid.GrantDigest}");
                                             }
                                             var restarted = crash;
                                             if (fault != "normal")
@@ -266,7 +264,7 @@ public sealed class PurchaseOrderProcessTests
                                             }
                                             Assert.NotEqual(survivor, restarted);
                                             await RouteAsync(restarted);
-                                            var order = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(o => o.Id == orders[1].Id);
+                                            var order = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(o => o.Id == orders[1].Id);
                                             var intent = await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().SingleAsync(o => o.PurchaseOrderId == order.Id);
                                             var digest = (await db.MainDb.Queryable<GameOrderCatalogEntity>().SingleAsync(c => c.CatalogVersion == version)).Digest;
                                             var calls = Enumerable.Range(0, 20).Select(i => wire.SendFulfillAsync(order, intent, digest, i % 2 == 0 ? survivor : restarted, default)).ToArray();
@@ -283,15 +281,15 @@ public sealed class PurchaseOrderProcessTests
                                                     foreach (var original in orders)
                                                     {
                                                         var current = await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().SingleAsync(x => x.PurchaseOrderId == original.Id);
-                                                        var rows = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync(x => x.OrderId == original.GameOrderId);
+                                                        var rows = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync(x => x.OrderId == original.Id);
                                                         var suffix = original.PlayerId == "3001" ? "" : "?userId=18";
                                                         foreach (var node in new[] { survivor, restarted })
                                                         {
                                                             var snapshot = await http.GetFromJsonAsync<JsonElement>(node + "/fixture/state" + suffix);
                                                             var result = await wire.QueryReceiptAsync(original, current, node, default);
                                                             var ack = result.Ack;
-                                                            var orderKey = $"{original.ApplicationId}|{original.Environment}|{original.PublicOrderId}";
-                                                            var receipt = snapshot.GetProperty(PurchaseProcessFixtureFields.Receipts).EnumerateArray().SingleOrDefault(x => x.GetProperty(PurchaseProcessFixtureFields.PublicOrderIdentifier).GetString() == original.PublicOrderId);
+                                                            var orderKey = $"{original.ApplicationId}|{original.Environment}|{original.OrderId}";
+                                                            var receipt = snapshot.GetProperty(PurchaseProcessFixtureFields.Receipts).EnumerateArray().SingleOrDefault(x => x.GetProperty(PurchaseProcessFixtureFields.PublicOrderIdentifier).GetString() == original.OrderId);
                                                             var entry = snapshot.GetProperty(PurchaseProcessFixtureFields.Entries).EnumerateArray().SingleOrDefault(x => x.GetProperty(PurchaseProcessFixtureFields.OrderKey).GetString() == orderKey);
                                                             if (entry.ValueKind == JsonValueKind.Object)
                                                             {
@@ -300,7 +298,7 @@ public sealed class PurchaseOrderProcessTests
                                                             }
                                                             static string Field(JsonElement row, string key) =>
                                                                 row.ValueKind == JsonValueKind.Object && row.TryGetProperty(key, out var value) ? value.ToString() : "-";
-                                                            Trace($"{phase} node={node} order={original.PublicOrderId} player={original.PlayerId} sku={original.ProductId} " +
+                                                            Trace($"{phase} node={node} order={original.OrderId} player={original.PlayerId} sku={original.ProductId} " +
                                                                 $"intent={current.State} attempts={current.AttemptCount} next={current.NextAttemptAt} error={current.LastErrorCode} " +
                                                                 $"ledger={rows} adminReceipt={current.ReceiptId} http={result.HttpStatus} code={ack?.Code} final={ack?.Final} " +
                                                                 $"granted={ack?.Granted} gameReceipt={ack?.ReceiptId} revision={snapshot.GetProperty(PurchaseProcessFixtureFields.Revision)} key={current.FulfillmentKey} " +
@@ -319,13 +317,13 @@ public sealed class PurchaseOrderProcessTests
                                                     Trace($"scan={scan} start now={DateTimeOffset.UtcNow.ToUnixTimeSeconds()} route={restarted}");
                                                     var handled = await dispatch.DispatchDueAsync("after-restart");
                                                     await TraceOrdersAsync($"scan={scan} handled={handled}");
-                                                    if (await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync(x => x.DeliveryState == PurchaseOrderDeliveryState.Settled) == 2) { break; }
+                                                    if (await db.MainDb.Queryable<GameOrderEntity>().CountAsync(x => x.DeliveryState == PurchaseOrderDeliveryState.Settled) == 2) { break; }
                                                 }
                                                 Assert.Equal(2, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-                                                Assert.Equal(2, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync(o => o.DeliveryState == PurchaseOrderDeliveryState.Settled));
+                                                Assert.Equal(2, await db.MainDb.Queryable<GameOrderEntity>().CountAsync(o => o.DeliveryState == PurchaseOrderDeliveryState.Settled));
                                                 foreach (var confirmed in orders)
                                                 {
-                                                    var repeated = WeChatMiniGameDeliveryTests.BuildDeliveryPush(confirmed, false, false, actualPrice: confirmed.AmountMinor, transactionId: "wx-" + confirmed.ProductId);
+                                                    var repeated = WeChatMiniGameDeliveryTests.BuildDeliveryPush(confirmed, false, false, actualPrice: confirmed.Amount, transactionId: "wx-" + confirmed.ProductId);
                                                     var ack = await WeChatMiniGameDeliveryTests.NotifyAsync(db, repeated.Body, repeated.Timestamp, repeated.Nonce, repeated.Signature);
                                                     Assert.Equal(0, ack.Payload.GetProperty(PurchaseProcessFixtureFields.ErrorCode).GetInt32());
                                                 }
@@ -347,14 +345,13 @@ public sealed class PurchaseOrderProcessTests
                                                 var catalogItems = JsonDocument.Parse(catalog).RootElement.GetProperty(PurchaseProcessFixtureFields.Items).EnumerateArray();
                                                 var currency = catalogItems.First(item => item.GetProperty(PurchaseProcessFixtureFields.ProductType).GetString() == "currency" && item.GetProperty(PurchaseProcessFixtureFields.Status).GetString() == "onSale");
                                                 await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == true).Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
-                                                var currencyIntent = PurchaseOrderTestContext.Create(Guid.NewGuid().ToString(), currency.GetProperty(PurchaseProcessFixtureFields.ProductIdentifier).GetString()!,
-                                                    currency.GetProperty(PurchaseProcessFixtureFields.OfferKey).GetString()!, catalogVersion: version, seasonId: null);
+                                                var currencyIntent = PurchaseOrderTestContext.Create(db.TestApplication.Id, currency.GetProperty(PurchaseProcessFixtureFields.ProductIdentifier).GetString()!);
                                                 var thirdId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(currencyIntent));
-                                                var third = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(o => o.PublicOrderId == thirdId);
+                                                var third = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(o => o.OrderId == thirdId);
                                                 await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == false).Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
                                                 await RouteAsync("http://127.0.0.1:1");
                                                 await PurchaseOrderCallbackProcess.ConfirmAsync(postgres, third, keys.PrivateKeyPem, http, stopAfterPayment: true);
-                                                Assert.Equal(PurchaseOrderPaymentState.Paid, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(o => o.Id == third.Id)).PaymentState);
+                                                Assert.Equal(PurchaseOrderPaymentState.Paid, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(o => o.Id == third.Id)).PaymentState);
                                                 Assert.Equal(2, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
                                                 await RouteAsync(restarted);
                                                 await PurchaseOrderCallbackProcess.ConfirmAsync(postgres, third, keys.PrivateKeyPem, http);
@@ -400,7 +397,7 @@ public sealed class PurchaseOrderProcessTests
                                                     Assert.Equal(1, sharedNonceWinners);
                                                     if (!string.IsNullOrWhiteSpace(evidence))
                                                     {
-                                                        var direct = await db.MainDb.Queryable<GamePurchaseOrderEntity>().OrderBy(row => row.Id).ToListAsync();
+                                                        var direct = await db.MainDb.Queryable<GameOrderEntity>().OrderBy(row => row.Id).ToListAsync();
                                                         var transactions = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync();
                                                         var intents = await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().ToListAsync();
                                                         var receipts = afterSpend.GetProperty(PurchaseProcessFixtureFields.Receipts).EnumerateArray().Concat(secondState.GetProperty(PurchaseProcessFixtureFields.Receipts).EnumerateArray()).ToList();
@@ -408,12 +405,12 @@ public sealed class PurchaseOrderProcessTests
                                                         {
                                                             var payment = Assert.Single(transactions, tx => tx.PurchaseOrderId == row.Id);
                                                             var sent = Assert.Single(intents, item => item.PurchaseOrderId == row.Id);
-                                                            var receipt = Assert.Single(receipts, item => item.GetProperty(PurchaseProcessFixtureFields.PublicOrderIdentifier).GetString() == row.PublicOrderId);
+                                                            var receipt = Assert.Single(receipts, item => item.GetProperty(PurchaseProcessFixtureFields.PublicOrderIdentifier).GetString() == row.OrderId);
                                                             Assert.Equal(row.ProviderTransactionId, payment.ProviderTransactionId);
                                                             Assert.Equal(row.ReceiptId, receipt.GetProperty(PurchaseProcessFixtureFields.ReceiptIdentifier).GetString());
                                                             Assert.Equal(PurchaseOrderDeliveryState.Settled, sent.State);
                                                             Assert.Equal(row.FulfillmentKey, sent.FulfillmentKey);
-                                                            return new { row.ProductId, row.PlayerId, row.PublicOrderId, row.AmountMinor, row.Currency, row.ReceiptId, row.DeliveryState,
+                                                            return new { row.ProductId, row.PlayerId, row.OrderId, row.Amount, row.Currency, row.ReceiptId, row.DeliveryState,
                                                                 row.EntitlementRevision, payment.Result, payment.ProviderTransactionId, sent.FulfillmentKey, row.SeasonId };
                                                         }).ToArray();
                                                         Assert.Equal(3, matched.Length);
@@ -428,12 +425,11 @@ public sealed class PurchaseOrderProcessTests
                                                         // 独立新单。仅前四次明确拒绝用签名协议夹具注入，人工补发和回执均走真实双节点。
                                                         await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == true)
                                                             .Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
-                                                        var request = PurchaseOrderTestContext.Create(Guid.NewGuid().ToString(), currency.GetProperty(PurchaseProcessFixtureFields.ProductIdentifier).GetString()!,
-                                                            currency.GetProperty(PurchaseProcessFixtureFields.OfferKey).GetString()!, catalogVersion: version, playerId: "3004", seasonId: null);
+                                                        var request = PurchaseOrderTestContext.Create(db.TestApplication.Id, currency.GetProperty(PurchaseProcessFixtureFields.ProductIdentifier).GetString()!, playerId: "3004");
                                                         var publicId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
-                                                        var manual = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(x => x.PublicOrderId == publicId);
+                                                        var manual = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(x => x.OrderId == publicId);
                                                         Assert.Equal("sandbox", manual.Environment);
-                                                        var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(manual, false, false, actualPrice: manual.AmountMinor, transactionId: "wx-manual-" + manual.ProductId);
+                                                        var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(manual, false, false, actualPrice: manual.Amount, transactionId: "wx-manual-" + manual.ProductId);
                                                         async Task<int> NotifyAsync() => (await WeChatMiniGameDeliveryTests.NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature)).Payload.GetProperty(PurchaseProcessFixtureFields.ErrorCode).GetInt32();
                                                         Assert.Equal(99999, await NotifyAsync());
                                                         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -449,7 +445,7 @@ public sealed class PurchaseOrderProcessTests
                                                             }
                                                             Assert.Equal(4, reject.FulfillCalls);
                                                             Assert.Equal(0, reject.ReceiptCount);
-                                                            var failed = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(x => x.OrderId == manual.GameOrderId);
+                                                            var failed = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(x => x.OrderId == manual.Id);
                                                             Assert.Equal(FulfillmentStatusEnum.Failed, failed.Status);
                                                             Assert.Equal(4, failed.RejectionCount);
                                                             Assert.Equal("retry-exhausted", failed.FailureReason);
@@ -480,7 +476,7 @@ public sealed class PurchaseOrderProcessTests
                                                                 await RejectDuplicateAsync();
                                                                 Assert.Equal(0, await NotifyAsync());
                                                                 Assert.Equal(0, await dispatch.DispatchDueAsync("duplicate"));
-                                                                var settled = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(x => x.OrderId == manual.GameOrderId);
+                                                                var settled = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(x => x.OrderId == manual.Id);
                                                                 Assert.Equal(failed.Id, settled.Id);
                                                                 Assert.Equal(failed.IdempotencyKey, settled.IdempotencyKey);
                                                                 Assert.Equal(FulfillmentStatusEnum.Success, settled.Status);

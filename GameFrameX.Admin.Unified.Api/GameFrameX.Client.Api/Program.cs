@@ -1,23 +1,20 @@
+using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Client.Api.Services.PackageVersion;
 using GameFrameX.Client.Api.Services.RemoteConfig;
 using GameFrameX.Client.Api.Services.PublicCallback;
-using GameFrameX.Client.Api.Services.PayVerification;
 using GameFrameX.Entity.Business.Game.RemoteConfig;
 using GameFrameX.Entity.Business.Game.Release;
 using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.PlayerCenter.GameUser;
-using GameFrameX.Application.CommerceCenter.GameOrder;
 using GameFrameX.Client.Api.Filter;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Client.Api.Services.Email;
-using GameFrameX.Client.Api.Integrations.Payment;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
-using GameFrameX.Payment.Abstract;
+using GameFrameX.Client.Api.GameOrder;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Client.Api.GameAppVersion.Dto;
 using GameFrameX.Client.Api.RemoteConfig.Dto;
@@ -107,7 +104,6 @@ internal static class Program
         builder.Services.Configure<SignatureValidationOptions>(builder.Configuration.GetSection("SignatureValidation"));
         // 签名密钥解析使用进程内缓存，按需刷新。
         builder.Services.AddSingleton<SignatureKeyResolver>();
-        builder.Services.AddScoped<ISignatureKeyResolver, PurchaseSessionSignatureResolver>();
         //  验签灰度分流：App 级 RiskEnforcementMode（依赖 Scoped 仓储，随请求作用域解析）
         builder.Services.AddScoped<IGameAppRiskEnforcementModeResolver, GameAppRiskEnforcementModeResolver>();
         //  加密信封：会话密钥环解析（Singleton + 进程内懒刷新，同 SignatureKeyResolver 口径）
@@ -117,7 +113,6 @@ internal static class Program
         //  协议版本白名单配置（缺头拒绝；未知版本 AuditOnly 仅告警放行）
         builder.Services.Configure<ProtoVersionOptions>(builder.Configuration.GetSection("ProtoVersion"));
         builder.Services.AddSingleton<SystemCacheService>(); // 仅依赖 ICache + IOptions<CacheOptions>
-        builder.Services.AddTransient<GameOrderShipService>(); // 订单发货/退款服务
         builder.Services.AddSingleton<GameAppPackageResolver>(); // 包名解析服务
         builder.Services.AddSingleton<PublicCallbackRouteResolver>(); // 公开 provider 回调 URL -> 分包上下文解析
         // Client API 请求期配置 Provider：依赖 IHttpContextAccessor + ISqlSugarClient，按请求读取主库配置
@@ -151,35 +146,8 @@ internal static class Program
         builder.Services.AddSerilog();
         builder.Services.AddHostHealthChecks();
 
-        // 注册支付渠道服务
-        builder.Services.AddPaymentChannels();
-
-        //  支付域（原 Game.Api， 合并迁入）：游戏内支付收据验真通道
-        // （依赖 AddPaymentChannels 的 IPaymentChannelFactory + IHttpClientFactory，均已具备）
-        builder.Services.AddScoped<IPayReceiptVerifier, GamePayReceiptVerifier>();
-        // 玩家直连订单契约：分页游标签名密钥与页长边界；支付载荷提供者按渠道另行注册，未注册渠道在建单阶段判定为不可用
-        builder.Services.Configure<PurchaseOrderContractOptions>(builder.Configuration.GetSection(PurchaseOrderContractOptions.SectionName));
-        builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddSingleton(services => services.GetRequiredService<Microsoft.Extensions.Options.IOptions<PurchaseOrderContractOptions>>().Value);
-
         builder.Services.AddScoped<IWeChatMiniGameSessionStore, WeChatMiniGameSessionStore>();
-        builder.Services.AddScoped<IPurchaseOrderChannelBinding, PurchaseOrderChannelBinding>();
-        // 微信小游戏渠道程序集：配置读取 / 身份与订单查询客户端 / 支付载荷提供者 / 两个具名 HttpClient 由渠道自行注册；
-        // 配置来源、会话持久化与订单绑定落库是宿主职责，已在上方登记
-        builder.Services.AddWechatMiniGamePayment();
-        builder.Services.AddScoped<IWeChatMiniGameOptionsProvider, DatabaseMiniGameOptions>();
-        builder.Services.AddHttpClient(nameof(PurchaseOrderFulfillmentClient)).RemoveAllLoggers()
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        // 履约：支付确认、签名投递、对账与退款边界均为请求作用域服务；后台循环每轮新建作用域领取到期意图
-        builder.Services.AddScoped<PurchaseOrderFulfillmentClient>();
-        builder.Services.AddScoped<PurchaseOrderFulfillmentDispatcher>();
-        builder.Services.AddScoped<PurchaseOrderPaymentService>();
-        builder.Services.AddScoped<PurchaseOrderReconciliationService>();
-        builder.Services.AddScoped<PurchaseOrderRefundService>();
-        builder.Services.AddTransient<LegacyPaymentExpiry>();
-        builder.Services.AddHostedService<PurchaseOrderFulfillmentWorker>();
-        builder.Services.AddScoped<WeChatMiniGameOrderLookup>();
-        builder.Services.AddHostedService<WeChatMiniGameOrderLookupWorker>();
+        builder.Services.AddGameOrder(builder.Configuration);
 
         // Swagger 注册与暴露统一用配置开关（与 Web.Api 一致）：开发环境默认开，生产/Docker 用 Swagger:Enabled（环境变量 Swagger__Enabled）开启。
         var enableSwagger = builder.Environment.IsHostSwaggerEnabled(builder.Configuration);

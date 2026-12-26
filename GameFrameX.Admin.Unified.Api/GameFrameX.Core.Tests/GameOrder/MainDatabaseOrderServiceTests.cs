@@ -22,7 +22,7 @@ public sealed class MainDatabaseOrderServiceTests
             var direct = await fixture.CreatePaidOrderAsync();
             Assert.Equal(1, await fixture.CreateDispatcher().DispatchDueAsync("refund-fixture"));
             var ledger = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
-            Assert.Equal(direct.GameOrderId, ledger.OrderId);
+            Assert.Equal(direct.Id, ledger.OrderId);
             using (var authorization = db.AuthorizeAdmin("api/gameOrderFulfillment/refund"))
             {
                 var service = new GameOrderFulfillmentService(db.Repository<GameOrderFulfillmentEntity>(), db.Repository<GameOrderEntity>(),
@@ -33,7 +33,7 @@ public sealed class MainDatabaseOrderServiceTests
                 var authorized = authorization.For("api/gameOrderFulfillment/refund", service);
                 await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = ledger.Id, Reason = "" }));
                 Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().CountAsync());
-                await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = direct.GameOrderId, Reason = "order id is not a ledger id" }));
+                await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = direct.Id, Reason = "order id is not a ledger id" }));
                 var reply = await authorized.RefundAsync(new() { Id = ledger.Id, Reason = "isolated reconciliation" });
                 Assert.Equal(PurchaseOrderRefundState.Requested, reply.PurchaseOrderState);
                 var audit = await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().SingleAsync();

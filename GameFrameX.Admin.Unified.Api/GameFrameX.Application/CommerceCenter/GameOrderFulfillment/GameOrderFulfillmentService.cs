@@ -188,11 +188,9 @@ public class GameOrderFulfillmentService
     private async Task<FulfillmentActionResponse?> DirectActionAsync(GameOrderEntity order, FulfillmentTypeEnum action, string? reason)
     {
         var db = Repository.Context;
-        var direct = await db.Queryable<GamePurchaseOrderEntity>().FirstAsync(row => row.ApplicationId == order.ApplicationId && row.GameOrderId == order.Id);
+        var direct = order.PaymentState == null ? null : order;
         if (direct == null)
         {
-            if (order.OrderId?.StartsWith("PO", StringComparison.Ordinal) == true)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "订单来源待核对"); }
             return null;
         }
         var actor = _currentUserContext.UserId;
@@ -208,8 +206,8 @@ public class GameOrderFulfillmentService
         if (action == FulfillmentTypeEnum.Refund)
         {
             var refund = new GameFrameX.Core.Service.Business.PurchaseOrderRefundOperations(db, TimeProvider.System);
-            await refund.RequestAsync(order.ApplicationId, direct.PublicOrderId);
-            state = await db.Queryable<GamePurchaseOrderEntity>().Where(row => row.Id == direct.Id).Select(row => row.RefundState).SingleAsync();
+            await refund.RequestAsync(order.ApplicationId, direct.OrderId);
+            state = await db.Queryable<GameOrderEntity>().Where(row => row.Id == direct.Id).Select(row => row.RefundState).SingleAsync();
         }
         else
         {

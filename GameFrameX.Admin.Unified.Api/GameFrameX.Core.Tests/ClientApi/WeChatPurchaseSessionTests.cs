@@ -1,7 +1,10 @@
+using GameFrameX.Client.Api.Integrations.Payment;
+using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GameOrder;
 using System.Security.Cryptography;
 using System.Text;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Cache;
@@ -60,7 +63,7 @@ public sealed class WeChatPurchaseSessionTests
                 var logger = new BindingLogger();
                 var login = new GamePurchaseOrderWeChatMiniGameController(db.Repository<GameUserEntity>(), identity,
                     new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy),
-                    sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), new PurchaseOrderPaymentService(db.MainDb, TimeProvider.System), logger);
+                    sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), logger);
                 PlayerBusinessTestContext.Attach(login, db, 1001);
                 db.SeedPackage(7001, "purchase-session");
                 var request = new WeChatMiniGameLoginRequest { ProtocolVersion = "1", Code = "fixture-code", PackageId = 7001 };
@@ -129,9 +132,9 @@ public sealed class WeChatPurchaseSessionTests
                 Assert.True(SecretCrypto.IsEncrypted((await db.MainDb.Queryable<GamePurchaseOrderWeChatSessionEntity>().SingleAsync()).SessionKeyCipherText));
                 Assert.DoesNotContain("provider-session-test", data.ToString());
                 var context = new DefaultHttpContext();
-                context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new ControllerActionDescriptor { ControllerName = "GamePurchaseOrder", ActionName = "CreateOrder" }), "create"));
+                context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new ControllerActionDescriptor { ControllerName = "GameOrder", ActionName = nameof(GameOrderController.QueryOrder) }), "query"));
                 context.Request.Method = "POST";
-                context.Request.Path = "/api/GamePurchaseOrder/CreateOrder";
+                context.Request.Path = "/api/GamePurchaseOrder/QueryOrder";
                 context.Request.Headers.Authorization = "Bearer " + token;
                 var accessor = new HttpContextAccessor { HttpContext = context };
                 var resolver = new PurchaseSessionSignatureResolver(new SignatureKeyResolver(db.MainDb), accessor, db.MainDb, issuer, new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy));
@@ -139,7 +142,7 @@ public sealed class WeChatPurchaseSessionTests
                 await db.MainDb.Updateable<SessionKeyEntity>().SetColumns(row => row.PackageId == 7002).Where(row => row.Kid == kid).ExecuteCommandAsync();
                 Assert.Equal(SignatureKeyLookupResult.NotFound, (await resolver.ResolveAsync(kid)).Result);
                 await db.MainDb.Updateable<SessionKeyEntity>().SetColumns(row => row.PackageId == 7001).Where(row => row.Kid == kid).ExecuteCommandAsync();
-                var body = Encoding.UTF8.GetBytes("{\"productId\":\"100122\"}");
+                var body = Encoding.UTF8.GetBytes("{\"orderId\":\"PO100122\"}");
                 context.Request.Body = new MemoryStream(body);
                 context.Request.ContentLength = body.Length;
                 var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -160,7 +163,7 @@ public sealed class WeChatPurchaseSessionTests
         }
     }
 
-    internal sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>
+    internal sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>, ILogger<GameOrderController>
     {
         public List<string> Warnings { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

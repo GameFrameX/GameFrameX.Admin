@@ -125,31 +125,32 @@ public sealed class ClientApiEndpointCoverageTests
             var controllerName = TrimControllerSuffix(controllerType.Name);
             foreach (var method in controllerType.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
             {
-                var httpAttribute = method.GetCustomAttributes<HttpMethodAttribute>(false).SingleOrDefault();
-                if (httpAttribute == null)
+                foreach (var httpAttribute in method.GetCustomAttributes<HttpMethodAttribute>(false))
                 {
-                    continue;
-                }
+                    var httpMethod = httpAttribute.HttpMethods.Single().ToUpperInvariant();
+                    var actionRoute = httpAttribute.Template;
+                    // ：controller 自身显式声明 [Route] 时路由前缀以声明为准（如改名后锁定旧路径的
+                    // GameAnnouncementController）；未声明的沿用基类 token 惯例 api/{controllerName}
+                    var declaredRoute = controllerType.GetCustomAttributes<RouteAttribute>(false).SingleOrDefault();
+                    var routePrefix = declaredRoute == null
+                                          ? $"api/{controllerName}"
+                                          : declaredRoute.Template.Replace("[controller]", controllerName);
+                    var actionName = method.GetCustomAttribute<ActionNameAttribute>()?.Name ?? method.Name;
+                    var route = routePrefix.Contains("[action]", StringComparison.Ordinal)
+                                    ? routePrefix.Replace("[action]", actionName)
+                                    : $"{routePrefix}/{actionName}";
+                    if (!string.IsNullOrWhiteSpace(actionRoute))
+                    {
+                        route = actionRoute.StartsWith("~/", StringComparison.Ordinal) ? actionRoute[2..] : $"{route}/{actionRoute}";
+                    }
 
-                var httpMethod = httpAttribute.HttpMethods.Single().ToUpperInvariant();
-                var actionRoute = httpAttribute.Template;
-                // ：controller 自身显式声明 [Route] 时路由前缀以声明为准（如改名后锁定旧路径的
-                // GameAnnouncementController）；未声明的沿用基类 token 惯例 api/{controllerName}
-                var declaredRoute = controllerType.GetCustomAttributes<RouteAttribute>(false).SingleOrDefault();
-                var routePrefix = declaredRoute == null
-                                      ? $"api/{controllerName}"
-                                      : declaredRoute.Template.Replace("[controller]", controllerName);
-                var actionName = method.GetCustomAttribute<ActionNameAttribute>()?.Name ?? method.Name;
-                var route = routePrefix.Contains("[action]", StringComparison.Ordinal)
-                                ? routePrefix.Replace("[action]", actionName)
-                                : $"{routePrefix}/{actionName}";
-                if (!string.IsNullOrWhiteSpace(actionRoute))
-                {
-                    route = actionRoute.StartsWith("~/", StringComparison.Ordinal) ? actionRoute[2..] : $"{route}/{actionRoute}";
+                    var key = $"{controllerName}.{method.Name}";
+                    if (route == "api/GamePurchaseOrder/CreateOrder")
+                    {
+                        key += ".Compatibility";
+                    }
+                    endpoints.Add(key, new DiscoveredEndpoint(key, httpMethod, route));
                 }
-
-                var key = $"{controllerName}.{method.Name}";
-                endpoints.Add(key, new DiscoveredEndpoint(key, httpMethod, route));
             }
         }
 

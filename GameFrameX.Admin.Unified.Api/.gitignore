@@ -8,6 +8,10 @@
 gfx-doc
 gfx-doc/vault
 scripts
+!/scripts/
+/scripts/*
+!/scripts/retire-purchase-order-request-key.sql
+!/scripts/unify-game-orders.sql
 
 # C199: 禁止 Google Cloud 凭证文件入库（凭证仅运行时注入，参见 GooglePlayApiManager）
 GameFrameX.Client.Api/Google/*.json

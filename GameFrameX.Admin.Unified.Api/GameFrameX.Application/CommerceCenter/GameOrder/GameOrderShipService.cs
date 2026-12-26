@@ -488,7 +488,7 @@ public partial class GameOrderShipService
 
     private async Task<Entity.Business.Game.GameOrderEntity> GetOrderAsync(long orderId)
     {
-        return await _db.Queryable<Entity.Business.Game.GameOrderEntity>().FirstAsync(u => u.Id == orderId)
+        return await _db.Queryable<Entity.Business.Game.GameOrderEntity>().FirstAsync(u => u.Id == orderId && u.PaymentState == null)
                ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
     }
 

@@ -18,10 +18,10 @@ public enum PurchaseOrderErrorCode
     InvalidRequest = 70200001,
 
     /// <summary>
-    /// 玩家会话缺失或已过期，刷新本人凭据后以原请求键重试。
+    /// 玩家会话缺失或已过期，需要刷新本人凭据。
     /// </summary>
     /// <remarks>
-    /// Player session is missing or expired; refresh the player credentials and retry with the original request key.
+    /// Player session is missing or expired; refresh the player credentials.
     /// </remarks>
     [ErrorText("玩家会话已过期，请刷新后重试", "Player session expired")]
     AuthExpired = 70200002,
@@ -43,15 +43,6 @@ public enum PurchaseOrderErrorCode
     /// </remarks>
     [ErrorText("订单不存在或不可见", "Order not found")]
     OrderNotFound = 70200004,
-
-    /// <summary>
-    /// 同一客户端请求键已绑定不同的购买意图，调用方应终止此键。
-    /// </summary>
-    /// <remarks>
-    /// The client request key is already bound to a different purchase intent; the caller must abandon this key.
-    /// </remarks>
-    [ErrorText("同一请求键已绑定不同的购买意图", "The request key is already bound to a different purchase intent")]
-    IntentConflict = 70200005,
 
     /// <summary>
     /// 商品价格或目录版本已变化，调用方应刷新商品后重新确认。
@@ -99,10 +90,10 @@ public enum PurchaseOrderErrorCode
     RateLimited = 70200010,
 
     /// <summary>
-    /// 服务暂时不可用，可有界重试。
+    /// 服务暂时不可用。建单结果未知时，请先核对订单，重发可能创建新订单。
     /// </summary>
     /// <remarks>
-    /// Service temporarily unavailable; bounded retry is allowed.
+    /// Check uncertain order outcomes before resubmitting. A new attempt can create another order.
     /// </remarks>
     [ErrorText("服务暂时不可用，请稍后重试", "Service temporarily unavailable")]
     TemporarilyUnavailable = 70200011,

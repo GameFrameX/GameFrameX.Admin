@@ -1,3 +1,5 @@
+using GameFrameX.Client.Api.Integrations.Payment;
+using GameFrameX.Client.Api.GameOrder;
 using GameFrameX.Client.Api.GameLoginTicketKey;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameAnnouncement;
@@ -106,7 +108,7 @@ public sealed class ThreeHostApiRoutingContractTests
     [InlineData(typeof(GameUserController), nameof(GameUserController.WeChatLogin), "POST", null)]
     [InlineData(typeof(GameAnnouncementController), nameof(GameAnnouncementController.List), "GET", null)]
     [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
-    [InlineData(typeof(GameOrderController), nameof(GameOrderController.Create), "POST", null)]
+    [InlineData(typeof(GameOrderController), nameof(GameOrderController.CreateOrder), "POST", "~/api/GameOrder/Create")]
     [InlineData(typeof(GameLoginTicketKeyController), nameof(GameLoginTicketKeyController.PublicKeys), "GET", null)]
     [InlineData(typeof(FeatureSwitchSyncController), nameof(FeatureSwitchSyncController.Sync), "POST", null)]
     [InlineData(typeof(PackageBuildReportController), nameof(PackageBuildReportController.Report), "POST", null)]
@@ -115,7 +117,7 @@ public sealed class ThreeHostApiRoutingContractTests
         var method = controllerType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
         Assert.NotNull(method);
 
-        var attribute = method.GetCustomAttributes(typeof(HttpMethodAttribute), true).OfType<HttpMethodAttribute>().Single();
+        var attribute = Assert.Single(method.GetCustomAttributes(typeof(HttpMethodAttribute), true).OfType<HttpMethodAttribute>(), item => item.Template == expectedTemplate);
         Assert.Contains(expectedVerb, attribute.HttpMethods);
         Assert.Equal(expectedTemplate, attribute.Template);
     }

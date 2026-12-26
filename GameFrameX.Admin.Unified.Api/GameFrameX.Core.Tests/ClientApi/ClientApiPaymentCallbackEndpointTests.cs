@@ -464,13 +464,15 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 #pragma warning disable CS8625 // 测试桩：默认未配置 Google 购买验证服务，模拟 null 结果
         return new GameOrderController(
             db.Repository<GameOrderEntity>(),
-            FakeOptionsProvider.WithAreaPolicy(false),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
             new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler)),
             factory,
             authenticator ?? new TestGooglePubSubPushAuthenticator(false),
-            googlePurchaseService ?? new TestGooglePlayPurchaseService(null));
+            googlePurchaseService ?? new TestGooglePlayPurchaseService(null),
+            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions()),
+            TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GameOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
+            new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 

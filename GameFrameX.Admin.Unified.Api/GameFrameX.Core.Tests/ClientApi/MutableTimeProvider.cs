@@ -1,7 +1,7 @@
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder;
-using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder;
+using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Entity.Business.Game;

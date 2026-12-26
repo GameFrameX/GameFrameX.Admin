@@ -70,10 +70,23 @@ public static class ApplicationReferences
         Constraint("game_payment_config_version_entity", "uq_config_version", "UNIQUE (config_id, id)");
         Constraint("game_payment_config_version_entity", "uq_package_version", "UNIQUE (application_id, package_id, id)");
         Constraint("game_payment_config_entity", "fk_current_version", "FOREIGN KEY (id, current_version_id) REFERENCES game_payment_config_version_entity(config_id, id) ON DELETE RESTRICT");
-        Constraint("game_purchase_order_entity", "ck_mini_revision",
-            "CHECK ((((channel)::text <> 'wechatminigame'::text) OR ((payment_config_version_id IS NOT NULL) AND (channel_config_revision IS NOT NULL) AND (channel_config_revision = payment_config_version_id) AND (channel_config_revision > 0) AND (length((merchant_scope)::text) > 0))))");
-        foreach (var order in new[] { "game_order_entity", "game_purchase_order_entity" })
-            { Constraint(order, "fk_payment_version", "FOREIGN KEY (application_id, effective_package_id, payment_config_version_id) REFERENCES game_payment_config_version_entity(application_id, package_id, id) ON DELETE RESTRICT"); }
+        // 通用状态是直连三维事实的只读投影，禁止通过旧链独立推进。
+        Constraint("game_order_entity", "ck_order_projection",
+            "CHECK (((payment_state IS NULL) OR (status =\n" +
+            "CASE\n" +
+            "    WHEN ((refund_state)::text = 'confirmed'::text) THEN 7\n" +
+            "    WHEN ((refund_state)::text = 'requested'::text) THEN 4\n" +
+            "    WHEN ((delivery_state)::text = 'settled'::text) THEN 3\n" +
+            "    WHEN ((payment_state)::text = 'closedUnpaid'::text) THEN 9\n" +
+            "    WHEN ((payment_state)::text = 'paid'::text) THEN 2\n" +
+            "    WHEN ((payment_state)::text = 'latePaid'::text) THEN 2\n" +
+            "    WHEN ((payment_state)::text = 'pendingPayment'::text) THEN 1\n" +
+            "    ELSE '-1'::integer\n" +
+            "END)))");
+        Constraint("game_order_entity", "ck_mini_revision",
+            "CHECK ((((pay_channel)::text <> 'wechatminigame'::text) OR ((payment_config_version_id IS NOT NULL) AND (channel_config_revision IS NOT NULL) AND (channel_config_revision = payment_config_version_id) AND (channel_config_revision > 0) AND (length((merchant_scope)::text) > 0))))");
+
+        Constraint("game_order_entity", "fk_payment_version", "FOREIGN KEY (application_id, effective_package_id, payment_config_version_id) REFERENCES game_payment_config_version_entity(application_id, package_id, id) ON DELETE RESTRICT");
         Console.WriteLine($"PostgreSQL 业务应用及分包已核验 {count} 项约束");
     }
 }

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Services.PublicCallback;

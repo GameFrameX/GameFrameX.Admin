@@ -305,13 +305,15 @@ public sealed class ClientApiWeChatPayCallbackTests
 #pragma warning disable CS8625 // 测试桩：微信回调链路不使用 Google 验证服务，传 null 与其它渠道回调用例一致
         return new GameOrderController(
             db.Repository<GameOrderEntity>(),
-            FakeOptionsProvider.WithAreaPolicy(false),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
             new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler)),
             new WechatCallbackPaymentFactory(setting, previous),
             new TestGooglePubSubPushAuthenticator(false),
-            new TestGooglePlayPurchaseService(null));
+            new TestGooglePlayPurchaseService(null),
+            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions()),
+            TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GameOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
+            new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 
@@ -592,19 +594,32 @@ public sealed class ClientApiWeChatPayCallbackTests
                     Assert.Equal(OrderStatusEnum.NotShipped, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Status);
                     Assert.Empty(handler.RequestPaths);
                     Assert.Empty(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
-                    var second = CreateController(db, handler, setting);
-                    // 两个独立请求使用同一 PG 库的独立连接，避免在同一连接上并发命令。
-                    using (var peer = new ClientApiTestDb(database))
+                    // SqlSugarScopeProvider 按 main 在异步上下文里取连接。每个请求在独立上下文内创建仓储，
+                    // 等两端都已获取连接再同时放行，避免同一父上下文内后一仓储覆盖前一仓储。
+                    var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var connections = new ConcurrentQueue<global::System.Data.IDbConnection>();
+                    async Task<IActionResult> ReplayAsync()
                     {
-                        var third = CreateController(peer, handler, setting);
-                        AttachWechatCallback(second, db, notification);
-                        AttachWechatCallback(third, peer, notification);
-                        var responses = await Task.WhenAll(second.NotifyWeChatPay(), third.NotifyWeChatPay());
-                        Assert.All(responses, item => Assert.Equal(200, Assert.IsType<ContentResult>(item).StatusCode));
-                        Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
-                        Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
-                        Assert.Equal(650, (await db.MainDb.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+                        using (var requestDatabase = new ClientApiTestDb(database))
+                        {
+                            var controller = CreateController(requestDatabase, handler, setting);
+                            AttachWechatCallback(controller, requestDatabase, notification);
+                            connections.Enqueue(requestDatabase.Repository<GameOrderEntity>().Context.Ado.Connection);
+                            await ready.Task;
+                            return await controller.NotifyWeChatPay();
+                        }
                     }
+
+                    // 顺序完成两个独立异步方法的同步建库检查，避免并发争抢启动锁。这里只放行实际回调。
+                    var second = ReplayAsync();
+                    var third = ReplayAsync();
+                    ready.SetResult(true);
+                    var responses = await Task.WhenAll(second, third);
+                    Assert.NotSame(connections.First(), connections.Last());
+                    Assert.All(responses, item => Assert.Equal(200, Assert.IsType<ContentResult>(item).StatusCode));
+                    Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+                    Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+                    Assert.Equal(650, (await db.MainDb.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
                 }
             }
         }

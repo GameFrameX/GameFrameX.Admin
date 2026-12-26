@@ -1,6 +1,6 @@
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
@@ -8,7 +8,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// 玩家直连建单契约：权威目录定价、原请求键幂等、作用域绑定、零游戏服访问与渠道不可用时的失败闭合。
+/// 玩家直连建单契约：权威目录定价、作用域绑定、零游戏服访问与渠道不可用时的失败闭合。
 /// </summary>
 public sealed class PurchaseOrderCreateTests
 {
@@ -16,7 +16,7 @@ public sealed class PurchaseOrderCreateTests
     [InlineData(null, "release")]
     [InlineData(false, "release")]
     [InlineData(true, "sandbox")]
-    public async Task OnlyTrustedTrue_SelectsSandboxAndReplayRetainsOriginalEnvironment(bool? flag, string expected)
+    public async Task OnlyTrustedTrue_SelectsSandboxAndExistingOrderRetainsOriginalEnvironment(bool? flag, string expected)
     {
         using (var db = new ClientApiTestDb())
         {
@@ -25,19 +25,18 @@ public sealed class PurchaseOrderCreateTests
             var role = await db.MainDb.Queryable<GameRoleEntity>().SingleAsync(x => x.Id == PurchaseOrderTestContext.PlayerId);
             role.IsSandbox = flag;
             await db.MainDb.Updateable(role).ExecuteCommandAsync();
-            var request = PurchaseOrderTestContext.Create();
-            var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
+            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
+            PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
             role.IsSandbox = flag != true;
             await db.MainDb.Updateable(role).ExecuteCommandAsync();
-            Assert.Equal(id, PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request)));
-            Assert.Equal(expected, (await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync()).Environment);
+            Assert.Equal(expected, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Environment);
         }
     }
 
     [Theory]
-    [InlineData("100121", "offer_AdvancedBattlePass")]
-    [InlineData("100122", "offer_AdvancedBattlePassAndLevels")]
-    public async Task U2AffectedBattlePass_NewOrderIsRejectedBeforePersistenceOrPayload(string productId, string offerKey)
+    [InlineData("100121")]
+    [InlineData("100122")]
+    public async Task U2AffectedBattlePass_NewOrderIsRejectedBeforePersistenceOrPayload(string productId)
     {
         using (var db = new ClientApiTestDb())
         {
@@ -52,12 +51,11 @@ public sealed class PurchaseOrderCreateTests
             var provider = new FakePurchasePaymentPayloadProvider();
             var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
 
-            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(productId: productId,
-                offerKey: offerKey, catalogVersion: "catalog-v3", clientRequestId: OtherKeyId(productId == "100121" ? 21 : 22)));
+            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: productId));
 
             Assert.Equal((int)PurchaseOrderErrorCode.PurchasePaused, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
             Assert.Equal(0, provider.Calls);
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -74,42 +72,35 @@ public sealed class PurchaseOrderCreateTests
             var provider = new FakePurchasePaymentPayloadProvider();
             var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
 
-            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(productId: "100122",
-                offerKey: "offer_AdvancedBattlePassAndLevels", catalogVersion: "catalog-v3", clientRequestId: OtherKeyId(122)));
+            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100122"));
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
             Assert.Equal(1, provider.Calls);
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
     [Fact]
-    public async Task U2AffectedBattlePass_ReplayOfExistingPendingOrderDoesNotMintAnotherPayload()
+    public async Task U2AffectedBattlePass_NewAttemptWithExistingPendingOrderDoesNotMintAnotherPayload()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var provider = new FakePurchasePaymentPayloadProvider();
             var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
-            var request = PurchaseOrderTestContext.Create();
+            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
             var original = await controller.CreateOrder(request);
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(original)));
             Assert.Equal(1, provider.Calls);
             await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
                 .SetColumns(application => application.Code == "jizhanluoma")
                 .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
-            var pending = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync();
-            pending.CatalogVersion = "catalog-v3";
-            await db.MainDb.Updateable(pending).ExecuteCommandAsync();
 
-            var replay = await controller.CreateOrder(request);
+            var attempt = await controller.CreateOrder(request);
 
-            Assert.Equal((int)PurchaseOrderErrorCode.PurchasePaused, ClientApiResultReader.Code(ClientApiResultReader.Read(replay)));
+            Assert.Equal((int)PurchaseOrderErrorCode.PurchasePaused, ClientApiResultReader.Code(ClientApiResultReader.Read(attempt)));
             Assert.Equal(1, provider.Calls);
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
-            var replayData = ClientApiResultReader.Data(ClientApiResultReader.Read(replay));
-            Assert.Equal(pending.PublicOrderId, replayData.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
-            Assert.True(!replayData.TryGetProperty("PayPayload", out var replayPayload) || replayPayload.ValueKind == JsonValueKind.Null);
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -121,7 +112,7 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
             var reply = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(offerKey: ""))));
+                PurchaseOrderTestContext.Create(db.TestApplication.Id))));
             Assert.Equal("offer_AdvancedBattlePass", reply.GetProperty("OfferKey").GetString());
         }
     }
@@ -139,9 +130,9 @@ public sealed class PurchaseOrderCreateTests
             else { policy.SeasonEndAt = null; }
             await db.MainDb.Updateable(policy).ExecuteCommandAsync();
             var controller = PurchaseOrderTestContext.CreateController(db, clock: new MutableTimeProvider(1_800_000_000));
-            var reply = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+            var reply = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(reply));
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -153,10 +144,20 @@ public sealed class PurchaseOrderCreateTests
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
+            var policy = await db.MainDb.Queryable<GamePurchaseOrderPolicyEntity>().SingleAsync();
+            if (season == "future")
+            {
+                policy.SeasonStartAt = 1_800_000_001;
+            }
+            else
+            {
+                policy.SeasonEndAt = 1_800_000_000;
+            }
+            await db.MainDb.Updateable(policy).ExecuteCommandAsync();
             var controller = PurchaseOrderTestContext.CreateController(db, clock: new MutableTimeProvider(1_800_000_000));
-            var reply = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(seasonId: season)));
+            var reply = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(reply));
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -167,14 +168,13 @@ public sealed class PurchaseOrderCreateTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
-            await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => new GamePurchaseOrderEntity {
+            var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity {
                 PaymentState = PurchaseOrderPaymentState.Paid, DeliveryState = PurchaseOrderDeliveryState.Settled
-            }).Where(row => row.PublicOrderId == id).ExecuteCommandAsync();
-            var next = await controller.CreateOrder(PurchaseOrderTestContext.Create(clientRequestId: OtherKeyId(9),
-                productId: "100122", offerKey: "offer_AdvancedBattlePassAndLevels"));
+            }).Where(row => row.OrderId == id).ExecuteCommandAsync();
+            var next = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100122"));
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(ClientApiResultReader.Read(next)));
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -187,13 +187,12 @@ public sealed class PurchaseOrderCreateTests
             var provider = new FakePurchasePaymentPayloadProvider();
             var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
 
-            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create());
+            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id));
 
             var root = ClientApiResultReader.Read(result);
             var data = ClientApiResultReader.Data(root);
             Assert.Equal(0, ClientApiResultReader.Code(root));
             Assert.StartsWith("PO", data.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
-            Assert.Equal("00000000-0000-4000-8000-000000000001", data.GetProperty("ClientRequestId").GetString());
             Assert.Equal("3001", data.GetProperty(nameof(PurchaseOrderSnapshotResponse.PlayerId)).GetString());
             Assert.Equal("2001", data.GetProperty("AreaId").GetString());
             Assert.Equal("100121", data.GetProperty("ProductId").GetString());
@@ -225,65 +224,10 @@ public sealed class PurchaseOrderCreateTests
             var controller = PurchaseOrderTestContext.CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100122", offerKey: "offer_AdvancedBattlePassAndLevels", clientRequestId: OtherKeyId(2)))));
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100122"))));
 
             Assert.Equal(19800, data.GetProperty("AmountMinor").GetInt64());
             Assert.Equal("offer_AdvancedBattlePassAndLevels", data.GetProperty("OfferKey").GetString());
-        }
-    }
-
-    [Fact]
-    public async Task CreateOrder_SameKeySamePayload_ReturnsSameOrder_WithoutDuplicate()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create();
-
-            var first = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
-            var second = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
-
-            Assert.Equal(first, second);
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task CreateOrder_SameKeyDifferentPayload_ReturnsIntentConflict()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            await controller.CreateOrder(PurchaseOrderTestContext.Create());
-
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100122", offerKey: "offer_AdvancedBattlePassAndLevels")));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.IntentConflict, ClientApiResultReader.Code(root));
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task CreateOrder_TwentySequentialSameKey_CreatesSingleOrder_AndSinglePayableIntent()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create();
-
-            var orderIds = new List<string>();
-            for (var attempt = 0; attempt < 20; attempt++)
-            {
-                orderIds.Add(PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request)));
-            }
-
-            Assert.Single(orderIds.Distinct());
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
         }
     }
 
@@ -295,27 +239,25 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(productId: "999999", offerKey: "offer_Unknown")));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "999999")));
 
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(root));
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
     [Fact]
-    public async Task CreateOrder_MultiMappedProduct_RequiresOfferKey_AndPicksThatOffer()
+    public async Task CreateOrder_MultiMappedProduct_RejectsAmbiguousOffers()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var ambiguous = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(productId: "100300", offerKey: "")));
-            var resolved = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100300", offerKey: "offer_AmbiguousB", clientRequestId: OtherKeyId(3), seasonId: null))));
+            var ambiguous = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100300")));
 
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(ambiguous));
-            Assert.Equal(1800, resolved.GetProperty("AmountMinor").GetInt64());
+            Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
         }
     }
 
@@ -327,40 +269,40 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(productId: "100200", offerKey: "offer_OffSale")));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100200")));
 
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(root));
         }
     }
 
     [Fact]
-    public async Task CreateOrder_CatalogVersionMismatch_ReturnsPriceChanged()
+    public async Task CreateOrder_UsesEffectiveCatalogVersion()
     {
-        using (var db = new ClientApiTestDb())
+        using (var database = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
+            await PurchaseOrderTestContext.SeedAsync(database);
+            var controller = PurchaseOrderTestContext.CreateController(database);
+            var policy = await database.MainDb.Queryable<GamePurchaseOrderPolicyEntity>().SingleAsync();
+            policy.CatalogVersion = PurchaseOrderTestContext.ReleaseCatalogVersion;
+            policy.BattlePassSeason = "season-active";
+            var catalog = await database.MainDb.Queryable<GameOrderCatalogEntity>()
+                .SingleAsync(row => row.CatalogVersion == policy.CatalogVersion);
+            catalog.Content = catalog.Content.Replace("\"amountMinor\": 12800", "\"amountMinor\": 12900")
+                .Replace("\"extraLevels\": 0", "\"extraLevels\": 3");
+            catalog.Digest = PurchaseOrderCatalogDocument.Parse(catalog.Content).Digest;
+            await database.MainDb.Updateable(catalog).ExecuteCommandAsync();
+            await database.MainDb.Updateable(policy).ExecuteCommandAsync();
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(catalogVersion: "catalog-stale")));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.PriceChanged, ClientApiResultReader.Code(root));
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task CreateOrder_DisplayAmountHint_DiffersFromCatalog_ReturnsPriceChanged()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-
-            var mismatch = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(displayAmountMinor: 1)));
-            var matched = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(displayAmountMinor: 12800))));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.PriceChanged, ClientApiResultReader.Code(mismatch));
-            Assert.Equal(12800, matched.GetProperty("AmountMinor").GetInt64());
+            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(database.TestApplication.Id));
+            Assert.Equal(policy.CatalogVersion, result.Data.CatalogVersion);
+            var order = Assert.Single(await database.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+            Assert.Equal(policy.CatalogVersion, order.CatalogVersion);
+            Assert.Equal(policy.BattlePassSeason, order.SeasonId);
+            Assert.Equal(12900u, order.Amount);
+            using (var grant = JsonDocument.Parse(order.Content))
+            {
+                Assert.Equal(3, grant.RootElement.GetProperty("extraLevels").GetInt32());
+            }
         }
     }
 
@@ -371,19 +313,36 @@ public sealed class PurchaseOrderCreateTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            await controller.CreateOrder(PurchaseOrderTestContext.Create());
-            var secondTier = PurchaseOrderTestContext.Create(
-                productId: "100122", offerKey: "offer_AdvancedBattlePassAndLevels", clientRequestId: OtherKeyId(4));
+            await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id));
+            var secondTier = PurchaseOrderTestContext.Create(db.TestApplication.Id,
+                productId: "100122");
 
             var blocked = ClientApiResultReader.Read(await controller.CreateOrder(secondTier));
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(blocked));
 
-            var pending = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync();
+            var pending = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
             pending.PaymentState = PurchaseOrderPaymentState.ClosedUnpaid;
             await db.MainDb.Updateable(pending).ExecuteCommandAsync();
             var allowed = ClientApiResultReader.Read(await controller.CreateOrder(secondTier));
             Assert.Equal(0, ClientApiResultReader.Code(allowed));
         }
+    }
+
+    [Fact]
+    public async Task RepeatablePurchaseResubmittedAfterLostResponseCreatesIndependentOrders()
+    {
+        using var db = new ClientApiTestDb();
+        await PurchaseOrderTestContext.SeedAsync(db);
+        var controller = PurchaseOrderTestContext.CreateController(db);
+        var request = PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001");
+        // 首次提交后调用方未接收回包，再次发送相同内容应得到新的服务端订单。
+        await controller.CreateOrder(request);
+        var next = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
+        var rows = await db.MainDb.Queryable<GameOrderEntity>().ToListAsync();
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(2, rows.Select(row => row.OrderId).Distinct().Count());
+        Assert.Contains(rows, row => row.OrderId == next);
+        Assert.Equal(2, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
     }
 
     [Fact]
@@ -395,12 +354,12 @@ public sealed class PurchaseOrderCreateTests
             var controller = PurchaseOrderTestContext.CreateController(db);
 
             var first = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100001", offerKey: "offer_Currency", seasonId: null)));
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
             var second = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100001", offerKey: "offer_Currency", seasonId: null, clientRequestId: OtherKeyId(5))));
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
 
             Assert.NotEqual(first, second);
-            Assert.All(await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync(), order =>
+            Assert.All(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync(), order =>
             {
                 Assert.Null(order.SeasonStartAt);
                 Assert.Null(order.SeasonEndAt);
@@ -412,16 +371,19 @@ public sealed class PurchaseOrderCreateTests
     }
 
     [Fact]
-    public async Task CreateOrder_SeasonRequiredOffer_WithoutSeason_ReturnsInvalidRequest()
+    public async Task CreateOrder_SeasonRequiredOffer_WithoutConfiguredSeason_RejectsOrder()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(seasonId: null)));
+            var policy = await db.MainDb.Queryable<GamePurchaseOrderPolicyEntity>().SingleAsync();
+            policy.BattlePassSeason = "";
+            await db.MainDb.Updateable(policy).ExecuteCommandAsync();
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
 
-            Assert.Equal((int)PurchaseOrderErrorCode.InvalidRequest, ClientApiResultReader.Code(root));
+            Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(root));
         }
     }
 
@@ -433,10 +395,10 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(playerId: "3003")));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, playerId: "3003")));
 
             Assert.Equal((int)PaymentErrorCode.PaymentEnvironmentMismatch, ClientApiResultReader.Code(root));
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -448,7 +410,7 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(areaId: "2002")));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, areaId: "2002")));
 
             Assert.Equal((int)PurchaseOrderErrorCode.ScopeMismatch, ClientApiResultReader.Code(root));
         }
@@ -462,39 +424,24 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(areaId: "2003", playerId: "3001")));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, areaId: "2003", playerId: "3001")));
 
             Assert.Equal((int)PurchaseOrderErrorCode.ScopeMismatch, ClientApiResultReader.Code(root));
         }
     }
 
-    [Fact]
-    public async Task CreateOrder_WithoutPlayerToken_ReturnsAuthExpired()
+    [Theory]
+    [InlineData("")]
+    [InlineData("Bearer not-a-token")]
+    public async Task CreateOrder_UsesApplicationSignatureWithoutPlayerToken(string authorization)
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            controller.HttpContext.Request.Headers.Authorization = string.Empty;
-
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.AuthExpired, ClientApiResultReader.Code(root));
-        }
-    }
-
-    [Fact]
-    public async Task CreateOrder_ExpiredPlayerToken_ReturnsAuthExpired()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            controller.HttpContext.Request.Headers.Authorization = "Bearer not-a-token";
-
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.AuthExpired, ClientApiResultReader.Code(root));
+            controller.HttpContext.Request.Headers.Authorization = authorization;
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            Assert.Equal(0, ClientApiResultReader.Code(root));
         }
     }
 
@@ -506,10 +453,10 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(channel: "apple")));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, channel: "apple")));
 
             Assert.Equal((int)PurchaseOrderErrorCode.ChannelUnavailable, ClientApiResultReader.Code(root));
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -521,7 +468,7 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, new[] { new FakePurchasePaymentPayloadProvider("sandbox") });
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(channel: "sandbox")));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, channel: "sandbox")));
 
             Assert.Equal((int)PurchaseOrderErrorCode.ChannelUnavailable, ClientApiResultReader.Code(root));
         }
@@ -535,21 +482,16 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, Array.Empty<IPurchasePaymentPayloadProvider>());
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
 
             Assert.Equal((int)PurchaseOrderErrorCode.ChannelUnavailable, ClientApiResultReader.Code(root));
             var orderId = ClientApiResultReader.Data(root).GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString();
             Assert.StartsWith("PO", orderId);
-            var saved = Assert.Single(await db.MainDb.Queryable<GamePurchaseOrderEntity>().ToListAsync());
-            Assert.Equal(orderId, saved.PublicOrderId);
+            var saved = Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+            Assert.Equal(orderId, saved.OrderId);
             Assert.Equal(PurchaseOrderPaymentState.PendingPayment, saved.PaymentState);
 
-            // 渠道恢复后以原键重放：同一订单补回载荷，不产生第二笔可支付意图。
-            var recoveredController = PurchaseOrderTestContext.CreateController(db);
-            var replay = ClientApiResultReader.Data(ClientApiResultReader.Read(await recoveredController.CreateOrder(PurchaseOrderTestContext.Create())));
-            Assert.Equal(orderId, replay.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
-            Assert.Equal(JsonValueKind.Object, replay.GetProperty(nameof(PurchaseOrderSnapshotResponse.PayPayload)).ValueKind);
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
@@ -562,14 +504,13 @@ public sealed class PurchaseOrderCreateTests
             var http = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             var controller = PurchaseOrderTestContext.CreateController(db, http: http);
 
-            await controller.CreateOrder(PurchaseOrderTestContext.Create());
-            await controller.CreateOrder(PurchaseOrderTestContext.Create());
+            var created = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id));
             await controller.QueryOrder(new QueryPurchaseOrderRequest
             {
                 ProtocolVersion = PurchaseOrderProtocolVersion.Current,
                 PlayerId = "3001",
                 AreaId = "2001",
-                OrderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create())),
+                OrderId = PurchaseOrderTestContext.OrderIdOf(created),
                 PackageId = CommerceTestContext.PackageId,
             });
             await controller.ListPendingOrders(new ListPendingPurchaseOrdersRequest
@@ -586,41 +527,16 @@ public sealed class PurchaseOrderCreateTests
     }
 
     [Fact]
-    public async Task CreateOrder_ReplayAfterPayableExpiry_ReturnsSnapshot_WithoutPayPayload()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var clock = new MutableTimeProvider(1_800_000_000);
-            var controller = PurchaseOrderTestContext.CreateController(db, clock: clock);
-            var request = PurchaseOrderTestContext.Create();
-            var created = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(request)));
-            var expiresAt = created.GetProperty("ExpiresAt").GetInt64();
-            Assert.Equal(1_800_000_000 + 1800, expiresAt);
-
-            clock.AdvanceSeconds(1801);
-            var replay = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(request)));
-
-            Assert.Equal(created.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString(), replay.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
-            Assert.Equal(JsonValueKind.Null, replay.GetProperty(nameof(PurchaseOrderSnapshotResponse.PayPayload)).ValueKind);
-            Assert.Equal(JsonValueKind.Null, replay.GetProperty("PayPayloadExpiresAt").ValueKind);
-            Assert.Equal("pendingPayment", replay.GetProperty(nameof(PurchaseOrderSnapshotResponse.PaymentState)).GetString());
-        }
-    }
-
-    [Fact]
-    public async Task CreateOrder_WritesLinkedGameOrderRow_AndImmutableGrantSnapshot()
+    public async Task CreateOrder_WritesSingleGameOrderRow_AndImmutableGrantSnapshot()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
 
-            var purchase = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync();
             var gameOrder = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
-            Assert.Equal(gameOrder.Id, purchase.GameOrderId);
             Assert.Equal(orderId, gameOrder.OrderId);
             Assert.Equal(OrderStatusEnum.Unpaid, gameOrder.Status);
             Assert.Equal(12800u, gameOrder.Amount);
@@ -629,45 +545,20 @@ public sealed class PurchaseOrderCreateTests
             Assert.Equal("1001", gameOrder.AccountId);
             Assert.Equal("3001", gameOrder.PlayerId);
             Assert.Equal(db.TestApplication.Id, gameOrder.ApplicationId);
-            Assert.Equal(64, purchase.IntentDigest.Length);
-            Assert.Equal("premiumBattlepass", purchase.ExclusivityGroup);
-            Assert.Equal("season-2026", purchase.SeasonId);
-            Assert.Contains("\"extraLevels\":0", purchase.GrantSpecJson);
-            Assert.Equal(64, purchase.GrantDigest.Length);
+            Assert.Equal("premiumBattlepass", gameOrder.ExclusivityGroup);
+            Assert.Equal("season-2026", gameOrder.SeasonId);
+            Assert.Contains("\"extraLevels\":0", gameOrder.Content);
+            Assert.Equal(64, gameOrder.GrantDigest.Length);
         }
     }
 
     [Fact]
-    public async Task CreateOrder_ProtocolVersionMismatch_ReturnsProtocolMismatch()
+    public void CreateOrder_ExcludesRetiredVersionFromRequestAndIntent()
     {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create();
-            request.ProtocolVersion = "99";
-
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(request));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.ProtocolMismatch, ClientApiResultReader.Code(root));
-        }
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("not-a-uuid")]
-    [InlineData("00000000-0000-4000-8000-00000000000")]
-    public async Task CreateOrder_InvalidClientRequestId_ReturnsInvalidRequest(string clientRequestId)
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(clientRequestId: clientRequestId)));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.InvalidRequest, ClientApiResultReader.Code(root));
-        }
+        var request = PurchaseOrderTestContext.Create(1);
+        Assert.DoesNotContain("ProtocolVersion", JsonSerializer.Serialize(request), StringComparison.OrdinalIgnoreCase);
+        Assert.Null(typeof(CreateOrderRequest).GetProperty("ProtocolVersion"));
+        Assert.Null(typeof(PurchaseOrderIntent).GetProperty("ProtocolVersion"));
     }
 
     [Theory]
@@ -682,7 +573,7 @@ public sealed class PurchaseOrderCreateTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(playerId: playerId, areaId: areaId)));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id, playerId: playerId, areaId: areaId)));
 
             Assert.Equal((int)PurchaseOrderErrorCode.InvalidRequest, ClientApiResultReader.Code(root));
         }
@@ -700,7 +591,7 @@ public sealed class PurchaseOrderCreateTests
                 .ExecuteCommand();
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
 
             Assert.Equal((int)PurchaseOrderErrorCode.NotConfigured, ClientApiResultReader.Code(root));
         }
@@ -718,7 +609,7 @@ public sealed class PurchaseOrderCreateTests
                 .ExecuteCommand();
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create()));
+            var root = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
 
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(root));
         }
@@ -745,21 +636,14 @@ public sealed class PurchaseOrderCreateTests
                 SeasonEndAt = 1_900_000_000,
             }).ExecuteCommand();
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var inArea = PurchaseOrderTestContext.Create(playerId: "3002", areaId: "2002", catalogVersion: PurchaseOrderTestContext.AreaCatalogVersion);
+            var inArea = PurchaseOrderTestContext.Create(db.TestApplication.Id, playerId: "3002", areaId: "2002");
 
             var accepted = ClientApiResultReader.Read(await controller.CreateOrder(inArea));
-            var stale = ClientApiResultReader.Read(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(playerId: "3002", areaId: "2002", catalogVersion: PurchaseOrderTestContext.CatalogVersion, clientRequestId: OtherKeyId(6))));
-
             Assert.Equal(0, ClientApiResultReader.Code(accepted));
             Assert.Equal(PurchaseOrderTestContext.AreaCatalogVersion,
                 ClientApiResultReader.Data(accepted).GetProperty("CatalogVersion").GetString());
-            Assert.Equal((int)PurchaseOrderErrorCode.PriceChanged, ClientApiResultReader.Code(stale));
+            Assert.Equal(PurchaseOrderTestContext.AreaCatalogVersion, Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync()).CatalogVersion);
         }
     }
 
-    private static string OtherKeyId(int index)
-    {
-        return "00000000-0000-4000-8000-" + index.ToString("D12");
-    }
 }

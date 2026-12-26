@@ -1,5 +1,5 @@
-using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Fulfillment;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
 
 namespace GameFrameX.Core.Tests.ClientApi;
@@ -62,41 +62,41 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
         return new PurchaseOrderPaymentService(Db.MainDb, Clock);
     }
 
-    public async Task<GamePurchaseOrderEntity> CreateOrderAsync(long amountMinor = 12800, string productId = "100121", string offerKey = "offer_AdvancedBattlePass", string? seasonId = "season-2026")
+    public async Task<GameOrderEntity> CreateOrderAsync(long amountMinor = 12800, string productId = "100121")
     {
         var controller = PurchaseOrderTestContext.CreateController(Db, clock: Clock);
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(
-            PurchaseOrderTestContext.Create(clientRequestId: "00000000-0000-4000-8000-" + Guid.NewGuid().ToString("N").Substring(0, 12), productId: productId, offerKey: offerKey, seasonId: seasonId))));
+            PurchaseOrderTestContext.Create(Db.TestApplication.Id, productId: productId))));
         var publicId = data.GetProperty("OrderId").GetString();
-        return await Db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == publicId);
+        return await Db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == publicId);
     }
 
-    public async Task<GamePurchaseOrderEntity> CreatePaidOrderAsync(long amountMinor = 12800)
+    public async Task<GameOrderEntity> CreatePaidOrderAsync(long amountMinor = 12800)
     {
         var order = await CreateOrderAsync(amountMinor);
         await CreatePaymentService().ConfirmPaidAsync(ApplicationId, PurchaseOrderEnvironment.Sandbox, Fact(order, amountMinor));
         return await ReloadAsync(order);
     }
 
-    public Task<GamePurchaseOrderEntity> ReloadAsync(GamePurchaseOrderEntity order)
+    public Task<GameOrderEntity> ReloadAsync(GameOrderEntity order)
     {
-        return Db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
+        return Db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id);
     }
 
-    public Task<GamePurchaseOrderFulfillmentEntity> IntentAsync(GamePurchaseOrderEntity order)
+    public Task<GamePurchaseOrderFulfillmentEntity> IntentAsync(GameOrderEntity order)
     {
         return Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().SingleAsync(row => row.PurchaseOrderId == order.Id);
     }
 
-    public static PurchaseOrderPaymentFact Fact(GamePurchaseOrderEntity order, long? amountMinor = null, string? transactionId = null)
+    public static PurchaseOrderPaymentFact Fact(GameOrderEntity order, long? amountMinor = null, string? transactionId = null)
     {
         return new PurchaseOrderPaymentFact
         {
-            Channel = order.Channel,
+            Channel = order.PayChannel,
             MerchantScope = order.MerchantScope,
-            OutTradeNo = order.PublicOrderId,
-            ProviderTransactionId = transactionId ?? "txn-" + order.PublicOrderId,
-            AmountMinor = amountMinor ?? order.AmountMinor,
+            OutTradeNo = order.OrderId,
+            ProviderTransactionId = transactionId ?? "txn-" + order.OrderId,
+            AmountMinor = amountMinor ?? order.Amount,
             Currency = order.Currency,
             PaidAt = 1_800_000_100,
         };

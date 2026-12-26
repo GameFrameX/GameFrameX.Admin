@@ -1,9 +1,9 @@
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
 using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -21,19 +21,19 @@ public sealed class WeChatMiniGameQueryTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-            await db.MainDb.Updateable<GamePurchaseOrderEntity>().SetColumns(row => row.ExpiresAt == 1).Where(row => row.Id == order.Id).ExecuteCommandAsync();
+            await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.ExpiresAt == 1).Where(row => row.Id == order.Id).ExecuteCommandAsync();
             var channel = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
             var contract = Microsoft.Extensions.Options.Options.Create(new PurchaseOrderContractOptions { PaymentReviewQueue = "fixture-review", PaymentReviewAfterSeconds = 90, WeChatMiniGames = { channel } });
             var http = new ClientApiRecordingHttpHandler();
             http.SetJson("/cgi-bin/token", "{\"access_token\":\"offline\"}");
-            http.SetJson("/wxa/game/queryorderinfo", JsonSerializer.Serialize(new { errcode = 0, out_trade_no = order.PublicOrderId, product_id = order.ProductId, pay_state = 2, transaction_id = "fixture-observed-transaction", pay_finish_time = order.CreatedTime }));
+            http.SetJson("/wxa/game/queryorderinfo", JsonSerializer.Serialize(new { errcode = 0, out_trade_no = order.OrderId, product_id = order.ProductId, pay_state = 2, transaction_id = "fixture-observed-transaction", pay_finish_time = order.CreatedTime }));
             var lookup = new WeChatMiniGameOrderLookup(db.MainDb, contract, new WeChatMiniGameOptionsProvider(contract.Value),
                 new WeChatMiniGameDeliveryTests.StubSessionStore("fixture-session", openId), new WeChatMiniGameHttpOrderQueryClient(
                     new ClientApiTestHttpClientFactory(http), "https://offline.invalid"), TimeProvider.System);
             channel.EnableOrderLookup = observation != "lookupDisabled";
             await lookup.RunAsync(default);
             await lookup.RunAsync(default);
-            var stored = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.Id == order.Id);
+            var stored = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id);
             Assert.Equal(requests, http.RequestUris.Count);
             Assert.Equal(observation, stored.ChannelQueryObservation);
             if (!channel.EnableOrderLookup)

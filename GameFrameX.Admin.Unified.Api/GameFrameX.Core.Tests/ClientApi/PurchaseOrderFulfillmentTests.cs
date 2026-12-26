@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder.Fulfillment;
+using GameFrameX.Client.Api.GameOrder.Fulfillment;
 using GameFrameX.Core.Tests.GameApi;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 
@@ -24,16 +24,16 @@ public sealed class PurchaseOrderFulfillmentTests
             {
                 var environment = pair.Environment;
                 var merchant = pair.Merchant;
-                var order = await fixture.CreateOrderAsync(600, "100001", "offer_Currency", seasonId: null);
-                await fixture.Db.MainDb.Updateable<GamePurchaseOrderEntity>()
-                    .SetColumns(row => new GamePurchaseOrderEntity { Environment = environment, MerchantScope = merchant })
+                var order = await fixture.CreateOrderAsync(600, "100001");
+                await fixture.Db.MainDb.Updateable<GameOrderEntity>()
+                    .SetColumns(row => new GameOrderEntity { Environment = environment, MerchantScope = merchant })
                     .Where(row => row.Id == order.Id).ExecuteCommandAsync();
                 var fact = PurchaseOrderFulfillmentFixture.Fact(order, transactionId: "fixture-provider-id") with { MerchantScope = merchant };
                 var result = await service.ConfirmPaidAsync(fixture.ApplicationId, environment, fact);
                 Assert.Equal(PurchaseOrderTransactionResult.Confirmed, result.Result);
                 Assert.Equal(PurchaseOrderTransactionResult.Duplicate, (await service.ConfirmPaidAsync(fixture.ApplicationId, environment, fact)).Result);
             }
-            var another = await fixture.CreateOrderAsync(600, "100001", "offer_Currency", seasonId: null);
+            var another = await fixture.CreateOrderAsync(600, "100001");
             var conflict = PurchaseOrderFulfillmentFixture.Fact(another, transactionId: "fixture-provider-id") with { MerchantScope = "merchant-A" };
             Assert.Equal(PurchaseOrderTransactionResult.Conflict, (await service.ConfirmPaidAsync(fixture.ApplicationId, "sandbox", conflict)).Result);
             Assert.Equal(3, await fixture.Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
@@ -94,7 +94,7 @@ public sealed class PurchaseOrderFulfillmentTests
             var order = await fixture.CreatePaidOrderAsync();
             var dispatcher = fixture.CreateDispatcher();
             fixture.GameServer.AfterGrant = async () => Assert.True(await new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock)
-                .RequestAsync(fixture.ApplicationId, order.PublicOrderId));
+                .RequestAsync(fixture.ApplicationId, order.OrderId));
             await dispatcher.DispatchDueAsync("original");
             var frozen = await fixture.IntentAsync(order);
             Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, frozen.State);
@@ -116,13 +116,14 @@ public sealed class PurchaseOrderFulfillmentTests
             var dispatcher = fixture.CreateDispatcher();
             await dispatcher.DispatchDueAsync("sent");
             var refunds = new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock);
-            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.PublicOrderId));
+            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
             fixture.Clock.AdvanceSeconds(120);
             await dispatcher.DispatchDueAsync("check");
             Assert.Equal(1, fixture.GameServer.ReceiptCalls);
             Assert.Equal(1, fixture.GameServer.FulfillCalls);
             Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
             Assert.Equal(PurchaseOrderRefundState.Requested, (await fixture.ReloadAsync(order)).RefundState);
+            Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
         }
     }
 
@@ -160,10 +161,11 @@ public sealed class PurchaseOrderFulfillmentTests
             var order = await fixture.CreatePaidOrderAsync();
 
             Assert.Equal(PurchaseOrderPaymentState.Paid, order.PaymentState);
+            Assert.Equal(OrderStatusEnum.NotShipped, order.Status);
             Assert.Equal(PurchaseOrderDeliveryState.Pending, order.DeliveryState);
-            Assert.Equal("txn-" + order.PublicOrderId, order.ProviderTransactionId);
+            Assert.Equal("txn-" + order.OrderId, order.ProviderTransactionId);
             var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderPaymentService.BuildFulfillmentKey(fixture.ApplicationId, order.PublicOrderId), intent.FulfillmentKey);
+            Assert.Equal(PurchaseOrderPaymentService.BuildFulfillmentKey(fixture.ApplicationId, order.OrderId), intent.FulfillmentKey);
             Assert.Equal(PurchaseOrderDeliveryState.Pending, intent.State);
 
             var handled = await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
@@ -179,8 +181,7 @@ public sealed class PurchaseOrderFulfillmentTests
             var settledIntent = await fixture.IntentAsync(order);
             Assert.Equal(PurchaseOrderDeliveryState.Settled, settledIntent.State);
             Assert.Equal(settled.ReceiptId, settledIntent.ReceiptId);
-            var legacy = await fixture.Db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
-            Assert.Equal(OrderStatusEnum.Shipped, legacy.Status);
+            Assert.Equal(OrderStatusEnum.Shipped, settled.Status);
             var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
             Assert.Equal(intent.FulfillmentKey, ledger.IdempotencyKey);
             Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
@@ -269,7 +270,7 @@ public sealed class PurchaseOrderFulfillmentTests
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreateOrderAsync();
-            await fixture.Db.MainDb.Updateable<GamePurchaseOrderEntity>()
+            await fixture.Db.MainDb.Updateable<GameOrderEntity>()
                 .SetColumns(row => row.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid)
                 .Where(row => row.Id == order.Id).ExecuteCommandAsync();
 
@@ -278,6 +279,7 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.True(outcome.LatePaid);
             Assert.Equal(PurchaseOrderPaymentState.LatePaid, (await fixture.ReloadAsync(order)).PaymentState);
             Assert.Equal(1, await fixture.Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
         }
     }
 
@@ -380,7 +382,7 @@ public sealed class PurchaseOrderFulfillmentTests
             {
                 SchemaVersion = 1, Code = PurchaseOrderFulfillmentProtocol.CodeRejected,
                 Final = true, Granted = false, FulfillmentKey = order.FulfillmentKey,
-                GrantDigest = order.GrantDigest, OrderId = order.PublicOrderId
+                GrantDigest = order.GrantDigest, OrderId = order.OrderId
             };
             fixture.Clock.AdvanceSeconds(5);
             await dispatcher.DispatchDueAsync("check");
@@ -425,7 +427,7 @@ public sealed class PurchaseOrderFulfillmentTests
             var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
             Assert.Equal(order.FulfillmentKey, ledger.IdempotencyKey);
             Assert.Equal(FulfillmentStatusEnum.Failed, ledger.Status);
-            Assert.Equal(order.GameOrderId, ledger.OrderId);
+            Assert.Equal(order.Id, ledger.OrderId);
         }
     }
 
@@ -500,17 +502,18 @@ public sealed class PurchaseOrderFulfillmentTests
             var order = await fixture.CreatePaidOrderAsync();
             var refunds = new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock);
 
-            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.PublicOrderId));
-            Assert.False(await refunds.RequestAsync(fixture.ApplicationId, order.PublicOrderId));
+            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
+            Assert.False(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
             Assert.Equal(0, await fixture.CreateDispatcher().DispatchDueAsync("worker-a"));
 
             var intent = await fixture.IntentAsync(order);
             Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
             Assert.Equal("refund-freeze", intent.LastErrorCode);
             Assert.Equal(PurchaseOrderRefundState.Requested, (await fixture.ReloadAsync(order)).RefundState);
+            Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
             Assert.Equal(0, fixture.GameServer.FulfillCalls);
 
-            Assert.True(await refunds.ConfirmAsync(fixture.ApplicationId, order.PublicOrderId));
+            Assert.True(await refunds.ConfirmAsync(fixture.ApplicationId, order.OrderId));
             Assert.Equal(PurchaseOrderRefundState.Confirmed, (await fixture.ReloadAsync(order)).RefundState);
         }
     }
@@ -527,13 +530,14 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.Equal(PurchaseOrderDeliveryState.Settled, settled.DeliveryState);
             Assert.False(string.IsNullOrWhiteSpace(settled.ReceiptId));
             var refunds = new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock);
-            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.PublicOrderId));
-            Assert.True(await refunds.ConfirmAsync(fixture.ApplicationId, order.PublicOrderId));
-            Assert.False(await refunds.ConfirmAsync(fixture.ApplicationId, order.PublicOrderId));
-            Assert.False(await refunds.RequestAsync(fixture.ApplicationId, order.PublicOrderId));
+            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
+            Assert.True(await refunds.ConfirmAsync(fixture.ApplicationId, order.OrderId));
+            Assert.False(await refunds.ConfirmAsync(fixture.ApplicationId, order.OrderId));
+            Assert.False(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
             Assert.Equal(0, await dispatcher.DispatchDueAsync("after-refund"));
             var final = await fixture.ReloadAsync(order);
             Assert.Equal(PurchaseOrderRefundState.Confirmed, final.RefundState);
+            Assert.Equal(OrderStatusEnum.Refunded, final.Status);
             Assert.Equal(settled.ReceiptId, final.ReceiptId);
             Assert.Equal(settled.EntitlementRevision, final.EntitlementRevision);
             Assert.Equal(1, fixture.GameServer.FulfillCalls);

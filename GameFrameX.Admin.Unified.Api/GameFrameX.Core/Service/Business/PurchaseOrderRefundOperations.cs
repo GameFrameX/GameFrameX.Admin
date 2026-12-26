@@ -1,4 +1,5 @@
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 using SqlSugar;
 
 namespace GameFrameX.Core.Service.Business;
@@ -41,9 +42,9 @@ public class PurchaseOrderRefundOperations
     public async Task<bool> RequestAsync(long applicationId, string publicOrderId)
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
-        var order = await _database.Queryable<GamePurchaseOrderEntity>()
-            .Where(row => row.ApplicationId == applicationId && row.PublicOrderId == publicOrderId).FirstAsync();
-        if (order == null)
+        var order = await _database.Queryable<GameOrderEntity>()
+            .Where(row => row.ApplicationId == applicationId && row.PaymentState != null && row.OrderId == publicOrderId).FirstAsync();
+        if (order == null || !PurchaseOrderPaymentState.IsPaid(order.PaymentState))
         {
             return false;
         }
@@ -51,8 +52,8 @@ public class PurchaseOrderRefundOperations
         await _database.Ado.BeginTranAsync();
         try
         {
-            var affected = await _database.Updateable<GamePurchaseOrderEntity>()
-                .SetColumns(row => new GamePurchaseOrderEntity { RefundState = PurchaseOrderRefundState.Requested, UpdateTime = now })
+            var affected = await _database.Updateable<GameOrderEntity>()
+                .SetColumns(row => new GameOrderEntity { RefundState = PurchaseOrderRefundState.Requested, Status = OrderStatusEnum.InitiateRefund, UpdateTime = now })
                 .Where(row => row.Id == order.Id && row.RefundState == PurchaseOrderRefundState.None)
                 .ExecuteCommandAsync();
             if (affected != 1)
@@ -89,9 +90,9 @@ public class PurchaseOrderRefundOperations
     public async Task<bool> ConfirmAsync(long applicationId, string publicOrderId)
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
-        var affected = await _database.Updateable<GamePurchaseOrderEntity>()
-            .SetColumns(row => new GamePurchaseOrderEntity { RefundState = PurchaseOrderRefundState.Confirmed, UpdateTime = now })
-            .Where(row => row.ApplicationId == applicationId && row.PublicOrderId == publicOrderId && row.RefundState == PurchaseOrderRefundState.Requested)
+        var affected = await _database.Updateable<GameOrderEntity>()
+            .SetColumns(row => new GameOrderEntity { RefundState = PurchaseOrderRefundState.Confirmed, Status = OrderStatusEnum.Refunded, UpdateTime = now })
+            .Where(row => row.ApplicationId == applicationId && row.PaymentState != null && row.OrderId == publicOrderId && row.RefundState == PurchaseOrderRefundState.Requested)
             .ExecuteCommandAsync();
         return affected == 1;
     }

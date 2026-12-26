@@ -1,7 +1,8 @@
+using GameFrameX.Client.Api.Integrations.Payment;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder;
-using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder;
+using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
 
 namespace GameFrameX.Core.Tests.ClientApi;
@@ -19,7 +20,7 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            var created = await CreateCurrencyOrdersAsync(controller, 5);
+            var created = await CreateCurrencyOrdersAsync(db, controller, 5);
 
             var first = await PageAsync(controller, List(limit: 2));
             var second = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
@@ -37,7 +38,7 @@ public sealed class PurchaseOrderListPendingTests
             Assert.True(first.AsOf > 0);
             Assert.Equal(JsonValueKind.Null, third.Root.GetProperty("NextCursor").ValueKind);
             Assert.Equal(JsonValueKind.Null, third.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[0].GetProperty(nameof(PurchaseOrderSnapshotResponse.PayPayload)).ValueKind);
-            Assert.False(third.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[0].TryGetProperty("ClientRequestId", out _));
+
         }
     }
 
@@ -64,7 +65,7 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            var orders = await CreateCurrencyOrdersAsync(controller, 5);
+            var orders = await CreateCurrencyOrdersAsync(db, controller, 5);
             await SetStatesAsync(db, orders[0], PurchaseOrderPaymentState.ClosedUnpaid, PurchaseOrderDeliveryState.None);
             await SetStatesAsync(db, orders[1], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Settled);
             await SetStatesAsync(db, orders[2], PurchaseOrderPaymentState.LatePaid, PurchaseOrderDeliveryState.AwaitingReceipt);
@@ -85,13 +86,13 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            var created = await CreateCurrencyOrdersAsync(controller, 4);
+            var created = await CreateCurrencyOrdersAsync(db, controller, 4);
             var first = await PageAsync(controller, List(limit: 2));
             Assert.Equal(new[] { created[3], created[2] }, first.Ids);
 
             // 翻页期间：新增一笔、首页首单变为已付、次页首单被关闭、次页次单变为已付。
             var added = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100001", offerKey: "offer_Currency", seasonId: null, clientRequestId: OtherKeyId(90))));
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
             await SetStatesAsync(db, created[3], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Pending);
             await SetStatesAsync(db, created[1], PurchaseOrderPaymentState.ClosedUnpaid, PurchaseOrderDeliveryState.None);
             await SetStatesAsync(db, created[0], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Pending);
@@ -118,7 +119,7 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            await CreateCurrencyOrdersAsync(controller, 3);
+            await CreateCurrencyOrdersAsync(db, controller, 3);
             var first = await PageAsync(controller, List(limit: 1));
             var tampered = (first.Cursor![0] == 'A' ? 'B' : 'A') + first.Cursor[1..];
 
@@ -136,7 +137,7 @@ public sealed class PurchaseOrderListPendingTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var clock = new MutableTimeProvider(1_800_000_000);
             var controller = PurchaseOrderTestContext.CreateController(db, clock: clock);
-            await CreateCurrencyOrdersAsync(controller, 3);
+            await CreateCurrencyOrdersAsync(db, controller, 3);
             var first = await PageAsync(controller, List(limit: 1));
 
             clock.AdvanceSeconds(15 * 60 + 1);
@@ -153,7 +154,7 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            await CreateCurrencyOrdersAsync(controller, 3);
+            await CreateCurrencyOrdersAsync(db, controller, 3);
             var first = await PageAsync(controller, List(limit: 1));
             var foreignController = PurchaseOrderTestContext.CreateController(db, userId: PurchaseOrderTestContext.ForeignUserId);
 
@@ -170,7 +171,7 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            await CreateCurrencyOrdersAsync(controller, 3);
+            await CreateCurrencyOrdersAsync(db, controller, 3);
             var first = await PageAsync(controller, List(limit: 1));
 
             var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: 1, cursor: first.Cursor, playerId: "3002", areaId: "2002")));
@@ -186,7 +187,7 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            await CreateCurrencyOrdersAsync(controller, 2);
+            await CreateCurrencyOrdersAsync(db, controller, 2);
             await PageAsync(controller, List(limit: 1));
             var snapshot = await db.MainDb.Queryable<GamePurchaseOrderPageSnapshotEntity>().SingleAsync();
             var beyond = new PurchaseOrderCursorCodec(ContractOptions()).Encode(snapshot.Id, 99);
@@ -221,7 +222,7 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            await CreateCurrencyOrdersAsync(controller, 3);
+            await CreateCurrencyOrdersAsync(db, controller, 3);
 
             var byDefault = await PageAsync(controller, List());
             var byMax = await PageAsync(controller, List(limit: 100));
@@ -239,13 +240,13 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            var own = await CreateCurrencyOrdersAsync(controller, 2);
+            var own = await CreateCurrencyOrdersAsync(db, controller, 2);
             await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100001", offerKey: "offer_Currency", seasonId: null, playerId: "3002", areaId: "2002", clientRequestId: OtherKeyId(91)));
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3002", areaId: "2002"));
             var foreignController = PurchaseOrderTestContext.CreateController(db, userId: PurchaseOrderTestContext.ForeignUserId);
             await foreignController.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100001", offerKey: "offer_Currency", seasonId: null, playerId: "3003", clientRequestId: OtherKeyId(92)));
-            var otherEnvironment = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == own[0]);
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3003", accountId: "1002"));
+            var otherEnvironment = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == own[0]);
             otherEnvironment.Environment = PurchaseOrderEnvironment.Release;
             await db.MainDb.Updateable(otherEnvironment).ExecuteCommandAsync();
 
@@ -279,7 +280,7 @@ public sealed class PurchaseOrderListPendingTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var clock = new MutableTimeProvider(1_800_000_000);
             var controller = PurchaseOrderTestContext.CreateController(db, clock: clock);
-            await CreateCurrencyOrdersAsync(controller, 3);
+            await CreateCurrencyOrdersAsync(db, controller, 3);
             var first = await PageAsync(controller, List(limit: 1));
             Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderPageSnapshotEntity>().CountAsync());
 
@@ -309,7 +310,7 @@ public sealed class PurchaseOrderListPendingTests
         };
     }
 
-    private static async Task<PageView> PageAsync(GamePurchaseOrderController controller, ListPendingPurchaseOrdersRequest request)
+    private static async Task<PageView> PageAsync(GameOrderController controller, ListPendingPurchaseOrdersRequest request)
     {
         var root = ClientApiResultReader.Read(await controller.ListPendingOrders(request));
         Assert.Equal(0, ClientApiResultReader.Code(root));
@@ -319,13 +320,13 @@ public sealed class PurchaseOrderListPendingTests
         return new PageView(data, data.GetProperty("AsOf").GetInt64(), ids, next.ValueKind == JsonValueKind.Null ? null : next.GetString());
     }
 
-    private static async Task<List<string>> CreateCurrencyOrdersAsync(GamePurchaseOrderController controller, int count)
+    private static async Task<List<string>> CreateCurrencyOrdersAsync(ClientApiTestDb db, GameOrderController controller, int count)
     {
         var ids = new List<string>();
         for (var index = 1; index <= count; index++)
         {
             ids.Add(PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(
-                PurchaseOrderTestContext.Create(productId: "100001", offerKey: "offer_Currency", seasonId: null, clientRequestId: OtherKeyId(100 + index)))));
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001"))));
         }
 
         return ids;
@@ -333,17 +334,13 @@ public sealed class PurchaseOrderListPendingTests
 
     private static async Task SetStatesAsync(ClientApiTestDb db, string publicOrderId, string paymentState, string deliveryState, string refundState = PurchaseOrderRefundState.None)
     {
-        var order = await db.MainDb.Queryable<GamePurchaseOrderEntity>().SingleAsync(row => row.PublicOrderId == publicOrderId);
+        var order = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == publicOrderId);
         order.PaymentState = paymentState;
         order.DeliveryState = deliveryState;
         order.RefundState = refundState;
         await db.MainDb.Updateable(order).ExecuteCommandAsync();
     }
 
-    private static string OtherKeyId(int index)
-    {
-        return "00000000-0000-4000-8000-" + index.ToString("D12");
-    }
 
     private sealed record PageView(JsonElement Root, long AsOf, List<string> Ids, string? Cursor);
 }

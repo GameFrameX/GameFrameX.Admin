@@ -1,0 +1,48 @@
+using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.Integrations.Payment;
+using GameFrameX.Client.Api.Services.PayVerification;
+using GameFrameX.Core.Middleware;
+using GameFrameX.Payment.Abstract;
+using GameFrameX.Payment.WechatMiniGame;
+
+namespace GameFrameX.Client.Api.GameOrder;
+
+/// <summary>统一注册普通订单和直购的渠道、支付确认、履约与后台任务。</summary>
+internal static class GameOrderServiceExtensions
+{
+    internal static void AddGameOrder(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<ISignatureKeyResolver, PurchaseSessionSignatureResolver>();
+        services.AddTransient<GameOrderShipService>();
+        // 注册支付渠道服务
+        services.AddPaymentChannels();
+
+        //  支付域（原 Game.Api， 合并迁入）：游戏内支付收据验真通道
+        // （依赖 AddPaymentChannels 的 IPaymentChannelFactory + IHttpClientFactory，均已具备）
+        services.AddScoped<IPayReceiptVerifier, GamePayReceiptVerifier>();
+        // 玩家直连订单契约：分页游标签名密钥与页长边界；支付载荷提供者按渠道另行注册，未注册渠道在建单阶段判定为不可用
+        services.Configure<PurchaseOrderContractOptions>(configuration.GetSection(PurchaseOrderContractOptions.SectionName));
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<PurchaseOrderContractOptions>>().Value);
+
+        services.AddScoped<IPurchaseOrderChannelBinding, PurchaseOrderChannelBinding>();
+        // 微信小游戏渠道程序集：配置读取 / 身份与订单查询客户端 / 支付载荷提供者 / 两个具名 HttpClient 由渠道自行注册；
+        // 配置来源、会话持久化与订单绑定落库是宿主职责，已在上方登记
+        services.AddWechatMiniGamePayment();
+        services.AddScoped<IWeChatMiniGameOptionsProvider, DatabaseMiniGameOptions>();
+        services.AddHttpClient(nameof(PurchaseOrderFulfillmentClient)).RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        // 履约：支付确认、签名投递、对账与退款边界均为请求作用域服务；后台循环每轮新建作用域领取到期意图
+        services.AddScoped<PurchaseOrderFulfillmentClient>();
+        services.AddScoped<PurchaseOrderFulfillmentDispatcher>();
+        services.AddScoped<PurchaseOrderPaymentService>();
+        services.AddScoped<PurchaseOrderReconciliationService>();
+        services.AddScoped<PurchaseOrderRefundService>();
+        services.AddTransient<LegacyPaymentExpiry>();
+        services.AddHostedService<PurchaseOrderFulfillmentWorker>();
+        services.AddScoped<WeChatMiniGameOrderLookup>();
+        services.AddHostedService<WeChatMiniGameOrderLookupWorker>();
+    }
+}

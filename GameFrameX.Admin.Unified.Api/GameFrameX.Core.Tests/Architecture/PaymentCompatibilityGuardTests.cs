@@ -33,21 +33,4 @@ public sealed class PaymentCompatibilityGuardTests
             access => access.Expression.GetLastToken().ValueText == "Request" &&
                       access.Name.Identifier.ValueText is "Query" or "Headers" or "Form");
     }
-
-    [Fact]
-    public void PurchaseRequest_LockAndLookupDoNotDependOnEnvironment()
-    {
-        var source = ReadSource("GameFrameX.Client.Api/GamePurchaseOrder/Services/PurchaseOrderService.cs");
-        var key = source.DescendantNodes().OfType<VariableDeclaratorSyntax>().Single(v => v.Identifier.ValueText == "lockKey");
-        var lookup = source.DescendantNodes().OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "FindByRequestKeyAsync");
-        foreach (var identifiers in new[] { key.DescendantTokens(), lookup.DescendantTokens() })
-        {
-            var names = identifiers.Select(token => token.ValueText).ToArray();
-            Assert.Contains(nameof(GameFrameX.Entity.Business.Game.GamePurchaseOrderEntity.ApplicationId), names);
-            Assert.Contains(nameof(GameFrameX.Entity.Business.Game.GamePurchaseOrderEntity.AccountId), names);
-            Assert.Contains(nameof(GameFrameX.Entity.Business.Game.GamePurchaseOrderEntity.ClientRequestId), names);
-            Assert.DoesNotContain("Environment", names);
-            Assert.DoesNotContain("IsSandbox", names);
-        }
-    }
 }

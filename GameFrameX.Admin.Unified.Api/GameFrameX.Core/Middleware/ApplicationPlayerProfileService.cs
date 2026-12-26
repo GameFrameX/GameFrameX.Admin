@@ -15,12 +15,9 @@ public sealed class ApplicationPlayerProfileService
     {
         this.database = database;
     }
-    /// <summary>校验共享账号与应用档案；唯一冲突后读取原行，绝不重新激活历史档案。</summary>
-    /// <remarks>Existing deleted or restricted profiles deny admission. A concurrent unique-key conflict is resolved by reading the original row, without changing its lifecycle evidence.</remarks>
-    /// <param name="applicationId">调用方已通过可信归属解析确认的应用 / Application established by trusted attribution.</param>
-    /// <param name="userId">调用方已验证凭证且与请求目标一致的全局玩家 / Authenticated global player matching the requested subject.</param>
-    /// <returns>准入并完成首次建联的异步任务 / Admission and first-association task.</returns>
-    public async Task EnsureAsync(long applicationId, long userId)
+    /// <summary>只读核对应用、账号、处罚与已有档案。无档案时返回空，不建立玩家关联。</summary>
+    /// <remarks>Checks admission without creating a profile. Callers must independently verify ownership.</remarks>
+    public async Task<GameAppPlayerProfileEntity?> FindEligibleProfileAsync(long applicationId, long userId)
     {
         if (applicationId <= 0 || userId <= 0)
             { throw new BadHttpRequestException("归属或身份无效", 403); }
@@ -38,6 +35,19 @@ public sealed class ApplicationPlayerProfileService
             { throw new BadHttpRequestException("应用玩家已受限制", 403); }
         // 普通查询的软删过滤不能用于首次建档判定，停用行仍占有唯一身份。
         var profile = await FindAsync(applicationId, userId);
+        if (profile != null && (profile.IsDeleted == true || profile.Status != 0))
+            { throw new BadHttpRequestException("应用玩家档案不可用", 403); }
+        return profile;
+    }
+
+    /// <summary>校验共享账号与应用档案；唯一冲突后读取原行，绝不重新激活历史档案。</summary>
+    /// <remarks>Existing deleted or restricted profiles deny admission. A concurrent unique-key conflict is resolved by reading the original row, without changing its lifecycle evidence.</remarks>
+    /// <param name="applicationId">调用方已通过可信归属解析确认的应用 / Application established by trusted attribution.</param>
+    /// <param name="userId">调用方已验证凭证且与请求目标一致的全局玩家 / Authenticated global player matching the requested subject.</param>
+    /// <returns>准入并完成首次建联的异步任务 / Admission and first-association task.</returns>
+    public async Task EnsureAsync(long applicationId, long userId)
+    {
+        var profile = await FindEligibleProfileAsync(applicationId, userId);
         if (profile == null)
         {
             try

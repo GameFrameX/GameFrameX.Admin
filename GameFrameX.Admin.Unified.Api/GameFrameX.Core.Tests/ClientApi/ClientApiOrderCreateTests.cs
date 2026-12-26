@@ -1,318 +1,129 @@
-using GameFrameX.Foundation.Http.Normalization;
-using GameFrameX.Client.Api.Services.PayVerification;
-using GameFrameX.Client.Api.Integrations.Payment.Dto;
-using GameFrameX.Client.Api.Services;
-using GameFrameX.Application.CommerceCenter.GameOrder;
-using GameFrameX.Core.Enum;
-using GameFrameX.Entity.Enum;
+using GameFrameX.Client.Api.Integrations.Payment;
+using System.Text;
+using System.Text.Json;
+using GameFrameX.Core.Cache;
+using GameFrameX.Core.Middleware;
+using GameFrameX.Core.SignatureAuth;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using GameFrameX.Client.Api.GameOrder;
+using GameFrameX.Client.Api.GameOrder.Dto;
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Payment.Abstract;
-using GameFrameX.Payment.Abstract.Interface;
-using GameFrameX.Payment.Abstract.Models;
-using GameFrameX.Payment.Google.Option;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
 public sealed class ClientApiOrderCreateTests
 {
-    [Fact]
-    public async Task GameOrder_Create_U2CandidateIsRejectedBeforeGameServerOrPersistence()
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("tampered")]
+    [InlineData("versionTampered")]
+    [InlineData("session")]
+    [InlineData("legacy")]
+    [InlineData("deletedAccount")]
+    [InlineData("foreignAccount")]
+    [InlineData("foreignPackage")]
+    [InlineData("valid")]
+    public async Task Create_RequiresApplicationProofAndOwnershipEvenWhenEnforcementIsDisabled(string scenario)
     {
-        using (var db = new ClientApiTestDb())
+        using (var database = new ClientApiTestDb())
         {
-            db.SeedAreaClassify(10);
-            db.SeedArea(2001, 10);
-            db.SeedRole(3001, 1001, 2001, isSandbox: true);
-            await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
-                .SetColumns(application => application.Code == "jizhanluoma")
-                .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
-            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-            var controller = CreateController(db, new TestPaymentChannelFactory(), handler);
-            CommerceTestContext.Attach(controller, db);
-
-            var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 100003 });
-
-            Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
-            Assert.Empty(handler.RequestPaths);
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task GameOrder_Create_PersistsTrustedOrderWhenPaymentChannelSucceeds()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            db.SeedAreaClassify(10);
-            db.SeedArea(2001, 10);
-            db.SeedRole(3001, 1001, 2001);
-            var factory = new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay"));
-            var controller = CreateController(db, factory);
-            CommerceTestContext.Attach(controller, db);
-            controller.HttpContext.Items[GameFrameX.Client.Api.Integrations.Payment.PaymentOptionSettingProvider.BoundVersion] = 991L;
-
-            var result = await controller.Create(new CreateGameOrderEntityRequest
+            await PurchaseOrderTestContext.SeedAsync(database);
+            var controller = PurchaseOrderTestContext.CreateController(database);
+            var context = controller.HttpContext;
+            context.Request.Headers.Remove("Authorization");
+            var request = PurchaseOrderTestContext.Create(database.TestApplication.Id);
+            if (scenario == "deletedAccount")
             {
-                PackageId = CommerceTestContext.PackageId,
-                RoleId = 3001,
-                AreaId = 2001,
-                PayChannel = "testpay",
-                Platform = "ios",
-                Channel = "official",
-                Sku = 9001,
-                Country = "CNY",
-                ClientIp = "127.0.0.1",
-            });
-
-            var root = ClientApiResultReader.Read(result);
-            var data = ClientApiResultReader.Data(root);
-            var saved = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.PlayerId == "3001");
-            Assert.Equal(0, ClientApiResultReader.Code(root));
-            Assert.Equal("provider-order-1", data.GetProperty("OrderId").GetString());
-            Assert.Equal(OrderStatusEnum.Unpaid, saved.Status);
-            Assert.Equal(650u, saved.Amount);
-            Assert.Equal(991L, saved.PaymentConfigVersionId);
-            Assert.Equal(saved.Id.ToString(), saved.OrderId);
-        }
-    }
-
-    [Fact]
-    public async Task GameOrder_Create_SkipsPaymentOrderWhenGameServerReturnsNoPaymentRequired()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            db.SeedAreaClassify(10);
-            db.SeedArea(2001, 10);
-            db.SeedRole(3001, 1001, 2001);
-            var gameServer = new ClientApiRecordingHttpHandler();
-            const string path = "/game/api/req_player_create_order";
-            gameServer.SetJson(path, HttpJsonResultData<string>.Success("{\"IsNeedPay\":false}").ToString());
-            var controller = CreateController(db, new TestPaymentChannelFactory(), gameServer);
-            CommerceTestContext.Attach(controller, db);
-
-            var result = await controller.Create(new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, RoleId = 3001, AreaId = 2001, Sku = 9001 });
-
-            var root = ClientApiResultReader.Read(result);
-            Assert.Equal(0, ClientApiResultReader.Code(root));
-            Assert.False(ClientApiResultReader.Data(root).GetProperty("IsNeedPay").GetBoolean());
-            Assert.Equal(path, Assert.Single(gameServer.RequestPaths));
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task GameOrder_Create_ValidatesAreaWithoutLegacyAppContext()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")));
-            CommerceTestContext.Attach(controller, db);
-
-            var result = await controller.Create(new CreateGameOrderEntityRequest
+                await database.MainDb.Updateable<GameUserEntity>().SetColumns(user => user.IsDeleted == true)
+                    .Where(user => user.Id == PurchaseOrderTestContext.UserId).ExecuteCommandAsync();
+            }
+            if (scenario == "foreignAccount")
             {
-                PackageId = CommerceTestContext.PackageId,
-                RoleId = 3001,
-                AreaId = 2001,
-                PayChannel = "testpay",
-                Platform = "ios",
-                Channel = "official",
-                Sku = 9001,
-                Country = "CNY",
-                ClientIp = "127.0.0.1",
-            });
-
-            var root = ClientApiResultReader.Read(result);
-            Assert.Equal((int)AreaErrorCode.AreaNotFound, ClientApiResultReader.Code(root));
-            Assert.Equal("区服不存在", ClientApiResultReader.Message(root));
-        }
-    }
-
-    [Fact]
-    public async Task GameOrder_Create_RejectsUnsupportedPayChannel()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            db.SeedAreaClassify(10);
-            db.SeedArea(2001, 10);
-            db.SeedRole(3001, 1001, 2001);
-            var controller = CreateController(db, new TestPaymentChannelFactory());
-            CommerceTestContext.Attach(controller, db);
-
-            var result = await controller.Create(new CreateGameOrderEntityRequest
+                request.AccountId = "1002";
+            }
+            if (scenario == "foreignPackage")
             {
-                PackageId = CommerceTestContext.PackageId,
-                RoleId = 3001,
-                AreaId = 2001,
-                PayChannel = "unknown",
-                Platform = "ios",
-                Channel = "official",
-                Sku = 9001,
-                Country = "CNY",
-                ClientIp = "127.0.0.1",
-            });
+                request.PackageId = 999999;
+            }
 
-            var root = ClientApiResultReader.Read(result);
-            var orderCount = await db.MainDb.Queryable<GameOrderEntity>().CountAsync();
-            Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
-            Assert.Equal("不支持的支付渠道", ClientApiResultReader.Message(root));
-            Assert.Equal(0, orderCount);
+            JsonElement result;
+            if (scenario is "session" or "legacy")
+            {
+                context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
+                if (scenario == "session")
+                {
+                    context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] =
+                        new VerifiedSignatureKey(1, request.AppId, "u2-session-test") { IsPlayerSession = true };
+                }
+                else
+                {
+                    context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true;
+                }
+                result = ClientApiResultReader.Read(await controller.CreateOrder(request));
+            }
+            else
+            {
+                result = await SubmitSignedAsync(controller, database, request, scenario);
+            }
+
+            var orders = await database.MainDb.Queryable<GameOrderEntity>().ToListAsync();
+            if (scenario == "valid")
+            {
+                Assert.Equal(0, ClientApiResultReader.Code(result));
+                Assert.Equal(Assert.Single(orders).OrderId, ClientApiResultReader.Data(result).GetProperty("OrderId").GetString());
+            }
+            else
+            {
+                Assert.NotEqual(0, ClientApiResultReader.Code(result));
+                Assert.Empty(orders);
+            }
         }
     }
 
-    [Fact]
-    public async Task Create_RejectsForeignRoleAndPackageBeforeGameServerRequest()
+    private static async Task<JsonElement> SubmitSignedAsync(GameOrderController controller, ClientApiTestDb database,
+        CreateOrderRequest request, string scenario)
     {
-        using (var db = new ClientApiTestDb())
+        var context = controller.HttpContext;
+        context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
+        Assert.True(string.IsNullOrEmpty(context.Request.Headers.Authorization));
+        context.Request.Method = "POST";
+        context.Request.Path = "/api/GameOrder/Create";
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var keyIdentifier = "player-test-" + database.TestApplication.Id;
+        var key = database.MainDb.Queryable<AppSignatureKeyEntity>().Single(row => row.Kid == keyIdentifier);
+        var payload = JsonSerializer.SerializeToNode(request)!.AsObject();
+        if (scenario == "versionTampered")
         {
-            db.SeedAreaClassify(10);
-            db.SeedArea(2001, 10);
-            db.SeedRole(3001, 1001, 2001);
-            db.SeedApplication(8_000_000_002, "order-other");
-            db.SeedAreaClassify(20, 8_000_000_002);
-            db.SeedArea(2002, 20);
-            db.SeedRole(3002, 1001, 2002);
-            db.SeedPackage(7002, "order.other", 8_000_000_002);
-            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-            var controller = CreateController(db, new TestPaymentChannelFactory(new TestPaymentChannelHandler("testpay")), handler);
-            CommerceTestContext.Attach(controller, db);
-            var request = new CreateGameOrderEntityRequest { PackageId = CommerceTestContext.PackageId, AreaId = 2001, RoleId = 3002, PayChannel = "testpay", Sku = 9001 };
-            Assert.Equal(70200003, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request))));
-            request.RoleId = 3001;
-            // 跨应用分包按包身份不成立拒绝，不再回落为请求头/Items 取包。
-            request.PackageId = 7002;
-            var foreign = ClientApiResultReader.Read(await controller.Create(request));
-            Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(foreign));
-            Assert.Empty(handler.RequestPaths);
-            Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
+            payload["ProtocolVersion"] = "2";
         }
-    }
-
-    private static GameOrderController CreateController(ClientApiTestDb db, IPaymentChannelFactory factory, ClientApiRecordingHttpHandler? handler = null)
-    {
-        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity));
-        return new GameOrderController(
-            db.Repository<GameOrderEntity>(),
-            FakeOptionsProvider.WithAreaPolicy(false),
-            db.Repository<GameRoleEntity>(),
-            new HttpClient(handler ?? ClientApiRecordingHttpHandler.WithGameServerDefaults(), false),
-            new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(ClientApiRecordingHttpHandler.WithGameServerDefaults())),
-            factory,
-            new TestGooglePubSubPushAuthenticator(),
-            new TestGooglePlayPurchaseService());
-    }
-
-    private sealed class TestPaymentChannelFactory : IPaymentChannelFactory
-    {
-        private readonly Dictionary<string, IPaymentChannelHandler> _handlers;
-        private readonly Dictionary<string, IPaymentOptionSetting> _settings;
-
-        public TestPaymentChannelFactory(params IPaymentChannelHandler[] handlers)
+        var message = CanonicalRequestBuilder.BuildV2Message("POST", context.Request.Path.Value!, "", key.Kid, timestamp, "1", JsonSerializer.SerializeToUtf8Bytes(payload));
+        var signature = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(key.Secret), message));
+        if (scenario != "missing")
         {
-            _handlers = handlers.ToDictionary(handler => handler.ChannelName, StringComparer.OrdinalIgnoreCase);
-            _settings = handlers.ToDictionary(handler => handler.ChannelName, _ => (IPaymentOptionSetting)new TestPaymentOptionSetting(), StringComparer.OrdinalIgnoreCase);
+            context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = $"v2;{key.Kid};{timestamp};1;{signature}";
         }
-
-        public IPaymentChannelHandler GetHandler(string channelName)
+        if (scenario == "tampered")
         {
-            _handlers.TryGetValue(channelName, out var handler);
-#pragma warning disable CS8603 // 测试桩：未注册渠道返回 null，与接口契约 string? 语义一致
-            return handler;
-#pragma warning restore CS8603
+            payload[nameof(request.ProductId)] = "tampered";
         }
-
-        public bool IsSupported(string channelName)
+        if (scenario == "versionTampered")
         {
-            return _handlers.ContainsKey(channelName);
+            payload["ProtocolVersion"] = "1";
         }
-
-        public IEnumerable<string> GetSupportedChannels()
+        JsonElement response = default;
+        var middleware = new SignatureValidationMiddleware(async current =>
         {
-            return _handlers.Keys;
-        }
-
-        public IPaymentOptionSetting GetOptionSetting(string channelName)
+            var body = await JsonSerializer.DeserializeAsync<CreateOrderRequest>(current.Request.Body);
+            response = ClientApiResultReader.Read(await controller.CreateOrder(body!));
+        });
+        using (var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(payload)))
         {
-            _settings.TryGetValue(channelName, out var setting);
-#pragma warning disable CS8603 // 测试桩：未配置渠道返回 null，与接口契约 string? 语义一致
-            return setting;
-#pragma warning restore CS8603
+            context.Request.Body = stream;
+            await middleware.InvokeAsync(context, Options.Create(new SignatureValidationOptions { IsEnabled = false }),
+                new MemoryCacheService(), new SignatureKeyResolver(database.MainDb), NullLogger<SignatureValidationMiddleware>.Instance);
         }
-
-        public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
-        {
-            var setting = GetOptionSetting(channelName);
-            return setting == null ? Array.Empty<IPaymentOptionSetting>() : new[] { setting, };
-        }
-    }
-
-    private sealed class TestPaymentChannelHandler : IPaymentChannelHandler
-    {
-        public TestPaymentChannelHandler(string channelName)
-        {
-            ChannelName = channelName;
-        }
-
-        public string ChannelName { get; }
-
-        public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
-        {
-            return Task.FromResult(PaymentChannelCreateOrderResponse.Success(
-                                       new GameOrderBase
-                                       {
-                                           Id = entity.Id,
-                                           PlayerId = entity.PlayerId,
-                                           AccountId = entity.AccountId,
-                                           AreaId = entity.AreaId,
-                                           Sku = entity.Sku,
-                                           OrderId = "provider-order-1",
-                                           Country = entity.Country,
-                                           ClientIp = entity.ClientIp,
-                                           IsSandbox = entity.IsSandbox,
-                                           Amount = entity.Amount,
-                                       },
-                                       new TestPaymentCreateOrderResponse
-                                       {
-                                           IsNeedPay = true,
-                                           Sku = entity.Sku,
-                                           PlayerId = entity.PlayerId,
-                                           OrderId = "provider-order-1",
-                                       }));
-        }
-
-        public Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, GameFrameX.Payment.Abstract.Interface.ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
-        {
-            throw new NotSupportedException();
-        }
-    }
-
-    private sealed class TestPaymentCreateOrderResponse : BaseCreateOrderResponse
-    {
-    }
-
-    private sealed class TestPaymentOptionSetting : IPaymentOptionSetting
-    {
-    }
-
-    private sealed class TestGooglePubSubPushAuthenticator : IGooglePubSubPushAuthenticator
-    {
-        public Task<bool> ValidateAsync(string authorizationHeader, IReadOnlyCollection<GooglePaymentOptionSetting> settings)
-        {
-            return Task.FromResult(false);
-        }
-    }
-
-    private sealed class TestGooglePlayPurchaseService : IGooglePlayPurchaseService
-    {
-        public Task<GooglePlayPurchaseVerificationResponse> VerifyPurchaseAsync(IReadOnlyCollection<GooglePaymentOptionSetting> settings, string packageName, string productId, string purchaseToken)
-        {
-#pragma warning disable CS8625 // 测试桩：模拟验证未命中，返回 null 结果
-            return Task.FromResult<GooglePlayPurchaseVerificationResponse>(null);
-#pragma warning restore CS8625
-        }
-
-        public Task<bool> AcknowledgePurchaseAsync(GooglePaymentOptionSetting setting, string packageName, string productId, string purchaseToken, string? developerPayload = null)
-        {
-            return Task.FromResult(false);
-        }
+        return response;
     }
 }

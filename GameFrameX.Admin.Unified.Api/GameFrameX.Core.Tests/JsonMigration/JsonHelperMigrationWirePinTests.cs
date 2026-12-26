@@ -66,7 +66,6 @@ public sealed class JsonHelperMigrationWirePinTests
         ["platformConfig.rateLimit"] = "{\"isEnabled\":true,\"version\":1,\"permitLimit\":20,\"windowSeconds\":1,\"queueLimit\":0}",
         ["platformConfig.scopes"] = "[\"package-report\",\"\\u8303\\u56F4 \\u003Cb\\u003E\\u0026\\u0022\"]",
         ["platformConfig.validScopes"] = "a|B|中文",
-        ["purchaseIntent.digest"] = "bba546183eccf62004c67e4c2c0957843f4b67e9bac7999a57b81e8c8fdd90a4",
         ["purchaseIntent.selectionJson"] = "{\"color\":\"红色&\\\"\",\"size\":\"L<大>\"}",
         ["seed.redeemCodeContents"] = "[{\"Count\":1,\"ItemId\":10001,\"Id\":\"31950207482437\",\"Star\":0}]",
         ["seed.remoteConfigModes"] = "{\"formal\":{}}",

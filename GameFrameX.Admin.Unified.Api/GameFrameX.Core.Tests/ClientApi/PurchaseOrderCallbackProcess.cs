@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// <summary>在独立 Client.Api 发布入口上验证回调路由、中间件、SQL 入账和后台投递。</summary>
 internal static class PurchaseOrderCallbackProcess
 {
-    internal static async Task ConfirmAsync(PostgresTestDatabase database, GamePurchaseOrderEntity order, string privateKey, HttpClient http, bool stopAfterPayment = false)
+    internal static async Task ConfirmAsync(PostgresTestDatabase database, GameOrderEntity order, string privateKey, HttpClient http, bool stopAfterPayment = false)
     {
         var assembly = Environment.GetEnvironmentVariable("GFX_U2_ADMIN_HOST")!;
         using (var portProbe = new TcpListener(IPAddress.Loopback, 0))
@@ -43,7 +43,7 @@ internal static class PurchaseOrderCallbackProcess
                 host.BeginErrorReadLine();
                 try
                 {
-                    var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false, actualPrice: order.AmountMinor, transactionId: "wx-" + order.ProductId);
+                    var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false, actualPrice: order.Amount, transactionId: "wx-" + order.ProductId);
                     var url = origin + "/" + order.ApplicationId + "/7001/NotifyGoodsDelivery?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + push.Signature;
                     using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(65)))
                     {

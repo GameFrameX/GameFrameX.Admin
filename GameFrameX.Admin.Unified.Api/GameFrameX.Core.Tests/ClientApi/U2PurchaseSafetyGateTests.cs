@@ -1,4 +1,4 @@
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Services;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 

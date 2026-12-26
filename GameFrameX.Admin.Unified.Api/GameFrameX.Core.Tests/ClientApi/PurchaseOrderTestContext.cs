@@ -1,7 +1,8 @@
+using GameFrameX.Client.Api.Integrations.Payment;
 using System.Text.Json;
-using GameFrameX.Client.Api.GamePurchaseOrder;
-using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
-using GameFrameX.Client.Api.GamePurchaseOrder.Services;
+using GameFrameX.Client.Api.GameOrder;
+using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Entity.Business.Game;
@@ -65,7 +66,7 @@ internal static class PurchaseOrderTestContext
 
     internal static async Task SeedAsync(ClientApiTestDb db)
     {
-        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GamePurchaseOrderEntity), typeof(GamePurchaseOrderPageSnapshotEntity), typeof(GameAppPackageEntity));
+        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GamePurchaseOrderPageSnapshotEntity), typeof(GameAppPackageEntity));
         db.SeedAreaClassify(10);
         db.SeedArea(AreaId, 10);
         db.SeedArea(OtherAreaId, 10);
@@ -109,7 +110,7 @@ internal static class PurchaseOrderTestContext
         }
     }
 
-    internal static GamePurchaseOrderController CreateController(
+    internal static GameOrderController CreateController(
         ClientApiTestDb db,
         IEnumerable<IPurchasePaymentPayloadProvider>? payloadProviders = null,
         TimeProvider? clock = null,
@@ -136,8 +137,10 @@ internal static class PurchaseOrderTestContext
                     .Where(c => c.Id == config.Id).ExecuteCommand();
             }
         }
-        var controller = new GamePurchaseOrderController(
-            db.Repository<GamePurchaseOrderEntity>(),
+        var controller = new GameOrderController(
+            db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false),
+            new GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler)),
+            null!, null!, null!,
             payloadProviders ?? new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },
             Options.Create(options ?? new PurchaseOrderContractOptions { CursorSigningKeys = { CursorKey } }),
             clock ?? TimeProvider.System,
@@ -146,39 +149,32 @@ internal static class PurchaseOrderTestContext
             {
                 WeChatMiniGames = { WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
                     WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id) }
-            }));
+            }), new PurchaseOrderPaymentService(db.MainDb, clock ?? TimeProvider.System));
         PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         return controller;
     }
 
-    internal static CreatePurchaseOrderRequest Create(
-        string clientRequestId = "00000000-0000-4000-8000-000000000001",
+    internal static CreateOrderRequest Create(
+        long applicationId,
         string productId = "100121",
-        string offerKey = "offer_AdvancedBattlePass",
         string channel = "wechatminigame",
-        string catalogVersion = CatalogVersion,
         string playerId = "3001",
         string areaId = "2001",
-        string? seasonId = "season-2026",
-        long? displayAmountMinor = null)
+        string accountId = "1001")
     {
-        return new CreatePurchaseOrderRequest
+        return new CreateOrderRequest
         {
-            ProtocolVersion = PurchaseOrderProtocolVersion.Current,
-            ClientRequestId = clientRequestId,
+            AppId = applicationId,
+            AccountId = accountId,
             PlayerId = playerId,
             AreaId = areaId,
             ProductId = productId,
-            OfferKey = offerKey,
             Channel = channel,
-            CatalogVersion = catalogVersion,
-            SeasonId = seasonId,
-            DisplayAmountMinor = displayAmountMinor,
             PackageId = CommerceTestContext.PackageId,
         };
     }
 
-    internal static string OrderIdOf(HttpJsonResultData<PurchaseOrderSnapshotResponse> result)
+    internal static string OrderIdOf(HttpJsonResultData<CreateOrderResponse> result)
     {
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
         return data.GetProperty("OrderId").GetString()!;

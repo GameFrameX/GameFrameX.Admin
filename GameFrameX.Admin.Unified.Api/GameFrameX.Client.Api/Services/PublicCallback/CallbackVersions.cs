@@ -28,7 +28,7 @@ internal sealed class CallbackVersions
     }
 
     internal bool Matches(GameOrderEntity order) =>
-        order.PaymentConfigVersionId is long id && _verified.Contains(id) &&
+        order.PaymentState == null && order.PaymentConfigVersionId is long id && _verified.Contains(id) &&
         Options.Values.Any(v => v.Id == id && v.PackageId == order.EffectivePackageId && v.ApplicationId == order.ApplicationId &&
             v.PayChannel == order.PayChannel && v.IsSandbox == order.IsSandbox);
 }

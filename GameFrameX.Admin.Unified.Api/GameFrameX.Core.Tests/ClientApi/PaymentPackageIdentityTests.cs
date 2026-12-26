@@ -1,5 +1,5 @@
 using GameFrameX.Application.PlayerCenter.GameUser;
-using GameFrameX.Client.Api.GamePurchaseOrder.Dto;
+using GameFrameX.Client.Api.GameOrder.Dto;
 using GameFrameX.Client.Api.GameUser;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Client.Api.GameUserPay;
@@ -15,7 +15,7 @@ using GameFrameX.Entity.Business.Game.App;
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// 可信包身份契约：分包只从签名覆盖的请求体读取，必须属于已验签应用并等于会话登录时绑定的分包；
+/// 可信包身份契约：分包只从签名覆盖的请求体读取，必须属于已验签应用，要求登录的接口还须匹配会话绑定分包；
 /// 旧请求头与查询参数不再生效，缺分包按统一错误码 <see cref="PaymentErrorCode.PackageIdentityRequired"/> 拒绝。
 /// </summary>
 public sealed class PaymentPackageIdentityTests
@@ -79,7 +79,7 @@ public sealed class PaymentPackageIdentityTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create());
+            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id));
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
         }
@@ -92,25 +92,27 @@ public sealed class PaymentPackageIdentityTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create();
+            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = 0;
 
             var root = ClientApiResultReader.Read(await controller.CreateOrder(request));
 
             Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(root));
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 
     [Fact]
-    public async Task DirectOrder_WithOtherPackageOfSameApplication_IsRejected()
+    public async Task DirectOrder_WithDisabledPackageOfSameApplication_IsRejected()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
-            db.SeedPackage(CommerceTestContext.PackageId + 1, "purchase.fixture.second");
+            var disabled = db.SeedPackage(CommerceTestContext.PackageId + 1, "purchase.fixture.second");
+            disabled.IsEnabled = false;
+            await db.MainDb.Updateable(disabled).ExecuteCommandAsync();
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create();
+            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = CommerceTestContext.PackageId + 1;
 
             var root = ClientApiResultReader.Read(await controller.CreateOrder(request));
@@ -127,7 +129,7 @@ public sealed class PaymentPackageIdentityTests
             await PurchaseOrderTestContext.SeedAsync(db);
             db.SeedPackage(7002, "purchase.other", 8_000_000_002);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create();
+            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = 7002;
 
             var root = ClientApiResultReader.Read(await controller.CreateOrder(request));

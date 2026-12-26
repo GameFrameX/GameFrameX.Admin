@@ -9,11 +9,15 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarTable(null, "游戏订单")]
 [SugarIndex("ux_game_order_apple_transaction_id", nameof(ApplicationId), OrderByType.Asc, nameof(AppleTransactionId), OrderByType.Asc, true)]
 // 同一应用内按渠道与交易号防重复处理；不同应用使用各自支付凭证。
-[SugarIndex("ux_game_order_provider_transaction", nameof(ApplicationId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_order_provider_transaction", nameof(ApplicationId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(MerchantScope), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
 [SugarIndex("ux_game_order_report_key", nameof(ApplicationId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(ReportKey), OrderByType.Asc, true)]
 [SugarIndex("idx_game_order_apple_original_transaction_id", nameof(AppleOriginalTransactionId), OrderByType.Asc)]
 // 首页聚合「今日订单」按 CreatedTime 过滤计数走索引
 [SugarIndex("idx_game_order_created_time", nameof(CreatedTime), OrderByType.Asc)]
+[SugarIndex("ux_game_purchase_order_qualification", nameof(QualificationKey), OrderByType.Asc, true)]
+[SugarIndex("ux_game_purchase_order_public_id", nameof(ApplicationId), OrderByType.Asc, nameof(OrderId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_order_fulfillment_key", nameof(ApplicationId), OrderByType.Asc, nameof(FulfillmentKey), OrderByType.Asc, true)]
+[SugarIndex("idx_game_purchase_order_pending", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(AccountId), OrderByType.Asc, nameof(PlayerId), OrderByType.Asc, nameof(AreaId), OrderByType.Asc, nameof(CreatedTime), OrderByType.Asc)]
 [BusinessTable]
 [IncrementTable]
 public class GameOrderEntity : EntityBasic
@@ -172,9 +176,9 @@ public class GameOrderEntity : EntityBasic
 
     /// <summary>
     /// 第三方支付交易号（幂等去重）。AliPay=trade_no / Xsolla=order.id / Google=OrderId；Apple 复用 AppleTransactionId。
-    /// 配合 (PayChannel, ProviderTransactionId) 复合唯一约束，数据库层面防重复处理。
+    /// 按应用、支付渠道、环境、商户域和交易号联合唯一，数据库层面防重复处理。
     /// </summary>
-    [SugarColumn(ColumnDescription = "第三方支付交易号", IsNullable = true)]
+    [SugarColumn(ColumnDescription = "第三方支付交易号", Length = EntityStringLength.Length256, IsNullable = true)]
     public string ProviderTransactionId { get; set; } = null!;
 
     /// <summary>
@@ -206,4 +210,90 @@ public class GameOrderEntity : EntityBasic
     /// </summary>
     [SugarColumn(ColumnDescription = "支付场景", Length = EntityStringLength.Length256, IsNullable = true)]
     public string StrScene { get; set; } = null!;
+
+    // 直连购买的冻结快照和履约信息。普通渠道的 PaymentState 为空，交易域使用空字符串。
+    [SugarColumn(ColumnDescription = "购买资格占位", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? QualificationKey { get; set; }
+
+    public long? ChannelConfigRevision { get; set; }
+
+    [SugarColumn(ColumnDescription = "交易环境", DefaultValue = "", Length = EntityStringLength.Length256)]
+    public string Environment { get; set; } = string.Empty;
+
+    [SugarColumn(ColumnDescription = "协议版本", DefaultValue = "0")]
+    public int ProtocolVersion { get; set; }
+
+    [SugarColumn(IsNullable = true, ColumnDescription = "目录版本", Length = EntityStringLength.Length256)]
+    public string CatalogVersion { get; set; } = null!;
+
+    [SugarColumn(IsNullable = true, ColumnDescription = "报价键", Length = EntityStringLength.Length256)]
+    public string OfferKey { get; set; } = null!;
+
+    [SugarColumn(IsNullable = true, ColumnDescription = "商品类型", Length = EntityStringLength.Length256)]
+    public string ProductType { get; set; } = null!;
+
+    [SugarColumn(ColumnDescription = "期次", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? SeasonId { get; set; }
+
+    [SugarColumn(IsNullable = true)]
+    public long? SeasonStartAt { get; set; }
+
+    [SugarColumn(IsNullable = true)]
+    public long? SeasonEndAt { get; set; }
+
+    [SugarColumn(IsNullable = true)]
+    public long? PaymentObservedAt { get; set; }
+
+    [SugarColumn(ColumnDescription = "选择项", Length = EntityStringLength.Length1024, IsNullable = true)]
+    public string? SelectionJson { get; set; }
+
+    [SugarColumn(ColumnDescription = "互斥组", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? ExclusivityGroup { get; set; }
+
+    [SugarColumn(IsNullable = true, ColumnDescription = "发放摘要", Length = EntityStringLength.Length256)]
+    public string GrantDigest { get; set; } = null!;
+
+    [SugarColumn(Length = EntityStringLength.Length256, DefaultValue = "")]
+    public string MerchantScope { get; set; } = string.Empty;
+
+    [SugarColumn(ColumnDescription = "渠道付款人摘要", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? ChannelPayerDigest { get; set; }
+
+    [SugarColumn(ColumnDescription = "渠道核对时间", IsNullable = true)]
+    public long? LastChannelQueryAt { get; set; }
+
+    [SugarColumn(ColumnDescription = "渠道核对分类", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? ChannelQueryObservation { get; set; }
+
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)]
+    public string? ObservedChannelTransactionId { get; set; }
+
+    [SugarColumn(IsNullable = true)]
+    public long? ObservedChannelPaidAt { get; set; }
+
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)] public string? PaymentReviewOwner { get; set; }
+
+    [SugarColumn(IsNullable = true)]
+    public long? PaymentReviewDueAt { get; set; }
+
+    [SugarColumn(IsNullable = true, ColumnDescription = "支付状态", Length = EntityStringLength.Length256)]
+    public string PaymentState { get; set; } = null!;
+
+    [SugarColumn(IsNullable = true, ColumnDescription = "履约状态", Length = EntityStringLength.Length256)]
+    public string DeliveryState { get; set; } = null!;
+
+    [SugarColumn(IsNullable = true, ColumnDescription = "退款状态", Length = EntityStringLength.Length256)]
+    public string RefundState { get; set; } = null!;
+
+    [SugarColumn(ColumnDescription = "支付确认时间", IsNullable = true)]
+    public long? PaidAt { get; set; }
+
+    [SugarColumn(ColumnDescription = "待发意图键", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? FulfillmentKey { get; set; }
+
+    [SugarColumn(ColumnDescription = "回执编号", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? ReceiptId { get; set; }
+
+    [SugarColumn(ColumnDescription = "权益版本", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string? EntitlementRevision { get; set; }
 }
