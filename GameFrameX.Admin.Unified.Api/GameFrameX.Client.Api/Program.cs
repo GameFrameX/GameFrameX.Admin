@@ -84,6 +84,10 @@ internal static class Program
         builder.Services.AddSingleton<LauncherOptions>(launcherOptions);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddHttpClient();
+        builder.Services.AddScoped<GameSessionLogin>();
+        builder.Services.AddScoped<GamePlayerService>();
+        builder.Services.AddHttpClient(nameof(GamePlayerService), client => client.Timeout = TimeSpan.FromSeconds(8))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         // 共享 MVC 装配（请求/响应日志两件套 + PascalCase JSON， 收敛至 Core）；
         // Client 特有：登录阻断异常（处罚事实源命中）→ HttpJsonResultData<BaseOperationAckResponse>.Error（不进共享层）
         builder.Services.AddHostControllers(option => { option.Filters.Add<PenaltyLoginBlockedExceptionFilter>(); });
@@ -184,7 +188,9 @@ internal static class Program
         app.UseMiddleware<ProtoVersionMiddleware>();
 
         // 传输签名验证中间件（hmac-foundation-migration）：公开回调已打标，中间件内部豁免
-        app.UseMiddleware<SignatureValidationMiddleware>();
+        // 登录前没有共享签名材料，仅此端点使用渠道凭证或 Admin 访问令牌。
+        app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() == null,
+            branch => branch.UseMiddleware<SignatureValidationMiddleware>());
 
         // 加密信封中间件（server-envelope-middleware）：挂签名之后——签名覆盖线上信封字节，验签先于解密；请求解密、响应加密
         app.UseMiddleware<CryptoEnvelopeMiddleware>();
@@ -215,6 +221,7 @@ internal static class Program
 
         app.MapHostHealthChecks();
         app.MapControllers();
+        GameSessionLogin.Map(app);
 
         //  / 信号①：逃逸 Run 的未处理异常若在运行时传播路径僵死（linux/arm64 容器实测），
         // watchdog 超时强退保证进程必死，容器 restart 策略才可触发；原样重抛保留默认崩溃语义
