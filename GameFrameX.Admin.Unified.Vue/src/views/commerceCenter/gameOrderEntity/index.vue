@@ -256,6 +256,8 @@ const openDetailDialog = (row: any) => {
 }
 
 const sendShowButton = (row: any) => {
+  // 上报订单的外部单号也可能以 PO 开头，直连履约只看持久化支付状态。
+  if (row.paymentState != null) return false
   for (let valueKey in getEnumStatusData_Index.value) {
     const enumItem = getEnumStatusData_Index.value[valueKey]
     if (enumItem && row.status == enumItem.value && enumItem.name == 'NotShipped') {
@@ -267,7 +269,7 @@ const sendShowButton = (row: any) => {
 
 const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'status', header: t('message.gameBusiness.order.orderStatus'), width: '100px', bodyKey: 'status'},
-  {field: 'amount', header: t('message.gameBusiness.order.moneyAmountCents'), width: '100px', bodyKey: 'amount'},
+  {field: 'amount', numeric: true, header: t('message.gameBusiness.order.moneyAmountCents'), width: '100px', bodyKey: 'amount'},
   {field: 'areaId', header: t('message.gameBusiness.role.areaName'), width: '140px', bodyKey: 'areaId'},
   {field: 'playerId', header: t('message.gameBusiness.redeemcode.playerId'), width: '120px'},
   {field: 'accountId', header: t('message.gameBusiness.user.userId'), width: '140px'},
