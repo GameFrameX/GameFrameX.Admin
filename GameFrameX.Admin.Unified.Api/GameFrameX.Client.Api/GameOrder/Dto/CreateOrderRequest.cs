@@ -38,6 +38,10 @@ public sealed class CreateOrderRequest : PurchasePlayerRequest
     /// </remarks>
     public string ProductId { get; set; } = string.Empty;
 
+    /// <summary>价格单位为分，1 元为 100 分。实际计费只读取服务端目录。</summary>
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
+    public long? Price { get; set; }
+
     /// <summary>
     /// 支付渠道标识（小写）。
     /// </summary>

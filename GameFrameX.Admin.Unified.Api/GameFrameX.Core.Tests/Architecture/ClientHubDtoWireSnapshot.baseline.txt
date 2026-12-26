@@ -20,7 +20,7 @@ class|AccessToken,Id,Type
 class|AccessToken,IsSuccess,Message,PlayerId
 class|AccessToken,Phone,UserId
 class|AccountId,Amount,Channel,IsRecharge,IsSandbox,Items,PayChannel,Platform,PlayerId,ProductId
-class|AccountId,AppId,AreaId,Channel,PackageId,PlayerId,ProductId,Selection
+class|AccountId,AppId,AreaId,Channel,PackageId,PlayerId,Price,ProductId,Selection
 class|ActivityData,AdStatus,Badge,BadgeCount,BiSync,Board,Bundle,BundleMeta,CacheItem,CurrentChapter,CurrentTask,DeviceModel,Energy,Frame,FrameCount,Icon,InstallationId,Inventory,Item,ItemUnlock,LocalRewards,MainTask,MainTaskMeta,Misc,Name,Notice,OrderChapterId,OrderGroupId,OrderMeta,Orders,Profile,ReturnUser,Shop,ShopItem,Slot,SyncList,SyncTime,Tutorial,User,UserId,Version
 class|ActivityData,AdStatus,Badge,BadgeCount,BiSync,Board,Bundle,BundleMeta,CacheItem,CurrentChapter,CurrentTask,Energy,ForceSync,Frame,FrameCount,Icon,Inventory,Item,ItemUnlock,LocalRewards,MainTask,MainTaskMeta,Misc,Name,Notice,OrderChapterId,OrderGroupId,OrderMeta,Orders,Profile,Rcode,ReturnUser,Shop,ShopItem,Slot,SyncTime,Tutorial,User
 class|AdGroup,AdGroupId,AdId,Channel,ConfigEntries,DeviceModel,Exp,InstallId,Lang,NetworkName,Region,RequestId,RewardKeys,TrackerName,UserId,UserLevel,UserProgress,Version

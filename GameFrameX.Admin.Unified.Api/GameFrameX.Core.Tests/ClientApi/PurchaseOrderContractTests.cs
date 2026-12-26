@@ -235,8 +235,31 @@ public sealed class PurchaseOrderContractTests
         }
     }
 
+    [Theory]
+    [InlineData(100L)]
+    [InlineData(1L)]
+    public async Task ReportedAmountCannotOverrideCatalogPrice(long amountMinor)
+    {
+        using (var database = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(database);
+            var controller = PurchaseOrderTestContext.CreateController(database);
+            var wire = JsonSerializer.SerializeToNode(PurchaseOrderTestContext.Create(database.TestApplication.Id), HostJson)!.AsObject();
+            wire["Price"] = amountMinor;
+            var request = wire.Deserialize<CreateOrderRequest>(HostJson)!;
+            Assert.Equal(amountMinor, request.Price);
+            PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
+            Assert.Equal(12800U, (await database.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Amount);
+            wire["AmountMinor"] = 1;
+            Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
+            wire.Remove("AmountMinor");
+            wire["Price"] = "100";
+            Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
+        }
+    }
+
     [Fact]
-    public void Request_RejectsUnknownOverrideFields_SoClientCannotSupplyPriceOrGrant()
+    public void Request_RejectsUnknownOverrideFields()
     {
         const string json = @"{""playerId"":""3001"",""areaId"":""2001"",
              ""productId"":""100121"",""channel"":""wechatminigame"",
@@ -246,6 +269,7 @@ public sealed class PurchaseOrderContractTests
         var publicProperties = typeof(CreateOrderRequest).GetProperties().Select(property => property.Name).ToList();
 
         Assert.DoesNotContain("AmountMinor", publicProperties);
+        Assert.Contains(nameof(CreateOrderRequest.Price), publicProperties);
         Assert.DoesNotContain("GrantSpec", publicProperties);
         Assert.Contains(nameof(CreateOrderRequest.AccountId), publicProperties);
         Assert.Contains(nameof(CreateOrderRequest.AppId), publicProperties);
