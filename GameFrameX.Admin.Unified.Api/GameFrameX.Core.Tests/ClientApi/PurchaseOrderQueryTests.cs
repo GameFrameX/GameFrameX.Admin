@@ -17,7 +17,7 @@ public sealed class PurchaseOrderQueryTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             await SetStatesAsync(db, PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.AwaitingReceipt);
 
             var root = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId)));
@@ -44,7 +44,7 @@ public sealed class PurchaseOrderQueryTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var clock = new MutableTimeProvider(1_800_000_000);
             var controller = PurchaseOrderTestContext.CreateController(db, clock: clock);
-            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             var before = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
             var gameOrderBefore = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
             clock.AdvanceSeconds(600);
@@ -71,8 +71,8 @@ public sealed class PurchaseOrderQueryTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
             var currency = PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001");
-            var first = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(currency));
-            var second = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(
+            var first = PurchaseOrderTestContext.OrderIdOf(await controller.Create(currency));
+            var second = PurchaseOrderTestContext.OrderIdOf(await controller.Create(
                 PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
 
             var queried = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.QueryOrder(Query(second))));
@@ -89,7 +89,7 @@ public sealed class PurchaseOrderQueryTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             var foreignController = PurchaseOrderTestContext.CreateController(db, userId: PurchaseOrderTestContext.ForeignUserId);
 
             var missing = ClientApiResultReader.Read(await controller.QueryOrder(Query("PO261217MISSINGMISSINGMISSING00")));
@@ -114,7 +114,7 @@ public sealed class PurchaseOrderQueryTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>()
                 .SetColumns(row => row.Environment == PurchaseOrderEnvironment.Release)
                 .Where(row => row.Id == 910001)
@@ -137,7 +137,7 @@ public sealed class PurchaseOrderQueryTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            var id = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             db.MainDb.Updateable<GameRoleEntity>().SetColumns(x => x.IsSandbox == false)
                 .Where(x => x.Id == PurchaseOrderTestContext.PlayerId).ExecuteCommand();
             db.SeedPackage(8003, "purchase.other");
@@ -164,7 +164,7 @@ public sealed class PurchaseOrderQueryTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             await SetStatesAsync(db, PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Settled, receiptId: "rcpt-0001", revision: "42");
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId))));

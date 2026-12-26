@@ -25,7 +25,7 @@ public partial class GameOrderController
     /// <returns>微信约定的应答 JSON / WeChat acknowledgement JSON</returns>
     [PublicCallbackEndpoint("wechat", "payment")]
     [RequestSizeLimit(65536)]
-    [HttpPost("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery")]
+    [HttpPost]
     public async Task<IActionResult> NotifyGoodsDelivery()
     {
         var package = await ResolvePushPackageAsync();
@@ -155,12 +155,11 @@ public partial class GameOrderController
 
     /// <summary>Verify WeChat's URL registration challenge on the same callback URL.</summary>
     [PublicCallbackEndpoint("wechat", "payment")]
-    [ActionName(nameof(NotifyGoodsDelivery))]
-    [HttpGet("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery")]
-    public async Task<IActionResult> VerifyGoodsDeliveryUrl()
+    [HttpGet]
+    public async Task<IActionResult> NotifyGoodsDelivery([FromRoute(Name = PublicCallbackRouteContext.PackageRouteKey)] long packageId)
     {
         var package = await ResolvePushPackageAsync();
-        var options = package == null ? null : _miniGame.FindForPackage(package.ApplicationId, package.Id);
+        var options = package == null || package.Id != packageId ? null : _miniGame.FindForPackage(package.ApplicationId, packageId);
         var timestamp = Request.Query[WeChatCallbackQueryFields.Timestamp].ToString();
         var nonce = Request.Query[WeChatCallbackQueryFields.Nonce].ToString();
         var echo = Request.Query[WeChatCallbackQueryFields.EchoString].ToString();
@@ -183,7 +182,7 @@ public partial class GameOrderController
         var package = packageId > 0
             ? await database.Queryable<GameAppPackageEntity>().FirstAsync(row => row.Id == packageId && row.IsEnabled == true && row.IsDeleted == false)
             : null;
-        if (HttpContext.Request.RouteValues.TryGetValue("appId", out var app) &&
+        if (HttpContext.Request.RouteValues.TryGetValue(PublicCallbackRouteContext.ApplicationRouteKey, out var app) &&
             (!long.TryParse(app?.ToString(), out var id) || package?.ApplicationId != id))
         {
             return null;

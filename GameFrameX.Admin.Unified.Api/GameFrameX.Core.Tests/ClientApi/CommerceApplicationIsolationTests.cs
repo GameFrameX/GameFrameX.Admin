@@ -355,7 +355,7 @@ public sealed class CommerceApplicationIsolationTests
                 Assert.Equal("POST", Assert.Single(creation.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods));
                 Assert.NotNull(creation.Metadata.GetMetadata<IProtoVersionExempt>());
                 var descriptor = creation.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()!;
-                Assert.Equal(purchase.GetType().GetMethod(nameof(purchase.CreateOrder)), descriptor.MethodInfo);
+                Assert.Equal(purchase.GetType().GetMethod(nameof(purchase.Create)), descriptor.MethodInfo);
                 var retired = SignedSender(db, client, "GamePurchaseOrder");
                 foreach (var action in new[] { "CreateOrder", "QueryOrder", "ListPendingOrders" })
                 {

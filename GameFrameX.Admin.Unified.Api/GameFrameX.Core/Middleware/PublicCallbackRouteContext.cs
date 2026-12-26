@@ -14,6 +14,9 @@ public sealed record PublicCallbackRouteContext(
     /// </summary>
     public const string ItemKey = "PublicCallbackRouteContext";
 
+    /// <summary>支付渠道约定的应用路径参数。</summary>
+    public const string ApplicationRouteKey = "appId";
+
     /// <summary>公开回调路径中的分包参数，大小写独立于上下文成员。</summary>
     public const string PackageRouteKey = "packageId";
 }

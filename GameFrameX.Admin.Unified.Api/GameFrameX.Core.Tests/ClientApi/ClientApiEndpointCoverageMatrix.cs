@@ -28,9 +28,9 @@ internal static class ClientApiEndpointCoverageMatrix
         Endpoint("GameOrder.NotifyWeChatPay", "POST", "{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWeChatPay", "payment-callback", false, false, false, true, "valid WeChat Pay callback ships once", "invalid-route", "signature-failed", "amount-mismatch", "duplicate-callback"),
         Endpoint("GameOrder.NotifyXsolla", "POST", "{appId:long:min(1)}/{packageId:long:min(1)}/NotifyXsolla", "payment-callback", false, false, false, true, "valid Xsolla webhook ships once", "invalid-route", "signature-failed", "notification-unsupported", "order-not-found", "duplicate-callback"),
         Endpoint("GamePurchaseOrderWeChatMiniGame.Login", "POST", "api/GamePurchaseOrderWeChatMiniGame/Login", "purchase-order", true, true, false, false, "verifies the WeChat code and issues a scoped session", "unknown-identity", "disabled-channel"),
-        Endpoint("GameOrder.VerifyGoodsDeliveryUrl", "GET", "{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery", "payment-callback", false, false, false, true, "echoes the verified WeChat registration challenge", "invalid-route", "wrong-signature"),
+        Endpoint("GameOrder.NotifyGoodsDelivery", "GET", "{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery", "payment-callback", false, false, false, true, "echoes the verified WeChat registration challenge", "invalid-route", "wrong-signature"),
         Endpoint("GameOrder.NotifyGoodsDelivery", "POST", "{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoodsDelivery", "payment-callback", false, false, false, true, "records a verified Midas payment and acknowledges a settled receipt", "invalid-route", "wrong-payer", "wrong-signature", "duplicate"),
-        Endpoint("GameOrder.CreateOrder", "POST", "api/GameOrder/Create", "purchase-order", true, true, false, false, "creates an application-signed order after checking account and role ownership", "invalid-request", "invalid-signature", "scope-mismatch", "not-configured", "offer-unavailable", "channel-unavailable"),
+        Endpoint("GameOrder.Create", "POST", "api/GameOrder/Create", "purchase-order", true, true, false, false, "creates an application-signed order after checking account and role ownership", "invalid-request", "invalid-signature", "scope-mismatch", "not-configured", "offer-unavailable", "channel-unavailable"),
         Endpoint("GameOrder.QueryOrder", "POST", "api/GameOrder/QueryOrder", "purchase-order", true, true, true, false, "returns the exact three-state order snapshot without payment payload", "protocol-mismatch", "order-not-found"),
         Endpoint("GameOrder.ListPendingOrders", "POST", "api/GameOrder/ListPendingOrders", "purchase-order", true, true, true, false, "pages in-flight orders from a server snapshot", "protocol-mismatch", "invalid-request", "scope-mismatch", "not-configured", "invalid-cursor"),
 
@@ -106,7 +106,7 @@ internal static class ClientApiEndpointCoverageMatrix
 
     public static IReadOnlyDictionary<string, ClientApiEndpointCoverage> ByKey { get; } =
         new ReadOnlyDictionary<string, ClientApiEndpointCoverage>(
-            Endpoints.ToDictionary(endpoint => endpoint.Key, StringComparer.Ordinal));
+            Endpoints.ToDictionary(endpoint => $"{endpoint.HttpMethod} {endpoint.Key}", StringComparer.Ordinal));
 
     private static ClientApiEndpointCoverage Endpoint(
         string key,

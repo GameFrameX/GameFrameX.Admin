@@ -106,7 +106,7 @@ public sealed class PurchaseOrderProcessTests
                     var create = PurchaseOrderTestContext.Create(db.TestApplication.Id, sku, playerId: sku == "100121" ? "3001" : "3004");
                     var requestJson = JsonSerializer.Serialize(create);
                     Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CreateOrderRequest>(requestJson.Replace("\"PlayerId\"", "\"roleId\"")));
-                    var id = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(create));
+                    var id = PurchaseOrderTestContext.OrderIdOf(await controller.Create(create));
                     Assert.Equal(create.PlayerId, db.MainDb.Ado.GetString(
                         "select player_id from game_order_entity where order_id = @id", new { id }));
                     Assert.Equal(0, db.MainDb.Ado.GetInt("select count(*) from information_schema.columns where table_schema = 'public' and table_name in ('game_order_entity','game_purchase_order_page_snapshot_entity','game_order_fulfillment_entity') and column_name = 'role_id'"));
@@ -117,7 +117,7 @@ public sealed class PurchaseOrderProcessTests
 
                 await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == false)
                     .Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
-                var blocked = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+                var blocked = ClientApiResultReader.Read(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
                 Assert.NotEqual(0, blocked.GetProperty(PurchaseProcessFixtureFields.Code).GetInt32());
                 Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db.MainDb, db.TestApplication.Id));
                 var recoveryPage = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.ListPendingOrders(
@@ -346,7 +346,7 @@ public sealed class PurchaseOrderProcessTests
                                                 var currency = catalogItems.First(item => item.GetProperty(PurchaseProcessFixtureFields.ProductType).GetString() == "currency" && item.GetProperty(PurchaseProcessFixtureFields.Status).GetString() == "onSale");
                                                 await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == true).Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
                                                 var currencyIntent = PurchaseOrderTestContext.Create(db.TestApplication.Id, currency.GetProperty(PurchaseProcessFixtureFields.ProductIdentifier).GetString()!);
-                                                var thirdId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(currencyIntent));
+                                                var thirdId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(currencyIntent));
                                                 var third = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(o => o.OrderId == thirdId);
                                                 await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == false).Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
                                                 await RouteAsync("http://127.0.0.1:1");
@@ -426,7 +426,7 @@ public sealed class PurchaseOrderProcessTests
                                                         await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == true)
                                                             .Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
                                                         var request = PurchaseOrderTestContext.Create(db.TestApplication.Id, currency.GetProperty(PurchaseProcessFixtureFields.ProductIdentifier).GetString()!, playerId: "3004");
-                                                        var publicId = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
+                                                        var publicId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(request));
                                                         var manual = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(x => x.OrderId == publicId);
                                                         Assert.Equal("sandbox", manual.Environment);
                                                         var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(manual, false, false, actualPrice: manual.Amount, transactionId: "wx-manual-" + manual.ProductId);

@@ -41,7 +41,7 @@ public sealed class PublicCallbackRouteResolver
         if (package == null || package.ApplicationId <= 0)
             { return PublicCallbackRouteResolveResponse.Fail("分包不存在或未启用"); }
         if (string.Equals(endpoint.CallbackKind, "payment", StringComparison.OrdinalIgnoreCase) &&
-            (!TryReadPositiveLong(context, "appId", out var routeApplicationId) || routeApplicationId != package.ApplicationId ||
+            (!TryReadPositiveLong(context, PublicCallbackRouteContext.ApplicationRouteKey, out var routeApplicationId) || routeApplicationId != package.ApplicationId ||
              !_db.Queryable<ApplicationEntity>().Any(x => x.Id == routeApplicationId && x.IsDeleted == false)))
             { return PublicCallbackRouteResolveResponse.Fail("应用与分包不匹配"); }
 

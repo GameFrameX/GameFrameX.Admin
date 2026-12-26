@@ -28,10 +28,10 @@ public partial class GameOrderController
     /// </remarks>
     /// <param name="request">建单请求 / Create-order request</param>
     /// <returns>订单快照，或携带快照的业务拒绝信封 / Order snapshot, or a business rejection envelope carrying the snapshot</returns>
-    [HttpPost("~/api/GameOrder/Create")]
+    [HttpPost]
     [OrderCreationProtocolVersionExempt]
     [ProducesResponseType(typeof(HttpJsonResultData<CreateOrderResponse>), 200)]
-    public async Task<HttpJsonResultData<CreateOrderResponse>> CreateOrder([FromBody] CreateOrderRequest request)
+    public async Task<HttpJsonResultData<CreateOrderResponse>> Create([FromBody] CreateOrderRequest request)
     {
         var database = PRepository.AsSugarClient();
         var service = new PurchaseOrderService(database, _contractOptions, _clock);
@@ -111,7 +111,7 @@ public partial class GameOrderController
     /// </remarks>
     /// <param name="request">查单请求 / Query request</param>
     /// <returns>订单快照或统一的不存在反馈 / Order snapshot or the uniform not-found response</returns>
-    [HttpPost("~/api/GameOrder/QueryOrder")]
+    [HttpPost]
     [ProducesResponseType(typeof(HttpJsonResultData<PurchaseOrderSnapshotResponse>), 200)]
     public async Task<HttpJsonResultData<PurchaseOrderSnapshotResponse>> QueryOrder([FromBody] QueryPurchaseOrderRequest request)
     {
@@ -163,7 +163,7 @@ public partial class GameOrderController
     /// </remarks>
     /// <param name="request">分页请求 / Paging request</param>
     /// <returns>一页在途订单 / One page of in-flight orders</returns>
-    [HttpPost("~/api/GameOrder/ListPendingOrders")]
+    [HttpPost]
     [ProducesResponseType(typeof(HttpJsonResultData<PurchaseOrderPageResponse>), 200)]
     public async Task<HttpJsonResultData<PurchaseOrderPageResponse>> ListPendingOrders([FromBody] ListPendingPurchaseOrdersRequest request)
     {

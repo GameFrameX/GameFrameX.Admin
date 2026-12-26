@@ -61,7 +61,7 @@ public sealed class ClientApiOrderCreateTests
                 {
                     context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true;
                 }
-                result = ClientApiResultReader.Read(await controller.CreateOrder(request));
+                result = ClientApiResultReader.Read(await controller.Create(request));
             }
             else
             {
@@ -117,7 +117,7 @@ public sealed class ClientApiOrderCreateTests
         var middleware = new SignatureValidationMiddleware(async current =>
         {
             var body = await JsonSerializer.DeserializeAsync<CreateOrderRequest>(current.Request.Body);
-            response = ClientApiResultReader.Read(await controller.CreateOrder(body!));
+            response = ClientApiResultReader.Read(await controller.Create(body!));
         });
         using (var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(payload)))
         {

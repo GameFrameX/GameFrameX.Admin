@@ -65,7 +65,7 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
     public async Task<GameOrderEntity> CreateOrderAsync(long amountMinor = 12800, string productId = "100121")
     {
         var controller = PurchaseOrderTestContext.CreateController(Db, clock: Clock);
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(
+        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(
             PurchaseOrderTestContext.Create(Db.TestApplication.Id, productId: productId))));
         var publicId = data.GetProperty("OrderId").GetString();
         return await Db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == publicId);

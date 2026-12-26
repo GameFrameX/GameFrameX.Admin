@@ -238,7 +238,7 @@ public sealed class WeChatMiniGameDeliveryTests
         var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options(applicationId: db.TestApplication.Id)),
             new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
         var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
-        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(
+        var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(
             PurchaseOrderTestContext.Create(db.TestApplication.Id))));
         return await db.MainDb.Queryable<GameOrderEntity>()
             .SingleAsync(row => row.OrderId == data.GetProperty("OrderId").GetString());
@@ -367,7 +367,7 @@ public sealed class WeChatMiniGameDeliveryTests
             var signature = WeChatMiniGameSignature.ComputePushSignature(Options().MessagePushToken, "1711111111", "fixture-nonce", null);
             http.Request.QueryString = new QueryString("?timestamp=1711111111&nonce=fixture-nonce&echostr=fixture-echo&signature=" + (valid ? signature : "invalid"));
             controller.ControllerContext = new ControllerContext { HttpContext = http };
-            var result = await controller.VerifyGoodsDeliveryUrl();
+            var result = await controller.NotifyGoodsDelivery(7001);
             if (valid) { Assert.Equal("fixture-echo", Assert.IsType<ContentResult>(result).Content); }
             else { Assert.Equal(403, Assert.IsType<StatusCodeResult>(result).StatusCode); }
             Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());

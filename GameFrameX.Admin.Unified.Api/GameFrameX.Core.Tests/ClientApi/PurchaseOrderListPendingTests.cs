@@ -91,7 +91,7 @@ public sealed class PurchaseOrderListPendingTests
             Assert.Equal(new[] { created[3], created[2] }, first.Ids);
 
             // 翻页期间：新增一笔、首页首单变为已付、次页首单被关闭、次页次单变为已付。
-            var added = PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(
+            var added = PurchaseOrderTestContext.OrderIdOf(await controller.Create(
                 PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
             await SetStatesAsync(db, created[3], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Pending);
             await SetStatesAsync(db, created[1], PurchaseOrderPaymentState.ClosedUnpaid, PurchaseOrderDeliveryState.None);
@@ -241,10 +241,10 @@ public sealed class PurchaseOrderListPendingTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
             var own = await CreateCurrencyOrdersAsync(db, controller, 2);
-            await controller.CreateOrder(
+            await controller.Create(
                 PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3002", areaId: "2002"));
             var foreignController = PurchaseOrderTestContext.CreateController(db, userId: PurchaseOrderTestContext.ForeignUserId);
-            await foreignController.CreateOrder(
+            await foreignController.Create(
                 PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3003", accountId: "1002"));
             var otherEnvironment = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == own[0]);
             otherEnvironment.Environment = PurchaseOrderEnvironment.Release;
@@ -325,7 +325,7 @@ public sealed class PurchaseOrderListPendingTests
         var ids = new List<string>();
         for (var index = 1; index <= count; index++)
         {
-            ids.Add(PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(
+            ids.Add(PurchaseOrderTestContext.OrderIdOf(await controller.Create(
                 PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001"))));
         }
 

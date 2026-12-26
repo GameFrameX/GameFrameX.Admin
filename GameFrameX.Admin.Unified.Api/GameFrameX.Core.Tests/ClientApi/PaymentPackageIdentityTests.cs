@@ -79,7 +79,7 @@ public sealed class PaymentPackageIdentityTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var result = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id));
+            var result = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id));
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
         }
@@ -95,7 +95,7 @@ public sealed class PaymentPackageIdentityTests
             var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = 0;
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(request));
+            var root = ClientApiResultReader.Read(await controller.Create(request));
 
             Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(root));
             Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
@@ -115,7 +115,7 @@ public sealed class PaymentPackageIdentityTests
             var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = CommerceTestContext.PackageId + 1;
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(request));
+            var root = ClientApiResultReader.Read(await controller.Create(request));
 
             Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(root));
         }
@@ -132,7 +132,7 @@ public sealed class PaymentPackageIdentityTests
             var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = 7002;
 
-            var root = ClientApiResultReader.Read(await controller.CreateOrder(request));
+            var root = ClientApiResultReader.Read(await controller.Create(request));
 
             Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(root));
         }

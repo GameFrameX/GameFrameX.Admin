@@ -20,7 +20,7 @@ public partial class GameOrderController
     /// </summary>
     /// <returns></returns>
     [PublicCallbackEndpoint("google", "payment")]
-    [HttpPost("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyGoogle")]
+    [HttpPost]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyGoogle()
     {
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))

@@ -35,7 +35,7 @@ public sealed class PurchaseSessionSignatureResolver : ISignatureKeyResolver, IP
     public async Task<bool?> ClaimAsync(string replayKey, long expiresAt)
     {
         var action = _context.HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
-        if (action == null || !((action.ControllerName == "GameOrder" && action.ActionName is nameof(GameOrderController.CreateOrder) or nameof(GameOrderController.QueryOrder) or nameof(GameOrderController.ListPendingOrders)) ||
+        if (action == null || !((action.ControllerName == "GameOrder" && action.ActionName is nameof(GameOrderController.Create) or nameof(GameOrderController.QueryOrder) or nameof(GameOrderController.ListPendingOrders)) ||
             (action.ControllerName == "GamePurchaseOrderWeChatMiniGame" && action.ActionName == "Login") ||
             (action.ControllerName == "GameRole" && replayKey.StartsWith("sig:mid:v2:u2-session-", StringComparison.Ordinal)))) { return null; }
         var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(replayKey)));

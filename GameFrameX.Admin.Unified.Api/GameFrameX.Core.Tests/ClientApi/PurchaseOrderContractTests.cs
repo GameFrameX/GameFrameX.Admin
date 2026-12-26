@@ -182,7 +182,7 @@ public sealed class PurchaseOrderContractTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, clock: new MutableTimeProvider(instant));
-            var result = ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
+            var result = ClientApiResultReader.Read(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             Assert.Equal(open, ClientApiResultReader.Code(result) == 0);
             Assert.Equal(open ? 1 : 0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
@@ -196,7 +196,7 @@ public sealed class PurchaseOrderContractTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
 
-            var envelope = await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id));
+            var envelope = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id));
             var json = JsonSerializer.Serialize(envelope, HostJson);
             using (var document = JsonDocument.Parse(json))
             {
@@ -229,7 +229,7 @@ public sealed class PurchaseOrderContractTests
              ""packageId"":7001}";
 
             var request = JsonSerializer.Deserialize<CreateOrderRequest>(json, HostJson)!;
-            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.CreateOrder(request)));
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(request)));
 
             Assert.Equal(19800, data.GetProperty("AmountMinor").GetInt64());
         }
@@ -248,7 +248,7 @@ public sealed class PurchaseOrderContractTests
             wire["Price"] = amountMinor;
             var request = wire.Deserialize<CreateOrderRequest>(HostJson)!;
             Assert.Equal(amountMinor, request.Price);
-            PurchaseOrderTestContext.OrderIdOf(await controller.CreateOrder(request));
+            PurchaseOrderTestContext.OrderIdOf(await controller.Create(request));
             Assert.Equal(12800U, (await database.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Amount);
             wire["AmountMinor"] = 1;
             Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
@@ -290,7 +290,7 @@ public sealed class PurchaseOrderContractTests
             await db.MainDb.Updateable<GameOrderCatalogEntity>().SetColumns(row => new GameOrderCatalogEntity { Content = content, Digest = document.Digest })
                 .Where(row => row.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
             var controller = PurchaseOrderTestContext.CreateController(db);
-            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.CreateOrder(PurchaseOrderTestContext.Create(db.TestApplication.Id)))));
+            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)))));
             Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
@@ -457,7 +457,7 @@ public sealed class PurchaseOrderContractTests
                     foreach (var caller in callers)
                     {
                         var controller = caller;
-                        pending.Add(Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.CreateOrder(request)))));
+                        pending.Add(Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Create(request)))));
                     }
                 }
 
@@ -526,8 +526,8 @@ public sealed class PurchaseOrderContractTests
                 using (ExecutionContext.SuppressFlow())
                 {
                     requests = new[] {
-                        Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await first.CreateOrder(advanced)))),
-                        Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await second.CreateOrder(premium))))
+                        Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await first.Create(advanced)))),
+                        Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await second.Create(premium))))
                     };
                 }
                 var codes = await Task.WhenAll(requests);
