@@ -224,7 +224,7 @@ public sealed class PurchaseOrderContractTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
-            var json = @"{""appId"":" + db.TestApplication.Id + @",""accountId"":""1001"",""protocolVersion"":""1"",""playerId"":""3001"",""areaId"":""2001"",
+            var json = @"{""appId"":" + db.TestApplication.Id + @",""accountId"":""1001"",""playerId"":""3001"",""areaId"":""2001"",
              ""productId"":""100122"",""channel"":""wechatminigame"",
              ""packageId"":7001}";
 

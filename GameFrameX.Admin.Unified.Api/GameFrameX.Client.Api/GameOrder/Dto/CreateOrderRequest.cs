@@ -18,10 +18,6 @@ public sealed class CreateOrderRequest : PurchasePlayerRequest
     /// <summary>角色所属账号的规范十进制字符串，不作为身份凭证。</summary>
     public string AccountId { get; set; } = string.Empty;
 
-    // 旧客户端仍会签入此键。验签后只忽略这个历史键，其他未知字段仍由 Disallow 拒绝。
-    [JsonInclude, JsonIgnore, JsonPropertyName("ProtocolVersion")]
-    internal object? RetiredVersion { set { } }
-
     /// <summary>
     /// 当前区服的十进制字符串。
     /// </summary>

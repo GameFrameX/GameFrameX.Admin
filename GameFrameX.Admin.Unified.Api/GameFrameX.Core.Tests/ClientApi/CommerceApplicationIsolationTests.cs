@@ -290,7 +290,8 @@ public sealed class CommerceApplicationIsolationTests
     // 同一宿主的建单和查询共享防重放缓存，切换控制器时不能重用消息编号。
     private static long _messageIdentifier;
 
-    private static Func<string, object, long, string, Task<HttpResult>> SignedSender(ClientApiTestDb db, HttpClient client, string controller, bool includeVersion = true, string? signedPath = null, object? signedBody = null)
+    private static Func<string, object, long, string, Task<HttpResult>> SignedSender(ClientApiTestDb db, HttpClient client, string controller, bool includeVersion = true, string? signedPath = null, object? signedBody = null,
+        (long Timestamp, long MessageIdentifier)? replay = null)
     {
         async Task<HttpResult> Send(string action, object body, long app, string bearer)
         {
@@ -299,8 +300,8 @@ public sealed class CommerceApplicationIsolationTests
             var bytes = Encoding.UTF8.GetBytes(signedBody == null ? json : JsonHelper.Serialize(signedBody));
             var kid = "player-test-" + app;
             var key = db.MainDb.Queryable<AppSignatureKeyEntity>().Single(x => x.Kid == kid);
-            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var mid = Interlocked.Increment(ref _messageIdentifier).ToString(CultureInfo.InvariantCulture);
+            var timestamp = replay?.Timestamp ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var mid = (replay?.MessageIdentifier ?? Interlocked.Increment(ref _messageIdentifier)).ToString(CultureInfo.InvariantCulture);
             var message = CanonicalRequestBuilder.BuildV2Message("POST", signedPath ?? path, "", kid, timestamp, mid, bytes);
             var signature = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(key.Secret), message));
             using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") })
@@ -313,6 +314,10 @@ public sealed class CommerceApplicationIsolationTests
                 if (bearer.Length > 0) { request.Headers.Add("Authorization", bearer); }
                 using (var response = await client.SendAsync(request))
                 {
+                    if (response.StatusCode == global::System.Net.HttpStatusCode.NotFound)
+                    {
+                        return new HttpResult(404, default);
+                    }
                     using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                     {
                         return new HttpResult((int)response.StatusCode, document.RootElement.Clone());
@@ -328,13 +333,8 @@ public sealed class CommerceApplicationIsolationTests
         public RiskEnforcementModeEnum Resolve() => RiskEnforcementModeEnum.FailClosed;
     }
 
-    [Theory]
-    [InlineData(null, false)]
-    [InlineData("1", false)]
-    [InlineData("99", false)]
-    [InlineData(null, true)]
-    [InlineData("1", true)]
-    public async Task SignedOrderCreationRequiresApplicationProofAndQueriesStillRequireBearer(string? retiredVersion, bool compatibilityRoute)
+    [Fact]
+    public async Task SignedOrderCreationRequiresApplicationProofAndQueriesStillRequireBearer()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -346,22 +346,22 @@ public sealed class CommerceApplicationIsolationTests
             using (var host = await PaymentHost(db, new ReceiptVerifier(), purchase))
             using (var client = host.GetTestClient())
             {
-                const string primary = "/api/GameOrder/Create";
-                const string compatibility = "/api/GamePurchaseOrder/CreateOrder";
-                var path = compatibilityRoute ? compatibility : primary;
-                var controllerName = compatibilityRoute ? "GamePurchaseOrder" : "GameOrder";
-                var actionName = compatibilityRoute ? "CreateOrder" : "Create";
+                const string path = "/api/GameOrder/Create";
+                const string controllerName = "GameOrder";
+                const string actionName = "Create";
                 var endpoints = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
-                foreach (var route in new[] { primary, compatibility })
+                var creation = Assert.Single(endpoints, endpoint =>
+                    string.Equals(endpoint.RoutePattern.RawText?.TrimStart('/'), path[1..], StringComparison.OrdinalIgnoreCase));
+                Assert.Equal("POST", Assert.Single(creation.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods));
+                Assert.NotNull(creation.Metadata.GetMetadata<IProtoVersionExempt>());
+                var descriptor = creation.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()!;
+                Assert.Equal(purchase.GetType().GetMethod(nameof(purchase.CreateOrder)), descriptor.MethodInfo);
+                var retired = SignedSender(db, client, "GamePurchaseOrder");
+                foreach (var action in new[] { "CreateOrder", "QueryOrder", "ListPendingOrders" })
                 {
-                    var creation = Assert.Single(endpoints, endpoint =>
-                        string.Equals(endpoint.RoutePattern.RawText?.TrimStart('/'), route[1..], StringComparison.OrdinalIgnoreCase));
-                    Assert.Equal("POST", Assert.Single(creation.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods));
-                    Assert.NotNull(creation.Metadata.GetMetadata<IProtoVersionExempt>());
-                    var descriptor = creation.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()!;
-                    Assert.Equal(purchase.GetType().GetMethod(nameof(purchase.CreateOrder)), descriptor.MethodInfo);
+                    Assert.Equal(404, (await retired(action, request, applicationId, string.Empty)).Status);
                 }
-                foreach (var otherPath in new[] { "/api/GamePurchaseOrder/QueryOrder", "/api/GamePurchaseOrder/ListPendingOrders", "/api/GameUserPay/Report" })
+                foreach (var otherPath in new[] { "/api/GameOrder/QueryOrder", "/api/GameOrder/ListPendingOrders", "/api/GameUserPay/Report" })
                 {
                     using (var response = await client.PostAsync(otherPath, null))
                     {
@@ -379,7 +379,7 @@ public sealed class CommerceApplicationIsolationTests
                 }
 
                 var send = SignedSender(db, client, controllerName, includeVersion: false);
-                var wrongPath = SignedSender(db, client, controllerName, includeVersion: false, signedPath: compatibilityRoute ? primary : compatibility);
+                var wrongPath = SignedSender(db, client, controllerName, includeVersion: false, signedPath: "/api/GamePurchaseOrder/CreateOrder");
                 Assert.Equal(401, (await wrongPath(actionName, request, applicationId, string.Empty)).Status);
                 Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
                 var wrongType = JsonSerializer.SerializeToNode(request)!.AsObject();
@@ -396,20 +396,25 @@ public sealed class CommerceApplicationIsolationTests
                 original["ProtocolVersion"] = "1";
                 var tampered = SignedSender(db, client, controllerName, includeVersion: false, signedBody: original);
                 Assert.Equal(401, (await tampered(actionName, altered, applicationId, string.Empty)).Status);
-                altered["amountMinor"] = 1;
-                Assert.Equal(400, (await send(actionName, altered, applicationId, string.Empty)).Status);
-                Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
-                if (retiredVersion != null)
+                foreach (var field in new[] { "ProtocolVersion", "protocolVersion", "amountMinor" })
                 {
-                    payload["ProtocolVersion"] = retiredVersion;
+                    var unknown = payload.DeepClone().AsObject();
+                    unknown[field] = "1";
+                    Assert.Equal(400, (await send(actionName, unknown, applicationId, string.Empty)).Status);
                 }
+                payload[nameof(request.Price)] = 1.5m;
+                Assert.Equal(400, (await send(actionName, payload, applicationId, string.Empty)).Status);
+                Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
                 payload[nameof(request.Price)] = 1;
                 var changedPrice = payload.DeepClone().AsObject();
                 changedPrice[nameof(request.Price)] = 2;
                 var signedPrice = SignedSender(db, client, controllerName, includeVersion: false, signedBody: payload);
                 Assert.Equal(401, (await signedPrice(actionName, changedPrice, applicationId, string.Empty)).Status);
                 var claims = await db.MainDb.Queryable<GamePurchaseSignatureNonceEntity>().CountAsync();
-                var created = await send(actionName, payload, applicationId, string.Empty);
+                var repeated = SignedSender(db, client, controllerName, includeVersion: false,
+                    replay: (DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Interlocked.Increment(ref _messageIdentifier)));
+                var created = await repeated(actionName, payload, applicationId, string.Empty);
+                Assert.Equal(401, (await repeated(actionName, payload, applicationId, string.Empty)).Status);
                 Assert.Equal(claims + 1, await db.MainDb.Queryable<GamePurchaseSignatureNonceEntity>().CountAsync());
                 Assert.Equal(0, ClientApiResultReader.Code(created.Root));
                 var data = ClientApiResultReader.Data(created.Root);
@@ -421,13 +426,22 @@ public sealed class CommerceApplicationIsolationTests
                 Assert.Equal(request.AccountId, order.AccountId);
                 Assert.Equal(applicationId, order.ApplicationId);
                 Assert.False(await db.MainDb.Queryable<GameAppPlayerProfileEntity>().AnyAsync());
-                send = SignedSender(db, client, "GamePurchaseOrder");
-                var query = await send("QueryOrder", new { ProtocolVersion = GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderProtocolVersion.Current, request.PlayerId, request.AreaId,
-                    request.PackageId, OrderId = order.OrderId }, applicationId, string.Empty);
-                Assert.Equal(403, query.Status);
-                var pending = await send("ListPendingOrders", new { ProtocolVersion = GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderProtocolVersion.Current, request.PlayerId, request.AreaId,
-                    request.PackageId }, applicationId, string.Empty);
-                Assert.Equal(403, pending.Status);
+                send = SignedSender(db, client, controllerName);
+                var query = new { ProtocolVersion = GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderProtocolVersion.Current,
+                    request.PlayerId, request.AreaId, request.PackageId, OrderId = order.OrderId };
+                var pending = new { query.ProtocolVersion, request.PlayerId, request.AreaId, request.PackageId };
+                Assert.Equal(403, (await send("QueryOrder", query, applicationId, string.Empty)).Status);
+                Assert.Equal(403, (await send("ListPendingOrders", pending, applicationId, string.Empty)).Status);
+                var player = PlayerBusinessTestContext.Attach(purchase, db,
+                    PurchaseOrderTestContext.UserId, packageId: request.PackageId);
+                var bearer = player.Request.Headers.Authorization.ToString();
+                var snapshot = await send("QueryOrder", query, applicationId, bearer);
+                Assert.Equal(0, ClientApiResultReader.Code(snapshot.Root));
+                Assert.Equal(order.OrderId, ClientApiResultReader.Data(snapshot.Root).GetProperty("OrderId").GetString());
+                var page = await send("ListPendingOrders", pending, applicationId, bearer);
+                Assert.Equal(0, ClientApiResultReader.Code(page.Root));
+                Assert.Contains(ClientApiResultReader.Data(page.Root).GetProperty("Items").EnumerateArray(),
+                    item => item.GetProperty("OrderId").GetString() == order.OrderId);
             }
         }
     }

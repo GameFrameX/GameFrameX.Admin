@@ -18,18 +18,17 @@ namespace GameFrameX.Client.Api.Integrations.Payment;
 public partial class GameOrderController
 {
     /// <summary>
-    /// 主地址与兼容地址均按实际路径和完整原文验应用签名，无需玩家 Bearer 或协议版本。
+    /// 按实际路径和完整原文验应用签名，无需玩家 Bearer 或协议版本。
     /// 每次建单独立处理。价格与奖励取自权威目录，应用须与签名匹配，账号须与角色和区服匹配。
     /// 渠道不可用时订单仍已持久化，错误信封携带订单快照。
     /// </summary>
     /// <remarks>
-    /// Sign the actual path and full request body with the application key on either route. No player token or protocol version is required.
+    /// Sign the actual path and full request body with the application key. No player token or protocol version is required.
     /// Each call is a separate purchase. A channel failure can return a persisted order in the error envelope.
     /// </remarks>
     /// <param name="request">建单请求 / Create-order request</param>
     /// <returns>订单快照，或携带快照的业务拒绝信封 / Order snapshot, or a business rejection envelope carrying the snapshot</returns>
     [HttpPost("~/api/GameOrder/Create")]
-    [HttpPost("~/api/GamePurchaseOrder/CreateOrder")]
     [OrderCreationProtocolVersionExempt]
     [ProducesResponseType(typeof(HttpJsonResultData<CreateOrderResponse>), 200)]
     public async Task<HttpJsonResultData<CreateOrderResponse>> CreateOrder([FromBody] CreateOrderRequest request)
@@ -112,7 +111,7 @@ public partial class GameOrderController
     /// </remarks>
     /// <param name="request">查单请求 / Query request</param>
     /// <returns>订单快照或统一的不存在反馈 / Order snapshot or the uniform not-found response</returns>
-    [HttpPost("~/api/GamePurchaseOrder/QueryOrder")]
+    [HttpPost("~/api/GameOrder/QueryOrder")]
     [ProducesResponseType(typeof(HttpJsonResultData<PurchaseOrderSnapshotResponse>), 200)]
     public async Task<HttpJsonResultData<PurchaseOrderSnapshotResponse>> QueryOrder([FromBody] QueryPurchaseOrderRequest request)
     {
@@ -164,7 +163,7 @@ public partial class GameOrderController
     /// </remarks>
     /// <param name="request">分页请求 / Paging request</param>
     /// <returns>一页在途订单 / One page of in-flight orders</returns>
-    [HttpPost("~/api/GamePurchaseOrder/ListPendingOrders")]
+    [HttpPost("~/api/GameOrder/ListPendingOrders")]
     [ProducesResponseType(typeof(HttpJsonResultData<PurchaseOrderPageResponse>), 200)]
     public async Task<HttpJsonResultData<PurchaseOrderPageResponse>> ListPendingOrders([FromBody] ListPendingPurchaseOrdersRequest request)
     {

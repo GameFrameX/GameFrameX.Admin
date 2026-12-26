@@ -145,10 +145,6 @@ public sealed class ClientApiEndpointCoverageTests
                     }
 
                     var key = $"{controllerName}.{method.Name}";
-                    if (route == "api/GamePurchaseOrder/CreateOrder")
-                    {
-                        key += ".Compatibility";
-                    }
                     endpoints.Add(key, new DiscoveredEndpoint(key, httpMethod, route));
                 }
             }

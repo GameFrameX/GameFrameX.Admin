@@ -109,6 +109,8 @@ public sealed class ThreeHostApiRoutingContractTests
     [InlineData(typeof(GameAnnouncementController), nameof(GameAnnouncementController.List), "GET", null)]
     [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
     [InlineData(typeof(GameOrderController), nameof(GameOrderController.CreateOrder), "POST", "~/api/GameOrder/Create")]
+    [InlineData(typeof(GameOrderController), nameof(GameOrderController.QueryOrder), "POST", "~/api/GameOrder/QueryOrder")]
+    [InlineData(typeof(GameOrderController), nameof(GameOrderController.ListPendingOrders), "POST", "~/api/GameOrder/ListPendingOrders")]
     [InlineData(typeof(GameLoginTicketKeyController), nameof(GameLoginTicketKeyController.PublicKeys), "GET", null)]
     [InlineData(typeof(FeatureSwitchSyncController), nameof(FeatureSwitchSyncController.Sync), "POST", null)]
     [InlineData(typeof(PackageBuildReportController), nameof(PackageBuildReportController.Report), "POST", null)]
@@ -117,7 +119,7 @@ public sealed class ThreeHostApiRoutingContractTests
         var method = controllerType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
         Assert.NotNull(method);
 
-        var attribute = Assert.Single(method.GetCustomAttributes(typeof(HttpMethodAttribute), true).OfType<HttpMethodAttribute>(), item => item.Template == expectedTemplate);
+        var attribute = Assert.Single(method.GetCustomAttributes(typeof(HttpMethodAttribute), true).OfType<HttpMethodAttribute>());
         Assert.Contains(expectedVerb, attribute.HttpMethods);
         Assert.Equal(expectedTemplate, attribute.Template);
     }

@@ -134,7 +134,7 @@ public sealed class WeChatPurchaseSessionTests
                 var context = new DefaultHttpContext();
                 context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new ControllerActionDescriptor { ControllerName = "GameOrder", ActionName = nameof(GameOrderController.QueryOrder) }), "query"));
                 context.Request.Method = "POST";
-                context.Request.Path = "/api/GamePurchaseOrder/QueryOrder";
+                context.Request.Path = "/api/GameOrder/QueryOrder";
                 context.Request.Headers.Authorization = "Bearer " + token;
                 var accessor = new HttpContextAccessor { HttpContext = context };
                 var resolver = new PurchaseSessionSignatureResolver(new SignatureKeyResolver(db.MainDb), accessor, db.MainDb, issuer, new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy));

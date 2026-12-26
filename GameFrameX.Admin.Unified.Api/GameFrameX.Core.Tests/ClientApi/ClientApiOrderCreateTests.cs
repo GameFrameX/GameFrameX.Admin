@@ -110,7 +110,8 @@ public sealed class ClientApiOrderCreateTests
         }
         if (scenario == "versionTampered")
         {
-            payload["ProtocolVersion"] = "1";
+            // 从已签原文删去旧字段后正文可以绑定，但不能沿用原签名。
+            Assert.True(payload.Remove("ProtocolVersion"));
         }
         JsonElement response = default;
         var middleware = new SignatureValidationMiddleware(async current =>
