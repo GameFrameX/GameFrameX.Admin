@@ -45,7 +45,7 @@ public static class ApplicationReferences
         void Constraint(string table, string name, string definition)
         {
             if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name",
-                    new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0)
+                new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0)
                 { db.Ado.ExecuteCommand($"ALTER TABLE \"{table}\" ADD CONSTRAINT \"{name}\" {definition}"); }
             var actual = db.Ado.GetString(@"SELECT pg_get_constraintdef(oid) FROM pg_constraint
                 WHERE conrelid=to_regclass(@table) AND conname=@name AND convalidated",

@@ -3,6 +3,7 @@ using System.Text;
 using GameFrameX.Core.Service.Menu;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Service.User;
+using GameFrameX.Entity.System;
 
 namespace GameFrameX.Core.Service.Application;
 
@@ -24,7 +25,7 @@ public sealed class ApplicationAuthorizationVersionMiddleware
             string state;
             if (db.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL)
             {
-                var revision = await db.Ado.GetLongAsync(AuthorizationRevisionSchema.ReadSql);
+                var revision = await db.Queryable<SystemAuthorizationRevisionEntity>().Filter(null, true).Where(row => row.Id == 1).Select(row => row.Revision).SingleAsync();
                 state = $"{user}|{revision}";
             }
             else

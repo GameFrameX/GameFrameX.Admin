@@ -1,8 +1,10 @@
 using System.Data;
+using System.Linq.Expressions;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Entity.System;
+using GameFrameX.Foundation.Orm.Entity;
 using SqlSugar;
 using DbType = SqlSugar.DbType;
 
@@ -10,11 +12,15 @@ namespace GameFrameX.Core.SqlSugar;
 
 /// <summary>
 /// 主库启动初始化：按实体 CodeFirst 建表并落成完整性约束，可重复执行；Web / Client / Hub 三宿主共用。
+/// 多实例同时启动时不使用任何数据库锁：各宿主在同一事务内执行幂等的建表与约束安装，与并发初始化冲突时回滚后重试。
 /// </summary>
 public static class MainDatabaseInitializer
 {
-    /// <summary>PostgreSQL 咨询锁键，串行化多实例启动初始化。</summary>
-    private const long LockKey = 731094108410;
+    /// <summary>与并发初始化冲突时的最多尝试次数（含首次）。</summary>
+    private const int MaxAttempts = 3;
+
+    /// <summary>PostgreSQL 并发建表、建索引或建约束时暴露的瞬时冲突 SQLSTATE：序列化失败、死锁、同名表/列/对象已存在、唯一冲突。</summary>
+    private static readonly HashSet<string> ConcurrentStates = new(StringComparer.Ordinal) { "40001", "40P01", "42P07", "42701", "42710", "23505" };
 
     private const string ApplicationIdentifierColumn = "application_id";
     private const string UserIdentifierColumn = "user_id";
@@ -22,36 +28,52 @@ public static class MainDatabaseInitializer
     /// <summary>同一列按范围取值表达平台或应用归属的混合表。</summary>
     private static readonly Type[] MixedEntityTypes = { typeof(FileEntity), typeof(SystemJobDetailEntity) };
 
-    private sealed record ActiveIndex(Type Type, string Name, string Key, string Predicate);
-
-    /// <summary>有效记录的唯一约束：以部分唯一索引表达，实体特性无法声明。</summary>
-    private static readonly ActiveIndex[] ActiveIndexes =
-    {
-        new(typeof(ApplicationEntity), "ux_application_active_name", "name", "is_deleted = false"),
-        new(typeof(GameAppPackageEntity), "ux_game_app_package_active_default", ApplicationIdentifierColumn, "is_default = true AND is_deleted = false"),
-    };
-
-    /// <summary>按实体建表并落成约束；整体在一个事务内完成，失败全部回滚。</summary>
+    /// <summary>按实体建表并落成约束；整体在一个事务内完成，失败全部回滚。与另一宿主的并发初始化冲突时等待后重试。</summary>
     /// <param name="config">主库连接配置。PostgreSQL 数据库须已存在；SQLite 文件的父目录不存在时自动创建。</param>
     public static void EnsureReady(ConnectionConfig config)
     {
-        using (var db = OpenMaintenanceConnection(config))
+        for (var attempt = 1; ; attempt++)
         {
-            using (Acquire(db))
+            try
             {
-                db.Ado.BeginTran(IsolationLevel.Serializable);
-                try
+                using (var db = OpenMaintenanceConnection(config))
                 {
-                    foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
-                                 .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
-                        { db.CodeFirst.InitTables(type); }
-                    InstallIntegrityConstraints(db);
-                    ApplicationReferences.Ensure(db);
-                    db.Ado.CommitTran();
+                    db.Ado.BeginTran(IsolationLevel.Serializable);
+                    try
+                    {
+                        foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
+                                     .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
+                            { db.CodeFirst.InitTables(type); }
+                        InstallIntegrityConstraints(db);
+                        ApplicationReferences.Ensure(db);
+                        db.Ado.CommitTran();
+                    }
+                    catch { db.Ado.RollbackTran(); throw; }
                 }
-                catch { db.Ado.RollbackTran(); throw; }
+
+                return;
+            }
+            catch (Exception exception) when (attempt < MaxAttempts && IsConcurrentInitializationConflict(exception))
+            {
+                // 另一宿主正在同时初始化：待其提交后，本轮幂等安装只会看到已就绪的状态。
+                Thread.Sleep(attempt * 200);
             }
         }
+    }
+
+    /// <summary>另一宿主并发初始化时暴露的瞬时冲突：PostgreSQL 的序列化失败、死锁、同名对象已存在与唯一冲突，SQLite 的库被占用或对象已存在。</summary>
+    private static bool IsConcurrentInitializationConflict(Exception exception)
+    {
+        for (var current = exception; current != null; current = current.InnerException!)
+        {
+            if (current is Npgsql.PostgresException { SqlState: var state } && ConcurrentStates.Contains(state)) { return true; }
+            if (current is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 5 or 6 }) { return true; }
+            if (current is not Npgsql.PostgresException
+                && (current.Message.Contains("database is locked", StringComparison.OrdinalIgnoreCase)
+                    || current.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase))) { return true; }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -87,8 +109,12 @@ public static class MainDatabaseInitializer
         }
         var bindingTable = Table(db, typeof(GamePurchaseWeChatBindingEntity));
         if (Exists(db, bindingTable)) { AddCheck(db, bindingTable, "binding_scope", "application_id > 0 AND user_id > 0"); }
-        foreach (var index in ActiveIndexes)
-            { EnsureActiveUniqueIndex(db, index.Type, index.Name, index.Key, index.Predicate); }
+        EnsureActiveUniqueIndex<ApplicationEntity>(db, "ux_application_active_name", row => row.Name, row => row.IsDeleted == false, "is_deleted = false");
+        EnsureActiveUniqueIndex<GameAppPackageEntity>(db, "ux_game_app_package_active_default", row => row.ApplicationId,
+            row => row.IsDefault == true && row.IsDeleted == false, "is_default = true AND is_deleted = false");
+        // 授权代次表随完整性约束一并保证存在：直接调用本方法的测试库可能没有跑过完整的实体建表。
+        db.CodeFirst.InitTables(typeof(SystemAuthorizationRevisionEntity));
+        AddCheck(db, Table(db, typeof(SystemAuthorizationRevisionEntity)), "singleton", "id = 1");
         AuthorizationRevisionSchema.Install(db);
     }
 
@@ -104,28 +130,18 @@ public static class MainDatabaseInitializer
         return db;
     }
 
-    /// <summary>取得跨实例会话锁；SQLite 的互斥由随后立即取得的事务写锁保证。</summary>
-    private static IDisposable Acquire(ISqlSugarClient db)
+    /// <summary>有效记录唯一约束：先以实体查询核对存量重复（存量冲突须先由维护者核对，不会自动挑选或删除记录），再创建部分唯一索引。
+    /// 索引谓词以 SQL 片段声明：SqlSugar 无法用特性或 lambda 表达带 WHERE 的索引，该片段须与 <paramref name="predicate"/> 保持一致。</summary>
+    private static void EnsureActiveUniqueIndex<TEntity>(ISqlSugarClient db, string name, Expression<Func<TEntity, object>> key,
+        Expression<Func<TEntity, bool>> predicate, string predicateSql) where TEntity : EntityBase, new()
     {
-        if (db.CurrentConnectionConfig.DbType == DbType.PostgreSQL)
-        {
-            if (!Convert.ToBoolean(db.Ado.GetScalar($"SELECT pg_try_advisory_lock({LockKey})")))
-                { throw new InvalidOperationException("另一个宿主正在初始化数据库。"); }
-        }
-        else { if (db.CurrentConnectionConfig.DbType == DbType.Sqlite)
-            { db.Ado.ExecuteCommand("PRAGMA busy_timeout=5000"); } }
-        return new Lease(db);
-    }
-
-    /// <summary>有效记录唯一约束；存量冲突须先由维护者核对，不会自动挑选或删除记录。</summary>
-    private static void EnsureActiveUniqueIndex(ISqlSugarClient db, Type type, string name, string key, string predicate)
-    {
-        var table = Table(db, type);
+        var table = Table(db, typeof(TEntity));
         if ((!IsPostgres(db) && !IsSqlite(db)) || !Exists(db, table)) { return; }
-        var target = Q(db, table);
-        if (db.Ado.GetInt($"SELECT COUNT(*) FROM (SELECT {key} FROM {target} WHERE {predicate} GROUP BY {key} HAVING COUNT(*) > 1) duplicates") > 0)
+        if (db.Queryable<TEntity>().ClearFilter().Where(predicate).GroupBy(key).Having(row => SqlFunc.AggregateCount(row.Id) > 1).Count() > 0)
             { throw new InvalidOperationException($"存量记录重复，无法创建唯一索引 {name}。"); }
-        db.Ado.ExecuteCommand($"CREATE UNIQUE INDEX IF NOT EXISTS {Q(db, name)} ON {target} ({key}) WHERE {predicate}");
+        var keyMember = key.Body is UnaryExpression unary ? (MemberExpression)unary.Operand : (MemberExpression)key.Body;
+        var keyColumn = db.EntityMaintenance.GetEntityInfoNoCache(typeof(TEntity)).Columns.Single(column => column.PropertyName == keyMember.Member.Name).DbColumnName;
+        db.Ado.ExecuteCommand($"CREATE UNIQUE INDEX IF NOT EXISTS {Q(db, name)} ON {Q(db, table)} ({Q(db, keyColumn)}) WHERE {predicateSql}");
     }
 
     private static void SetNotNull(ISqlSugarClient db, string table, string name)
@@ -224,15 +240,4 @@ public static class MainDatabaseInitializer
     private static bool IsPostgres(ISqlSugarClient db) => db.CurrentConnectionConfig.DbType == DbType.PostgreSQL;
     private static bool IsSqlite(ISqlSugarClient db) => db.CurrentConnectionConfig.DbType == DbType.Sqlite;
     private static string Q(ISqlSugarClient db, string name) => db.Queryable<ApplicationEntity>().SqlBuilder.GetTranslationTableName(name);
-
-    private sealed class Lease : IDisposable
-    {
-        private readonly ISqlSugarClient db;
-        public Lease(ISqlSugarClient db) { this.db = db; }
-        public void Dispose()
-        {
-            if (db.CurrentConnectionConfig.DbType == DbType.PostgreSQL)
-                { db.Ado.GetScalar($"SELECT pg_advisory_unlock({LockKey})"); }
-        }
-    }
 }
