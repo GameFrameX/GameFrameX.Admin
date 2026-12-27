@@ -23,7 +23,7 @@ public sealed class GamePlayerService
     private const string ScopeClaim = "loginScope";
     private const string AreaClaim = "areaId";
     private const string PlayerClaim = "playerId";
-    private static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = null };
+    private static readonly JsonSerializerOptions Wire = GameSessionLogin.Wire;
     private readonly GameSessionLogin accounts;
     private readonly ISqlSugarClient database;
     private readonly IConfiguration configuration;
@@ -41,7 +41,7 @@ public sealed class GamePlayerService
     }
 
     public sealed record PlayerRequest(long PackageId, string Channel, long? PlayerId);
-    private sealed record RegistrationResult(string AccountId, string PlayerId, string AreaId, string RequestId);
+    private sealed record RegistrationResponse(string AccountId, string PlayerId, string AreaId, string RequestId);
     private enum Operation { List, Register, Login }
 
     internal static void Map(WebApplication application)
@@ -110,7 +110,7 @@ public sealed class GamePlayerService
         using (var response = await client.PostAsJsonAsync(endpoint, new { Ticket = ticket }, Wire, cancellation))
         {
             response.EnsureSuccessStatusCode();
-            var result = await response.Content.ReadFromJsonAsync<RegistrationResult>(Wire, cancellation);
+            var result = await response.Content.ReadFromJsonAsync<RegistrationResponse>(Wire, cancellation);
             if (result == null || result.AccountId != identity.UserId.ToString() || result.AreaId != area.Id.ToString() ||
                 result.RequestId != requestId || !long.TryParse(result.PlayerId, out var player) || player <= 0 ||
                 player.ToString() != result.PlayerId || player == identity.UserId) { return null; }

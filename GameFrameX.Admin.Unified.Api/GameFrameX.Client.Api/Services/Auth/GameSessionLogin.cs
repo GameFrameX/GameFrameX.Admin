@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Serialization;
+using System.Text.Json;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Client.Api.GameUser;
@@ -39,8 +39,9 @@ public sealed class GameSessionLogin
     }
     public sealed class LoginEndpoint { }
     public sealed record LoginRequest(long PackageId, string Channel, string? Code, string? DeviceSecret, string? AccessToken);
-    public sealed record LoginResponse([property: JsonPropertyName("AccountId")] string AccountId,
-        [property: JsonPropertyName("AccessToken")] string AccessToken);
+    public sealed record LoginResponse(string AccountId, string AccessToken);
+    // 登录与角色入口的线缆统一按声明名写出，不依赖字段重命名特性。
+    internal static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = null };
 
     private const string ProviderPrefix = "GameSession/";
     internal const string ConfigurationSection = "GameSessionLogin";
@@ -164,7 +165,7 @@ public sealed class GameSessionLogin
                 return await action(binding, scope + ":" + settings?.AppId);
             }
             var access = await tokens.IssueAsync(user, ProviderPrefix + binding.SubjectDigest, application, Digest(prefix + binding.SubjectDigest) + "." + Guid.NewGuid().ToString("N"), package);
-            return Results.Json(new LoginResponse(user.Id.ToString(), access.Token));
+            return Results.Json(new LoginResponse(user.Id.ToString(), access.Token), Wire);
         }
         catch (BadHttpRequestException) { return Results.StatusCode(403); }
         catch (Exception) { return Results.StatusCode(503); } // 上游异常可能包含请求地址和凭证

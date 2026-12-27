@@ -71,3 +71,10 @@ GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/PurchaseOrderContra
 GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GameOrder/Dto/CreateOrderRequest.cs	16	AppId	1	GameOrder 建单签名正文固定应用字段及归属核验	public long AppId { get; set; }
 GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GameOrder/Services/PurchaseOrderIntentParser.cs	31	AppId	1	GameOrder 建单签名正文固定应用字段及归属核验	if (request.AppId <= 0)
 GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/GameOrder/Services/PurchaseOrderIntentParser.cs	69	AppId	1	GameOrder 建单签名正文固定应用字段及归属核验	ApplicationId = request.AppId,
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/Services/Auth/GameSessionLogin.cs	95	AppId	1	登录按分包渠道核对微信小游戏原生 AppId 并派生付款人摘要	if (request.Channel == WeChatChannel && (settings == null || string.IsNullOrWhiteSpace(settings.AppId) ||
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/Services/Auth/GameSessionLogin.cs	97	AppId	1	登录按分包渠道核对微信小游戏原生 AppId 并派生付款人摘要	var prefix = $"{scope}:{settings?.AppId}:";
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/Services/Auth/GameSessionLogin.cs	133	AppId	1	登录按分包渠道核对微信小游戏原生 AppId 并派生付款人摘要	payer = WeChatMiniGameSignature.PayerDigest(settings.AppId, credential);
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/Services/Auth/GameSessionLogin.cs	150	AppId	1	登录按分包渠道核对微信小游戏原生 AppId 并派生付款人摘要	binding = await FindAsync(digest) ?? await CreateAsync(application, package, digest, payer, settings?.AppId);
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/Services/Auth/GameSessionLogin.cs	158	AppId	1	登录按分包渠道核对微信小游戏原生 AppId 并派生付款人摘要	var owner = await PaymentOwnerAsync(application, binding.PayerDigest, settings?.AppId);
+GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/Services/Auth/GameSessionLogin.cs	165	AppId	1	登录按分包渠道核对微信小游戏原生 AppId 并派生付款人摘要	return await action(binding, scope + ":" + settings?.AppId);
+GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/GameSessionLoginTests.cs	124	AppId	1	登录测试以夹具核对分包渠道的微信小游戏 AppId	new WeChatMiniGameOptions { ApplicationId = application, PackageId = 701, AppId = "fixture-app", AppSecret = "fixture-only" }));
