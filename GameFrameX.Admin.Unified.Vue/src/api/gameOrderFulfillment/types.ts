@@ -17,19 +17,19 @@ export enum FulfillmentStatusEnum {
   Pending = 1,
   /** 发放成功 */
   Success = 2,
-  /** 发放失败 */
-  Failed = 3,
   /** 已作废 */
   Voided = 4,
   /** 待核对 */
-  AwaitingConfirmation = 5,
-  /** 已确认待入账 */
-  GrantConfirmed = 6,
+  AwaitingReceipt = 5,
+  /** 投递中 */
+  InFlight = 7,
+  /** 待人工 */
+  Review = 8,
 }
 
 /**
- * 权益发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。
- * 兼作 GenericCrudService 的 TAddRequest（AddAsync 端点已由 OnAddingAsync 抛错关闭，与 GameOrderService 复用 AddInput 于 SendAsync 同款）。
+ * 发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。
+ * 兼作 GenericCrudService 的 TAddRequest（AddAsync 端点已由 OnAddingAsync 抛错关闭）。
  */
 export interface FulfillmentActionRequest {
   /**
@@ -38,8 +38,6 @@ export interface FulfillmentActionRequest {
    * @max 9223372036854776000
    */
   id: string;
-  /** 显式选择只读核对采购回执，成功时仅补记本地事实。 */
-  reconcilePurchase?: boolean;
   /** 操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。 */
   reason?: string | null;
 }
@@ -55,8 +53,8 @@ export interface FulfillmentActionResponse {
 }
 
 /**
- * 权益发货账本输出参数。投影暴露实体全字段：
- * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
+ * 权益发货账本输出参数。投影字段与实体同名：
+ * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
  */
 export interface GameOrderFulfillmentResponse {
   /** Id */
@@ -65,7 +63,7 @@ export interface GameOrderFulfillmentResponse {
   orderId?: string;
   /** 支付渠道/Provider（alipay/apple/google/xsolla），来自订单。 */
   payChannel?: string | null;
-  /** 第三方支付交易号，来自订单，组成幂等键。可空（无第三方交易号时幂等键退化为 order{OrderId}）。 */
+  /** 第三方支付交易号，来自订单。 */
   providerTransactionId?: string | null;
   /**
    * 商品 Id，来自订单 Sku。
@@ -87,18 +85,33 @@ export interface GameOrderFulfillmentResponse {
   itemsJson?: string | null;
   type?: FulfillmentTypeEnum;
   status?: FulfillmentStatusEnum;
-  /** 版本化订单由系统核对和重试，不允许另起独立补偿。 */
-  managedDelivery?: boolean;
-  /**
-   * 已确认未发放的次数，包含首次投递。初次及三次重试都失败后开放原发货号重发。
-   * @format int32
-   */
-  rejectionCount?: number | null;
   /** 幂等键。 */
   idempotencyKey?: string | null;
-  /** 失败原因（仅 Failed 状态写）。 */
+  /** 最近一次失败或转人工的原因；成功结算后为空。 */
   failureReason?: string | null;
-  /** 操作人。0=系统自动（支付回调触发）；>0=人工操作（Admin 用户 Id）。 */
+  /**
+   * 已投递次数。初次加三次重投仍被明确拒绝即转人工。
+   * @format int32
+   */
+  attemptCount?: number;
+  /**
+   * 首次投递时刻（Unix 秒），未投递为 0。
+   * @format int64
+   */
+  firstAttemptAt?: number;
+  /**
+   * 下一次允许投递或核对的 Unix 秒；仅发放意图与待核对状态非空。
+   * @format int64
+   */
+  nextRetryAt?: number | null;
+  /** 游戏服持久回执编号；只有字段全等的终局回执才填写。 */
+  receiptId?: string | null;
+  /**
+   * 游戏服确认发放或扣除已持久化的时刻（Unix 秒）。
+   * @format int64
+   */
+  committedAt?: number | null;
+  /** 操作人。0=系统自动（支付回调或后台循环）；>0=人工操作（Admin 用户 Id）。 */
   operatorId?: string;
   /** 是否启用 */
   isEnabled?: boolean | null;
@@ -201,8 +214,8 @@ export interface GameOrderFulfillmentAddPostData {
   /** 错误或提示信息 */
   message: string;
   /**
-   * 权益发货账本输出参数。投影暴露实体全字段：
-   * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
+   * 权益发货账本输出参数。投影字段与实体同名：
+   * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
    */
   data: GameOrderFulfillmentResponse;
   /** 链路追踪标识，未启用追踪时为 null */
@@ -246,8 +259,6 @@ export interface GameOrderFulfillmentCompensatePostData {
   extras: object | null;
 }
 
-export type GameOrderFulfillmentDeletePostData = any;
-
 export interface GameOrderFulfillmentDetailGetData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
@@ -257,8 +268,8 @@ export interface GameOrderFulfillmentDetailGetData {
   /** 错误或提示信息 */
   message: string;
   /**
-   * 权益发货账本输出参数。投影暴露实体全字段：
-   * Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
+   * 权益发货账本输出参数。投影字段与实体同名：
+   * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
    */
   data: GameOrderFulfillmentResponse;
   /** 链路追踪标识，未启用追踪时为 null */

@@ -13,7 +13,6 @@ import {
   FulfillmentActionRequest,
   GameOrderFulfillmentAddPostData,
   GameOrderFulfillmentCompensatePostData,
-  GameOrderFulfillmentDeletePostData,
   GameOrderFulfillmentDetailGetData,
   GameOrderFulfillmentExportPostData,
   GameOrderFulfillmentPagePostData,
@@ -23,9 +22,6 @@ import {
   PageGameOrderFulfillmentEntityRequest,
   UpdateGameOrderFulfillmentEntityRequest,
 } from "./types";
-import {
-  BaseDeleteRequest,
-} from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/axiosUtils";
 
@@ -61,7 +57,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
    *
    * @tags gameOrderFulfillment
    * @name GameOrderFulfillmentCompensatePost
-   * @summary 人工补偿/补发（高风险）。委托 GameOrderShipService.CompensateAsync：按 Purchase 链路重发，账本落 CompensateAsync 类型 + OperatorId 审计。 ：Admin result 统一对象契约——失败抛 BusinessException 走 AdminResultFilter 统一错误路径，不再透传 HttpJsonResultData 双重信封。
+   * @summary 人工补偿（高风险）。在订单上新建一条独立的补偿意图并立即投递；不改订单状态、不重复累充。 采购意图在途或重试耗尽时拒绝，后者应使用补发复位原意图。
    * @request POST:/api/gameOrderFulfillment/compensate
    */
   gameOrderFulfillmentCompensatePost = (
@@ -80,27 +76,8 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
    * No description
    *
    * @tags gameOrderFulfillment
-   * @name GameOrderFulfillmentDeletePost
-   * @summary 删除
-   * @request POST:/api/gameOrderFulfillment/delete
-   */
-  gameOrderFulfillmentDeletePost = (
-    data: BaseDeleteRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameOrderFulfillmentDeletePostData, any>({
-      path: `/api/gameOrderFulfillment/delete`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags gameOrderFulfillment
    * @name GameOrderFulfillmentDetailGet
-   * @summary 详情
+   * @summary 账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。
    * @request GET:/api/gameOrderFulfillment/detail
    */
   gameOrderFulfillmentDetailGet = (
@@ -126,7 +103,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
    *
    * @tags gameOrderFulfillment
    * @name GameOrderFulfillmentExportPost
-   * @summary 导出当前过滤条件下的账本列表（上限 1000 行；文件化由前端处理）。
+   * @summary 按当前应用的实时查看及导出权限读取账本（上限 1000 行；文件化由前端处理）。
    * @request POST:/api/gameOrderFulfillment/export
    */
   gameOrderFulfillmentExportPost = (
@@ -166,7 +143,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
    *
    * @tags gameOrderFulfillment
    * @name GameOrderFulfillmentRefundPost
-   * @summary 退款扣除（高风险）。 / 起两阶段：已支付订单先渠道退款（按 PayChannel 路由 IRefundManager—— 渠道失败 / 不支持主动退款 / 配置缺失抛统一错误码 PaymentErrorCode 段 704，本地账本不动）， 渠道成功后委托 GameOrderShipService.RefundAsync：按订单状态走作废 / 扣除路径，账本落 RefundAsync 类型 + 状态 + FailureReason。 Unpaid 订单未收款，跳过渠道直接本地作废。 ：Admin result 统一对象契约——失败抛 BusinessException 走 AdminResultFilter 统一错误路径，不再透传 HttpJsonResultData 双重信封。
+   * @summary 退款扣除（高风险）。旧渠道已支付订单先走渠道退款，渠道成功后再登记退款并本地入账（未发放作废、已发放扣回）； 未付款订单跳过渠道直接作废。直连订单只登记退款发起并冻结未落定的采购意图，等待渠道确认。
    * @request POST:/api/gameOrderFulfillment/refund
    */
   gameOrderFulfillmentRefundPost = (
@@ -186,7 +163,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
    *
    * @tags gameOrderFulfillment
    * @name GameOrderFulfillmentResendPost
-   * @summary 重新发货（高风险）。收敛到 CompensateAsync（不新增发放类型枚举， 已锁定 Purchase/RefundAsync/CompensateAsync 三类）。 ：Admin result 统一对象契约，同 CompensateAsync。
+   * @summary 重新发货（高风险）。重试耗尽转人工的发放意图复位后立即投递一次；待核对或投递中租约过期的意图立即按键核对回执。 动作结果由账本行状态决定，不按订单来源分流。
    * @request POST:/api/gameOrderFulfillment/resend
    */
   gameOrderFulfillmentResendPost = (
@@ -224,7 +201,6 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
 
 export const gameOrderFulfillmentAddPost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentAddPost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentAddPost(...args);
 export const gameOrderFulfillmentCompensatePost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentCompensatePost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentCompensatePost(...args);
-export const gameOrderFulfillmentDeletePost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentDeletePost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentDeletePost(...args);
 export const gameOrderFulfillmentDetailGet = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentDetailGet']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentDetailGet(...args);
 export const gameOrderFulfillmentExportPost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentExportPost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentExportPost(...args);
 export const gameOrderFulfillmentPagePost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentPagePost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentPagePost(...args);

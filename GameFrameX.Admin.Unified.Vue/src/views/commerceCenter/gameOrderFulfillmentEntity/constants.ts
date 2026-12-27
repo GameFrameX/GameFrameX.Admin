@@ -1,4 +1,4 @@
-// 权益发货账本前端枚举常量（对齐后端 FulfillmentTypeEnum / FulfillmentStatusEnum）
+// 发货账本前端枚举常量（对齐后端 FulfillmentTypeEnum / FulfillmentStatusEnum）
 // label 通过 i18nKey 在组件内动态解析（t()），避免模块加载时固化 locale。
 
 /** 发放类型（FulfillmentTypeEnum） */
@@ -8,14 +8,14 @@ export const FULFILLMENT_TYPE_VALUES = {
   Compensate: 3,
 } as const
 
-/** 发放状态（FulfillmentStatusEnum） */
+/** 发放状态（FulfillmentStatusEnum）：数值沿用后端取值，3 与 6 是已删除的历史状态 */
 export const FULFILLMENT_STATUS_VALUES = {
   Pending: 1,
   Success: 2,
-  Failed: 3,
   Voided: 4,
-  AwaitingConfirmation: 5,
-  GrantConfirmed: 6,
+  AwaitingReceipt: 5,
+  InFlight: 7,
+  Review: 8,
 } as const
 
 /** 发放类型下拉选项（i18nKey 对应 message.gameBusiness.orderFulfillment.*） */
@@ -28,9 +28,12 @@ export const FULFILLMENT_TYPE_OPTIONS = [
 /** 发放状态下拉选项（i18nKey 对应 message.gameBusiness.orderFulfillment.*） */
 export const FULFILLMENT_STATUS_OPTIONS = [
   { value: FULFILLMENT_STATUS_VALUES.Pending, i18nKey: 'statusPending' },
+  { value: FULFILLMENT_STATUS_VALUES.InFlight, i18nKey: 'statusInFlight' },
+  { value: FULFILLMENT_STATUS_VALUES.AwaitingReceipt, i18nKey: 'statusAwaitingReceipt' },
   { value: FULFILLMENT_STATUS_VALUES.Success, i18nKey: 'statusSuccess' },
-  { value: FULFILLMENT_STATUS_VALUES.Failed, i18nKey: 'statusFailed' },
+  { value: FULFILLMENT_STATUS_VALUES.Review, i18nKey: 'statusReview' },
   { value: FULFILLMENT_STATUS_VALUES.Voided, i18nKey: 'statusVoided' },
-  { value: FULFILLMENT_STATUS_VALUES.AwaitingConfirmation, i18nKey: 'statusAwaitingConfirmation' },
-  { value: FULFILLMENT_STATUS_VALUES.GrantConfirmed, i18nKey: 'statusGrantConfirmed' },
 ]
+
+/** 重试耗尽转人工时账本行的失败原因码；只有这种待人工行允许人工补发复位原意图 */
+export const RETRY_EXHAUSTED = 'retry-exhausted'

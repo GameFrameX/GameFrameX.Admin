@@ -17,6 +17,8 @@
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.areaId')">{{ row.areaId }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.accountId')">{{ row.accountId || '-' }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.operator')">{{ operatorDesc(row.operatorId) }}</DetailItem>
+        <DetailItem :label="t('message.gameBusiness.orderFulfillment.attemptCount')">{{ row.attemptCount ?? 0 }}</DetailItem>
+        <DetailItem :label="t('message.gameBusiness.orderFulfillment.receiptId')">{{ row.receiptId || '-' }}</DetailItem>
         <div style="grid-column: 1 / -1">
           <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.orderFulfillment.idempotencyKey') }}</div>
           <code class="text-sm break-all">{{ row.idempotencyKey }}</code>
@@ -91,7 +93,7 @@ const typeSeverity = (v: number) => {
   return map[v] ?? undefined
 }
 const statusSeverity = (v: number) => {
-  const map: Record<number, any> = { 1: 'warn', 2: 'success', 3: 'danger', 4: 'secondary' }
+  const map: Record<number, any> = { 1: 'warn', 2: 'success', 4: 'secondary', 5: 'warn', 7: 'info', 8: 'danger' }
   return map[v] ?? undefined
 }
 const operatorDesc = (v: number) => (v === 0 ? t('message.gameBusiness.orderFulfillment.operatorSystem') : v)

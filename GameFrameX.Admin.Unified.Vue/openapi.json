@@ -34570,7 +34570,7 @@
         "tags": [
           "gameOrder"
         ],
-        "summary": "详情",
+        "summary": "详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。",
         "operationId": "GameOrderDetailGet",
         "parameters": [
           {
@@ -34952,7 +34952,7 @@
         "tags": [
           "gameOrder"
         ],
-        "summary": "游戏支付订单人工补发（高风险）。走 M:GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService.CompensateAsync(System.Int64,System.String,System.Int64) 审计路径：\n必须带操作人（当前登录 Admin），独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。",
+        "summary": "游戏支付订单人工补发（高风险）。在订单上新建一条独立的补偿意图并立即投递，必须带操作人（当前登录 Admin）：\n独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。采购意图在途或重试耗尽时拒绝。",
         "operationId": "GameOrderSendPost",
         "requestBody": {
           "content": {
@@ -34985,7 +34985,7 @@
         "tags": [
           "gameOrder"
         ],
-        "summary": "订单统计汇总",
+        "summary": "独立校验统计动作后，仅汇总当前应用有效区服的订单；区服筛选不扩大应用范围。",
         "operationId": "GameOrderSummaryPost",
         "requestBody": {
           "content": {
@@ -35406,7 +35406,7 @@
         "tags": [
           "gameOrderFulfillment"
         ],
-        "summary": "人工补偿/补发（高风险）。委托 GameOrderShipService.CompensateAsync：按 Purchase 链路重发，账本落 CompensateAsync 类型 + OperatorId 审计。\n\n：Admin result 统一对象契约——失败抛 BusinessException 走 AdminResultFilter 统一错误路径，不再透传 HttpJsonResultData 双重信封。",
+        "summary": "人工补偿（高风险）。在订单上新建一条独立的补偿意图并立即投递；不改订单状态、不重复累充。\n采购意图在途或重试耗尽时拒绝，后者应使用补发复位原意图。",
         "operationId": "GameOrderFulfillmentCompensatePost",
         "requestBody": {
           "content": {
@@ -35595,46 +35595,12 @@
         }
       }
     },
-    "/api/gameOrderFulfillment/delete": {
-      "post": {
-        "tags": [
-          "gameOrderFulfillment"
-        ],
-        "summary": "删除",
-        "operationId": "GameOrderFulfillmentDeletePost",
-        "requestBody": {
-          "description": "",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/gameOrderFulfillment/detail": {
       "get": {
         "tags": [
           "gameOrderFulfillment"
         ],
-        "summary": "详情",
+        "summary": "账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。",
         "operationId": "GameOrderFulfillmentDetailGet",
         "parameters": [
           {
@@ -35822,7 +35788,7 @@
         "tags": [
           "gameOrderFulfillment"
         ],
-        "summary": "导出当前过滤条件下的账本列表（上限 1000 行；文件化由前端处理）。",
+        "summary": "按当前应用的实时查看及导出权限读取账本（上限 1000 行；文件化由前端处理）。",
         "operationId": "GameOrderFulfillmentExportPost",
         "requestBody": {
           "content": {
@@ -36219,7 +36185,7 @@
         "tags": [
           "gameOrderFulfillment"
         ],
-        "summary": "退款扣除（高风险）。 / 起两阶段：已支付订单先渠道退款（按 PayChannel 路由 IRefundManager——\n渠道失败 / 不支持主动退款 / 配置缺失抛统一错误码 PaymentErrorCode 段 704，本地账本不动），\n渠道成功后委托 GameOrderShipService.RefundAsync：按订单状态走作废 / 扣除路径，账本落 RefundAsync 类型 + 状态 + FailureReason。\nUnpaid 订单未收款，跳过渠道直接本地作废。\n\n：Admin result 统一对象契约——失败抛 BusinessException 走 AdminResultFilter 统一错误路径，不再透传 HttpJsonResultData 双重信封。",
+        "summary": "退款扣除（高风险）。旧渠道已支付订单先走渠道退款，渠道成功后再登记退款并本地入账（未发放作废、已发放扣回）；\n未付款订单跳过渠道直接作废。直连订单只登记退款发起并冻结未落定的采购意图，等待渠道确认。",
         "operationId": "GameOrderFulfillmentRefundPost",
         "requestBody": {
           "content": {
@@ -36413,7 +36379,7 @@
         "tags": [
           "gameOrderFulfillment"
         ],
-        "summary": "重新发货（高风险）。收敛到 CompensateAsync（不新增发放类型枚举， 已锁定 Purchase/RefundAsync/CompensateAsync 三类）。\n\n：Admin result 统一对象契约，同 CompensateAsync。",
+        "summary": "重新发货（高风险）。重试耗尽转人工的发放意图复位后立即投递一次；待核对或投递中租约过期的意图立即按键核对回执。\n动作结果由账本行状态决定，不按订单来源分流。",
         "operationId": "GameOrderFulfillmentResendPost",
         "requestBody": {
           "content": {
@@ -54459,7 +54425,14 @@
             "name": "roleUsage",
             "in": "query",
             "description": "按角色用途列出当前主体已持有的动作（平台 0、应用模板 1）；省略时仅返回导航。",
-            "schema": { "type": "integer", "format": "int32", "enum": [0, 1] }
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "enum": [
+                0,
+                1
+              ]
+            }
           }
         ],
         "responses": {
@@ -72824,6 +72797,39 @@
           }
         }
       }
+    },
+    "/api/gameOrder/export": {
+      "post": {
+        "tags": [
+          "gameOrder"
+        ],
+        "summary": "按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。",
+        "operationId": "GameOrderExportPost",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageGameOrderEntityRequestDataExportRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageGameOrderEntityRequestDataExportRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageGameOrderEntityRequestDataExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -78402,10 +78408,6 @@
             "type": "string",
             "description": "账本主键 Id（动作作用于账本行对应的订单）。"
           },
-          "ReconcilePurchase": {
-            "type": "boolean",
-            "description": "显式选择只读核对采购回执，成功时仅补记本地事实。"
-          },
           "Reason": {
             "type": "string",
             "description": "操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。",
@@ -78413,7 +78415,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "权益发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。\n兼作 GenericCrudService 的 TAddRequest（AddAsync 端点已由 OnAddingAsync 抛错关闭，与 GameOrderService 复用 AddInput 于 SendAsync 同款）。"
+        "description": "发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。\n兼作 GenericCrudService 的 TAddRequest（AddAsync 端点已由 OnAddingAsync 抛错关闭）。"
       },
       "FulfillmentActionResponse": {
         "type": "object",
@@ -78433,28 +78435,28 @@
         "enum": [
           1,
           2,
-          3,
           4,
           5,
-          6
+          7,
+          8
         ],
         "type": "integer",
         "format": "int32",
         "x-enum-varnames": [
           "Pending",
           "Success",
-          "Failed",
           "Voided",
-          "AwaitingConfirmation",
-          "GrantConfirmed"
+          "AwaitingReceipt",
+          "InFlight",
+          "Review"
         ],
         "x-enum-descriptions": [
           "发放意图",
           "发放成功",
-          "发放失败",
           "已作废",
           "待核对",
-          "已确认待入账"
+          "投递中",
+          "待人工"
         ]
       },
       "FulfillmentTypeEnum": {
@@ -82987,7 +82989,7 @@
           },
           "ProviderTransactionId": {
             "type": "string",
-            "description": "第三方支付交易号，来自订单，组成幂等键。可空（无第三方交易号时幂等键退化为 order{OrderId}）。",
+            "description": "第三方支付交易号，来自订单。",
             "nullable": true
           },
           "Sku": {
@@ -83025,16 +83027,6 @@
           "Status": {
             "$ref": "#/components/schemas/FulfillmentStatusEnum"
           },
-          "ManagedDelivery": {
-            "type": "boolean",
-            "description": "版本化订单由系统核对和重试，不允许另起独立补偿。"
-          },
-          "RejectionCount": {
-            "type": "integer",
-            "description": "已确认未发放的次数，包含首次投递。初次及三次重试都失败后开放原发货号重发。",
-            "format": "int32",
-            "nullable": true
-          },
           "IdempotencyKey": {
             "type": "string",
             "description": "幂等键。",
@@ -83042,12 +83034,39 @@
           },
           "FailureReason": {
             "type": "string",
-            "description": "失败原因（仅 Failed 状态写）。",
+            "description": "最近一次失败或转人工的原因；成功结算后为空。",
+            "nullable": true
+          },
+          "AttemptCount": {
+            "type": "integer",
+            "description": "已投递次数。初次加三次重投仍被明确拒绝即转人工。",
+            "format": "int32"
+          },
+          "FirstAttemptAt": {
+            "type": "integer",
+            "description": "首次投递时刻（Unix 秒），未投递为 0。",
+            "format": "int64"
+          },
+          "NextRetryAt": {
+            "type": "integer",
+            "description": "下一次允许投递或核对的 Unix 秒；仅发放意图与待核对状态非空。",
+            "format": "int64",
+            "nullable": true
+          },
+          "ReceiptId": {
+            "type": "string",
+            "description": "游戏服持久回执编号；只有字段全等的终局回执才填写。",
+            "nullable": true
+          },
+          "CommittedAt": {
+            "type": "integer",
+            "description": "游戏服确认发放或扣除已持久化的时刻（Unix 秒）。",
+            "format": "int64",
             "nullable": true
           },
           "OperatorId": {
             "type": "string",
-            "description": "操作人。0=系统自动（支付回调触发）；>0=人工操作（Admin 用户 Id）。"
+            "description": "操作人。0=系统自动（支付回调或后台循环）；>0=人工操作（Admin 用户 Id）。"
           },
           "IsEnabled": {
             "type": "boolean",
@@ -83082,7 +83101,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "权益发货账本输出参数。投影暴露实体全字段：\nType/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。"
+        "description": "权益发货账本输出参数。投影字段与实体同名：\n发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。"
       },
       "GameOrderFulfillmentResponseSqlSugarPagedList": {
         "type": "object",
@@ -96076,7 +96095,7 @@
             "nullable": true
           },
           "ChannelId": {
-            "maximum": 9.223372036854776e+18,
+            "maximum": 9.223372036854776E+18,
             "minimum": 1,
             "type": "string",
             "description": "渠道Id"
@@ -96116,13 +96135,13 @@
             "description": "显式确认移除该分包全部自有支付配置并改为继承。"
           },
           "Id": {
-            "maximum": 9.223372036854776e+18,
+            "maximum": 9.223372036854776E+18,
             "minimum": 1,
             "type": "string",
             "description": "主键Id"
           },
           "RowVersion": {
-            "maximum": 9.223372036854776e+18,
+            "maximum": 9.223372036854776E+18,
             "minimum": 0,
             "type": "string",
             "description": "客户端读取记录时的版本号，用于阻止过期数据覆盖较新的修改。"

@@ -90,6 +90,7 @@ import {
   FULFILLMENT_STATUS_OPTIONS,
   FULFILLMENT_TYPE_VALUES,
   FULFILLMENT_STATUS_VALUES,
+  RETRY_EXHAUSTED,
 } from './constants'
 
 const detailDialogRef = ref()
@@ -116,7 +117,7 @@ const typeSeverity = (v: number) => {
   return map[v] ?? undefined
 }
 const statusSeverity = (v: number) => {
-  const map: Record<number, any> = { 1: 'warn', 2: 'success', 3: 'danger', 4: 'secondary' }
+  const map: Record<number, any> = { 1: 'warn', 2: 'success', 4: 'secondary', 5: 'warn', 7: 'info', 8: 'danger' }
   return map[v] ?? undefined
 }
 const operatorDesc = (v: number) => (v === 0 ? t('message.gameBusiness.orderFulfillment.operatorSystem') : v)
@@ -168,10 +169,15 @@ const onResend = (row: any) => {
 
 // 退款：仅成功购买的账本可退（Purchase + Success）
 const canRefund = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase && row.status === FULFILLMENT_STATUS_VALUES.Success
-// 系统重试耗尽后，沿用原采购发货标识。未知结果仅提供核对入口。
-const canResend = (row: any) => row.status === FULFILLMENT_STATUS_VALUES.Failed &&
-  (!row.managedDelivery || (row.type === FULFILLMENT_TYPE_VALUES.Purchase && row.rejectionCount >= 4))
-const canCompensate = (row: any) => !row.managedDelivery
+// 补发：只有重试耗尽转人工的采购意图允许复位原意图，每次补发换取一次投递
+const canResend = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
+  row.status === FULFILLMENT_STATUS_VALUES.Review && row.failureReason === RETRY_EXHAUSTED
+// 补偿：订单已有成功或待人工的采购事实，且没有在途的发放时才允许另起独立补偿；服务端会再次校验
+const canCompensate = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
+  [FULFILLMENT_STATUS_VALUES.Success, FULFILLMENT_STATUS_VALUES.Review].includes(row.status)
+// 核对：回执未知或投递中租约过期时立即按键核对，不重投
+const canReconcile = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
+  [FULFILLMENT_STATUS_VALUES.AwaitingReceipt, FULFILLMENT_STATUS_VALUES.InFlight].includes(row.status)
 
 const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'type', header: t('message.gameBusiness.orderFulfillment.type'), width: '110px', bodyKey: 'type'},
@@ -188,6 +194,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'idempotencyKey', header: t('message.gameBusiness.orderFulfillment.idempotencyKey'), width: '200px', bodyKey: 'idempotencyKey'},
   {field: 'operatorId', header: t('message.gameBusiness.orderFulfillment.operator'), width: '110px', bodyKey: 'operatorId'},
   {field: 'failureReason', header: t('message.gameBusiness.orderFulfillment.failureReason'), width: '200px', bodyKey: 'failureReason'},
+  {field: 'attemptCount', header: t('message.gameBusiness.orderFulfillment.attemptCount'), width: '90px', bodyKey: 'attemptCount'},
   {field: 'createdTime', header: t('common.label.createTime'), width: '160px', bodyKey: 'createdTime'},
 ])
 
@@ -195,7 +202,7 @@ const customActions: CrudAction[] = [
   createAction('resend', row => actionDialogRef.value?.openDialog('reconcile', row), {
     label: t('message.gameBusiness.orderFulfillment.reconcile'),
     icon: 'fa-solid fa-magnifying-glass',
-    visible: row => row.type === FULFILLMENT_TYPE_VALUES.Purchase && [FULFILLMENT_STATUS_VALUES.Pending, FULFILLMENT_STATUS_VALUES.AwaitingConfirmation, FULFILLMENT_STATUS_VALUES.GrantConfirmed].includes(row.status),
+    visible: canReconcile,
   }),
   createAction('resend', onResend, {
     label: t('message.gameBusiness.orderFulfillment.resend'),

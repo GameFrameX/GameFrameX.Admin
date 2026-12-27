@@ -98,7 +98,7 @@ const confirm = async () => {
   }
   loading.value = true
   try {
-    await apiMap[action.value]({ id: row.value.id, reason: trimmed, reconcilePurchase: action.value === 'reconcile' })
+    await apiMap[action.value]({ id: row.value.id, reason: trimmed })
     showSuccess(t('message.common.message.success'))
     emit('done')
     close()
