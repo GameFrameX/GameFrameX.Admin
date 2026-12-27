@@ -534,7 +534,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
 
         public async Task Insert<T>(T entity) where T : class, new()
         {
-            foreach (var property in typeof(T).GetProperties().Where(u => u.CanWrite && u.PropertyType == typeof(string)))
+            foreach (var property in typeof(T).GetProperties().Where(u => u.CanWrite && u.PropertyType == typeof(string) && !OrderPackageFixture.IsNullableString(u)))
                 { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
             await Db.Insertable(entity).ExecuteCommandAsync();
         }
