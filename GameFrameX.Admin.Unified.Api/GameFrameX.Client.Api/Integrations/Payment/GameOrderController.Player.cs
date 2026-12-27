@@ -121,11 +121,7 @@ public partial class GameOrderController
             }
             if (request.OrderId != null || request.Cursor?.Length > 4096) { return Results.BadRequest(); }
             var page = await service.ListPendingAsync(scope, request.Cursor, Math.Clamp(contract.DefaultPageLimit, 1, contract.MaxPageLimit));
-            return Results.Json(new { code = 0, data = new PurchaseOrderPageResponse
-            {
-                AsOf = page.AsOf, NextCursor = page.NextCursor,
-                Items = page.Orders.Select(ToSnapshot<PurchaseOrderSnapshotResponse>).ToList()
-            } }, GameSessionLogin.Wire);
+            return Results.Json(new { code = 0, data = ToPageResponse(page) }, GameSessionLogin.Wire);
         }
         catch (PurchaseOrderException) { return Results.BadRequest(); }
     }

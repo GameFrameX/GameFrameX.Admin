@@ -197,12 +197,7 @@ public partial class GameOrderController
         try
         {
             var page = await service.ListPendingAsync(caller.WithEnvironment(string.Empty), request.Cursor, limit);
-            return HttpJsonResultData<PurchaseOrderPageResponse>.Success(new PurchaseOrderPageResponse
-            {
-                AsOf = page.AsOf,
-                Items = page.Orders.Select(ToSnapshot<PurchaseOrderSnapshotResponse>).ToList(),
-                NextCursor = page.NextCursor,
-            });
+            return HttpJsonResultData<PurchaseOrderPageResponse>.Success(ToPageResponse(page));
         }
         catch (PurchaseOrderException exception)
         {
@@ -259,6 +254,16 @@ public partial class GameOrderController
         }
 
         return item;
+    }
+
+    private static PurchaseOrderPageResponse ToPageResponse(PurchaseOrderPage page)
+    {
+        return new PurchaseOrderPageResponse
+        {
+            AsOf = page.AsOf,
+            Items = page.Orders.Select(ToSnapshot<PurchaseOrderSnapshotResponse>).ToList(),
+            NextCursor = page.NextCursor,
+        };
     }
 
     private static T ToSnapshot<T>(GameOrderEntity order) where T : PurchaseOrderSnapshotResponse, new()
