@@ -581,8 +581,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
         {
-            if (property.GetValue(row) == null
-                && property.Name is not "FileScope" and not "SourceModule" and not "AppleTransactionId" and not "ProviderTransactionId")
+            if (property.GetValue(row) == null && !OrderPackageFixture.IsNullableString(property))
                 { property.SetValue(row, string.Empty); }
         }
 

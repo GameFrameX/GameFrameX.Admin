@@ -378,7 +378,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             order.AppleTransactionId = Guid.NewGuid().ToString("N");
             order.ProviderTransactionId = Guid.NewGuid().ToString("N");
         }
-        foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+        foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string) && !OrderPackageFixture.IsNullableString(p)))
             { if (property.GetValue(row) == null) { property.SetValue(row, string.Empty); } }
         await _host.Database.Db.Insertable(row).ExecuteCommandAsync();
         return row;

@@ -19,6 +19,7 @@ using GameFrameX.Core.Middleware;
 using GameFrameX.Core.SignatureAuth;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.SqlSugar;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
@@ -591,7 +592,7 @@ public sealed class ClientIdentityAttributionPostgresTests
 
     private static T Fill<T>(T entity) where T : EntityBase
     {
-        foreach (var property in typeof(T).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite))
+        foreach (var property in typeof(T).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite && !OrderPackageFixture.IsNullableString(x)))
             { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
         foreach (var entry in new[] { new { Name = "IsDeleted", Initial = false }, new { Name = "IsEnabled", Initial = true } })
         {
