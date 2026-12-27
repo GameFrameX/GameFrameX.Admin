@@ -230,13 +230,13 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
 
     /// <summary>
     /// 对查询应用日期范围过滤。
-    /// 当 range 不为 null 且包含元素时，按字段名生成 "字段 &lt; 起始" 和 "字段 &gt; 结束+1天" 条件。
+    /// 当 range 不为 null 且包含元素时，按字段选择器生成 "字段 &gt; 起始" 和 "字段 &lt; 结束+1天" 的强类型条件。
     /// </summary>
     /// <typeparam name="T">查询结果的类型</typeparam>
     /// <param name="query">待过滤的查询</param>
     /// <param name="range">日期范围列表（[0]=起始, [1]=结束）</param>
-    /// <param name="fieldName">数据库字段名（SQL 片段，如 "u.StartTime"）</param>
-    protected static ISugarQueryable<T> ApplyDateRangeFilter<T>(ISugarQueryable<T> query, List<long?> range, string fieldName)
+    /// <param name="field">时间戳字段选择器（如 row => row.StartTime）</param>
+    protected static ISugarQueryable<T> ApplyDateRangeFilter<T>(ISugarQueryable<T> query, List<long?> range, Expression<Func<T, long?>> field)
     {
         if (range == null || range.Count == 0)
         {
@@ -244,17 +244,23 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
         }
 
         var start = range[0];
-        query = query.WhereIF(start.HasValue, $"{fieldName} > @start", new { start, });
+        query = query.WhereIF(start.HasValue, Compare(field, Expression.GreaterThan, start));
         if (range.Count > 1)
         {
             var endRange = range[1];
             if (endRange.HasValue)
             {
-                var end = endRange.Value + 86400;
-                query = query.Where($"{fieldName} < @end", new { end, });
+                var end = (long?)(endRange.Value + 86400);
+                query = query.Where(Compare(field, Expression.LessThan, end));
             }
         }
 
         return query;
+    }
+
+    /// <summary>以字段选择器构造比较条件：直接复用选择器的参数，比较值作为常量由 ORM 参数化。</summary>
+    private static Expression<Func<T, bool>> Compare<T>(Expression<Func<T, long?>> field, Func<Expression, Expression, BinaryExpression> comparison, long? value)
+    {
+        return Expression.Lambda<Func<T, bool>>(comparison(field.Body, Expression.Constant(value, typeof(long?))), field.Parameters);
     }
 }
