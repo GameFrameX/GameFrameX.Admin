@@ -505,7 +505,6 @@ public sealed class PurchaseOrderCreateTests
             var created = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id));
             await controller.QueryOrder(new QueryPurchaseOrderRequest
             {
-                ProtocolVersion = PurchaseOrderProtocolVersion.Current,
                 PlayerId = "3001",
                 AreaId = "2001",
                 OrderId = PurchaseOrderTestContext.OrderIdOf(created),
@@ -513,7 +512,6 @@ public sealed class PurchaseOrderCreateTests
             });
             await controller.ListPendingOrders(new ListPendingPurchaseOrdersRequest
             {
-                ProtocolVersion = PurchaseOrderProtocolVersion.Current,
                 PlayerId = "3001",
                 AreaId = "2001",
                 Limit = 2,
@@ -548,15 +546,6 @@ public sealed class PurchaseOrderCreateTests
             Assert.Contains("\"extraLevels\":0", gameOrder.Content);
             Assert.Equal(64, gameOrder.GrantDigest.Length);
         }
-    }
-
-    [Fact]
-    public void CreateOrder_ExcludesRetiredVersionFromRequestAndIntent()
-    {
-        var request = PurchaseOrderTestContext.Create(1);
-        Assert.DoesNotContain("ProtocolVersion", JsonSerializer.Serialize(request), StringComparison.OrdinalIgnoreCase);
-        Assert.Null(typeof(CreateOrderRequest).GetProperty("ProtocolVersion"));
-        Assert.Null(typeof(PurchaseOrderIntent).GetProperty("ProtocolVersion"));
     }
 
     [Theory]

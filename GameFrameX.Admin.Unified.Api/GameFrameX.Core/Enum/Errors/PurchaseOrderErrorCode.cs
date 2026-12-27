@@ -99,15 +99,6 @@ public enum PurchaseOrderErrorCode
     TemporarilyUnavailable = 70200011,
 
     /// <summary>
-    /// 协议版本不兼容，调用方不得继续付款或结案。
-    /// </summary>
-    /// <remarks>
-    /// Protocol version mismatch; the caller must neither pay nor close the order.
-    /// </remarks>
-    [ErrorText("协议版本不兼容", "Protocol version mismatch")]
-    ProtocolMismatch = 70200012,
-
-    /// <summary>
     /// 订单契约尚未对当前应用或区服开放。
     /// </summary>
     /// <remarks>

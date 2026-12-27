@@ -113,8 +113,6 @@ internal static class Program
         builder.Services.AddSingleton<ISessionKeyResolver, SessionKeyResolver>();
         // 信封灰度配置：默认关闭，启用后按请求声明处理加密信封。
         builder.Services.Configure<CryptoEnvelopeOptions>(builder.Configuration.GetSection("CryptoEnvelope"));
-        //  协议版本白名单配置（缺头拒绝；未知版本 AuditOnly 仅告警放行）
-        builder.Services.Configure<ProtoVersionOptions>(builder.Configuration.GetSection("ProtoVersion"));
         builder.Services.AddSingleton<SystemCacheService>(); // 仅依赖 ICache + IOptions<CacheOptions>
         builder.Services.AddSingleton<GameAppPackageResolver>(); // 包名解析服务
         builder.Services.AddSingleton<PublicCallbackRouteResolver>(); // 公开 provider 回调 URL -> 分包上下文解析
@@ -182,9 +180,6 @@ internal static class Program
 
         // 公开 provider 回调路由解析中间件
         app.UseMiddleware<PublicCallbackResolutionMiddleware>();
-
-        // 协议版本中间件（server-envelope-middleware）：X-Proto-Ver 缺头拒绝，未知版本 AuditOnly 只告警不拦截
-        app.UseMiddleware<ProtoVersionMiddleware>();
 
         // 传输签名验证中间件（hmac-foundation-migration）：公开回调已打标，中间件内部豁免
         // 登录前没有共享签名材料，仅此端点使用渠道凭证或 Admin 访问令牌。

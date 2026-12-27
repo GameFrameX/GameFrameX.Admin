@@ -66,7 +66,7 @@ public sealed class WeChatPurchaseSessionTests
                     sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), logger);
                 PlayerBusinessTestContext.Attach(login, db, 1001);
                 db.SeedPackage(7001, "purchase-session");
-                var request = new WeChatMiniGameLoginRequest { ProtocolVersion = "1", Code = "fixture-code", PackageId = 7001 };
+                var request = new WeChatMiniGameLoginRequest { Code = "fixture-code", PackageId = 7001 };
                 packagePolicy.RequirePurchaseEnvelope = true;
                 Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
                 Assert.Empty(fakeHttp.RequestPaths);

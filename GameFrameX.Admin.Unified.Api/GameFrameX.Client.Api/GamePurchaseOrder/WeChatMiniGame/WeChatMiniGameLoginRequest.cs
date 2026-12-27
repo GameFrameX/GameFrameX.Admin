@@ -27,11 +27,6 @@ namespace GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 public sealed class WeChatMiniGameLoginRequest
 {
     /// <summary>
-    /// 契约协议版本，当前为 "1"。
-    /// </summary>
-    public string ProtocolVersion { get; set; } = string.Empty;
-
-    /// <summary>
     /// 登录分包，必须大于 0 且属于已验签应用；写入令牌分包声明与登录会话绑定，之后的支付请求必须携带同一分包。
     /// </summary>
     public long PackageId { get; set; }

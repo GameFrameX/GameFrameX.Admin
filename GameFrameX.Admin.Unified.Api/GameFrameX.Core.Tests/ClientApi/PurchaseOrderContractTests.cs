@@ -46,7 +46,6 @@ public sealed class PurchaseOrderContractTests
             generator.GenerateSchema(typeof(CreateOrderRequest), repository);
             var properties = repository.Schemas[nameof(CreateOrderRequest)].Properties!;
             Assert.Contains(nameof(CreateOrderRequest.AccountId), properties.Keys);
-            Assert.DoesNotContain("ProtocolVersion", properties.Keys, StringComparer.OrdinalIgnoreCase);
         }
     }
 
@@ -210,7 +209,6 @@ public sealed class PurchaseOrderContractTests
                 Assert.Equal(JsonValueKind.Number, data.GetProperty("ExpiresAt").ValueKind);
                 Assert.Equal(JsonValueKind.Object, data.GetProperty("PayPayload").ValueKind);
                 Assert.False(data.TryGetProperty("Token", out _));
-                Assert.False(data.TryGetProperty("ProtocolVersion", out _));
                 Assert.All(data.EnumerateObject(), property => Assert.True(char.IsUpper(property.Name[0]), property.Name));
                 Assert.Equal("code", document.RootElement.EnumerateObject().First().Name);
             }

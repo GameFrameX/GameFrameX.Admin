@@ -48,7 +48,7 @@ public sealed class PurchaseOrderReconciliationService
     public async Task<int> RepairMissingIntentsAsync(int limit = 200)
     {
         var paidOrders = await _database.Queryable<GameOrderEntity>()
-            .Where(order => order.ProtocolVersion > 0 && order.Status >= OrderStatusEnum.NotShipped && order.Status != OrderStatusEnum.Voided
+            .Where(order => order.IsDirectPurchase && order.Status >= OrderStatusEnum.NotShipped && order.Status != OrderStatusEnum.Voided
                             && order.FulfillmentKey != null
                             && !SqlFunc.Subqueryable<GamePurchaseOrderFulfillmentEntity>().Where(intent => intent.ApplicationId == order.ApplicationId
                                 && intent.FulfillmentKey == order.FulfillmentKey).Any())

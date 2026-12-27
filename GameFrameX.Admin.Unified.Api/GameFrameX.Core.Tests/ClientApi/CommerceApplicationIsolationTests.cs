@@ -262,7 +262,6 @@ public sealed class CommerceApplicationIsolationTests
                 services.AddSingleton<ICache>(new MemoryCacheService());
                 services.AddSingleton<IGameAppRiskEnforcementModeResolver, EnforceSignatures>();
                 services.Configure<SignatureValidationOptions>(options => options.IsEnabled = true);
-                services.Configure<ProtoVersionOptions>(_ => { });
                 services.AddControllers(options => options.Filters.Add<ApplicationRuntimeRejectionFilter>())
                     .AddApplicationPart(typeof(GameUserPayController).Assembly).AddControllersAsServices();
                 if (purchase != null)
@@ -280,7 +279,6 @@ public sealed class CommerceApplicationIsolationTests
             web.Configure(app =>
             {
                 app.UseRouting();
-                app.UseMiddleware<ProtoVersionMiddleware>();
                 app.UseMiddleware<SignatureValidationMiddleware>();
                 app.UseEndpoints(endpoints => endpoints.MapControllers());
             });
@@ -290,7 +288,7 @@ public sealed class CommerceApplicationIsolationTests
     // 同一宿主的建单和查询共享防重放缓存，切换控制器时不能重用消息编号。
     private static long _messageIdentifier;
 
-    private static Func<string, object, long, string, Task<HttpResult>> SignedSender(ClientApiTestDb db, HttpClient client, string controller, bool includeVersion = true, string? signedPath = null, object? signedBody = null,
+    private static Func<string, object, long, string, Task<HttpResult>> SignedSender(ClientApiTestDb db, HttpClient client, string controller, string? signedPath = null, object? signedBody = null,
         (long Timestamp, long MessageIdentifier)? replay = null)
     {
         async Task<HttpResult> Send(string action, object body, long app, string bearer)
@@ -306,10 +304,6 @@ public sealed class CommerceApplicationIsolationTests
             var signature = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(key.Secret), message));
             using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") })
             {
-                if (includeVersion)
-                {
-                    request.Headers.Add(ProtoVersionMiddleware.ProtoVersionHeader, "1");
-                }
                 request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, $"v2;{kid};{timestamp};{mid};{signature}");
                 if (bearer.Length > 0) { request.Headers.Add("Authorization", bearer); }
                 using (var response = await client.SendAsync(request))
@@ -353,7 +347,6 @@ public sealed class CommerceApplicationIsolationTests
                 var creation = Assert.Single(endpoints, endpoint =>
                     string.Equals(endpoint.RoutePattern.RawText?.TrimStart('/'), path[1..], StringComparison.OrdinalIgnoreCase));
                 Assert.Equal("POST", Assert.Single(creation.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods));
-                Assert.NotNull(creation.Metadata.GetMetadata<IProtoVersionExempt>());
                 var descriptor = creation.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()!;
                 Assert.Equal(purchase.GetType().GetMethod(nameof(purchase.Create)), descriptor.MethodInfo);
                 var retired = SignedSender(db, client, "GamePurchaseOrder");
@@ -365,7 +358,7 @@ public sealed class CommerceApplicationIsolationTests
                 {
                     using (var response = await client.PostAsync(otherPath, null))
                     {
-                        Assert.Equal(400, (int)response.StatusCode);
+                        Assert.Equal(401, (int)response.StatusCode);
                     }
                 }
 
@@ -378,8 +371,8 @@ public sealed class CommerceApplicationIsolationTests
                     }
                 }
 
-                var send = SignedSender(db, client, controllerName, includeVersion: false);
-                var wrongPath = SignedSender(db, client, controllerName, includeVersion: false, signedPath: "/api/GamePurchaseOrder/CreateOrder");
+                var send = SignedSender(db, client, controllerName);
+                var wrongPath = SignedSender(db, client, controllerName, signedPath: "/api/GamePurchaseOrder/CreateOrder");
                 Assert.Equal(401, (await wrongPath(actionName, request, applicationId, string.Empty)).Status);
                 Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
                 var wrongType = JsonSerializer.SerializeToNode(request)!.AsObject();
@@ -389,29 +382,19 @@ public sealed class CommerceApplicationIsolationTests
                 wrongType[nameof(request.AccountId)] = PurchaseOrderTestContext.UserId;
                 Assert.Equal(400, (await send(actionName, wrongType, applicationId, string.Empty)).Status);
                 var payload = JsonSerializer.SerializeToNode(request)!.AsObject();
-                Assert.False(payload.ContainsKey("ProtocolVersion"));
-                var altered = payload.DeepClone().AsObject();
-                altered["ProtocolVersion"] = "changed";
-                var original = payload.DeepClone().AsObject();
-                original["ProtocolVersion"] = "1";
-                var tampered = SignedSender(db, client, controllerName, includeVersion: false, signedBody: original);
-                Assert.Equal(401, (await tampered(actionName, altered, applicationId, string.Empty)).Status);
-                foreach (var field in new[] { "ProtocolVersion", "protocolVersion", "amountMinor" })
-                {
-                    var unknown = payload.DeepClone().AsObject();
-                    unknown[field] = "1";
-                    Assert.Equal(400, (await send(actionName, unknown, applicationId, string.Empty)).Status);
-                }
+                var unknown = payload.DeepClone().AsObject();
+                unknown["amountMinor"] = "1";
+                Assert.Equal(400, (await send(actionName, unknown, applicationId, string.Empty)).Status);
                 payload[nameof(request.Price)] = 1.5m;
                 Assert.Equal(400, (await send(actionName, payload, applicationId, string.Empty)).Status);
                 Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
                 payload[nameof(request.Price)] = 1;
                 var changedPrice = payload.DeepClone().AsObject();
                 changedPrice[nameof(request.Price)] = 2;
-                var signedPrice = SignedSender(db, client, controllerName, includeVersion: false, signedBody: payload);
+                var signedPrice = SignedSender(db, client, controllerName, signedBody: payload);
                 Assert.Equal(401, (await signedPrice(actionName, changedPrice, applicationId, string.Empty)).Status);
                 var claims = await db.MainDb.Queryable<GamePurchaseSignatureNonceEntity>().CountAsync();
-                var repeated = SignedSender(db, client, controllerName, includeVersion: false,
+                var repeated = SignedSender(db, client, controllerName,
                     replay: (DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Interlocked.Increment(ref _messageIdentifier)));
                 var created = await repeated(actionName, payload, applicationId, string.Empty);
                 Assert.Equal(401, (await repeated(actionName, payload, applicationId, string.Empty)).Status);
@@ -422,14 +405,13 @@ public sealed class CommerceApplicationIsolationTests
                 Assert.False(data.TryGetProperty("Token", out _));
                 var order = Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
                 Assert.Equal(12800U, order.Amount);
-                Assert.Equal(GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderProtocolVersion.CurrentRowVersion, order.ProtocolVersion);
+                Assert.True(order.IsDirectPurchase);
                 Assert.Equal(request.AccountId, order.AccountId);
                 Assert.Equal(applicationId, order.ApplicationId);
                 Assert.False(await db.MainDb.Queryable<GameAppPlayerProfileEntity>().AnyAsync());
                 send = SignedSender(db, client, controllerName);
-                var query = new { ProtocolVersion = GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderProtocolVersion.Current,
-                    request.PlayerId, request.AreaId, request.PackageId, OrderId = order.OrderId };
-                var pending = new { query.ProtocolVersion, request.PlayerId, request.AreaId, request.PackageId };
+                var query = new { request.PlayerId, request.AreaId, request.PackageId, OrderId = order.OrderId };
+                var pending = new { request.PlayerId, request.AreaId, request.PackageId };
                 Assert.Equal(403, (await send("QueryOrder", query, applicationId, string.Empty)).Status);
                 Assert.Equal(403, (await send("ListPendingOrders", pending, applicationId, string.Empty)).Status);
                 var player = PlayerBusinessTestContext.Attach(purchase, db,
@@ -506,7 +488,7 @@ public sealed class CommerceApplicationIsolationTests
             {
                 using (var client = host.GetTestClient())
                 {
-                    var send = SignedSender(db, client, "GameOrder", includeVersion: false);
+                    var send = SignedSender(db, client, "GameOrder");
                     var response = await send("Create", body, db.TestApplication.Id, string.Empty);
                     Assert.Equal(200, response.Status);
                     Assert.Equal(expected, ClientApiResultReader.Code(response.Root));

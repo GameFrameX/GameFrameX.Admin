@@ -27,7 +27,7 @@ internal sealed class LegacyPaymentExpiry
     {
         var expired = await db.Queryable<GameOrderEntity>()
             .Where(o => o.Status == OrderStatusEnum.Unpaid && o.IsDeleted == false && o.ExpiresAt > 0 && o.ExpiresAt <= now &&
-                o.ProtocolVersion == 0)
+                !o.IsDirectPurchase)
             .OrderBy(o => o.ExpiresAt).Take(50).ToListAsync(token);
         foreach (var order in expired)
         {

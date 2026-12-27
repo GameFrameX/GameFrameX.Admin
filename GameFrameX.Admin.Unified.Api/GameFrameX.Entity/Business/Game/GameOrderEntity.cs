@@ -221,10 +221,10 @@ public class GameOrderEntity : EntityBasic
     public string Environment { get; set; } = string.Empty;
 
     /// <summary>
-    /// 建单所用的直连订单协议版本。大于 0 为玩家直连订单，0 为旧渠道订单，两条下单与履约链路以此区分。
+    /// 是否玩家直连购买订单。直连建单时落库为 true，旧渠道订单为 false，两条下单与履约链路以此区分。
     /// </summary>
-    [SugarColumn(ColumnDescription = "协议版本", DefaultValue = "0")]
-    public int ProtocolVersion { get; set; }
+    [SugarColumn(ColumnDescription = "是否直连购买订单", DefaultValue = "false")]
+    public bool IsDirectPurchase { get; set; }
 
     [SugarColumn(IsNullable = true, ColumnDescription = "目录版本", Length = EntityStringLength.Length256)]
     public string CatalogVersion { get; set; } = null!;

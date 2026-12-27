@@ -78,10 +78,7 @@ if (kid && sessionKeyHex) {
     wireBody = Buffer.from(pm.request.body.raw || '', 'utf8');
 }
 
-// ===== 2) 协议版本头（客户端 D2 起恒发） =====
-pm.request.headers.upsert({ key: 'X-Proto-Ver', value: 'cola/1.0.0' });
-
-// ===== 3) v2 传输签名（签名覆盖线上信封字节） =====
+// ===== 2) v2 传输签名（签名覆盖线上信封字节） =====
 if (sigKeyId && sigKeySecret) {
     const payloadHash = crypto.createHash('sha256').update(wireBody).digest('hex');
     const message = 'v2\n' + pm.request.method + '\n' + path + '\n' + query + '\n'

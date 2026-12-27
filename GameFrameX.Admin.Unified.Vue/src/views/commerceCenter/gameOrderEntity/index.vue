@@ -256,8 +256,8 @@ const openDetailDialog = (row: any) => {
 }
 
 const sendShowButton = (row: any) => {
-  // 上报订单的外部单号也可能以 PO 开头，直连订单只看建单时落库的协议版本。
-  if (row.protocolVersion > 0) return false
+  // 上报订单的外部单号也可能以 PO 开头，直连订单只看建单时落库的直连标记。
+  if (row.isDirectPurchase) return false
   for (let valueKey in getEnumStatusData_Index.value) {
     const enumItem = getEnumStatusData_Index.value[valueKey]
     if (enumItem && row.status == enumItem.value && enumItem.name == 'NotShipped') {

@@ -212,7 +212,7 @@ public sealed class PurchaseOrderService
                 ExclusivityGroup = item.ExclusivityGroup,
                 GrantDigest = item.GrantDigest,
                 Currency = item.Currency,
-                ProtocolVersion = PurchaseOrderProtocolVersion.CurrentRowVersion,
+                IsDirectPurchase = true,
                 UpdateTime = now,
             }).ExecuteReturnEntityAsync();
 
@@ -376,7 +376,7 @@ public sealed class PurchaseOrderService
     private ISugarQueryable<GameOrderEntity> ScopeQuery(PurchaseOrderScope scope)
     {
         return _database.Queryable<GameOrderEntity>()
-            .Where(order => order.ProtocolVersion > 0 && order.ApplicationId == scope.ApplicationId
+            .Where(order => order.IsDirectPurchase && order.ApplicationId == scope.ApplicationId
                             && order.SourcePackageId == scope.SourcePackageId
                             && order.AccountId == scope.AccountId
                             && order.PlayerId == scope.PlayerId

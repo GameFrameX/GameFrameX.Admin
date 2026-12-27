@@ -13,14 +13,6 @@ namespace GameFrameX.Client.Api.GameOrder.Dto;
 public sealed class QueryPurchaseOrderRequest : PurchasePlayerRequest
 {
     /// <summary>
-    /// 契约协议版本，当前为 <c>"1"</c>。
-    /// </summary>
-    /// <remarks>
-    /// Contract protocol version, currently <c>"1"</c>.
-    /// </remarks>
-    public string ProtocolVersion { get; set; } = string.Empty;
-
-    /// <summary>
     /// 当前区服的十进制字符串。
     /// </summary>
     /// <remarks>

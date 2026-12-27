@@ -527,9 +527,8 @@ test('i 广告回调配置分包选择回显且回调地址应用和分包固定
   // 缺分包段直接 404——不存在旧的多段路由形态。
   const withPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify/${FIXTURE_PACKAGE_A.id}`);
   expect(withPackage.status(), '带 packageId 的回调地址必须命中端点').toBe(601);
-  // Client.Api 协议头守卫先于路由执行：不带 X-Proto-Ver 的非回调路径先得 400，
-  // 带上协议头才走到路由层验证「缺 packageId 段 → 404」。
-  const withoutPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify`, { headers: { 'X-Proto-Ver': 'cola/1.0.0' } });
+  // 缺分包段直接 404：请求走到路由层验证「缺 packageId 段 → 404」，不存在协议版本头守卫。
+  const withoutPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify`);
   expect(withoutPackage.status(), '缺 packageId 的回调地址必须 404').toBe(404);
   await shot(page, 'c406-i-adconfig-callback-url-form');
 
@@ -603,7 +602,7 @@ test('j 广告回调跨包密钥被拒且缺分包 404', async ({ page, request 
   expect(ownKey.status(), '本包密钥签名应通过验签（结果不应再是 601）').not.toBe(601);
 
   // 3. 缺 packageId → 404（路由必填，唯一 URL 形态）
-  const missingPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify?trans_id=tx`, { headers: { 'X-Proto-Ver': 'cola/1.0.0' } });
+  const missingPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify?trans_id=tx`);
   expect(missingPackage.status(), '缺 packageId 必须返回 404').toBe(404);
 
   // 清理两条配置

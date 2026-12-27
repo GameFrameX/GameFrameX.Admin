@@ -18,7 +18,6 @@ public sealed class ClientApiOrderCreateTests
     [Theory]
     [InlineData("missing")]
     [InlineData("tampered")]
-    [InlineData("versionTampered")]
     [InlineData("session")]
     [InlineData("legacy")]
     [InlineData("deletedAccount")]
@@ -94,10 +93,6 @@ public sealed class ClientApiOrderCreateTests
         var keyIdentifier = "player-test-" + database.TestApplication.Id;
         var key = database.MainDb.Queryable<AppSignatureKeyEntity>().Single(row => row.Kid == keyIdentifier);
         var payload = JsonSerializer.SerializeToNode(request)!.AsObject();
-        if (scenario == "versionTampered")
-        {
-            payload["ProtocolVersion"] = "2";
-        }
         var message = CanonicalRequestBuilder.BuildV2Message("POST", context.Request.Path.Value!, "", key.Kid, timestamp, "1", JsonSerializer.SerializeToUtf8Bytes(payload));
         var signature = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(key.Secret), message));
         if (scenario != "missing")
@@ -107,11 +102,6 @@ public sealed class ClientApiOrderCreateTests
         if (scenario == "tampered")
         {
             payload[nameof(request.ProductId)] = "tampered";
-        }
-        if (scenario == "versionTampered")
-        {
-            // 从已签原文删去旧字段后正文可以绑定，但不能沿用原签名。
-            Assert.True(payload.Remove("ProtocolVersion"));
         }
         JsonElement response = default;
         var middleware = new SignatureValidationMiddleware(async current =>

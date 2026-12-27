@@ -121,12 +121,12 @@ public sealed class PurchaseOrderProcessTests
                 Assert.NotEqual(0, blocked.GetProperty(PurchaseProcessFixtureFields.Code).GetInt32());
                 Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db.MainDb, db.TestApplication.Id));
                 var recoveryPage = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.ListPendingOrders(
-                    new ListPendingPurchaseOrdersRequest { ProtocolVersion = "1", PlayerId = "3001", AreaId = "2001", PackageId = CommerceTestContext.PackageId })));
+                    new ListPendingPurchaseOrdersRequest { PlayerId = "3001", AreaId = "2001", PackageId = CommerceTestContext.PackageId })));
                 Assert.Equal(new[] { orders[0].OrderId }, recoveryPage.GetProperty(nameof(PurchaseOrderPageResponse.Items)).EnumerateArray()
                     .Select(item => item.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString()).Order());
                 foreach (var order in orders)
                 {
-                    var query = new QueryPurchaseOrderRequest { ProtocolVersion = "1", PlayerId = order.PlayerId, AreaId = "2001", OrderId = order.OrderId, PackageId = CommerceTestContext.PackageId };
+                    var query = new QueryPurchaseOrderRequest { PlayerId = order.PlayerId, AreaId = "2001", OrderId = order.OrderId, PackageId = CommerceTestContext.PackageId };
                     var recovered = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.QueryOrder(query)));
                     Assert.Equal(order.OrderId, recovered.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
                     Assert.Equal(order.PlayerId, recovered.GetProperty(nameof(PurchaseOrderSnapshotResponse.PlayerId)).GetString());

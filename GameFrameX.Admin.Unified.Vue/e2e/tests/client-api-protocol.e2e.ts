@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectOverview, navigateByMenu, shot } from './helpers';
 
-//  / ：替代 的 client-api-protocol-correlation 用例。
-// 新单游戏协议只认 X-Proto-Ver；旧三头（GameFrameX-Tenant-Id / GameFrameX-App-Id / GameFrameX-App-Secret）
-// 在生产代码已无读取方——本用例证明：附带旧头时结果与不带时完全一致（被忽略）。
+// 新单游戏 Client.Api 不再校验协议版本头，也不再读取旧作用域头；旧三头
+// （GameFrameX-Tenant-Id / GameFrameX-App-Id / GameFrameX-App-Secret）在生产代码已无读取方——
+// 本用例证明：附带旧头时结果与不带时完全一致（被忽略）。
 const CLIENT_API_URL = process.env.E2E_CLIENT_API_URL;
-const CLIENT_PROTO_VERSION = process.env.E2E_CLIENT_PROTO_VERSION ?? 'cola/1.0.0';
 
 function requireClientEnvironment(): string {
   if (!CLIENT_API_URL) {
@@ -50,7 +49,7 @@ async function requestStartupEndpoint(
   });
 }
 
-test('Client.Api 新协议 X-Proto-Ver 关联与旧作用域头被忽略', async ({ page }) => {
+test('Client.Api 旧作用域头被忽略', async ({ page }) => {
   let policyPageRequested = false;
   await page.route(/\/api\/clientApiPolicy\/page/, async route => {
     if (route.request().method() === 'POST') policyPageRequested = true;
@@ -66,33 +65,26 @@ test('Client.Api 新协议 X-Proto-Ver 关联与旧作用域头被忽略', async
 
   const client = requireClientEnvironment();
 
-  // 1. 带 X-Proto-Ver：业务信封 HTTP 200，业务码 0（成功）或 404（配置未命中）。
-  const accepted = await requestStartupEndpoint(page, client, { 'X-Proto-Ver': CLIENT_PROTO_VERSION });
+  // 1. 不带任何作用域头：业务信封 HTTP 200，业务码 0（成功）或 404（配置未命中）。
+  const accepted = await requestStartupEndpoint(page, client, {});
   expect(accepted.status).toBe(200);
   const acceptedBody = accepted.body as { code?: number };
   expect(
     [0, 404],
-    '带 X-Proto-Ver 的请求必须命中成功(0)或配置未命中(404)，不得是鉴权/服务器错误',
+    '启动端点请求必须命中成功(0)或配置未命中(404)，不得是鉴权/服务器错误',
   ).toContain(acceptedBody?.code);
 
-  // 2. 缺 X-Proto-Ver：协议中间件拒绝 400。
-  const missingProto = await requestStartupEndpoint(page, client, {});
-  expect(missingProto.status, '缺失 X-Proto-Ver 必须拒绝').toBe(400);
-
-  // 3. 附带旧三头：结果与不带时完全一致（旧头被忽略，不参与解析、不改变结果）。
+  // 2. 附带旧三头：结果与不带时完全一致（旧头被忽略，不参与解析、不改变结果）。
   const legacyHeaders: Record<string, string> = {
     'GameFrameX-Tenant-Id': '1300000000001',
     'GameFrameX-App-Id': '1081001',
     'GameFrameX-App-Secret': 'legacy-secret-not-read',
   };
   const withLegacy = await requestStartupEndpoint(page, client, legacyHeaders);
-  expect(withLegacy.status, '附带旧作用域头不得改变拒绝结果').toBe(missingProto.status);
-  const withLegacyAndProto = await requestStartupEndpoint(page, client, {
-    'X-Proto-Ver': CLIENT_PROTO_VERSION,
-    ...legacyHeaders,
-  });
-  expect(withLegacyAndProto.status).toBe(accepted.status);
-  expect((withLegacyAndProto.body as { code?: number })?.code).toBe(acceptedBody?.code);
+  // 与 acceptedBody 同形：仅读取信封业务码做一致性比较。
+  const withLegacyBody = withLegacy.body as { code?: number };
+  expect(withLegacy.status, '附带旧作用域头不得改变结果').toBe(accepted.status);
+  expect(withLegacyBody?.code).toBe(acceptedBody?.code);
 
   await shot(page, 'client-api-protocol');
 });

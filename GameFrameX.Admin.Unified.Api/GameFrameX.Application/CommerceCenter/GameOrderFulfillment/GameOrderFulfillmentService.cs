@@ -187,7 +187,7 @@ public class GameOrderFulfillmentService
 
     private async Task<FulfillmentActionResponse?> DirectActionAsync(GameOrderEntity order, FulfillmentTypeEnum action, string? reason)
     {
-        if (order.ProtocolVersion == 0)
+        if (!order.IsDirectPurchase)
         {
             return null;
         }

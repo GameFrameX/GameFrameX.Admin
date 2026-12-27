@@ -43,7 +43,7 @@ public class PurchaseOrderRefundOperations
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         var order = await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.ApplicationId == applicationId && row.ProtocolVersion > 0 && row.OrderId == publicOrderId).FirstAsync();
+            .Where(row => row.ApplicationId == applicationId && row.IsDirectPurchase && row.OrderId == publicOrderId).FirstAsync();
         if (order == null || !order.Status.IsPaid())
         {
             return false;
@@ -92,7 +92,7 @@ public class PurchaseOrderRefundOperations
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         var affected = await _database.Updateable<GameOrderEntity>()
             .SetColumns(row => new GameOrderEntity { Status = OrderStatusEnum.Refunded, UpdateTime = now })
-            .Where(row => row.ApplicationId == applicationId && row.ProtocolVersion > 0 && row.OrderId == publicOrderId && row.Status == OrderStatusEnum.InitiateRefund)
+            .Where(row => row.ApplicationId == applicationId && row.IsDirectPurchase && row.OrderId == publicOrderId && row.Status == OrderStatusEnum.InitiateRefund)
             .ExecuteCommandAsync();
         return affected == 1;
     }

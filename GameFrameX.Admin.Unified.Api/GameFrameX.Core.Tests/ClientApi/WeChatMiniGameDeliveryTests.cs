@@ -255,7 +255,7 @@ public sealed class WeChatMiniGameDeliveryTests
             PaymentConfigVersionId = 801,
             ChannelConfigRevision = 801,
             Environment = "sandbox",
-            ProtocolVersion = PurchaseOrderProtocolVersion.CurrentRowVersion,
+            IsDirectPurchase = true,
             AccountId = "1001",
             PlayerId = "3001",
             AreaId = 2001,

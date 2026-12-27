@@ -63,11 +63,6 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
     [ProducesResponseType(typeof(HttpJsonResultData<WeChatMiniGameLoginResponse>), 200)]
     public async Task<HttpJsonResultData<WeChatMiniGameLoginResponse>> Login([FromBody] WeChatMiniGameLoginRequest request)
     {
-        if (!string.Equals(request.ProtocolVersion, PurchaseOrderProtocolVersion.Current, StringComparison.Ordinal))
-        {
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.ProtocolMismatch, "协议版本不兼容");
-        }
-
         long applicationId;
         var packageId = request.PackageId;
 

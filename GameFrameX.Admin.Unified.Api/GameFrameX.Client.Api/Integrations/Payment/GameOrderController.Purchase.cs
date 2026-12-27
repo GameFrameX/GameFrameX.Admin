@@ -24,13 +24,12 @@ public partial class GameOrderController
     /// 渠道不可用时订单仍已持久化，错误信封携带订单快照。
     /// </summary>
     /// <remarks>
-    /// Sign the actual path and full request body with the application key. No player token or protocol version is required.
+    /// Sign the actual path and full request body with the application key. No player token is required.
     /// Each call is a separate purchase. A channel failure can return a persisted order in the error envelope.
     /// </remarks>
     /// <param name="request">建单请求 / Create-order request</param>
     /// <returns>订单快照，或携带快照的业务拒绝信封 / Order snapshot, or a business rejection envelope carrying the snapshot</returns>
     [HttpPost]
-    [OrderCreationProtocolVersionExempt]
     [ProducesResponseType(typeof(HttpJsonResultData<CreateOrderResponse>), 200)]
     public async Task<HttpJsonResultData<CreateOrderResponse>> Create([FromBody] CreateOrderRequest request)
     {
@@ -121,21 +120,11 @@ public partial class GameOrderController
         PurchaseOrderCaller? caller;
         try
         {
-            if (!string.Equals(request.ProtocolVersion, PurchaseOrderProtocolVersion.Current, StringComparison.Ordinal))
-            {
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.ProtocolMismatch);
-            }
-
             caller = await PurchaseOrderPlayerScope.RequireAsync(this, database,
                 PurchaseOrderPlayerScope.ReadCanonicalId(request.PlayerId), PurchaseOrderPlayerScope.ReadCanonicalId(request.AreaId), request.PackageId);
         }
-        catch (PurchaseOrderException exception)
+        catch (PurchaseOrderException)
         {
-            if (exception.Code == PurchaseOrderErrorCode.ProtocolMismatch)
-            {
-                return Error(exception.Code);
-            }
-
             // 令牌、角色或区服不可判定与查无订单对外完全一致，避免泄露他人订单是否存在。
             return Error(PurchaseOrderErrorCode.OrderNotFound);
         }
@@ -174,11 +163,6 @@ public partial class GameOrderController
         var limit = request.Limit ?? _contractOptions.DefaultPageLimit;
         try
         {
-            if (!string.Equals(request.ProtocolVersion, PurchaseOrderProtocolVersion.Current, StringComparison.Ordinal))
-            {
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.ProtocolMismatch);
-            }
-
             if (limit <= 0 || limit > _contractOptions.MaxPageLimit)
             {
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidRequest);

@@ -147,7 +147,7 @@ public sealed class PurchaseOrderQueryTests
             Assert.Equal((int)PurchaseOrderErrorCode.OrderNotFound, ClientApiResultReader.Code(detail));
             var list = await controller.ListPendingOrders(new ListPendingPurchaseOrdersRequest
             {
-                ProtocolVersion = query.ProtocolVersion, PlayerId = query.PlayerId, AreaId = query.AreaId, PackageId = query.PackageId,
+                PlayerId = query.PlayerId, AreaId = query.AreaId, PackageId = query.PackageId,
             });
             var page = ClientApiResultReader.Read(list);
             Assert.Equal(0, ClientApiResultReader.Code(page));
@@ -188,27 +188,10 @@ public sealed class PurchaseOrderQueryTests
         }
     }
 
-    [Fact]
-    public async Task QueryOrder_ProtocolVersionMismatch_ReturnsProtocolMismatch()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = Query("PO261217MISSINGMISSINGMISSING00");
-            request.ProtocolVersion = "0";
-
-            var root = ClientApiResultReader.Read(await controller.QueryOrder(request));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.ProtocolMismatch, ClientApiResultReader.Code(root));
-        }
-    }
-
     private static QueryPurchaseOrderRequest Query(string orderId, string playerId = "3001", string areaId = "2001")
     {
         return new QueryPurchaseOrderRequest
         {
-            ProtocolVersion = PurchaseOrderProtocolVersion.Current,
             PlayerId = playerId,
             AreaId = areaId,
             OrderId = orderId,

@@ -158,14 +158,14 @@ BEGIN
  WHERE p.id IS NULL) THEN RAISE EXCEPTION '分页快照成员无法映射'; END IF;
 END $validation$;
 
--- 从原列复制精确物理类型。新增可空列仅供直连使用。
+-- 从原列复制精确物理类型。新增可空列仅供直连使用；直连判别改为 is_direct_purchase 标记列，不再复制协议版本。
 DO $columns$
 DECLARE
  field_name text;
  field_type text;
  assignments text := '';
 BEGIN
- FOREACH field_name IN ARRAY ARRAY['qualification_key','channel_config_revision','environment','protocol_version',
+ FOREACH field_name IN ARRAY ARRAY['qualification_key','channel_config_revision','environment',
  'catalog_version','offer_key','product_type','season_id','season_start_at','season_end_at','payment_observed_at',
  'selection_json','exclusivity_group','grant_digest','merchant_scope','channel_payer_digest','last_channel_query_at',
  'channel_query_observation','observed_channel_transaction_id','observed_channel_paid_at','payment_review_owner',
@@ -189,15 +189,15 @@ BEGIN
  WHEN p.payment_state IN (''paid'',''latePaid'') THEN 2 ELSE 1 END
  FROM game_purchase_order_entity p WHERE g.id=p.game_order_id';
 END $columns$;
--- 旧渠道订单没有直连记录：环境与商户域置空串、协议版本置 0；直连行沿用原列。
-UPDATE game_order_entity g SET environment='',merchant_scope='',protocol_version=0
+-- 旧渠道订单没有直连记录：环境与商户域置空串；直连行沿用原列。
+UPDATE game_order_entity g SET environment='',merchant_scope=''
 WHERE NOT EXISTS (SELECT 1 FROM game_purchase_order_entity p WHERE p.game_order_id=g.id);
--- 协议版本是直连订单的判别依据，迁移的直连行至少为当前契约版本 1。
-UPDATE game_order_entity g SET protocol_version=1 WHERE protocol_version<1
-AND EXISTS (SELECT 1 FROM game_purchase_order_entity p WHERE p.game_order_id=g.id);
+-- 直连标记是直连订单的判别依据：有旧直连记录的订单行为直连，其余为旧渠道订单。
+ALTER TABLE game_order_entity ADD COLUMN IF NOT EXISTS is_direct_purchase boolean NOT NULL DEFAULT false;
+UPDATE game_order_entity g SET is_direct_purchase=true
+WHERE EXISTS (SELECT 1 FROM game_purchase_order_entity p WHERE p.game_order_id=g.id);
 ALTER TABLE game_order_entity ALTER COLUMN environment SET NOT NULL, ALTER COLUMN environment SET DEFAULT '',
- ALTER COLUMN merchant_scope SET NOT NULL, ALTER COLUMN merchant_scope SET DEFAULT '',
- ALTER COLUMN protocol_version SET NOT NULL, ALTER COLUMN protocol_version SET DEFAULT 0;
+ ALTER COLUMN merchant_scope SET NOT NULL, ALTER COLUMN merchant_scope SET DEFAULT '';
 
 UPDATE game_purchase_order_fulfillment_entity f SET purchase_order_id=m.game_order_id FROM order_mapping m WHERE f.purchase_order_id=m.previous_id;
 UPDATE game_purchase_order_channel_transaction_entity t SET purchase_order_id=m.game_order_id FROM order_mapping m WHERE t.purchase_order_id=m.previous_id AND t.purchase_order_id<>0;

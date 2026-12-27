@@ -304,7 +304,6 @@ public sealed class PurchaseOrderListPendingTests
     {
         return new ListPendingPurchaseOrdersRequest
         {
-            ProtocolVersion = PurchaseOrderProtocolVersion.Current,
             PlayerId = playerId,
             AreaId = areaId,
             Limit = limit,

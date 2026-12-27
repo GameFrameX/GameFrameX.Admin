@@ -272,7 +272,7 @@ public sealed class PurchaseOrderPaymentService
     private async Task<GameOrderEntity?> FindOrderAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
     {
         var byTransaction = await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.ProtocolVersion > 0 && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
+            .Where(row => row.IsDirectPurchase && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
             .FirstAsync();
         if (byTransaction != null)
         {
@@ -280,7 +280,7 @@ public sealed class PurchaseOrderPaymentService
         }
 
         return await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.ProtocolVersion > 0 && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.OrderId == fact.OutTradeNo)
+            .Where(row => row.IsDirectPurchase && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.OrderId == fact.OutTradeNo)
             .FirstAsync();
     }
 

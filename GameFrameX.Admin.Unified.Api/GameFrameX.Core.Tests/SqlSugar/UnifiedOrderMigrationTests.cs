@@ -48,14 +48,14 @@ public sealed class UnifiedOrderMigrationTests
                 Execute(connection, "UPDATE game_purchase_order_fulfillment_entity SET state='awaitingReceipt', last_ack_json='Bad Gateway' WHERE purchase_order_id=102");
             }
             Execute(connection, ReadScript("scripts", "unify-game-orders.sql"));
-            Assert.Equal("PO-ordinary-8004", Scalar(connection, "SELECT order_id FROM game_order_entity WHERE id=101 AND protocol_version=0 AND report_key=order_id"));
-            Assert.Equal("12", Scalar(connection, "SELECT t.purchase_order_id FROM game_purchase_order_channel_transaction_entity t JOIN game_order_entity g ON g.id=t.purchase_order_id WHERE g.status=2 AND g.protocol_version>0 AND g.fulfillment_key='purchase:1:PO12'"));
+            Assert.Equal("PO-ordinary-8004", Scalar(connection, "SELECT order_id FROM game_order_entity WHERE id=101 AND is_direct_purchase=false AND report_key=order_id"));
+            Assert.Equal("12", Scalar(connection, "SELECT t.purchase_order_id FROM game_purchase_order_channel_transaction_entity t JOIN game_order_entity g ON g.id=t.purchase_order_id WHERE g.status=2 AND g.is_direct_purchase AND g.fulfillment_key='purchase:1:PO12'"));
             Assert.Equal(missingIntent ? "0" : "1", Scalar(connection, "SELECT count(*) FROM game_purchase_order_fulfillment_entity WHERE purchase_order_id=12"));
             Assert.Equal("receipt", Scalar(connection, "SELECT g.receipt_id FROM game_order_entity g JOIN game_order_fulfillment_entity l ON g.id=l.order_id JOIN game_purchase_order_fulfillment_entity f ON g.id=f.purchase_order_id WHERE g.id=13 AND g.status=7 AND f.state='settled' AND g.receipt_json=l.receiver_receipt AND f.last_ack_json=g.receipt_json"));
-            // 通用订单行只保留 status：三维状态列与投影约束不再落地，直连行以协议版本识别。
-            Assert.Equal("0", Scalar(connection, "SELECT count(*) FROM information_schema.columns WHERE table_name='game_order_entity' AND column_name IN ('payment_state','delivery_state','refund_state')"));
+            // 通用订单行只保留 status：三维状态列与投影约束不再落地，协议版本列改为直连标记，直连行以 is_direct_purchase 识别。
+            Assert.Equal("0", Scalar(connection, "SELECT count(*) FROM information_schema.columns WHERE table_name='game_order_entity' AND column_name IN ('payment_state','delivery_state','refund_state','protocol_version')"));
             Assert.Equal("0", Scalar(connection, "SELECT count(*) FROM pg_constraint WHERE conrelid=to_regclass('game_order_entity') AND conname='ck_order_projection'"));
-            Assert.Equal("4", Scalar(connection, "SELECT count(*) FROM game_order_entity WHERE protocol_version>0"));
+            Assert.Equal("4", Scalar(connection, "SELECT count(*) FROM game_order_entity WHERE is_direct_purchase"));
         });
     }
 

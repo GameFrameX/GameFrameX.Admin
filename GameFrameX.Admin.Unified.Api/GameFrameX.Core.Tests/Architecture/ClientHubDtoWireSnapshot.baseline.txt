@@ -47,13 +47,13 @@ class|ApplicationId,Identity
 class|AreaId,Avatar,HairstyleConfigId,HeroConfigId,Id,LastLoginTime,Level,Name,ServerName,UserId
 class|AreaId,Code,PackageId,RoleId
 class|AreaId,Content,ContentLocalizationKey,CreatedId,CreatedName,CreatedTime,DeleteTime,DeletedId,DeletedName,EndTime,Id,IsActive,IsDeleted,IsEnabled,Language,Priority,RowVersion,StartTime,Title,TitleLocalizationKey,UpdateCount,UpdateTime,UpdatedId,UpdatedName
-class|AreaId,Cursor,Limit,PackageId,PlayerId,ProtocolVersion
+class|AreaId,Cursor,Limit,PackageId,PlayerId
 class|AreaId,HairstyleConfigId,HeroConfigId,Name,UserId
 class|AreaId,Id,Name,UserId
 class|AreaId,Id,PackageId,RoleId,Type
 class|AreaId,Name,PlayerId
 class|AreaId,Name,UserId
-class|AreaId,OrderId,PackageId,PlayerId,ProtocolVersion
+class|AreaId,OrderId,PackageId,PlayerId
 class|AreaId,UserId
 class|AsOf,Items,NextCursor
 class|Avatar,AvatarFrame,CurrentExp,CurrentLevelConfigId,Gender,Id,IsSandbox,Level,Name,State
