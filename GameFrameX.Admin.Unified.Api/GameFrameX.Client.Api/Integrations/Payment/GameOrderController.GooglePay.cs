@@ -143,7 +143,6 @@ public partial class GameOrderController
 
                             if ((gameOrderEntity.IsSandbox == true) != (productPurchase.PurchaseType is 0))
                                 { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
-                            gameOrderEntity.OrderId = productPurchase.OrderId;
                             if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
                             {
                                 gameOrderEntity.Status = OrderStatusEnum.NotShipped;
@@ -151,7 +150,6 @@ public partial class GameOrderController
                                 var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
                                                                     .UpdateColumns(u => new
                                                                     {
-                                                                        u.OrderId,
                                                                         u.Status,
                                                                         u.ProviderTransactionId,
                                                                     })
@@ -159,9 +157,8 @@ public partial class GameOrderController
                                                                     .ExecuteCommandAsync(cts.Token);
                                 if (affectedRows <= 0)
                                 {
-                                    // P0-03 并发回调已被认领（Status 已流转），幂等返回避免重复发货
-                                    LogHelper.Info($"Google订单已被并发回调认领，跳过发货 - orderId:{gameOrderEntity.Id}");
-                                    return HttpJsonResultData<BaseOperationAckResponse>.Success();
+                                    // P0-03 并发回调已被认领：认领方可能在投递前中断，这里按已付款订单补齐投递；账本按意图键幂等，不会重复发放。
+                                    LogHelper.Info($"Google订单已被并发回调认领，补齐投递 - orderId:{gameOrderEntity.Id}");
                                 }
                             }
 

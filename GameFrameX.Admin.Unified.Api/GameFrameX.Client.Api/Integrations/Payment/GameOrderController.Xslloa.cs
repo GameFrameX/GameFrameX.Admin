@@ -144,9 +144,8 @@ public partial class GameOrderController
                                                                     .ExecuteCommandAsync();
                                 if (affectedRows <= 0)
                                 {
-                                    // P0-03 并发回调已被认领（Status 已流转），幂等返回避免重复发货
-                                    LogHelper.InfoConsole($"Xsolla订单已被并发回调认领，跳过发货 - orderId:{xsollaWebHookOrderPaidInput.Order.Id}");
-                                    return HttpJsonResultData<BaseOperationAckResponse>.Success();
+                                    // P0-03 并发回调已被认领：认领方可能在投递前中断，这里按已付款订单补齐投递；账本按意图键幂等，不会重复发放。
+                                    LogHelper.InfoConsole($"Xsolla订单已被并发回调认领，补齐投递 - orderId:{xsollaWebHookOrderPaidInput.Order.Id}");
                                 }
                             }
 

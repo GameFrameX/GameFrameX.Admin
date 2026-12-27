@@ -199,7 +199,6 @@ public partial class GameOrderController
 
                         if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
                         {
-                            gameOrderEntity.OrderId = transactionInfo.TransactionId;
                             gameOrderEntity.Status = OrderStatusEnum.NotShipped;
                             gameOrderEntity.AppleTransactionId = transactionInfo.TransactionId;
                             gameOrderEntity.AppleOriginalTransactionId = transactionInfo.OriginalTransactionId;
@@ -209,7 +208,6 @@ public partial class GameOrderController
                             var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
                                                                 .UpdateColumns(u => new
                                                                 {
-                                                                    u.OrderId,
                                                                     u.Status,
                                                                     u.AppleTransactionId,
                                                                     u.AppleOriginalTransactionId,

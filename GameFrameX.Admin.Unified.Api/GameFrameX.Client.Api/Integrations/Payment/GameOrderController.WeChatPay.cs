@@ -151,7 +151,6 @@ public partial class GameOrderController
             if (gameOrderEntity.Status != OrderStatusEnum.Unpaid &&
                 gameOrderEntity.ProviderTransactionId != resource.TransactionId)
                 { return WechatPayFail("交易归属不一致"); }
-            gameOrderEntity.OrderId = orderId.ToString();
             if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
             {
                 // 仅首次支付时落库，避免重复回调把状态回写成可重新发货
@@ -160,7 +159,6 @@ public partial class GameOrderController
                 var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
                                                     .UpdateColumns(u => new
                                                     {
-                                                        u.OrderId,
                                                         u.Status,
                                                         u.ProviderTransactionId,
                                                     })
