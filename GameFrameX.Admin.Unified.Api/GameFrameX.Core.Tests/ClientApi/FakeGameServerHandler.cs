@@ -49,7 +49,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     /// <summary>下一次投递请求以该业务码明确拒绝（未发放）。</summary>
     public int? NextBusinessCode { get; set; }
 
-    /// <summary>下一次核对或投递应答返回未终局（尚无记录）。</summary>
+    /// <summary>下一次核对或投递的应答返回未终局（尚无记录，且本次投递不持久回执）。</summary>
     public bool NextNotFinal { get; set; }
 
     /// <summary>下一次应答把 orderId 改为错误值，模拟错回执。</summary>
@@ -77,6 +77,12 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     public void ClearReceipts()
     {
         _receipts.Clear();
+    }
+
+    /// <summary>模拟持有者失联前请求已到达游戏服：为该意图键预先持久化回执，供接管者按键核对。</summary>
+    public void PersistReceipt(string key)
+    {
+        _receipts[key] = new Receipt(Guid.NewGuid().ToString("D"), _clock.GetUtcNow().ToUnixTimeSeconds());
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -127,18 +133,25 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                 return Envelope(forced, "injected", null);
             }
 
+            if (NextNotFinal)
+            {
+                NextNotFinal = false;
+                return Envelope(new Dictionary<string, object?> { ["granted"] = false, ["final"] = false, ["orderId"] = orderId, ["idempotencyKey"] = key });
+            }
+
             var receipt = _receipts.GetOrAdd(key, _ => new Receipt(Guid.NewGuid().ToString("D"), _clock.GetUtcNow().ToUnixTimeSeconds()));
             var ack = AckOf(receipt, TamperNextAckOrderId ? "PO261217WRONGORDER00000000000" : orderId, key);
             TamperNextAckOrderId = false;
+            // 回执已持久化：先执行发放后置钩子（例如此刻登记退款），再按注入丢弃应答。
+            if (AfterGrant != null)
+            {
+                await AfterGrant();
+            }
+
             if (DropNextAckAfterPersist)
             {
                 DropNextAckAfterPersist = false;
                 throw new HttpRequestException("injected ACK loss after persist");
-            }
-
-            if (AfterGrant != null)
-            {
-                await AfterGrant();
             }
 
             if (OmitAckField != null)

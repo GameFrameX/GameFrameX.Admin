@@ -32,7 +32,8 @@ public sealed class FulfillmentDispatcher
 
     /// <summary>
     /// 后台循环入口：领取到期的账本行逐条推进，返回实际处理条数。
-    /// 到期条件是状态为发放意图、投递中或待核对，重试时刻已到（投递中可为空），且租约空闲或已过期。
+    /// 到期条件：发放意图或待核对且重试时刻已到，或投递中且租约已过期（只核对不重投），且租约空闲或已过期。
+    /// 发放意图行的重试时刻为空表示等待外部确认（例如只登记发起的退款），不参与后台领取。
     /// </summary>
     public async Task<int> DispatchDueAsync(string workerId, int limit = 50, CancellationToken cancellationToken = default)
     {
@@ -40,7 +41,9 @@ public sealed class FulfillmentDispatcher
         var due = await _db.Queryable<GameOrderFulfillmentEntity>()
             .Where(row => (row.Status == FulfillmentStatusEnum.Pending || row.Status == FulfillmentStatusEnum.AwaitingReceipt
                            || row.Status == FulfillmentStatusEnum.InFlight)
-                          && (row.NextRetryAt == null || row.NextRetryAt <= now) && row.LeaseUntil <= now)
+                          && (((row.Status == FulfillmentStatusEnum.Pending || row.Status == FulfillmentStatusEnum.AwaitingReceipt) && row.NextRetryAt <= now)
+                              || (row.Status == FulfillmentStatusEnum.InFlight && (row.NextRetryAt == null || row.NextRetryAt <= now)))
+                          && row.LeaseUntil <= now)
             .OrderBy(row => row.NextRetryAt)
             .Take(limit)
             .Select(row => row.Id)
@@ -58,10 +61,12 @@ public sealed class FulfillmentDispatcher
             {
                 await ProcessAsync(ledgerId, workerId, cancellationToken);
                 handled++;
-            }
-            finally
-            {
                 await ReleaseLeaseAsync(ledgerId, workerId);
+            }
+            catch
+            {
+                // 处理中抛出的异常原样上抛，租约不释放：到期后由后台循环接管，避免同一账本行被立即重复投递。
+                throw;
             }
         }
 
@@ -81,12 +86,6 @@ public sealed class FulfillmentDispatcher
             if (!order.Status.IsPaid())
             {
                 return new FulfillmentResult(FulfillmentOutcome.Review, "订单未支付");
-            }
-
-            if (!order.IsDirectPurchase)
-            {
-                // 旧渠道认领路径不写流水，投递前按订单行补记；直连流水只由支付确认事务写入。
-                await ChannelTransactionRecorder.EnsureConfirmedForLegacyAsync(_db, order, 0);
             }
 
             ledger = await _intents.EnsurePurchaseIntentAsync(order, operatorId);
@@ -132,6 +131,11 @@ public sealed class FulfillmentDispatcher
             return new FulfillmentResult(FulfillmentOutcome.Busy, "投递进行中");
         }
 
+        if (ledger.Status == FulfillmentStatusEnum.Pending && ledger.NextRetryAt == null)
+        {
+            return new FulfillmentResult(FulfillmentOutcome.NotDue, "等待渠道确认后才进入投递");
+        }
+
         if (ledger.Status != FulfillmentStatusEnum.InFlight && ledger.NextRetryAt is long due && due > now)
         {
             return new FulfillmentResult(FulfillmentOutcome.NotDue, "尚未到达重试时间");
@@ -144,11 +148,14 @@ public sealed class FulfillmentDispatcher
 
         try
         {
-            return await ProcessAsync(ledgerId, workerId, cancellationToken);
-        }
-        finally
-        {
+            var result = await ProcessAsync(ledgerId, workerId, cancellationToken);
             await ReleaseLeaseAsync(ledgerId, workerId);
+            return result;
+        }
+        catch
+        {
+            // 处理中抛出的异常原样上抛，租约不释放：到期后由后台循环接管，避免同一账本行被立即重复投递。
+            throw;
         }
     }
 
@@ -159,6 +166,23 @@ public sealed class FulfillmentDispatcher
     /// </summary>
     public async Task<FulfillmentResult> RetryManuallyAsync(long ledgerId, CancellationToken cancellationToken = default)
     {
+        var current = await LoadAsync(ledgerId);
+        if (current == null)
+        {
+            return new FulfillmentResult(FulfillmentOutcome.Review, "账本行不存在");
+        }
+
+        // 已落定的行按幂等回放：人工补发重复点击不会产生第二次投递。
+        if (current.Status == FulfillmentStatusEnum.Success)
+        {
+            return new FulfillmentResult(FulfillmentOutcome.Settled, "已入账");
+        }
+
+        if (current.Status == FulfillmentStatusEnum.Voided)
+        {
+            return new FulfillmentResult(FulfillmentOutcome.Voided, "已作废");
+        }
+
         var now = Now();
         var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.Pending, NextRetryAt = now, LeaseOwner = null, LeaseUntil = 0 })
@@ -297,6 +321,12 @@ public sealed class FulfillmentDispatcher
             }
         }
 
+        // 旧渠道认领路径不写流水：投递前按订单行补记已确认流水，使内联投递、后台领取与人工补发走同一道门；直连流水只由支付确认事务写入。
+        if (!order.IsDirectPurchase)
+        {
+            await ChannelTransactionRecorder.EnsureConfirmedForLegacyAsync(_db, order, 0);
+        }
+
         if (ledger.Type == FulfillmentTypeEnum.Purchase && !await ChannelTransactionRecorder.HasConfirmedAsync(_db, order))
         {
             throw new FulfillmentException("payment-unverified", "订单缺少已确认的渠道流水");
@@ -346,7 +376,7 @@ public sealed class FulfillmentDispatcher
     private async Task<FulfillmentResult> ScheduleAsync(GameOrderFulfillmentEntity ledger, string workerId, FulfillmentStatusEnum status, string reason,
         FulfillmentResponse response, long nextRetryAt, FulfillmentOutcome outcome)
     {
-        await _db.Updateable<GameOrderFulfillmentEntity>()
+        var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity
             {
                 Status = status,
@@ -357,16 +387,21 @@ public sealed class FulfillmentDispatcher
             })
             .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId)
             .ExecuteCommandAsync();
-        return new FulfillmentResult(outcome, reason);
+        // 租约在请求期间被退款冻结清掉时本次写入不生效；账本行保持原状态，由后台循环按投递中/待核对接管核对。
+        return changed == 1
+            ? new FulfillmentResult(outcome, reason)
+            : new FulfillmentResult(FulfillmentOutcome.Busy, "账本行已被其他流程改写，等待核对");
     }
 
     private async Task<FulfillmentResult> ReviewAsync(GameOrderFulfillmentEntity ledger, string workerId, string reason, string? rawBody)
     {
-        await _db.Updateable<GameOrderFulfillmentEntity>()
+        var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.Review, FailureReason = reason, ReceiverReceipt = rawBody, NextRetryAt = null, LeaseOwner = null, LeaseUntil = 0 })
             .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId)
             .ExecuteCommandAsync();
-        return new FulfillmentResult(FulfillmentOutcome.Review, reason);
+        return changed == 1
+            ? new FulfillmentResult(FulfillmentOutcome.Review, reason)
+            : new FulfillmentResult(FulfillmentOutcome.Busy, "账本行已被其他流程改写，等待核对");
     }
 
     private async Task VoidAsync(GameOrderFulfillmentEntity ledger, string reason)
@@ -378,61 +413,69 @@ public sealed class FulfillmentDispatcher
     }
 
     /// <summary>
-    /// 结算事务：先锁订单行再锁账本行，与退款登记串行化；仍持有租约且未落定的行才允许入账。
+    /// 结算事务：读取订单行与账本行的最新快照并以版本条件认领后入账，与退款登记及并发结算互斥；仍持有租约且未落定的行才允许入账。
     /// 采购入账同时推进订单为已发货并累充；人工补偿只记事实不改订单；退款扣除把订单推进为已退款并扣回累充。
     /// </summary>
     private async Task<FulfillmentResult> SettleAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, PlayerSendItemReceiptResponse receipt, string rawBody, string workerId)
     {
-        await _db.Ado.BeginTranAsync();
-        try
+        // 版本冲突时回滚后重试，由重新读取到的订单与账本状态决定结果。
+        return await OptimisticRetry.ExecuteAsync(async () =>
         {
-            var currentOrder = await LockOrderAsync(order.Id);
-            var current = await LockLedgerAsync(ledger.Id);
-            if (current == null || current.Status is FulfillmentStatusEnum.Success or FulfillmentStatusEnum.Voided or FulfillmentStatusEnum.Review
-                || current.LeaseOwner != workerId)
+            await _db.Ado.BeginTranAsync();
+            try
             {
-                await _db.Ado.CommitTranAsync();
-                return current?.Status == FulfillmentStatusEnum.Success
-                    ? new FulfillmentResult(FulfillmentOutcome.Settled, "已入账")
-                    : new FulfillmentResult(FulfillmentOutcome.Busy, "账本行已变化");
-            }
-
-            var recorded = await _db.Updateable<GameOrderFulfillmentEntity>()
-                .SetColumns(row => new GameOrderFulfillmentEntity
+                var currentOrder = await ReadOrderAsync(order.Id);
+                var current = await ReadLedgerAsync(ledger.Id);
+                if (current == null || current.Status is FulfillmentStatusEnum.Success or FulfillmentStatusEnum.Voided or FulfillmentStatusEnum.Review
+                    || current.LeaseOwner != workerId)
                 {
-                    Status = FulfillmentStatusEnum.Success,
-                    ReceiptId = receipt.ReceiptId,
-                    CommittedAt = receipt.CommittedAt,
-                    ReceiverReceipt = rawBody,
-                    FailureReason = null!,
-                    NextRetryAt = null,
-                    LeaseOwner = null,
-                    LeaseUntil = 0,
-                })
-                .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId)
-                .ExecuteCommandAsync();
-            if (recorded != 1)
-            {
-                throw new InvalidOperationException("账本行已变化，结算回滚");
-            }
+                    await _db.Ado.CommitTranAsync();
+                    return current?.Status == FulfillmentStatusEnum.Success
+                        ? new FulfillmentResult(FulfillmentOutcome.Settled, "已入账")
+                        : new FulfillmentResult(FulfillmentOutcome.Busy, "账本行已变化");
+                }
 
-            if (ledger.Type == FulfillmentTypeEnum.Refund)
-            {
-                await SettleRevocationAsync(currentOrder);
-            }
-            else
-            {
-                await SettleGrantAsync(currentOrder, ledger.Type);
-            }
+                // 以快照版本认领订单行与账本行：并发结算、退款登记或订单改写在提交前冲突，回滚后按最新状态重试。
+                await RowVersionGuard.ConfirmUnchangedAsync(_db, currentOrder);
+                await RowVersionGuard.ConfirmUnchangedAsync(_db, current);
 
-            await _db.Ado.CommitTranAsync();
-            return new FulfillmentResult(FulfillmentOutcome.Settled, "已入账");
-        }
-        catch
-        {
-            await _db.Ado.RollbackTranAsync();
-            throw;
-        }
+                var recorded = await _db.Updateable<GameOrderFulfillmentEntity>()
+                    .SetColumns(row => new GameOrderFulfillmentEntity
+                    {
+                        Status = FulfillmentStatusEnum.Success,
+                        ReceiptId = receipt.ReceiptId,
+                        CommittedAt = receipt.CommittedAt,
+                        ReceiverReceipt = rawBody,
+                        FailureReason = null!,
+                        NextRetryAt = null,
+                        LeaseOwner = null,
+                        LeaseUntil = 0,
+                    })
+                    .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId)
+                    .ExecuteCommandAsync();
+                if (recorded != 1)
+                {
+                    throw new InvalidOperationException("账本行已变化，结算回滚");
+                }
+
+                if (ledger.Type == FulfillmentTypeEnum.Refund)
+                {
+                    await SettleRevocationAsync(currentOrder);
+                }
+                else
+                {
+                    await SettleGrantAsync(currentOrder, ledger.Type);
+                }
+
+                await _db.Ado.CommitTranAsync();
+                return new FulfillmentResult(FulfillmentOutcome.Settled, "已入账");
+            }
+            catch
+            {
+                await _db.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, OptimisticRetry.IsVersionConflict);
     }
 
     /// <summary>采购发放落定：订单仍是未发货时推进为已发货并累充；人工补偿不改订单、不累充。</summary>
@@ -517,26 +560,15 @@ public sealed class FulfillmentDispatcher
             .ExecuteCommandAsync();
     }
 
-    private async Task<GameOrderEntity> LockOrderAsync(long orderId)
+    private async Task<GameOrderEntity> ReadOrderAsync(long orderId)
     {
-        var query = _db.Queryable<GameOrderEntity>().Where(row => row.Id == orderId);
-        if (_db.CurrentConnectionConfig.DbType == DbType.PostgreSQL)
-        {
-            query = query.TranLock(DbLockType.Wait);
-        }
-
-        return await query.FirstAsync() ?? throw new InvalidOperationException("订单不存在，结算回滚");
+        return await _db.Queryable<GameOrderEntity>().Where(row => row.Id == orderId).FirstAsync()
+               ?? throw new InvalidOperationException("订单不存在，结算回滚");
     }
 
-    private async Task<GameOrderFulfillmentEntity?> LockLedgerAsync(long ledgerId)
+    private async Task<GameOrderFulfillmentEntity?> ReadLedgerAsync(long ledgerId)
     {
-        var query = _db.Queryable<GameOrderFulfillmentEntity>().Where(row => row.Id == ledgerId);
-        if (_db.CurrentConnectionConfig.DbType == DbType.PostgreSQL)
-        {
-            query = query.TranLock(DbLockType.Wait);
-        }
-
-        return await query.FirstAsync();
+        return await _db.Queryable<GameOrderFulfillmentEntity>().Where(row => row.Id == ledgerId).FirstAsync();
     }
 
     private static PlayerSendItemRequest BuildGrantRequest(GameOrderFulfillmentEntity ledger, GameOrderEntity order, long roleId, List<PropertyItemResponse> items)

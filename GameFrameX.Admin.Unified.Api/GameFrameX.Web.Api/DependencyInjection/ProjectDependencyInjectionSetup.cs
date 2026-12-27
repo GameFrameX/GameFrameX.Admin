@@ -3,7 +3,9 @@ using GameFrameX.Application.Platform.Job;
 using GameFrameX.Core.Api;
 using GameFrameX.Core.DependencyInjection;
 using GameFrameX.Core.Service.Business;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace GameFrameX.Web.Api.DependencyInjection;
 
@@ -49,6 +51,9 @@ public static class ProjectDependencyInjectionSetup
         }
 
         AddServiceDescriptor(services, typeof(IJobClusterServer), typeof(JobClusterServer), ServiceLifetime.Singleton);
+
+        // 发货投递器依赖 FulfillmentOptions：宿主在 Startup 以配置节显式注册；未显式注册的宿主（如测试宿主）回退到默认值。
+        services.TryAddSingleton(new FulfillmentOptions());
 
         return services;
     }

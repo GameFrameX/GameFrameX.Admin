@@ -128,7 +128,7 @@ public sealed class ClientApiWeChatPayCallbackTests
             using (var material = WechatPayCallbackTestMaterial.Create())
             {
                 var setting = material.CreateOptionSetting();
-                var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, setting);
                 AttachWechatCallback(controller, db, material.BuildSuccessNotification(7101, 650));
                 if (foreignPackage) { CommerceTestContext.UseForeignPackage(controller, db); }

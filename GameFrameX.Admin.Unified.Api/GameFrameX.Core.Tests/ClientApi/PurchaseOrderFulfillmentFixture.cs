@@ -62,9 +62,9 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
         return await Db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == publicId);
     }
 
-    public async Task<GameOrderEntity> CreatePaidOrderAsync(long amountMinor = 12800)
+    public async Task<GameOrderEntity> CreatePaidOrderAsync(long amountMinor = 12800, string productId = "100121")
     {
-        var order = await CreateOrderAsync(amountMinor);
+        var order = await CreateOrderAsync(amountMinor, productId);
         await CreatePaymentService().ConfirmPaidAsync(ApplicationId, PurchaseOrderEnvironment.Sandbox, Fact(order, amountMinor));
         return await ReloadAsync(order);
     }

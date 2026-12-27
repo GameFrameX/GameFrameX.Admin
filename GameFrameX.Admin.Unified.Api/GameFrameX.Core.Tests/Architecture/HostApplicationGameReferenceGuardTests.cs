@@ -20,6 +20,12 @@ public sealed class HostApplicationGameReferenceGuardTests
         // GameOrderController 统一发货账本：支付回调内联投递（DeliverAsync）与渠道退款登记（RecordChannelRefundAsync）
         "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher",
         "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentRefundService",
+        // 同一条发货链路的契约面：账本占位（支付确认事务内建行）、投递配置、对账补建与投递结果类型，
+        // Client.Api 后台循环与回调共用，不允许再出现第二套账本或第二个投递入口。
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentIntentService",
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentOptions",
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentReconciliationService",
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentResult",
         //  灰度判定原语唯一化：RemoteConfigRolloutMatcher 委托 Application 层共享实现，
         // 与活动/功能开关投放共用同一套取模 + 白名单旁路语义（原 Client.Api 私有副本已收敛）。
         "GameFrameX.Application.ClientDelivery.Rollout.StableDeviceRolloutMatcher",

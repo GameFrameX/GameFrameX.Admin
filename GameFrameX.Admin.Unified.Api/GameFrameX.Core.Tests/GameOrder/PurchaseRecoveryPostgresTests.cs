@@ -30,6 +30,8 @@ public sealed class PurchaseRecoveryPostgresTests
         {
             var config = database.BuildDbConfig("main", false);
             GameFrameX.Core.SqlSugar.SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+            // 账本行主键依赖审计 AOP 分配雪花 Id，缺少时所有账本行主键同为 0 而互相冲突。
+            config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
             using (var db = new SqlSugarScope(config))
             {
                 db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity, GameOrderChannelTransactionEntity>();
@@ -114,7 +116,11 @@ public sealed class PurchaseRecoveryPostgresTests
                     clock.AdvanceSeconds(5);
                     expectedQueries = 1;
                 }
-
+                else if (fault == "success")
+                {
+                    // 无故障：待投递意图由后台循环一次投递并结算。
+                    await intents.EnsurePurchaseIntentAsync(await db.Queryable<GameOrderEntity>().SingleAsync());
+                }
                 Assert.Equal(1, await dispatcher.DispatchDueAsync("recovery"));
                 await Facts(FulfillmentStatusEnum.Success, true, expectedGrants, expectedQueries);
                 Assert.Equal(0, await dispatcher.DispatchDueAsync("recovery"));

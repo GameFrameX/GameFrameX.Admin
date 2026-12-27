@@ -50,6 +50,8 @@ public sealed class PurchaseSettlementPostgresTests
             var inline = fixture.Inline.DeliverAsync(fixture.OrderId);
             Assert.Equal(0, await fixture.Recovery.DispatchDueAsync("recovery"));
             Assert.Equal(FulfillmentOutcome.Busy, (await fixture.Recovery.DeliverAsync(fixture.OrderId)).Outcome);
+            // 放行内联投递的发放应答：账本行主键由审计 AOP 分配雪花 Id，收据回写后结算落定。
+            gate.SetResult();
             Assert.True((await inline).IsSettled);
 
             await fixture.FactsAsync(FulfillmentStatusEnum.Success, OrderStatusEnum.Shipped, 100, grants: 1, queries: 0);
@@ -111,6 +113,8 @@ public sealed class PurchaseSettlementPostgresTests
             _pg = pg;
             var config = pg.BuildDbConfig("main", false);
             GameFrameX.Core.SqlSugar.SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+            // 账本行主键依赖审计 AOP 分配雪花 Id，缺少时所有账本行主键同为 0 而互相冲突。
+            config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
             Db = new SqlSugarScope(config);
             Db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity, GameOrderChannelTransactionEntity>();
             GameServer = new FakeGameServerHandler(Clock);

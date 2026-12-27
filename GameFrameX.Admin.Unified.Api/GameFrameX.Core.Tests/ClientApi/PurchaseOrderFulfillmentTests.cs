@@ -300,6 +300,7 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await fixture.LedgerAsync(order)).Status);
 
             // 游戏服已持久回执：下一轮核对拿到终局回执即结算，不再发第二次。
+            fixture.GameServer.PersistReceipt((await fixture.LedgerAsync(order)).IdempotencyKey);
             fixture.Clock.AdvanceSeconds(5);
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             Assert.Equal(1, fixture.GameServer.GrantCalls);
@@ -460,7 +461,8 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.Equal(3, fixture.GameServer.GrantCalls);
 
             // 退款冻结的行不能通过补发绕过：补发不改变账本行，也不投递。
-            var frozen = await fixture.CreatePaidOrderAsync();
+            // 第二笔单用可重复购买的商品，避免被同赛季一次性权益的在途占位拒绝。
+            var frozen = await fixture.CreatePaidOrderAsync(600, "100001");
             await fixture.Refunds.RequestAsync(frozen, "player-request", 0);
             var frozenLedger = await fixture.LedgerAsync(frozen);
             var refused = await fixture.Dispatcher.RetryManuallyAsync(frozenLedger.Id);
@@ -549,7 +551,8 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
             Assert.Equal("overdue", ledger.FailureReason);
             Assert.Equal(1, fixture.GameServer.GrantCalls);
-            Assert.Equal(2, fixture.GameServer.QueryCalls);
+            // 首次投递得到未终局应答不计入核对；超龄后的一轮核对才发现已逾期。
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
         }
     }
 
@@ -687,7 +690,10 @@ public sealed class PurchaseOrderFulfillmentTests
 
             // 发放应答丢失时订单已进入退款：先核对，核对前不能作废。
             var frozen = await fixture.LedgerAsync(order);
-            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, frozen.Status);
+            // 发放请求在途时登记退款：冻结清掉租约并把核对提前到当下；随后丢失应答的退避写入因租约已失而不生效，
+            // 行保持投递中、无租约，由后台循环按「投递中租约过期」接管后只核对不重投。
+            Assert.Equal(FulfillmentStatusEnum.InFlight, frozen.Status);
+            Assert.Null(frozen.LeaseOwner);
             Assert.Equal(fixture.Clock.UnixSeconds, frozen.NextRetryAt);
             Assert.Equal(FulfillmentOutcome.Busy, (await fixture.Refunds.ConfirmAsync(order.Id)).Outcome);
             Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
@@ -718,6 +724,8 @@ public sealed class PurchaseOrderFulfillmentTests
             await fixture.Db.MainDb.Updateable<GameOrderFulfillmentEntity>()
                 .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.InFlight, LeaseOwner = "crashed", LeaseUntil = fixture.Clock.UnixSeconds + 60, AttemptCount = 1, FirstAttemptAt = fixture.Clock.UnixSeconds })
                 .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
+            // 失联持有者的请求已到达游戏服并持久回执，接管者只能核对入账。
+            fixture.GameServer.PersistReceipt(ledger.IdempotencyKey);
 
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-b"));
             Assert.Equal(FulfillmentOutcome.Busy, (await fixture.Dispatcher.DispatchAsync(ledger.Id, "worker-b")).Outcome);

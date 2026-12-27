@@ -230,8 +230,9 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(6, manual.AttemptCount);
         Assert.Equal(OrderStatusEnum.Shipped, (await OrderAsync()).Status);
         Assert.Equal(100, (await RoleAsync()).AllRecharge);
-        Assert.Equal(6, _gameServer.GrantCalls);
-        Assert.Equal(new[] { ledger.IdempotencyKey }, _gameServer.SeenKeys.ToArray());
+        // 首次投递、人工补发被拒、人工补发成功各一次；投递次数被人工置为 4 后继续累加到 6。
+        Assert.Equal(3, _gameServer.GrantCalls);
+        Assert.Equal(new[] { ledger.IdempotencyKey }, _gameServer.SeenKeys.Distinct().ToArray());
         Assert.Single(await LedgersAsync());
     }
 

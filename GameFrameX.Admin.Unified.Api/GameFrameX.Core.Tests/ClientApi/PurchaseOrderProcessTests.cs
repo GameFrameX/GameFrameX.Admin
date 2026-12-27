@@ -26,7 +26,6 @@ public sealed class PurchaseOrderProcessTests
         {
             var survivor = NewNode(fixture);
             var paid = await fixture.CreatePaidOrderAsync();
-            var currency = await CreatePaidAsync(fixture, 600, "100001");
             var keyOf = await fixture.LedgerAsync(paid);
             var key = keyOf.IdempotencyKey;
 
@@ -68,6 +67,8 @@ public sealed class PurchaseOrderProcessTests
                     Assert.Equal(OrderStatusEnum.Shipped, (await fixture.ReloadAsync(paid)).Status);
                     break;
             }
+            // 第二笔已付订单在故障演练之后创建，否则会被 survivor 的到期扫描一并投递，干扰各故障位置的调用计数。
+            var currency = await CreatePaidAsync(fixture, 600, "100001");
 
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(currency)).Status);
             var currencyLedger = await fixture.LedgerAsync(currency);
@@ -75,13 +76,15 @@ public sealed class PurchaseOrderProcessTests
             var calls = Enumerable.Range(0, 20).Select(i => nodes[i % 2].DispatchAsync(currencyLedger.Id, i % 2 == 0 ? "node-a" : "node-b")).ToArray();
             var results = await Task.WhenAll(calls);
 
-            Assert.Single(results.Where(result => result.Outcome == FulfillmentOutcome.Settled));
-            Assert.All(results.Where(result => result.Outcome != FulfillmentOutcome.Settled), result => Assert.Equal(FulfillmentOutcome.Busy, result.Outcome));
+            // 赢家结算一次；其余并发调用要么在赢家落定后读到成功行按幂等回放已入账，要么因租约被占用而忙，绝不第二次发放。
+            Assert.All(results, result => Assert.True(result.IsSettled || result.Outcome == FulfillmentOutcome.Busy));
             var settledCurrency = await fixture.LedgerAsync(currency);
             Assert.Equal(FulfillmentStatusEnum.Success, settledCurrency.Status);
             Assert.Equal(1, settledCurrency.AttemptCount);
             Assert.Equal(OrderStatusEnum.Shipped, (await fixture.ReloadAsync(currency)).Status);
-            Assert.Equal(fixture.GameServer.GrantCalls, fixture.GameServer.ReceiptCount);
+            // 每笔已结算的账本行对应游戏服恰一张回执；应答丢失或传输失败后未结算的行不对应任何回执。
+            Assert.Equal(await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync(row => row.Status == FulfillmentStatusEnum.Success),
+                fixture.GameServer.ReceiptCount);
             Assert.Equal(1, fixture.GameServer.SeenKeys.Count(seen => seen == currencyLedger.IdempotencyKey));
             foreach (var ledger in new[] { settledCurrency, await fixture.LedgerAsync(paid) })
             {
@@ -113,14 +116,15 @@ public sealed class PurchaseOrderProcessTests
     /// <summary>独立新单：四次明确拒绝转人工后，另一节点人工补发只换取一次投递并沿用原意图键。</summary>
     private static async Task VerifyManualRetryAsync(PurchaseOrderFulfillmentFixture fixture, FulfillmentDispatcher survivor)
     {
-        var manual = await CreatePaidAsync(fixture, 1800, "100300");
+        var manual = await CreatePaidAsync(fixture, 600, "100001");
         var ledger = await fixture.LedgerAsync(manual);
         var before = fixture.GameServer.GrantCalls;
         for (var attempt = 1; attempt <= 4; attempt++)
         {
             fixture.GameServer.NextBusinessCode = 4001;
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("explicit-rejection"));
-            fixture.Clock.AdvanceSeconds(5);
+            // 明确拒绝后的退避为 5 / 30 / 120 秒，推进到下一次允许投递的时刻。
+            fixture.Clock.AdvanceSeconds(new[] { 5, 30, 120 }[Math.Min(attempt - 1, 2)]);
         }
         var exhausted = await fixture.LedgerAsync(manual);
         Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
