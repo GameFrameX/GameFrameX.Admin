@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business.ClientApiConfig;
 /// <para>承载玩家注册验证码、找回密码、玩家运营触达等本游戏品牌发信；与平台系统邮件（<c>SystemEmailProviderEntity</c>）完全独立，互不 fallback。</para>
 /// </summary>
 [SugarTable(null, "业务邮件配置")]
-[BusinessTable]
 [IncrementTable]
 public class EmailConfigEntity : EntityBasic
 {

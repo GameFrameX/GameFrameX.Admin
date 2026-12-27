@@ -378,12 +378,8 @@ public static class SqlSugarSetup
     {
         var dbProvider = db.GetConnectionScope(config.ConfigId);
         dbProvider.CurrentConnectionConfig = config;
-        // 分类必须早于 WAL、CodeFirst 与种子写入；旧库不能由正常启动修补。
-        OwnershipMigration.OwnershipMigrationDatabaseGate.EnsureReady(config);
-        var platformBaseline = OwnershipMigration.OwnershipMigrationPlatformBaseline.Inspect(dbProvider);
-        if (platformBaseline.HasBlockingDifferences)
-            { throw new InvalidOperationException("平台菜单结构不完整，请通过维护入口核对：" + string.Join(";",
-                platformBaseline.Differences.Select(item => item.Table + "/" + item.Key + "/" + item.Code))); }
+        // 结构准备必须早于 WAL 与种子写入。
+        MainDatabaseInitializer.EnsureReady(config);
 
         // Journal Mode 连接串关键字为 Microsoft.Data.Sqlite 6.0+ 专属，低版本包环境启动即报不支持；
         // 统一改用 PRAGMA 开启 WAL（WAL 持久存于库文件头，此处执行一次即对四个 host 长期生效）
@@ -419,10 +415,8 @@ public static class SqlSugarSetup
             foreach (var seedType in seedDataTypes)
             {
                 var entityType = seedType.GetInterfaces().First().GetGenericArguments().First();
-                _ = SqlSugarEntityBoundary.GetOwnership(entityType);
                 // 应用业务样例没有可信目标应用；普通启动只补平台种子，不制造零归属业务数据。
-                // 明确应用的数据只能经应用创建或维护入口建立。
-                if (entityType.GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember) != null)
+                if (entityType.GetProperty(ApplicationOwnedEntities.ApplicationIdentifierMember) != null)
                     { continue; }
 
 

@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 单 key 失效（禁用/到期）仅拒用该 key 签名的请求，不影响其余 key（多版本客户端共存的基础）。</para>
 /// </summary>
 [SugarTable(null, "App 传输签名密钥")]
-[BusinessTable]
 [IncrementTable]
 public class AppSignatureKeyEntity : EntityBasic
 {

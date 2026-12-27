@@ -8,7 +8,6 @@ namespace GameFrameX.Entity.Business.ClientApiConfig;
 /// <para>存量数据由启动期迁移执行器从原四表幂等迁入（同键 Id 大者优先），迁移后原四表停写。</para>
 /// </summary>
 [SugarTable(null, "ClientAPI运行策略")]
-[BusinessTable]
 [IncrementTable]
 public class ClientApiPolicyEntity : EntityBasic
 {

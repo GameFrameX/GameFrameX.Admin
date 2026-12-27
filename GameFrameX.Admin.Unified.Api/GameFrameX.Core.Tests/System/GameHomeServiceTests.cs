@@ -28,7 +28,7 @@ public class GameHomeServiceTests : IDisposable
     {
         SqlSugarCache.Configure(new FakeCache());
         // AuthTestHost 判例：连接配置必须经 SqlSugarSetup.SetDbConfig 装配 ConfigureExternalServices
-        // （实体列名/类型服务，[BusinessTable] 实体前缀 mutate 也在此链路），否则 ORM 写读列映射不一致
+        // （实体列名/类型服务，物理表名下划线化也在此链路），否则 ORM 写读列映射不一致
         // （实测种子 ControlApiPrefix 落 NULL、读回空导致 Build 抛降级）。建表与种子统一走主库 scope。
         var config = new DbConnectionConfig
         {

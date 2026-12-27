@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 客户端信封自报 kid 定密钥（双活轮换窗口内新旧 key 共存）。</para>
 /// </summary>
 [SugarTable(null, "App 会话密钥")]
-[BusinessTable]
 [IncrementTable]
 public class SessionKeyEntity : EntityBasic
 {

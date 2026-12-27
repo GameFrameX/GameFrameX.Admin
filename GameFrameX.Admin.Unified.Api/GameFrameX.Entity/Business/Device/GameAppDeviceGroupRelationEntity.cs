@@ -8,7 +8,6 @@ namespace GameFrameX.Entity.Business.Device;
 /// <para>命名遵循 C210 应用中心实体家族 <c>GameApp*Entity</c>；物理表名由类名下划线生成（<c>game_app_device_group_relation_entity</c>）。</para>
 /// </summary>
 [SugarTable(null, "客户机器码对机器码分组")]
-[BusinessTable]
 [IncrementTable]
 public class GameAppDeviceGroupRelationEntity : EntityBasic
 {

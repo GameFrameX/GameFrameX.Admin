@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏支付配置
 /// </summary>
 [SugarTable(null, "游戏支付配置")]
-[BusinessTable]
 [IncrementTable]
 [SugarIndex("ux_game_payment_config_slot", nameof(ApplicationId), OrderByType.Asc, nameof(PackageId), OrderByType.Asc, nameof(PayChannel), OrderByType.Asc, nameof(IsSandbox), OrderByType.Asc, true)]
 public class GamePaymentConfigEntity : EntityBasic

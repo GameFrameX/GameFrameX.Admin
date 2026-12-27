@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏玩家登出记录（BLMarkLogout 自建；仅删号成功后上报，在线统计用）
 /// </summary>
 [SugarTable(null, "游戏玩家登出记录")]
-[BusinessTable]
 [IncrementTable]
 public class GameUserLogoutRecordEntity : EntityBasicSelect
 {

@@ -11,7 +11,6 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarTable(null, "权益发货账本")]
 [SugarIndex("ux_fulfillment_idempotency", nameof(ApplicationId), OrderByType.Asc, nameof(IdempotencyKey), OrderByType.Asc, true)]
 [SugarIndex("idx_fulfillment_order", nameof(OrderId), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class GameOrderFulfillmentEntity : EntityBasic
 {

@@ -1,6 +1,6 @@
 using GameFrameX.Application.ClientDelivery.GameAppPackage;
 using GameFrameX.Core.BaseInputOutput;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game.App;
@@ -57,7 +57,7 @@ public sealed class DefaultPackagePostgresTests
                         db.CodeFirst.InitTables<GameAppPackageEntity>();
                         for (var id = 1; id <= 4; id++)
                             { ReadServiceTestAuthorization.Insert(db, new GameAppPackageEntity { Id = id, ApplicationId = id == 4 ? b : a, IsDefault = id is 1 or 4 }); }
-                        new OwnershipMigrationSchema().Complete(db);
+                        MainDatabaseInitializer.InstallIntegrityConstraints(db);
                         async Task Switch(ISqlSugarClient connection, long id)
                         {
                             auth.Enter(route);

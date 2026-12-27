@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "首页在线人数时序采样")]
 [SugarIndex("ux_home_online_sample_time", nameof(ApplicationId), OrderByType.Asc, nameof(SampleTime), OrderByType.Asc, true)]
-[BusinessTable]
 [IncrementTable]
 public class GameHomeOnlineSampleEntity : EntityBasic
 {

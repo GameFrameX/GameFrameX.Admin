@@ -1,6 +1,5 @@
 using GameFrameX.Core.Utility;
 using System.Text.Json;
-using GameFrameX.Application.OwnershipMigration.Grants;
 using GameFrameX.Foundation.Json;
 
 namespace GameFrameX.Core.Tests.JsonMigration;
@@ -59,7 +58,6 @@ public sealed class JsonHelperMigrationWirePinTests
         ["minigame.signData"] = "{\"mode\":\"goods\",\"offerId\":\"offer-123\",\"buyQuantity\":1,\"env\":1,\"currencyType\":\"CNY\",\"platform\":\"android\",\"zoneId\":\"1\",\"productId\":\"\\u5546\\u54C1\\u003C1\\u003E\\u0026\\u0022\",\"goodsPrice\":600,\"outTradeNo\":\"PO-\\u4E2D\\u6587\\u0022\\u003Cb\\u003E\"}",
         ["online.projection"] = "ConfigId=5|Reason=\"\\u539F\\u56E0\\u003Cb\\u003E\\u0026\\u0022\"|ServerId=77",
         ["online.projectionSearch"] = "DryRun=true|PlayerId=3001|Reason=\"r\"|ServerId=78|TargetPlayerId=7",
-        ["ownershipScopeMap"] = "1:Application,avatar,0,7|2:Self,signature,9007199254740993,0|3:Platform,file,0,0",
         ["platformConfig.captcha"] = "{\"isEnabled\":true,\"version\":3,\"captchaType\":10,\"codeLength\":6,\"expirySeconds\":120,\"ignoreCase\":false,\"imageOption\":{\"animation\":true,\"fontSize\":36,\"width\":150,\"height\":50,\"bubbleMinRadius\":5,\"bubbleMaxRadius\":10,\"bubbleCount\":3,\"bubbleThickness\":1,\"interferenceLineCount\":3,\"fontFamily\":\"kaiti\",\"frameDelay\":300,\"backgroundColor\":\"#ffffff\",\"foregroundColors\":\"\",\"quality\":100,\"textBold\":true}}",
         ["platformConfig.logging"] = "{\"file\":{\"isEnabled\":true,\"fileName\":\"data/logs/{0:yyyyMMdd}_{1}.log\",\"append\":true,\"fileSizeLimitBytes\":10485760,\"maxRollingFiles\":30},\"database\":{\"isEnabled\":true,\"minimumLevel\":\"Information\"},\"elasticSearch\":{\"isEnabled\":false,\"serverUris\":[],\"defaultIndex\":\"adminnet\"},\"monitor\":{\"globalEnabled\":true,\"bahLogLevel\":\"Information\",\"withReturnValue\":true,\"returnValueThreshold\":500,\"jsonBehavior\":\"OnlyJson\",\"jsonIndented\":false,\"useUtcTimestamp\":false}}",
         ["platformConfig.passwordPolicy"] = "{\"strongPassword\":false,\"passwordStrengthValidation\":\"^(?=.*\\\\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[~@#$%*\\\\-\\u002B=:,?\\\\\\\\\\\\[\\\\]\\\\{\\\\}]).{6,16}$\",\"passwordStrengthValidationMsg\":\"\\u5BC6\\u7801\\u5FC5\\u987B\\u5305\\u542B\\u5927\\u5C0F\\u5199\\u5B57\\u6BCD\\u3001\\u6570\\u5B57\\u548C\\u7279\\u6B8A\\u5B57\\u7B26\\u7684\\u7EC4\\u5408\\uFF0C\\u957F\\u5EA6\\u57286-16\\u4E4B\\u95F4\"}",
@@ -83,10 +81,8 @@ public sealed class JsonHelperMigrationWirePinTests
         ["shape.accountDeletedMessage"] = "{\"event\":\"account.deleted\",\"userId\":5,\"account\":\"\\u8D26\\u53F7\\u003Cb\\u003E\\u0026\\u0022\"}",
         ["shape.archiveBranches"] = "{\"Energy\":[\"a\",\"\\u4E2D\\u6587\"],\"Board\":[]}",
         ["shape.cursorLikeList"] = "[1,9007199254740993,-5]",
-        ["shape.grantPlan"] = "{\"IdentityIds\":{\"user_entity\":[1,9007199254740993]},\"Roles\":[{\"SourceId\":7,\"TemplateId\":8,\"PlatformMenuIds\":[3,1],\"RemovedMenuIds\":[],\"ApplicationMenuIds\":[],\"UserIds\":[]}],\"ExistingMemberships\":[\"1/2/3\",\"\\u4E2D\\u6587\"]}",
         ["shape.longIdentifierConverter"] = "{\"Id\":\"9007199254740993\",\"OwnerId\":\"5\",\"Count\":3,\"ApplicationId\":\"1300000000001\"}",
         ["shape.membershipRevokedMessage"] = "{\"event\":\"membership.revoked\",\"userId\":5,\"account\":\"\\u8D26\\u53F7\",\"roleIds\":[9,3]}",
-        ["shape.migrationFailureReport"] = "{\"Mode\":\"verify\",\"CanSwitch\":false,\"Failure\":\"InvalidOperationException\",\"Transaction\":\"\\u7ED3\\u679C\\u672A\\u786E\\u8BA4\\uFF1B\\u5FC5\\u987B\\u4F7F\\u7528 verify \\u786E\\u8BA4\\u5B8C\\u6210\\u6807\\u8BB0\\u3002\"}",
         ["shape.qualificationKeyArray"] = "[\"1300000000001\",\"sandbox\",\"1001\",\"3001\",\"2001\",\"premiumBattlepass\",null]",
         ["shape.sessionConfig"] = "{\"same\":{\"md5\":\"m-1\"},\"full\":{\"md5\":\"m-2\",\"config\":{\"a\":1,\"b\":\"\\u4E2D\\u6587\\u003C\",\"nested\":[1.5,true,null]}}}",
         ["shape.specialFloats"] = "{\"Value\":\"NaN\",\"Positive\":\"Infinity\",\"Negative\":\"-Infinity\",\"Single\":\"NaN\"}",
@@ -149,7 +145,6 @@ public sealed class JsonHelperMigrationWirePinTests
         await AssertPinnedAsync("featureSwitch.");
         await AssertPinnedAsync("purchaseIntent.");
         await AssertPinnedAsync("catalog.");
-        await AssertPinnedAsync("ownershipScopeMap");
         await AssertPinnedAsync("fileService.");
     }
 
@@ -195,8 +190,6 @@ public sealed class JsonHelperMigrationWirePinTests
         Assert.Equal(Expected["shape.qualificationKeyArray"], JsonHelper.Serialize(new[] { "1300000000001", "sandbox", "1001", "3001", "2001", "premiumBattlepass", null, }, JsonSerializerOptions.Default));
         Assert.Equal(Expected["shape.accountDeletedMessage"], JsonHelper.Serialize(new { @event = "account.deleted", userId = 5L, account = "账号<b>&\"", }, JsonSerializerOptions.Default));
         Assert.Equal(Expected["shape.membershipRevokedMessage"], JsonHelper.Serialize(new { @event = "membership.revoked", userId = 5L, account = "账号", roleIds = new long[] { 9, 3, }, }, JsonSerializerOptions.Default));
-        Assert.Equal(Expected["shape.migrationFailureReport"], JsonHelper.Serialize(new { Mode = "verify", CanSwitch = false, Failure = "InvalidOperationException", Transaction = "结果未确认；必须使用 verify 确认完成标记。", }, JsonSerializerOptions.Default));
-        Assert.Equal(Expected["shape.grantPlan"], JsonHelper.Serialize(GrantPlan(), JsonSerializerOptions.Default));
         Assert.Equal(Expected["shape.archiveBranches"], JsonHelper.Serialize(ArchiveBranches(), JsonSerializerOptions.Default));
         Assert.Equal(Expected["shape.cursorLikeList"], JsonHelper.Serialize(new List<long> { 1, 9007199254740993, -5, }, JsonSerializerOptions.Default));
         // 特殊浮点与转换器（Foundation 默认拷贝选项里的浮点转换器、枚举字符串转换器、long Id 字符串化）
@@ -217,16 +210,6 @@ public sealed class JsonHelperMigrationWirePinTests
                 ["md5"] = "m-2",
                 ["config"] = JsonSerializer.SerializeToElement(new { a = 1, b = "中文<", nested = new[] { 1.5, true, (object?)null, }, }),
             },
-        };
-    }
-
-    private static OwnershipGrantMigration.GrantPlan GrantPlan()
-    {
-        return new OwnershipGrantMigration.GrantPlan
-        {
-            IdentityIds = { ["user_entity"] = new List<long> { 1, 9007199254740993 }, },
-            Roles = { new OwnershipGrantMigration.RolePlan { SourceId = 7, TemplateId = 8, PlatformMenuIds = { 3, 1 }, } },
-            ExistingMemberships = { "1/2/3", "中文", },
         };
     }
 

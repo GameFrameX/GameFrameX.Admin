@@ -11,7 +11,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// retries, verification and takeover all reuse the same intent and never create a new key.
 /// </remarks>
 [SugarTable(null, "玩家直连订单待发意图")]
-[BusinessTable]
 [SugarIndex("ux_game_purchase_order_fulfillment_key", nameof(ApplicationId), OrderByType.Asc, nameof(FulfillmentKey), OrderByType.Asc, true)]
 [SugarIndex("idx_game_purchase_order_fulfillment_due", nameof(State), OrderByType.Asc, nameof(NextAttemptAt), OrderByType.Asc)]
 public sealed class GamePurchaseOrderFulfillmentEntity : EntityBasic

@@ -1,6 +1,6 @@
 using SqlSugar;
 
-namespace GameFrameX.Core.SqlSugar.OwnershipMigration;
+namespace GameFrameX.Core.SqlSugar;
 
 /// <summary>PostgreSQL 授权代次。数据库触发器与授权写入同事务提交，回滚不推进代次。宿主仅需读取单例行。</summary>
 public static class AuthorizationRevisionSchema
@@ -11,17 +11,6 @@ public static class AuthorizationRevisionSchema
         "application_entity", "application_member_entity", "user_entity", "system_user_entity", "user_role_entity",
         "role_entity", "role_menu_entity", "global_menu_entity", "global_menu_endpoint_entity", "global_api_endpoint_entity"
     };
-
-    /// <summary>启动与验收只读核验代次行及所有已建授权表的触发器，缺失时交由维护升级修复。</summary>
-    internal static IEnumerable<string> Missing(ISqlSugarClient db)
-    {
-        if (!db.DbMaintenance.IsAnyTable("application_authorization_revision", false)
-            || db.Ado.GetInt("SELECT count(*) FROM application_authorization_revision WHERE id=1 AND revision>0") != 1)
-            { yield return "application_authorization_revision"; }
-        foreach (var table in Tables)
-            { if (db.DbMaintenance.IsAnyTable(table, false) && !HasTrigger(db, table))
-                { yield return table; } }
-    }
 
     private static bool HasTrigger(ISqlSugarClient db, string table) =>
         db.Ado.GetInt("SELECT COUNT(*) FROM pg_trigger WHERE tgrelid=to_regclass(@table) AND tgname=@trigger AND tgenabled IN ('O','A') AND tgfoid=to_regprocedure('advance_authorization_revision()')",

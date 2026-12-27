@@ -13,7 +13,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// binding and reconciliation, and never drives a blind grant.
 /// </remarks>
 [SugarTable(null, "玩家直连订单渠道流水")]
-[BusinessTable]
 [SugarIndex("ux_game_purchase_order_channel_transaction", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(Channel), OrderByType.Asc, nameof(MerchantScope), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
 [SugarIndex("idx_game_purchase_order_channel_transaction_order", nameof(PurchaseOrderId), OrderByType.Asc)]
 public sealed class GamePurchaseOrderChannelTransactionEntity : EntityBasic

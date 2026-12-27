@@ -11,7 +11,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// its content and digest are immutable. Disabling only changes the status and never the content.
 /// </remarks>
 [SugarTable(null, "玩家直连订单商品目录")]
-[BusinessTable]
 [SugarIndex("ux_game_order_catalog_version", nameof(ApplicationId), OrderByType.Asc, nameof(CatalogVersion), OrderByType.Asc, true)]
 public sealed class GameOrderCatalogEntity : EntityBasic
 {

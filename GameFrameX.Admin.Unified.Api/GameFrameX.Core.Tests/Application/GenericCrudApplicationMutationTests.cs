@@ -6,7 +6,6 @@ using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Service.Base;
 using GameFrameX.Core.SqlSugar;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -53,7 +52,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                 var action = endpoint.RoutePattern.RawText?.Split('/').Last();
                 if (action is not ("add" or "update" or "delete")) { continue; }
                 var entity = declaring.GenericTypeArguments[0];
-                var direct = OwnershipMigrationSchema.DirectEntityTypes.Contains(entity) && !OwnershipMigrationSchema.AuditEntityTypes.Contains(entity);
+                var direct = ApplicationOwnedEntities.DirectEntityTypes.Contains(entity) && !ApplicationOwnedEntities.AuditEntityTypes.Contains(entity);
                 rows.Add($"POST\t{endpoint.RoutePattern.RawText}\t{entity.FullName}\t{definition.Name}\t{(direct ? "direct-application" : "entity-specific-policy")}");
             }
             await File.WriteAllLinesAsync(Path.Combine(directory, "C411-crud-routes.tsv"), rows.Take(1).Concat(rows.Skip(1).Order(StringComparer.Ordinal)));

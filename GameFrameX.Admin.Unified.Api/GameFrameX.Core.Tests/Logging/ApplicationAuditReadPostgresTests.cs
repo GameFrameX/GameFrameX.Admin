@@ -29,7 +29,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
         using (var scope = _fixture.App.Services.CreateScope())
         {
             var db = _fixture.Database.Db;
-            GameFrameX.Core.SqlSugar.OwnershipMigration.AuthorizationRevisionSchema.Install(db);
+            GameFrameX.Core.SqlSugar.AuthorizationRevisionSchema.Install(db);
             var route = "api/file/page";
             var role = _fixture.MailAuditorRole;
             var actor = Fixture.MailAuditor;

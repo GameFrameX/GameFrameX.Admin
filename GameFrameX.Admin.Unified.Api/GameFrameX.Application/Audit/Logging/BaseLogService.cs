@@ -60,6 +60,9 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
 
     private string ActionRoute(string action) => $"api/{GetType().Name.Replace("Service", string.Empty)}/{action}";
 
+    /// <summary>应用日志表的来源模块物理列。</summary>
+    private const string SourceModuleColumn = "source_module";
+
     /// <summary>在 SQL 内限定可信事件及来源模块，未知记录不会进入列表或计数。</summary>
     private async Task<ISugarQueryable<TProjection>> ScopedQueryAsync<TProjection>(PageLogRequest input, string action) where TProjection : class, new()
     {
@@ -73,7 +76,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute(action));
         var sources = await LogRepository.AsQueryable()
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
-            .Select<string>(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipColumnNames.SourceModule).Distinct().ToListAsync();
+            .Select<string>(SourceModuleColumn).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
         return QueryFiltered(LogRepository, input, range)
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
@@ -154,7 +157,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute("clear"));
         var sources = await LogRepository.AsQueryable()
             .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
-            .Select<string>(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipColumnNames.SourceModule).Distinct().ToListAsync();
+            .Select<string>(SourceModuleColumn).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
         if (sources.Any(source => !allowed.Contains(source)))
             { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }

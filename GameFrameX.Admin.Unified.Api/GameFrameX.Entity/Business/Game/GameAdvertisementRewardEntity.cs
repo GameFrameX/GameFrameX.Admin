@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "游戏广告奖励发放账本")]
 [SugarIndex("ux_ad_reward_idempotency", nameof(IdempotencyKey), OrderByType.Asc, true)]
-[BusinessTable]
 [IncrementTable]
 public class GameAdvertisementRewardEntity : EntityBasic
 {

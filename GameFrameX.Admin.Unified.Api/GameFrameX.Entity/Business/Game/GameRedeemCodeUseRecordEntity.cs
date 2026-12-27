@@ -12,7 +12,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏兑换码使用记录
 /// </summary>
 [SugarTable(null, "游戏兑换码使用记录")]
-[BusinessTable]
 [IncrementTable]
 public class GameRedeemCodeUseRecordEntity : EntityBasic
 {

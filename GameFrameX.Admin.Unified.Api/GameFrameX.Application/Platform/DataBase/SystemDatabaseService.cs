@@ -1,5 +1,4 @@
 using GameFrameX.Core.Authorization;
-using GameFrameX.Entity.Routing;
 using System.Reflection.Emit;
 using GameFrameX.Application.Platform.DataBase.Dto;
 using GameFrameX.Core.Extension.Const;
@@ -66,7 +65,7 @@ public class SystemDatabaseService : IAdminApiController
             return new List<DbColumnResponse>();
         }
 
-        EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         return db.DbMaintenance.GetColumnInfosByTableName(input.TableName, false).Adapt<List<DbColumnResponse>>();
     }
 
@@ -91,7 +90,7 @@ public class SystemDatabaseService : IAdminApiController
     [DisplayName("增加列")]
     public void AddColumn(DbColumnRequest input)
     {
-        EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         var column = new DbColumnInfo
         {
             ColumnDescription = input.ColumnDescription,
@@ -121,7 +120,7 @@ public class SystemDatabaseService : IAdminApiController
     [DisplayName("删除列")]
     public void DeleteColumn(DeleteDbColumnRequest input)
     {
-        EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.DropColumn(input.TableName, input.DbColumnName);
     }
@@ -135,7 +134,7 @@ public class SystemDatabaseService : IAdminApiController
     [DisplayName("编辑列")]
     public void UpdateColumn(UpdateDbColumnRequest input)
     {
-        EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.RenameColumn(input.TableName, input.OldColumnName, input.ColumnName);
         // PostgreSQL 的 COMMENT 直接覆盖旧值，驱动不支持先查询备注是否存在。
@@ -168,7 +167,7 @@ public class SystemDatabaseService : IAdminApiController
     [DisplayName("增加表")]
     public void AddTable(DbTableRequest input)
     {
-        EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         if (input.DbColumnInfoList == null || !input.DbColumnInfoList.Any())
         {
             throw BusinessError.Oh(DatabaseErrorCode.ColumnsRequired);
@@ -180,10 +179,6 @@ public class SystemDatabaseService : IAdminApiController
         }
 
         var db = GetValidConnection(input.ConfigId);
-        // 前缀已由 EnsurePhysicalTableAllowed 校验。动态类型也须参与与静态实体相同的归属检查。
-        var marker = ResolveDatabaseOwnership(input.ConfigId) == DatabaseOwnership.Business
-            ? typeof(BusinessTableAttribute)
-            : input.TableName.StartsWith("global_", StringComparison.Ordinal) ? typeof(GlobalTableAttribute) : typeof(PlatformTableAttribute);
         static CustomAttributeBuilder MapAttribute<T>(T attribute, params string[] names) where T : Attribute
         {
             var properties = names.Select(name => typeof(T).GetProperty(name)!).ToArray();
@@ -193,7 +188,6 @@ public class SystemDatabaseService : IAdminApiController
 
         var attributes = new List<CustomAttributeBuilder>
         {
-            new(marker.GetConstructor(Type.EmptyTypes)!, Array.Empty<object>()),
             MapAttribute(new SugarTable { TableName = input.TableName, TableDescription = input.Description },
                 nameof(SugarTable.TableName), nameof(SugarTable.TableDescription)),
         };
@@ -221,7 +215,6 @@ public class SystemDatabaseService : IAdminApiController
         var entity = DynamicBuilderHelper.CreateDynamicClass(input.TableName, properties, classCustomAttributes: attributes);
         // CodeFirst 对已有表会尝试更新，新增授权不得用于改变现有表。
         var physicalName = SqlSugarEntityBoundary.GetPhysicalTableName(entity, input.TableName);
-        EnsurePhysicalTableAllowed(input.ConfigId, physicalName);
         if (db.DbMaintenance.IsAnyTable(physicalName, false))
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
@@ -238,7 +231,7 @@ public class SystemDatabaseService : IAdminApiController
     [DisplayName("删除表")]
     public void DeleteTable(DeleteDbTableRequest input)
     {
-        EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.DropTable(input.TableName);
     }
@@ -252,8 +245,8 @@ public class SystemDatabaseService : IAdminApiController
     [DisplayName("编辑表")]
     public void UpdateTable(UpdateDbTableRequest input)
     {
-        EnsurePhysicalTableAllowed(input.ConfigId, input.OldTableName);
-        EnsurePhysicalTableAllowed(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.OldTableName);
+        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.RenameTable(input.OldTableName, input.TableName);
         try
@@ -295,22 +288,15 @@ public class SystemDatabaseService : IAdminApiController
         return _db.GetDatabaseScope(configId);
     }
 
-    private static void EnsurePhysicalTableAllowed(string configId, string tableName)
+    /// <summary>平台库表管理只能操作主库的 system_/global_ 前缀表；无前缀业务表不在平台授权范围内。</summary>
+    private static void EnsurePlatformScopedTable(string configId, string tableName)
     {
-        var databaseOwnership = ResolveDatabaseOwnership(configId);
-        if (!SqlSugarEntityBoundary.IsPhysicalTableNameAllowedForDatabase(databaseOwnership, tableName))
+        var isPlatformTable = !string.IsNullOrWhiteSpace(tableName)
+                              && (tableName.StartsWith(SqlSugarEntityBoundary.PlatformTablePrefix, StringComparison.Ordinal)
+                                  || tableName.StartsWith(SqlSugarEntityBoundary.GlobalTablePrefix, StringComparison.Ordinal));
+        if (!isPlatformTable)
         {
-            throw BusinessError.Oh($"表名 {tableName} 不符合当前数据库 {configId} 的物理前缀边界。主库可操作 system_/global_ 前缀表与无前缀业务表。");
+            throw BusinessError.Oh($"表名 {tableName} 不符合主库 {configId} 的物理前缀边界。平台库表管理仅可操作 system_/global_ 前缀表。");
         }
-    }
-
-    private static DatabaseOwnership ResolveDatabaseOwnership(string configId)
-    {
-        if (configId == SqlSugarConst.MainConfigId)
-        {
-            return DatabaseOwnership.System;
-        }
-
-        return DatabaseOwnership.Business;
     }
 }

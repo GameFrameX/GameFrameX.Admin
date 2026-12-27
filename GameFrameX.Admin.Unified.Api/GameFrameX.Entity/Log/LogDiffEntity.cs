@@ -5,7 +5,6 @@ namespace GameFrameX.Entity.Log;
 /// </summary>
 [SugarTable(null, "管理员差异日志表")]
 [IncrementTable]
-[BusinessTable]
 public class LogDiffEntity : LogDiffFields
 {
 }

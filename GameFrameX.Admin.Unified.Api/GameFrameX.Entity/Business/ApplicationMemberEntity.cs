@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business;
 /// </remarks>
 [SugarTable(null, "应用成员授权表")]
 [SugarIndex("ux_application_member", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, nameof(RoleId), OrderByType.Asc, true)]
-[BusinessTable]
 [IncrementTable]
 public class ApplicationMemberEntity : EntityBase
 {

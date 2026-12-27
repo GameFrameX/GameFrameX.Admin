@@ -1,4 +1,4 @@
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
@@ -19,8 +19,8 @@ public sealed class ApplicationReferencesTests
         {
             output.WriteLine(owned.DatabaseName);
             var config = new ConnectionConfig { ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = owned.ConnectionString };
-            OwnershipMigrationDatabaseGate.EnsureReady(config);
-            using (var db = OwnershipMigrationDatabaseGate.Open(config))
+            MainDatabaseInitializer.EnsureReady(config);
+            using (var db = MainDatabaseInitializer.OpenMaintenanceConnection(config))
             {
                 foreach (var (name, physical, packages) in ApplicationReferences.Inventory(db))
                     { output.WriteLine($"C425|{name}|{(physical ? "物理" : "逻辑")}|{string.Join(",", packages)}"); }
@@ -76,9 +76,9 @@ public sealed class ApplicationReferencesTests
                     var unchanged = db.Queryable<GamePurchaseWeChatBindingEntity>().Single();
                     Assert.Equal(101, unchanged.ApplicationId);
                     Assert.Equal(501, unchanged.UserId);
-                    // 重新经过已初始化库的启动门禁，验证不会重建或丢失约束。
-                    OwnershipMigrationDatabaseGate.EnsureReady(config);
-                    ApplicationReferences.Ensure(db, false);
+                    // 重复执行启动初始化，验证不会重建或丢失约束。
+                    MainDatabaseInitializer.EnsureReady(config);
+                    ApplicationReferences.Ensure(db);
                     void Unique(string table, string index, string columns)
                     {
                         var definition = db.Ado.GetString("select indexdef from pg_indexes where schemaname=current_schema() and tablename=@table and indexname=@name",
@@ -127,39 +127,6 @@ public sealed class ApplicationReferencesTests
                     Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.columns where table_schema=current_schema() and table_name='game_payment_config_entity' and column_name='package_id_normalized'"));
                     Reject("update game_payment_config_entity set package_id=null", "23502");
                 }
-            }
-        }
-    }
-
-    [SkippableFact]
-    public void PaymentVersionUpgrade_AddsNullableSnapshotWithoutGrantingHistoricalAccess()
-    {
-        Skip.IfNot(PostgresTestDatabase.TryCreate(out var instance, out var reason), reason);
-        using (var owned = instance!)
-        {
-            var config = new ConnectionConfig { ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = owned.ConnectionString };
-            OwnershipMigrationDatabaseGate.EnsureReady(config);
-            using (var db = OwnershipMigrationDatabaseGate.Open(config))
-            {
-                const string column = "authorized_child_package_ids_json";
-                const string table = "game_payment_config_version_entity";
-                var schema = new OwnershipMigrationSchema();
-                db.Ado.ExecuteCommand($"ALTER TABLE {table} DROP COLUMN {column}");
-                Assert.Contains(schema.Verify(db).Differences, difference => difference.Key == column);
-                db.Ado.BeginTran();
-                try
-                {
-                    Assert.True(schema.UpgradeOperationalSchema(db));
-                    db.Ado.CommitTran();
-                }
-                catch
-                {
-                    db.Ado.RollbackTran();
-                    throw;
-                }
-                Assert.DoesNotContain(schema.Verify(db).Differences, difference => difference.Key == column);
-                Assert.Equal(1, db.Ado.GetInt($"SELECT count(*) FROM information_schema.columns WHERE table_name='{table}' " +
-                    $"AND column_name='{column}' AND is_nullable='YES' AND column_default IS NULL"));
             }
         }
     }

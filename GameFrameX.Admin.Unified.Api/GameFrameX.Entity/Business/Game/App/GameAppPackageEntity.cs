@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business.Game.App;
 /// 游戏应用分包
 /// </summary>
 [SugarTable(null, "游戏应用分包")]
-[BusinessTable]
 [IncrementTable]
 public class GameAppPackageEntity : EntityBasicSelect
 {

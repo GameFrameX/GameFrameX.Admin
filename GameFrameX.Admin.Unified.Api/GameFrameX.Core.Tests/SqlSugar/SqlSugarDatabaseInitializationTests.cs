@@ -87,7 +87,7 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
             Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationMemberEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
-                         && type.GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember) != null))
+                         && type.GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
                 { Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name); }
             var menus = database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).ToList();
             Assert.NotEmpty(menus);
@@ -100,7 +100,7 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             SqlSugarSetup.InitDatabase(scope, config, types);
             Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
-                         && type.GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember) != null))
+                         && type.GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
                 { Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name); }
             Assert.Equal(menus.Select(row => row.Id), database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).Select(row => row.Id).ToList());
             var actualConfigs = database.Queryable<SystemConfigEntity>().Filter(null, true).OrderBy(row => row.Id).ToList();

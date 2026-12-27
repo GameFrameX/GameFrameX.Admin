@@ -4,7 +4,6 @@ using GameFrameX.Core.Extension.Cache;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.SignatureAuth;
 using GameFrameX.Core.SqlSugar;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;
@@ -64,66 +63,6 @@ public sealed class RuntimeCredentialAttributionTests
             await db.Updateable<AppSignatureKeyEntity>().SetColumns(x => x.IsEnabled == false).Where(x => x.Id == 11).ExecuteCommandAsync();
             var disabled = await Validate(db, "a", "secret-a", enabled: true);
             Assert.Contains("60103", ReadResponse(disabled));
-        }
-    }
-
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LegacyGlobalWire_RequiresMigrationAndNoOtherApplicationHistory(bool postgres)
-    {
-        using (var fixture = new Database(postgres))
-        {
-            var db = fixture.Db;
-            Seed(db, new ApplicationEntity { Id = 101, Code = "old", Name = "old" });
-            Seed(db, new GameAppPackageEntity { Id = 301, ApplicationId = 101, Name = "old-package", PackageName = "old.package" });
-            Seed(db, new GameAreaEntity { Id = 401, ApplicationId = 101, Name = "old-area" });
-            var resolver = new ApplicationRuntimeResolver(db);
-            if (OwnershipMigrationDatabaseGate.Tables(db).Contains(OwnershipMigrationDatabaseGate.CheckpointTable))
-                { await db.Deleteable<OwnershipMigrationDatabaseGate.MigrationCheckpoint>().ExecuteCommandAsync(); }
-            var context = await Validate(db, null, "legacy-global");
-            Assert.True(context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedLegacySignatureItem));
-            await Reject(resolver, context, 403);
-            OwnershipMigrationDatabaseGate.MarkCompleted(db, 0, "fresh-install");
-            await Reject(resolver, context, 403);
-            await db.Deleteable<OwnershipMigrationDatabaseGate.MigrationCheckpoint>().ExecuteCommandAsync();
-            OwnershipMigrationDatabaseGate.MarkCompleted(db, 999, "wrong-old-application");
-            await Reject(resolver, context, 403);
-            await db.Deleteable<OwnershipMigrationDatabaseGate.MigrationCheckpoint>().ExecuteCommandAsync();
-            OwnershipMigrationDatabaseGate.MarkCompleted(db, 101, "verified-old-backup");
-            Assert.Equal(101, await resolver.RequireAsync(context, 301, 401));
-            Seed(db, Key(11, 101, "old-ring", "ring-secret"));
-            Assert.Equal(101, await resolver.RequireAsync(await Validate(db, null, "ring-secret")));
-            await Reject(resolver, context, 404, packageId: 999);
-            await Reject(resolver, context, 404, areaId: 999);
-            var invalid = await Validate(db, null, "wrong");
-            Assert.False(invalid.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedLegacySignatureItem));
-            await Reject(resolver, invalid, 403);
-            var original = await Validate(db, null, "legacy-global", cache: fixture.Cache);
-            var duplicate = new DefaultHttpContext();
-            duplicate.Request.Method = original.Request.Method;
-            duplicate.Request.Path = original.Request.Path;
-            duplicate.Request.Headers["Signature"] = original.Request.Headers["Signature"];
-            await Invoke(db, duplicate, cache: fixture.Cache);
-            await Reject(resolver, duplicate, 403);
-            Seed(db, new ApplicationEntity { Id = 202, Code = "other", Name = "other" });
-            Seed(db, new GameAppPackageEntity { Id = 302, ApplicationId = 202, Name = "foreign", PackageName = "foreign.package" });
-            Seed(db, new GameAreaEntity { Id = 402, ApplicationId = 202, Name = "foreign" });
-            var signed = await Validate(db, "old-ring", "ring-secret");
-            Assert.Equal(101, await resolver.RequireAsync(signed, 301, 401));
-            await Reject(resolver, signed, 404, packageId: 302);
-            await Reject(resolver, signed, 404, areaId: 402);
-            await Reject(resolver, context, 403);
-            await db.Updateable<ApplicationEntity>().SetColumns(x => x.IsEnabled == false).Where(x => x.Id == 202).ExecuteCommandAsync();
-            await Reject(resolver, context, 403);
-            await db.Updateable<ApplicationEntity>().SetColumns(x => x.IsDeleted == true).Where(x => x.Id == 202).ExecuteCommandAsync();
-            await Reject(resolver, context, 403);
-            // 上一场景刻意保留的软删除历史须物理移出夹具，才能独立验证唯一旧应用被停用。
-            await db.Deleteable<GameAppPackageEntity>().Where(x => x.Id == 302).ExecuteCommandAsync();
-            await db.Deleteable<GameAreaEntity>().Where(x => x.Id == 402).ExecuteCommandAsync();
-            await db.Ado.ExecuteCommandAsync("DELETE FROM application_entity WHERE id=202");
-            await db.Updateable<ApplicationEntity>().SetColumns(x => x.IsEnabled == false).Where(x => x.Id == 101).ExecuteCommandAsync();
-            await Reject(resolver, context, 404);
         }
     }
 

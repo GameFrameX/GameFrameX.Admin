@@ -51,15 +51,6 @@ public static class JsonSerializerOptionsProvider
     public static readonly JsonSerializerOptions Embedded = MakeReadOnly(ApplyLongIdentifierStringContract(new JsonSerializerOptions(JsonHelper.DefaultOptions)));
 
     /// <summary>
-    /// 裸默认加缩进写出，其余同裸默认。
-    /// <para>用于人工阅读的落盘报告（归属迁移报告）。</para>
-    /// </summary>
-    public static readonly JsonSerializerOptions PlainIndented = MakeReadOnly(new JsonSerializerOptions
-    {
-        WriteIndented = true,
-    });
-
-    /// <summary>
     /// 裸默认加宽松转义（中文与 &lt; &gt; &amp; ' + 不转义），其余同裸默认。
     /// <para>用于文件日志行的紧凑输出。</para>
     /// </summary>

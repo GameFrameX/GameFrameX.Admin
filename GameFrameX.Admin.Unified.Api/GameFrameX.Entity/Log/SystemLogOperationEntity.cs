@@ -1,5 +1,3 @@
-using GameFrameX.Entity.Routing;
-
 namespace GameFrameX.Entity.Log;
 
 /// <summary>
@@ -7,7 +5,6 @@ namespace GameFrameX.Entity.Log;
 /// </summary>
 [SugarTable(null, "平台操作日志表")]
 [IncrementTable]
-[PlatformTable]
 public class SystemLogOperationEntity : LogOperationFields
 {
 }

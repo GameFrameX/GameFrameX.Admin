@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// <para>机器人补位行同表存储（合成 userid），保证 Get/Query/HeartBeat 三视图榜单一致。</para>
 /// </summary>
 [SugarTable(null, "游戏排行榜条目")]
-[BusinessTable]
 [IncrementTable]
 [SugarIndex("ux_game_rank_entry", nameof(ApplicationId), OrderByType.Asc, nameof(RankType), OrderByType.Asc, nameof(GroupId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
 public class GameRankEntryEntity : EntityBasicSelect

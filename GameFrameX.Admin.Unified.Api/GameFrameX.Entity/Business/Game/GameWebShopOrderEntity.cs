@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 网页商城,只有网页商城发送失败才会新增
 /// </summary>
 [SugarTable(null, "网页商城订单")]
-[BusinessTable]
 [IncrementTable]
 public class GameWebShopOrderEntity : EntityBasicSelect
 {

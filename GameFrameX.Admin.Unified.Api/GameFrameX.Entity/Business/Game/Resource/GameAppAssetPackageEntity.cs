@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business.Game.Resource;
 /// </para>
 /// </summary>
 [SugarTable(null, "客户端资源包")]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppAssetPackageEntity : EntityBasic, ISelectFilter
 {

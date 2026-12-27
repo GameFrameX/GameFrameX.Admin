@@ -1,134 +1,41 @@
 using System.Reflection;
-using GameFrameX.Entity.Routing;
 using SqlSugar;
 
 namespace GameFrameX.Core.SqlSugar;
 
+/// <summary>
+/// 实体表名边界：单主库，归属由物理表名前缀决定。平台表以 <c>system_</c> 开头，全局定义表以 <c>global_</c> 开头，其余为无前缀的业务表。
+/// </summary>
 public static class SqlSugarEntityBoundary
 {
-    private static readonly IReadOnlyDictionary<DatabaseOwnership, string> Prefixes =
-        new Dictionary<DatabaseOwnership, string>
-        {
-            [DatabaseOwnership.System] = "system_",
-            [DatabaseOwnership.Global] = "global_",
-            [DatabaseOwnership.Business] = string.Empty,
-        };
+    /// <summary>平台表物理前缀。</summary>
+    public const string PlatformTablePrefix = "system_";
 
-    public static bool IsPlatformTable(Type entityType)
-    {
-        return GetOwnership(entityType) == DatabaseOwnership.System;
-    }
+    /// <summary>全局定义表物理前缀。</summary>
+    public const string GlobalTablePrefix = "global_";
 
-    public static bool IsBusinessTable(Type entityType)
-    {
-        return GetOwnership(entityType) == DatabaseOwnership.Business;
-    }
+    /// <summary>物理表名以平台前缀开头即为平台表。</summary>
+    public static bool IsPlatformTable(Type entityType) => BoundaryPrefix(entityType) == PlatformTablePrefix;
 
-    public static bool IsMainDatabaseTable(Type entityType)
-    {
-        _ = GetOwnership(entityType);
-        return true;
-    }
+    /// <summary>既无平台前缀也无全局前缀的实体属于业务表。</summary>
+    public static bool IsBusinessTable(Type entityType) => BoundaryPrefix(entityType).Length == 0;
 
-    /// <summary>
-    /// 实体归属完全由三类边界 Attribute 决定：<see cref="GlobalTableAttribute"/>（global_）、
-    /// <see cref="PlatformTableAttribute"/>（system_）、<see cref="BusinessTableAttribute"/>（无前缀）。
-    /// 未标注任一边界 Attribute 的受管持久化实体将抛出 <see cref="InvalidOperationException"/>。
-    /// C156 起：日志不再使用独立日志库，平台日志归入 <c>system_log_*</c>（system_ 归属），业务日志归入 <c>log_*</c>（业务归属，无前缀）。
-    /// </summary>
-    public static DatabaseOwnership GetOwnership(Type entityType)
-    {
-        EnsureSingleBoundary(entityType);
-
-        if (entityType.IsDefined(typeof(GlobalTableAttribute), false))
-        {
-            return DatabaseOwnership.Global;
-        }
-
-        if (entityType.IsDefined(typeof(PlatformTableAttribute), false))
-        {
-            return DatabaseOwnership.System;
-        }
-
-        if (entityType.IsDefined(typeof(BusinessTableAttribute), false))
-        {
-            return DatabaseOwnership.Business;
-        }
-
-        throw new InvalidOperationException($"Entity {entityType.FullName} is not assigned to system_, business, or global_ ownership.");
-    }
-
+    /// <summary>物理表名：[SugarTable] 声明的表名或类型名，按驼峰转下划线。</summary>
     public static string GetPhysicalTableName(Type entityType, string currentTableName)
     {
-        var ownership = GetOwnership(entityType);
-        var prefix = Prefixes[ownership];
-        var baseName = ResolveBaseTableName(entityType, currentTableName);
-        return prefix + StripKnownPrefix(baseName);
-    }
-
-    public static bool IsPhysicalTableNameAllowedForDatabase(DatabaseOwnership databaseOwnership, string tableName)
-    {
-        if (string.IsNullOrWhiteSpace(tableName))
-        {
-            return false;
-        }
-
-        return databaseOwnership switch
-        {
-            DatabaseOwnership.System => tableName.StartsWith(Prefixes[DatabaseOwnership.System], StringComparison.Ordinal)
-                                        || tableName.StartsWith(Prefixes[DatabaseOwnership.Global], StringComparison.Ordinal),
-            DatabaseOwnership.Global => tableName.StartsWith(Prefixes[DatabaseOwnership.System], StringComparison.Ordinal)
-                                        || tableName.StartsWith(Prefixes[DatabaseOwnership.Global], StringComparison.Ordinal),
-            // 业务表不带前缀；只排除平台/全局前缀，防止误占保留前缀。
-            DatabaseOwnership.Business => !tableName.StartsWith(Prefixes[DatabaseOwnership.System], StringComparison.Ordinal)
-                                          && !tableName.StartsWith(Prefixes[DatabaseOwnership.Global], StringComparison.Ordinal),
-            _                         => false,
-        };
-    }
-
-    public static bool HasBoundaryConflict(Type entityType)
-    {
-        var markerCount = 0;
-        markerCount += entityType.IsDefined(typeof(PlatformTableAttribute), false) ? 1 : 0;
-        markerCount += entityType.IsDefined(typeof(BusinessTableAttribute), false) ? 1 : 0;
-        markerCount += entityType.IsDefined(typeof(GlobalTableAttribute), false) ? 1 : 0;
-        return markerCount > 1;
-    }
-
-    public static void EnsureSingleBoundary(Type entityType)
-    {
-        if (HasBoundaryConflict(entityType))
-        {
-            throw new InvalidOperationException($"Entity {entityType.FullName} has multiple database routing attributes.");
-        }
-    }
-
-    private static string ResolveBaseTableName(Type entityType, string currentTableName)
-    {
         var sugarTable = entityType.GetCustomAttribute<SugarTable>();
-        var tableName = !string.IsNullOrWhiteSpace(sugarTable?.TableName)
-                            ? sugarTable.TableName
-                            : currentTableName;
-
+        var tableName = !string.IsNullOrWhiteSpace(sugarTable?.TableName) ? sugarTable.TableName : currentTableName;
         return UtilMethods.ToUnderLine(tableName);
     }
 
-    private static string StripKnownPrefix(string tableName)
+    private static string BoundaryPrefix(Type entityType)
     {
-        foreach (var prefix in Prefixes.Values)
+        var physicalName = GetPhysicalTableName(entityType, entityType.Name);
+        if (physicalName.StartsWith(PlatformTablePrefix, StringComparison.Ordinal))
         {
-            // 空前缀（业务归属）不参与剥离：空前缀 StartsWith 恒为真。
-            if (prefix.Length == 0)
-            {
-                continue;
-            }
-
-            if (tableName.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                return tableName[prefix.Length..];
-            }
+            return PlatformTablePrefix;
         }
 
-        return tableName;
+        return physicalName.StartsWith(GlobalTablePrefix, StringComparison.Ordinal) ? GlobalTablePrefix : string.Empty;
     }
 }

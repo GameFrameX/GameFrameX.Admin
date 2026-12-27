@@ -1,5 +1,4 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.System;
 
@@ -13,7 +12,6 @@ namespace GameFrameX.Entity.System;
 /// 下允许多条启用配置；选择策略见 <c>SystemEmailProviderSelector</c>。</para>
 /// </summary>
 [SugarTable(null, "平台系统邮件Provider配置")]
-[PlatformTable]
 [IncrementTable]
 public class SystemEmailProviderEntity : EntityBasic
 {

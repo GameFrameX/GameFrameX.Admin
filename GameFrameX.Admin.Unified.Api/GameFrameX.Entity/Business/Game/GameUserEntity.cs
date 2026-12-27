@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarTable(null, "游戏玩家账号")]
 // 首页聚合「今日新增玩家」按 CreatedTime 过滤计数走索引
 [SugarIndex("idx_game_user_created_time", nameof(CreatedTime), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class GameUserEntity : EntityBasicSelect
 {

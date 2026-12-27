@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game.App;
 /// <para>鉴权走 Hub.Api <c>GameAppOpenAccessAuthMiddleware</c>（HMAC-SHA256 签名 + Scopes 接口范围校验），与 SystemOpenAccessEntity 的 Signature scheme 独立共存。</para>
 /// </summary>
 [SugarTable(null, "应用开放访问凭证")]
-[BusinessTable]
 [IncrementTable]
 public class GameAppOpenAccessEntity : EntityBasic
 {

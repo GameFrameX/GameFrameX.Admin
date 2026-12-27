@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using GameFrameX.Core.Api;
 using GameFrameX.Core.Service.Application;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Foundation.Orm.Entity.Filter;
 using GameFrameX.Entity.Base;
@@ -16,8 +16,8 @@ namespace GameFrameX.Core.Service.Base;
 public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
 {
     protected readonly SqlSugarRepository<T> Repository;
-    protected static readonly bool HasDirectApplicationOwnership = OwnershipMigrationSchema.DirectEntityTypes.Contains(typeof(T))
-        && !OwnershipMigrationSchema.AuditEntityTypes.Contains(typeof(T));
+    protected static readonly bool HasDirectApplicationOwnership = ApplicationOwnedEntities.DirectEntityTypes.Contains(typeof(T))
+        && !ApplicationOwnedEntities.AuditEntityTypes.Contains(typeof(T));
     protected static readonly bool HasParentApplicationOwnership = ParentApplicationMutation.Supports(typeof(T));
     private static readonly Func<T, long>? ReadApplicationId = HasDirectApplicationOwnership ? BuildApplicationReader() : null;
     private static readonly Action<T, long>? WriteApplicationId = HasDirectApplicationOwnership ? BuildApplicationWriter() : null;
@@ -25,14 +25,14 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     private static Func<T, long> BuildApplicationReader()
     {
         var entity = Expression.Parameter(typeof(T), "entity");
-        return Expression.Lambda<Func<T, long>>(Expression.Property(entity, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), entity).Compile();
+        return Expression.Lambda<Func<T, long>>(Expression.Property(entity, ApplicationOwnedEntities.ApplicationIdentifierMember), entity).Compile();
     }
 
     private static Action<T, long> BuildApplicationWriter()
     {
         var entity = Expression.Parameter(typeof(T), "entity");
         var applicationId = Expression.Parameter(typeof(long), "applicationId");
-        return Expression.Lambda<Action<T, long>>(Expression.Assign(Expression.Property(entity, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), applicationId), entity, applicationId).Compile();
+        return Expression.Lambda<Action<T, long>>(Expression.Assign(Expression.Property(entity, ApplicationOwnedEntities.ApplicationIdentifierMember), applicationId), entity, applicationId).Compile();
     }
 
     /// <summary>按真实实体分类校验写动作；后台调用必须携带持久化的应用、发起账号与原始路由。</summary>
@@ -56,7 +56,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     protected static Expression<Func<T, bool>> ApplicationCondition(long applicationId)
     {
         var entity = Expression.Parameter(typeof(T), "entity");
-        return Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(entity, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), Expression.Constant(applicationId)), entity);
+        return Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(entity, ApplicationOwnedEntities.ApplicationIdentifierMember), Expression.Constant(applicationId)), entity);
     }
 
     /// <summary>在任何业务 hook 或副作用前校验原行，软删除和跨应用行统一隐藏。</summary>

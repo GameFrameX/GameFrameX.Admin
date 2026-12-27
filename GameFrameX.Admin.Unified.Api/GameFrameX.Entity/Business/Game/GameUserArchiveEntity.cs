@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// <para>分表透传存储：BranchesJson 原样保存客户端 24 张分表行数组，服务端不解析行内容（round-trip 字节等价的前提）。</para>
 /// </summary>
 [SugarTable(null, "游戏玩家存档")]
-[BusinessTable]
 [IncrementTable]
 [SugarIndex("ux_game_user_archive_user", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
 public class GameUserArchiveEntity : EntityBasicSelect

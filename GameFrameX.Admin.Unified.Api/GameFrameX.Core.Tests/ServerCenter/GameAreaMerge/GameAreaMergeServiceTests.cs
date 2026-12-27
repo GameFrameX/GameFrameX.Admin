@@ -264,11 +264,10 @@ public sealed class GameAreaMergeServiceTests
     }
 
     [Fact]
-    public void PlanEntity_UsesMainDatabaseAndExplicitBusinessOwnership()
+    public void PlanEntity_IsBusinessOwnedTable()
     {
         var entityType = typeof(GameAreaMergePlanEntity);
-        Assert.True(GameFrameX.Core.SqlSugar.SqlSugarEntityBoundary.IsMainDatabaseTable(entityType));
-        Assert.Equal(GameFrameX.Core.SqlSugar.DatabaseOwnership.Business, GameFrameX.Core.SqlSugar.SqlSugarEntityBoundary.GetOwnership(entityType));
+        Assert.True(GameFrameX.Core.SqlSugar.SqlSugarEntityBoundary.IsBusinessTable(entityType));
         Assert.Equal("game_area_merge_plan_entity", GameFrameX.Core.SqlSugar.SqlSugarEntityBoundary.GetPhysicalTableName(entityType, entityType.Name));
     }
 

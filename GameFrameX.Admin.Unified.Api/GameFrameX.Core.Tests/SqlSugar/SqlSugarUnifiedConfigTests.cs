@@ -1,6 +1,5 @@
 using SqlSugar;
 using GameFrameX.Core.SqlSugar;
-using GameFrameX.Entity.Routing;
 using GameFrameX.Foundation.Orm.Attribute;
 
 namespace GameFrameX.Core.Tests.SqlSugar;
@@ -149,8 +148,7 @@ public class SqlSugarUnifiedConfigTests
         }
     }
 
-    [SugarTable("UnderlineProbeEntity")]
-    [PlatformTable]
+    [SugarTable("SystemUnderlineProbeEntity")]
     private sealed class UnderlineProbeEntity
     {
         [SugarColumn(IsPrimaryKey = true)] public long Id { get; set; }

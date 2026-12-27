@@ -12,7 +12,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏兑换码渠道
 /// </summary>
 [SugarTable(null, "游戏兑换码渠道")]
-[BusinessTable]
 [IncrementTable]
 public class GameRedeemCodeChannelEntity : EntityBasicSelect
 {

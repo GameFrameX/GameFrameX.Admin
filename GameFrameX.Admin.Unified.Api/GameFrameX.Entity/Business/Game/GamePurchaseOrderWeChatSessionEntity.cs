@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// session_key 以服务端密钥加密落库，只用于计算虚拟支付的用户登录态签名；不返回客户端、不写日志。
 /// </summary>
 [SugarTable(null, "玩家直连订单微信小游戏会话")]
-[BusinessTable]
 [SugarIndex("ux_game_purchase_order_wechat_session", nameof(ApplicationId), OrderByType.Asc, nameof(PackageId), OrderByType.Asc, nameof(WechatApplicationId), OrderByType.Asc, nameof(OpenId), OrderByType.Asc, true)]
 [SugarIndex("idx_game_purchase_order_wechat_session_user", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc)]
 public sealed class GamePurchaseOrderWeChatSessionEntity : EntityBasic

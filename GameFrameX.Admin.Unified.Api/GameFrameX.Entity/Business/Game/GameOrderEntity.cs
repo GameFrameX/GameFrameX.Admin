@@ -18,7 +18,6 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("ux_game_purchase_order_public_id", nameof(ApplicationId), OrderByType.Asc, nameof(OrderId), OrderByType.Asc, true)]
 [SugarIndex("ux_game_order_fulfillment_key", nameof(ApplicationId), OrderByType.Asc, nameof(FulfillmentKey), OrderByType.Asc, true)]
 [SugarIndex("idx_game_purchase_order_pending", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(AccountId), OrderByType.Asc, nameof(PlayerId), OrderByType.Asc, nameof(AreaId), OrderByType.Asc, nameof(CreatedTime), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class GameOrderEntity : EntityBasic
 {

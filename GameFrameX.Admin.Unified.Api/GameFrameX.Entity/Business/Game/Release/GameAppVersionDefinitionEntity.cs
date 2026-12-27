@@ -8,7 +8,6 @@ namespace GameFrameX.Entity.Business.Game.Release;
 /// </summary>
 [SugarTable(null, "客户端程序版本配置表")]
 [SugarIndex("idx_version_definition_name", nameof(ApplicationId), OrderByType.Asc, nameof(Name), OrderByType.Asc, true)]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppVersionDefinitionEntity : EntityBasic, ISelectFilter
 {

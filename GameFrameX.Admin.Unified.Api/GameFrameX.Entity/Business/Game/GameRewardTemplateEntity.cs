@@ -8,7 +8,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "奖励模板")]
 [SugarIndex("idx_game_reward_template_group", nameof(GroupId), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class GameRewardTemplateEntity : EntityBasicSelect
 {

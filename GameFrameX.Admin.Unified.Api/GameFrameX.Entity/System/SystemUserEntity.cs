@@ -1,12 +1,9 @@
-using GameFrameX.Entity.Routing;
-
 namespace GameFrameX.Entity.System;
 
 /// <summary>
 /// 平台主库用户表，仅承载 SuperAdmin 等平台账号。
 /// </summary>
 [SugarTable(null, "平台主库用户表")]
-[PlatformTable]
 [IncrementTable]
 public class SystemUserEntity : SystemUserBase
 {

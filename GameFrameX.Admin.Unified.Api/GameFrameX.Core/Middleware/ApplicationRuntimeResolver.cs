@@ -1,4 +1,3 @@
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
 using Microsoft.AspNetCore.Http;
@@ -51,14 +50,10 @@ public sealed class ApplicationRuntimeResolver
                 applicationId = unique ? proof.ApplicationId : 0;
             }
         }
-        else { if (context.Items.TryGetValue(VerifiedLegacySignatureItem, out var legacy) && legacy is true)
-        {
-            applicationId = RequireLegacyApplication();
-        }
         else
         {
             throw new BadHttpRequestException("缺少可信应用上下文", StatusCodes.Status403Forbidden);
-        } } }
+        } }
 
         if (applicationId <= 0)
             { throw new BadHttpRequestException("应用归属不可判定", StatusCodes.Status403Forbidden); }
@@ -71,23 +66,5 @@ public sealed class ApplicationRuntimeResolver
             && x.ApplicationId == applicationId && x.IsEnabled == true && x.IsDeleted == false))
             { throw new BadHttpRequestException("区服归属不一致", StatusCodes.Status404NotFound); }
         return applicationId;
-    }
-
-    /// <summary>全局旧线签名仅兼容正式迁移指定的旧单游戏；任何其他应用历史都会终止兼容。</summary>
-    private long RequireLegacyApplication()
-    {
-        long? migrated;
-        try
-        {
-            migrated = OwnershipMigrationDatabaseGate.CompletedApplication(database);
-        }
-        catch (InvalidOperationException)
-        {
-            throw new BadHttpRequestException("旧协议迁移证明无效", StatusCodes.Status403Forbidden);
-        }
-        if (migrated is not > 0 || database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ClearFilter()
-            .Any(x => x.Id != migrated.Value))
-            { throw new BadHttpRequestException("旧协议应用归属不可判定", StatusCodes.Status403Forbidden); }
-        return migrated.Value;
     }
 }

@@ -11,7 +11,6 @@ using GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig;
 using GameFrameX.Application.ClientDelivery.FeatureSwitch;
 using GameFrameX.Application.ClientDelivery.GameAppServerConfig;
 using GameFrameX.Application.ClientDelivery.GameAppServerConfig.Dto;
-using GameFrameX.Application.OwnershipMigration.Data;
 using GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 using GameFrameX.Application.SeedData.Client;
 using GameFrameX.Application.SeedData.Game;
@@ -371,13 +370,6 @@ internal static class JsonHelperMigrationWirePins
         values["catalog.grantSpecJson"] = document.Items[0].GrantSpecJson;
         values["catalog.grantDigest"] = document.Items[0].GrantDigest;
 
-        var scopeMap = OwnershipFileScopeMap.Parse(
-            "{\"files\":[{\"fileId\":1,\"fileScope\":\"Application\",\"sourceModule\":\"avatar\",\"ownerUserId\":null,\"applicationId\":7},{\"fileId\":2,\"fileScope\":\"Self\",\"sourceModule\":\"signature\",\"ownerUserId\":9007199254740993,\"applicationId\":null},{\"fileId\":3,\"fileScope\":\"Platform\",\"sourceModule\":\"file\"}]}");
-        values["ownershipScopeMap"] = string.Join("|", scopeMap.Entries.OrderBy(pair => pair.Key).Select(pair =>
-            pair.Key.ToString(CultureInfo.InvariantCulture) + ":" + pair.Value.FileScope + "," + pair.Value.SourceModule + "," +
-            pair.Value.OwnerUserId.GetValueOrDefault().ToString(CultureInfo.InvariantCulture) + "," +
-            pair.Value.ApplicationId.GetValueOrDefault().ToString(CultureInfo.InvariantCulture)));
-
         var isContentTypeAllowed = typeof(FileService).GetMethod("IsContentTypeAllowed", PrivateStatic)!;
         values["fileService.contentTypes"] = string.Join("|", new[]
         {
@@ -469,13 +461,6 @@ internal static class JsonHelperMigrationWirePins
         values["shape.qualificationKeyArray"] = JsonSerializer.Serialize(new[] { "1300000000001", "sandbox", "1001", "3001", "2001", "premiumBattlepass", null, });
         values["shape.accountDeletedMessage"] = JsonSerializer.Serialize(new { @event = "account.deleted", userId = 5L, account = "账号<b>&\"", });
         values["shape.membershipRevokedMessage"] = JsonSerializer.Serialize(new { @event = "membership.revoked", userId = 5L, account = "账号", roleIds = new long[] { 9, 3, }, });
-        values["shape.migrationFailureReport"] = JsonSerializer.Serialize(new { Mode = "verify", CanSwitch = false, Failure = "InvalidOperationException", Transaction = "结果未确认；必须使用 verify 确认完成标记。", });
-        values["shape.grantPlan"] = JsonSerializer.Serialize(new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration.GrantPlan
-        {
-            IdentityIds = { ["user_entity"] = new List<long> { 1, 9007199254740993 }, },
-            Roles = { new GameFrameX.Application.OwnershipMigration.Grants.OwnershipGrantMigration.RolePlan { SourceId = 7, TemplateId = 8, PlatformMenuIds = { 3, 1 }, } },
-            ExistingMemberships = { "1/2/3", "中文", },
-        });
         values["shape.archiveBranches"] = JsonSerializer.Serialize(new Dictionary<string, List<string>>
         {
             ["Energy"] = new List<string> { "a", "中文", }, ["Board"] = new List<string>(),

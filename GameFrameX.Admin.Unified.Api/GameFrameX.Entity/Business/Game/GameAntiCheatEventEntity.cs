@@ -14,7 +14,6 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("ux_anticheat_idempotency", nameof(ApplicationId), OrderByType.Asc, nameof(IdempotencyKey), OrderByType.Asc, true)]
 [SugarIndex("idx_anticheat_risk_level", nameof(RiskLevel), OrderByType.Asc)]
 [SugarIndex("idx_anticheat_manual_review", nameof(ManualReviewState), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class GameAntiCheatEventEntity : EntityBasic
 {

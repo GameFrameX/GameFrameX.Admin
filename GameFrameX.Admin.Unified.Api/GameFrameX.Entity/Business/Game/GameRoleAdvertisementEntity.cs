@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏角色广告
 /// </summary>
 [SugarTable(null, "游戏角色广告")]
-[BusinessTable]
 [IncrementTable]
 public class GameRoleAdvertisementEntity : EntityBase
 {

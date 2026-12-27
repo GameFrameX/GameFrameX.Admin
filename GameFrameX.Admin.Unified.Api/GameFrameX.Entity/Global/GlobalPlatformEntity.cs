@@ -1,11 +1,9 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 using GameFrameX.Foundation.Orm.Entity.Filter;
 
 namespace GameFrameX.Entity.Global;
 
 [SugarTable(null, "全局平台配置表")]
-[GlobalTable]
 [IncrementTable]
 public sealed class GlobalPlatformEntity : EntityBasic, ISelectFilter
 {

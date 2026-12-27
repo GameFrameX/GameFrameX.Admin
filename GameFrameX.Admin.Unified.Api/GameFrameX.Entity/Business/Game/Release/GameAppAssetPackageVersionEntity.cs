@@ -3,7 +3,6 @@ using GameFrameX.Entity.Base;
 namespace GameFrameX.Entity.Business.Game.Release;
 
 [SugarTable(null, "客户端资源包版本")]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppAssetPackageVersionEntity : EntityBasic
 {

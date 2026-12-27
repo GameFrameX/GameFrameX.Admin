@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business;
 /// 系统角色菜单表
 /// </summary>
 [SugarTable(null, "角色菜单表")]
-[BusinessTable]
 [IncrementTable]
 public class RoleMenuEntity : EntityBase
 {

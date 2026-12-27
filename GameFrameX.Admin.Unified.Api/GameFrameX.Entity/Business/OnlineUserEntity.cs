@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business;
 /// 系统在线用户表
 /// </summary>
 [SugarTable(null, "在线用户表")]
-[BusinessTable]
 [IncrementTable]
 public sealed class OnlineUserEntity : EntityBase
 {

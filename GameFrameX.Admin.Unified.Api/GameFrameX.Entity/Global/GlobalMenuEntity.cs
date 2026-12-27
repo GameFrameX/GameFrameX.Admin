@@ -1,6 +1,5 @@
 using GameFrameX.Entity.Base;
 using GameFrameX.Entity.Enum;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.Global;
 
@@ -8,7 +7,6 @@ namespace GameFrameX.Entity.Global;
 /// 系统菜单表
 /// </summary>
 [SugarTable(null, "系统菜单表")]
-[GlobalTable]
 [IncrementTable]
 public sealed class GlobalMenuEntity : EntityBasic
 {

@@ -3,7 +3,6 @@ using GameFrameX.Entity.Base;
 namespace GameFrameX.Entity.Business.Game.RemoteConfig;
 
 [SugarTable(null, "客户端远程配置表")]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppRemoteConfigEntity : EntityBasic
 {

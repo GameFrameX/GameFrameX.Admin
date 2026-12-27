@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏区服
 /// </summary>
 [SugarTable(null, "游戏区服镜像标签")]
-[BusinessTable]
 [IncrementTable]
 public class GameDockerTagEntity : EntityBasicSelect
 {

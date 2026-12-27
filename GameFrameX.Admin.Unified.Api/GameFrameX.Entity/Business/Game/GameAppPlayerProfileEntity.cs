@@ -4,7 +4,6 @@ namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>可信应用玩家档案，集合由应用登录或已核实的业务关联建立，不复制全局登录身份。</summary>
 [SugarTable(null, "应用玩家档案")]
-[BusinessTable]
 [IncrementTable]
 [SugarIndex("ux_game_app_player_profile", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
 public sealed class GameAppPlayerProfileEntity : EntityBase

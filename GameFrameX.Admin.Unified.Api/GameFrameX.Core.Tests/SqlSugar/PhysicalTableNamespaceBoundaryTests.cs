@@ -51,18 +51,6 @@ public class PhysicalTableNamespaceBoundaryTests
     }
 
     [Fact]
-    public void PhysicalTablePrefix_IsRestrictedByDatabaseOwnership()
-    {
-        Assert.True(SqlSugarEntityBoundary.IsPhysicalTableNameAllowedForDatabase(DatabaseOwnership.System, "system_user"));
-        Assert.True(SqlSugarEntityBoundary.IsPhysicalTableNameAllowedForDatabase(DatabaseOwnership.System, "global_menu"));
-        Assert.False(SqlSugarEntityBoundary.IsPhysicalTableNameAllowedForDatabase(DatabaseOwnership.System, "user"));
-
-        Assert.True(SqlSugarEntityBoundary.IsPhysicalTableNameAllowedForDatabase(DatabaseOwnership.Business, "user"));
-        Assert.False(SqlSugarEntityBoundary.IsPhysicalTableNameAllowedForDatabase(DatabaseOwnership.Business, "system_user"));
-        Assert.False(SqlSugarEntityBoundary.IsPhysicalTableNameAllowedForDatabase(DatabaseOwnership.Business, "global_menu"));
-    }
-
-    [Fact]
     public void EntityDerivedClasses_DoNotRedeclareBaseProperties()
     {
         var failures = EntityTypes()

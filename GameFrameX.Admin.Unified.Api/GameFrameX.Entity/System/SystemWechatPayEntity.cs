@@ -1,5 +1,4 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.System;
 
@@ -7,7 +6,6 @@ namespace GameFrameX.Entity.System;
 /// 系统微信支付表
 /// </summary>
 [SugarTable(null, "系统微信支付表")]
-[PlatformTable]
 [IncrementTable]
 public sealed class SystemWechatPayEntity : EntityBasic
 {

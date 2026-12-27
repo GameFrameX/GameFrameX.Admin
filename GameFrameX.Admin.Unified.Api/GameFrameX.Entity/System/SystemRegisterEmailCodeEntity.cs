@@ -1,5 +1,4 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.System;
 
@@ -9,7 +8,6 @@ namespace GameFrameX.Entity.System;
 /// </summary>
 [SugarTable(null, "平台邮箱自助注册验证码")]
 [SugarIndex("idx_system_register_email_code_email", nameof(Email), OrderByType.Asc)]
-[PlatformTable]
 [IncrementTable]
 public class SystemRegisterEmailCodeEntity : EntityBasic
 {

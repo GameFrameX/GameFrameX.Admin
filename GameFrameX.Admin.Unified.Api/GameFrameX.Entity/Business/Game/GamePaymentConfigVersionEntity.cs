@@ -4,7 +4,6 @@ namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>按配置递增的不可变支付凭据。切换商户只替换当前指针，旧订单继续引用本行。</summary>
 [SugarTable(null, "支付配置版本")]
-[BusinessTable]
 [SugarIndex("ux_payment_version_number", nameof(ConfigId), OrderByType.Asc, nameof(VersionNumber), OrderByType.Asc, true)]
 public sealed class GamePaymentConfigVersionEntity : EntityBasic
 {

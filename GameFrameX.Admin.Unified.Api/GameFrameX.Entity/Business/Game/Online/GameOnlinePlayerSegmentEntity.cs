@@ -15,7 +15,6 @@ namespace GameFrameX.Entity.Business.Game.Online;
 /// <c>OnlineRolloutSemanticMap</c>，本实体只承载 JSON 表达式不解释语义；同步状态反映最近一次 syncOnline 结果。</para>
 /// </summary>
 [SugarTable(null, "玩家分群定义")]
-[BusinessTable]
 [IncrementTable]
 public class GameOnlinePlayerSegmentEntity : EntityBasic
 {

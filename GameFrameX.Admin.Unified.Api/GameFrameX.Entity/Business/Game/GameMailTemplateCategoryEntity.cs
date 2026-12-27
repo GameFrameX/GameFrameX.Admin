@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 邮件模板分类
 /// </summary>
 [SugarTable(null, "邮件模板分类")]
-[BusinessTable]
 [IncrementTable]
 public class GameMailTemplateCategoryEntity : EntityBasicSelect
 {

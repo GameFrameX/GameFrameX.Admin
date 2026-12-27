@@ -15,7 +15,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// <para>与既有 <c>GameMailEntity</c>（历史直发 <c>post_mail</c>）是两套独立邮件系统，不合并、字段不混用。</para>
 /// </summary>
 [SugarTable(null, "运营邮件Campaign")]
-[BusinessTable]
 [IncrementTable]
 public class GameMailCampaignEntity : EntityBasic
 {

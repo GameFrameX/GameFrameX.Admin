@@ -15,7 +15,6 @@ namespace GameFrameX.Entity.Business.Game.Online;
 /// 灰度语义（SegmentId + Percent 1-100 ↔ Online 侧解释 ↔ 既有 RolloutMatcher）三方对照见 <c>OnlineRolloutSemanticMap</c>。</para>
 /// </summary>
 [SugarTable(null, "配置灰度发布版本")]
-[BusinessTable]
 [IncrementTable]
 public class GameOnlineConfigRolloutEntity : EntityBasic
 {

@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏资源
 /// </summary>
 [SugarTable(null, "游戏资源")]
-[BusinessTable]
 [IncrementTable]
 public class GameGoodsEntity : EntityBasicSelect
 {

@@ -117,7 +117,7 @@ public static class ParentApplicationMutation
         private static Func<T, long> Build()
         {
             var parameter = Expression.Parameter(typeof(T), "entity");
-            return Expression.Lambda<Func<T, long>>(Expression.Property(parameter, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), parameter).Compile();
+            return Expression.Lambda<Func<T, long>>(Expression.Property(parameter, GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember), parameter).Compile();
         }
     }
 

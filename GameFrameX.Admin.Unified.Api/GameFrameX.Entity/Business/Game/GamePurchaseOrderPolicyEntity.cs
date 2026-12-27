@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// deciding whether the contract is enabled for that scope, the bound catalog version, the environment and the allowed channels.
 /// </remarks>
 [SugarTable(null, "玩家直连订单协议策略")]
-[BusinessTable]
 [SugarIndex("ux_game_purchase_order_policy_scope", nameof(ApplicationId), OrderByType.Asc, nameof(AreaId), OrderByType.Asc, true)]
 public sealed class GamePurchaseOrderPolicyEntity : EntityBasic
 {

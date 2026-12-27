@@ -3,7 +3,6 @@ using GameFrameX.Entity.Base;
 namespace GameFrameX.Entity.Business.Game;
 
 [SugarTable(null, "直连签名防重放记录")]
-[BusinessTable]
 [SugarIndex("ux_purchase_nonce_digest", nameof(Digest), OrderByType.Asc, true)]
 [SugarIndex("idx_purchase_nonce_expiry", nameof(ExpiresAt), OrderByType.Asc)]
 public sealed class GamePurchaseSignatureNonceEntity : EntityBasic

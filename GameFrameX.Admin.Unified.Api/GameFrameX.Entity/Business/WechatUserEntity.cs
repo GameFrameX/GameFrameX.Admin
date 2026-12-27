@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business;
 /// 微信用户绑定表
 /// </summary>
 [SugarTable(null, "微信用户绑定表")]
-[BusinessTable]
 [IncrementTable]
 public sealed class WechatUserEntity : EntityBasic
 {

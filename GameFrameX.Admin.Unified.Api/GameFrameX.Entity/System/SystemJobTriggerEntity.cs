@@ -1,5 +1,4 @@
 using GameFrameX.Entity.Enum;
-using GameFrameX.Entity.Routing;
 using GameFrameX.Foundation.Orm.Entity;
 
 namespace GameFrameX.Entity.System;
@@ -8,7 +7,6 @@ namespace GameFrameX.Entity.System;
 /// 系统作业触发器表
 /// </summary>
 [SugarTable(null, "系统作业触发器表")]
-[PlatformTable]
 [IncrementTable]
 public sealed class SystemJobTriggerEntity : EntityBase
 {

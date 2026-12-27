@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "举报事实源")]
 [SugarIndex("idx_report_target", nameof(TargetType), OrderByType.Asc, nameof(TargetId), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class GameReportEntity : EntityBasic
 {

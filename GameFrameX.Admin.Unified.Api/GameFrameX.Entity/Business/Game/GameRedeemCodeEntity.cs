@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏兑换码
 /// </summary>
 [SugarTable(null, "游戏兑换码")]
-[BusinessTable]
 [IncrementTable]
 public class GameRedeemCodeEntity : EntityBasic
 {

@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game.FeatureSwitch;
 /// </summary>
 [SugarTable(null, "活动/功能开关注册表")]
 [SugarIndex("idx_feature_switch_key", nameof(SwitchKey), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppFeatureSwitchEntity : EntityBasic
 {

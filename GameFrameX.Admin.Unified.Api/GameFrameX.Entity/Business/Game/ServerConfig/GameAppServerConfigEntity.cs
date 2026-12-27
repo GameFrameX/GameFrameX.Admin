@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game.ServerConfig;
 /// 游戏运营配置表（登录 Config md5 差异下发的内容源，原厂 10 键：bakeOut/badge/bulletinLanguage/bundleController/chapterUpdate/fileReplace/frame/general_conf/notify/reward_replace）
 /// </summary>
 [SugarTable(null, "游戏运营配置表")]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppServerConfigEntity : EntityBasic
 {

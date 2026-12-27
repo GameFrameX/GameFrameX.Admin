@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using GameFrameX.Application.OwnershipMigration;
 using GameFrameX.Client.Api.GrafanaLoki;
 using GameFrameX.Client.Api.Integrations.Payment.Dto;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
@@ -30,7 +29,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace GameFrameX.Core.Tests.JsonMigration;
 
 /// <summary>
-/// C423 等价性测试：把 18 个被合并、迁移或替换的 <c>JsonSerializerOptions</c> 创建点按改动前（提交 5e11bbac）的初始化器逐字重建为旧实例，
+/// C423 等价性测试：把 16 个被合并、迁移或替换的 <c>JsonSerializerOptions</c> 创建点按改动前（提交 5e11bbac）的初始化器逐字重建为旧实例，
 /// 与其新归宿（<see cref="JsonSerializerOptionsProvider"/> 的共享只读实例，或 System.Text.Json 的只读单例）做属性快照与行为对照；
 /// 历史 JSON 与生产入口再复核一遍；并守护生产代码不再在方法体内新建选项。
 /// <para>
@@ -52,10 +51,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
         "UnknownTypeHandling", "UnmappedMemberHandling", "WriteIndented",
     };
 
-    /// <summary>被合并、迁移或替换的 18 个创建点（change.md 去向表编号；#11 按原 indented 参数拆成两行，共 19 行对照）。</summary>
+    /// <summary>被合并、迁移或替换的 16 个创建点（change.md 去向表编号；#11 按原 indented 参数拆成两行，共 17 行对照；原 #4、#5 随归属迁移代码删除）。</summary>
     private static readonly string[] ExpectedPairKeys =
     {
-        "02", "03", "04", "05", "07", "08", "09", "10", "11a", "11b", "13", "14", "15", "16", "17", "18", "19", "20", "21",
+        "02", "03", "07", "08", "09", "10", "11a", "11b", "13", "14", "15", "16", "17", "18", "19", "20", "21",
     };
 
     private static readonly OptionPair[] Registry =
@@ -69,21 +68,6 @@ public sealed class JsonSerializerOptionsConsolidationTests
         new("03", "GameOrderChannelRefundService.cs:21-24", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
             static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true, },
             static () => JsonSerializerOptionsProvider.PlainCaseInsensitive),
-        // #4 Application/OwnershipMigration/Data/OwnershipFileScopeMap.cs:17-22
-        // private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Disallow, AllowTrailingCommas = false, };
-        new("04", "OwnershipFileScopeMap.cs:17-22", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
-            static () => new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Disallow,
-                AllowTrailingCommas = false,
-            },
-            static () => JsonSerializerOptionsProvider.PlainCaseInsensitive),
-        // #5 Application/OwnershipMigration/OwnershipMigrationCommand.cs:36（方法内）
-        // JsonHelper.Serialize(report, new JsonSerializerOptions { WriteIndented = true })
-        new("05", "OwnershipMigrationCommand.cs:36", "JsonSerializerOptionsProvider.PlainIndented",
-            static () => new JsonSerializerOptions { WriteIndented = true, },
-            static () => JsonSerializerOptionsProvider.PlainIndented),
         // #7 Client.Api/GrafanaLoki/GrafanaLokiAnalyticsData.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
         new("07", "GrafanaLokiAnalyticsData.cs:16-19", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
@@ -193,7 +177,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
     }
 
     [Fact]
-    public void Registry_CoversExactlyTheEighteenMigratedCreationSites()
+    public void Registry_CoversExactlyTheMigratedCreationSites()
     {
         Assert.Equal(ExpectedPairKeys, Registry.Select(pair => pair.Key).ToArray());
     }
@@ -204,7 +188,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         var providerInstances = new JsonSerializerOptions[]
         {
             JsonSerializerOptionsProvider.PlainCaseInsensitive, JsonSerializerOptionsProvider.FoundationSnakeCaseLower, JsonSerializerOptionsProvider.FoundationCamelCase,
-            JsonSerializerOptionsProvider.Embedded, JsonSerializerOptionsProvider.PlainIndented, JsonSerializerOptionsProvider.PlainRelaxedEscaping,
+            JsonSerializerOptionsProvider.Embedded, JsonSerializerOptionsProvider.PlainRelaxedEscaping,
             JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping,
         };
         var targets = Registry.Select(pair => pair.Current()).ToList();
@@ -218,7 +202,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
     }
 
     [Fact]
-    public void Provider_SevenSharedInstances_AreDistinctReadOnlySingletons()
+    public void Provider_SixSharedInstances_AreDistinctReadOnlySingletons()
     {
         var instances = new Dictionary<string, JsonSerializerOptions>
         {
@@ -226,12 +210,11 @@ public sealed class JsonSerializerOptionsConsolidationTests
             ["FoundationSnakeCaseLower"] = JsonSerializerOptionsProvider.FoundationSnakeCaseLower,
             ["FoundationCamelCase"] = JsonSerializerOptionsProvider.FoundationCamelCase,
             ["Embedded"] = JsonSerializerOptionsProvider.Embedded,
-            ["PlainIndented"] = JsonSerializerOptionsProvider.PlainIndented,
             ["PlainRelaxedEscaping"] = JsonSerializerOptionsProvider.PlainRelaxedEscaping,
             ["PlainIndentedRelaxedEscaping"] = JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping,
         };
 
-        Assert.True(instances.Values.Distinct().Count() == 7, "七个共享实例必须两两不同");
+        Assert.True(instances.Values.Distinct().Count() == 6, "六个共享实例必须两两不同");
         foreach (var entry in instances)
         {
             var instance = entry.Value;
@@ -590,20 +573,6 @@ public sealed class JsonSerializerOptionsConsolidationTests
         public int Offset { get; set; }
     }
 
-    /// <summary>迁移归类条目的本地镜像（OwnershipFileScopeMap 的私有 EntryPayload 属性名）。</summary>
-    private sealed class ScopeEntryContract
-    {
-        public long FileId { get; set; }
-
-        public string FileScope { get; set; } = string.Empty;
-
-        public string SourceModule { get; set; } = string.Empty;
-
-        public long? OwnerUserId { get; set; }
-
-        public long? ApplicationId { get; set; }
-    }
-
     /// <summary>对象存储 ConfigJson 的本地镜像（PascalCase 属性）。</summary>
     private sealed class StorageConfigContract
     {
@@ -668,7 +637,6 @@ public sealed class JsonSerializerOptionsConsolidationTests
         yield return new PayloadCase("JsonElement", JsonSerializer.SerializeToElement(new { a = 1, b = "<中文>", c = new[] { 1.5, true, (object?)null, }, }));
         yield return new PayloadCase("JsonNode", JsonNode.Parse("{\"a\":1,\"b\":\"中文\",\"c\":[1,null,true]}"));
         yield return new PayloadCase("string[] 含 null 与空串", new[] { "appId", "wx-中文\"<b>&", null!, "", });
-        yield return new PayloadCase("迁移报告 OwnershipMigrationReport", new OwnershipMigrationReport { Mode = "verify", ApplicationId = 1300000000001, CanSwitch = true, Committed = true, });
         yield return new PayloadCase("内嵌列 List<GamePropItem>", new List<GamePropItem> { new() { Id = 31950207482437, ItemId = 10001, Count = 1, Star = 0, }, });
         yield return new PayloadCase("Loki 负载", new GrafanaLokiAnalyticsData
         {
@@ -805,11 +773,9 @@ public sealed class JsonSerializerOptionsConsolidationTests
         yield return new HistoryCase("SES 模板数据", "{\"username\":\"玩家<中文>&\\\"\",\"verification_code\":\"654321\",\"expiry_minutes\":\"10\"}",
             static (json, options) => Render(JsonSerializer.Deserialize<TemplateDataContract>(json, options)),
             static options => JsonSerializer.Serialize(new TemplateDataContract { Username = "玩家<中文>&\"", VerificationCode = "654321", ExpiryMinutes = "10", }, options));
-        // 范围 JSON 与迁移归类文件
+        // 范围 JSON
         yield return new HistoryCase("范围 JSON（scopes）", "[\"package-report\",\"范围 <b>&\\\"\"]",
             static (json, options) => Render(JsonSerializer.Deserialize<List<string>>(json, options)));
-        yield return new HistoryCase("迁移归类文件", "{\"files\":[{\"fileId\":1,\"fileScope\":\"Application\",\"sourceModule\":\"avatar\",\"ownerUserId\":null,\"applicationId\":7},{\"fileId\":2,\"fileScope\":\"Self\",\"sourceModule\":\"signature\",\"ownerUserId\":9007199254740993,\"applicationId\":null},{\"fileId\":3,\"fileScope\":\"Platform\",\"sourceModule\":\"file\"}]}",
-            static (json, options) => Render(JsonHelper.Deserialize<List<ScopeEntryContract>>(json, options)));
         // 文件类型白名单
         yield return new HistoryCase("文件类型白名单", "[\"image/png\",\"应用/中文\"]",
             static (json, options) => Render(JsonHelper.Deserialize<List<string>>(json, options)));
@@ -824,10 +790,6 @@ public sealed class JsonSerializerOptionsConsolidationTests
             static (json, options) => Render(JsonSerializer.Deserialize<StorageConfigContract>(json, options)));
         yield return new HistoryCase("对象存储 ConfigJson（小写键）", "{\"bucketname\":\"lower-bucket\",\"publicbaseurl\":\"https://cdn.example.com\"}",
             static (json, options) => Render(JsonSerializer.Deserialize<StorageConfigContract>(json, options)));
-        // 迁移报告（PlainIndented 写出）
-        yield return new HistoryCase("迁移报告", "{\"Mode\":\"verify\",\"ApplicationId\":1300000000001,\"Classification\":\"known\",\"CanSwitch\":true,\"Committed\":false}",
-            static (json, options) => JsonSerializer.Deserialize<JsonElement>(json, options).GetRawText(),
-            static options => JsonHelper.Serialize(new OwnershipMigrationReport { Mode = "verify", ApplicationId = 1300000000001, CanSwitch = true, }, options));
     }
 
     private sealed class ReaderCase

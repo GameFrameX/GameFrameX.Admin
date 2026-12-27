@@ -1,5 +1,4 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.System;
 
@@ -7,7 +6,6 @@ namespace GameFrameX.Entity.System;
 /// 开放接口身份表
 /// </summary>
 [SugarTable(null, "开放接口身份表")]
-[PlatformTable]
 [IncrementTable]
 public class SystemOpenAccessEntity : EntityBasic
 {

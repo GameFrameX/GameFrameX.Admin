@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using GameFrameX.Core.Service.Menu;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Service.User;
 
 namespace GameFrameX.Core.Service.Application;

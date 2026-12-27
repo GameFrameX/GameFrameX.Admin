@@ -1,6 +1,5 @@
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Role.Dto;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Option;
@@ -48,7 +47,7 @@ public sealed class ApplicationMembershipPostgreSqlTests
     [SkippableFact]
     public Task ConcurrentApplicationNames_CommitOneUsableAdministratorPerRound() => RunOnPostgreSqlAsync(async host =>
     {
-        new OwnershipMigrationSchema().Complete(host.Db);
+        MainDatabaseInitializer.InstallIntegrityConstraints(host.Db);
         for (var round = 1; round <= 4; round++)
         {
             var name = $"并发应用 {round}";

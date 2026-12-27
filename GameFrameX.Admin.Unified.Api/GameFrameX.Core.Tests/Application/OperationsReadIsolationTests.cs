@@ -362,8 +362,8 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
     {
         var marker = Guid.NewGuid().ToString("N");
         var foreign = new T { IsEnabled = true }; var own = new T { IsEnabled = true };
-        typeof(T).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.SetValue(foreign, _host.ApplicationB);
-        typeof(T).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.SetValue(own, _host.ApplicationA);
+        typeof(T).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.SetValue(foreign, _host.ApplicationB);
+        typeof(T).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.SetValue(own, _host.ApplicationA);
         typeof(T).GetProperty(nameof(GameGoodsEntity.Name))!.SetValue(foreign, marker + "-foreign");
         typeof(T).GetProperty(nameof(GameGoodsEntity.Name))!.SetValue(own, marker + "-own");
         await Insert(foreign); await Insert(own);

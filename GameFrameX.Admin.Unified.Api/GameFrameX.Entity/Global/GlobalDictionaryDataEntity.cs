@@ -1,5 +1,4 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.Global;
 
@@ -7,7 +6,6 @@ namespace GameFrameX.Entity.Global;
 /// 系统字典值表
 /// </summary>
 [SugarTable(null, "系统字典值表")]
-[GlobalTable]
 [IncrementTable]
 public class GlobalDictionaryDataEntity : EntityBasic
 {

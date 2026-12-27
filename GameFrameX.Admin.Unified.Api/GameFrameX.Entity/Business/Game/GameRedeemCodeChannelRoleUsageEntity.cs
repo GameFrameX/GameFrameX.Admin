@@ -15,7 +15,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "游戏兑换码渠道角色使用累计")]
 [SugarIndex("ux_redeem_channel_role_usage", nameof(ChannelId), OrderByType.Asc, nameof(RoleId), OrderByType.Asc, true)]
-[BusinessTable]
 [IncrementTable]
 public class GameRedeemCodeChannelRoleUsageEntity : EntityBasic
 {

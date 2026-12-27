@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game.Announcement;
 /// 游戏内公告
 /// </summary>
 [SugarTable(null, "游戏内公告")]
-[BusinessTable]
 [IncrementTable]
 public class GameAnnouncementEntity : EntityBasic
 {

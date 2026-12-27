@@ -8,7 +8,6 @@ namespace GameFrameX.Entity.Business.Device;
 /// </summary>
 [SugarTable(null, "客户机器码")]
 [SugarIndex("idx_device_unique_identifier", nameof(ApplicationId), OrderByType.Asc, nameof(DeviceUniqueIdentifier), OrderByType.Asc, true)]
-[BusinessTable]
 [IncrementTable]
 public class GameAppDeviceEntity : EntityBasicSelect
 {

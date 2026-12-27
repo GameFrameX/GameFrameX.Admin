@@ -5,7 +5,6 @@ namespace GameFrameX.Entity.Log;
 /// </summary>
 [SugarTable(null, "管理员操作日志表")]
 [IncrementTable]
-[BusinessTable]
 public class LogOperationEntity : LogOperationFields
 {
 }

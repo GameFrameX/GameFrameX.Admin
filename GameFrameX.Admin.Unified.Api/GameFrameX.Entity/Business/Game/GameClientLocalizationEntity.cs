@@ -12,7 +12,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏客户端本地化配置表
 /// </summary>
 [SugarTable(null, "游戏客户端本地化配置表")]
-[BusinessTable]
 [IncrementTable]
 public class GameClientLocalizationEntity : EntityBase
 {

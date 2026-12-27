@@ -2,9 +2,9 @@ using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game.App;
 using SqlSugar;
 
-namespace GameFrameX.Core.SqlSugar.OwnershipMigration;
+namespace GameFrameX.Core.SqlSugar;
 
-/// <summary>业务应用与分包的主库引用。只在空库创建，后续启动检查目录，不自动修复历史库。</summary>
+/// <summary>业务应用与分包的主库引用。启动时补建缺失的约束并逐项核对定义，不改动既有约束。</summary>
 public static class ApplicationReferences
 {
     /// <summary>日志、历史快照、可无归属的文件和平台作业仅保留逻辑关联。</summary>
@@ -22,7 +22,7 @@ public static class ApplicationReferences
     {
         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                      .Where(t => t.IsClass && !t.IsAbstract && t.IsDefined(typeof(SugarTable), false))
-                     .Where(SqlSugarEntityBoundary.IsMainDatabaseTable).OrderBy(t => t.Name))
+                     .OrderBy(t => t.Name))
         {
             var info = db.EntityMaintenance.GetEntityInfoNoCache(type);
             var columns = info.Columns.Where(c => !c.IsIgnore).Select(c => c.DbColumnName).ToHashSet();
@@ -31,12 +31,12 @@ public static class ApplicationReferences
             var app = columns.Contains("application_id");
             if (!app && packages.Length == 0) { continue; }
             yield return new Reference(info.DbTableName, app && !Logical.Contains(type.Name) &&
-                !OwnershipMigrationSchema.AuditEntityTypes.Contains(type), packages);
+                !ApplicationOwnedEntities.AuditEntityTypes.Contains(type), packages);
         }
     }
 
-    /// <summary>使用组合外键阻止同一个包号在错误的应用下被引用。</summary>
-    public static void Ensure(ISqlSugarClient db, bool create)
+    /// <summary>使用组合外键阻止同一个包号在错误的应用下被引用；缺失即补建，已有则核对定义。</summary>
+    public static void Ensure(ISqlSugarClient db)
     {
         if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) { return; }
         var app = db.EntityMaintenance.GetEntityInfoNoCache(typeof(ApplicationEntity)).DbTableName;
@@ -44,7 +44,9 @@ public static class ApplicationReferences
         var count = 0;
         void Constraint(string table, string name, string definition)
         {
-            if (create) { db.Ado.ExecuteCommand($"ALTER TABLE \"{table}\" ADD CONSTRAINT \"{name}\" {definition}"); }
+            if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name",
+                    new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0)
+                { db.Ado.ExecuteCommand($"ALTER TABLE \"{table}\" ADD CONSTRAINT \"{name}\" {definition}"); }
             var actual = db.Ado.GetString(@"SELECT pg_get_constraintdef(oid) FROM pg_constraint
                 WHERE conrelid=to_regclass(@table) AND conname=@name AND convalidated",
                 new SugarParameter("@table", table), new SugarParameter("@name", name));
@@ -70,19 +72,6 @@ public static class ApplicationReferences
         Constraint("game_payment_config_version_entity", "uq_config_version", "UNIQUE (config_id, id)");
         Constraint("game_payment_config_version_entity", "uq_package_version", "UNIQUE (application_id, package_id, id)");
         Constraint("game_payment_config_entity", "fk_current_version", "FOREIGN KEY (id, current_version_id) REFERENCES game_payment_config_version_entity(config_id, id) ON DELETE RESTRICT");
-        // 通用状态是直连三维事实的只读投影，禁止通过旧链独立推进。
-        Constraint("game_order_entity", "ck_order_projection",
-            "CHECK (((payment_state IS NULL) OR (status =\n" +
-            "CASE\n" +
-            "    WHEN ((refund_state)::text = 'confirmed'::text) THEN 7\n" +
-            "    WHEN ((refund_state)::text = 'requested'::text) THEN 4\n" +
-            "    WHEN ((delivery_state)::text = 'settled'::text) THEN 3\n" +
-            "    WHEN ((payment_state)::text = 'closedUnpaid'::text) THEN 9\n" +
-            "    WHEN ((payment_state)::text = 'paid'::text) THEN 2\n" +
-            "    WHEN ((payment_state)::text = 'latePaid'::text) THEN 2\n" +
-            "    WHEN ((payment_state)::text = 'pendingPayment'::text) THEN 1\n" +
-            "    ELSE '-1'::integer\n" +
-            "END)))");
         Constraint("game_order_entity", "ck_mini_revision",
             "CHECK ((((pay_channel)::text <> 'wechatminigame'::text) OR ((payment_config_version_id IS NOT NULL) AND (channel_config_revision IS NOT NULL) AND (channel_config_revision = payment_config_version_id) AND (channel_config_revision > 0) AND (length((merchant_scope)::text) > 0))))");
 

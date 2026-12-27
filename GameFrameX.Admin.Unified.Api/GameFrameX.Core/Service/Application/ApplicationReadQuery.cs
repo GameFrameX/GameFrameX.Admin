@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 using GameFrameX.Core.Service.Base;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.ClientApiConfig;
 using GameFrameX.Entity.Business.Device;
 using GameFrameX.Entity.Business.Game;
@@ -16,8 +16,8 @@ namespace GameFrameX.Core.Service.Application;
 public static class ApplicationReadQuery
 {
     /// <summary>仅识别已明确直接归属、父链及应用玩家集合的实体；混合表由各自入口显式分域。</summary>
-    public static bool Supports(Type type) => OwnershipMigrationSchema.DirectEntityTypes.Contains(type)
-        && !OwnershipMigrationSchema.AuditEntityTypes.Contains(type)
+    public static bool Supports(Type type) => ApplicationOwnedEntities.DirectEntityTypes.Contains(type)
+        && !ApplicationOwnedEntities.AuditEntityTypes.Contains(type)
         || ParentApplicationMutation.Supports(type) || type == typeof(GameUserEntity) || type == typeof(GameAppPlayerProfileEntity);
 
     /// <summary>把已授权应用范围加在实体查询上；未知实体拒绝，不根据同名属性推断平台、审计或混合表归属。</summary>
@@ -35,11 +35,11 @@ public static class ApplicationReadQuery
                 : query.ClearFilter<ISafeEnabledFilter>();
         }
         query = query.Where(row => row.IsDeleted == false);
-        if (OwnershipMigrationSchema.DirectEntityTypes.Contains(typeof(T)) && !OwnershipMigrationSchema.AuditEntityTypes.Contains(typeof(T))
+        if (ApplicationOwnedEntities.DirectEntityTypes.Contains(typeof(T)) && !ApplicationOwnedEntities.AuditEntityTypes.Contains(typeof(T))
             || typeof(T) == typeof(GameAppPlayerProfileEntity))
         {
             var row = Expression.Parameter(typeof(T), "row");
-            return query.Where(Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(row, GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember), Expression.Constant(applicationId)), row));
+            return query.Where(Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(row, ApplicationOwnedEntities.ApplicationIdentifierMember), Expression.Constant(applicationId)), row));
         }
         if (typeof(T) == typeof(GameRoleEntity)) { return Cast<GameRoleEntity>(row => SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == row.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()); }
         if (typeof(T) == typeof(GameUserEntity)) { return Cast<GameUserEntity>(row => SqlFunc.Subqueryable<GameAppPlayerProfileEntity>().Where(profile => profile.UserId == row.Id && profile.ApplicationId == applicationId && profile.IsDeleted == false).Any()); }

@@ -8,7 +8,6 @@ namespace GameFrameX.Entity.Business.Game.Release;
 /// 查询入口必须带 VersionId 过滤，由外键链路保证隔离，不应被当成可跨版本扫描的应用数据。
 /// </summary>
 [SugarTable(null, "客户端资源包版本记录")]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppAssetPackageVersionHistoryEntity : EntityBasic
 {

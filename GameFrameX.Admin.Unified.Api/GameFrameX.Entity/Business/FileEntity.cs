@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business;
 /// </summary>
 [SugarTable(null, "文件表")]
 [SugarIndex("idx_file_scope_md5", nameof(StorageConfigId), OrderByType.Asc, nameof(FileScope), OrderByType.Asc, nameof(ApplicationId), OrderByType.Asc, nameof(FileMd5), OrderByType.Asc, nameof(SizeKb), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class FileEntity : EntityBasic
 {

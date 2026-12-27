@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// Game 登录票据签名 Key。
 /// </summary>
 [SugarTable(null, "Game 登录票据签名 Key")]
-[BusinessTable]
 [IncrementTable]
 public class GameLoginTicketKeyEntity : EntityBasic
 {

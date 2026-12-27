@@ -259,7 +259,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             return _db.Insertable(platform).ExecuteCommandAsync();
         }
         typeof(TApp).GetProperty(nameof(GameFrameX.Entity.Log.LogAuditFields.EventScope))!.SetValue(row, "Application");
-        typeof(TApp).GetProperty(GameFrameX.Core.SqlSugar.OwnershipMigration.OwnershipMigrationSchema.ApplicationIdentifierMember)!.SetValue(row, ReadServiceTestAuthorization.ApplicationId);
+        typeof(TApp).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.SetValue(row, ReadServiceTestAuthorization.ApplicationId);
         typeof(TApp).GetProperty(nameof(GameFrameX.Entity.Log.LogAuditFields.SourceModule))!.SetValue(row, "gameMail");
         return _db.Insertable(row).ExecuteCommandAsync();
     }

@@ -1,10 +1,8 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.Global;
 
 [SugarTable(null, "全局语言配置表")]
-[GlobalTable]
 [IncrementTable]
 public class GlobalLanguageEntity : EntityBasicSelect
 {

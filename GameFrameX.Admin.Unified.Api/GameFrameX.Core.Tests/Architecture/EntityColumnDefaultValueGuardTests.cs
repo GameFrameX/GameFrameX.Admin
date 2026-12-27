@@ -1,5 +1,5 @@
 using System.Reflection;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;
 
@@ -12,16 +12,14 @@ namespace GameFrameX.Core.Tests.Architecture;
 // gfx-doc/decisions/2026-09-11-codefirst-column-default-policy.md。
 // 322 条存量违规已于 （2026-09-11）全量补 DefaultValue 清零，基线快照文件与只减不增豁免机制随之删除；
 // 本测试自此严格断言零违规。真正可选的业务列走 IsNullable = true + C# 可空类型（bool?/int?），不进本守护范围。
-// DDL 行为回归（存量库加列不炸、老行默认值、存量 NULL 回填）由 CodeFirstSchemaEvolutionPostgresTests 连真实 PG 锁定。
-// 必填归属标识由受控迁移先可空加列、可信回填、再 NOT NULL + 正值 CHECK；不得伪造默认应用。
-// 精确范围来自产品迁移清单；真实 PG/SQLite 的缺失/零值拒绝由 OwnershipMigrationSchemaTests 覆盖。
+// 必填归属标识不得伪造默认应用；范围取自 ApplicationOwnedEntities 清单，NOT NULL 与正值 CHECK 由 MainDatabaseInitializer 在建表后落成。
 public sealed class EntityColumnDefaultValueGuardTests
 {
     [Fact]
     public void ControlledOwnershipIdentifiers_HaveNoDefaultApplication()
     {
-        foreach (var type in OwnershipMigrationSchema.DirectEntityTypes
-                     .Except(OwnershipMigrationSchema.AuditEntityTypes)
+        foreach (var type in ApplicationOwnedEntities.DirectEntityTypes
+                     .Except(ApplicationOwnedEntities.AuditEntityTypes)
                      .Concat(new[] { typeof(ApplicationMemberEntity), typeof(GameAppPlayerProfileEntity) }))
         {
             var property = type.GetProperty(nameof(GameAppPlayerProfileEntity.ApplicationId))!;
@@ -146,10 +144,10 @@ public sealed class EntityColumnDefaultValueGuardTests
             && property.Name is nameof(GamePurchaseWeChatBindingEntity.ApplicationId) or nameof(GamePurchaseWeChatBindingEntity.UserId))
             { return false; }
 
-        // 仅允许产品迁移明确负责的必填标识；其他字段与旧实体仍执行默认值政策。
+        // 仅允许应用归属清单内的必填标识；其他字段仍执行默认值政策。
         if (property.PropertyType == typeof(long)
             && (property.Name == nameof(GameAppPlayerProfileEntity.ApplicationId)
-                && (OwnershipMigrationSchema.DirectEntityTypes.Contains(entityType) && !OwnershipMigrationSchema.AuditEntityTypes.Contains(entityType)
+                && (ApplicationOwnedEntities.DirectEntityTypes.Contains(entityType) && !ApplicationOwnedEntities.AuditEntityTypes.Contains(entityType)
                     || entityType == typeof(ApplicationMemberEntity) || entityType == typeof(GameAppPlayerProfileEntity))
                 || entityType == typeof(GameAppPlayerProfileEntity) && property.Name == nameof(GameAppPlayerProfileEntity.UserId)))
         {

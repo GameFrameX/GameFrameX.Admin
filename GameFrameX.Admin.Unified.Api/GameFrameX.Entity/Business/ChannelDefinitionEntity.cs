@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business;
 /// 分包、支付与兑换码等业务通过渠道标识引用此字典。
 /// </summary>
 [SugarTable(null, "业务渠道定义表")]
-[BusinessTable]
 [IncrementTable]
 public class ChannelDefinitionEntity : ChannelDefinition
 {

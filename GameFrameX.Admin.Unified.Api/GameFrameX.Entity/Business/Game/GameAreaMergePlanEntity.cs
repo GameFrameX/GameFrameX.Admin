@@ -5,7 +5,6 @@ namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>主库合服计划及阶段报告。</summary>
 [SugarTable(null, "合服计划")]
-[BusinessTable]
 [IncrementTable]
 public class GameAreaMergePlanEntity : EntityBasic
 {

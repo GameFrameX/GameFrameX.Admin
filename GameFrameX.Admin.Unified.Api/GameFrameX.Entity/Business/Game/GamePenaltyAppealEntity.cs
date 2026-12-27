@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "申诉事实源")]
 [SugarIndex("idx_appeal_penalty", nameof(PenaltyId), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public class GamePenaltyAppealEntity : EntityBasic
 {

@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game.RemoteConfig;
 /// 客户端远程配置内容键定义表
 /// </summary>
 [SugarTable(null, "客户端远程配置内容键定义表")]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppRemoteConfigKeyEntity : EntityBasic
 {

@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.ObjectStorage;
 /// 对象存储配置。维护若干存储提供商配置，其中至多一条处于启用状态。
 /// </summary>
 [SugarTable(null, "对象存储配置")]
-[BusinessTable]
 [IncrementTable]
 public class ObjectStorageConfigEntity : EntityBasic
 {

@@ -1,5 +1,4 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Routing;
 
 namespace GameFrameX.Entity.Global;
 
@@ -10,7 +9,6 @@ namespace GameFrameX.Entity.Global;
 /// </summary>
 [SugarTable(null, "API端点权限表")]
 [SugarIndex("ux_global_api_endpoint_method_route", nameof(HttpMethod), OrderByType.Asc, nameof(RoutePath), OrderByType.Asc, true)]
-[GlobalTable]
 [IncrementTable]
 public class GlobalApiEndpointEntity : EntityBasic
 {

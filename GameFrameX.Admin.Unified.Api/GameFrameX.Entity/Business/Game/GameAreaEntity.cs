@@ -7,7 +7,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 游戏区服
 /// </summary>
 [SugarTable(null, "游戏区服")]
-[BusinessTable]
 [IncrementTable]
 public class GameAreaEntity : EntityBasicSelect
 {

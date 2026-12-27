@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business.Device;
 /// </summary>
 [SugarTable(null, "客户机器码分组")]
 [SugarIndex("idx_device_group_name", nameof(Name), OrderByType.Asc)]
-[BusinessTable]
 [IncrementTable]
 public sealed class GameAppDeviceGroupEntity : EntityBasic, ISelectFilter
 {

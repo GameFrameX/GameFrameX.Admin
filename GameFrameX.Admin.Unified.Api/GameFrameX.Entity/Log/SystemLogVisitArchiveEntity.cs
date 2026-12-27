@@ -1,5 +1,3 @@
-using GameFrameX.Entity.Routing;
-
 namespace GameFrameX.Entity.Log;
 
 /// <summary>
@@ -8,7 +6,6 @@ namespace GameFrameX.Entity.Log;
 /// </summary>
 [SugarTable(null, "平台访问日志归档表")]
 [IncrementTable]
-[PlatformTable]
 public class SystemLogVisitArchiveEntity : LogVisitFields, IArchiveTimestamped
 {
     /// <summary>

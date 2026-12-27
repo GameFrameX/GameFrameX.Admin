@@ -60,8 +60,7 @@ public class TableNameRoutingAlignmentTests
 
             if (!string.Equals(physical, qualified, StringComparison.Ordinal))
             {
-                var ownership = SqlSugarEntityBoundary.GetOwnership(entityType);
-                mismatches.Add($"{entityType.FullName} [{ownership}]: physical=\"{physical}\", qualified=\"{qualified}\"");
+                mismatches.Add($"{entityType.FullName}: physical=\"{physical}\", qualified=\"{qualified}\"");
             }
         }
 

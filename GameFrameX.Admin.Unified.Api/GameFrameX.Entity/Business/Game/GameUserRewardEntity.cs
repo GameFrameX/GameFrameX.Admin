@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// <para>token 幂等：同 token 重放必须返回相同结果（客户端响应丢失重试时补发本地奖励，防丢奖）。</para>
 /// </summary>
 [SugarTable(null, "游戏玩家奖励记录")]
-[BusinessTable]
 [IncrementTable]
 [SugarIndex("ux_game_user_reward_user_key", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, nameof(RewardKey), OrderByType.Asc, true)]
 public class GameUserRewardEntity : EntityBasicSelect

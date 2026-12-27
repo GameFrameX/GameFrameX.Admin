@@ -1,6 +1,5 @@
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Service.Role.Dto;
-using GameFrameX.Core.SqlSugar.OwnershipMigration;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Option;

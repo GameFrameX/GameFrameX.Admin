@@ -6,7 +6,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// 定时任务
 /// </summary>
 [SugarTable(null, "定时任务")]
-[BusinessTable]
 [IncrementTable]
 public class GameTimeJobEntity : EntityBasicSelect
 {

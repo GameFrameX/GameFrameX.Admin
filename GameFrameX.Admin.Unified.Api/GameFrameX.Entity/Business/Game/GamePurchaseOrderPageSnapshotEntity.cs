@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business.Game;
 /// later pages only slice that list, so additions or state changes between pages never shift pages.
 /// </remarks>
 [SugarTable(null, "玩家直连在途订单分页快照")]
-[BusinessTable]
 [SugarIndex("idx_game_purchase_order_page_snapshot_expire", nameof(ExpiresAt), OrderByType.Asc)]
 public sealed class GamePurchaseOrderPageSnapshotEntity : EntityBasic
 {

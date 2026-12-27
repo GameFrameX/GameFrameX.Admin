@@ -4,7 +4,6 @@ namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>运营父链远程操作的持久化占位。未完成表示结果待核对，禁止自动重试；保留请求快照用于人工对账。</summary>
 [SugarTable(null, "运营父链远程操作")]
-[BusinessTable]
 [SugarIndex("ix_operations_parent_mutation_target", nameof(ApplicationId), OrderByType.Asc, nameof(TargetId), OrderByType.Asc)]
 [IncrementTable]
 public sealed class OperationsParentMutationEntity : EntityBasic
