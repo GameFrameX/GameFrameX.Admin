@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 using GameFrameX.Foundation.Orm.Entity;
 using SqlSugar;
 
-public sealed record RowKey(Type EntityType, long Id);
+namespace GameFrameX.Core.Service.Base;
 
 /// <summary>
 /// 主行乐观并发守卫：以版本条件写入取代数据库行锁，项目中禁止使用任何显式数据库锁。
