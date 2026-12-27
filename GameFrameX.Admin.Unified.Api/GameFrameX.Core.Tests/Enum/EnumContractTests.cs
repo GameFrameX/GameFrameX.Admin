@@ -11,8 +11,9 @@ namespace GameFrameX.Core.Tests.Enum;
 
 public class EnumContractTests
 {
+    // 基线随已提交的履约/订单状态枚举调整（bf68dc66、5afeb7f9）推进；枚举成员或取值再有变化时须同步此哈希。
     private const string ExpectedContractSha256 =
-        "2EB1FAB59451998198E5565D3CEDBB9C59A3AFC866F75AF75A6BD54E159E3368";
+        "869B69A95CA6197FD8F9732C0C2CCFFC2D44D4FC4071FA9BAA15C46F4A3B02B4";
 
     private static readonly JsonSerializerOptions StringEnumOptions = new()
     {
