@@ -71,9 +71,15 @@ public sealed class ClientApiTokenIssuer
     /// <summary>
     /// 校验 Client API 访问令牌并返回账号 ID。
     /// </summary>
-    public Task<ClientApiTokenValidationResponse> ValidateAsync(string token) => ValidateCoreAsync(token, false);
+    public Task<ClientApiTokenValidationResponse> ValidateAsync(string token)
+    {
+        return ValidateCoreAsync(token, false);
+    }
 
-    internal Task<ClientApiTokenValidationResponse> InspectSessionAsync(string token) => ValidateCoreAsync(token, true);
+    internal Task<ClientApiTokenValidationResponse> InspectSessionAsync(string token)
+    {
+        return ValidateCoreAsync(token, true);
+    }
 
     private async Task<ClientApiTokenValidationResponse> ValidateCoreAsync(string token, bool distinguishExpiration)
     {

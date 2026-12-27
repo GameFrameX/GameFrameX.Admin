@@ -17,7 +17,13 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
     }
 
     public const string ProviderName = "wechatminigame";
-    public override string Name => ProviderName;
+    public override string Name
+    {
+        get
+        {
+            return ProviderName;
+        }
+    }
 
     private WeChatMiniGameOptions RequireSettings(long applicationId, long packageId)
     {
@@ -30,14 +36,20 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
         return settings;
     }
 
-    public override string GetPlatformId(long applicationId, long packageId) => RequireSettings(applicationId, packageId).AppId;
+    public override string GetPlatformId(long applicationId, long packageId)
+    {
+        return RequireSettings(applicationId, packageId).AppId;
+    }
 
     public sealed class Parameters
     {
         public string Code { get; init; } = string.Empty;
     }
 
-    protected override bool Validate(Parameters parameters) => ValidText(parameters.Code, 256);
+    protected override bool Validate(Parameters parameters)
+    {
+        return ValidText(parameters.Code, 256);
+    }
 
     protected override async Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId, Parameters parameters, CancellationToken cancellation)
     {

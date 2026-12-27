@@ -3,14 +3,23 @@ namespace GameFrameX.Client.Api.Services.Auth;
 public sealed class DeviceLoginProvider : GameLoginProvider<DeviceLoginProvider.Parameters>
 {
     public const string ProviderName = "device";
-    public override string Name => ProviderName;
+    public override string Name
+    {
+        get
+        {
+            return ProviderName;
+        }
+    }
 
     public sealed class Parameters
     {
         public string DeviceSecret { get; init; } = string.Empty;
     }
 
-    protected override bool Validate(Parameters parameters) => ValidText(parameters.DeviceSecret);
+    protected override bool Validate(Parameters parameters)
+    {
+        return ValidText(parameters.DeviceSecret);
+    }
 
     protected override Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId, Parameters parameters, CancellationToken cancellation)
     {

@@ -47,7 +47,10 @@ public sealed class GameSessionLogin
 
     public sealed record LoginResponse(string AccountId, string AccessToken, long ExpireTime, string ApplicationId)
     {
-        public override string ToString() => nameof(LoginResponse);
+        public override string ToString()
+        {
+            return nameof(LoginResponse);
+        }
     }
     // 登录与角色入口的线缆统一按声明名写出，不依赖字段重命名特性。
     internal static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = null };
@@ -84,8 +87,11 @@ public sealed class GameSessionLogin
         }, action);
     }
 
-    private static bool ValidName(string name) => name is { Length: > 0 and <= 64 } &&
-        name.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '_');
+    private static bool ValidName(string name)
+    {
+        return name is { Length: > 0 and <= 64 } &&
+            name.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '_');
+    }
 
     private async Task<IResult> AuthenticateAsync(HttpContext context, LoginRequest request,
         Func<GameLoginIdentityEntity, string, Task<IResult>>? action)
@@ -111,9 +117,12 @@ public sealed class GameSessionLogin
                 return Results.StatusCode(403);
             }
             var application = legacy ? packageSettings.GetValue<long>(channel) : distribution.GetValue<long>("ApplicationId");
-            bool Allowed(string name) => legacy
-                ? name == channel || name == SessionLoginProvider.ProviderName
-                : distribution.GetValue<bool>($"Providers:{name}");
+            bool Allowed(string name)
+            {
+                return legacy
+                    ? name == channel || name == SessionLoginProvider.ProviderName
+                    : distribution.GetValue<bool>($"Providers:{name}");
+            }
             if (application <= 0 || !providers.TryGetValue(request.Provider, out var adapter) ||
                 (action == null && !Allowed(request.Provider)))
             {
@@ -144,8 +153,10 @@ public sealed class GameSessionLogin
             // 保持历史主体摘要、D0/D1 标记和游戏服 loginScope；发行渠道只额外约束会话。
             var scope = $"{application}:{package}:{source}:{platform}";
             var prefix = scope + ":";
-            string SessionBinding(string subject) =>
-                Digest(prefix + subject + (source == channel ? string.Empty : ":" + channel));
+            string SessionBinding(string subject)
+            {
+                return Digest(prefix + subject + (source == channel ? string.Empty : ":" + channel));
+            }
 
             GameLoginIdentityEntity? binding;
             if (principal != null)

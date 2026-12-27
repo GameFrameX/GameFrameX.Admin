@@ -10,14 +10,23 @@ public sealed class SessionLoginProvider : GameLoginProvider<SessionLoginProvide
     }
 
     public const string ProviderName = "session";
-    public override string Name => ProviderName;
+    public override string Name
+    {
+        get
+        {
+            return ProviderName;
+        }
+    }
 
     public sealed class Parameters
     {
         public string AccessToken { get; init; } = string.Empty;
     }
 
-    protected override bool Validate(Parameters parameters) => ValidText(parameters.AccessToken);
+    protected override bool Validate(Parameters parameters)
+    {
+        return ValidText(parameters.AccessToken);
+    }
 
     protected override async Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId, Parameters parameters, CancellationToken cancellation)
     {

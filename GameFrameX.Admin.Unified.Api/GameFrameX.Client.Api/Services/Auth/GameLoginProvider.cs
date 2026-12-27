@@ -14,7 +14,10 @@ public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where 
     };
 
     public abstract string Name { get; }
-    public virtual string GetPlatformId(long applicationId, long packageId) => string.Empty;
+    public virtual string GetPlatformId(long applicationId, long packageId)
+    {
+        return string.Empty;
+    }
 
     public Task<GameLoginProof?> VerifyAsync(long applicationId, long packageId, JsonElement credential, CancellationToken cancellation)
     {
@@ -32,8 +35,10 @@ public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where 
             : Task.FromResult<GameLoginProof?>(null);
     }
 
-    protected static bool ValidText(string? value, int limit = 4096) =>
-        !string.IsNullOrWhiteSpace(value) && value.Length <= limit && !value.Any(char.IsControl);
+    protected static bool ValidText(string? value, int limit = 4096)
+    {
+        return !string.IsNullOrWhiteSpace(value) && value.Length <= limit && !value.Any(char.IsControl);
+    }
 
     protected abstract bool Validate(TCredential credential);
     protected abstract Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId,

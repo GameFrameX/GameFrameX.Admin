@@ -24,13 +24,22 @@ public sealed class GameSessionLoginTests
 {
     private sealed class FixtureLoginProvider : GameLoginProvider<FixtureLoginProvider.Parameters>
     {
-        public override string Name => "fixture";
+        public override string Name
+        {
+            get
+            {
+                return "fixture";
+            }
+        }
         public sealed class Parameters
         {
             public string Code { get; init; } = string.Empty;
             public int Region { get; init; }
         }
-        protected override bool Validate(Parameters parameters) => ValidText(parameters.Code) && parameters.Region == 7;
+        protected override bool Validate(Parameters parameters)
+        {
+            return ValidText(parameters.Code) && parameters.Region == 7;
+        }
         public int Attempts { get; private set; }
 
         protected override Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId, Parameters credential, CancellationToken cancellation)
@@ -53,9 +62,12 @@ public sealed class GameSessionLoginTests
         }
 
         public Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string appId, long userId,
-            CancellationToken cancellationToken) => Task.FromResult(WrongPayer
-                ? new WeChatMiniGameSession { OpenId = "different", SessionKey = "fixture" }
-                : sessions.GetValueOrDefault((applicationId, packageId, appId, userId)));
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(WrongPayer
+                    ? new WeChatMiniGameSession { OpenId = "different", SessionKey = "fixture" }
+                    : sessions.GetValueOrDefault((applicationId, packageId, appId, userId)));
+        }
     }
 
     private sealed class Provider : IWeChatMiniGameIdentityClient
