@@ -170,11 +170,15 @@ public sealed class RoleTemplateLifecycleTests
         }
     }
 
+    /// <summary>
+    /// 真实 PostgreSQL：撤销尚未提交时，维护按已提交的成员关系判定模板仍被持有而拒绝；撤销提交后重新维护即成功，且操作者的管理员身份由替代模板承接。
+    /// 项目不使用数据库锁，维护与撤销不互相等待，由提交后的复查保证一致性。
+    /// </summary>
     [SkippableTheory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task PostgreSQL_ConcurrentRevoke_MaintenanceRechecksAfterTemplateLock(int operation)
+    public async Task PostgreSQL_ConcurrentRevoke_MaintenanceRechecksAfterRevokeCommits(int operation)
     {
         using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
         {
@@ -190,13 +194,17 @@ public sealed class RoleTemplateLifecycleTests
                     var replacement = await revoker.SeedRoleAsync("REPLACEMENT", RoleUsageEnum.ApplicationTemplate, true);
                     await revoker.SeedMembershipAsync(application, IdentityLifecycleDatabase.Operator, original.Id);
                     await revoker.SeedMembershipAsync(application, IdentityLifecycleDatabase.Operator, replacement.Id);
+                    // 撤销尚未提交：维护按已提交的成员关系判定模板仍被持有而拒绝，不改动模板。
                     await revoker.Db.Ado.BeginTranAsync();
-                    Assert.NotNull(await revoker.Db.Queryable<RoleEntity>().Where(row => row.Id == original.Id).TranLock(DbLockType.Wait).FirstAsync());
-                    var maintenance = Task.Run(() => MaintainAsync(maintainer, original, operation));
-                    await revoker.WaitForBlockedSessionAsync(maintenance);
                     await Members(revoker).RevokeAsync(Change(application, original.Id));
+                    var rejected = await Record.ExceptionAsync(() => MaintainAsync(maintainer, original, operation));
+                    Assert.Equal(30100009, Convert.ToInt32(Assert.IsType<BusinessException>(rejected).ErrorCode));
+                    var untouched = await LoadAsync(maintainer, original.Id);
+                    Assert.Equal(original.IsEnabled, untouched.IsEnabled);
+                    Assert.Equal(original.IsApplicationAdministrator, untouched.IsApplicationAdministrator);
                     await revoker.Db.Ado.CommitTranAsync();
-                    await maintenance.WaitAsync(TimeSpan.FromSeconds(20));
+                    // 撤销提交后重新维护即成功。
+                    await MaintainAsync(maintainer, original, operation);
                     var changed = await LoadAsync(maintainer, original.Id);
                     Assert.Equal(operation == 0, changed.IsEnabled);
                     Assert.Equal(operation != 0, changed.IsApplicationAdministrator);

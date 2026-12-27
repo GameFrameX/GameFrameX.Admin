@@ -65,8 +65,8 @@ public class ApplicationService : BaseSystemService
             await _transactionRunner.ExecuteAsync(async () =>
             {
                 SystemUserBase? creator = CurrentUserContext.SuperAdmin
-                    ? await IdentityRowLock.AcquireAsync<SystemUserEntity>(_applications.Context, operatorId)
-                    : await IdentityRowLock.AcquireAsync<UserEntity>(_applications.Context, operatorId);
+                    ? await RowVersionGuard.ReadAsync<SystemUserEntity>(_applications.Context, operatorId)
+                    : await RowVersionGuard.ReadAsync<UserEntity>(_applications.Context, operatorId);
                 if (creator == null || creator.IsDeleted != false || creator.IsEnabled == false)
                 {
                     throw BusinessError.Oh(AuthErrorCode.Unauthorized);
@@ -83,7 +83,7 @@ public class ApplicationService : BaseSystemService
                                                     .Select(role => (long?)role.Id)
                                                     .FirstAsync();
                 var template = administratorRoleId is > 0
-                    ? await IdentityRowLock.AcquireAsync<RoleEntity>(_roles.Context, administratorRoleId.Value)
+                    ? await RowVersionGuard.ReadAsync<RoleEntity>(_roles.Context, administratorRoleId.Value)
                     : null;
                 if (template == null || template.Code != CommonConst.ApplicationAdministratorRole
                     || template.IsEnabled != true || template.IsDeleted != false
@@ -108,6 +108,10 @@ public class ApplicationService : BaseSystemService
                 }).ExecuteCommandAsync();
 
                 input.Id = application.Id;
+
+                // 提交前确认创建者账号与管理员模板快照未被并发修改：账号删除、模板停用或删除先提交时冲突重试，重试后复查拒绝。
+                await RowVersionGuard.ConfirmUnchangedAsync(_applications.Context, creator);
+                if (template != null) { await RowVersionGuard.ConfirmUnchangedAsync(_roles.Context, template); }
             });
         }
         catch (Exception exception) when (IsUniqueConstraintViolation(exception))

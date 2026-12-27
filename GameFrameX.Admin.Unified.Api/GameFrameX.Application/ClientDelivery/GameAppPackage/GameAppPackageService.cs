@@ -429,15 +429,16 @@ public class GameAppPackageService
                    : $"{packageName} / {packageVersion}";
     }
 
-    /// <summary>先取得所属应用主行的事务写锁，再清旧默认和写入目标分包；任何写入失败均整体回滚。</summary>
+    /// <summary>先以所属应用主行的版本条件确认串行化同应用的全部分包写入（清旧默认与写新默认之间没有并发写入），再清旧默认和写入目标分包；任何写入失败均整体回滚，版本冲突时重试。</summary>
     private Task WritePackagesAsync(long applicationId, Func<Task> write)
     {
         var database = Repository.Context;
         return new SqlSugarTransactionRunner(database).ExecuteAsync(async () =>
         {
-            var application = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<ApplicationEntity>(database, applicationId);
+            var application = await RowVersionGuard.ReadAsync<ApplicationEntity>(database, applicationId);
             if (application?.IsDeleted != false || application.IsEnabled != true)
                 { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+            await RowVersionGuard.ConfirmUnchangedAsync(database, application);
             await write();
         });
     }

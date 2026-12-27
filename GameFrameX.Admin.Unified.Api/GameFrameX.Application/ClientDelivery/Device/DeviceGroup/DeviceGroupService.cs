@@ -61,7 +61,7 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     protected override async Task OnUpdatingAsync(UpdateDeviceGroupRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/deviceGroup/update");
-        var existing = await ParentApplicationMutation.LockAsync<GameAppDeviceGroupEntity>(Repository.Context, input.Id);
+        var existing = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceGroupEntity>(Repository.Context, input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
         await EnsureDevicesExistAsync(input.DeviceIds, applicationId);
@@ -73,14 +73,15 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     protected override async Task OnUpdatedAsync(UpdateDeviceGroupRequest input, GameAppDeviceGroupEntity before, GameAppDeviceGroupEntity after)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/deviceGroup/update");
-        var existing = await ParentApplicationMutation.LockAsync<GameAppDeviceGroupEntity>(Repository.Context, after.Id);
+        // 主行已经乐观锁更新，重新读取其最新快照并核验归属；关系行的父链经父归属校验后登记到当前事务，提交前统一确认。
+        var existing = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceGroupEntity>(Repository.Context, after.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
         var oldRelations = await Repository.Context.Queryable<GameAppDeviceGroupRelationEntity>().ClearFilter()
             .Where(row => row.DeviceGroupId == after.Id).OrderBy(row => row.Id).ToListAsync();
         foreach (var relation in oldRelations)
         {
-            var locked = await ParentApplicationMutation.LockAsync<GameAppDeviceGroupRelationEntity>(Repository.Context, relation.Id);
-            await ParentApplicationMutation.ValidateAsync(Repository.Context, locked, applicationId);
+            var current = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceGroupRelationEntity>(Repository.Context, relation.Id);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, current, applicationId);
         }
         await EnsureDevicesExistAsync(input.DeviceIds, applicationId);
         //删除旧的关系
@@ -174,7 +175,8 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
 
         foreach (var id in deviceIds.Distinct().OrderBy(id => id))
         {
-            var device = await ParentApplicationMutation.LockAsync<GameAppDeviceEntity>(Repository.Context, id);
+            var device = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceEntity>(Repository.Context, id);
+            ParentSnapshots.Track(device);
             ApplicationMutationGuard.RequireSameApplication(applicationId, device.ApplicationId);
             if (device.IsEnabled == false) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         }

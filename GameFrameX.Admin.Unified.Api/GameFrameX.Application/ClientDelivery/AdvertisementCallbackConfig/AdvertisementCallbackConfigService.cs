@@ -60,13 +60,13 @@ public class AdvertisementCallbackConfigService
         var provider = NormalizeProvider(input.Provider, true);
         var packageId = await ValidatePackageAsync(input.PackageId, applicationId);
         var configJson = NormalizeConfigJson(provider, input.ConfigJson, null);
-        // 分包行锁同时串行化同包配置的唯一性检查。
 
         var entity = input.Adapt<Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity>();
         entity.Provider = provider;
         entity.PackageId = packageId;
         entity.ConfigJson = configJson;
         await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
+        // 分包主行的版本确认同时串行化同包配置的唯一性检查：并发新增在提交时冲突重试，重试后复查到重复即拒绝。
         await CheckUniqueScopeAsync(packageId, provider, null);
         // 先加密 JSON，再复用其密文。汇总列仍独立校验加密，兼容未标为敏感的字段。
         entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
@@ -194,7 +194,7 @@ public class AdvertisementCallbackConfigService
     }
 
     /// <summary>
-    /// 校验并返回配置绑定的分包 Id：必填正数，且分包必须存在并启用（与回调解析的启用校验一致）。
+    /// 校验并返回配置绑定的分包 Id：必填正数，且分包必须存在并启用（与回调解析的启用校验一致）。分包行快照登记到当前事务，提交前统一确认。
     /// </summary>
     private async Task<long> ValidatePackageAsync(long? packageId, long applicationId)
     {
@@ -203,7 +203,8 @@ public class AdvertisementCallbackConfigService
             throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageIdRequired);
         }
 
-        var package = await ParentApplicationMutation.LockAsync<GameAppPackageEntity>(_packageRepository.Context, packageId.Value);
+        var package = await ParentApplicationMutation.RequireRowAsync<GameAppPackageEntity>(_packageRepository.Context, packageId.Value);
+        ParentSnapshots.Track(package);
         ApplicationMutationGuard.RequireSameApplication(applicationId, package.ApplicationId);
         if (package.IsEnabled != true)
         {

@@ -59,12 +59,12 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         return Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(entity, ApplicationOwnedEntities.ApplicationIdentifierMember), Expression.Constant(applicationId)), entity);
     }
 
-    /// <summary>在任何业务 hook 或副作用前校验原行，软删除和跨应用行统一隐藏。</summary>
+    /// <summary>在任何业务 hook 或副作用前校验原行，软删行和跨应用行统一隐藏。</summary>
     protected async Task<T> RequireMutationEntityAsync(long id, long? applicationId)
     {
         if (HasParentApplicationOwnership && applicationId.HasValue)
         {
-            var locked = await ParentApplicationMutation.LockAsync<T>(Repository.Context, id);
+            var locked = await ParentApplicationMutation.RequireRowAsync<T>(Repository.Context, id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, locked, applicationId.Value);
             return locked;
         }
@@ -80,22 +80,30 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         return entity;
     }
 
-    /// <summary>应用归属写入及其 hooks 共用事务；外层事务由调用者负责提交或回滚。</summary>
+    /// <summary>应用归属写入及其 hooks 共用事务；外层事务由调用者负责提交或回滚。自持事务遇版本冲突时回滚后重试。</summary>
     protected async Task<TResult> InMutationTransactionAsync<TResult>(Func<Task<TResult>> mutation)
     {
         var ownsTransaction = (HasDirectApplicationOwnership || HasParentApplicationOwnership) && Repository.Context.Ado.Transaction == null;
-        if (ownsTransaction) { await Repository.Context.Ado.BeginTranAsync(); }
-        try
+        if (!ownsTransaction) { return await mutation(); }
+
+        return await OptimisticRetry.ExecuteAsync(async () =>
         {
-            var result = await mutation();
-            if (ownsTransaction) { await Repository.Context.Ado.CommitTranAsync(); }
-            return result;
-        }
-        catch
-        {
-            if (ownsTransaction) { await Repository.Context.Ado.RollbackTranAsync(); }
-            throw;
-        }
+            using var scope = ParentSnapshots.BeginScope();
+            await Repository.Context.Ado.BeginTranAsync();
+            try
+            {
+                var result = await mutation();
+                // 提交前以版本条件确认本次写入依赖的父行快照未被并发修改。
+                await ParentSnapshots.ConfirmPendingAsync(Repository.Context);
+                await Repository.Context.Ado.CommitTranAsync();
+                return result;
+            }
+            catch
+            {
+                await Repository.Context.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, OptimisticRetry.IsVersionConflict);
     }
 
     protected BaseService(SqlSugarRepository<T> repository)

@@ -146,8 +146,9 @@ public class UserService : BaseSystemService
         {
             var database = _userRepository.Context;
 
-            // 关键逻辑：先锁账号主行再读取，与并发成员授予串行化；授予方按约定同样先锁账号主行并复查账号存在，删除提交后其授予必然被拒绝。
-            var user = await IdentityRowLock.AcquireAsync<UserEntity>(database, input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+            // 关键逻辑：读取账号主行快照，软删前按快照版本确认账号未被并发修改。成员授予同样在提交前确认账号快照：
+            // 删除先提交则授予冲突重试后复查失败，授予先提交则删除在此冲突重试后清理新授予的成员关系。
+            var user = await RowVersionGuard.ReadAsync<UserEntity>(database, input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
             if (user.IsDeleted == true)
             {
                 throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
@@ -169,7 +170,8 @@ public class UserService : BaseSystemService
                                             .Select(member => new { member.ApplicationId, member.RoleId, })
                                             .ToListAsync();
 
-            // 显式软删身份主行，保留墓碑供等待中的授权事务复查，避免仓储 DeleteAsync 直接物理删除。
+            // 显式软删身份主行，保留墓碑供并发授权事务复查，避免仓储 DeleteAsync 直接物理删除；版本条件确认即软删的并发仲裁。
+            await RowVersionGuard.ConfirmUnchangedAsync(database, user);
             await database.Updateable<UserEntity>()
                           .SetColumns(account => account.IsDeleted == true)
                           .Where(account => account.Id == user.Id)

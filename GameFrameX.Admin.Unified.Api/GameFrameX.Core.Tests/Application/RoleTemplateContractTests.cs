@@ -263,14 +263,15 @@ public sealed class RoleTemplateContractTests
     }
 
     /// <summary>
-    /// 真实 PostgreSQL：另一事务按约定持有模板主行锁并授予成员，删除必须等待；授予提交后删除复查到成员并被拒绝，不留下持有已删除模板的成员关系。
+    /// 真实 PostgreSQL：另一事务在事务内先推进模板主行版本（与成员授予的版本确认一致）并授予成员，删除在版本条件确认处等待其提交；
+    /// 授予提交后删除冲突重试、复查到成员并被拒绝，不留下持有已删除模板的成员关系。
     /// </summary>
     [SkippableFact]
     public async Task Delete_OnPostgreSQL_WaitsForGrant_AndRejectsOnceMemberExists()
     {
         using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过行锁并发测试。");
+            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
             using (var holder = database!.OpenSession())
             {
                 using (var deleter = database.OpenSession())
@@ -281,7 +282,10 @@ public sealed class RoleTemplateContractTests
                     deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
 
                     await holder.Db.Ado.BeginTranAsync();
-                    Assert.NotNull(await holder.Db.Queryable<RoleEntity>().Filter(null, true).TranLock(DbLockType.Wait).Where(role => role.Id == template.Id).FirstAsync());
+                    Assert.Equal(1, await holder.Db.Updateable<RoleEntity>()
+                        .SetColumns(role => role.RowVersion == role.RowVersion + 1)
+                        .Where(role => role.Id == template.Id)
+                        .ExecuteCommandAsync());
 
                     var deletion = Task.Run(() => DeleteTemplateAsync(deleter, template.Id));
                     await holder.WaitForBlockedSessionAsync(deletion);
@@ -301,14 +305,14 @@ public sealed class RoleTemplateContractTests
     }
 
     /// <summary>
-    /// 真实 PostgreSQL：持锁方未授予成员即提交时，等待中的删除在复查后正常完成。
+    /// 真实 PostgreSQL：持写事务方未授予成员即提交时，等待中的删除冲突重试，复查后正常完成。
     /// </summary>
     [SkippableFact]
     public async Task Delete_OnPostgreSQL_ProceedsWhenLockHolderGrantsNothing()
     {
         using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过行锁并发测试。");
+            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
             using (var holder = database!.OpenSession())
             {
                 using (var deleter = database.OpenSession())
@@ -317,7 +321,10 @@ public sealed class RoleTemplateContractTests
                     deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
 
                     await holder.Db.Ado.BeginTranAsync();
-                    Assert.NotNull(await holder.Db.Queryable<RoleEntity>().Filter(null, true).TranLock(DbLockType.Wait).Where(role => role.Id == template.Id).FirstAsync());
+                    Assert.Equal(1, await holder.Db.Updateable<RoleEntity>()
+                        .SetColumns(role => role.RowVersion == role.RowVersion + 1)
+                        .Where(role => role.Id == template.Id)
+                        .ExecuteCommandAsync());
 
                     var deletion = Task.Run(() => DeleteTemplateAsync(deleter, template.Id));
                     await holder.WaitForBlockedSessionAsync(deletion);

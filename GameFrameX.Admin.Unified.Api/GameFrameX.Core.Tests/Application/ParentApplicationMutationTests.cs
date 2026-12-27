@@ -131,8 +131,12 @@ public sealed class ParentApplicationMutationTests
         finally { await fixture.DisposeAsync(); }
     }
 
+    /// <summary>
+    /// 父区服在变更读取其快照之后被迁移到其他应用并提交：变更在提交前的父行版本确认处冲突并回滚，子行保持不变。
+    /// 项目不使用数据库锁，父子互斥来自父行版本条件写入。
+    /// </summary>
     [SkippableFact]
-    public async Task Postgres_ParentOwnershipCannotChangeUntilOuterMutationTransactionEnds()
+    public async Task Postgres_ParentOwnershipChangeAfterRead_MakesMutationConflictAtCommit()
     {
         var fixture = new Fixture(true);
         try
@@ -144,44 +148,31 @@ public sealed class ParentApplicationMutationTests
             await using (var other = new Npgsql.NpgsqlConnection(db.CurrentConnectionConfig.ConnectionString))
             {
                 await other.OpenAsync();
-                await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_area_entity SET application_id=@app WHERE id=@id", other))
+                using (ParentSnapshots.BeginScope())
                 {
-                    move.Parameters.AddWithValue("app", fixture.ApplicationB);
-                    move.Parameters.AddWithValue("id", a.Area.Id);
                     await db.Ado.BeginTranAsync();
-                    Task<int>? pending = null;
                     try
                     {
                         await new Writer<GameRoleEntity>(db, "gameRole").UpdateAsync(new ChangeRequest
                             { Id = a.Role.Id, AreaId = a.Area.Id, RowVersion = a.Role.RowVersion }, fixture.ApplicationA, AuthorizationPipelineDatabase.Member);
-                        pending = move.ExecuteNonQueryAsync();
-                        await using (var observer = new Npgsql.NpgsqlConnection(db.CurrentConnectionConfig.ConnectionString))
+                        await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_area_entity SET application_id=@app, row_version = row_version + 1 WHERE id=@id", other))
                         {
-                            await observer.OpenAsync();
-                            var deadline = DateTime.UtcNow.AddSeconds(10);
-                            var waiting = false;
-                            while (DateTime.UtcNow < deadline && !pending.IsCompleted)
-                            {
-                                await using (var activity = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=@pid AND wait_event_type='Lock')", observer))
-                                {
-                                    activity.Parameters.AddWithValue("pid", other.ProcessID);
-                                    waiting = (bool)(await activity.ExecuteScalarAsync())!;
-                                    if (waiting) { break; }
-                                    await Task.Delay(20);
-                                }
-                            }
-                            Assert.True(waiting, "The parent application change must wait on the mutation's database row lock.");
+                            move.Parameters.AddWithValue("app", fixture.ApplicationB);
+                            move.Parameters.AddWithValue("id", a.Area.Id);
+                            Assert.Equal(1, await move.ExecuteNonQueryAsync());
                         }
+
+                        await Assert.ThrowsAsync<VersionExceptions>(() => ParentSnapshots.ConfirmPendingAsync(db));
                     }
                     finally
                     {
                         await db.Ado.RollbackTranAsync();
-                        if (pending != null) { Assert.Equal(1, await pending); }
                     }
-                    Assert.Equal(original, JsonSerializer.Serialize(await RowAsync<GameRoleEntity>(db, a.Role.Id)));
-                    Assert.Equal(fixture.ApplicationB, (await RowAsync<GameAreaEntity>(db, a.Area.Id)).ApplicationId);
                 }
             }
+
+            Assert.Equal(original, JsonSerializer.Serialize(await RowAsync<GameRoleEntity>(db, a.Role.Id)));
+            Assert.Equal(fixture.ApplicationB, (await RowAsync<GameAreaEntity>(db, a.Area.Id)).ApplicationId);
         }
         finally { await fixture.DisposeAsync(); }
     }

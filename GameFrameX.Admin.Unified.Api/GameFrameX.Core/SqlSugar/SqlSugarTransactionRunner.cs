@@ -1,4 +1,6 @@
-﻿namespace GameFrameX.Core.SqlSugar;
+﻿using GameFrameX.Core.Service.Base;
+
+namespace GameFrameX.Core.SqlSugar;
 
 /// <summary>
 /// SqlSugar 显式事务执行器。
@@ -35,6 +37,7 @@ public sealed class SqlSugarTransactionRunner
 
     /// <summary>
     /// 在事务中执行异步操作，返回 false 时回滚但不吞掉调用方后续异常处理。
+    /// 自持事务遇到行版本冲突时回滚后重试，由重新读取到的最新状态决定结果，取代数据库行锁的“等待后复查”。
     /// </summary>
     /// <param name="action">返回是否提交事务的操作。</param>
     public async Task ExecuteAsync(Func<Task<bool>> action)
@@ -45,29 +48,37 @@ public sealed class SqlSugarTransactionRunner
             return;
         }
 
-        var multiDatabaseClient = _sqlSugarClient.GetMultiDatabaseClient(); // SqlSugar 多库事务客户端：事务操作同步纳入全部已注册连接
-        multiDatabaseClient.BeginTran();
-        CurrentDepth.Value++;
-        try
+        await OptimisticRetry.ExecuteAsync(async () =>
         {
-            var shouldCommit = await action();
-            if (shouldCommit)
+            using var scope = ParentSnapshots.BeginScope();
+            var multiDatabaseClient = _sqlSugarClient.GetMultiDatabaseClient(); // SqlSugar 多库事务客户端：事务操作同步纳入全部已注册连接
+            multiDatabaseClient.BeginTran();
+            CurrentDepth.Value++;
+            try
             {
-                multiDatabaseClient.CommitTran();
+                var shouldCommit = await action();
+                // 提交前以版本条件确认本次写入依赖的父行快照未被并发修改。
+                await ParentSnapshots.ConfirmPendingAsync(_sqlSugarClient);
+                if (shouldCommit)
+                {
+                    multiDatabaseClient.CommitTran();
+                }
+                else
+                {
+                    multiDatabaseClient.RollbackTran();
+                }
             }
-            else
+            catch
             {
                 multiDatabaseClient.RollbackTran();
+                throw;
             }
-        }
-        catch
-        {
-            multiDatabaseClient.RollbackTran();
-            throw;
-        }
-        finally
-        {
-            CurrentDepth.Value--;
-        }
+            finally
+            {
+                CurrentDepth.Value--;
+            }
+
+            return true;
+        }, OptimisticRetry.IsVersionConflict);
     }
 }

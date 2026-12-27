@@ -104,7 +104,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
         string Address,
         Entity.Business.Game.OperationsParentMutationEntity Operation);
 
-    /// <summary>短事务内锁定角色和父区服，保存已授权请求；提交后才允许调用远端。</summary>
+    /// <summary>短事务内读取角色和父区服快照并登记父区服，保存已授权请求；提交后才允许调用远端。角色行本身不登记：远端中断时角色行保持原样，完成时按版本与归属复核。</summary>
     private async Task<PreparedRoleOperation> RequireRoleAsync(UpdateGameRoleEntityRequest input, string route, string command, object request)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
@@ -114,7 +114,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
             { throw new InvalidOperationException("Remote role operations require an independently committed claim."); }
         return await InMutationTransactionAsync(async () =>
         {
-            var role = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameRoleEntity>(Repository.Context, id);
+            var role = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameRoleEntity>(Repository.Context, id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, role, applicationId);
             if (request is PlayerSetSandBoxRequest sandbox) { sandbox.PlayerId = role.Id; }
             else { ((PlayerGetInfoRequest)request).PlayerId = role.Id; }
@@ -128,13 +128,13 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
         });
     }
 
-    /// <summary>远端明确成功后重新锁定原目标与父链；版本改变时保留待核对操作，禁止覆盖并发编辑。</summary>
+    /// <summary>远端明确成功后重新读取原目标与父链；版本改变时保留待核对操作，禁止覆盖并发编辑。</summary>
     private async Task CompleteRoleAsync(Entity.Business.Game.GameRoleEntity original,
         Entity.Business.Game.OperationsParentMutationEntity operation, Action<Entity.Business.Game.GameRoleEntity> apply)
     {
         await InMutationTransactionAsync(async () =>
         {
-            var role = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameRoleEntity>(Repository.Context, original.Id);
+            var role = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameRoleEntity>(Repository.Context, original.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, role, operation.ApplicationId);
             if (role.AreaId != original.AreaId || role.RowVersion != original.RowVersion)
                 { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "远端结果待核对，原记录已变化" }); }

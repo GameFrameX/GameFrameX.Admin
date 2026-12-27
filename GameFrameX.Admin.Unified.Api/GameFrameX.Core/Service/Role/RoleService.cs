@@ -144,8 +144,8 @@ public class RoleService : BaseSystemService
                 throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
             }
 
-            // 关键逻辑：先锁角色主行再读取，与并发成员授予、删除串行化；锁后看到的绑定关系即提交时刻的绑定关系。
-            var existingRole = await IdentityRowLock.AcquireAsync<RoleEntity>(_systemRoleRepository.Context, input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            // 关键逻辑：读取角色主行快照后校验，更新按快照版本条件提交；与并发成员授予、删除、停用冲突时重试并按最新状态复查。
+            var existingRole = await RowVersionGuard.ReadAsync<RoleEntity>(_systemRoleRepository.Context, input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
             if (existingRole.IsDeleted == true)
             {
                 throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
@@ -216,9 +216,9 @@ public class RoleService : BaseSystemService
     {
         await _transactionRunner.ExecuteAsync(async () =>
         {
-            // 关键逻辑：先锁模板主行再检查成员关系。成员授予按约定同样先锁模板主行并复查模板存在且仍为应用角色模板，
-            // 因此删除与授予并发时只有两种结果：授予先提交则删除在此被拒绝，删除先提交则授予复查失败，不会出现成员持有已删除模板。
-            var systemRole = await IdentityRowLock.AcquireAsync<RoleEntity>(_systemRoleRepository.Context, input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            // 关键逻辑：读取模板主行快照后检查成员关系，删除前按快照版本确认模板未被并发修改。成员授予同样在提交前确认模板快照，
+            // 因此删除与授予并发时只有两种结果：授予先提交则删除在此或确认时被拒绝并复查失败，删除先提交则授予复查失败，不会出现成员持有已删除模板。
+            var systemRole = await RowVersionGuard.ReadAsync<RoleEntity>(_systemRoleRepository.Context, input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
             if (systemRole.IsDeleted == true)
             {
                 throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
@@ -240,6 +240,8 @@ public class RoleService : BaseSystemService
                 throw BusinessError.Oh(RoleMenuErrorCode.RoleHeldByApplicationMember);
             }
 
+            // 版本条件确认即删除的并发仲裁：授予方先提交时此处冲突，重试后复查到成员关系被拒绝。
+            await RowVersionGuard.ConfirmUnchangedAsync(_systemRoleRepository.Context, systemRole);
             await _systemRoleRepository.DeleteAsync(systemRole);
 
             // 级联删除用户角色数据
@@ -282,7 +284,7 @@ public class RoleService : BaseSystemService
     }
 
     /// <summary>
-    /// 设置角色状态。在模板行锁内复查成员，仍承载成员的管理员模板不得停用；先替换管理员并撤销旧模板成员后再操作。
+    /// 设置角色状态。在模板行版本条件确认的保护下复查成员，仍承载成员的管理员模板不得停用；先替换管理员并撤销旧模板成员后再操作。
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
@@ -293,14 +295,16 @@ public class RoleService : BaseSystemService
         var affected = 0;
         await _transactionRunner.ExecuteAsync(async () =>
         {
-            // 与授予、更新和删除复用模板行锁；只取模板锁，不反向获取应用或账号锁。
-            var role = await IdentityRowLock.AcquireAsync<RoleEntity>(_systemRoleRepository.Context, input.Id);
+            // 与授予、更新和删除复用模板主行快照；只确认模板行，不涉及应用或账号行。
+            var role = await RowVersionGuard.ReadAsync<RoleEntity>(_systemRoleRepository.Context, input.Id);
             if (role == null || role.IsDeleted == true)
             {
                 return;
             }
 
             await EnsureAdministratorTemplateMaintainableAsync(role, role.IsApplicationAdministrator, input.IsEnabled);
+            // 版本条件确认模板未被并发修改后再停用或启用；并发授予先提交时冲突重试，重试后复查到成员被拒绝。
+            await RowVersionGuard.ConfirmUnchangedAsync(_systemRoleRepository.Context, role);
             role.IsEnabled = input.IsEnabled;
             affected = await _systemRoleRepository.AsUpdateable(role)
                                                  .UpdateColumns(u => u.IsEnabled)
@@ -313,7 +317,7 @@ public class RoleService : BaseSystemService
     }
 
     /// <summary>
-    /// 在持有模板行锁的事务中阻止已承载成员的管理员模板降级或停用，覆盖全部应用及暂时失效的成员。
+    /// 在以模板行版本条件确认的事务中阻止已承载成员的管理员模板降级或停用，覆盖全部应用及暂时失效的成员。
     /// 先为各应用授予替代管理员并撤销旧模板成员，再维护模板；不限制普通模板和未使用模板。
     /// </summary>
     /// <param name="role">锁后读取的角色模板。</param>

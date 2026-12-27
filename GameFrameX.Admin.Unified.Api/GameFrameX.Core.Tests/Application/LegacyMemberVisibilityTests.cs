@@ -270,7 +270,7 @@ public sealed class LegacyMemberVisibilityTests
     }
 
     /// <summary>
-    /// 真实 PostgreSQL：首装种子超管（is_enabled IS NULL）创建应用后在成员页可见，锁定行锁授予与管理员计数均按三值逻辑生效。
+    /// 真实 PostgreSQL：首装种子超管（is_enabled IS NULL）创建应用后在成员页可见，行版本确认式授予与管理员计数均按三值逻辑生效。
     /// 未配置 <see cref="PostgresTestDatabase.ConnectionStringEnvironmentVariable"/> 时跳过。
     /// </summary>
     [SkippableFact]

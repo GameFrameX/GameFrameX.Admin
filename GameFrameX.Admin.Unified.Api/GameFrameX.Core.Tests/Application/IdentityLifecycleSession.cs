@@ -212,7 +212,8 @@ internal sealed class IdentityLifecycleSession : IDisposable
     }
 
     /// <summary>
-    /// 等待数据库确认竞争会话被本事务阻塞，避免用固定延时把尚未执行的任务误认为正在等待行锁。
+    /// 等待数据库确认竞争会话在等待本事务未提交的行写入（版本条件更新之间的行级冲突），避免用固定延时把尚未执行的任务误认为正在等待。
+    /// 项目不使用数据库锁；此处的等待来自两个事务对同一行的写入冲突，仅用于观察时序。
     /// </summary>
     public async Task WaitForBlockedSessionAsync(Task operation)
     {
@@ -222,10 +223,10 @@ internal sealed class IdentityLifecycleSession : IDisposable
             if (operation.IsCompleted)
             {
                 await operation;
-                throw new InvalidOperationException("竞争操作未等待持锁事务便已完成。");
+                throw new InvalidOperationException("竞争操作未等待本事务的未提交写入便已完成。");
             }
 
-            // pg_stat_activity 在事务中可能复用早期统计快照；pg_locks 每次读取实时锁，能看到稍后才打开的竞争会话。
+            // pg_stat_activity 在事务中可能复用早期统计快照；pg_locks 每次读取实时状态，能看到稍后才进入等待的竞争会话。
             var blocked = await Db.Ado.GetIntAsync("SELECT COUNT(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))");
             if (blocked > 0)
             {
@@ -235,10 +236,10 @@ internal sealed class IdentityLifecycleSession : IDisposable
             await Task.Yield();
         }
 
-        // 观察失败时先释放持锁事务并收回任务，避免 Dispose 在竞争命令尚未结束时回滚连接并掩盖真正错误。
+        // 观察失败时先回滚本事务并收回任务，避免 Dispose 在竞争命令尚未结束时回滚连接并掩盖真正错误。
         await Db.Ado.RollbackTranAsync();
         await operation;
-        throw new TimeoutException("未观察到竞争会话等待当前事务的数据库锁。");
+        throw new TimeoutException("未观察到竞争会话等待当前事务的未提交写入。");
     }
 
     public void Dispose()

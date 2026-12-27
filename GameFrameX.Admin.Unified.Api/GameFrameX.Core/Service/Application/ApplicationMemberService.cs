@@ -1,4 +1,6 @@
 using GameFrameX.Core.Authorization;
+using GameFrameX.Core.SqlSugar;
+using GameFrameX.Foundation.Orm.Entity;
 using GameFrameX.Core.Service.Application.Dto;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Core.Service.Base;
@@ -13,8 +15,9 @@ namespace GameFrameX.Core.Service.Application;
 /// <remarks>
 /// Application member service: grants, adjusts and revokes member roles within a single application and lists its members.
 /// <para>成员授权每次请求直查数据库，撤销提交后被撤权账号的既有会话下一次请求即被拒绝。</para>
-/// <para>并发约定：同一应用的成员变更在同一个事务内按固定顺序加行锁——应用主行、目标账号主行、角色模板主行（Id 升序），取得锁后复查再写入。
-/// 同一应用的授予与撤销因此串行执行，“至少保留一名管理员”的检查与删除在同一事务内完成，多节点部署下同样成立。</para>
+/// <para>并发约定：同一应用的成员变更在同一个事务内读取应用主行、目标账号主行、角色模板主行（Id 升序）的快照，复查后写入，
+/// 提交前按版本条件确认各快照未被并发修改；冲突方回滚重试并按最新状态复查。同一应用的授予与撤销因此串行生效，
+/// “至少保留一名管理员”的检查与删除在同一事务内完成，多节点部署下同样成立，全程不使用数据库锁。</para>
 /// </remarks>
 [ApiDescriptionSettings(Order = 441)]
 public class ApplicationMemberService : BaseSystemService
@@ -63,8 +66,10 @@ public class ApplicationMemberService : BaseSystemService
         var roleIds = NormalizeRoleIds(input.RoleIds);
         await ExecuteMemberTransactionAsync(async () =>
         {
-            var application = await LockApplicationAsync(input.ApplicationId);
-            // 取得应用锁后复查操作者：其管理员身份可能已被并发撤销。
+            var application = await RequireApplicationAsync(input.ApplicationId);
+            // 立即以快照版本认领应用主行：并发的同应用成员变更在此等待先到者提交，随后冲突重试并按最新成员关系复查。
+            await RowVersionGuard.ConfirmUnchangedAsync(_db, application);
+            // 读取应用快照后复查操作者：其管理员身份可能已被并发撤销。
             RequireAdministrator(await _applicationAuthorization.RequireMemberRolesAsync(CurrentUserContext.UserId, application.Id));
             BindAuditScope(application.Id);
             if (roleIds.Count == 0)
@@ -72,20 +77,17 @@ public class ApplicationMemberService : BaseSystemService
                 throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
 
-            // 关键逻辑：锁定并复查目标账号。账号删除方先改账号主行时，本事务等待后复查为不存在；本事务先取得锁时，删除方随后的清理必然看到本次授予的成员关系。
-            if (!await LockAccountAsync(input.UserId))
-            {
-                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-            }
+            // 关键逻辑：读取并复查目标账号快照。账号删除方先提交时复查为不存在；本事务先提交时，删除方随后的清理必然看到本次授予的成员关系。
+            var account = await ReadAccountAsync(input.UserId) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
             // 关键逻辑：只允许仍然有效的应用角色模板，平台角色、已停用或已删除的模板不得经成员关系获得应用内效力。
-            var templates = await LockTemplatesAsync(roleIds);
+            var templates = await ReadTemplatesAsync(roleIds);
             if (templates.Count != roleIds.Count)
             {
                 throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
             }
 
-            // 重复授予按幂等处理：已存在的成员关系保持不变。应用锁使并发重复授予串行执行，唯一索引只作最后兜底。
+            // 重复授予按幂等处理：已存在的成员关系保持不变。应用主行的版本确认使并发重复授予串行生效，唯一索引只作最后兜底。
             var existingRoleIds = await _members.AsQueryable()
                                                 .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId)
                                                 .Select(member => member.RoleId)
@@ -101,6 +103,13 @@ public class ApplicationMemberService : BaseSystemService
             if (rows.Count > 0)
             {
                 await _members.AsInsertable(rows).ExecuteCommandAsync();
+            }
+
+            // 提交前确认账号与各模板快照未被并发修改，任一冲突即回滚重试。
+            await RowVersionGuard.ConfirmUnchangedAsync(_db, account);
+            foreach (var template in templates)
+            {
+                await RowVersionGuard.ConfirmUnchangedAsync(_db, template);
             }
         });
     }
@@ -124,7 +133,9 @@ public class ApplicationMemberService : BaseSystemService
         var roleIds = NormalizeRoleIds(input.RoleIds);
         await ExecuteMemberTransactionAsync(async () =>
         {
-            var application = await LockApplicationAsync(input.ApplicationId);
+            var application = await RequireApplicationAsync(input.ApplicationId);
+            // 立即以快照版本认领应用主行：并发的同应用成员变更在此等待先到者提交，随后冲突重试并按最新成员关系复查。
+            await RowVersionGuard.ConfirmUnchangedAsync(_db, application);
             RequireAdministrator(await _applicationAuthorization.RequireMemberRolesAsync(CurrentUserContext.UserId, application.Id));
             BindAuditScope(application.Id);
             var targetRoleIds = await _members.AsQueryable()
@@ -137,8 +148,8 @@ public class ApplicationMemberService : BaseSystemService
                 return;
             }
 
-            // 关键逻辑：每个应用至少保留一名仍然有效的管理员，否则后续无人可以补授。检查与删除在同一事务内、持有应用锁时进行：
-            // 两名管理员并发互相撤销时，后到者等待前者的提交，随后复查到只剩一名管理员并被拒绝。
+            // 关键逻辑：每个应用至少保留一名仍然有效的管理员，否则后续无人可以补授。检查与删除在同一事务内进行，提交前确认应用主行快照未变：
+            // 两名管理员并发互相撤销时，后提交者冲突重试，重试后复查到只剩一名管理员并被拒绝。
             var administratorRoleIds = await _roles.AsQueryable()
                                                     .Where(role => role.IsApplicationAdministrator
                                                                    && role.Usage == RoleUsageEnum.ApplicationTemplate
@@ -284,73 +295,66 @@ public class ApplicationMemberService : BaseSystemService
     }
 
     /// <summary>
-    /// 在事务内锁定应用主行并复查其存在且启用。同一应用的全部成员变更都先取得这把行锁，因而串行执行。
+    /// 在事务内读取应用主行快照并复查其存在且启用。同一应用的全部成员变更都在提交前确认该快照未被并发修改，因而串行生效。
     /// </summary>
     /// <remarks>
-    /// Locks the application row inside the transaction and re-checks that it exists and is enabled. Every membership change of an application takes this row lock first and is therefore serialized.
-    /// <para>SQLite 没有行锁：以应用主行的空更新取得数据库写锁，效果等同于把本事务排在其他写事务之后，不依赖进程内锁。</para>
+    /// Reads the application row inside the transaction and re-checks that it exists and is enabled. Every membership change of an application
+    /// confirms this snapshot with a version-conditional write before committing, so changes to the same application serialize without database locks.
     /// </remarks>
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">应用不存在或已停用时抛出 / Thrown when the application is missing or disabled</exception>
-    private async Task<ApplicationEntity> LockApplicationAsync(long applicationId)
+    private async Task<ApplicationEntity> RequireApplicationAsync(long applicationId)
     {
         if (applicationId <= 0)
         {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
-        var db = _members.Context;
-        if (db.CurrentConnectionConfig.DbType == DbType.Sqlite)
+        var application = await RowVersionGuard.ReadAsync<ApplicationEntity>(_db, applicationId);
+        if (application == null || application.IsEnabled != true || application.IsDeleted != false)
         {
-            var table = db.EntityMaintenance.GetTableName<ApplicationEntity>();
-            var idColumn = db.EntityMaintenance.GetDbColumnName<ApplicationEntity>(nameof(ApplicationEntity.Id));
-            await db.Ado.ExecuteCommandAsync($"UPDATE {table} SET {idColumn} = {idColumn} WHERE {idColumn} = @applicationId", new SugarParameter("@applicationId", applicationId));
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
 
-        var application = await WithRowLock(_applications.AsQueryable()
-                                                      .Where(item => item.Id == applicationId && item.IsEnabled == true && item.IsDeleted == false))
-                                      .FirstAsync();
-        return application ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        return application;
     }
 
     /// <summary>
-    /// 在事务内锁定目标账号主行并复查其存在、启用且未删除。业务管理员与超级管理员分属两张账号表。
+    /// 在事务内读取目标账号主行快照并复查其存在、启用且未删除。业务管理员与超级管理员分属两张账号表。
     /// </summary>
     /// <remarks>
-    /// Locks the target account row inside the transaction and re-checks that it exists, is enabled and is not deleted. Business administrators and super administrators live in separate account tables.
+    /// Reads the target account row inside the transaction and re-checks that it exists, is enabled and is not deleted. Business administrators and super administrators live in separate account tables.
     /// <para>启用列为 NULL 表示未显式停用，与登录及全局启用过滤器的口径一致（存量种子超管即为此形态）。</para>
     /// </remarks>
-    /// <returns>账号有效为 <c>true</c> / <c>true</c> when the account is effective</returns>
-    private async Task<bool> LockAccountAsync(long userId)
+    /// <returns>账号主行快照，账号无效时为 null / The account row snapshot, or null when the account is not effective</returns>
+    private async Task<EntityBase?> ReadAccountAsync(long userId)
     {
         // 关键逻辑：启用列按三值逻辑显式判断，NULL 不能写成 IsEnabled == true（NULL 比较结果为 unknown，会把合法账号判为不存在）。
-        return await WithRowLock(_users.AsQueryable().Where(user => user.Id == userId && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)).FirstAsync() != null
-               || await WithRowLock(_superAdministrators.AsQueryable().Where(user => user.Id == userId && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)).FirstAsync() != null;
+        var user = await RowVersionGuard.ReadAsync<UserEntity>(_db, userId);
+        if (user != null && user.IsDeleted == false && (user.IsEnabled == true || user.IsEnabled == null))
+        {
+            return user;
+        }
+
+        var superAdministrator = await RowVersionGuard.ReadAsync<SystemUserEntity>(_db, userId);
+        return superAdministrator != null && superAdministrator.IsDeleted == false && (superAdministrator.IsEnabled == true || superAdministrator.IsEnabled == null)
+            ? superAdministrator
+            : null;
     }
 
     /// <summary>
-    /// 在事务内按 Id 升序逐个锁定角色模板主行，只返回仍然有效的应用角色模板。
+    /// 在事务内按 Id 升序逐个读取角色模板主行快照，只返回仍然有效的应用角色模板。
     /// </summary>
     /// <remarks>
-    /// Locks the role template rows one by one in ascending id order inside the transaction and returns only the templates that are still effective.
-    /// <para>固定顺序避免两个事务以相反顺序锁定同一组模板而死锁；模板被删除或停用时，等待后复查为失效，授予整批拒绝。</para>
+    /// Reads the role template rows in ascending id order inside the transaction and returns only the templates that are still effective.
+    /// <para>固定顺序确认各模板快照；模板被删除或停用时，授予在提交前冲突重试，重试后复查为失效，整批拒绝。</para>
     /// </remarks>
-    private async Task<List<ApplicationMemberRole>> LockTemplatesAsync(List<long> roleIds)
+    private async Task<List<RoleEntity>> ReadTemplatesAsync(List<long> roleIds)
     {
-        var templates = new List<ApplicationMemberRole>();
+        var templates = new List<RoleEntity>();
         foreach (var roleId in roleIds.OrderBy(id => id))
         {
-            var template = await WithRowLock(_roles.AsQueryable()
-                                                .Where(role => role.Id == roleId
-                                                               && role.Usage == RoleUsageEnum.ApplicationTemplate
-                                                               && role.IsEnabled == true
-                                                               && role.IsDeleted == false))
-                                     .Select(role => new ApplicationMemberRole
-                                     {
-                                         RoleId = role.Id,
-                                         IsApplicationAdministrator = role.IsApplicationAdministrator,
-                                     })
-                                     .FirstAsync();
-            if (template != null)
+            var template = await RowVersionGuard.ReadAsync<RoleEntity>(_db, roleId);
+            if (template != null && template.Usage == RoleUsageEnum.ApplicationTemplate && template.IsEnabled == true && template.IsDeleted == false)
             {
                 templates.Add(template);
             }
@@ -388,37 +392,32 @@ public class ApplicationMemberService : BaseSystemService
         return businessUserIds.Concat(superAdministratorIds).ToList();
     }
 
-    /// <summary>
-    /// 为查询附加行锁。PostgreSQL 等支持行锁的数据库使用 <c>FOR UPDATE</c> 等待提交；SQLite 没有行锁，已由应用主行写锁串行化，不再附加。
-    /// </summary>
-    /// <remarks>
-    /// Attaches a row lock to a query. Databases with row locks such as PostgreSQL wait with <c>FOR UPDATE</c>; SQLite has no row locks and is already serialized by the application row write lock.
-    /// </remarks>
-    private ISugarQueryable<TEntity> WithRowLock<TEntity>(ISugarQueryable<TEntity> query) where TEntity : class, new()
-    {
-        return _members.Context.CurrentConnectionConfig.DbType == DbType.Sqlite ? query : query.TranLock(DbLockType.Wait);
-    }
 
     private async Task ExecuteMemberTransactionAsync(Func<Task> action)
     {
-        // 外层事务归调用方提交；独立调用只管理本仓储连接，行锁和写入始终属于同一事务。
+        // 外层事务归调用方提交；独立调用只管理本仓储连接，快照确认和写入始终属于同一事务。
         if (_db.Ado.Transaction != null)
         {
             await action();
             return;
         }
 
-        await _db.Ado.BeginTranAsync();
-        try
+        // 版本冲突时回滚后重试，由重新读取到的最新成员关系决定结果。
+        await OptimisticRetry.ExecuteAsync(async () =>
         {
-            await action();
-            await _db.Ado.CommitTranAsync();
-        }
-        catch
-        {
-            await _db.Ado.RollbackTranAsync();
-            throw;
-        }
+            await _db.Ado.BeginTranAsync();
+            try
+            {
+                await action();
+                await _db.Ado.CommitTranAsync();
+                return true;
+            }
+            catch
+            {
+                await _db.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, OptimisticRetry.IsVersionConflict);
     }
 
     /// <summary>

@@ -185,10 +185,11 @@ public class GameTimeJobDispatchJob : IJob
 
                     if (row.IsOnce && row.Id > 0)
                     {
+                        // 成功执行期间邮件认领会以版本条件确认指令行（RowVersion 随之递增），因此只按指令版本与邮件归属判定指令未被改写。
                         var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameTimeJobEntity>>();
                         var removed = await repository.Context.Deleteable<GameTimeJobEntity>()
                             .Where(item => item.Id == row.Id && item.ApplicationId == applicationId
-                                && item.InstructionVersion == row.InstructionVersion && item.IsOnce && item.RowVersion == row.RowVersion && item.MailId == row.MailId)
+                                && item.InstructionVersion == row.InstructionVersion && item.IsOnce && item.MailId == row.MailId)
                             .ExecuteCommandAsync();
                         if (removed == 1)
                         {

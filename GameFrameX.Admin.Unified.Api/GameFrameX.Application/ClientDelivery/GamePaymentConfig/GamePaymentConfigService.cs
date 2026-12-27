@@ -30,10 +30,42 @@ public class GamePaymentConfigService
         _schemaProvider = schemaProvider;
     }
 
-    private async Task LockApplicationAsync(long applicationId)
+    /// <summary>核验应用启用，并把分包主行快照登记到当前事务：支付配置的发布、更新、移除与分包模式变更在提交时以版本条件互斥。</summary>
+    private async Task RequireApplicationAsync(long applicationId, long? packageId)
     {
-        var app = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<Entity.Business.ApplicationEntity>(Repository.Context, applicationId);
-        if (app?.IsEnabled != true || app.IsDeleted != false) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        var app = await RowVersionGuard.ReadAsync<Entity.Business.ApplicationEntity>(Repository.Context, applicationId);
+        if (app?.IsDeleted != false || app.IsEnabled != true) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (packageId is > 0)
+            { ParentSnapshots.Track(await ParentApplicationMutation.RequireRowAsync<GameAppPackageEntity>(Repository.Context, packageId.Value)); }
+    }
+
+    /// <summary>支付配置写入事务：分包主行快照在提交前以版本条件确认，版本冲突时回滚重试；重试后仍失败按原语义折算为并发冲突提示。</summary>
+    private async Task RunConfigTransactionAsync(Func<Task> action, string failureMessage)
+    {
+        try
+        {
+            await OptimisticRetry.ExecuteAsync(async () =>
+            {
+                using var scope = ParentSnapshots.BeginScope();
+                await Repository.Context.Ado.BeginTranAsync();
+                try
+                {
+                    await action();
+                    await ParentSnapshots.ConfirmPendingAsync(Repository.Context);
+                    await Repository.Context.Ado.CommitTranAsync();
+                    return true;
+                }
+                catch
+                {
+                    await Repository.Context.Ado.RollbackTranAsync();
+                    throw;
+                }
+            }, OptimisticRetry.IsVersionConflict);
+        }
+        catch (Exception)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, failureMessage);
+        }
     }
 
     /// <summary>移除前复核所有版本的订单引用，和分包模式变更串行化。</summary>
@@ -45,9 +77,9 @@ public class GamePaymentConfigService
         var app = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/delete");
         await new SqlSugarTransactionRunner(Repository.Context).ExecuteAsync(async () =>
         {
-            await LockApplicationAsync(app);
             var entity = await Repository.GetFirstAsync(c => c.Id == input.Id && c.ApplicationId == app)
                 ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            await RequireApplicationAsync(app, entity.PackageId);
             await PaymentConfigRetirement.RetireAsync(Repository.Context, app, entity.PackageId, entity.Id, input.RowVersion);
             return true;
         });
@@ -89,9 +121,9 @@ public class GamePaymentConfigService
         entity.IsEnabled = true;
         // C371：校验通过后（明文形态）、落库之前做渠道 schema 驱动的敏感字段级加密
         entity.ConfigJson = PaymentConfigCrypto.EncryptConfigJson(payChannel, input.ConfigJson);
-        var transaction = await Repository.Context.Ado.UseTranAsync(async () =>
+        await RunConfigTransactionAsync(async () =>
         {
-            await LockApplicationAsync(applicationId);
+            await RequireApplicationAsync(applicationId, scope.PackageId);
             await ValidateScopeAsync(scope.PackageId, applicationId);
             var retired = await Repository.AsQueryable().ClearFilter().FirstAsync(c => c.ApplicationId == applicationId &&
                 c.PackageId == entity.PackageId && c.PayChannel == payChannel && c.IsSandbox == input.IsSandbox && c.IsDeleted == true);
@@ -105,8 +137,7 @@ public class GamePaymentConfigService
                     .Where(c => c.Id == retired.Id && c.IsDeleted == true).ExecuteCommandAsync();
             }
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
-        });
-        if (!transaction.IsSuccess) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "支付配置发布失败，请核对商户身份及分包"); }
+        }, "支付配置发布失败，请核对商户身份及分包");
         entity.ConfigJson = SensitiveFieldMask.MaskValue;
         return entity.Adapt<GamePaymentConfigResponse>();
     }
@@ -144,9 +175,9 @@ public class GamePaymentConfigService
         entity.ConfigJson = PaymentConfigCrypto.EncryptConfigJson(payChannel, input.ConfigJson);
         entity.RowVersion = input.RowVersion ?? entity.RowVersion;
 
-        var transaction = await Repository.Context.Ado.UseTranAsync(async () =>
+        await RunConfigTransactionAsync(async () =>
         {
-            await LockApplicationAsync(applicationId);
+            await RequireApplicationAsync(applicationId, scope.PackageId);
             await ValidateScopeAsync(scope.PackageId, applicationId);
             await Repository.AsUpdateable(entity)
                         .UpdateColumns(e => new
@@ -159,8 +190,7 @@ public class GamePaymentConfigService
                         })
                         .ExecuteCommandWithOptLockAsync(true);
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
-        });
-        if (!transaction.IsSuccess) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "版本发布失败，请刷新并核对配置维度"); }
+        }, "版本发布失败，请刷新并核对配置维度");
     }
 
     /// <summary>

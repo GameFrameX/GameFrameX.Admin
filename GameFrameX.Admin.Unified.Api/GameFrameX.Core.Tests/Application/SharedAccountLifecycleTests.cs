@@ -14,7 +14,7 @@ using Xunit;
 namespace GameFrameX.Core.Tests.Application;
 
 /// <summary>
-/// 共享后台账号删除的事务一致性、并发串行化与分域留痕（C409-R05）。SQLite 覆盖功能与原子性，真实 PostgreSQL 覆盖行锁与跨会话竞争。
+/// 共享后台账号删除的事务一致性、并发串行化与分域留痕（C409-R05）。SQLite 覆盖功能与原子性，真实 PostgreSQL 覆盖行版本条件确认下的跨会话竞争。
 /// </summary>
 [Collection("MenuSeedCatalog")]
 public sealed class SharedAccountLifecycleTests
@@ -147,14 +147,14 @@ public sealed class SharedAccountLifecycleTests
     }
 
     /// <summary>
-    /// 真实 PostgreSQL：两个会话并发删除同一账号，行锁使后到者在提交后复查到“已删除”，只有一个成功、只留一条全局事件。
+    /// 真实 PostgreSQL：两个会话并发删除同一账号，后提交者在版本条件确认处冲突，重试后复查到“已删除”，只有一个成功、只留一条全局事件。
     /// </summary>
     [SkippableFact]
     public async Task Delete_ConcurrentSessionsOnPostgreSQL_SucceedsOnce()
     {
         using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过行锁并发测试。");
+            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
             using (var first = database!.OpenSession())
             {
                 using (var second = database.OpenSession())
@@ -177,14 +177,15 @@ public sealed class SharedAccountLifecycleTests
     }
 
     /// <summary>
-    /// 真实 PostgreSQL：另一事务按约定先持有账号主行锁并写入一条新授权，删除必须等待其提交，提交后的授权同样被作废并留痕。
+    /// 真实 PostgreSQL：另一事务在事务内先推进账号主行版本并写入一条新授权（与成员授予提交前的版本确认一致），删除在版本条件确认处等待其提交；
+    /// 提交后删除冲突重试，重新读取到的授权同样被作废并留痕。
     /// </summary>
     [SkippableFact]
-    public async Task Delete_WaitsForAccountRowLock_AndRevokesMembershipGrantedBeforeIt()
+    public async Task Delete_WaitsForAccountRowVersionAdvance_AndRevokesMembershipGrantedBeforeIt()
     {
         using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过行锁并发测试。");
+            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
             using (var holder = database!.OpenSession())
             {
                 using (var deleter = database.OpenSession())
@@ -195,8 +196,11 @@ public sealed class SharedAccountLifecycleTests
                     deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
 
                     await holder.Db.Ado.BeginTranAsync();
-                    var locked = await holder.Db.Queryable<UserEntity>().Filter(null, true).TranLock(DbLockType.Wait).Where(user => user.Id == SharedAccount).FirstAsync();
-                    Assert.NotNull(locked);
+                    var advanced = await holder.Db.Updateable<UserEntity>()
+                                            .SetColumns(user => user.RowVersion == user.RowVersion + 1)
+                                            .Where(user => user.Id == SharedAccount)
+                                            .ExecuteCommandAsync();
+                    Assert.Equal(1, advanced);
 
                     var deletion = Task.Run(() => deleter.Users.DeleteUserAsync(new DeleteUserRequest { Id = SharedAccount, }));
                     await holder.WaitForBlockedSessionAsync(deletion);

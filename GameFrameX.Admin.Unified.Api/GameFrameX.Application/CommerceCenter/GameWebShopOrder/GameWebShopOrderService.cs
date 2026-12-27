@@ -66,7 +66,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     }
 
     /// <summary>
-    /// 补发仅依据事务内锁定的原订单及本应用父链构造请求；先提交操作占位，再请求远端，结果未知保留待核对且不自动重发。
+    /// 补发仅依据事务内读取并在提交前以版本条件确认的原订单及本应用父链构造请求；先提交操作占位，再请求远端，结果未知保留待核对且不自动重发。
     /// </summary>
     /// <param name="input"></param>
     [HttpPost]
@@ -78,7 +78,8 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
             { throw new InvalidOperationException("Order delivery requires an independently committed claim."); }
         var prepared = await InMutationTransactionAsync(async () =>
         {
-        var entity = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
+        var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
+        ParentSnapshots.Track(entity);
         await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
         if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
             { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" }); }
@@ -117,7 +118,8 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
         }
         foreach (var goodsId in goodsIds.OrderBy(id => id))
         {
-            var good = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameGoodsEntity>(Repository.Context, goodsId);
+            var good = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameGoodsEntity>(Repository.Context, goodsId);
+            ParentSnapshots.Track(good);
             GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, good.ApplicationId);
             goodsDict[goodsId] = good;
         }
@@ -158,7 +160,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
         {
             await InMutationTransactionAsync(async () =>
             {
-                var entity = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, prepared.Entity.Id);
+                var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, prepared.Entity.Id);
                 await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
                 if (entity.AreaId != prepared.Entity.AreaId || entity.RowVersion != prepared.Entity.RowVersion)
                     { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "发货结果待核对，原记录已变化" }); }

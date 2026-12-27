@@ -38,7 +38,7 @@ public class GameTimeJobService
         return entity.Adapt<GameTimeJobResponse>();
     }
 
-    /// <summary>修改仅限已授权应用，锁定当前指令，将实际编辑者和递增版本随新指令一起提交。</summary>
+    /// <summary>修改仅限已授权应用；指令行按乐观锁更新，递增版本以更新后的最新行为准随新指令一起提交。</summary>
     [HttpPost(CrudActionRoutes.Update)]
     [DisplayName("更新定时任务")]
     public override async Task UpdateAsync(UpdateGameTimeJobEntityRequest input)
@@ -46,13 +46,16 @@ public class GameTimeJobService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/update");
         await new SqlSugarTransactionRunner(Repository.Context).ExecuteAsync(async () =>
         {
-            var existing = await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<GameTimeJobEntity>(Repository.Context, input.Id);
+            var existing = await RowVersionGuard.ReadAsync<GameTimeJobEntity>(Repository.Context, input.Id)
+                           ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             ApplicationMutationGuard.RequireSameApplication(applicationId, existing?.ApplicationId);
             input.MailId ??= existing!.MailId;
             await RequireMailAsync(applicationId, input.MailId.Value);
             await base.UpdateAsync(input);
             var submitter = new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).UserId;
-            var version = checked(Math.Max(existing.InstructionVersion ?? 1, 1L) + 1);
+            // 以乐观锁更新后的最新行递增指令版本，避免基于读取时的旧快照计算。
+            var current = await Repository.Context.Queryable<GameTimeJobEntity>().Filter(null, true).Where(row => row.Id == input.Id).FirstAsync();
+            var version = checked(Math.Max(current!.InstructionVersion ?? 1, 1L) + 1);
             await Repository.AsUpdateable().SetColumns(row => new GameTimeJobEntity
                 { SubmittedBy = submitter, InstructionVersion = version, Source = "Manual" }).Where(row => row.Id == input.Id).ExecuteCommandAsync();
         });

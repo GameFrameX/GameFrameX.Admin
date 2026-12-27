@@ -105,8 +105,8 @@ public class GameOnlineConfigRolloutService : IAdminApiController
             PublishedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         };
         await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, applicationId);
-        await LockSourceAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
-        await LockPublishedAsync(entity, applicationId);
+        await RequireSourceAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
+        await RequirePublishedAsync(entity, applicationId, track: true);
         await EnsureConfigSourceAsync(input.ConfigKind, input.ConfigKey);
         entity.ConfigVersion = await AllocateConfigVersionAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
         var operation = await OperationsParentMutation.ClaimAsync(_repository.Context, applicationId, long.Parse(entity.ConfigKey),
@@ -143,7 +143,8 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
-        target = await ParentApplicationMutation.LockAsync<GameOnlineConfigRolloutEntity>(_repository.Context, target.Id);
+        target = await ParentApplicationMutation.RequireRowAsync<GameOnlineConfigRolloutEntity>(_repository.Context, target.Id);
+        ParentSnapshots.Track(target);
         await ParentApplicationMutation.ValidateAsync(_repository.Context, target, applicationId);
         if (target.ConfigKind != input.ConfigKind || target.ConfigKey != configKey
             || target.ConfigVersion != input.TargetVersion)
@@ -167,8 +168,8 @@ public class GameOnlineConfigRolloutService : IAdminApiController
             PublishedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         };
         await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, applicationId);
-        await LockSourceAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
-        await LockPublishedAsync(entity, applicationId);
+        await RequireSourceAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
+        await RequirePublishedAsync(entity, applicationId, track: true);
         await EnsureConfigSourceAsync(input.ConfigKind, input.ConfigKey);
         entity.ConfigVersion = await AllocateConfigVersionAsync(entity.ConfigKind, entity.ConfigKey, applicationId);
         var operation = await OperationsParentMutation.ClaimAsync(_repository.Context, applicationId, long.Parse(entity.ConfigKey),
@@ -224,7 +225,8 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     /// </summary>
     private async Task<GameOnlinePlayerSegmentEntity> EnsureSegmentSyncedAsync(long segmentId, long applicationId)
     {
-        var segment = await ParentApplicationMutation.LockAsync<GameOnlinePlayerSegmentEntity>(_repository.Context, segmentId);
+        var segment = await ParentApplicationMutation.RequireRowAsync<GameOnlinePlayerSegmentEntity>(_repository.Context, segmentId);
+        ParentSnapshots.Track(segment);
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, segment.ApplicationId);
 
         if (segment.SyncStatus != OnlinePlayerSegmentSyncStatus.Synced)
@@ -236,7 +238,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         return segment;
     }
 
-    /// <summary>持有来源行锁时分配应用内配置版本，发布与回滚共用序列。</summary>
+    /// <summary>分配应用内配置版本，发布与回滚共用序列；来源行快照在提交前的版本确认串行化同一配置的版本分配，冲突方回滚重试后重新分配。</summary>
     private async Task<int> AllocateConfigVersionAsync(OnlineConfigRolloutKind kind, string configKey, long applicationId)
     {
         var maxVersion = await _repository.AsQueryable()
@@ -246,19 +248,19 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         return maxVersion + 1;
     }
 
-    /// <summary>回执确认在短事务内重锁原版本与父链，原行未变化才写生效状态及替代历史版本。</summary>
+    /// <summary>回执确认在短事务内重读原版本与父链并确认未被并发修改，原行未变化才写生效状态及替代历史版本。</summary>
     private async Task ConfirmDispatchedAsync(GameOnlineConfigRolloutEntity original, string? confirmVersion,
         Entity.Business.Game.OperationsParentMutationEntity operation)
     {
         await InTransactionAsync(async () =>
         {
-            var entity = await ParentApplicationMutation.LockAsync<GameOnlineConfigRolloutEntity>(_repository.Context, original.Id);
+            var entity = await ParentApplicationMutation.RequireRowAsync<GameOnlineConfigRolloutEntity>(_repository.Context, original.Id);
             await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, operation.ApplicationId);
             if (entity.RowVersion != original.RowVersion || entity.ServerId != original.ServerId || entity.SegmentId != original.SegmentId
                 || entity.ConfigKind != original.ConfigKind || entity.ConfigKey != original.ConfigKey || entity.Status != OnlineConfigRolloutStatus.Dispatching)
                 { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "下发结果待核对，原版本已变化" }); }
-            await LockSourceAsync(entity.ConfigKind, entity.ConfigKey, operation.ApplicationId);
-            var previous = await LockPublishedAsync(entity, operation.ApplicationId);
+            await RequireSourceAsync(entity.ConfigKind, entity.ConfigKey, operation.ApplicationId);
+            var previous = await RequirePublishedAsync(entity, operation.ApplicationId, track: false);
             foreach (var row in previous)
             {
                 row.Status = OnlineConfigRolloutStatus.RolledBack;
@@ -276,26 +278,28 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         });
     }
 
-    /// <summary>在远端调用前及确认时校验所有将被替代的版本，避免发现无效历史父链之前已经发送。</summary>
-    private async Task<List<GameOnlineConfigRolloutEntity>> LockPublishedAsync(GameOnlineConfigRolloutEntity entity, long applicationId)
+    /// <summary>读取并校验所有将被替代的已生效版本（父链属本应用且仍为 Published），返回最新快照，在远端调用前及确认时使用。
+    /// 仅校验不写入时（track）把快照登记到当前事务，提交前统一确认；确认事务内这些行各自以版本条件更新仲裁，不再登记。</summary>
+    private async Task<List<GameOnlineConfigRolloutEntity>> RequirePublishedAsync(GameOnlineConfigRolloutEntity entity, long applicationId, bool track)
     {
         var rows = await _repository.AsQueryable().Where(row => row.ConfigKind == entity.ConfigKind
             && row.ConfigKey == entity.ConfigKey && row.ServerId == entity.ServerId && row.Status == OnlineConfigRolloutStatus.Published
             && row.Id != entity.Id && row.IsDeleted == false).OrderBy(row => row.Id).ToListAsync();
         for (var index = 0; index < rows.Count; index++)
         {
-            var row = await ParentApplicationMutation.LockAsync<GameOnlineConfigRolloutEntity>(_repository.Context, rows[index].Id);
+            var row = await ParentApplicationMutation.RequireRowAsync<GameOnlineConfigRolloutEntity>(_repository.Context, rows[index].Id);
             await ParentApplicationMutation.ValidateAsync(_repository.Context, row, applicationId);
             if (row.ConfigKind != entity.ConfigKind || row.ConfigKey != entity.ConfigKey || row.ServerId != entity.ServerId
                 || row.Status != OnlineConfigRolloutStatus.Published)
                 { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+            if (track) { ParentSnapshots.Track(row); }
             rows[index] = row;
         }
         return rows;
     }
 
-    /// <summary>来源实体在同一事务内锁定并核验应用；来源行锁也串行化同一配置版本分配。</summary>
-    private async Task LockSourceAsync(OnlineConfigRolloutKind kind, string key, long applicationId)
+    /// <summary>读取来源实体快照并核验应用，快照登记到当前事务；来源行在提交前的版本确认同时串行化同一配置的版本分配。</summary>
+    private async Task RequireSourceAsync(OnlineConfigRolloutKind kind, string key, long applicationId)
     {
         if (!long.TryParse(key, out var id) || id <= 0)
             { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
@@ -303,16 +307,24 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         switch (kind)
         {
             case OnlineConfigRolloutKind.RemoteConfig:
-                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigEntity>(_repository.Context, id)).ApplicationId;
+                var remoteConfig = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigEntity>(_repository.Context, id);
+                ParentSnapshots.Track(remoteConfig);
+                actual = remoteConfig.ApplicationId;
                 break;
             case OnlineConfigRolloutKind.Announcement:
-                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Game.Announcement.GameAnnouncementEntity>(_repository.Context, id)).ApplicationId;
+                var announcement = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.Announcement.GameAnnouncementEntity>(_repository.Context, id);
+                ParentSnapshots.Track(announcement);
+                actual = announcement.ApplicationId;
                 break;
             case OnlineConfigRolloutKind.DeviceGroup:
-                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Device.GameAppDeviceGroupEntity>(_repository.Context, id)).ApplicationId;
+                var deviceGroup = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Device.GameAppDeviceGroupEntity>(_repository.Context, id);
+                ParentSnapshots.Track(deviceGroup);
+                actual = deviceGroup.ApplicationId;
                 break;
             case OnlineConfigRolloutKind.ScheduledTask:
-                actual = (await ParentApplicationMutation.LockAsync<Entity.Business.Game.GameTimeJobEntity>(_repository.Context, id)).ApplicationId;
+                var scheduledTask = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameTimeJobEntity>(_repository.Context, id);
+                ParentSnapshots.Track(scheduledTask);
+                actual = scheduledTask.ApplicationId;
                 break;
             default:
                 throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
@@ -320,23 +332,28 @@ public class GameOnlineConfigRolloutService : IAdminApiController
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, actual);
     }
 
-    /// <summary>持久化操作必须独立提交，避免外层回滚抹掉远端已执行的事实。</summary>
+    /// <summary>持久化操作必须独立提交，避免外层回滚抹掉远端已执行的事实。版本冲突时回滚后重试；提交前以版本条件确认本次依赖的父行与来源快照未被并发修改。</summary>
     private async Task<T> InTransactionAsync<T>(Func<Task<T>> action)
     {
         if (_repository.Context.Ado.Transaction != null)
             { throw new InvalidOperationException("Rollout dispatch requires an independently committed operation."); }
-        await _repository.Context.Ado.BeginTranAsync();
-        try
+        return await OptimisticRetry.ExecuteAsync(async () =>
         {
-            var result = await action();
-            await _repository.Context.Ado.CommitTranAsync();
-            return result;
-        }
-        catch
-        {
-            await _repository.Context.Ado.RollbackTranAsync();
-            throw;
-        }
+            using var scope = ParentSnapshots.BeginScope();
+            await _repository.Context.Ado.BeginTranAsync();
+            try
+            {
+                var result = await action();
+                await ParentSnapshots.ConfirmPendingAsync(_repository.Context);
+                await _repository.Context.Ado.CommitTranAsync();
+                return result;
+            }
+            catch
+            {
+                await _repository.Context.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, OptimisticRetry.IsVersionConflict);
     }
 
     /// <summary>

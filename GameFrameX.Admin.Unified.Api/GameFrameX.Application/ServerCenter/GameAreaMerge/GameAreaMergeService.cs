@@ -149,7 +149,7 @@ public class GameAreaMergeService : IAdminApiController
         }
     }
 
-    /// <summary>在锁定参与区服的短事务中检查状态与其他计划占用。明确失败释放占用，重演须重新取得占用。</summary>
+    /// <summary>在参与区服快照确认的短事务中检查状态与其他计划占用（并发计划在提交时冲突重试，重试后复查到占用即拒绝）。明确失败释放占用，重演须重新取得占用。</summary>
     private async Task RequireAvailableParticipantsAsync(GameAreaMergePlanEntity plan, long applicationId)
     {
         var participants = Sources(plan).Append(plan.TargetServerId).ToArray();
@@ -320,32 +320,38 @@ public class GameAreaMergeService : IAdminApiController
     /// <summary>持久化远端占位标记；结果核对前禁止普通重试或取消，不能随界面文案调整该值。</summary>
     private const string PendingResult = "远端操作结果待核对";
 
-    /// <summary>短事务内锁原计划与全部权威区服；远端请求必须在事务提交之后执行。</summary>
+    /// <summary>短事务内读取原计划与全部权威区服的快照，提交前以版本条件确认；远端请求必须在事务提交之后执行。</summary>
     private Task<T> MutateAsync<T>(long identifier, string action, Func<GameAreaMergePlanEntity, long, Task<T>> mutation)
         => TransactionAsync(async () =>
         {
             var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAreaMerge/" + action);
-            var plan = await ParentApplicationMutation.LockAsync<GameAreaMergePlanEntity>(_repository.Context, identifier);
+            var plan = await ParentApplicationMutation.RequireRowAsync<GameAreaMergePlanEntity>(_repository.Context, identifier);
             await ParentApplicationMutation.ValidateAsync(_repository.Context, plan, applicationId);
             return await mutation(plan, applicationId);
         });
 
     private async Task<T> TransactionAsync<T>(Func<Task<T>> mutation)
     {
-        // 外层事务会将占位回滚并跨远端请求持锁，必须由本服务完成提交。
+        // 外层事务会将占位回滚并跨远端请求持有未提交写入，必须由本服务完成提交。
         if (_repository.Context.Ado.Transaction != null) { throw BusinessError.Oh(AreaMergeErrorCode.InvalidState); }
-        await _repository.Context.Ado.BeginTranAsync();
-        try
+        // 版本冲突时回滚后重试，由重新读取到的计划状态决定结果；提交前确认本次依赖的父行快照未被并发修改。
+        return await OptimisticRetry.ExecuteAsync(async () =>
         {
-            var result = await mutation();
-            await _repository.Context.Ado.CommitTranAsync();
-            return result;
-        }
-        catch
-        {
-            await _repository.Context.Ado.RollbackTranAsync();
-            throw;
-        }
+            using var scope = ParentSnapshots.BeginScope();
+            await _repository.Context.Ado.BeginTranAsync();
+            try
+            {
+                var result = await mutation();
+                await ParentSnapshots.ConfirmPendingAsync(_repository.Context);
+                await _repository.Context.Ado.CommitTranAsync();
+                return result;
+            }
+            catch
+            {
+                await _repository.Context.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, OptimisticRetry.IsVersionConflict);
     }
 
     private static bool IsPending(GameAreaMergePlanEntity entity) => entity.FailureMessage == PendingResult;

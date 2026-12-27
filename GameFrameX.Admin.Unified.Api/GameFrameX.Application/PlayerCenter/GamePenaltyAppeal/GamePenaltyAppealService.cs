@@ -29,7 +29,7 @@ public class GamePenaltyAppealService
     }
 
     /// <summary>
-    /// 提交申诉：在已授权应用的处罚父链锁内校验生效状态和待审重复；Status 服务端强制为 Pending。
+    /// 提交申诉：在已授权应用的处罚父链快照确认内校验生效状态和待审重复（并发新增同一处罚的申诉在提交时冲突重试，重试后复查到重复即拒绝）；Status 服务端强制为 Pending。
     /// </summary>
     [DisplayName("新增处罚申诉")]
     public override async Task<GamePenaltyAppealResponse> AddAsync(AddGamePenaltyAppealEntityRequest input)
@@ -85,7 +85,7 @@ public class GamePenaltyAppealService
     }
 
     /// <summary>
-    /// 同事务锁定原申诉与已授权应用的处罚父链后审核；仅 Pending 可审核。通过时同步撤销关联处罚并写 SourceAppealId，驳回时写 Rejected；审核人和时间取服务端。
+    /// 同事务读取原申诉与已授权应用的处罚父链，以版本条件确认未被并发修改后审核；仅 Pending 可审核。通过时同步撤销关联处罚并写 SourceAppealId，驳回时写 Rejected；审核人和时间取服务端。
     /// </summary>
     /// <param name="input"></param>
     [HttpPost("review")]
@@ -98,10 +98,14 @@ public class GamePenaltyAppealService
         var reviewTime = TimerHelper.UnixTimeSeconds();
         var approvedStatus = input.Approve ? AppealStatusEnum.Approved : AppealStatusEnum.Rejected;
 
-        await Repository.Context.Ado.BeginTranAsync();
-        try
+        // 版本冲突时回滚后重试，由重新读取到的申诉与处罚状态决定结果。
+        await OptimisticRetry.ExecuteAsync(async () =>
         {
-            var appeal = await ParentApplicationMutation.LockAsync<Entity.Business.Game.GamePenaltyAppealEntity>(Repository.Context, input.Id);
+            using var scope = ParentSnapshots.BeginScope();
+            await Repository.Context.Ado.BeginTranAsync();
+            try
+            {
+            var appeal = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GamePenaltyAppealEntity>(Repository.Context, input.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, appeal, applicationId);
             if (appeal.Status != AppealStatusEnum.Pending)
                 { throw BusinessError.Oh("申诉已审核，不可重复审核"); }
@@ -109,6 +113,8 @@ public class GamePenaltyAppealService
             appeal.ReviewerId = reviewerId;
             appeal.ReviewRemark = input.Remark;
             appeal.ReviewTime = reviewTime;
+            // 申诉行的版本条件确认即审核的并发仲裁：并发审核只有一方通过，另一方冲突重试后复查到已审核。
+            await RowVersionGuard.ConfirmUnchangedAsync(Repository.Context, appeal);
             GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(appeal)
                 .Where(a => a.Id == input.Id && a.PenaltyId == appeal.PenaltyId && a.IsDeleted == false
                     && a.Status == AppealStatusEnum.Pending
@@ -127,6 +133,8 @@ public class GamePenaltyAppealService
                     penalty.RevokeReason = "申诉通过";
                     penalty.RevokeTime = reviewTime;
                     penalty.SourceAppealId = appeal.Id;
+                    // 处罚行的版本条件确认使并发新增申诉在提交时冲突重试，重试后复查到处罚已撤销。
+                    await RowVersionGuard.ConfirmUnchangedAsync(Repository.Context, penalty);
                     GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(penalty)
                         .Where(p => p.Id == appeal.PenaltyId && p.ApplicationId == applicationId && p.IsDeleted == false
                             && p.Status == PenaltyStatusEnum.Active)
@@ -134,13 +142,16 @@ public class GamePenaltyAppealService
                         .ExecuteCommandAsync());
                 }
             }
+            await ParentSnapshots.ConfirmPendingAsync(Repository.Context);
             await Repository.Context.Ado.CommitTranAsync();
-        }
-        catch
-        {
-            await Repository.Context.Ado.RollbackTranAsync();
-            throw;
-        }
+            return true;
+            }
+            catch
+            {
+                await Repository.Context.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, OptimisticRetry.IsVersionConflict);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

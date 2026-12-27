@@ -179,6 +179,10 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
         Assert.False(await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().AnyAsync(row => row.Name == name));
     }
 
+    /// <summary>
+    /// 并发迁移归属在独立事务中先行写入且尚未提交：真实请求按已提交状态读取到原应用，其条件写入在本行等待该事务结束；
+    /// 迁移提交后写入条件（原应用）命中 0 行，已迁移的行不被改写或删除。项目不使用数据库锁，等待来自同一行的写入冲突。
+    /// </summary>
     [SkippableTheory]
     [InlineData("update")]
     [InlineData("delete")]
@@ -192,10 +196,11 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                 await connection.OpenAsync();
                 await using (var transaction = await connection.BeginTransactionAsync())
                 {
-                    await using (var rowLock = new Npgsql.NpgsqlCommand("SELECT id FROM game_mail_template_category_entity WHERE id=@id FOR UPDATE", connection, transaction))
+                    await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_mail_template_category_entity SET application_id=@application WHERE id=@id", connection, transaction))
                     {
-                        rowLock.Parameters.AddWithValue("id", entity.Id);
-                        await rowLock.ExecuteScalarAsync();
+                        move.Parameters.AddWithValue("application", _fixture.ApplicationB);
+                        move.Parameters.AddWithValue("id", entity.Id);
+                        await move.ExecuteNonQueryAsync();
                     }
                     var pending = _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
                         new { Id = entity.Id, Name = "raced", Description = "raced", Icon = "mail" }, applicationId: _fixture.ApplicationA);
@@ -215,13 +220,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                                 await Task.Delay(20);
                             }
                         }
-                        Assert.True(waiting, "The real request must reach its SQL write while the original application row is locked.");
-                        await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_mail_template_category_entity SET application_id=@application WHERE id=@id", connection, transaction))
-                        {
-                            move.Parameters.AddWithValue("application", _fixture.ApplicationB);
-                            move.Parameters.AddWithValue("id", entity.Id);
-                            await move.ExecuteNonQueryAsync();
-                        }
+                        Assert.True(waiting, "The real request must reach its SQL write while the concurrent application change holds the row.");
                         await transaction.CommitAsync();
                         committed = true;
                         using (var response = await pending)

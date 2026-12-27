@@ -121,14 +121,18 @@ public class GameMailDeliveryJob : IScheduleJob
         return Task.CompletedTask;
     }
 
-    /// <summary>在同一事务锁定调度指令、重验实际提交者并认领邮件；成功认领后才向区服提交。</summary>
+    /// <summary>在同一事务读取调度指令快照并登记、重验实际提交者并认领邮件；指令在认领提交前被改写则冲突重试并重新校验，成功认领后才向区服提交。</summary>
     private async Task ClaimCurrentInstructionAsync(ApplicationExecutionContext execution, GameMailEntity mail)
     {
         var db = _mailRepository.Context;
         var claimed = await GameMailDeliveryClaim.TryClaimAsync(db, mail, async () =>
         {
             if (execution.JobId.HasValue)
-                { await GameFrameX.Core.Service.User.IdentityRowLock.AcquireAsync<GameTimeJobEntity>(db, execution.JobId.Value); }
+            {
+                // 指令行快照登记到认领事务：提交前以版本条件确认指令未被并发改写。
+                var instruction = await RowVersionGuard.ReadAsync<GameTimeJobEntity>(db, execution.JobId.Value);
+                if (instruction != null) { ParentSnapshots.Track(instruction); }
+            }
             await RequireDeliveryAsync(execution);
         });
         if (!claimed) { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
