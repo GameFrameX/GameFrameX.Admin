@@ -289,7 +289,7 @@ public sealed class CommerceApplicationIsolationTests
     private static long _messageIdentifier;
 
     private static Func<string, object, long, string, Task<HttpResult>> SignedSender(ClientApiTestDb db, HttpClient client, string controller, string? signedPath = null, object? signedBody = null,
-        (long Timestamp, long MessageIdentifier)? replay = null)
+        Replay? replay = null)
     {
         async Task<HttpResult> Send(string action, object body, long app, string bearer)
         {
@@ -395,7 +395,7 @@ public sealed class CommerceApplicationIsolationTests
                 Assert.Equal(401, (await signedPrice(actionName, changedPrice, applicationId, string.Empty)).Status);
                 var claims = await db.MainDb.Queryable<GamePurchaseSignatureNonceEntity>().CountAsync();
                 var repeated = SignedSender(db, client, controllerName,
-                    replay: (DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Interlocked.Increment(ref _messageIdentifier)));
+                    replay: new Replay(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Interlocked.Increment(ref _messageIdentifier)));
                 var created = await repeated(actionName, payload, applicationId, string.Empty);
                 Assert.Equal(401, (await repeated(actionName, payload, applicationId, string.Empty)).Status);
                 Assert.Equal(claims + 1, await db.MainDb.Queryable<GamePurchaseSignatureNonceEntity>().CountAsync());
@@ -548,4 +548,6 @@ public sealed class CommerceApplicationIsolationTests
             return Task.FromResult(GamePayVerifyResponse.Succeeded("provider-" + order.OrderId, "gold", "{}"));
         }
     }
+    /// <summary>重放同一时间戳与消息编号的签名请求，验证防重放拒绝。</summary>
+    private sealed record Replay(long Timestamp, long MessageIdentifier);
 }
