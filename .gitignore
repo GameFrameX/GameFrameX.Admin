@@ -8,6 +8,7 @@
 .omp/
 .orca-automations/
 .playwright-mcp/
+.workbuddy/
 
 # ===== 运行时数据 =====
 GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/data/
