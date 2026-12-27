@@ -8,9 +8,13 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("idx_purchase_ops_order", nameof(ApplicationId), OrderByType.Asc, nameof(PurchaseOrderId), OrderByType.Asc)]
 public sealed class GamePurchaseOperatorRequestEntity : EntityBasic
 {
+    [SugarColumn(ColumnDescription = "应用Id", DefaultValue = "0")]
     public long ApplicationId { get; set; }
+    [SugarColumn(DefaultValue = "0")]
     public long PurchaseOrderId { get; set; }
+    [SugarColumn(DefaultValue = "0")]
     public long OperatorId { get; set; }
+    [SugarColumn(DefaultValue = "0")]
     public FulfillmentTypeEnum Action { get; set; }
     [SugarColumn(Length = EntityStringLength.Length512)] public string Reason { get; set; } = string.Empty;
 }

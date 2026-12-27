@@ -7,9 +7,15 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("ux_game_login_subject", nameof(SubjectDigest), OrderByType.Asc, true)]
 public sealed class GameLoginIdentityEntity : EntityBasic
 {
+    [SugarColumn(ColumnDescription = "应用Id", DefaultValue = "0")]
     public long ApplicationId { get; set; }
+
+    [SugarColumn(DefaultValue = "0")]
     public long PackageId { get; set; }
+
+    [SugarColumn(DefaultValue = "0")]
     public long UserId { get; set; }
-    [SugarColumn(Length = 64)] public string SubjectDigest { get; set; } = string.Empty;
-    [SugarColumn(Length = 64)] public string PayerDigest { get; set; } = string.Empty;
+
+    [SugarColumn(Length = EntityStringLength.Length256)] public string SubjectDigest { get; set; } = string.Empty;
+    [SugarColumn(Length = EntityStringLength.Length256)] public string PayerDigest { get; set; } = string.Empty;
 }

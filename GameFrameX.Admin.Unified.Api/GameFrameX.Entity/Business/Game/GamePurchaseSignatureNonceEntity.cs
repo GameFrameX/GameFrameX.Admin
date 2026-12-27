@@ -8,5 +8,5 @@ namespace GameFrameX.Entity.Business.Game;
 public sealed class GamePurchaseSignatureNonceEntity : EntityBasic
 {
     [SugarColumn(Length = EntityStringLength.Length256)] public string Digest { get; set; } = string.Empty;
-    public long ExpiresAt { get; set; }
+    [SugarColumn(DefaultValue = "0")] public long ExpiresAt { get; set; }
 }
