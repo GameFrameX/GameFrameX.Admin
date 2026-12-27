@@ -91,7 +91,7 @@ public class GameOrderEntity : EntityBasic
     public long Sku { get; set; }
 
     /// <summary>
-    /// 渠道商品 ID。旧 GameUserPay 协议使用字符串商品号；常规订单继续使用 <see cref="Sku"/> 数值商品 ID。
+    /// 渠道商品 ID。存量收据订单使用字符串商品号；常规订单继续使用 <see cref="Sku"/> 数值商品 ID。
     /// </summary>
     [SugarColumn(ColumnDescription = "渠道商品ID", Length = EntityStringLength.Length256, IsNullable = true)]
     public string ProductId { get; set; } = null!;
@@ -188,25 +188,25 @@ public class GameOrderEntity : EntityBasic
     public string ReceiptJson { get; set; } = null!;
 
     /// <summary>
-    /// 实付金额（分；GameUserPay Report 侧回填）
+    /// 实付金额（分；GameOrder Report 侧回填）
     /// </summary>
     [SugarColumn(ColumnDescription = "实付金额(分)", IsNullable = true)]
     public long? RealMoney { get; set; }
 
     /// <summary>
-    /// 币种（GameUserPay Report 侧回填）
+    /// 币种（GameOrder Report 侧回填）
     /// </summary>
     [SugarColumn(ColumnDescription = "币种", Length = EntityStringLength.Length256, IsNullable = true)]
     public string Currency { get; set; } = null!;
 
     /// <summary>
-    /// 下单时玩家关卡（GameUserPay Report 侧回填）
+    /// 下单时玩家关卡（GameOrder Report 侧回填）
     /// </summary>
     [SugarColumn(ColumnDescription = "下单时玩家关卡", IsNullable = true)]
     public int? Level { get; set; }
 
     /// <summary>
-    /// 支付场景（GameUserPay Report 侧回填）
+    /// 支付场景（GameOrder Report 侧回填）
     /// </summary>
     [SugarColumn(ColumnDescription = "支付场景", Length = EntityStringLength.Length256, IsNullable = true)]
     public string StrScene { get; set; } = null!;

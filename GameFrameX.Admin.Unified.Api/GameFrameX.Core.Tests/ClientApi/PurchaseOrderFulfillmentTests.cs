@@ -676,31 +676,6 @@ public sealed class PurchaseOrderFulfillmentTests
         }
     }
 
-    [Fact]
-    public async Task LegacyEntries_AreClosedForContractApplication_AndOpenOtherwise()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            var controller = new GameFrameX.Client.Api.GameUserPay.GameUserPayController(
-                fixture.Db.Repository<GameOrderEntity>(), FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60), new NoReceiptVerifier());
-            PlayerBusinessTestContext.Attach(controller, fixture.Db, PurchaseOrderTestContext.UserId, packageId: CommerceTestContext.PackageId);
-            fixture.Db.SeedPackage(CommerceTestContext.PackageId, "legacy-entry");
-            var create = new GameFrameX.Client.Api.GameUserPay.Dto.GameUserPayCreateRequest { UserId = PurchaseOrderTestContext.UserId, PackageId = CommerceTestContext.PackageId, Sku = "sku.gold", Amount = 990 };
-
-            var closed = ClientApiResultReader.Read(await controller.Create(create));
-            Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(closed));
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-
-            await fixture.Db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>()
-                .SetColumns(row => row.IsContractEnabled == false)
-                .Where(row => row.Id == 910001).ExecuteCommandAsync();
-            Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(fixture.Db.MainDb, fixture.ApplicationId));
-            var paused = ClientApiResultReader.Read(await controller.Create(create));
-            Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(paused));
-            Assert.False(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(fixture.Db.MainDb, 8_000_000_002));
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-        }
-    }
 
     /// <summary>在签名之后篡改请求体，验证接收方按原始字节验签。</summary>
     private sealed class TamperingHandler : HttpMessageHandler
@@ -723,12 +698,4 @@ public sealed class PurchaseOrderFulfillmentTests
         }
     }
 
-    private sealed class NoReceiptVerifier : GameFrameX.Client.Api.Services.PayVerification.IPayReceiptVerifier
-    {
-        public Task<GameFrameX.Client.Api.Services.PayVerification.GamePayVerifyResponse> VerifyAsync(GameOrderEntity order,
-            GameFrameX.Client.Api.GameUserPay.Dto.GameUserPayVerifyRequest request)
-        {
-            throw new NotSupportedException();
-        }
-    }
 }

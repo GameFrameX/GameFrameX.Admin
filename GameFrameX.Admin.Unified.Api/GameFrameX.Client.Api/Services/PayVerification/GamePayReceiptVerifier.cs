@@ -1,7 +1,7 @@
 using GameFrameX.Client.Api.Integrations.Payment;
 using System.Globalization;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameUserPay.Dto;
+using GameFrameX.Client.Api.GameOrder.Dto;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Abstract.Interface;
 using GameFrameX.Payment.Apple.Models;
@@ -47,7 +47,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     /// <param name="order">待验真订单</param>
     /// <param name="request">验真请求</param>
     /// <returns>验真结果三态</returns>
-    public async Task<GamePayVerifyResponse> VerifyAsync(GameOrderEntity order, GameUserPayVerifyRequest request)
+    public async Task<GamePayVerifyResponse> VerifyAsync(GameOrderEntity order, OrderReceiptVerificationRequest request)
     {
         var channelName = MapChannelName(order.PayChannel);
         if (channelName.Length == 0)
@@ -242,7 +242,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         return third ?? string.Empty;
     }
 
-    private static string GetProductId(GameOrderEntity order)
+    internal static string GetProductId(GameOrderEntity order)
     {
         if (!string.IsNullOrWhiteSpace(order.ProductId))
         {

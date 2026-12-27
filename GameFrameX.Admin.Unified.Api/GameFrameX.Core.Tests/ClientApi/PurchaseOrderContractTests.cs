@@ -159,14 +159,17 @@ public sealed class PurchaseOrderContractTests
     }
 
     [Fact]
-    public async Task DirectPolicyBlocksOtherPaymentEntriesEvenWhenPaused()
+    public async Task PausedPolicyRejectsCreation()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(row => row.IsContractEnabled == false)
                 .Where(row => row.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
-            Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db.MainDb, db.TestApplication.Id));
+            var controller = PurchaseOrderTestContext.CreateController(db);
+            var result = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id));
+            Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+            Assert.Empty(db.MainDb.Queryable<GameOrderEntity>().ToList());
         }
     }
 

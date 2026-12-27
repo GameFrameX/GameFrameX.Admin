@@ -119,7 +119,6 @@ public sealed class PurchaseOrderProcessTests
                     .Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
                 var blocked = ClientApiResultReader.Read(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
                 Assert.NotEqual(0, blocked.GetProperty(PurchaseProcessFixtureFields.Code).GetInt32());
-                Assert.True(await PurchaseOrderLegacyGuard.BlocksLegacyAsync(db.MainDb, db.TestApplication.Id));
                 var recoveryPage = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.ListPendingOrders(
                     new ListPendingPurchaseOrdersRequest { PlayerId = "3001", AreaId = "2001", PackageId = CommerceTestContext.PackageId })));
                 Assert.Equal(new[] { orders[0].OrderId }, recoveryPage.GetProperty(nameof(PurchaseOrderPageResponse.Items)).EnumerateArray()

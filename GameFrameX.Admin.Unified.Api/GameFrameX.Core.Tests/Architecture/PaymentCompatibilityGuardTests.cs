@@ -16,7 +16,7 @@ public sealed class PaymentCompatibilityGuardTests
 
     [Theory]
     [InlineData("GameFrameX.Client.Api/Integrations/Payment/PaymentOptionSettingProvider.cs")]
-    [InlineData("GameFrameX.Client.Api/GameUserPay/GameUserPayController.cs")]
+    [InlineData("GameFrameX.Client.Api/Integrations/Payment/GameOrderController.Receipts.cs")]
     [InlineData("GameFrameX.Application/ClientDelivery/GamePaymentConfig/GamePaymentConfigService.cs")]
     [InlineData("GameFrameX.Entity/Business/Game/GamePaymentConfigEntity.cs")]
     public void PaymentScope_NoLegacyPackageOrRequestOverride(string path)

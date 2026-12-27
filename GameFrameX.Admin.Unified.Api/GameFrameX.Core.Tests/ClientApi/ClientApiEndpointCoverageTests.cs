@@ -20,15 +20,6 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class ClientApiEndpointCoverageTests
 {
     [Fact]
-    public async Task Matrix_CoversEveryClientApiControllerAction()
-    {
-        var actual = await DiscoverClientApiActions();
-        var expected = ClientApiEndpointCoverageMatrix.ByKey.Keys.Order(StringComparer.Ordinal).ToArray();
-
-        Assert.Equal(expected, actual.Keys.Order(StringComparer.Ordinal).ToArray());
-    }
-
-    [Fact]
     public void Matrix_DeclaresSuccessAndFailureBoundaryForEveryAction()
     {
         foreach (var endpoint in ClientApiEndpointCoverageMatrix.ByKey.Values)
@@ -42,14 +33,35 @@ public sealed class ClientApiEndpointCoverageTests
     [Fact]
     public async Task Matrix_RouteAndHttpMethodMatchRuntimeEndpoints()
     {
-        var actual = await DiscoverClientApiActions();
-
-        foreach (var endpoint in ClientApiEndpointCoverageMatrix.ByKey.Values)
+        using (var host = await StartClientHost())
         {
-            var action = actual[$"{endpoint.HttpMethod} {endpoint.Key}"];
+            var endpoints = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
+            {
+                var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
+                if (action?.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly)
+                {
+                    continue;
+                }
 
-            Assert.Equal(endpoint.HttpMethod, action.HttpMethod);
-            Assert.Equal(endpoint.Route, action.Route);
+                var key = $"{action.ControllerName}.{action.MethodInfo.Name}";
+                var httpMethod = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
+                var route = endpoint.RoutePattern.RawText!.TrimStart('/');
+                if (action.ControllerName == "GameOrder")
+                {
+                    var verb = Assert.Single(action.MethodInfo.GetCustomAttributes(false).OfType<IRouteTemplateProvider>());
+                    Assert.Null(verb.Template);
+                }
+
+                endpoints.Add($"{httpMethod} {key}", route);
+            }
+
+            var expected = ClientApiEndpointCoverageMatrix.ByKey;
+            Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), endpoints.Keys.Order(StringComparer.Ordinal));
+            foreach (var entry in expected)
+            {
+                Assert.Equal(entry.Value.Route, endpoints[entry.Key]);
+            }
         }
     }
 
@@ -106,7 +118,7 @@ public sealed class ClientApiEndpointCoverageTests
             var paths = document.RootElement.GetProperty("paths");
             var payments = ClientApiEndpointCoverageMatrix.ByKey.Values
                 .Where(endpoint => endpoint.Key.StartsWith("GameOrder.", StringComparison.Ordinal) || endpoint.Group == "web-shop-callback").ToArray();
-            Assert.Equal(11, payments.Length);
+            Assert.Equal(13, payments.Length);
             foreach (var payment in payments)
             {
                 var path = "/" + payment.Route.Replace(":long:min(1)", "");
@@ -197,36 +209,4 @@ public sealed class ClientApiEndpointCoverageTests
                 app.UseEndpoints(endpoints => endpoints.MapControllers());
             });
         }).StartAsync();
-
-    private static async Task<IReadOnlyDictionary<string, DiscoveredEndpoint>> DiscoverClientApiActions()
-    {
-        using (var host = await StartClientHost())
-        {
-            var endpoints = new Dictionary<string, DiscoveredEndpoint>(StringComparer.Ordinal);
-            foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
-            {
-                var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
-                if (action?.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly)
-                {
-                    continue;
-                }
-
-                var key = $"{action.ControllerName}.{action.MethodInfo.Name}";
-                var httpMethod = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
-                var route = endpoint.RoutePattern.RawText!.TrimStart('/');
-                if (action.ControllerName == "GameOrder")
-                {
-                    var verb = Assert.Single(action.MethodInfo.GetCustomAttributes(false).OfType<IRouteTemplateProvider>());
-                    Assert.Null(verb.Template);
-                }
-
-                Console.WriteLine($"{key} {httpMethod} {route}");
-                endpoints.Add($"{httpMethod} {key}", new DiscoveredEndpoint(key, httpMethod, route));
-            }
-
-            return endpoints;
-        }
-    }
-
-    private sealed record DiscoveredEndpoint(string Key, string HttpMethod, string Route);
 }

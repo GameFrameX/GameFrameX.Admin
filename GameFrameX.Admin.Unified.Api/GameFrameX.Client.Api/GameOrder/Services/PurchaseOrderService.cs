@@ -19,7 +19,7 @@ namespace GameFrameX.Client.Api.GameOrder.Services;
 /// order row in one transaction), exact queries within the caller's scope, and server-snapshot paging.
 /// This service never calls the game server or any payment channel; the controller creates the channel payload after the order is persisted.
 /// </remarks>
-public sealed class PurchaseOrderService
+public sealed partial class PurchaseOrderService
 {
     /// <summary>公开单号前缀与字符表：仅数字与大小写字母，满足渠道商户单号的字符约束。</summary>
     private const string PublicOrderIdPrefix = "PO";

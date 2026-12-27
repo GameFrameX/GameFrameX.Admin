@@ -1,9 +1,9 @@
-namespace GameFrameX.Client.Api.GameUserPay.Dto;
+namespace GameFrameX.Client.Api.GameOrder.Dto;
 
 /// <summary>
 /// 支付流水上报请求（支付域 Report；纯记账对账，不推进订单状态，响应 data 为 null）
 /// </summary>
-public class GameUserPayReportRequest
+public class OrderPaymentReportRequest
 {
     /// <summary>
     /// 玩家 id
@@ -47,9 +47,4 @@ public class GameUserPayReportRequest
     /// 支付场景
     /// </summary>
     public string StrScene { get; set; } = string.Empty;
-
-    /// <summary>
-    /// 客户端渠道
-    /// </summary>
-    public int? Channel { get; set; }
 }

@@ -11,13 +11,6 @@ namespace GameFrameX.Core.Tests.Architecture;
 /// </summary>
 public sealed class ClientHubEndpointReturnContractTests
 {
-    //  迁移豁免：GameUserPayController.Report 随 Game.Api 物理并入，保留 HttpJsonResultData<object> 历史 wire 形态
-    // （合并零漂移前提；Game 控制器语义收敛/强类型 DTO 化由后续 change 处理，届时删除本条目）
-    private static readonly HashSet<string> MigratedLegacyEnvelopes = new()
-    {
-        "GameFrameX.Client.Api.GameUserPay.GameUserPayController.Report",
-    };
-
     [Fact]
     public void ClientHubApiActions_DoNotReturnStringDataEnvelope()
     {
@@ -108,8 +101,7 @@ public sealed class ClientHubEndpointReturnContractTests
 
     private static bool IsExcluded(MethodInfo method)
     {
-        return method.GetCustomAttributes(true).OfType<NonActionAttribute>().Any()
-               || MigratedLegacyEnvelopes.Contains(method.DeclaringType!.FullName + "." + method.Name);
+        return method.GetCustomAttributes(true).OfType<NonActionAttribute>().Any();
     }
 
     private static Type UnwrapTask(Type returnType)
