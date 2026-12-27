@@ -149,7 +149,8 @@ export async function grantTestApplicationAdministrator(page: Page, userId: stri
   await expect(dialog).toBeHidden();
   await selectTestApplication(page);
   await navigateByMenu(page, '应用成员', '系统');
-  await expect(page.getByRole('row').filter({ hasText: account })).toBeVisible();
+  // 精确匹配账号单元格：superadmin 等包含 admin 的账号名不得被误命中。
+  await expect(page.getByRole('row').filter({ has: page.getByRole('cell', { name: account, exact: true }) })).toBeVisible();
   await shot(page, 'explicit-application-member-grant');
 }
 
