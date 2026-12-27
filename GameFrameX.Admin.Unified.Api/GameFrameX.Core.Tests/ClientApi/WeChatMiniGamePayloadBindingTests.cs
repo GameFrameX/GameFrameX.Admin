@@ -54,7 +54,7 @@ public sealed class WeChatMiniGamePayloadBindingTests
             }
             else
             {
-                await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid)
+                await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Voided)
                     .Where(row => row.Id == order.Id).ExecuteCommandAsync();
             }
 

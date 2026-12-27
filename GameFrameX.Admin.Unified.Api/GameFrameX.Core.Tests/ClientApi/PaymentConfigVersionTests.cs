@@ -102,8 +102,6 @@ public sealed class PaymentConfigVersionTests
                 order.ApplicationId = app;
                 order.CatalogVersion = order.ProductType = order.GrantDigest = "fixture";
                 order.Content = "{}";
-                order.PaymentState = "pendingPayment";
-                order.DeliveryState = order.RefundState = "none";
                 order.ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
                 order.PaymentConfigVersionId = order.ChannelConfigRevision = original.VersionId;
                 order.MerchantScope = original.MerchantScope;

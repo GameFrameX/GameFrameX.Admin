@@ -42,7 +42,8 @@ public class GameOrderEntity : EntityBasic
 
 
     /// <summary>
-    /// 订单状态
+    /// 订单状态，订单行唯一的状态字段。直连订单：未付款，渠道确认付款后转未发货，游戏服回执结算后转已发货；
+    /// 退款申请与退款确认分别覆盖为发起退款、已退款；到期关闭为已作废。
     /// </summary>
     [SugarColumn(ColumnDescription = "订单状态", DefaultValue = "0")]
     public OrderStatusEnum Status { get; set; }
@@ -210,7 +211,7 @@ public class GameOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "支付场景", Length = EntityStringLength.Length256, IsNullable = true)]
     public string StrScene { get; set; } = null!;
 
-    // 直连购买的冻结快照和履约信息。普通渠道的 PaymentState 为空，交易域使用空字符串。
+    // 直连购买的冻结快照和履约信息。以下各列仅直连订单写入，旧渠道订单保持默认值。
     [SugarColumn(ColumnDescription = "购买资格占位", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? QualificationKey { get; set; }
 
@@ -219,6 +220,9 @@ public class GameOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "交易环境", DefaultValue = "", Length = EntityStringLength.Length256)]
     public string Environment { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 建单所用的直连订单协议版本。大于 0 为玩家直连订单，0 为旧渠道订单，两条下单与履约链路以此区分。
+    /// </summary>
     [SugarColumn(ColumnDescription = "协议版本", DefaultValue = "0")]
     public int ProtocolVersion { get; set; }
 
@@ -274,15 +278,6 @@ public class GameOrderEntity : EntityBasic
 
     [SugarColumn(IsNullable = true)]
     public long? PaymentReviewDueAt { get; set; }
-
-    [SugarColumn(IsNullable = true, ColumnDescription = "支付状态", Length = EntityStringLength.Length256)]
-    public string PaymentState { get; set; } = null!;
-
-    [SugarColumn(IsNullable = true, ColumnDescription = "履约状态", Length = EntityStringLength.Length256)]
-    public string DeliveryState { get; set; } = null!;
-
-    [SugarColumn(IsNullable = true, ColumnDescription = "退款状态", Length = EntityStringLength.Length256)]
-    public string RefundState { get; set; } = null!;
 
     [SugarColumn(ColumnDescription = "支付确认时间", IsNullable = true)]
     public long? PaidAt { get; set; }

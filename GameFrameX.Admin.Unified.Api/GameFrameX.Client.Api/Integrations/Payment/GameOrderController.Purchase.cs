@@ -9,6 +9,7 @@ using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Result;
 using GameFrameX.Core.Service;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Http.Normalization;
 using Microsoft.AspNetCore.Mvc;
 using SqlSugar;
@@ -70,7 +71,7 @@ public partial class GameOrderController
         }
 
         var snapshot = ToSnapshot<CreateOrderResponse>(order);
-        var payable = order.PaymentState == PurchaseOrderPaymentState.PendingPayment && _clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
+        var payable = order.Status == OrderStatusEnum.Unpaid && _clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
         if (!payable)
         {
             return HttpJsonResultData<CreateOrderResponse>.Success(snapshot);
@@ -280,9 +281,7 @@ public partial class GameOrderController
             CatalogVersion = order.CatalogVersion,
             ExpiresAt = order.ExpiresAt,
             UpdatedAt = order.UpdateTime ?? order.CreatedTime,
-            PaymentState = order.PaymentState,
-            DeliveryState = order.DeliveryState,
-            RefundState = order.RefundState,
+            Status = order.Status,
             ReceiptId = order.ReceiptId,
             EntitlementRevision = order.EntitlementRevision,
         };

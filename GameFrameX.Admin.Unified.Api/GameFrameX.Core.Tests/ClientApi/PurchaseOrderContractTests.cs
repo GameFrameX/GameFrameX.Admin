@@ -55,7 +55,7 @@ public sealed class PurchaseOrderContractTests
     {
         var snapshot = new PurchaseOrderSnapshotResponse
         {
-            OrderId = "order", PlayerId = "3004", Env = "sandbox", PaymentState = "paid",
+            OrderId = "order", PlayerId = "3004", Env = "sandbox", Status = GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped,
             PayPayload = JsonSerializer.SerializeToElement(new { marker = true }),
         };
         var page = new PurchaseOrderPageResponse { Items = new[] { snapshot } };
@@ -66,7 +66,7 @@ public sealed class PurchaseOrderContractTests
         Assert.Equal("order", item.GetProperty("OrderId").GetString());
         Assert.Equal("3004", item.GetProperty("PlayerId").GetString());
         Assert.Equal("sandbox", item.GetProperty("Env").GetString());
-        Assert.Equal("paid", item.GetProperty("PaymentState").GetString());
+        Assert.Equal(2, item.GetProperty("Status").GetInt32());
         Assert.True(item.GetProperty("PayPayload").GetProperty("marker").GetBoolean());
     }
 
@@ -495,9 +495,6 @@ public sealed class PurchaseOrderContractTests
                     GrantDigest = order.GrantDigest,
                     PayChannel = order.PayChannel, Channel = "", SubChannel = "", Platform = "", Country = "", AdventureSuffix = "",
                     Currency = order.Currency,
-                    PaymentState = order.PaymentState,
-                    DeliveryState = order.DeliveryState,
-                    RefundState = order.RefundState,
                 };
                 var failure = await Assert.ThrowsAnyAsync<Exception>(() => db.MainDb.Insertable(duplicate).ExecuteCommandAsync());
                 // 唯一索引必须由数据库自身拒绝（PostgreSQL 23505），不依赖应用层预检。

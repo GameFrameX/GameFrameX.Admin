@@ -31,10 +31,10 @@ public class PurchaseOrderRefundOperations
     }
 
     /// <summary>
-    /// 登记退款发起：订单退款态从 none 推进到 requested，并冻结尚未结算的待发意图。重复登记幂等。
+    /// 登记退款发起：订单状态推进为发起退款，并冻结尚未结算的待发意图。重复登记幂等。
     /// </summary>
     /// <remarks>
-    /// Records a refund request: advances the order refund state from none to requested and freezes unsettled delivery intents. Repeated calls are idempotent.
+    /// Records a refund request: advances the order status to InitiateRefund and freezes unsettled delivery intents. Repeated calls are idempotent.
     /// </remarks>
     /// <param name="applicationId">应用主键 / Application primary key</param>
     /// <param name="publicOrderId">公开单号 / Public order identifier</param>
@@ -43,8 +43,8 @@ public class PurchaseOrderRefundOperations
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         var order = await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.ApplicationId == applicationId && row.PaymentState != null && row.OrderId == publicOrderId).FirstAsync();
-        if (order == null || !PurchaseOrderPaymentState.IsPaid(order.PaymentState))
+            .Where(row => row.ApplicationId == applicationId && row.ProtocolVersion > 0 && row.OrderId == publicOrderId).FirstAsync();
+        if (order == null || !order.Status.IsPaid())
         {
             return false;
         }
@@ -53,8 +53,8 @@ public class PurchaseOrderRefundOperations
         try
         {
             var affected = await _database.Updateable<GameOrderEntity>()
-                .SetColumns(row => new GameOrderEntity { RefundState = PurchaseOrderRefundState.Requested, Status = OrderStatusEnum.InitiateRefund, UpdateTime = now })
-                .Where(row => row.Id == order.Id && row.RefundState == PurchaseOrderRefundState.None)
+                .SetColumns(row => new GameOrderEntity { Status = OrderStatusEnum.InitiateRefund, UpdateTime = now })
+                .Where(row => row.Id == order.Id && (row.Status == OrderStatusEnum.NotShipped || row.Status == OrderStatusEnum.Shipped))
                 .ExecuteCommandAsync();
             if (affected != 1)
             {
@@ -62,7 +62,7 @@ public class PurchaseOrderRefundOperations
                 return false;
             }
 
-            // 未结算的意图立即冻结：即使投递器此刻正持有租约，处理时也会先看到退款态而停止发放。
+            // 未结算的意图立即冻结：即使投递器此刻正持有租约，处理时也会先看到退款状态而停止发放。
             await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
                 .SetColumns(row => new GamePurchaseOrderFulfillmentEntity { State = row.State == PurchaseOrderDeliveryState.Pending ? PurchaseOrderDeliveryState.Review : PurchaseOrderDeliveryState.AwaitingReceipt,
                     LastErrorCode = "refund-freeze", NextAttemptAt = now, LeaseOwner = null, LeaseUntil = 0 })
@@ -91,8 +91,8 @@ public class PurchaseOrderRefundOperations
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         var affected = await _database.Updateable<GameOrderEntity>()
-            .SetColumns(row => new GameOrderEntity { RefundState = PurchaseOrderRefundState.Confirmed, Status = OrderStatusEnum.Refunded, UpdateTime = now })
-            .Where(row => row.ApplicationId == applicationId && row.PaymentState != null && row.OrderId == publicOrderId && row.RefundState == PurchaseOrderRefundState.Requested)
+            .SetColumns(row => new GameOrderEntity { Status = OrderStatusEnum.Refunded, UpdateTime = now })
+            .Where(row => row.ApplicationId == applicationId && row.ProtocolVersion > 0 && row.OrderId == publicOrderId && row.Status == OrderStatusEnum.InitiateRefund)
             .ExecuteCommandAsync();
         return affected == 1;
     }

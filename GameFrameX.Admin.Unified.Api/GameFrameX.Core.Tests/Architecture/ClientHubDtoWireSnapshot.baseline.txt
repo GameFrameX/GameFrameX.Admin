@@ -30,8 +30,8 @@ class|Algorithm,ExpireTime,Kid,NotBeforeTime,PublicKeyPem
 class|Amount,Channel,ClientIp,Country,PackageId,PayChannel,Platform,Sku,UserId
 class|Amount,IsNeedPay,OrderId,Sku
 class|Amount,OrderId,Paid,ProductId,Status
-class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,DeliveryState,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PaymentState,PlayerId,ProductId,RefundState,UpdatedAt
-class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,DeliveryState,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PaymentState,PlayerId,ProductId,RefundState,UpdatedAt
+class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PlayerId,ProductId,Status,UpdatedAt
+class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PlayerId,ProductId,Status,UpdatedAt
 class|AotCodeList,CheckAppVersionUrl,CheckResourceVersionUrl,Content,Location
 class|AppDownloadUrl,IsForce,IsUpgrade,UpdateAnnouncement,UpdateTitle
 class|AppVersion,AssetPackageName,AssetPackagePath,Channel,Language,PackageName,Platform,RootPath,Version

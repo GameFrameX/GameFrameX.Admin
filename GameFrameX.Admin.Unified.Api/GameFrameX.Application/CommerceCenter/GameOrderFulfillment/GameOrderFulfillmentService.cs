@@ -187,45 +187,40 @@ public class GameOrderFulfillmentService
 
     private async Task<FulfillmentActionResponse?> DirectActionAsync(GameOrderEntity order, FulfillmentTypeEnum action, string? reason)
     {
-        var db = Repository.Context;
-        var direct = order.PaymentState == null ? null : order;
-        if (direct == null)
+        if (order.ProtocolVersion == 0)
         {
             return null;
         }
+
+        var db = Repository.Context;
         var actor = _currentUserContext.UserId;
         reason = reason?.Trim();
         if (actor <= 0 || string.IsNullOrEmpty(reason) || reason.Length > 512)
             { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "须提供已登录的操作员及有效原因"); }
         await db.Insertable(new GamePurchaseOperatorRequestEntity
         {
-            ApplicationId = order.ApplicationId, PurchaseOrderId = direct.Id, OperatorId = actor,
+            ApplicationId = order.ApplicationId, PurchaseOrderId = order.Id, OperatorId = actor,
             Action = action, Reason = reason, CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         }).ExecuteCommandAsync();
-        var state = direct.DeliveryState;
         if (action == FulfillmentTypeEnum.Refund)
         {
             var refund = new GameFrameX.Core.Service.Business.PurchaseOrderRefundOperations(db, TimeProvider.System);
-            await refund.RequestAsync(order.ApplicationId, direct.OrderId);
-            state = await db.Queryable<GameOrderEntity>().Where(row => row.Id == direct.Id).Select(row => row.RefundState).SingleAsync();
+            await refund.RequestAsync(order.ApplicationId, order.OrderId);
+            return new FulfillmentActionResponse { OrderId = order.Id, Type = action };
         }
-        else
-        {
-            // 仅允许已授权的重发动作重新调度已耗尽重试的原意图。未知结果和退款冻结不可绕过。
-            if (action != FulfillmentTypeEnum.Purchase || direct.PaymentState != PurchaseOrderPaymentState.Paid ||
-                direct.RefundState != PurchaseOrderRefundState.None || string.IsNullOrEmpty(direct.FulfillmentKey))
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "当前订单不允许人工补发"); }
-            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var changed = await db.Updateable<GamePurchaseOrderFulfillmentEntity>()
-                .SetColumns(row => new GamePurchaseOrderFulfillmentEntity {
-                    NextAttemptAt = now, State = PurchaseOrderDeliveryState.Pending, LastErrorCode = "manual-resend"
-                }).Where(row => row.ApplicationId == direct.ApplicationId && row.PurchaseOrderId == direct.Id &&
-                    row.FulfillmentKey == direct.FulfillmentKey && row.LeaseUntil <= now && row.AttemptCount >= 4 &&
-                    row.State == PurchaseOrderDeliveryState.Review && row.LastErrorCode == "retry-exhausted").ExecuteCommandAsync();
-            if (changed != 1) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "尚未耗尽重试或已安排补发"); }
-            state = PurchaseOrderDeliveryState.Pending;
-        }
-        return new FulfillmentActionResponse { OrderId = order.Id, Type = action, PurchaseOrderState = state };
+
+        // 仅允许未发货的直连单重新调度已耗尽重试的原意图。退款中的订单不可绕过。
+        if (action != FulfillmentTypeEnum.Purchase || order.Status != OrderStatusEnum.NotShipped || string.IsNullOrEmpty(order.FulfillmentKey))
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "当前订单不允许人工补发"); }
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var changed = await db.Updateable<GamePurchaseOrderFulfillmentEntity>()
+            .SetColumns(row => new GamePurchaseOrderFulfillmentEntity {
+                NextAttemptAt = now, State = PurchaseOrderDeliveryState.Pending, LastErrorCode = "manual-resend"
+            }).Where(row => row.ApplicationId == order.ApplicationId && row.PurchaseOrderId == order.Id &&
+                row.FulfillmentKey == order.FulfillmentKey && row.LeaseUntil <= now && row.AttemptCount >= 4 &&
+                row.State == PurchaseOrderDeliveryState.Review && row.LastErrorCode == "retry-exhausted").ExecuteCommandAsync();
+        if (changed != 1) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "尚未耗尽重试或已安排补发"); }
+        return new FulfillmentActionResponse { OrderId = order.Id, Type = action };
     }
 
     /// <summary>人工履约仅接受账本主键，逐层校验账本及关联订单的应用归属。</summary>

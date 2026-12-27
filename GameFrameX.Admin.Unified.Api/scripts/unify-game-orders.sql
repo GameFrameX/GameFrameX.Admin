@@ -169,7 +169,7 @@ BEGIN
  'catalog_version','offer_key','product_type','season_id','season_start_at','season_end_at','payment_observed_at',
  'selection_json','exclusivity_group','grant_digest','merchant_scope','channel_payer_digest','last_channel_query_at',
  'channel_query_observation','observed_channel_transaction_id','observed_channel_paid_at','payment_review_owner',
- 'payment_review_due_at','payment_state','delivery_state','refund_state','paid_at','fulfillment_key','receipt_id','entitlement_revision']
+ 'payment_review_due_at','paid_at','fulfillment_key','receipt_id','entitlement_revision']
  LOOP
  SELECT format_type(atttypid,atttypmod) INTO STRICT field_type FROM pg_attribute
  WHERE attrelid='game_purchase_order_entity'::regclass AND attname=field_name AND NOT attisdropped;
@@ -181,6 +181,7 @@ BEGIN
  IF EXISTS (SELECT 1 FROM game_order_entity WHERE length(provider_transaction_id)>256) THEN
  RAISE EXCEPTION '通用订单交易号超过 256 字符'; END IF;
  ALTER TABLE game_order_entity ALTER COLUMN provider_transaction_id TYPE varchar(256);
+-- 旧表的支付、履约、退款三维状态只在这里一次性折算为通用 status，不再落地到通用订单行。
  EXECUTE 'UPDATE game_order_entity g SET ' || assignments ||
  'currency=p.currency,provider_transaction_id=p.provider_transaction_id,receipt_json=p.receipt_json,
  update_time=greatest(g.update_time,p.update_time),
@@ -188,7 +189,12 @@ BEGIN
  WHEN p.payment_state IN (''paid'',''latePaid'') THEN 2 ELSE 1 END
  FROM game_purchase_order_entity p WHERE g.id=p.game_order_id';
 END $columns$;
-UPDATE game_order_entity SET environment='',merchant_scope='',protocol_version=0 WHERE payment_state IS NULL;
+-- 旧渠道订单没有直连记录：环境与商户域置空串、协议版本置 0；直连行沿用原列。
+UPDATE game_order_entity g SET environment='',merchant_scope='',protocol_version=0
+WHERE NOT EXISTS (SELECT 1 FROM game_purchase_order_entity p WHERE p.game_order_id=g.id);
+-- 协议版本是直连订单的判别依据，迁移的直连行至少为当前契约版本 1。
+UPDATE game_order_entity g SET protocol_version=1 WHERE protocol_version<1
+AND EXISTS (SELECT 1 FROM game_purchase_order_entity p WHERE p.game_order_id=g.id);
 ALTER TABLE game_order_entity ALTER COLUMN environment SET NOT NULL, ALTER COLUMN environment SET DEFAULT '',
  ALTER COLUMN merchant_scope SET NOT NULL, ALTER COLUMN merchant_scope SET DEFAULT '',
  ALTER COLUMN protocol_version SET NOT NULL, ALTER COLUMN protocol_version SET DEFAULT 0;
@@ -202,7 +208,6 @@ UPDATE game_purchase_order_page_snapshot_entity s SET member_order_ids=(
  JOIN order_mapping m ON m.previous_id=item.value::bigint);
 -- 将旧表连同旧索引移出业务 schema，保留原始证据。若已迁移或存在同名归档，整个事务失败。
 ALTER TABLE game_order_entity ADD CONSTRAINT ck_mini_revision CHECK ((((pay_channel)::text <> 'wechatminigame'::text) OR ((payment_config_version_id IS NOT NULL) AND (channel_config_revision IS NOT NULL) AND (channel_config_revision = payment_config_version_id) AND (channel_config_revision > 0) AND (length((merchant_scope)::text) > 0))));
-ALTER TABLE game_order_entity ADD CONSTRAINT ck_order_projection CHECK (payment_state IS NULL OR status = CASE WHEN refund_state='confirmed' THEN 7 WHEN refund_state='requested' THEN 4 WHEN delivery_state='settled' THEN 3 WHEN payment_state='closedUnpaid' THEN 9 WHEN payment_state='paid' THEN 2 WHEN payment_state='latePaid' THEN 2 WHEN payment_state='pendingPayment' THEN 1 ELSE -1 END);
 CREATE SCHEMA order_migration_archive;
 ALTER TABLE game_purchase_order_entity SET SCHEMA order_migration_archive;
 CREATE UNIQUE INDEX ux_game_order_provider_transaction ON game_order_entity(application_id,pay_channel,environment,merchant_scope,provider_transaction_id);

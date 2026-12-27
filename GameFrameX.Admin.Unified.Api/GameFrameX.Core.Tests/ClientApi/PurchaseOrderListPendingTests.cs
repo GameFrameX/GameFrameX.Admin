@@ -4,6 +4,7 @@ using GameFrameX.Client.Api.GameOrder;
 using GameFrameX.Client.Api.GameOrder.Dto;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
@@ -65,11 +66,13 @@ public sealed class PurchaseOrderListPendingTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            var orders = await CreateCurrencyOrdersAsync(db, controller, 5);
-            await SetStatesAsync(db, orders[0], PurchaseOrderPaymentState.ClosedUnpaid, PurchaseOrderDeliveryState.None);
-            await SetStatesAsync(db, orders[1], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Settled);
-            await SetStatesAsync(db, orders[2], PurchaseOrderPaymentState.LatePaid, PurchaseOrderDeliveryState.AwaitingReceipt);
-            await SetStatesAsync(db, orders[3], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Settled, PurchaseOrderRefundState.Requested);
+            var orders = await CreateCurrencyOrdersAsync(db, controller, 6);
+            await SetStatusAsync(db, orders[0], OrderStatusEnum.Voided);
+            await SetStatusAsync(db, orders[1], OrderStatusEnum.Shipped);
+            // 关单后到账的订单照常按已付待发处理，仍属在途。
+            await SetStatusAsync(db, orders[2], OrderStatusEnum.NotShipped);
+            await SetStatusAsync(db, orders[3], OrderStatusEnum.InitiateRefund);
+            await SetStatusAsync(db, orders[5], OrderStatusEnum.Refunded);
             // orders[4] 保持待支付。
 
             var page = await PageAsync(controller, List(limit: 10));
@@ -93,22 +96,22 @@ public sealed class PurchaseOrderListPendingTests
             // 翻页期间：新增一笔、首页首单变为已付、次页首单被关闭、次页次单变为已付。
             var added = PurchaseOrderTestContext.OrderIdOf(await controller.Create(
                 PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
-            await SetStatesAsync(db, created[3], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Pending);
-            await SetStatesAsync(db, created[1], PurchaseOrderPaymentState.ClosedUnpaid, PurchaseOrderDeliveryState.None);
-            await SetStatesAsync(db, created[0], PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Pending);
+            await SetStatusAsync(db, created[3], OrderStatusEnum.NotShipped);
+            await SetStatusAsync(db, created[1], OrderStatusEnum.Voided);
+            await SetStatusAsync(db, created[0], OrderStatusEnum.NotShipped);
 
             // 旧快照成员不变：次页仍是原来的两单（已关闭的成员仍在清单内），不因新增而串页，状态取当前最新事实。
             var second = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
             Assert.Equal(new[] { created[1], created[0] }, second.Ids);
-            Assert.Equal("closedUnpaid", second.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[0].GetProperty(nameof(PurchaseOrderSnapshotResponse.PaymentState)).GetString());
-            Assert.Equal("paid", second.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[1].GetProperty(nameof(PurchaseOrderSnapshotResponse.PaymentState)).GetString());
+            Assert.Equal((int)OrderStatusEnum.Voided, second.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[0].GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
+            Assert.Equal((int)OrderStatusEnum.NotShipped, second.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[1].GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
             // 同一游标重放得到同一页成员。
             var secondAgain = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
             Assert.Equal(second.Ids, secondAgain.Ids);
             // 新一轮首页反映新增、终局排除与最新状态。
             var fresh = await PageAsync(controller, List(limit: 10));
             Assert.Equal(new[] { added, created[3], created[2], created[0] }, fresh.Ids);
-            Assert.Equal("paid", fresh.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[1].GetProperty(nameof(PurchaseOrderSnapshotResponse.PaymentState)).GetString());
+            Assert.Equal((int)OrderStatusEnum.NotShipped, fresh.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[1].GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
         }
     }
 
@@ -332,12 +335,10 @@ public sealed class PurchaseOrderListPendingTests
         return ids;
     }
 
-    private static async Task SetStatesAsync(ClientApiTestDb db, string publicOrderId, string paymentState, string deliveryState, string refundState = PurchaseOrderRefundState.None)
+    private static async Task SetStatusAsync(ClientApiTestDb db, string publicOrderId, OrderStatusEnum status)
     {
         var order = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == publicOrderId);
-        order.PaymentState = paymentState;
-        order.DeliveryState = deliveryState;
-        order.RefundState = refundState;
+        order.Status = status;
         await db.MainDb.Updateable(order).ExecuteCommandAsync();
     }
 

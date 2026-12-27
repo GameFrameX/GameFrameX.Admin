@@ -1,21 +1,13 @@
 namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>
-/// 玩家直连订单的履约状态。只有追溯到游戏服持久回执才算授予或结算。
+/// 玩家直连订单待发意图的状态，仅用于 <see cref="GamePurchaseOrderFulfillmentEntity.State"/>。订单行自身只保留 <see cref="Enum.OrderStatusEnum"/>。
 /// </summary>
 /// <remarks>
-/// Delivery states of player-direct purchase orders. Only a traceable persistent game-server receipt counts as granted or settled.
+/// Delivery intent states of player-direct purchase orders, used only by the fulfillment intent row; the order row keeps OrderStatusEnum alone.
 /// </remarks>
 public static class PurchaseOrderDeliveryState
 {
-    /// <summary>
-    /// 尚未产生待发意图。
-    /// </summary>
-    /// <remarks>
-    /// No delivery intent exists yet.
-    /// </remarks>
-    public const string None = "none";
-
     /// <summary>
     /// 已付款并登记唯一待发意图，尚未投递。
     /// </summary>
@@ -39,14 +31,6 @@ public static class PurchaseOrderDeliveryState
     /// The acknowledgement was lost or unclear; waiting to verify the receipt by the original intent key. Treated as neither failed nor granted.
     /// </remarks>
     public const string AwaitingReceipt = "awaitingReceipt";
-
-    /// <summary>
-    /// 游戏服已持久授予并返回回执，本地尚未结算。
-    /// </summary>
-    /// <remarks>
-    /// The game server persisted the grant and returned a receipt; local settlement is still pending.
-    /// </remarks>
-    public const string Granted = "granted";
 
     /// <summary>
     /// 回执已核对并入账，履约终态。

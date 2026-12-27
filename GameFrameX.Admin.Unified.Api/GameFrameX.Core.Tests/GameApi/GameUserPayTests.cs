@@ -458,7 +458,7 @@ public sealed class GameUserPayTests
 
             var row = db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == orderId);
             Assert.Equal(orderId, row.ReportKey);
-            Assert.Null(row.PaymentState);
+            Assert.Equal(0, row.ProtocolVersion);
             Assert.Equal("7302", row.AccountId);
             Assert.Equal("sku.gem", row.ProductId);
             Assert.Equal(199, row.RealMoney);

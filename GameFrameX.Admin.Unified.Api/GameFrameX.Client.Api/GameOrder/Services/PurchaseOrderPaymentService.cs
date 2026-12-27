@@ -118,7 +118,7 @@ public sealed class PurchaseOrderPaymentService
                 return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Mismatch, Order = order };
             }
 
-            var paidBefore = PurchaseOrderPaymentState.IsPaid(order.PaymentState);
+            var paidBefore = order.Status.IsPaid();
             if (paidBefore)
             {
                 // 已付订单只接受同一交易的重复通知；另一笔交易命中同一单属于串单，隔离待查。
@@ -137,21 +137,17 @@ public sealed class PurchaseOrderPaymentService
             if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0)
                 { fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value }; }
 
-            var latePaid = order.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid || (fact.PaidAt > 0 && fact.PaidAt >= order.ExpiresAt);
-            var nextState = latePaid ? PurchaseOrderPaymentState.LatePaid : PurchaseOrderPaymentState.Paid;
             var affected = await _database.Updateable<GameOrderEntity>()
                 .SetColumns(row => new GameOrderEntity
                 {
-                    PaymentState = nextState,
-                    Status = GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped,
+                    Status = OrderStatusEnum.NotShipped,
                     ProviderTransactionId = fact.ProviderTransactionId,
                     PaidAt = fact.PaidAt > 0 ? fact.PaidAt : null,
                     PaymentObservedAt = now,
-                    DeliveryState = PurchaseOrderDeliveryState.Pending,
                     FulfillmentKey = BuildFulfillmentKey(applicationId, order.OrderId),
                     UpdateTime = now,
                 })
-                .Where(row => row.Id == order.Id && row.PaymentState == order.PaymentState && row.ApplicationId == applicationId && row.Environment == environment)
+                .Where(row => row.Id == order.Id && row.Status == order.Status && row.ApplicationId == applicationId && row.Environment == environment)
                 .ExecuteCommandAsync();
             if (affected != 1)
             {
@@ -176,7 +172,6 @@ public sealed class PurchaseOrderPaymentService
                 Result = PurchaseOrderTransactionResult.Confirmed,
                 Order = confirmed,
                 NewlyPaid = true,
-                LatePaid = latePaid,
             };
         }
         catch
@@ -187,16 +182,16 @@ public sealed class PurchaseOrderPaymentService
     }
 
     /// <summary>
-    /// 为已付但缺少意图的订单补建意图（对账修复）。已有意图或已进入人工核对的不重复建。
+    /// 为已付但缺少意图的订单补建意图（对账修复）。已有意图的不重复建。
     /// </summary>
     /// <remarks>
-    /// Recreates the missing intent of a paid order (reconciliation repair). Orders that already have an intent or are under manual review are skipped.
+    /// Recreates the missing intent of a paid order (reconciliation repair). Orders that already have an intent are skipped.
     /// </remarks>
     /// <param name="order">已付订单 / Paid order</param>
     /// <returns>新建或已存在的意图；订单无需意图时为 null / The created or existing intent, or null when the order needs none</returns>
     public async Task<GamePurchaseOrderFulfillmentEntity?> EnsureIntentAsync(GameOrderEntity order)
     {
-        if (!PurchaseOrderPaymentState.IsPaid(order.PaymentState))
+        if (!order.Status.IsPaid())
         {
             return null;
         }
@@ -207,11 +202,6 @@ public sealed class PurchaseOrderPaymentService
         if (existing != null)
         {
             return existing;
-        }
-
-        if (order.DeliveryState == PurchaseOrderDeliveryState.Review)
-        {
-            return null;
         }
 
         await _database.Ado.BeginTranAsync();
@@ -282,7 +272,7 @@ public sealed class PurchaseOrderPaymentService
     private async Task<GameOrderEntity?> FindOrderAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
     {
         var byTransaction = await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.PaymentState != null && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
+            .Where(row => row.ProtocolVersion > 0 && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
             .FirstAsync();
         if (byTransaction != null)
         {
@@ -290,7 +280,7 @@ public sealed class PurchaseOrderPaymentService
         }
 
         return await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.PaymentState != null && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.OrderId == fact.OutTradeNo)
+            .Where(row => row.ProtocolVersion > 0 && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.OrderId == fact.OutTradeNo)
             .FirstAsync();
     }
 

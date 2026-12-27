@@ -8,6 +8,7 @@ using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.Mvc;
@@ -146,7 +147,7 @@ public partial class GameOrderController
         var outcome = await _paymentService.ConfirmPaidAsync(applicationId, delivery.Fact.Environment, fact);
         if (outcome.Result == PurchaseOrderTransactionResult.Confirmed || outcome.Result == PurchaseOrderTransactionResult.Duplicate)
         {
-            return outcome.Order?.DeliveryState == PurchaseOrderDeliveryState.Settled ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
+            return outcome.Order?.Status == OrderStatusEnum.Shipped ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
         }
 
         // 未绑定、金额不符或串单：按官方约定返回失败，微信会在其重试窗口内再次投递；对账负责最终补齐。

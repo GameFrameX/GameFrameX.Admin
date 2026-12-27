@@ -26,7 +26,7 @@ public partial class GameOrderShipService
     {
         // 已验付的订单本身就是持久化待办。只恢复尚无采购账本的首发，未知回执绝不走重投。
         var pending = await _db.Queryable<GameOrderEntity>()
-            .Where(o => o.PaymentState == null && o.Status == OrderStatusEnum.NotShipped && o.PaymentConfigVersionId > 0 &&
+            .Where(o => o.ProtocolVersion == 0 && o.Status == OrderStatusEnum.NotShipped && o.PaymentConfigVersionId > 0 &&
                 // Xsolla 预创建时已有渠道单号，必须同时满足上方验付后的状态。Apple 单独保存签验结果。
                 (((o.PayChannel == "wechat" || o.PayChannel == "alipay" || o.PayChannel == "google" || o.PayChannel == "xsolla") &&
                     o.ProviderTransactionId != null && o.ProviderTransactionId.Trim() != "") ||

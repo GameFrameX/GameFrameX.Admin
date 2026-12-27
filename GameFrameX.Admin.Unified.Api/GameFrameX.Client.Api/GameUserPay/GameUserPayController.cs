@@ -142,7 +142,7 @@ public class GameUserPayController : BaseController
 
         var applicationId = scope.Value;
         var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
-        var order = await _payOrderRepository.GetFirstAsync(x => x.PaymentState == null && x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.OrderId == request.OrderId && x.AccountId == accountId);
+        var order = await _payOrderRepository.GetFirstAsync(x => x.ProtocolVersion == 0 && x.ApplicationId == applicationId && x.SourcePackageId == request.PackageId && x.OrderId == request.OrderId && x.AccountId == accountId);
         var database = _payOrderRepository.AsSugarClient();
         if (await PurchaseOrderLegacyGuard.BlocksLegacyAsync(database, applicationId))
             { return GameApiResult.Error<GameUserPayVerifyResponse>(PaymentErrorCode.PayChannelNotSupported, LegacyEntryClosedMessage); }
@@ -250,9 +250,7 @@ public class GameUserPayController : BaseController
             OrderId = order.OrderId,
             ProductId = GetProductId(order),
             Status = (int)order.Status,
-            Paid = order.PaymentState == null
-                ? order.Status >= OrderStatusEnum.NotShipped && order.Status != OrderStatusEnum.Voided
-                : PurchaseOrderPaymentState.IsPaid(order.PaymentState),
+            Paid = order.Status >= OrderStatusEnum.NotShipped && order.Status != OrderStatusEnum.Voided,
             Amount = order.Amount,
         });
     }

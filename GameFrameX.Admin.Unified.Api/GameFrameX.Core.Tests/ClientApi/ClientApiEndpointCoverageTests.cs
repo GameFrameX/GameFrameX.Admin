@@ -163,7 +163,7 @@ public sealed class ClientApiEndpointCoverageTests
                     Assert.Equal(200, (int)response.StatusCode);
                     Assert.Equal(99999, result.RootElement.GetProperty("ErrCode").GetInt32());
                     var recorded = await database.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id);
-                    Assert.Equal(PurchaseOrderPaymentState.Paid, recorded.PaymentState);
+                    Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped, recorded.Status);
                     Assert.Equal(1, await database.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
                 }
             }

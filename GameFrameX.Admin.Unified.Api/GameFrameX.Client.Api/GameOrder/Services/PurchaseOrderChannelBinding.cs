@@ -1,4 +1,5 @@
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 using GameFrameX.Payment.Abstract;
 using SqlSugar;
 
@@ -30,7 +31,7 @@ public sealed class PurchaseOrderChannelBinding : IPurchaseOrderChannelBinding
         var executeResult = await _database.Updateable<GameOrderEntity>()
             .SetColumns(row => row.ChannelPayerDigest == payerDigest)
             .Where(row => row.Id == order.Id && row.ApplicationId == order.ApplicationId && row.Environment == order.Environment
-                && row.PaymentState == PurchaseOrderPaymentState.PendingPayment && row.ExpiresAt > issuedAt && row.RefundState == PurchaseOrderRefundState.None
+                && row.Status == OrderStatusEnum.Unpaid && row.ExpiresAt > issuedAt
                 && row.SourcePackageId == order.SourcePackageId && row.EffectivePackageId == order.EffectivePackageId
                 && row.PaymentConfigVersionId == order.PaymentConfigVersionId && row.ChannelConfigRevision == order.PaymentConfigVersionId
                 && row.MerchantScope == merchantScope && (row.ChannelPayerDigest == null || row.ChannelPayerDigest == payerDigest))

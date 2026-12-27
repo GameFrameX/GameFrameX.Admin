@@ -111,27 +111,27 @@ public sealed class PurchaseOrderFulfillmentDispatcher
         var order = await _database.Queryable<GameOrderEntity>().Where(row => row.Id == intent.PurchaseOrderId).FirstAsync();
         if (order == null)
         {
-            await MoveToReviewAsync(intent, order, "order-missing");
+            await MoveToReviewAsync(intent, "order-missing");
             return;
         }
 
         // 任务本身不能证明验付。核对已确认的同应用、同环境、同商户交易后才允许投递。
-        if (order.PaymentState != PurchaseOrderPaymentState.Paid || order.ApplicationId != intent.ApplicationId ||
+        if (!order.Status.IsPaid() || order.ApplicationId != intent.ApplicationId ||
             order.OrderId != intent.PublicOrderId || order.FulfillmentKey != intent.FulfillmentKey || order.Environment != intent.Environment ||
             !await _database.Queryable<GamePurchaseOrderChannelTransactionEntity>().AnyAsync(t =>
                 t.ApplicationId == order.ApplicationId && t.PurchaseOrderId == order.Id && t.Environment == order.Environment &&
                 t.Channel == order.PayChannel && t.MerchantScope == order.MerchantScope && t.ProviderTransactionId == order.ProviderTransactionId &&
                 t.AmountMinor == order.Amount && t.Currency == order.Currency && t.Result == PurchaseOrderTransactionResult.Confirmed))
         {
-            await MoveToReviewAsync(intent, order, "payment-unverified");
+            await MoveToReviewAsync(intent, "payment-unverified");
             return;
         }
 
         // 退款意图先到且尚未授予：冻结意图交人工核对，不自动发放也不自动扣回。
-        var frozen = order.RefundState is PurchaseOrderRefundState.Requested or PurchaseOrderRefundState.Confirmed;
+        var frozen = order.Status is OrderStatusEnum.InitiateRefund or OrderStatusEnum.Refunded;
         if (frozen && intent.State == PurchaseOrderDeliveryState.Pending)
         {
-            await MoveToReviewAsync(intent, order, "refund-freeze");
+            await MoveToReviewAsync(intent, "refund-freeze");
             return;
         }
 
@@ -168,7 +168,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
 
         if (_client.ResolveTarget(order.ApplicationId, order.Environment, order.AreaId) == null)
         {
-            await MoveToReviewAsync(intent, order, "no-signing-target");
+            await MoveToReviewAsync(intent, "no-signing-target");
             return;
         }
 
@@ -282,7 +282,6 @@ public sealed class PurchaseOrderFulfillmentDispatcher
                 .ExecuteCommandAsync();
             if (changed == 1 && review)
             {
-                await MarkOrderReviewAsync(order, now);
                 if (confirmedFailure && errorCode == "retry-exhausted")
                     { await RecordLedgerAsync(intent, order, FulfillmentStatusEnum.Failed, response.RawBody ?? "{}"); }
             }
@@ -290,24 +289,12 @@ public sealed class PurchaseOrderFulfillmentDispatcher
         if (!transaction.IsSuccess) { throw new InvalidOperationException("履约重试状态和账本写入失败", transaction.ErrorException); }
     }
 
-    private async Task MoveToReviewAsync(GamePurchaseOrderFulfillmentEntity intent, GameOrderEntity? order, string errorCode)
+    /// <summary>意图转入人工核对；订单状态保持未发货，是否需人工处理以意图状态为准。</summary>
+    private async Task MoveToReviewAsync(GamePurchaseOrderFulfillmentEntity intent, string errorCode)
     {
-        var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         var changed = await _database.Updateable<GamePurchaseOrderFulfillmentEntity>()
             .SetColumns(row => new GamePurchaseOrderFulfillmentEntity { State = PurchaseOrderDeliveryState.Review, LastErrorCode = errorCode, NextAttemptAt = 0 })
             .Where(row => row.Id == intent.Id && row.LeaseOwner == intent.LeaseOwner && row.State == intent.State)
-            .ExecuteCommandAsync();
-        if (changed == 1 && order != null)
-        {
-            await MarkOrderReviewAsync(order, now);
-        }
-    }
-
-    private async Task MarkOrderReviewAsync(GameOrderEntity order, long now)
-    {
-        await _database.Updateable<GameOrderEntity>()
-            .SetColumns(row => new GameOrderEntity { DeliveryState = PurchaseOrderDeliveryState.Review, UpdateTime = now })
-            .Where(row => row.Id == order.Id && row.DeliveryState != PurchaseOrderDeliveryState.Settled)
             .ExecuteCommandAsync();
     }
 
@@ -386,9 +373,7 @@ public sealed class PurchaseOrderFulfillmentDispatcher
             await _database.Updateable<GameOrderEntity>()
                 .SetColumns(row => new GameOrderEntity
                 {
-                    DeliveryState = PurchaseOrderDeliveryState.Settled,
-                    Status = row.RefundState == PurchaseOrderRefundState.Confirmed ? OrderStatusEnum.Refunded :
-                        row.RefundState == PurchaseOrderRefundState.Requested ? OrderStatusEnum.InitiateRefund : OrderStatusEnum.Shipped,
+                    Status = row.Status == OrderStatusEnum.InitiateRefund || row.Status == OrderStatusEnum.Refunded ? row.Status : OrderStatusEnum.Shipped,
                     ReceiptId = ack.ReceiptId,
                     EntitlementRevision = ack.EntitlementRevision,
                     ReceiptJson = rawAck,

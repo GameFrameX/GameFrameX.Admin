@@ -271,7 +271,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal("等待游戏服持久回执", reply.Payload.GetProperty("ErrMsg").GetString());
             var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(PurchaseOrderPaymentState.Paid, refreshed.PaymentState);
+            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped, refreshed.Status);
             Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(PurchaseOrderTransactionResult.Confirmed,
                 (await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
@@ -300,7 +300,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
 
             // 游戏服持久回执落地后同一笔通知再次到达：按官方约定回成功，但不再产生新的履约意图。
-            await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.DeliveryState == PurchaseOrderDeliveryState.Settled)
+            await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Shipped)
                 .Where(row => row.Id == order.Id).ExecuteCommandAsync();
             var settled = await NotifyAsync(controller, push.Body, query);
 
@@ -336,8 +336,8 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
             Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
-            Assert.Equal(PurchaseOrderPaymentState.PendingPayment,
-                (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id)).PaymentState);
+            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid,
+                (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id)).Status);
         }
     }
 
@@ -365,8 +365,8 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
             Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
-            Assert.Equal(PurchaseOrderPaymentState.PendingPayment,
-                (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id)).PaymentState);
+            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid,
+                (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id)).Status);
         }
     }
 

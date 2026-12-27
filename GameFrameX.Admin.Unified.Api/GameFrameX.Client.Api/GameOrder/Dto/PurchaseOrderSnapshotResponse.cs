@@ -1,14 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Client.Api.GameOrder.Dto;
 
 /// <summary>
-/// 玩家直连订单的版本化只读快照。支付、履约、退款三态独立返回；状态值未知时调用方不得据此付款、发货或结案。
+/// 玩家直连订单的只读快照，以单一订单状态反映支付、发货与退款进展。
 /// </summary>
 /// <remarks>
-/// Versioned read-only snapshot of a player-direct purchase order. Payment, delivery and refund states are returned independently;
-/// an unknown state value must never drive a payment, a grant or a closure on the caller side.
+/// Read-only snapshot of a player-direct purchase order; a single order status reflects payment, delivery and refund progress.
 /// </remarks>
 public class PurchaseOrderSnapshotResponse
 {
@@ -109,28 +109,12 @@ public class PurchaseOrderSnapshotResponse
     public long UpdatedAt { get; set; }
 
     /// <summary>
-    /// 支付状态：pendingPayment、paid、closedUnpaid、latePaid。
+    /// 订单状态：1 未付款、2 未发货（渠道已确认付款，等待游戏服回执）、3 已发货、4 发起退款、7 已退款、9 已作废。
     /// </summary>
     /// <remarks>
-    /// Payment state: pendingPayment, paid, closedUnpaid or latePaid.
+    /// Order status: 1 Unpaid, 2 NotShipped (payment confirmed, awaiting the game-server receipt), 3 Shipped, 4 InitiateRefund, 7 Refunded, 9 Voided.
     /// </remarks>
-    public string PaymentState { get; set; } = string.Empty;
-
-    /// <summary>
-    /// 履约状态：none、pending、inFlight、awaitingReceipt、granted、settled、review。
-    /// </summary>
-    /// <remarks>
-    /// Delivery state: none, pending, inFlight, awaitingReceipt, granted, settled or review.
-    /// </remarks>
-    public string DeliveryState { get; set; } = string.Empty;
-
-    /// <summary>
-    /// 退款状态：none、requested、confirmed、reviewed。
-    /// </summary>
-    /// <remarks>
-    /// Refund state: none, requested, confirmed or reviewed.
-    /// </remarks>
-    public string RefundState { get; set; } = string.Empty;
+    public OrderStatusEnum Status { get; set; }
 
     /// <summary>
     /// 渠道支付载荷（不透明 JSON 对象），只在可支付的建单应答返回；查询与分页恒为 null。

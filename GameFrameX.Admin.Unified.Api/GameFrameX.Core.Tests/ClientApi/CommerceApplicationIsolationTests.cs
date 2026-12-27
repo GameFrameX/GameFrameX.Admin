@@ -422,7 +422,7 @@ public sealed class CommerceApplicationIsolationTests
                 Assert.False(data.TryGetProperty("Token", out _));
                 var order = Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
                 Assert.Equal(12800U, order.Amount);
-                Assert.Equal(0, order.ProtocolVersion);
+                Assert.Equal(GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderProtocolVersion.CurrentRowVersion, order.ProtocolVersion);
                 Assert.Equal(request.AccountId, order.AccountId);
                 Assert.Equal(applicationId, order.ApplicationId);
                 Assert.False(await db.MainDb.Queryable<GameAppPlayerProfileEntity>().AnyAsync());

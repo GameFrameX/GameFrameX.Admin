@@ -21,9 +21,5 @@ public sealed record PurchaseOrderPaymentOutcome
     /// <summary>本次是否首次把订单推进到已付。</summary>
     /// <remarks>Whether this call first advanced the order to paid.</remarks>
     public bool NewlyPaid { get; init; }
-
-    /// <summary>是否为关闭后的迟到支付。</summary>
-    /// <remarks>Whether this is a late payment after the order was closed.</remarks>
-    public bool LatePaid { get; init; }
 }
 

@@ -170,7 +170,7 @@ public sealed class PurchaseOrderCreateTests
             var controller = PurchaseOrderTestContext.CreateController(db);
             var id = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
             await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity {
-                PaymentState = PurchaseOrderPaymentState.Paid, DeliveryState = PurchaseOrderDeliveryState.Settled
+                Status = OrderStatusEnum.Shipped
             }).Where(row => row.OrderId == id).ExecuteCommandAsync();
             var next = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100122"));
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(ClientApiResultReader.Read(next)));
@@ -202,9 +202,7 @@ public sealed class PurchaseOrderCreateTests
             Assert.Equal(12800, data.GetProperty("AmountMinor").GetInt64());
             Assert.Equal("CNY", data.GetProperty("Currency").GetString());
             Assert.Equal(PurchaseOrderTestContext.CatalogVersion, data.GetProperty("CatalogVersion").GetString());
-            Assert.Equal("pendingPayment", data.GetProperty(nameof(PurchaseOrderSnapshotResponse.PaymentState)).GetString());
-            Assert.Equal("none", data.GetProperty("DeliveryState").GetString());
-            Assert.Equal("none", data.GetProperty("RefundState").GetString());
+            Assert.Equal((int)OrderStatusEnum.Unpaid, data.GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
             Assert.Equal(JsonValueKind.Number, data.GetProperty("ExpiresAt").ValueKind);
             Assert.Equal(JsonValueKind.Number, data.GetProperty("UpdatedAt").ValueKind);
             Assert.Equal("fake-payload", data.GetProperty(nameof(PurchaseOrderSnapshotResponse.PayPayload)).GetProperty("marker").GetString());
@@ -321,7 +319,7 @@ public sealed class PurchaseOrderCreateTests
             Assert.Equal((int)PurchaseOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(blocked));
 
             var pending = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
-            pending.PaymentState = PurchaseOrderPaymentState.ClosedUnpaid;
+            pending.Status = OrderStatusEnum.Voided;
             await db.MainDb.Updateable(pending).ExecuteCommandAsync();
             var allowed = ClientApiResultReader.Read(await controller.Create(secondTier));
             Assert.Equal(0, ClientApiResultReader.Code(allowed));
@@ -489,7 +487,7 @@ public sealed class PurchaseOrderCreateTests
             Assert.StartsWith("PO", orderId);
             var saved = Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
             Assert.Equal(orderId, saved.OrderId);
-            Assert.Equal(PurchaseOrderPaymentState.PendingPayment, saved.PaymentState);
+            Assert.Equal(OrderStatusEnum.Unpaid, saved.Status);
 
             Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }

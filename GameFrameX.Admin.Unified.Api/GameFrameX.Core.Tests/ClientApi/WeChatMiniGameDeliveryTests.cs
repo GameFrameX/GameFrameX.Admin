@@ -99,7 +99,7 @@ public sealed class WeChatMiniGameDeliveryTests
             Assert.Equal(200, status);
             Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
             var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(PurchaseOrderPaymentState.Paid, refreshed.PaymentState);
+            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped, refreshed.Status);
             Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(PurchaseOrderTransactionResult.Confirmed,
                 (await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
@@ -122,7 +122,7 @@ public sealed class WeChatMiniGameDeliveryTests
             Assert.Equal(200, status);
             Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
             var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(PurchaseOrderPaymentState.PendingPayment, refreshed.PaymentState);
+            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, refreshed.Status);
             Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
         }
     }
@@ -205,7 +205,7 @@ public sealed class WeChatMiniGameDeliveryTests
 
             Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
             var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(PurchaseOrderPaymentState.PendingPayment, refreshed.PaymentState);
+            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, refreshed.Status);
             var transaction = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync();
             Assert.Equal(PurchaseOrderTransactionResult.Mismatch, transaction.Result);
         }
@@ -227,7 +227,7 @@ public sealed class WeChatMiniGameDeliveryTests
             var result = await NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature);
             Assert.Equal(99999, result.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(PurchaseOrderPaymentState.PendingPayment, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).PaymentState);
+            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Status);
         }
     }
 
@@ -255,6 +255,7 @@ public sealed class WeChatMiniGameDeliveryTests
             PaymentConfigVersionId = 801,
             ChannelConfigRevision = 801,
             Environment = "sandbox",
+            ProtocolVersion = PurchaseOrderProtocolVersion.CurrentRowVersion,
             AccountId = "1001",
             PlayerId = "3001",
             AreaId = 2001,

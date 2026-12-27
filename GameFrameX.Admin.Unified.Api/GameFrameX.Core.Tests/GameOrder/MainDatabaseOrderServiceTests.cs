@@ -29,13 +29,13 @@ public sealed class MainDatabaseOrderServiceTests
                     null!, null!, new CurrentUserContext(new HttpContextAccessor()));
                 ReadServiceTestAuthorization.Enter("api/gameOrderFulfillment/refund", 555991, db.TestApplication.Id);
                 await Assert.ThrowsAnyAsync<Exception>(() => service.RefundAsync(new() { Id = ledger.Id, Reason = "unapproved actor" }));
-                Assert.Equal(PurchaseOrderRefundState.None, (await fixture.ReloadAsync(direct)).RefundState);
+                Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Shipped, (await fixture.ReloadAsync(direct)).Status);
                 var authorized = authorization.For("api/gameOrderFulfillment/refund", service);
                 await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = ledger.Id, Reason = "" }));
                 Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().CountAsync());
                 await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = direct.Id, Reason = "order id is not a ledger id" }));
                 var reply = await authorized.RefundAsync(new() { Id = ledger.Id, Reason = "isolated reconciliation" });
-                Assert.Equal(PurchaseOrderRefundState.Requested, reply.PurchaseOrderState);
+                Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(direct)).Status);
                 var audit = await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().SingleAsync();
                 Assert.Equal(direct.Id, audit.PurchaseOrderId);
                 Assert.True(audit.OperatorId > 0);

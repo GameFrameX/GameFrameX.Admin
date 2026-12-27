@@ -2,32 +2,31 @@ using System.Text.Json;
 using GameFrameX.Client.Api.GameOrder.Dto;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// 玩家直连精确查单契约：只读、三态独立返回、不回放支付载荷，不可见与不存在对外等价。
+/// 玩家直连精确查单契约：只读、返回单一订单状态、不回放支付载荷，不可见与不存在对外等价。
 /// </summary>
 public sealed class PurchaseOrderQueryTests
 {
     [Fact]
-    public async Task QueryOrder_ReturnsThreeStateSnapshot_WithoutPayPayload()
+    public async Task QueryOrder_ReturnsStatusSnapshot_WithoutPayPayload()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
             var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
-            await SetStatesAsync(db, PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.AwaitingReceipt);
+            await SetStatusAsync(db, OrderStatusEnum.NotShipped);
 
             var root = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId)));
             var data = ClientApiResultReader.Data(root);
 
             Assert.Equal(0, ClientApiResultReader.Code(root));
             Assert.Equal(orderId, data.GetProperty(nameof(PurchaseOrderSnapshotResponse.OrderId)).GetString());
-            Assert.Equal("paid", data.GetProperty(nameof(PurchaseOrderSnapshotResponse.PaymentState)).GetString());
-            Assert.Equal("awaitingReceipt", data.GetProperty("DeliveryState").GetString());
-            Assert.Equal("none", data.GetProperty("RefundState").GetString());
+            Assert.Equal((int)OrderStatusEnum.NotShipped, data.GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
             Assert.Equal(12800, data.GetProperty("AmountMinor").GetInt64());
             Assert.Equal(JsonValueKind.Null, data.GetProperty(nameof(PurchaseOrderSnapshotResponse.PayPayload)).ValueKind);
             Assert.Equal(JsonValueKind.Null, data.GetProperty("PayPayloadExpiresAt").ValueKind);
@@ -54,7 +53,7 @@ public sealed class PurchaseOrderQueryTests
 
             var after = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
             Assert.Equal(before.UpdateTime, after.UpdateTime);
-            Assert.Equal(before.PaymentState, after.PaymentState);
+            Assert.Equal(before.Status, after.Status);
             Assert.Equal(before.ExpiresAt, after.ExpiresAt);
             Assert.Equal(data.GetProperty("UpdatedAt").GetInt64(), before.UpdateTime);
             Assert.Equal(gameOrderBefore.UpdateTime, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).UpdateTime);
@@ -165,13 +164,13 @@ public sealed class PurchaseOrderQueryTests
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
             var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
-            await SetStatesAsync(db, PurchaseOrderPaymentState.Paid, PurchaseOrderDeliveryState.Settled, receiptId: "rcpt-0001", revision: "42");
+            await SetStatusAsync(db, OrderStatusEnum.Shipped, receiptId: "rcpt-0001", revision: "42");
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId))));
 
             Assert.Equal("rcpt-0001", data.GetProperty("ReceiptId").GetString());
             Assert.Equal("42", data.GetProperty("EntitlementRevision").GetString());
-            Assert.Equal("settled", data.GetProperty("DeliveryState").GetString());
+            Assert.Equal((int)OrderStatusEnum.Shipped, data.GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
         }
     }
 
@@ -217,13 +216,10 @@ public sealed class PurchaseOrderQueryTests
         };
     }
 
-    private static async Task SetStatesAsync(ClientApiTestDb db, string paymentState, string deliveryState,
-        string refundState = PurchaseOrderRefundState.None, string? receiptId = null, string? revision = null)
+    private static async Task SetStatusAsync(ClientApiTestDb db, OrderStatusEnum status, string? receiptId = null, string? revision = null)
     {
         var order = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
-        order.PaymentState = paymentState;
-        order.DeliveryState = deliveryState;
-        order.RefundState = refundState;
+        order.Status = status;
         order.ReceiptId = receiptId;
         order.EntitlementRevision = revision;
         await db.MainDb.Updateable(order).ExecuteCommandAsync();

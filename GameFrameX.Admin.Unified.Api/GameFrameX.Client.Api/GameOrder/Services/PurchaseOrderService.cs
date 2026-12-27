@@ -160,8 +160,7 @@ public sealed class PurchaseOrderService
             {
                 await RequireNoInFlightExclusiveAsync(scope, item, seasonId);
                 await _database.Updateable<GameOrderEntity>().SetColumns(row => row.QualificationKey == null)
-                    .Where(row => row.QualificationKey == qualificationKey && row.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid &&
-                        row.DeliveryState == PurchaseOrderDeliveryState.None && row.RefundState == PurchaseOrderRefundState.None).ExecuteCommandAsync();
+                    .Where(row => row.QualificationKey == qualificationKey && row.Status == OrderStatusEnum.Voided).ExecuteCommandAsync();
             }
 
             var expiresAt = now + Math.Max(60, policy.OrderPayableSeconds);
@@ -213,9 +212,7 @@ public sealed class PurchaseOrderService
                 ExclusivityGroup = item.ExclusivityGroup,
                 GrantDigest = item.GrantDigest,
                 Currency = item.Currency,
-                PaymentState = PurchaseOrderPaymentState.PendingPayment,
-                DeliveryState = PurchaseOrderDeliveryState.None,
-                RefundState = PurchaseOrderRefundState.None,
+                ProtocolVersion = PurchaseOrderProtocolVersion.CurrentRowVersion,
                 UpdateTime = now,
             }).ExecuteReturnEntityAsync();
 
@@ -286,12 +283,10 @@ public sealed class PurchaseOrderService
             {
                 await _database.Deleteable<GamePurchaseOrderPageSnapshotEntity>().Where(row => expired.Contains(row.Id) && row.ExpiresAt < now).ExecuteCommandAsync();
             }
+            // 在途订单：待支付、已付待发、退款处理中；已作废、已发货、已退款为终态，不再返回。
             memberIds = await ScopeQuery(scope)
-                .Where(order => !(order.PaymentState == PurchaseOrderPaymentState.ClosedUnpaid
-                                  && order.DeliveryState == PurchaseOrderDeliveryState.None
-                                  && order.RefundState == PurchaseOrderRefundState.None))
-                .Where(order => !(order.DeliveryState == PurchaseOrderDeliveryState.Settled
-                                  && (order.RefundState == PurchaseOrderRefundState.None || order.RefundState == PurchaseOrderRefundState.Reviewed)))
+                .Where(order => order.Status == OrderStatusEnum.Unpaid || order.Status == OrderStatusEnum.NotShipped ||
+                                order.Status == OrderStatusEnum.InitiateRefund)
                 .OrderBy(order => order.CreatedTime, OrderByType.Desc)
                 .OrderBy(order => order.Id, OrderByType.Desc)
                 .Select(order => order.Id)
@@ -371,7 +366,7 @@ public sealed class PurchaseOrderService
     {
         var sameSeason = await ScopeQuery(scope)
             .Where(order => order.ExclusivityGroup == item.ExclusivityGroup && order.SeasonId == seasonId)
-            .AnyAsync(order => order.PaymentState != PurchaseOrderPaymentState.ClosedUnpaid || order.DeliveryState != PurchaseOrderDeliveryState.None || order.RefundState != PurchaseOrderRefundState.None);
+            .AnyAsync(order => order.Status != OrderStatusEnum.Voided);
         if (sameSeason)
         {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.OfferUnavailable);
@@ -381,7 +376,7 @@ public sealed class PurchaseOrderService
     private ISugarQueryable<GameOrderEntity> ScopeQuery(PurchaseOrderScope scope)
     {
         return _database.Queryable<GameOrderEntity>()
-            .Where(order => order.PaymentState != null && order.ApplicationId == scope.ApplicationId
+            .Where(order => order.ProtocolVersion > 0 && order.ApplicationId == scope.ApplicationId
                             && order.SourcePackageId == scope.SourcePackageId
                             && order.AccountId == scope.AccountId
                             && order.PlayerId == scope.PlayerId

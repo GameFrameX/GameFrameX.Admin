@@ -219,7 +219,7 @@ public sealed class PurchaseOrderProcessTests
                                             {
                                                 var paid = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(x => x.Id == item.Id);
                                                 var payment = await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync(x => x.PurchaseOrderId == item.Id);
-                                                Assert.Equal(PurchaseOrderPaymentState.Paid, paid.PaymentState);
+                                                Assert.True(paid.Status.IsPaid());
                                                 Assert.Equal(PurchaseOrderTransactionResult.Confirmed, payment.Result);
                                                 Assert.Equal(paid.ProviderTransactionId, payment.ProviderTransactionId);
                                                 Assert.Equal(paid.Amount, payment.AmountMinor);
@@ -317,10 +317,10 @@ public sealed class PurchaseOrderProcessTests
                                                     Trace($"scan={scan} start now={DateTimeOffset.UtcNow.ToUnixTimeSeconds()} route={restarted}");
                                                     var handled = await dispatch.DispatchDueAsync("after-restart");
                                                     await TraceOrdersAsync($"scan={scan} handled={handled}");
-                                                    if (await db.MainDb.Queryable<GameOrderEntity>().CountAsync(x => x.DeliveryState == PurchaseOrderDeliveryState.Settled) == 2) { break; }
+                                                    if (await db.MainDb.Queryable<GameOrderEntity>().CountAsync(x => x.Status == OrderStatusEnum.Shipped) == 2) { break; }
                                                 }
                                                 Assert.Equal(2, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-                                                Assert.Equal(2, await db.MainDb.Queryable<GameOrderEntity>().CountAsync(o => o.DeliveryState == PurchaseOrderDeliveryState.Settled));
+                                                Assert.Equal(2, await db.MainDb.Queryable<GameOrderEntity>().CountAsync(o => o.Status == OrderStatusEnum.Shipped));
                                                 foreach (var confirmed in orders)
                                                 {
                                                     var repeated = WeChatMiniGameDeliveryTests.BuildDeliveryPush(confirmed, false, false, actualPrice: confirmed.Amount, transactionId: "wx-" + confirmed.ProductId);
@@ -351,7 +351,7 @@ public sealed class PurchaseOrderProcessTests
                                                 await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(p => p.IsContractEnabled == false).Where(p => p.ApplicationId == db.TestApplication.Id).ExecuteCommandAsync();
                                                 await RouteAsync("http://127.0.0.1:1");
                                                 await PurchaseOrderCallbackProcess.ConfirmAsync(postgres, third, keys.PrivateKeyPem, http, stopAfterPayment: true);
-                                                Assert.Equal(PurchaseOrderPaymentState.Paid, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(o => o.Id == third.Id)).PaymentState);
+                                                Assert.Equal(OrderStatusEnum.NotShipped, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(o => o.Id == third.Id)).Status);
                                                 Assert.Equal(2, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
                                                 await RouteAsync(restarted);
                                                 await PurchaseOrderCallbackProcess.ConfirmAsync(postgres, third, keys.PrivateKeyPem, http);
@@ -410,7 +410,7 @@ public sealed class PurchaseOrderProcessTests
                                                             Assert.Equal(row.ReceiptId, receipt.GetProperty(PurchaseProcessFixtureFields.ReceiptIdentifier).GetString());
                                                             Assert.Equal(PurchaseOrderDeliveryState.Settled, sent.State);
                                                             Assert.Equal(row.FulfillmentKey, sent.FulfillmentKey);
-                                                            return new { row.ProductId, row.PlayerId, row.OrderId, row.Amount, row.Currency, row.ReceiptId, row.DeliveryState,
+                                                            return new { row.ProductId, row.PlayerId, row.OrderId, row.Amount, row.Currency, row.ReceiptId, row.Status,
                                                                 row.EntitlementRevision, payment.Result, payment.ProviderTransactionId, sent.FulfillmentKey, row.SeasonId };
                                                         }).ToArray();
                                                         Assert.Equal(3, matched.Length);
@@ -460,7 +460,6 @@ public sealed class PurchaseOrderProcessTests
                                                                 Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().CountAsync());
                                                                 authorization.Enter(route);
                                                                 var action = await service.ResendAsync(new() { Id = failed.Id, Reason = "isolated resend" });
-                                                                Assert.Equal(PurchaseOrderDeliveryState.Pending, action.PurchaseOrderState);
                                                                 var audit = await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().SingleAsync();
                                                                 Assert.Equal(manual.Id, audit.PurchaseOrderId);
                                                                 Assert.True(audit.OperatorId > 0);
