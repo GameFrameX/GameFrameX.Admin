@@ -158,7 +158,7 @@ public partial class GameOrderController
                                 if (gameOrderEntity.IsSandbox is true)
                                 {
                                     // 是沙盒用户
-                                    return await SendOutGoods(gameOrderEntity, true, true);
+                                    return await SendOutGoods(gameOrderEntity);
                                 }
 
                                 // 不是沙盒用户
@@ -168,7 +168,7 @@ public partial class GameOrderController
                             }
 
                             // 发货
-                            return await SendOutGoods(gameOrderEntity, true);
+                            return await SendOutGoods(gameOrderEntity);
                         }
 
                         // 用户角色ID不存在
@@ -208,7 +208,7 @@ public partial class GameOrderController
                                 { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
                             if (gameOrderEntity != null)
                             {
-                                return await _shipService.RefundAsync(gameOrderEntity.Id, $"Xsolla refund: externalId={refundExternalId}");
+                                return await RefundOrderAsync(gameOrderEntity.Id, $"Xsolla refund: externalId={refundExternalId}");
                             }
                         }
                     }
@@ -240,7 +240,7 @@ public partial class GameOrderController
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
-        return await _shipService.RefundAsync(gameOrderEntity.Id, $"Xsolla {notificationType}: externalId={externalId}");
+        return await RefundOrderAsync(gameOrderEntity.Id, $"Xsolla {notificationType}: externalId={externalId}");
     }
 
     private static HttpJsonResultData<BaseOperationAckResponse> HandleUnsupportedXsollaSubscriptionNotification(string body, string notificationType)

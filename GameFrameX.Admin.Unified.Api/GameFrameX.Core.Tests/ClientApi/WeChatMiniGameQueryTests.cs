@@ -40,7 +40,7 @@ public sealed class WeChatMiniGameQueryTests
             {
                 Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Voided, stored.Status);
                 Assert.Empty(http.RequestUris);
-                Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+                Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
                 return;
             }
             Assert.Equal("fixture-review", stored.PaymentReviewOwner);
@@ -48,7 +48,7 @@ public sealed class WeChatMiniGameQueryTests
             Assert.Equal(requests > 0 ? "fixture-observed-transaction" : null, stored.ObservedChannelTransactionId);
             Assert.Equal(requests > 0 ? order.CreatedTime : (long?)null, stored.ObservedChannelPaidAt);
             Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, stored.Status);
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
         }
     }
 

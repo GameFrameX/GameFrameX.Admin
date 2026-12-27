@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Payment.Xsolla.Option;
@@ -14,13 +14,13 @@ internal sealed class LegacyPaymentExpiry
 {
     private readonly ISqlSugarClient db;
     private readonly IHttpClientFactory clients;
-    private readonly GameOrderShipService shipping;
+    private readonly FulfillmentDispatcher dispatcher;
 
-    public LegacyPaymentExpiry(ISqlSugarClient db, IHttpClientFactory clients, GameOrderShipService shipping)
+    public LegacyPaymentExpiry(ISqlSugarClient db, IHttpClientFactory clients, FulfillmentDispatcher dispatcher)
     {
         this.db = db;
         this.clients = clients;
-        this.shipping = shipping;
+        this.dispatcher = dispatcher;
     }
 
     internal async Task RunAsync(long now, CancellationToken token)
@@ -73,7 +73,7 @@ internal sealed class LegacyPaymentExpiry
                         var claimed = await db.Updateable<GameOrderEntity>().SetColumns(o => o.Status == OrderStatusEnum.NotShipped)
                             .Where(o => o.Id == order.Id && o.Status == OrderStatusEnum.Unpaid && o.PaymentConfigVersionId == version.Id)
                             .ExecuteCommandAsync();
-                        if (claimed == 1) { await shipping.ShipAsync(order.Id, true, order.IsSandbox == true); }
+                        if (claimed == 1) { await dispatcher.DeliverAsync(order.Id); }
                         return;
                     }
                     if (trade.Status is not ("canceled" or "rejected")) { throw new InvalidOperationException("渠道交易状态待核实"); }

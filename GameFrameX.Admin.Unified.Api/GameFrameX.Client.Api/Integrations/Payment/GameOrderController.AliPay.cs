@@ -98,7 +98,7 @@ public partial class GameOrderController
                 }
 
                 // 发货
-                httpJsonResult = await SendOutGoods(gameOrderEntity, true);
+                httpJsonResult = await SendOutGoods(gameOrderEntity);
                 return httpJsonResult;
             }
         }

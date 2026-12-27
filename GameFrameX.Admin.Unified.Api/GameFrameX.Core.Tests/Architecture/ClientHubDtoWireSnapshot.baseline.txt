@@ -27,9 +27,6 @@ class|AdGroup,AdGroupId,AdId,Channel,ConfigEntries,DeviceModel,Exp,InstallId,Lan
 class|AdPackageId,IsTest,RoleId
 class|AdventureSuffix,Amount,IsNeedPay,MaxBuyCount,PriceId,RewardsItem,RoleId,Sku
 class|Algorithm,ExpireTime,Kid,NotBeforeTime,PublicKeyPem
-class|Amount,Channel,ClientIp,Country,PackageId,PayChannel,Platform,Sku,UserId
-class|Amount,IsNeedPay,OrderId,Sku
-class|Amount,OrderId,Paid,ProductId,Status
 class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PlayerId,ProductId,Status,UpdatedAt
 class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PlayerId,ProductId,Status,UpdatedAt
 class|AotCodeList,CheckAppVersionUrl,CheckResourceVersionUrl,Content,Location
@@ -45,6 +42,7 @@ class|AppleEmail,AppleId,AppleName,PackageId
 class|AppleEmail,AppleId,AppleName,UserId
 class|ApplicationId,Identity
 class|AreaId,Avatar,HairstyleConfigId,HeroConfigId,Id,LastLoginTime,Level,Name,ServerName,UserId
+class|AreaId,Channel,Cursor,ExpectedEnvironment,Order,OrderId,PackageId,PlayerId
 class|AreaId,Code,PackageId,RoleId
 class|AreaId,Content,ContentLocalizationKey,CreatedId,CreatedName,CreatedTime,DeleteTime,DeletedId,DeletedName,EndTime,Id,IsActive,IsDeleted,IsEnabled,Language,Priority,RowVersion,StartTime,Title,TitleLocalizationKey,UpdateCount,UpdateTime,UpdatedId,UpdatedName
 class|AreaId,Cursor,Limit,PackageId,PlayerId
@@ -64,7 +62,6 @@ class|BakeoutRank,MultiRank,Rcode,Weekly1Rank,Weekly2Rank
 class|BakeoutToken,MultiToken,Session,UserId,Weekly1Token,Weekly2Token
 class|Catalogue,CatalogueMd5,Config,ForceDownload,ForceSso,ForceSync,GroupName,HeartBeatInterval,HeartBeatIntervalIdle,InstallationId,LastSyncTime,LogoutTime,LostDays,MonthPay,Rcode,ReceivedBulletinIds,RequestId,ReturnExpiredTime,Rewards,ServerTime,Session,SocialBindings,StoreUrl,TotalPay,UpdateDeviceModel,UpdateHint,UpdateHintEndEnterTime,ValidGroupName
 class|Channel,ClientVersion,DeviceId,ExtraFields,InstallId,PackageId,Platform,VendorId
-class|Channel,Currency,Level,OrderId,PackageId,PayChannel,ProductId,RealMoney,StrScene,UserId
 class|CheckExist,Key,Token,UserId
 class|City,Country,CountryLong,CountryShort,Currency,Ip,Region,TimeZone
 class|Code,Email
@@ -73,6 +70,7 @@ class|Code,IdempotencyKey,IsValid,Message,Status
 class|Code,Name,Password,UserName
 class|Content,ExpirationTime,IsTranslate,Items,MailType,PostType,Roles,SubTitle,Title
 class|Count,Id,ItemId,Star
+class|Currency,Level,OrderId,PackageId,PayChannel,ProductId,RealMoney,StrScene,UserId
 class|CurrentTimes,Name
 class|Description,Id,ItemJson,KeyWords,Logo,Name,Price,RealPrice,Weight
 class|DeviceId
@@ -111,7 +109,6 @@ class|NewSyncTime,Rcode
 class|NotificationType,PurchaseToken,Sku,Version
 class|OnlineTime,PlayerInfo
 class|OrderId,PackageId,PayChannel,ProductId,PurchaseToken,ReceiptData,TransactionId,UserId
-class|OrderId,PackageId,ProductId,UserId
 class|OrderId,ProductId,PurchaseToken,VoidedReason,VoidedSource,VoidedTimeMillis
 class|OrderId,ProductId,Rcode
 class|OtherId,Version

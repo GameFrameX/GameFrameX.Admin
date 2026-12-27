@@ -157,20 +157,21 @@ public sealed class PurchaseOrderQueryTests
     }
 
     [Fact]
-    public async Task QueryOrder_ReceiptFields_AppearOnlyWhenBoundToPersistentReceipt()
+    public async Task QueryOrder_ShippedOrder_ExposesStatusOnly_NoReceiptColumns()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
             var orderId = PurchaseOrderTestContext.OrderIdOf(await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id)));
-            await SetStatusAsync(db, OrderStatusEnum.Shipped, receiptId: "rcpt-0001", revision: "42");
+            await SetStatusAsync(db, OrderStatusEnum.Shipped);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId))));
 
-            Assert.Equal("rcpt-0001", data.GetProperty("ReceiptId").GetString());
-            Assert.Equal("42", data.GetProperty("EntitlementRevision").GetString());
+            // 回执只存在统一账本行上，订单快照不再暴露回执编号或权益版本。
             Assert.Equal((int)OrderStatusEnum.Shipped, data.GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
+            Assert.False(data.TryGetProperty("ReceiptId", out _));
+            Assert.False(data.TryGetProperty("EntitlementRevision", out _));
         }
     }
 
@@ -199,12 +200,10 @@ public sealed class PurchaseOrderQueryTests
         };
     }
 
-    private static async Task SetStatusAsync(ClientApiTestDb db, OrderStatusEnum status, string? receiptId = null, string? revision = null)
+    private static async Task SetStatusAsync(ClientApiTestDb db, OrderStatusEnum status)
     {
         var order = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
         order.Status = status;
-        order.ReceiptId = receiptId;
-        order.EntitlementRevision = revision;
         await db.MainDb.Updateable(order).ExecuteCommandAsync();
     }
 

@@ -1,74 +1,42 @@
+using GameFrameX.Core.SignatureAuth;
 using GameFrameX.Foundation.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Core.SignatureAuth;
 
 namespace GameFrameX.Client.Api.GameOrder.Services;
 
 /// <summary>
-/// 分页游标的签发与校验：载荷为快照主键与偏移，附 HMAC-SHA256 签名；任何篡改、非本服务签发或密钥不匹配的游标都判无效。
+/// 在途订单分页游标：签名并编码上一页末条订单的创建时间、主键与签发时刻。游标不绑定任何服务端状态，
+/// 只在配置的有效期内可被验证；换账号、角色、区、应用或环境后由作用域查询自然过滤，不需要在游标里携带身份。
 /// </summary>
-/// <remarks>
-/// Issues and verifies page cursors. The payload carries the snapshot primary key and an offset with an HMAC-SHA256 signature;
-/// any tampered cursor, cursor issued elsewhere or cursor signed with an unknown key is rejected as invalid.
-/// </remarks>
 public sealed class PurchaseOrderCursorCodec
 {
     private const int MinKeyLength = 32;
 
     private readonly PurchaseOrderContractOptions _options;
+    private readonly TimeProvider _clock;
 
-    /// <summary>
-    /// 以契约配置创建编解码器。
-    /// </summary>
-    /// <remarks>
-    /// Creates the codec with the contract options.
-    /// </remarks>
-    /// <param name="options">契约配置 / Contract options</param>
-    public PurchaseOrderCursorCodec(PurchaseOrderContractOptions options)
+    public PurchaseOrderCursorCodec(PurchaseOrderContractOptions options, TimeProvider clock)
     {
         _options = options;
+        _clock = clock;
     }
 
-    /// <summary>
-    /// 是否配置了可用的签名密钥。
-    /// </summary>
-    /// <remarks>
-    /// Whether a usable signing key is configured.
-    /// </remarks>
     public bool IsConfigured => _options.CursorSigningKeys.Any(key => key.Length >= MinKeyLength);
 
-    /// <summary>
-    /// 签发游标。
-    /// </summary>
-    /// <remarks>
-    /// Issues a cursor.
-    /// </remarks>
-    /// <param name="snapshotId">快照主键 / Snapshot primary key</param>
-    /// <param name="offset">下一页起始偏移 / Start offset of the next page</param>
-    /// <returns>不透明游标 / Opaque cursor</returns>
-    public string Encode(long snapshotId, int offset)
+    /// <summary>把上一页末条订单的排序键编码为游标。</summary>
+    public string Encode(long createdTime, long orderId)
     {
-        var payload = JsonHelper.SerializeToUtf8Bytes(new CursorPayload { SnapshotId = snapshotId, Offset = offset }, JsonSerializerOptions.Default);
+        var payload = JsonHelper.SerializeToUtf8Bytes(new CursorPayload { CreatedTime = createdTime, OrderId = orderId, IssuedAt = _clock.GetUtcNow().ToUnixTimeSeconds() }, JsonSerializerOptions.Default);
         var signingKey = _options.CursorSigningKeys.Last(key => key.Length >= MinKeyLength);
         return Base64Url(payload) + "." + Base64Url(Hmac(signingKey, payload));
     }
 
-    /// <summary>
-    /// 校验并解析游标。
-    /// </summary>
-    /// <remarks>
-    /// Verifies and parses a cursor.
-    /// </remarks>
-    /// <param name="cursor">不透明游标 / Opaque cursor</param>
-    /// <param name="snapshotId">解析出的快照主键 / Parsed snapshot primary key</param>
-    /// <param name="offset">解析出的偏移 / Parsed offset</param>
-    /// <returns>签名有效且载荷合法返回 <c>true</c>；否则返回 <c>false</c> / <c>true</c> when the signature is valid and the payload is well-formed; otherwise <c>false</c></returns>
-    public bool TryDecode(string cursor, out long snapshotId, out int offset)
+    public bool TryDecode(string cursor, out long createdTime, out long orderId)
     {
-        snapshotId = 0;
-        offset = 0;
+        createdTime = 0;
+        orderId = 0;
         var separator = cursor.LastIndexOf('.');
         if (separator <= 0 || separator == cursor.Length - 1)
         {
@@ -98,13 +66,19 @@ public sealed class PurchaseOrderCursorCodec
         try
         {
             var decoded = JsonHelper.DeserializeFromUtf8Bytes<CursorPayload>(payload, JsonSerializerOptions.Default);
-            if (decoded == null || decoded.Version != 1 || decoded.SnapshotId <= 0 || decoded.Offset < 0)
+            if (decoded == null || decoded.Version != 1 || decoded.OrderId <= 0)
             {
                 return false;
             }
 
-            snapshotId = decoded.SnapshotId;
-            offset = decoded.Offset;
+            var now = _clock.GetUtcNow().ToUnixTimeSeconds();
+            if (decoded.IssuedAt <= 0 || now - decoded.IssuedAt > Math.Max(1, _options.CursorLifetimeMinutes) * 60L)
+            {
+                return false;
+            }
+
+            createdTime = decoded.CreatedTime;
+            orderId = decoded.OrderId;
             return true;
         }
         catch (JsonException)
@@ -134,8 +108,10 @@ public sealed class PurchaseOrderCursorCodec
     {
         public int Version { get; set; } = 1;
 
-        public long SnapshotId { get; set; }
+        public long CreatedTime { get; set; }
 
-        public int Offset { get; set; }
+        public long OrderId { get; set; }
+
+        public long IssuedAt { get; set; }
     }
 }

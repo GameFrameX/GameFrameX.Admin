@@ -1,11 +1,11 @@
-using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.CommerceCenter.GameOrder;
 using GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.Application;
 using GameFrameX.Core.Tests.ClientApi;
-using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 using Microsoft.AspNetCore.Http;
 
 namespace GameFrameX.Core.Tests.GameOrder;
@@ -13,34 +13,41 @@ namespace GameFrameX.Core.Tests.GameOrder;
 public sealed class MainDatabaseOrderServiceTests
 {
     [Fact]
-    public async Task DirectRefund_UsesOriginalOrder_AndRecordsAuthorizedReason()
+    public async Task DirectRefund_UsesLedgerId_AndFreezesPurchaseWithAuthorizedReason()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var db = fixture.Db;
-            db.InitBusinessTables(typeof(GamePurchaseOperatorRequestEntity));
             var direct = await fixture.CreatePaidOrderAsync();
-            Assert.Equal(1, await fixture.CreateDispatcher().DispatchDueAsync("refund-fixture"));
-            var ledger = await db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
+            var ledger = await fixture.LedgerAsync(direct);
             Assert.Equal(direct.Id, ledger.OrderId);
             using (var authorization = db.AuthorizeAdmin("api/gameOrderFulfillment/refund"))
             {
                 var service = new GameOrderFulfillmentService(db.Repository<GameOrderFulfillmentEntity>(), db.Repository<GameOrderEntity>(),
-                    null!, null!, new CurrentUserContext(new HttpContextAccessor()));
+                    fixture.Intents, fixture.Dispatcher, fixture.Refunds, null!, new CurrentUserContext(new HttpContextAccessor()));
                 ReadServiceTestAuthorization.Enter("api/gameOrderFulfillment/refund", 555991, db.TestApplication.Id);
                 await Assert.ThrowsAnyAsync<Exception>(() => service.RefundAsync(new() { Id = ledger.Id, Reason = "unapproved actor" }));
-                Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Shipped, (await fixture.ReloadAsync(direct)).Status);
+                Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(direct)).Status);
+                Assert.Equal(FulfillmentStatusEnum.Pending, (await fixture.LedgerAsync(direct)).Status);
                 var authorized = authorization.For("api/gameOrderFulfillment/refund", service);
                 await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = ledger.Id, Reason = "" }));
-                Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().CountAsync());
+                Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(direct)).Status);
                 await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = direct.Id, Reason = "order id is not a ledger id" }));
                 var reply = await authorized.RefundAsync(new() { Id = ledger.Id, Reason = "isolated reconciliation" });
-                Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(direct)).Status);
-                var audit = await db.MainDb.Queryable<GamePurchaseOperatorRequestEntity>().SingleAsync();
-                Assert.Equal(direct.Id, audit.PurchaseOrderId);
-                Assert.True(audit.OperatorId > 0);
-                Assert.Equal("isolated reconciliation", audit.Reason);
-                Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+
+                Assert.Equal(direct.Id, reply.OrderId);
+                Assert.Equal(FulfillmentTypeEnum.Refund, reply.Type);
+                Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(direct)).Status);
+                var refund = await fixture.Intents.FindRefundAsync(fixture.ApplicationId, direct.Id);
+                Assert.NotNull(refund);
+                Assert.Equal(FulfillmentStatusEnum.Pending, refund!.Status);
+                Assert.Equal("isolated reconciliation", refund.FailureReason);
+                Assert.True(refund.OperatorId > 0);
+                var purchase = await fixture.LedgerAsync(direct);
+                Assert.Equal(FulfillmentStatusEnum.Review, purchase.Status);
+                Assert.Equal("refund-freeze", purchase.FailureReason);
+                Assert.Equal(0, fixture.GameServer.GrantCalls);
+                Assert.Equal(0, fixture.GameServer.RevokeCalls);
             }
         }
     }
@@ -61,7 +68,7 @@ public sealed class MainDatabaseOrderServiceTests
                 var service = new GameOrderService(new SqlSugarRepository<GameOrderEntity>
                 {
                     Context = database.MainDb,
-                }, null!, new CurrentUserContext(new HttpContextAccessor()));
+                }, null!, null!, new CurrentUserContext(new HttpContextAccessor()));
                 Assert.Equal(order.Id, Assert.Single((await authorization.For("api/gameOrder/page", service).PageAsync(new() { AreaId = 10 })).Items).Id);
                 var summary = await authorization.For("api/gameOrder/summary", service).SummaryAsync(new() { AreaId = 10 });
                 Assert.Equal(1, summary.TotalCount);
@@ -85,15 +92,16 @@ public sealed class MainDatabaseOrderServiceTests
             database.MainDb.Insertable(new GameOrderFulfillmentEntity
             {
                 Id = 301, ApplicationId = database.TestApplication.Id, OrderId = 101, AreaId = 10, PlayerId = "201", IdempotencyKey = "purchase:101",
-                PayChannel = "google", ProviderTransactionId = "tx-101", AccountId = "100", ItemsJson = "[]",
-                Type = FulfillmentTypeEnum.Purchase, Status = FulfillmentStatusEnum.Success,
+                PayChannel = "google", ProviderTransactionId = "tx-101", AccountId = "100", ItemsJson = "[]", Amount = 100,
+                Type = FulfillmentTypeEnum.Purchase, Status = FulfillmentStatusEnum.Success, FailureReason = null!, NextRetryAt = 1800000000,
+                AttemptCount = 1, FirstAttemptAt = 1800000000, ReceiptId = "receipt-101", CommittedAt = 1800000001, LeaseUntil = 0,
             }).ExecuteCommand();
             using (var authorization = database.AuthorizeAdmin("api/gameOrderFulfillment/export", "api/gameOrderFulfillment/page"))
             {
                 var service = new GameOrderFulfillmentService(
                     new SqlSugarRepository<GameOrderFulfillmentEntity> { Context = database.MainDb },
                     new SqlSugarRepository<GameOrderEntity> { Context = database.MainDb },
-                    null!, null!, new CurrentUserContext(new HttpContextAccessor()));
+                    null!, null!, null!, null!, new CurrentUserContext(new HttpContextAccessor()));
                 Assert.Single(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 10 }));
                 Assert.Empty(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 11 }));
                 await Assert.ThrowsAnyAsync<Exception>(() => service.AddAsync(new()));

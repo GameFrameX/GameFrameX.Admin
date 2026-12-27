@@ -17,8 +17,9 @@ public sealed class HostApplicationGameReferenceGuardTests
         "GameFrameX.Application.PlayerCenter.GamePenalty.IGamePenaltyEnforcementService",
         // GameUserController 用户密码校验（Argon2id 路径）
         "GameFrameX.Application.PlayerCenter.GameUser.GameUserPasswordService",
-        // GameOrderController 订单发货（Client.Api 支付回调后履约）
-        "GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService",
+        // GameOrderController 统一发货账本：支付回调内联投递（DeliverAsync）与渠道退款登记（RecordChannelRefundAsync）
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher",
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentRefundService",
         //  灰度判定原语唯一化：RemoteConfigRolloutMatcher 委托 Application 层共享实现，
         // 与活动/功能开关投放共用同一套取模 + 白名单旁路语义（原 Client.Api 私有副本已收敛）。
         "GameFrameX.Application.ClientDelivery.Rollout.StableDeviceRolloutMatcher",

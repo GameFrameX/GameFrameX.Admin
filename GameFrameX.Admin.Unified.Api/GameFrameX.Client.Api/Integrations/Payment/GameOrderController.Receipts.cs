@@ -97,7 +97,7 @@ public partial class GameOrderController
         // 无服务端奖励快照的历史流水只能待核对，禁止伪造已发货状态或从上报字段推断奖励。
         if (!string.IsNullOrWhiteSpace(order.Content) && order.Sku > 0)
         {
-            await SendOutGoods(order, true, order.IsSandbox == true);
+            await SendOutGoods(order);
         }
         var settled = await PRepository.AsSugarClient().Queryable<GameOrderEntity>()
             .AnyAsync(row => row.Id == order.Id && row.ApplicationId == order.ApplicationId && row.Status == OrderStatusEnum.Shipped);

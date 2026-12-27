@@ -9,7 +9,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// 玩家直连在途订单分页契约：服务端快照成员、稳定页序、游标防篡改/过期/跨域，终局单排除。
+/// 玩家直连在途订单分页契约：按 (创建时间, 内部键) 的键集分页、稳定页序，游标防篡改/过期，终局单排除。
 /// 页序约定：按不可变创建时间与唯一内部键倒序，最新下单在前；本夹具顺序下单，故期望为创建顺序的逆序。
 /// </summary>
 public sealed class PurchaseOrderListPendingTests
@@ -55,7 +55,6 @@ public sealed class PurchaseOrderListPendingTests
 
             Assert.Empty(page.Ids);
             Assert.Null(page.Cursor);
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderPageSnapshotEntity>().CountAsync());
         }
     }
 
@@ -78,12 +77,11 @@ public sealed class PurchaseOrderListPendingTests
             var page = await PageAsync(controller, List(limit: 10));
 
             Assert.Equal(new[] { orders[4], orders[3], orders[2] }, page.Ids);
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderPageSnapshotEntity>().CountAsync());
         }
     }
 
     [Fact]
-    public async Task ListPending_SnapshotStable_WhenOrdersChangeBetweenPages_NewSnapshotReflectsChanges()
+    public async Task ListPending_KeysetPages_StableWhenOrdersChangeBetweenPages()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -93,18 +91,19 @@ public sealed class PurchaseOrderListPendingTests
             var first = await PageAsync(controller, List(limit: 2));
             Assert.Equal(new[] { created[3], created[2] }, first.Ids);
 
-            // 翻页期间：新增一笔、首页首单变为已付、次页首单被关闭、次页次单变为已付。
+            // 翻页期间：新增一笔更新的订单、首页首单变为已付（仍在途）、次页首单被关闭（离开在途）、次页次单变为已付。
             var added = PurchaseOrderTestContext.OrderIdOf(await controller.Create(
                 PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
             await SetStatusAsync(db, created[3], OrderStatusEnum.NotShipped);
             await SetStatusAsync(db, created[1], OrderStatusEnum.Voided);
             await SetStatusAsync(db, created[0], OrderStatusEnum.NotShipped);
 
-            // 旧快照成员不变：次页仍是原来的两单（已关闭的成员仍在清单内），不因新增而串页，状态取当前最新事实。
+            // 键集分页按 (创建时间, 内部键) 继续：新增订单排在游标之前，只出现在下一轮首页；离开在途的订单不占位，次页只剩仍在途的成员，状态取当前事实。
             var second = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
-            Assert.Equal(new[] { created[1], created[0] }, second.Ids);
-            Assert.Equal((int)OrderStatusEnum.Voided, second.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[0].GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
-            Assert.Equal((int)OrderStatusEnum.NotShipped, second.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[1].GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
+            Assert.Equal(new[] { created[0] }, second.Ids);
+            Assert.Null(second.Cursor);
+            Assert.Equal((int)OrderStatusEnum.NotShipped, second.Root.GetProperty(nameof(PurchaseOrderPageResponse.Items))[0].GetProperty(nameof(PurchaseOrderSnapshotResponse.Status)).GetInt32());
+            Assert.DoesNotContain(added, first.Ids.Concat(second.Ids));
             // 同一游标重放得到同一页成员。
             var secondAgain = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
             Assert.Equal(second.Ids, secondAgain.Ids);
@@ -151,53 +150,44 @@ public sealed class PurchaseOrderListPendingTests
     }
 
     [Fact]
-    public async Task ListPending_CursorFromAnotherAccount_ReturnsInvalidCursor()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            await CreateCurrencyOrdersAsync(db, controller, 3);
-            var first = await PageAsync(controller, List(limit: 1));
-            var foreignController = PurchaseOrderTestContext.CreateController(db, userId: PurchaseOrderTestContext.ForeignUserId);
-
-            var root = ClientApiResultReader.Read(await foreignController.ListPendingOrders(List(limit: 1, cursor: first.Cursor, playerId: "3003")));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.InvalidCursor, ClientApiResultReader.Code(root));
-        }
-    }
-
-    [Fact]
-    public async Task ListPending_CursorFromAnotherArea_ReturnsInvalidCursor()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
-            await CreateCurrencyOrdersAsync(db, controller, 3);
-            var first = await PageAsync(controller, List(limit: 1));
-
-            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: 1, cursor: first.Cursor, playerId: "3002", areaId: "2002")));
-
-            Assert.Equal((int)PurchaseOrderErrorCode.InvalidCursor, ClientApiResultReader.Code(root));
-        }
-    }
-
-    [Fact]
-    public async Task ListPending_CursorOffsetBeyondSnapshot_ReturnsInvalidCursor()
+    public async Task ListPending_CursorIsAKeysetPosition_NotBoundToAScope()
     {
         using (var db = new ClientApiTestDb())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
             await CreateCurrencyOrdersAsync(db, controller, 2);
-            await PageAsync(controller, List(limit: 1));
-            var snapshot = await db.MainDb.Queryable<GamePurchaseOrderPageSnapshotEntity>().SingleAsync();
-            var beyond = new PurchaseOrderCursorCodec(ContractOptions()).Encode(snapshot.Id, 99);
+            var first = await PageAsync(controller, List(limit: 1));
+            var foreignController = PurchaseOrderTestContext.CreateController(db, userId: PurchaseOrderTestContext.ForeignUserId);
+            await foreignController.Create(
+                PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3003", accountId: "1002"));
 
-            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: 1, cursor: beyond)));
+            // 同一游标在其他角色/区服下仍可解析：只按该调用方自己的在途订单从游标位置继续，不会越过身份边界读到别人的订单。
+            var otherArea = await PageAsync(controller, List(limit: 1, cursor: first.Cursor, playerId: "3002", areaId: "2002"));
+            var otherAccount = await PageAsync(foreignController, List(limit: 1, cursor: first.Cursor, playerId: "3003"));
 
-            Assert.Equal((int)PurchaseOrderErrorCode.InvalidCursor, ClientApiResultReader.Code(root));
+            Assert.Empty(otherArea.Ids);
+            Assert.Null(otherArea.Cursor);
+            Assert.Empty(otherAccount.Ids);
+            Assert.Null(otherAccount.Cursor);
+        }
+    }
+
+    [Fact]
+    public async Task ListPending_CursorPositionOlderThanEveryOrder_ReturnsEmptyItems_AndNullCursor()
+    {
+        using (var db = new ClientApiTestDb())
+        {
+            await PurchaseOrderTestContext.SeedAsync(db);
+            var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
+            await CreateCurrencyOrdersAsync(db, controller, 2);
+            // 游标只是 (创建时间, 内部键) 的键集位置：签名有效但没有更早的订单时返回空页，而不是报错。
+            var beyond = new PurchaseOrderCursorCodec(ContractOptions(), TimeProvider.System).Encode(1, 1);
+
+            var page = await PageAsync(controller, List(limit: 1, cursor: beyond));
+
+            Assert.Empty(page.Ids);
+            Assert.Null(page.Cursor);
         }
     }
 
@@ -275,25 +265,6 @@ public sealed class PurchaseOrderListPendingTests
         }
     }
 
-    [Fact]
-    public async Task ListPending_ExpiredSnapshot_IsRemovedOnAccess()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var clock = new MutableTimeProvider(1_800_000_000);
-            var controller = PurchaseOrderTestContext.CreateController(db, clock: clock);
-            await CreateCurrencyOrdersAsync(db, controller, 3);
-            var first = await PageAsync(controller, List(limit: 1));
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderPageSnapshotEntity>().CountAsync());
-
-            clock.AdvanceSeconds(16 * 60);
-            await controller.ListPendingOrders(List(limit: 1, cursor: first.Cursor));
-
-            // 过期快照在访问时清理，不保留可被重放的旧成员清单。
-            Assert.Equal(0, await db.MainDb.Queryable<GamePurchaseOrderPageSnapshotEntity>().CountAsync());
-        }
-    }
 
     private static PurchaseOrderContractOptions ContractOptions()
     {

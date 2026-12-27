@@ -133,24 +133,6 @@ public class PurchaseOrderSnapshotResponse
     public long? PayPayloadExpiresAt { get; set; }
 
     /// <summary>
-    /// 游戏服持久回执编号；仅在可追溯到匹配回执时出现。
-    /// </summary>
-    /// <remarks>
-    /// Persistent game-server receipt identifier; present only when a matching receipt is traceable.
-    /// </remarks>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? ReceiptId { get; set; }
-
-    /// <summary>
-    /// 游戏服回执携带的权益版本；仅在可追溯到匹配回执时出现。
-    /// </summary>
-    /// <remarks>
-    /// Entitlement revision carried by the game-server receipt; present only when a matching receipt is traceable.
-    /// </remarks>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? EntitlementRevision { get; set; }
-
-    /// <summary>
     /// 建议下次查询的等待秒数；仅在服务端给出退避提示时出现。
     /// </summary>
     /// <remarks>

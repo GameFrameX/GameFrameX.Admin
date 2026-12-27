@@ -472,8 +472,15 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                 }
 
                                 Assert.Equal(1, gameServerStub.CallCount);
-                                Assert.True(await db.Queryable<GameOrderFulfillmentEntity>()
-                                    .AnyAsync(row => row.ApplicationId == b && row.OrderId == orderB.Id && row.OperatorId == operatorUser && row.Status == FulfillmentStatusEnum.Success));
+                                // 人工发货 = 一条人工补偿账本行入账：记操作人，不改订单状态、不累充。
+                                var ledger = Assert.Single(await db.Queryable<GameOrderFulfillmentEntity>().Where(row => row.OrderId == orderB.Id).ToListAsync());
+                                Assert.Equal(b, ledger.ApplicationId);
+                                Assert.Equal(FulfillmentTypeEnum.Compensate, ledger.Type);
+                                Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
+                                Assert.Equal(operatorUser, ledger.OperatorId);
+                                Assert.False(string.IsNullOrEmpty(ledger.ReceiptId));
+                                Assert.Equal(OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(orderB.Id)).Status);
+                                Assert.Equal(0, (await db.Queryable<GameRoleEntity>().InSingleAsync(roleB.Id)).AllRecharge);
 
                                 // 5) 撤销应用 B 成员授权：同一旧会话重取新旧文件与发货均 404。
                                 await _fixture.Database.RevokeMembershipAsync(b, operatorUser);
@@ -616,8 +623,21 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
             app.MapPost("/game/api/req_player_send_item", async context =>
             {
                 stub.CallCount += 1;
+                // 发货线协议应答：统一信封，data 字符串内是终局已发放回执，回显请求的意图键与订单公开单号。
+                using var payload = await JsonDocument.ParseAsync(context.Request.Body);
+                var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
+                var receipt = JsonSerializer.Serialize(new
+                {
+                    granted = true,
+                    final = true,
+                    receiptId = Guid.NewGuid().ToString("D"),
+                    committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    orderId = fields["OrderId"].GetString(),
+                    idempotencyKey = fields["IdempotencyKey"].GetString(),
+                    items = new Dictionary<int, long> { [1] = 1 },
+                });
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(HttpJsonResultData<string>.Success("{\"code\":0}").ToString());
+                await context.Response.WriteAsync(HttpJsonResultData<string>.Success(receipt).ToString());
             });
             await app.StartAsync();
             return stub;
@@ -634,7 +654,12 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         {
             Database.Db.CodeFirst.InitTables(typeof(GameUserEntity).Assembly.GetTypes().Where(t => t.GetCustomAttributes(typeof(SugarTable), false).Length > 0).ToArray());
             services.AddHttpClient();
-            services.AddScoped<GameOrderShipService>();
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentOptions>();
+            services.AddScoped<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentClient>();
+            services.AddScoped<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentIntentService>();
+            services.AddScoped<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher>();
+            services.AddScoped<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentRefundService>();
             services.AddScoped<GameOrderChannelRefundService>();
             services.AddScoped<IMailCampaignServerClient, MailCampaignServerClient>();
             services.AddSingleton<IOnlineLiveOpsDispatchService, NoOpLiveOpsDispatchService>();

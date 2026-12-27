@@ -1,4 +1,5 @@
 using System.Globalization;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 using SqlSugar;
@@ -16,6 +17,7 @@ public sealed class PurchaseOrderPaymentService
 {
     private readonly ISqlSugarClient _database;
     private readonly TimeProvider _clock;
+    private readonly FulfillmentIntentService _intents;
 
     /// <summary>
     /// 创建服务。
@@ -29,20 +31,7 @@ public sealed class PurchaseOrderPaymentService
     {
         _database = database;
         _clock = clock;
-    }
-
-    /// <summary>
-    /// 组装待发意图键。
-    /// </summary>
-    /// <remarks>
-    /// Builds the delivery intent key.
-    /// </remarks>
-    /// <param name="applicationId">应用主键 / Application primary key</param>
-    /// <param name="publicOrderId">公开单号 / Public order identifier</param>
-    /// <returns>意图键 / Intent key</returns>
-    public static string BuildFulfillmentKey(long applicationId, string publicOrderId)
-    {
-        return "purchase:" + applicationId.ToString(CultureInfo.InvariantCulture) + ":" + publicOrderId;
+        _intents = new FulfillmentIntentService(database, clock);
     }
 
     /// <summary>
@@ -74,25 +63,25 @@ public sealed class PurchaseOrderPaymentService
                     new SugarParameter("@key", applicationId + "|" + environment + "|" + fact.Channel + "|" + fact.MerchantScope + "|" + fact.ProviderTransactionId));
             }
 
-            var repeated = await _database.Queryable<GamePurchaseOrderChannelTransactionEntity>()
+            var repeated = await _database.Queryable<GameOrderChannelTransactionEntity>()
                 .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.Channel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
                 .FirstAsync();
             if (repeated != null && (repeated.Environment != environment || repeated.OutTradeNo != fact.OutTradeNo
                 || repeated.AmountMinor != fact.AmountMinor || repeated.Currency != fact.Currency))
             {
                 await _database.Ado.CommitTranAsync();
-                return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Conflict };
+                return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict };
             }
 
-            if (repeated != null && repeated.Result != PurchaseOrderTransactionResult.Unbound)
+            if (repeated != null && repeated.Result != ChannelTransactionResult.Unbound)
             {
                 await _database.Ado.CommitTranAsync();
-                var repeatedOrder = repeated.PurchaseOrderId == 0
+                var repeatedOrder = repeated.OrderId == 0
                     ? null
-                    : await _database.Queryable<GameOrderEntity>().Where(row => row.Id == repeated.PurchaseOrderId).FirstAsync();
+                    : await _database.Queryable<GameOrderEntity>().Where(row => row.Id == repeated.OrderId).FirstAsync();
                 if (repeatedOrder != null && !Matches(repeatedOrder, environment, fact))
-                    { return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Mismatch, Order = repeatedOrder }; }
-                return new PurchaseOrderPaymentOutcome { Result = repeated.Result == PurchaseOrderTransactionResult.Confirmed ? PurchaseOrderTransactionResult.Duplicate : repeated.Result, Order = repeatedOrder };
+                    { return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Mismatch, Order = repeatedOrder }; }
+                return new PurchaseOrderPaymentOutcome { Result = repeated.Result == ChannelTransactionResult.Confirmed ? ChannelTransactionResult.Duplicate : repeated.Result, Order = repeatedOrder };
             }
 
             var order = await FindOrderAsync(applicationId, environment, fact);
@@ -102,20 +91,20 @@ public sealed class PurchaseOrderPaymentService
                 {
                     // 已在待绑定区：不重复记账。
                     await _database.Ado.CommitTranAsync();
-                    return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Unbound };
+                    return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Unbound };
                 }
 
 
-                await RecordTransactionAsync(applicationId, environment, fact, PurchaseOrderTransactionResult.Unbound, 0);
+                await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Unbound, 0);
                 await _database.Ado.CommitTranAsync();
-                return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Unbound };
+                return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Unbound };
             }
 
             if (!Matches(order, environment, fact))
             {
-                await RecordTransactionAsync(applicationId, environment, fact, PurchaseOrderTransactionResult.Mismatch, order.Id);
+                await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Mismatch, order.Id);
                 await _database.Ado.CommitTranAsync();
-                return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Mismatch, Order = order };
+                return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Mismatch, Order = order };
             }
 
             var paidBefore = order.Status.IsPaid();
@@ -124,14 +113,14 @@ public sealed class PurchaseOrderPaymentService
                 // 已付订单只接受同一交易的重复通知；另一笔交易命中同一单属于串单，隔离待查。
                 if (string.Equals(order.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal))
                 {
-                    await RecordTransactionAsync(applicationId, environment, fact, PurchaseOrderTransactionResult.Duplicate, order.Id);
+                    await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Duplicate, order.Id);
                     await _database.Ado.CommitTranAsync();
-                    return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Duplicate, Order = order };
+                    return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Duplicate, Order = order };
                 }
 
-                await RecordTransactionAsync(applicationId, environment, fact, PurchaseOrderTransactionResult.Conflict, order.Id);
+                await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Conflict, order.Id);
                 await _database.Ado.CommitTranAsync();
-                return new PurchaseOrderPaymentOutcome { Result = PurchaseOrderTransactionResult.Conflict, Order = order };
+                return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict, Order = order };
             }
 
             if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0)
@@ -144,7 +133,6 @@ public sealed class PurchaseOrderPaymentService
                     ProviderTransactionId = fact.ProviderTransactionId,
                     PaidAt = fact.PaidAt > 0 ? fact.PaidAt : null,
                     PaymentObservedAt = now,
-                    FulfillmentKey = BuildFulfillmentKey(applicationId, order.OrderId),
                     UpdateTime = now,
                 })
                 .Where(row => row.Id == order.Id && row.Status == order.Status && row.ApplicationId == applicationId && row.Environment == environment)
@@ -157,19 +145,23 @@ public sealed class PurchaseOrderPaymentService
                 return new PurchaseOrderPaymentOutcome
                 {
                     Result = current != null && string.Equals(current.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal)
-                        ? PurchaseOrderTransactionResult.Duplicate
-                        : PurchaseOrderTransactionResult.Conflict,
+                        ? ChannelTransactionResult.Duplicate
+                        : ChannelTransactionResult.Conflict,
                     Order = current,
                 };
             }
 
-            var intent = await CreateIntentAsync(order, applicationId, now);
-            await RecordTransactionAsync(applicationId, environment, fact, PurchaseOrderTransactionResult.Confirmed, order.Id);
+            // 支付事实、订单认领与待发意图同一事务提交：确认成功即保证有且只有一条账本行等待投递。
+            order.Status = OrderStatusEnum.NotShipped;
+            order.ProviderTransactionId = fact.ProviderTransactionId;
+            order.PaidAt = fact.PaidAt > 0 ? fact.PaidAt : null;
+            await _intents.InsertPurchaseIntentAsync(order, 0, now);
+            await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Confirmed, order.Id);
             await _database.Ado.CommitTranAsync();
             var confirmed = await _database.Queryable<GameOrderEntity>().Where(row => row.Id == order.Id).FirstAsync() ?? order;
             return new PurchaseOrderPaymentOutcome
             {
-                Result = PurchaseOrderTransactionResult.Confirmed,
+                Result = ChannelTransactionResult.Confirmed,
                 Order = confirmed,
                 NewlyPaid = true,
             };
@@ -181,78 +173,14 @@ public sealed class PurchaseOrderPaymentService
         }
     }
 
-    /// <summary>
-    /// 为已付但缺少意图的订单补建意图（对账修复）。已有意图的不重复建。
-    /// </summary>
-    /// <remarks>
-    /// Recreates the missing intent of a paid order (reconciliation repair). Orders that already have an intent are skipped.
-    /// </remarks>
-    /// <param name="order">已付订单 / Paid order</param>
-    /// <returns>新建或已存在的意图；订单无需意图时为 null / The created or existing intent, or null when the order needs none</returns>
-    public async Task<GamePurchaseOrderFulfillmentEntity?> EnsureIntentAsync(GameOrderEntity order)
-    {
-        if (!order.Status.IsPaid())
-        {
-            return null;
-        }
-
-        var existing = await _database.Queryable<GamePurchaseOrderFulfillmentEntity>()
-            .Where(row => row.ApplicationId == order.ApplicationId && row.FulfillmentKey == BuildFulfillmentKey(order.ApplicationId, order.OrderId))
-            .FirstAsync();
-        if (existing != null)
-        {
-            return existing;
-        }
-
-        await _database.Ado.BeginTranAsync();
-        try
-        {
-            var created = await CreateIntentAsync(order, order.ApplicationId, _clock.GetUtcNow().ToUnixTimeSeconds());
-            await _database.Ado.CommitTranAsync();
-            return created;
-        }
-        catch
-        {
-            await _database.Ado.RollbackTranAsync();
-            throw;
-        }
-    }
-
-    private async Task<GamePurchaseOrderFulfillmentEntity?> CreateIntentAsync(GameOrderEntity order, long applicationId, long now)
-    {
-        var key = BuildFulfillmentKey(applicationId, order.OrderId);
-        if (await _database.Queryable<GamePurchaseOrderFulfillmentEntity>().AnyAsync(row => row.ApplicationId == applicationId && row.FulfillmentKey == key))
-        {
-            return null;
-        }
-
-        var intent = await _database.Insertable(new GamePurchaseOrderFulfillmentEntity
-        {
-            ApplicationId = applicationId,
-            Environment = order.Environment,
-            AreaId = order.AreaId,
-            PurchaseOrderId = order.Id,
-            PublicOrderId = order.OrderId,
-            FulfillmentKey = key,
-            EventId = Guid.NewGuid().ToString("D"),
-            State = PurchaseOrderDeliveryState.Pending,
-            AttemptCount = 0,
-            NextAttemptAt = now,
-            FirstAttemptAt = 0,
-            LeaseOwner = null,
-            LeaseUntil = 0,
-        }).ExecuteReturnEntityAsync();
-        return intent;
-    }
-
     private async Task RecordTransactionAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact, string result, long orderId)
     {
         // 待绑定流水得出结论后以结论行替换，保持同一渠道交易只有一行。
-        await _database.Deleteable<GamePurchaseOrderChannelTransactionEntity>()
+        await _database.Deleteable<GameOrderChannelTransactionEntity>()
             .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.Channel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId
-                          && row.Result == PurchaseOrderTransactionResult.Unbound)
+                          && row.Result == ChannelTransactionResult.Unbound)
             .ExecuteCommandAsync();
-        await _database.Insertable(new GamePurchaseOrderChannelTransactionEntity
+        await _database.Insertable(new GameOrderChannelTransactionEntity
         {
             ApplicationId = applicationId,
             Environment = environment,
@@ -264,7 +192,7 @@ public sealed class PurchaseOrderPaymentService
             Currency = fact.Currency,
             PaidAt = fact.PaidAt,
             Result = result,
-            PurchaseOrderId = orderId,
+            OrderId = orderId,
             RawPayloadJson = fact.RawPayloadJson,
         }).ExecuteCommandAsync();
     }

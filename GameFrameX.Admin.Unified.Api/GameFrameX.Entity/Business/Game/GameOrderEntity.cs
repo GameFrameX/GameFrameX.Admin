@@ -16,7 +16,6 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("idx_game_order_created_time", nameof(CreatedTime), OrderByType.Asc)]
 [SugarIndex("ux_game_purchase_order_qualification", nameof(QualificationKey), OrderByType.Asc, true)]
 [SugarIndex("ux_game_purchase_order_public_id", nameof(ApplicationId), OrderByType.Asc, nameof(OrderId), OrderByType.Asc, true)]
-[SugarIndex("ux_game_order_fulfillment_key", nameof(ApplicationId), OrderByType.Asc, nameof(FulfillmentKey), OrderByType.Asc, true)]
 [SugarIndex("idx_game_purchase_order_pending", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(AccountId), OrderByType.Asc, nameof(PlayerId), OrderByType.Asc, nameof(AreaId), OrderByType.Asc, nameof(CreatedTime), OrderByType.Asc)]
 [IncrementTable]
 public class GameOrderEntity : EntityBasic
@@ -211,7 +210,7 @@ public class GameOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "支付场景", Length = EntityStringLength.Length256, IsNullable = true)]
     public string StrScene { get; set; } = null!;
 
-    // 直连购买的冻结快照和履约信息。以下各列仅直连订单写入，旧渠道订单保持默认值。
+    // 直连购买的冻结快照。以下各列仅直连订单写入，旧渠道订单保持默认值。
     [SugarColumn(ColumnDescription = "购买资格占位", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? QualificationKey { get; set; }
 
@@ -281,13 +280,4 @@ public class GameOrderEntity : EntityBasic
 
     [SugarColumn(ColumnDescription = "支付确认时间", IsNullable = true)]
     public long? PaidAt { get; set; }
-
-    [SugarColumn(ColumnDescription = "待发意图键", Length = EntityStringLength.Length256, IsNullable = true)]
-    public string? FulfillmentKey { get; set; }
-
-    [SugarColumn(ColumnDescription = "回执编号", Length = EntityStringLength.Length256, IsNullable = true)]
-    public string? ReceiptId { get; set; }
-
-    [SugarColumn(ColumnDescription = "权益版本", Length = EntityStringLength.Length256, IsNullable = true)]
-    public string? EntitlementRevision { get; set; }
 }

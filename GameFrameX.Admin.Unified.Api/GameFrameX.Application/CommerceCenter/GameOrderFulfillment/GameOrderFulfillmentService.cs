@@ -1,17 +1,18 @@
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Http.Normalization;
+using SqlSugar;
 
 #pragma warning disable CS8602, CS8604, CS8629 // SqlSugar WhereIF(condition, lambda)：lambda 仅在 condition=true 时执行；NRT 无法跨方法传播条件守卫，lambda 内 .Trim()/.Value 实际安全
 namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
 
 /// <summary>
-/// 权益发货账本 Admin 查询/管理服务（-A /，承接 账本事实源）。
+/// 发货账本 Admin 查询/管理服务（-A /，承接账本事实源）。
 /// <para>只读：PageAsync（继承基类）/ GetAsync 详情（继承基类）/ ExportAsync 导出当前过滤列表（上限 1000 行）。</para>
-/// <para>高风险动作：RefundAsync / CompensateAsync / ResendAsync，全部委托 GameOrderShipService（已落地的账本写入 + 操作人审计 + 幂等链路）。</para>
+/// <para>高风险动作：RefundAsync / CompensateAsync / ResendAsync，全部只通过账本行推进，不再按订单来源分流。</para>
 /// <para>事实数据铁律：OnAddingAsync / OnUpdatingAsync 抛错关闭默认 AddAsync/UpdateAsync 端点，无 DeleteAsync 端点。</para>
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
@@ -22,7 +23,9 @@ public class GameOrderFulfillmentService
         GameOrderFulfillmentResponse,
         PageGameOrderFulfillmentEntityRequest>
 {
-    private readonly GameOrderShipService _shipService;
+    private readonly FulfillmentIntentService _intents;
+    private readonly FulfillmentDispatcher _dispatcher;
+    private readonly FulfillmentRefundService _refundService;
     private readonly GameOrderChannelRefundService _channelRefundService;
     private readonly SqlSugarRepository<Entity.Business.Game.GameOrderEntity> _orderRepository;
     private readonly CurrentUserContext _currentUserContext;
@@ -30,13 +33,17 @@ public class GameOrderFulfillmentService
     public GameOrderFulfillmentService(
         SqlSugarRepository<Entity.Business.Game.GameOrderFulfillmentEntity> repository,
         SqlSugarRepository<Entity.Business.Game.GameOrderEntity> orderRepository,
-        GameOrderShipService shipService,
+        FulfillmentIntentService intents,
+        FulfillmentDispatcher dispatcher,
+        FulfillmentRefundService refundService,
         GameOrderChannelRefundService channelRefundService,
         CurrentUserContext currentUserContext)
         : base(repository)
     {
         _orderRepository = orderRepository;
-        _shipService = shipService;
+        _intents = intents;
+        _dispatcher = dispatcher;
+        _refundService = refundService;
         _channelRefundService = channelRefundService;
         _currentUserContext = currentUserContext;
     }
@@ -46,7 +53,7 @@ public class GameOrderFulfillmentService
     /// </summary>
     protected override Task OnAddingAsync(FulfillmentActionRequest input)
     {
-        throw new Exception("权益发货账本由发货链路产生，不支持通过管理后台直接创建");
+        throw new Exception("发货账本由发货链路产生，不支持通过管理后台直接创建");
     }
 
     /// <summary>
@@ -54,28 +61,23 @@ public class GameOrderFulfillmentService
     /// </summary>
     protected override Task OnUpdatingAsync(UpdateGameOrderFulfillmentEntityRequest input)
     {
-        throw new Exception("权益发货账本为事实数据，不支持修改");
+        throw new Exception("发货账本为事实数据，不支持修改");
     }
 
     /// <summary>
-    /// 权益发货账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。
+    /// 账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
     [GameFrameX.Core.Authorization.ApplicationReadAction]
-    [DisplayName("获取权益发货账本详情")]
+    [DisplayName("获取发货账本详情")]
     public override async Task<GameOrderFulfillmentResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/detail", "GET");
         return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
             .Where(row => row.Id == input.Id && (row.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
                 .Where(area => area.Id == row.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()))
-            .Select(row => new GameOrderFulfillmentResponse
-            {
-                ManagedDelivery = SqlFunc.Subqueryable<GameOrderEntity>().Where(order =>
-                    order.ApplicationId == row.ApplicationId && order.Id == row.OrderId &&
-                    order.PaymentConfigVersionId != null && order.IsDeleted == false).Any()
-            }, true)
+            .Select<GameOrderFulfillmentResponse>()
             .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
@@ -100,12 +102,7 @@ public class GameOrderFulfillmentService
                          .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
                                   u => u.CreatedTime >= input.CreateTimeRange[0]
                                        && u.CreatedTime <= input.CreateTimeRange[1])
-                         .Select(u => new GameOrderFulfillmentResponse
-                         {
-                             ManagedDelivery = SqlFunc.Subqueryable<GameOrderEntity>().Where(order =>
-                                 order.ApplicationId == u.ApplicationId && order.Id == u.OrderId &&
-                                 order.PaymentConfigVersionId != null && order.IsDeleted == false).Any()
-                         }, true);
+                         .Select<GameOrderFulfillmentResponse>();
     }
 
     /// <summary>
@@ -125,102 +122,76 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 退款扣除（高风险）。 / 起两阶段：已支付订单先渠道退款（按 PayChannel 路由 IRefundManager——
-    /// 渠道失败 / 不支持主动退款 / 配置缺失抛统一错误码 PaymentErrorCode 段 704，本地账本不动），
-    /// 渠道成功后委托 GameOrderShipService.RefundAsync：按订单状态走作废 / 扣除路径，账本落 RefundAsync 类型 + 状态 + FailureReason。
-    /// Unpaid 订单未收款，跳过渠道直接本地作废。
-    /// <para>：Admin result 统一对象契约——失败抛 BusinessException 走 AdminResultFilter 统一错误路径，不再透传 HttpJsonResultData 双重信封。</para>
+    /// 退款扣除（高风险）。旧渠道已支付订单先走渠道退款，渠道成功后再登记退款并本地入账（未发放作废、已发放扣回）；
+    /// 未付款订单跳过渠道直接作废。直连订单只登记退款发起并冻结未落定的采购意图，等待渠道确认。
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Refund")]
     public async Task<FulfillmentActionResponse> RefundAsync(FulfillmentActionRequest input)
     {
-        // ：Unpaid 未收款无需渠道退款，直接本地作废；其余状态先渠道退款成功再扣本地账本
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/refund");
-        var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Refund, input.Reason);
-        if (direct != null) { return direct; }
-        var result = await _shipService.RefundAsync(order.Id, input.Reason, current => _channelRefundService.RefundByOrderAsync(current, input.Reason));
-        EnsureActionSucceeded(result);
-        return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Refund, };
+        if (order.IsDirectPurchase)
+        {
+            // 直连退款只登记发起，必须能追溯到已登录的操作人与有效原因。
+            var actor = _currentUserContext.UserId;
+            var directReason = input.Reason?.Trim();
+            if (actor <= 0 || string.IsNullOrEmpty(directReason) || directReason.Length > 512)
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "须提供已登录的操作员及有效原因"); }
+            await _refundService.RequestAsync(order, directReason, actor);
+            return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Refund };
+        }
+
+        var reason = string.IsNullOrWhiteSpace(input.Reason) ? "后台退款" : input.Reason;
+
+        if (order.Status != OrderStatusEnum.Unpaid)
+        {
+            // 渠道退款必须先于本地账本扣除成功执行；渠道失败或不支持时抛统一错误码，本地账本不动。
+            await _channelRefundService.RefundByOrderAsync(order, reason);
+        }
+
+        EnsureAccepted(await _refundService.RecordChannelRefundAsync(order.Id, reason, _currentUserContext.UserId), rejectionIsError: false);
+        return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Refund };
     }
 
     /// <summary>
-    /// 人工补偿/补发（高风险）。委托 GameOrderShipService.CompensateAsync：按 Purchase 链路重发，账本落 CompensateAsync 类型 + OperatorId 审计。
-    /// <para>：Admin result 统一对象契约——失败抛 BusinessException 走 AdminResultFilter 统一错误路径，不再透传 HttpJsonResultData 双重信封。</para>
+    /// 人工补偿（高风险）。在订单上新建一条独立的补偿意图并立即投递；不改订单状态、不重复累充。
+    /// 采购意图在途或重试耗尽时拒绝，后者应使用补发复位原意图。
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Compensate")]
     public async Task<FulfillmentActionResponse> CompensateAsync(FulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/compensate");
-        if (order.PaymentConfigVersionId is > 0)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "版本化订单只允许在系统重试耗尽后通过原发货号重发"); }
-        var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Compensate, input.Reason);
-        if (direct != null) { return direct; }
-        var reason = string.IsNullOrWhiteSpace(input.Reason) ? "人工补偿" : input.Reason;
-        var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
-        EnsureActionSucceeded(result);
-        return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Compensate, };
+        GameOrderFulfillmentEntity ledger;
+        try
+        {
+            ledger = await _intents.CreateCompensateIntentAsync(order, _currentUserContext.UserId);
+        }
+        catch (FulfillmentException exception)
+        {
+            throw BusinessError.Oh(exception.Message);
+        }
+
+        EnsureAccepted(await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker));
+        return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Compensate };
     }
 
     /// <summary>
-    /// 重新发货（高风险）。显式核对采购时按原意图键取得可靠凭证并补记本地事实；普通补发保留独立人工补偿意图。
-    /// <para>：Admin result 统一对象契约，同 CompensateAsync。</para>
+    /// 重新发货（高风险）。重试耗尽转人工的发放意图复位后立即投递一次；待核对或投递中租约过期的意图立即按键核对回执。
+    /// 动作结果由账本行状态决定，不按订单来源分流。
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Resend")]
     public async Task<FulfillmentActionResponse> ResendAsync(FulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/resend");
-        var direct = await DirectActionAsync(order, FulfillmentTypeEnum.Purchase, input.Reason);
-        if (direct != null) { return direct; }
-        if (input.ReconcilePurchase)
-        {
-            EnsureActionSucceeded(await _shipService.ReconcilePurchaseAsync(order.Id));
-            return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Purchase };
-        }
-        var reason = string.IsNullOrWhiteSpace(input.Reason) ? "重新发货" : input.Reason;
-        var result = await _shipService.CompensateAsync(order.Id, reason, _currentUserContext.UserId);
-        EnsureActionSucceeded(result);
-        return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Compensate, };
-    }
-
-    private async Task<FulfillmentActionResponse?> DirectActionAsync(GameOrderEntity order, FulfillmentTypeEnum action, string? reason)
-    {
-        if (!order.IsDirectPurchase)
-        {
-            return null;
-        }
-
-        var db = Repository.Context;
-        var actor = _currentUserContext.UserId;
-        reason = reason?.Trim();
-        if (actor <= 0 || string.IsNullOrEmpty(reason) || reason.Length > 512)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "须提供已登录的操作员及有效原因"); }
-        await db.Insertable(new GamePurchaseOperatorRequestEntity
-        {
-            ApplicationId = order.ApplicationId, PurchaseOrderId = order.Id, OperatorId = actor,
-            Action = action, Reason = reason, CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
-        }).ExecuteCommandAsync();
-        if (action == FulfillmentTypeEnum.Refund)
-        {
-            var refund = new GameFrameX.Core.Service.Business.PurchaseOrderRefundOperations(db, TimeProvider.System);
-            await refund.RequestAsync(order.ApplicationId, order.OrderId);
-            return new FulfillmentActionResponse { OrderId = order.Id, Type = action };
-        }
-
-        // 仅允许未发货的直连单重新调度已耗尽重试的原意图。退款中的订单不可绕过。
-        if (action != FulfillmentTypeEnum.Purchase || order.Status != OrderStatusEnum.NotShipped || string.IsNullOrEmpty(order.FulfillmentKey))
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "当前订单不允许人工补发"); }
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var changed = await db.Updateable<GamePurchaseOrderFulfillmentEntity>()
-            .SetColumns(row => new GamePurchaseOrderFulfillmentEntity {
-                NextAttemptAt = now, State = PurchaseOrderDeliveryState.Pending, LastErrorCode = "manual-resend"
-            }).Where(row => row.ApplicationId == order.ApplicationId && row.PurchaseOrderId == order.Id &&
-                row.FulfillmentKey == order.FulfillmentKey && row.LeaseUntil <= now && row.AttemptCount >= 4 &&
-                row.State == PurchaseOrderDeliveryState.Review && row.LastErrorCode == "retry-exhausted").ExecuteCommandAsync();
-        if (changed != 1) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "尚未耗尽重试或已安排补发"); }
-        return new FulfillmentActionResponse { OrderId = order.Id, Type = action };
+        var ledger = await Repository.GetFirstAsync(row => row.Id == input.Id && row.IsDeleted == false)
+                    ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var result = ledger.Type == FulfillmentTypeEnum.Purchase && ledger.Status == FulfillmentStatusEnum.Review
+            ? await _dispatcher.RetryManuallyAsync(ledger.Id)
+            : await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker);
+        EnsureAccepted(result);
+        return new FulfillmentActionResponse { OrderId = order.Id, Type = ledger.Type };
     }
 
     /// <summary>人工履约仅接受账本主键，逐层校验账本及关联订单的应用归属。</summary>
@@ -239,19 +210,22 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 转译 GameOrderShipService 的信封结果：失败抛 BusinessException（AdminResultFilter 统一包装非 0 响应码），
-    /// 成功无返回。 起 ShipService 泛型为 BaseOperationAckResponse（data 恒空，仅承载成败与消息），转译仍收敛在本服务边界内。
+    /// 人工动作只要账本行已被接续（入账、作废或安排核对）即视为受理；游戏服明确拒绝、转人工、
+    /// 被其他持有者占用或未到重试时间按业务错误返回，账本行本身仍按投递结果留在原状态。
+    /// 渠道退款已成功的退款登记例外：本地扣除被拒绝只表示稍后重试，不能把已完成的渠道退款报成失败。
     /// </summary>
-    private static void EnsureActionSucceeded(HttpJsonResultData<BaseOperationAckResponse> result)
+    private static void EnsureAccepted(FulfillmentResult result, bool rejectionIsError = true)
     {
-        if (!result.IsSuccess)
+        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue
+            || (rejectionIsError && result.Outcome == FulfillmentOutcome.Rejected))
         {
-            // ship service 的 Fail 消息已自带动作前缀（如「退款扣除失败: …」），原样透传给 Admin 统一错误路径
-            throw BusinessError.Oh(result.Message ?? "操作失败");
+            throw BusinessError.Oh(result.Message);
         }
     }
 
-    /// <summary>事实记录由来源流程维护，管理端禁止直接写入。</summary>
+    /// <summary>
+    /// 事实记录由来源流程维护，管理端禁止直接写入。
+    /// </summary>
     [NonAction]
     public override Task DeleteAsync(BaseDeleteRequest input) => throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 }

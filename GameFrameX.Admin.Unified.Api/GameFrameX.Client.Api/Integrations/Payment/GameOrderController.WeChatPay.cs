@@ -179,7 +179,7 @@ public partial class GameOrderController
             }
 
             // 发货：失败返回 FAIL 由微信重试，发货链路（ShipAsync）自身幂等
-            var shipResult = await SendOutGoods(gameOrderEntity, true);
+            var shipResult = await SendOutGoods(gameOrderEntity);
             return shipResult.IsSuccess ? WechatPaySuccess() : WechatPayFail("发货失败");
         }
     }

@@ -3,8 +3,8 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 
 /// <summary>
-/// 权益发货账本输出参数。投影暴露实体全字段：
-/// Type/Status/FailureReason/IdempotencyKey/OperatorId/ItemsJson/订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）/审计列。
+/// 权益发货账本输出参数。投影字段与实体同名：
+/// 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
 /// </summary>
 public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Game.GameOrderFulfillmentEntity>
 {
@@ -24,7 +24,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     public string PayChannel { get; set; } = null!;
 
     /// <summary>
-    /// 第三方支付交易号，来自订单，组成幂等键。可空（无第三方交易号时幂等键退化为 order{OrderId}）。
+    /// 第三方支付交易号，来自订单。
     /// </summary>
     public string ProviderTransactionId { get; set; } = null!;
 
@@ -59,20 +59,14 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     public string ItemsJson { get; set; } = null!;
 
     /// <summary>
-    /// 发放类型（Purchase/RefundAsync/CompensateAsync）。
+    /// 发放类型（Purchase/Refund/Compensate）。
     /// </summary>
     public FulfillmentTypeEnum Type { get; set; }
 
     /// <summary>
-    /// 发放状态（Pending/Success/Failed/Voided）。
+    /// 发放状态（Pending/InFlight/AwaitingReceipt/Success/Review/Voided）。
     /// </summary>
     public FulfillmentStatusEnum Status { get; set; }
-
-    /// <summary>版本化订单由系统核对和重试，不允许另起独立补偿。</summary>
-    public bool ManagedDelivery { get; set; }
-
-    /// <summary>已确认未发放的次数，包含首次投递。初次及三次重试都失败后开放原发货号重发。</summary>
-    public int? RejectionCount { get; set; }
 
     /// <summary>
     /// 幂等键。
@@ -80,12 +74,27 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     public string IdempotencyKey { get; set; } = null!;
 
     /// <summary>
-    /// 失败原因（仅 Failed 状态写）。
+    /// 最近一次失败或转人工的原因；成功结算后为空。
     /// </summary>
     public string FailureReason { get; set; } = null!;
 
+    /// <summary>已投递次数。初次加三次重投仍被明确拒绝即转人工。</summary>
+    public int AttemptCount { get; set; }
+
+    /// <summary>首次投递时刻（Unix 秒），未投递为 0。</summary>
+    public long FirstAttemptAt { get; set; }
+
+    /// <summary>下一次允许投递或核对的 Unix 秒；仅发放意图与待核对状态非空。</summary>
+    public long? NextRetryAt { get; set; }
+
+    /// <summary>游戏服持久回执编号；只有字段全等的终局回执才填写。</summary>
+    public string? ReceiptId { get; set; }
+
+    /// <summary>游戏服确认发放或扣除已持久化的时刻（Unix 秒）。</summary>
+    public long? CommittedAt { get; set; }
+
     /// <summary>
-    /// 操作人。0=系统自动（支付回调触发）；&gt;0=人工操作（Admin 用户 Id）。
+    /// 操作人。0=系统自动（支付回调或后台循环）；&gt;0=人工操作（Admin 用户 Id）。
     /// </summary>
     public long OperatorId { get; set; }
 

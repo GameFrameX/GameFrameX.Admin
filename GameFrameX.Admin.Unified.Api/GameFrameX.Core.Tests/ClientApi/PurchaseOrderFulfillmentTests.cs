@@ -1,7 +1,4 @@
-using System.Text;
-using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.Fulfillment;
-using GameFrameX.Core.Tests.GameApi;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
@@ -9,7 +6,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// 支付确认、签名履约投递、回执核对、重试/接管、对账修复与退款冻结的契约测试；游戏服为按同一协议验签的假实现。
+/// 支付确认、统一发货账本投递、回执核对、退避重投、转人工与补发、租约互斥、对账修复与退款登记的契约测试；游戏服为按意图键幂等持久回执的假实现。
 /// </summary>
 public sealed class PurchaseOrderFulfillmentTests
 {
@@ -22,172 +19,85 @@ public sealed class PurchaseOrderFulfillmentTests
             var pairs = new[] { new { Environment = "sandbox", Merchant = "merchant-A" }, new { Environment = "release", Merchant = "merchant-A" }, new { Environment = "release", Merchant = "merchant-B" } };
             foreach (var pair in pairs)
             {
-                var environment = pair.Environment;
-                var merchant = pair.Merchant;
                 var order = await fixture.CreateOrderAsync(600, "100001");
                 await fixture.Db.MainDb.Updateable<GameOrderEntity>()
-                    .SetColumns(row => new GameOrderEntity { Environment = environment, MerchantScope = merchant })
+                    .SetColumns(row => new GameOrderEntity { Environment = pair.Environment, MerchantScope = pair.Merchant })
                     .Where(row => row.Id == order.Id).ExecuteCommandAsync();
-                var fact = PurchaseOrderFulfillmentFixture.Fact(order, transactionId: "fixture-provider-id") with { MerchantScope = merchant };
-                var result = await service.ConfirmPaidAsync(fixture.ApplicationId, environment, fact);
-                Assert.Equal(PurchaseOrderTransactionResult.Confirmed, result.Result);
-                Assert.Equal(PurchaseOrderTransactionResult.Duplicate, (await service.ConfirmPaidAsync(fixture.ApplicationId, environment, fact)).Result);
+                var fact = PurchaseOrderFulfillmentFixture.Fact(order, transactionId: "fixture-provider-id") with { MerchantScope = pair.Merchant };
+                var result = await service.ConfirmPaidAsync(fixture.ApplicationId, pair.Environment, fact);
+                Assert.Equal(ChannelTransactionResult.Confirmed, result.Result);
+                Assert.Equal(ChannelTransactionResult.Duplicate, (await service.ConfirmPaidAsync(fixture.ApplicationId, pair.Environment, fact)).Result);
             }
             var another = await fixture.CreateOrderAsync(600, "100001");
             var conflict = PurchaseOrderFulfillmentFixture.Fact(another, transactionId: "fixture-provider-id") with { MerchantScope = "merchant-A" };
-            Assert.Equal(PurchaseOrderTransactionResult.Conflict, (await service.ConfirmPaidAsync(fixture.ApplicationId, "sandbox", conflict)).Result);
-            Assert.Equal(3, await fixture.Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-        }
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExpiredInFlight_QueriesOriginalReceiptBeforeRecovery(bool durable)
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            var order = await fixture.CreatePaidOrderAsync();
-            var dispatcher = fixture.CreateDispatcher();
-            if (durable)
-            {
-                fixture.GameServer.DropNextAckAfterPersist = true;
-                await dispatcher.DispatchDueAsync("old");
-            }
-            var intent = await fixture.IntentAsync(order);
-            await fixture.Db.MainDb.Updateable<GamePurchaseOrderFulfillmentEntity>()
-                .SetColumns(row => new GamePurchaseOrderFulfillmentEntity { State = PurchaseOrderDeliveryState.InFlight,
-                    LeaseOwner = "retired", LeaseUntil = 1, NextAttemptAt = 1 })
-                .Where(row => row.Id == intent.Id).ExecuteCommandAsync();
-            Assert.Equal(1, await dispatcher.DispatchDueAsync("new"));
-            Assert.Equal(1, fixture.GameServer.ReceiptCalls);
-            Assert.Equal(durable ? 1 : 0, fixture.GameServer.FulfillCalls);
-            Assert.Equal(durable ? PurchaseOrderDeliveryState.Settled : PurchaseOrderDeliveryState.AwaitingReceipt, (await fixture.IntentAsync(order)).State);
-            Assert.Equal(durable ? 1 : 0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-        }
-    }
-
-    [Theory]
-    [InlineData("schemaVersion")]
-    [InlineData("code")]
-    [InlineData("final")]
-    [InlineData("granted")]
-    [InlineData("committedAt")]
-    [InlineData("entitlementRevision")]
-    public async Task IncompleteReceiptCannotSettleOriginalOrder(string missing)
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            var order = await fixture.CreatePaidOrderAsync();
-            fixture.GameServer.OmitAckField = missing;
-            await fixture.CreateDispatcher().DispatchDueAsync("worker");
-            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(ChannelTransactionResult.Conflict, (await service.ConfirmPaidAsync(fixture.ApplicationId, "sandbox", conflict)).Result);
+            Assert.Equal(3, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
         }
     }
 
     [Fact]
-    public async Task RefundWhileAckIsOutstandingReturnsToReceiptOnly()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            var order = await fixture.CreatePaidOrderAsync();
-            var dispatcher = fixture.CreateDispatcher();
-            fixture.GameServer.AfterGrant = async () => Assert.True(await new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock)
-                .RequestAsync(fixture.ApplicationId, order.OrderId));
-            await dispatcher.DispatchDueAsync("original");
-            var frozen = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, frozen.State);
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-            await dispatcher.DispatchDueAsync("receipt-only");
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(1, fixture.GameServer.ReceiptCalls);
-            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task RefundAfterUnknownReceipt_QueriesWithoutSendingAgain()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            var order = await fixture.CreatePaidOrderAsync();
-            fixture.GameServer.DropNextAckAfterPersist = true;
-            var dispatcher = fixture.CreateDispatcher();
-            await dispatcher.DispatchDueAsync("sent");
-            var refunds = new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock);
-            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
-            fixture.Clock.AdvanceSeconds(120);
-            await dispatcher.DispatchDueAsync("check");
-            Assert.Equal(1, fixture.GameServer.ReceiptCalls);
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
-            Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
-        }
-    }
-
-    [Theory]
-    [InlineData("sandbox", 0)]
-    [InlineData("release", 12800)]
-    public async Task RoleRechargeIsCreditedExactlyOnceInEligibleEnvironment(string environment, long expected)
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            await fixture.Db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(row => row.Environment == environment)
-                .Where(row => row.ApplicationId == fixture.ApplicationId).ExecuteCommandAsync();
-            var sandbox = environment == PurchaseOrderEnvironment.Sandbox;
-            await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsSandbox == sandbox)
-                .Where(row => row.Id == PurchaseOrderTestContext.PlayerId).ExecuteCommandAsync();
-            fixture.Options.FulfillmentTargets[0].Environment = environment;
-            fixture.GameServer.ExpectedTarget = PurchaseOrderFulfillmentProtocol.BuildTarget(fixture.ApplicationId, PurchaseOrderTestContext.AreaId, environment);
-            var order = await fixture.CreateOrderAsync();
-            var fact = PurchaseOrderFulfillmentFixture.Fact(order);
-            await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, environment, fact);
-            await fixture.CreateDispatcher().DispatchDueAsync("first");
-            await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, environment, fact);
-            await fixture.CreateDispatcher().DispatchDueAsync("second");
-            var role = await fixture.Db.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == PurchaseOrderTestContext.PlayerId);
-            Assert.Equal(expected, (long)(role.AllRecharge ?? 0));
-            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task ConfirmPaid_ThenDispatch_SettlesWithMatchingReceipt_AndWritesLedger()
+    public async Task FirstDelivery_SettlesLedgerOrderAndReceipt_WithSingleGrant()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
 
             Assert.Equal("txn-" + order.OrderId, order.ProviderTransactionId);
-            var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderPaymentService.BuildFulfillmentKey(fixture.ApplicationId, order.OrderId), intent.FulfillmentKey);
-            Assert.Equal(PurchaseOrderDeliveryState.Pending, intent.State);
+            var intent = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentKeys.Purchase(fixture.ApplicationId, order.OrderId), intent.IdempotencyKey);
+            Assert.Equal(FulfillmentStatusEnum.Pending, intent.Status);
+            Assert.Equal(0, intent.AttemptCount);
 
-            var handled = await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
+            var result = await fixture.Dispatcher.DeliverAsync(order.Id);
 
-            Assert.Equal(1, handled);
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(0, fixture.GameServer.RejectedCalls);
-            Assert.Equal(PurchaseOrderFulfillmentProtocol.BuildTarget(fixture.ApplicationId, order.AreaId, PurchaseOrderEnvironment.Sandbox), Assert.Single(fixture.GameServer.SeenTargets));
+            Assert.True(result.IsSettled);
+            Assert.Equal(FulfillmentOutcome.Settled, result.Outcome);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(intent.IdempotencyKey, Assert.Single(fixture.GameServer.SeenKeys));
+            Assert.Equal(order.OrderId, Assert.Single(fixture.GameServer.SeenOrders));
             var settled = await fixture.ReloadAsync(order);
-            Assert.False(string.IsNullOrEmpty(settled.ReceiptId));
-            Assert.Equal("1", settled.EntitlementRevision);
-            var settledIntent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, settledIntent.State);
-            Assert.Equal(settled.ReceiptId, settledIntent.ReceiptId);
             Assert.Equal(OrderStatusEnum.Shipped, settled.Status);
-            var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
-            Assert.Equal(intent.FulfillmentKey, ledger.IdempotencyKey);
+            var ledger = await fixture.LedgerAsync(order);
             Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
-            Assert.Equal(FulfillmentTypeEnum.Purchase, ledger.Type);
-            var transactions = await fixture.Db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync();
-            Assert.Equal(PurchaseOrderTransactionResult.Confirmed, Assert.Single(transactions).Result);
+            Assert.Null(ledger.FailureReason);
+            Assert.False(string.IsNullOrEmpty(ledger.ReceiptId));
+            Assert.True(ledger.CommittedAt > 0);
+            Assert.Equal(1, ledger.AttemptCount);
+            Assert.Equal(fixture.Clock.UnixSeconds, ledger.FirstAttemptAt);
+            Assert.Null(ledger.NextRetryAt);
+            Assert.Null(ledger.LeaseOwner);
+            var transactions = await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync();
+            Assert.Equal(ChannelTransactionResult.Confirmed, Assert.Single(transactions).Result);
 
-            // 再跑一轮：已结算的意图不再投递，游戏服只有一笔回执。
-            Assert.Equal(0, await fixture.CreateDispatcher().DispatchDueAsync("worker-a"));
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
+            // 已结算的账本行不再投递：后台领取与内联入口都只读回既有事实。
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.True((await fixture.Dispatcher.DeliverAsync(order.Id)).IsSettled);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
             Assert.Equal(1, fixture.GameServer.ReceiptCount);
+        }
+    }
+
+    [Theory]
+    [InlineData("sandbox", 0)]
+    [InlineData("release", 12800)]
+    public async Task RoleRechargeIsCreditedOnlyForReleaseRole_AndExactlyOnce(string environment, long expected)
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            await fixture.Db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(row => row.Environment == environment)
+                .Where(row => row.ApplicationId == fixture.ApplicationId).ExecuteCommandAsync();
+            await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsSandbox == (environment == PurchaseOrderEnvironment.Sandbox))
+                .Where(row => row.Id == PurchaseOrderTestContext.PlayerId).ExecuteCommandAsync();
+            var order = await fixture.CreateOrderAsync();
+            await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, environment, PurchaseOrderFulfillmentFixture.Fact(order));
+            await fixture.Dispatcher.DispatchDueAsync("first");
+            // 重复支付通知不新建意图，第二轮领取无行可投。
+            await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, environment, PurchaseOrderFulfillmentFixture.Fact(order));
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("second"));
+            var role = await fixture.RoleAsync(PurchaseOrderTestContext.PlayerId);
+            Assert.Equal(expected, (long)(role.AllRecharge ?? 0));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
         }
     }
 
@@ -203,21 +113,21 @@ public sealed class PurchaseOrderFulfillmentTests
             var duplicate = await payment.ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox, PurchaseOrderFulfillmentFixture.Fact(order));
             var conflict = await payment.ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox, PurchaseOrderFulfillmentFixture.Fact(order, transactionId: "txn-other"));
 
-            Assert.Equal(PurchaseOrderTransactionResult.Confirmed, first.Result);
+            Assert.Equal(ChannelTransactionResult.Confirmed, first.Result);
             Assert.True(first.NewlyPaid);
-            Assert.Equal(PurchaseOrderTransactionResult.Duplicate, duplicate.Result);
+            Assert.Equal(ChannelTransactionResult.Duplicate, duplicate.Result);
             Assert.False(duplicate.NewlyPaid);
-            Assert.Equal(PurchaseOrderTransactionResult.Conflict, conflict.Result);
-            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(ChannelTransactionResult.Conflict, conflict.Result);
+            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderEntity>().CountAsync());
             // 重复通知不新增流水行；串单的冲突流水被隔离留档。
-            var results = (await fixture.Db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync()).Select(row => row.Result).Order().ToList();
-            Assert.Equal(new[] { "confirmed", "conflict" }, results);
+            var results = (await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync()).Select(row => row.Result).Order().ToList();
+            Assert.Equal(new[] { ChannelTransactionResult.Confirmed, ChannelTransactionResult.Conflict }, results);
         }
     }
 
     [Fact]
-    public async Task ConfirmPaid_AmountMismatch_IsIsolated_WithoutIntentOrGrant()
+    public async Task ConfirmPaid_AmountMismatch_IsIsolated_WithoutLedgerOrGrant()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
@@ -226,13 +136,12 @@ public sealed class PurchaseOrderFulfillmentTests
             var outcome = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox,
                 PurchaseOrderFulfillmentFixture.Fact(order, amountMinor: 12799));
 
-            Assert.Equal(PurchaseOrderTransactionResult.Mismatch, outcome.Result);
-            var unchanged = await fixture.ReloadAsync(order);
-            Assert.Equal(OrderStatusEnum.Unpaid, unchanged.Status);
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(0, await fixture.CreateDispatcher().DispatchDueAsync("worker-a"));
-            Assert.Equal(0, fixture.GameServer.FulfillCalls);
-            Assert.Equal(PurchaseOrderTransactionResult.Mismatch, (await fixture.Db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
+            Assert.Equal(ChannelTransactionResult.Mismatch, outcome.Result);
+            Assert.Equal(OrderStatusEnum.Unpaid, (await fixture.ReloadAsync(order)).Status);
+            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+            Assert.Equal(ChannelTransactionResult.Mismatch, (await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().SingleAsync()).Result);
         }
     }
 
@@ -242,24 +151,23 @@ public sealed class PurchaseOrderFulfillmentTests
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreateOrderAsync();
-            var fact = PurchaseOrderFulfillmentFixture.Fact(order);
             // 先以尚未建单的商户单号到达：查无订单，进入待绑定区。
             var early = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox,
                 new PurchaseOrderPaymentFact { Channel = "wechatminigame", OutTradeNo = "PO261217NOTCREATE00000000000", ProviderTransactionId = "txn-early", AmountMinor = 12800, Currency = "CNY", PaidAt = 1_800_000_050 });
 
-            Assert.Equal(PurchaseOrderTransactionResult.Unbound, early.Result);
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(ChannelTransactionResult.Unbound, early.Result);
+            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
 
-            var late = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox, fact);
-            Assert.Equal(PurchaseOrderTransactionResult.Confirmed, late.Result);
+            var late = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox, PurchaseOrderFulfillmentFixture.Fact(order));
+            Assert.Equal(ChannelTransactionResult.Confirmed, late.Result);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
-            Assert.Equal(2, await fixture.Db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
-            Assert.Equal(0, fixture.GameServer.FulfillCalls);
+            Assert.Equal(2, await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
         }
     }
 
     [Fact]
-    public async Task ConfirmPaid_AfterClosedUnpaid_ReopensAsPaid_AndStillCreatesIntent()
+    public async Task ConfirmPaid_AfterClosedUnpaid_ReopensAsPaid_AndStillCreatesLedger()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
@@ -270,67 +178,80 @@ public sealed class PurchaseOrderFulfillmentTests
 
             var outcome = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox, PurchaseOrderFulfillmentFixture.Fact(order));
 
-            // 关单后到账的真实扣款照常登记为已付，并按原单发货，不再转入人工核对。
-            Assert.Equal(PurchaseOrderTransactionResult.Confirmed, outcome.Result);
-            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
+            // 关单后到账的真实扣款照常登记为已付，并按原单发货，不转入人工核对。
+            Assert.Equal(ChannelTransactionResult.Confirmed, outcome.Result);
+            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
-            Assert.Equal(1, await fixture.CreateDispatcher().DispatchDueAsync("worker-a"));
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
             Assert.Equal(OrderStatusEnum.Shipped, (await fixture.ReloadAsync(order)).Status);
         }
     }
 
     [Fact]
-    public async Task LostAck_ThenReceiptQuery_SettlesWithoutSecondGrant()
+    public async Task LostAck_MovesToAwaitingReceipt_ThenReceiptQuerySettlesWithoutSecondGrant()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
             fixture.GameServer.DropNextAckAfterPersist = true;
-            var dispatcher = fixture.CreateDispatcher();
 
-            await dispatcher.DispatchDueAsync("worker-a");
-            var waiting = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, waiting.State);
+            var result = await fixture.Dispatcher.DeliverAsync(order.Id);
+
+            Assert.Equal(FulfillmentOutcome.Retry, result.Outcome);
+            Assert.False(result.IsSettled);
+            var waiting = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, waiting.Status);
+            Assert.Equal(1, waiting.AttemptCount);
+            Assert.Equal(fixture.Clock.UnixSeconds + 5, waiting.NextRetryAt);
             Assert.Equal(1, fixture.GameServer.ReceiptCount);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
+            // 未到重试时刻不推进。
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
 
-            // 到达下次尝试时刻后不再盲目重投，而是先按原意图核对回执并结算。
+            // 到达下次尝试时刻后不再盲目重投，而是按原意图键核对回执并结算。
             fixture.Clock.AdvanceSeconds(5);
-            Assert.Equal(1, await dispatcher.DispatchDueAsync("worker-a"));
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(1, fixture.GameServer.ReceiptCalls);
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
+            Assert.Equal(2, fixture.GameServer.SeenKeys.Count(key => key == waiting.IdempotencyKey));
+            var settled = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Success, settled.Status);
+            Assert.Equal(1, settled.AttemptCount);
+            Assert.False(string.IsNullOrEmpty(settled.ReceiptId));
             Assert.Equal(OrderStatusEnum.Shipped, (await fixture.ReloadAsync(order)).Status);
             Assert.Equal(1, fixture.GameServer.ReceiptCount);
         }
     }
 
     [Fact]
-    public async Task TransportFailureBeforeProcessing_VerifiesReceiptWithoutResending()
+    public async Task TransportFailureBeforeProcessing_OnlyQueriesReceiptUntilProvenOtherwise()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
             fixture.GameServer.FailNext();
-            var dispatcher = fixture.CreateDispatcher();
-            var intent = await fixture.IntentAsync(order);
 
-            await dispatcher.DispatchDueAsync("worker-a");
-            var waiting = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, waiting.State);
+            var result = await fixture.Dispatcher.DeliverAsync(order.Id);
+
+            Assert.Equal(FulfillmentOutcome.Retry, result.Outcome);
+            var waiting = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, waiting.Status);
             Assert.Equal(1, waiting.AttemptCount);
-            Assert.Equal(fixture.Clock.UnixSeconds + 5, waiting.NextAttemptAt);
+            Assert.Equal(fixture.Clock.UnixSeconds + 5, waiting.NextRetryAt);
             Assert.Equal(0, fixture.GameServer.ReceiptCount);
 
             fixture.Clock.AdvanceSeconds(5);
-            await dispatcher.DispatchDueAsync("worker-a");
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
 
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(1, fixture.GameServer.ReceiptCalls);
-            // 每次请求（含失败的那次与回执查询）都使用新的随机数。
-            Assert.Equal(2, fixture.GameServer.SeenNonces.Distinct().Count());
-            Assert.All(fixture.GameServer.SeenEventIds, eventId => Assert.Equal(intent.EventId, eventId));
-            Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, (await fixture.IntentAsync(order)).State);
+            // 传输失败结果未知：只核对、不重投；查无记录时继续等待，订单保持未发货。
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
+            Assert.All(fixture.GameServer.SeenKeys, key => Assert.Equal(waiting.IdempotencyKey, key));
+            var still = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, still.Status);
+            Assert.Equal(1, still.AttemptCount);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
         }
     }
 
@@ -340,201 +261,450 @@ public sealed class PurchaseOrderFulfillmentTests
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeUnknown;
-            var dispatcher = fixture.CreateDispatcher();
+            fixture.GameServer.NextNotFinal = true;
 
-            await dispatcher.DispatchDueAsync("worker-a");
-            var first = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, first.State);
-            Assert.Equal(fixture.Clock.UnixSeconds + 5, first.NextAttemptAt);
+            var result = await fixture.Dispatcher.DeliverAsync(order.Id);
+
+            Assert.Equal(FulfillmentOutcome.Retry, result.Outcome);
+            var first = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, first.Status);
+            Assert.Equal(fixture.Clock.UnixSeconds + 5, first.NextRetryAt);
             Assert.Equal(0, fixture.GameServer.ReceiptCount);
-
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(0, fixture.GameServer.ReceiptCalls);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(0, fixture.GameServer.QueryCalls);
             for (var check = 1; check <= 4; check++)
             {
+                fixture.GameServer.NextNotFinal = true;
                 fixture.Clock.AdvanceSeconds(check == 1 ? 5 : 30);
-                Assert.Equal(1, await dispatcher.DispatchDueAsync("worker-a"));
-                var waiting = await fixture.IntentAsync(order);
-                Assert.Equal(PurchaseOrderDeliveryState.AwaitingReceipt, waiting.State);
+                Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+                var waiting = await fixture.LedgerAsync(order);
+                Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, waiting.Status);
+                Assert.Equal("receipt-unconfirmed", waiting.FailureReason);
                 Assert.Equal(1, waiting.AttemptCount);
-                Assert.Equal(1, fixture.GameServer.FulfillCalls);
-                Assert.Equal(check, fixture.GameServer.ReceiptCalls);
+                Assert.Equal(1, fixture.GameServer.GrantCalls);
+                Assert.Equal(check, fixture.GameServer.QueryCalls);
                 Assert.Equal(0, fixture.GameServer.ReceiptCount);
             }
         }
     }
 
     [Fact]
-    public async Task UnknownThenFinalNegativeReceipt_RetriesOnlyAfterProof()
+    public async Task NotFinalGrantReceipt_IsQueriedLater_AndSettlesWithoutResend()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeUnknown;
-            var dispatcher = fixture.CreateDispatcher();
-            await dispatcher.DispatchDueAsync("send");
-            fixture.GameServer.QueryResult = new PurchaseOrderFulfillAcknowledgement
-            {
-                SchemaVersion = 1, Code = PurchaseOrderFulfillmentProtocol.CodeRejected,
-                Final = true, Granted = false, FulfillmentKey = order.FulfillmentKey,
-                GrantDigest = order.GrantDigest, OrderId = order.OrderId
-            };
-            fixture.Clock.AdvanceSeconds(5);
-            await dispatcher.DispatchDueAsync("check");
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(1, fixture.GameServer.ReceiptCalls);
-            var retry = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Pending, retry.State);
-            Assert.Equal(1, retry.AttemptCount);
-            fixture.Clock.AdvanceSeconds(5);
-            await dispatcher.DispatchDueAsync("retry");
-            Assert.Equal(2, fixture.GameServer.FulfillCalls);
-            Assert.Equal(1, fixture.GameServer.ReceiptCount);
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
-        }
-    }
+            fixture.GameServer.NextNotFinal = true;
 
-    [Fact]
-    public async Task ExplicitFailure_UsesThreeRetriesAndOneFulfillmentKey()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            var order = await fixture.CreatePaidOrderAsync();
-            var dispatcher = fixture.CreateDispatcher();
-            // 首投后只在 5、30、120 秒重试。600 秒是转人工后的观察窗口。
-            var attempts = 0;
-            foreach (var delay in new[] { 5, 30, 120, 600 })
-            {
-                fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeRejected;
-                await dispatcher.DispatchDueAsync("worker-a");
-                var intent = await fixture.IntentAsync(order);
-                Assert.Equal(order.FulfillmentKey, intent.FulfillmentKey);
-                attempts++;
-                Assert.Equal(attempts, fixture.GameServer.FulfillCalls);
-                Assert.Equal(attempts, intent.AttemptCount);
-                Assert.Equal(attempts == 4 ? PurchaseOrderDeliveryState.Review : PurchaseOrderDeliveryState.Pending, intent.State);
-                Assert.Equal(fixture.Clock.UnixSeconds + delay, intent.NextAttemptAt);
-                fixture.Clock.AdvanceSeconds(delay);
-            }
-            Assert.Equal(0, await dispatcher.DispatchDueAsync("worker-b"));
-            Assert.Equal(4, fixture.GameServer.FulfillCalls);
-            Assert.Equal("retry-exhausted", (await fixture.IntentAsync(order)).LastErrorCode);
-            var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
-            Assert.Equal(order.FulfillmentKey, ledger.IdempotencyKey);
-            Assert.Equal(FulfillmentStatusEnum.Failed, ledger.Status);
-            Assert.Equal(order.Id, ledger.OrderId);
+            Assert.Equal(FulfillmentOutcome.Retry, (await fixture.Dispatcher.DeliverAsync(order.Id)).Outcome);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await fixture.LedgerAsync(order)).Status);
+
+            // 游戏服已持久回执：下一轮核对拿到终局回执即结算，不再发第二次。
+            fixture.Clock.AdvanceSeconds(5);
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+            Assert.Equal(OrderStatusEnum.Shipped, (await fixture.ReloadAsync(order)).Status);
         }
     }
 
     [Theory]
-    [InlineData(PurchaseOrderFulfillmentProtocol.CodeNeedsReview, "rejected")]
-    public async Task RejectedOrNeedsReview_MovesToReview_WithoutSettlement(int code, string expectedError)
+    [InlineData("final", FulfillmentStatusEnum.AwaitingReceipt)]
+    [InlineData("granted", FulfillmentStatusEnum.Pending)]
+    public async Task IncompleteReceiptCannotSettleOriginalOrder(string missing, FulfillmentStatusEnum expected)
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            fixture.GameServer.NextFulfillCode = code;
+            fixture.GameServer.OmitAckField = missing;
+            await fixture.Dispatcher.DispatchDueAsync("worker");
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(expected, ledger.Status);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+        }
+    }
 
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
-            fixture.Clock.AdvanceSeconds(4000);
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
-
-            var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
-            Assert.Equal(expectedError, intent.LastErrorCode);
+    [Theory]
+    [InlineData("receiptId")]
+    [InlineData("committedAt")]
+    [InlineData("orderId")]
+    [InlineData("idempotencyKey")]
+    public async Task InvalidOrMismatchedReceipt_MovesToReview_WithoutSettlement(string missing)
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            fixture.GameServer.OmitAckField = missing;
+            await fixture.Dispatcher.DispatchDueAsync("worker");
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal("receipt-mismatch", ledger.FailureReason);
             var reloaded = await fixture.ReloadAsync(order);
             Assert.Equal(OrderStatusEnum.NotShipped, reloaded.Status);
-            Assert.Null(reloaded.ReceiptId);
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
         }
     }
 
     [Fact]
-    public async Task MismatchedAck_IsNotSettled()
+    public async Task ExplicitRejection_BacksOffWithSameKey_ThenRetries()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            var key = (await fixture.LedgerAsync(order)).IdempotencyKey;
+            fixture.GameServer.NextBusinessCode = 4001;
+
+            var result = await fixture.Dispatcher.DeliverAsync(order.Id);
+
+            Assert.Equal(FulfillmentOutcome.Rejected, result.Outcome);
+            var pending = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Pending, pending.Status);
+            Assert.Contains("rejected", pending.FailureReason);
+            Assert.Equal(fixture.Clock.UnixSeconds + 5, pending.NextRetryAt);
+            Assert.Equal(1, pending.AttemptCount);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
+            Assert.Equal(0, fixture.GameServer.ReceiptCount);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+
+            fixture.Clock.AdvanceSeconds(5);
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.Equal(2, fixture.GameServer.GrantCalls);
+            Assert.Equal(new[] { key, key }, fixture.GameServer.SeenKeys);
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+        }
+    }
+
+    [Fact]
+    public async Task FourRejections_MoveToReview_ThenManualRetryGrantsExactlyOncePerCall()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            // 首投被拒后在 5、30、120 秒重投；第 4 次仍被拒即转人工，之后后台不再领取。
+            var attempts = 0;
+            foreach (var delay in new[] { 5, 30, 120 })
+            {
+                fixture.GameServer.NextBusinessCode = 4001;
+                Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+                attempts++;
+                var ledger = await fixture.LedgerAsync(order);
+                Assert.Equal(attempts, fixture.GameServer.GrantCalls);
+                Assert.Equal(attempts, ledger.AttemptCount);
+                Assert.Equal(FulfillmentStatusEnum.Pending, ledger.Status);
+                Assert.StartsWith("rejected: ", ledger.FailureReason);
+                Assert.Contains("injected", ledger.FailureReason);
+                Assert.Equal(fixture.Clock.UnixSeconds + delay, ledger.NextRetryAt);
+                fixture.Clock.AdvanceSeconds(delay);
+            }
+            fixture.GameServer.NextBusinessCode = 4001;
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            var exhausted = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
+            Assert.StartsWith("rejected: ", exhausted.FailureReason);
+            Assert.Contains("injected", exhausted.FailureReason);
+            Assert.Equal(4, exhausted.AttemptCount);
+            Assert.Null(exhausted.NextRetryAt);
+            Assert.Equal(4, fixture.GameServer.GrantCalls);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-b"));
+            Assert.Equal(FulfillmentOutcome.Review, (await fixture.Dispatcher.DeliverAsync(order.Id)).Outcome);
+            Assert.Equal(4, fixture.GameServer.GrantCalls);
+
+            // 人工补发只换取一次投递且次数不清零：已耗尽的行再次被拒立即回到人工，不安排自动重投。
+            fixture.GameServer.NextBusinessCode = 4001;
+            var rejected = await fixture.Dispatcher.RetryManuallyAsync(exhausted.Id);
+            Assert.Equal(FulfillmentOutcome.Review, rejected.Outcome);
+            Assert.Contains("injected", rejected.Message);
+            var onceMore = await fixture.LedgerAsync(order);
+            Assert.Equal(5, onceMore.AttemptCount);
+            Assert.Equal(FulfillmentStatusEnum.Review, onceMore.Status);
+            Assert.StartsWith("rejected: ", onceMore.FailureReason);
+            Assert.Null(onceMore.NextRetryAt);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.Equal(5, fixture.GameServer.GrantCalls);
+
+            var settled = await fixture.Dispatcher.RetryManuallyAsync(onceMore.Id);
+            Assert.True(settled.IsSettled);
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+            Assert.Equal(6, fixture.GameServer.GrantCalls);
+            Assert.Equal(OrderStatusEnum.Shipped, (await fixture.ReloadAsync(order)).Status);
+        }
+    }
+
+    [Fact]
+    public async Task ManualRetry_ResetsAnyReviewRow_ExceptRefundFreeze()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            fixture.GameServer.TamperNextAckOrderId = true;
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal("receipt-mismatch", ledger.FailureReason);
+
+            // 错回执转人工的行允许人工补发；回执错在游戏服一侧，补发拿到同一回执仍不能入账。
+            fixture.GameServer.TamperNextAckOrderId = true;
+            var mismatchedAgain = await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal(FulfillmentOutcome.Review, mismatchedAgain.Outcome);
+            Assert.Equal("receipt-mismatch", (await fixture.LedgerAsync(order)).FailureReason);
+            Assert.Equal(2, fixture.GameServer.GrantCalls);
+            fixture.GameServer.ClearReceipts();
+            var settled = await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.True(settled.IsSettled);
+            Assert.Equal(3, (await fixture.LedgerAsync(order)).AttemptCount);
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+            Assert.Equal(3, fixture.GameServer.GrantCalls);
+
+            // 退款冻结的行不能通过补发绕过：补发不改变账本行，也不投递。
+            var frozen = await fixture.CreatePaidOrderAsync();
+            await fixture.Refunds.RequestAsync(frozen, "player-request", 0);
+            var frozenLedger = await fixture.LedgerAsync(frozen);
+            var refused = await fixture.Dispatcher.RetryManuallyAsync(frozenLedger.Id);
+            Assert.Equal(FulfillmentOutcome.Review, refused.Outcome);
+            Assert.Equal(frozenLedger.Status, (await fixture.LedgerAsync(frozen)).Status);
+            Assert.Equal("refund-freeze", (await fixture.LedgerAsync(frozen)).FailureReason);
+            Assert.Equal(3, fixture.GameServer.GrantCalls);
+        }
+    }
+
+    [Fact]
+    public async Task Compensate_RejectedOnce_MovesToReview_AndBlocksAnotherCompensation()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
+            var compensate = await fixture.Intents.CreateCompensateIntentAsync(order, 9);
+            fixture.GameServer.NextBusinessCode = 4001;
+
+            var result = await fixture.Dispatcher.DispatchAsync(compensate.Id, "worker-a");
+
+            // 人工补偿没有自动重投：一次明确拒绝即转人工。
+            Assert.Equal(FulfillmentOutcome.Review, result.Outcome);
+            Assert.StartsWith("rejected: ", result.Message);
+            var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == compensate.Id);
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.StartsWith("rejected: ", ledger.FailureReason);
+            Assert.Equal(1, ledger.AttemptCount);
+            Assert.Null(ledger.NextRetryAt);
+            Assert.Equal(2, fixture.GameServer.GrantCalls);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+        }
+    }
+
+    [Fact]
+    public async Task Compensate_InFlight_BlocksAnotherCompensation()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
+            var first = await fixture.Intents.CreateCompensateIntentAsync(order, 9);
+            Assert.Equal(FulfillmentStatusEnum.Pending, first.Status);
+
+            var blocked = await Assert.ThrowsAsync<FulfillmentException>(() => fixture.Intents.CreateCompensateIntentAsync(order, 10));
+
+            Assert.Equal("compensation-in-progress", blocked.Code);
+            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync(row => row.Type == FulfillmentTypeEnum.Compensate));
+        }
+    }
+
+    [Fact]
+    public async Task MismatchedAck_IsMovedToReview_AndNeverSettled()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
             fixture.GameServer.TamperNextAckOrderId = true;
 
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
 
-            var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal("receipt-mismatch", ledger.FailureReason);
             var reloaded = await fixture.ReloadAsync(order);
             Assert.Equal(OrderStatusEnum.NotShipped, reloaded.Status);
-            Assert.Null(reloaded.ReceiptId);
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
         }
     }
 
     [Fact]
-    public async Task TamperedBody_IsRejectedByGameServerSignature_AndNeverSettled()
+    public async Task OverdueLedger_MovesToReviewAfterThreshold()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
+            fixture.Options.ReviewAfterSeconds = 100;
             var order = await fixture.CreatePaidOrderAsync();
-            var tampering = new TamperingHandler(fixture.GameServer);
-            var dispatcher = new PurchaseOrderFulfillmentDispatcher(fixture.Db.MainDb,
-                new PurchaseOrderFulfillmentClient(new ClientApiTestHttpClientFactory(tampering), fixture.Options, fixture.Clock), fixture.Options, fixture.Clock);
+            fixture.GameServer.NextNotFinal = true;
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
+            fixture.Clock.AdvanceSeconds(101);
+            fixture.GameServer.NextNotFinal = true;
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
 
-            await dispatcher.DispatchDueAsync("worker-a");
-
-            Assert.Equal(1, fixture.GameServer.RejectedCalls);
-            Assert.Equal(0, fixture.GameServer.ReceiptCount);
-            Assert.Equal(PurchaseOrderDeliveryState.Review, (await fixture.IntentAsync(order)).State);
-            Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal("overdue", ledger.FailureReason);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(2, fixture.GameServer.QueryCalls);
         }
     }
 
     [Fact]
-    public async Task RefundRequestedBeforeDispatch_FreezesIntent_NothingSent()
+    public async Task MissingConfirmedChannelTransaction_MovesToReview_WithoutSending()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            var refunds = new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock);
+            await fixture.Db.MainDb.Deleteable<GameOrderChannelTransactionEntity>().Where(row => row.OrderId == order.Id).ExecuteCommandAsync();
 
-            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
-            Assert.False(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
-            Assert.Equal(0, await fixture.CreateDispatcher().DispatchDueAsync("worker-a"));
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
 
-            var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
-            Assert.Equal("refund-freeze", intent.LastErrorCode);
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal("payment-unverified", ledger.FailureReason);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+        }
+    }
+
+    [Fact]
+    public async Task RoleNotOwnedByOrderAccount_MovesToReview_WithoutSending()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.UserId == PurchaseOrderTestContext.ForeignUserId)
+                .Where(row => row.Id == PurchaseOrderTestContext.PlayerId).ExecuteCommandAsync();
+
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
+
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal("target-invalid", ledger.FailureReason);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+        }
+    }
+
+    [Fact]
+    public async Task AlreadyShippedOrder_VoidsPurchaseRow_WithoutSending()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            await fixture.Db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Status == OrderStatusEnum.Shipped)
+                .Where(row => row.Id == order.Id).ExecuteCommandAsync();
+
+            var result = await fixture.Dispatcher.DeliverAsync(order.Id);
+
+            Assert.Equal(FulfillmentOutcome.Voided, result.Outcome);
+            Assert.True(result.IsSettled);
+            var ledger = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Voided, ledger.Status);
+            Assert.Equal("order-already-shipped", ledger.FailureReason);
+            Assert.Equal(OrderStatusEnum.Shipped, (await fixture.ReloadAsync(order)).Status);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+        }
+    }
+
+    [Fact]
+    public async Task RefundRequestedBeforeDispatch_FreezesLedger_AndVoidsWithoutSending()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+
+            var refund = await fixture.Refunds.RequestAsync(order, "player-request", 7);
+            Assert.Equal(7, refund.OperatorId);
+            Assert.Equal(FulfillmentKeys.Refund(fixture.ApplicationId, order.OrderId), refund.IdempotencyKey);
+            var repeated = await fixture.Refunds.RequestAsync(order, "other", 8);
+            Assert.Equal(refund.Id, repeated.Id);
+            Assert.Equal(7, repeated.OperatorId);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+
+            var purchase = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Review, purchase.Status);
+            Assert.Equal("refund-freeze", purchase.FailureReason);
             Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
-            Assert.Equal(0, fixture.GameServer.FulfillCalls);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+            Assert.Equal(FulfillmentOutcome.Review, (await fixture.Dispatcher.DeliverAsync(order.Id)).Outcome);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
 
-            Assert.True(await refunds.ConfirmAsync(fixture.ApplicationId, order.OrderId));
-            Assert.Equal(OrderStatusEnum.Refunded, (await fixture.ReloadAsync(order)).Status);
+            var confirmed = await fixture.Refunds.ConfirmAsync(order.Id);
+            Assert.Equal(FulfillmentOutcome.Voided, confirmed.Outcome);
+            Assert.Equal(OrderStatusEnum.Voided, (await fixture.ReloadAsync(order)).Status);
+            Assert.Equal(FulfillmentStatusEnum.Voided, (await fixture.LedgerAsync(order)).Status);
+            Assert.Equal(FulfillmentStatusEnum.Voided, (await fixture.Intents.FindRefundAsync(fixture.ApplicationId, order.Id))!.Status);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+            Assert.Equal(0, fixture.GameServer.RevokeCalls);
         }
     }
 
     [Fact]
-    public async Task ConfirmedRefundAfterSettlement_PreservesReceipt_AndNeverRedispatches()
+    public async Task RefundAfterSettlement_RecordsOnly_PreservesReceipt_AndNeverRedispatches()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            var dispatcher = fixture.CreateDispatcher();
-            Assert.Equal(1, await dispatcher.DispatchDueAsync("first"));
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("first"));
             var settled = await fixture.ReloadAsync(order);
+            var receiptId = (await fixture.LedgerAsync(order)).ReceiptId;
             Assert.Equal(OrderStatusEnum.Shipped, settled.Status);
-            Assert.False(string.IsNullOrWhiteSpace(settled.ReceiptId));
-            var refunds = new PurchaseOrderRefundService(fixture.Db.MainDb, fixture.Clock);
-            Assert.True(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
-            Assert.True(await refunds.ConfirmAsync(fixture.ApplicationId, order.OrderId));
-            Assert.False(await refunds.ConfirmAsync(fixture.ApplicationId, order.OrderId));
-            Assert.False(await refunds.RequestAsync(fixture.ApplicationId, order.OrderId));
-            Assert.Equal(0, await dispatcher.DispatchDueAsync("after-refund"));
+            Assert.False(string.IsNullOrWhiteSpace(receiptId));
+
+            await fixture.Refunds.RequestAsync(order, "player-request", 0);
+            var confirmed = await fixture.Refunds.ConfirmAsync(order.Id);
+
+            // 直连订单已发放后的退款只登记、不扣回：账本行作废并写明原因，订单推进为已退款。
+            Assert.True(confirmed.IsSettled);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("after-refund"));
             var final = await fixture.ReloadAsync(order);
             Assert.Equal(OrderStatusEnum.Refunded, final.Status);
-            Assert.Equal(settled.ReceiptId, final.ReceiptId);
-            Assert.Equal(settled.EntitlementRevision, final.EntitlementRevision);
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            var purchase = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.Success, purchase.Status);
+            Assert.Equal(receiptId, purchase.ReceiptId);
+            var refund = await fixture.Intents.FindRefundAsync(fixture.ApplicationId, order.Id)!;
+            Assert.Equal(FulfillmentStatusEnum.Voided, refund.Status);
+            Assert.Equal(FulfillmentRefundService.RecordedWithoutClawback, refund.FailureReason);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(0, fixture.GameServer.RevokeCalls);
+            Assert.Equal(FulfillmentOutcome.Settled, (await fixture.Refunds.ConfirmAsync(order.Id)).Outcome);
+            Assert.Equal(0, fixture.GameServer.RevokeCalls);
+        }
+    }
+
+    [Fact]
+    public async Task RefundWhileAckIsOutstanding_QueriesReceiptOnly_ThenRecordsRefund()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            fixture.GameServer.DropNextAckAfterPersist = true;
+            fixture.GameServer.AfterGrant = async () => await fixture.Refunds.RequestAsync(order, "player-request", 0);
+            await fixture.Dispatcher.DispatchDueAsync("original");
+
+            // 发放应答丢失时订单已进入退款：先核对，核对前不能作废。
+            var frozen = await fixture.LedgerAsync(order);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, frozen.Status);
+            Assert.Equal(fixture.Clock.UnixSeconds, frozen.NextRetryAt);
+            Assert.Equal(FulfillmentOutcome.Busy, (await fixture.Refunds.ConfirmAsync(order.Id)).Outcome);
+            Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
+
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("receipt-only"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
+            // 远端确已发放：账本记成功，但订单已在退款中，不推进为已发货也不累充。
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+            Assert.Equal(OrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
+            var role = await fixture.RoleAsync(PurchaseOrderTestContext.PlayerId);
+            Assert.Equal(0, role.AllRecharge ?? 0);
+
+            var confirmed = await fixture.Refunds.ConfirmAsync(order.Id);
+            Assert.True(confirmed.IsSettled);
+            Assert.Equal(OrderStatusEnum.Refunded, (await fixture.ReloadAsync(order)).Status);
+            Assert.Equal(0, fixture.GameServer.RevokeCalls);
         }
     }
 
@@ -544,158 +714,119 @@ public sealed class PurchaseOrderFulfillmentTests
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            var intent = await fixture.IntentAsync(order);
-            await fixture.Db.MainDb.Updateable<GamePurchaseOrderFulfillmentEntity>()
-                .SetColumns(row => new GamePurchaseOrderFulfillmentEntity { LeaseOwner = "crashed", LeaseUntil = fixture.Clock.UnixSeconds + 60 })
-                .Where(row => row.Id == intent.Id).ExecuteCommandAsync();
+            var ledger = await fixture.LedgerAsync(order);
+            await fixture.Db.MainDb.Updateable<GameOrderFulfillmentEntity>()
+                .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.InFlight, LeaseOwner = "crashed", LeaseUntil = fixture.Clock.UnixSeconds + 60, AttemptCount = 1, FirstAttemptAt = fixture.Clock.UnixSeconds })
+                .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
 
-            Assert.Equal(0, await fixture.CreateDispatcher("worker-b").DispatchDueAsync("worker-b"));
-            Assert.Equal(0, fixture.GameServer.FulfillCalls);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-b"));
+            Assert.Equal(FulfillmentOutcome.Busy, (await fixture.Dispatcher.DispatchAsync(ledger.Id, "worker-b")).Outcome);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
 
             fixture.Clock.AdvanceSeconds(61);
-            Assert.Equal(1, await fixture.CreateDispatcher("worker-b").DispatchDueAsync("worker-b"));
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-b"));
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+            // 租约过期被接管时只核对，不重投。
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
         }
     }
 
     [Fact]
-    public async Task OverdueIntent_MovesToReviewAfterThreshold()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            fixture.Options.FulfillmentReviewAfterSeconds = 100;
-            var order = await fixture.CreatePaidOrderAsync();
-            fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeUnknown;
-            var dispatcher = fixture.CreateDispatcher();
-
-            await dispatcher.DispatchDueAsync("worker-a");
-            fixture.Clock.AdvanceSeconds(101);
-            fixture.GameServer.NextFulfillCode = PurchaseOrderFulfillmentProtocol.CodeUnknown;
-            await dispatcher.DispatchDueAsync("worker-a");
-
-            var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
-            Assert.Equal("overdue", intent.LastErrorCode);
-        }
-    }
-
-    [Fact]
-    public async Task MissingSigningTarget_MovesToReview_WithoutSending()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
-        {
-            fixture.Options.FulfillmentTargets.Clear();
-            var order = await fixture.CreatePaidOrderAsync();
-
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
-
-            var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
-            Assert.Equal("no-signing-target", intent.LastErrorCode);
-            Assert.Equal(0, fixture.GameServer.FulfillCalls);
-        }
-    }
-
-    [Fact]
-    public async Task KeyRotation_NewKidSignsAndGameServerAcceptsEitherKid()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync(kid: "kid-old"))
-        {
-            var rotated = PurchaseOrderFulfillmentCryptography.CreateKeyPair();
-            fixture.GameServer.PublicKeysByKid["kid-new"] = rotated.PublicKeyPem;
-            fixture.Options.FulfillmentTargets[0].Kid = "kid-new";
-            fixture.Options.FulfillmentTargets[0].PrivateKeyPem = rotated.PrivateKeyPem;
-            var order = await fixture.CreatePaidOrderAsync();
-
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
-
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
-            Assert.Equal(0, fixture.GameServer.RejectedCalls);
-        }
-    }
-
-    [Fact]
-    public async Task StaleTimestamp_IsRejectedByGameServer()
-    {
-        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync(skewSeconds: 30))
-        {
-            var order = await fixture.CreatePaidOrderAsync();
-            // 游戏服时钟比 Admin 快 5 分钟：Admin 刚签发的时间戳在接收方已超出 ±30 秒窗口。
-            fixture.GameServer.ClockOffsetSeconds = 300;
-
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
-
-            Assert.Equal(1, fixture.GameServer.FulfillCalls);
-            Assert.Equal(1, fixture.GameServer.RejectedCalls);
-            Assert.Equal(0, fixture.GameServer.ReceiptCount);
-            var intent = await fixture.IntentAsync(order);
-            Assert.Equal(PurchaseOrderDeliveryState.Review, intent.State);
-            Assert.Equal("rejected", intent.LastErrorCode);
-        }
-    }
-
-    [Fact]
-    public async Task Reconciliation_RebuildsMissingIntent_WithOriginalKey_AndDispatches()
+    public async Task ExpiredInFlightWithoutRemoteReceipt_StaysAwaitingReceipt()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            var intent = await fixture.IntentAsync(order);
-            await fixture.Db.MainDb.Deleteable<GamePurchaseOrderFulfillmentEntity>().Where(row => row.Id == intent.Id).ExecuteCommandAsync();
-            var reconciliation = new PurchaseOrderReconciliationService(fixture.Db.MainDb, fixture.CreatePaymentService(), fixture.CreateDispatcher(), fixture.Clock);
+            fixture.GameServer.FailNext();
+            await fixture.Dispatcher.DispatchDueAsync("old");
+            var ledger = await fixture.LedgerAsync(order);
+            await fixture.Db.MainDb.Updateable<GameOrderFulfillmentEntity>()
+                .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.InFlight, LeaseOwner = "retired", LeaseUntil = 1, NextRetryAt = 1 })
+                .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
 
-            Assert.Equal(1, await reconciliation.RepairMissingIntentsAsync());
-            Assert.Equal(0, await reconciliation.RepairMissingIntentsAsync());
-            var rebuilt = await fixture.IntentAsync(order);
-            Assert.Equal(intent.FulfillmentKey, rebuilt.FulfillmentKey);
-            Assert.NotEqual(intent.EventId, rebuilt.EventId);
-
-            await fixture.CreateDispatcher().DispatchDueAsync("worker-a");
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("new"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await fixture.LedgerAsync(order)).Status);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
         }
     }
 
     [Fact]
-    public async Task Reconciliation_ReportsOverdue_AndForcesUnknownReceiptCheck()
+    public async Task TwoWorkers_NeverDeliverTheSameLedgerRowConcurrently()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            var ledgerId = (await fixture.LedgerAsync(order)).Id;
+            var granted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            fixture.GameServer.AfterGrant = async () =>
+            {
+                granted.TrySetResult();
+                await release.Task;
+            };
+
+            var holder = fixture.Dispatcher.DispatchDueAsync("worker-a");
+            await granted.Task;
+
+            // 持有者还在等应答：另一 worker 既领取不到行，直接推进也返回忙。
+            var busy = await fixture.Dispatcher.DispatchAsync(ledgerId, "worker-b");
+            Assert.Equal(FulfillmentOutcome.Busy, busy.Outcome);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-b"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            var leased = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == ledgerId);
+            Assert.Equal("worker-a", leased.LeaseOwner);
+
+            release.TrySetResult();
+            Assert.Equal(1, await holder);
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-b"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+            Assert.Null((await fixture.LedgerAsync(order)).LeaseOwner);
+        }
+    }
+
+    [Fact]
+    public async Task Reconciliation_RebuildsMissingLedger_WithOriginalKey_AndDispatches()
+    {
+        using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
+        {
+            var order = await fixture.CreatePaidOrderAsync();
+            var ledger = await fixture.LedgerAsync(order);
+            await fixture.Db.MainDb.Deleteable<GameOrderFulfillmentEntity>().Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
+            Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+
+            Assert.Equal(1, await fixture.Reconciliation.RepairMissingIntentsAsync());
+            Assert.Equal(0, await fixture.Reconciliation.RepairMissingIntentsAsync());
+            var rebuilt = await fixture.LedgerAsync(order);
+            Assert.Equal(ledger.IdempotencyKey, rebuilt.IdempotencyKey);
+            Assert.Equal(FulfillmentStatusEnum.Pending, rebuilt.Status);
+
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+        }
+    }
+
+    [Fact]
+    public async Task Reconciliation_CountsOverdue_AndBackgroundLoopSettlesUnknownReceipt()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
             fixture.GameServer.DropNextAckAfterPersist = true;
-            var dispatcher = fixture.CreateDispatcher();
-            await dispatcher.DispatchDueAsync("worker-a");
-            var reconciliation = new PurchaseOrderReconciliationService(fixture.Db.MainDb, fixture.CreatePaymentService(), dispatcher, fixture.Clock);
+            await fixture.Dispatcher.DispatchDueAsync("worker-a");
 
-            Assert.Empty(await reconciliation.FindOverdueAsync(3600));
+            Assert.Equal(0, await fixture.Reconciliation.CountOverdueAsync(3600));
             fixture.Clock.AdvanceSeconds(3601);
-            Assert.Single(await reconciliation.FindOverdueAsync(3600));
+            Assert.Equal(1, await fixture.Reconciliation.CountOverdueAsync(3600));
 
-            Assert.Equal(1, await reconciliation.ReconcileUnknownReceiptsAsync("worker-b"));
-            Assert.Equal(PurchaseOrderDeliveryState.Settled, (await fixture.IntentAsync(order)).State);
+            Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-b"));
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.QueryCalls);
+            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
+            Assert.Equal(0, await fixture.Reconciliation.CountOverdueAsync(3600));
         }
     }
-
-
-    /// <summary>在签名之后篡改请求体，验证接收方按原始字节验签。</summary>
-    private sealed class TamperingHandler : HttpMessageHandler
-    {
-        private readonly FakeGameServerHandler _inner;
-
-        public TamperingHandler(FakeGameServerHandler inner)
-        {
-            _inner = inner;
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            // 篡改包装内解码后的通知字节（金额 12800 → 1）再重新包装：签名覆盖的是解码后的通知字节，必须被接收方拒绝。
-            var wrapper = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(cancellationToken));
-            var payload = Encoding.UTF8.GetString(Convert.FromBase64String(wrapper.RootElement.GetProperty("payload").GetString()!));
-            var tampered = Encoding.UTF8.GetBytes(payload.Replace("\"amountMinor\":12800", "\"amountMinor\":1"));
-            request.Content = new ByteArrayContent(PurchaseOrderFulfillmentProtocol.Serialize(new Dictionary<string, string> { ["payload"] = Convert.ToBase64String(tampered) }));
-            return await _inner.SendForTestAsync(request, cancellationToken);
-        }
-    }
-
 }

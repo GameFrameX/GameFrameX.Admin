@@ -12,6 +12,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Enum;
@@ -105,7 +106,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             using (var rsa = RSA.Create(2048))
             {
                 var factory = CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo()));
-                var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, factory);
                 AttachQuery(controller, db, CreateAliPayNotify(7001, "6.50", rsa));
 
@@ -132,7 +133,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             db.SeedPackage(6002, "http.payment.other", 8_000_000_002);
             using (var rsa = RSA.Create(2048))
             {
-                var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
                 using (var host = await new HostBuilder().ConfigureWebHost(web =>
                 {
@@ -212,7 +213,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 using (var wrongRsa = RSA.Create(2048))
                 {
                     query["sign"] = SignAliPay(query, wrongRsa);
-                    var controller = CreateController(db, ClientApiRecordingHttpHandler.WithGameServerDefaults(), CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
+                    var controller = CreateController(db, CallbackGameServerHandler.Create(), CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
                     AttachQuery(controller, db, query);
 
                     var result = await controller.NotifyAliPay();
@@ -243,7 +244,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 order = new { id = 9007001, mode = "default", amount = "6.50", },
                 user = new { external_id = "3001", },
             });
-            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            var handler = CallbackGameServerHandler.Create();
             var controller = CreateController(db, handler, CallbackPaymentFactory.WithXsolla(secret));
             AttachBody(controller, db, body);
             controller.Request.Headers.Authorization = "Signature " + Sha1Hex($"{body}{secret}", Encoding.ASCII);
@@ -273,7 +274,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             SeedOrderGraph(db, 7001, "xsolla", "9007001");
             var body = JsonSerializer.Serialize(new { notification_type = "order_paid", });
-            var controller = CreateController(db, ClientApiRecordingHttpHandler.WithGameServerDefaults(), CallbackPaymentFactory.WithXsolla("secret"));
+            var controller = CreateController(db, CallbackGameServerHandler.Create(), CallbackPaymentFactory.WithXsolla("secret"));
             AttachBody(controller, db, body);
 
             var result = await controller.NotifyXsolla();
@@ -293,7 +294,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             SeedOrderGraph(db, 7001, "google");
             var body = CreateGoogleOneTimeProductPushBody();
-            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            var handler = CallbackGameServerHandler.Create();
             var purchaseService = new TestGooglePlayPurchaseService(new GooglePlayPurchaseVerificationResponse
             {
                 Setting = new GooglePaymentOptionSetting(),
@@ -341,7 +342,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             SeedOrderGraph(db, 7001, "google");
             var controller = CreateController(
                 db,
-                ClientApiRecordingHttpHandler.WithGameServerDefaults(),
+                CallbackGameServerHandler.Create(),
                 CallbackPaymentFactory.WithGoogle(),
                 new TestGooglePubSubPushAuthenticator(false));
             AttachBody(controller, db, CreateGoogleOneTimeProductPushBody());
@@ -387,7 +388,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     },
                 });
                 var body = JsonHelper.Serialize(new ResponseBodyV2 { SignedPayload = signedPayload, });
-                var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, CallbackPaymentFactory.WithApple(appleMaterial.RootCertificatePem));
                 AttachBody(controller, db, body);
                 if (foreignPackage) { CommerceTestContext.UseForeignPackage(controller, db); }
@@ -415,7 +416,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     {
         using (var db = new ClientApiTestDb())
         {
-            var controller = CreateController(db, ClientApiRecordingHttpHandler.WithGameServerDefaults(), CallbackPaymentFactory.WithApple("invalid-root"));
+            var controller = CreateController(db, CallbackGameServerHandler.Create(), CallbackPaymentFactory.WithApple("invalid-root"));
             AttachBody(controller, db, "{}");
 
             var result = await controller.NotifyApple();
@@ -440,7 +441,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => x.Status == status).Where(x => x.Id == 7001).ExecuteCommand();
             using (var rsa = RSA.Create(2048))
             {
-                var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
                 AttachQuery(controller, db, CreateAliPayNotify(7001, "6.50", rsa));
                 controller.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = 6002L;
@@ -455,18 +456,22 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 
     private static GameOrderController CreateController(
         ClientApiTestDb db,
-        ClientApiRecordingHttpHandler handler,
+        HttpMessageHandler handler,
         IPaymentChannelFactory factory,
         IGooglePubSubPushAuthenticator? authenticator = null,
         IGooglePlayPurchaseService? googlePurchaseService = null)
     {
-        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity));
+        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity));
 #pragma warning disable CS8625 // 测试桩：默认未配置 Google 购买验证服务，模拟 null 结果
+        // 回调内联发货与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
+        var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
         return new GameOrderController(
             db.Repository<GameOrderEntity>(),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
-            new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler)),
+            dispatcher,
+            new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
             factory,
             authenticator ?? new TestGooglePubSubPushAuthenticator(false),
             googlePurchaseService ?? new TestGooglePlayPurchaseService(null),
@@ -818,7 +823,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     Assert.True(publication.IsSuccess, publication.ErrorMessage);
                     db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.PaymentConfigVersionId == config.CurrentVersionId)
                         .Where(o => o.Id == 7001).ExecuteCommand();
-                    var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                    var handler = CallbackGameServerHandler.Create();
                     using (var rsa = RSA.Create(2048))
                     {
                         using (var appleMaterial = AppleJwsTestMaterial.Create())
@@ -953,19 +958,31 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 
                                         Assert.Equal(expectedStatus, second.Response.StatusCode);
                                         Assert.Equal(expectedStatus == 200, ClientApiResultReader.Code(ClientApiResultReader.Read(response)) == 0);
-                                        Assert.Empty(handler.RequestPaths);
-                                        Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
-                                        var service = new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler));
-                                        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                                        await service.RetryDueAsync(now, default);
-                                        await service.RetryDueAsync(now + 3600, default);
+                                        var shippedInline = expectedStatus == 200;
+                                        // 胜出的回调在验付提交后中断：落败回调重放时订单已付款，直接内联投递并结算，无需渠道再次通知。
+                                        if (shippedInline)
+                                        {
+                                            Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+                                        }
+                                        else
+                                        {
+                                            // 409 的落败回调不投递：订单停在已付款未发货，账本仍为空，由后续的投递入口补齐。
+                                            Assert.Equal(OrderStatusEnum.NotShipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                                            Assert.Empty(handler.RequestPaths);
+                                            Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+                                            var delivered = await CallbackGameServerHandler.CreateDispatcher(db, handler).DeliverAsync(7001);
+                                            Assert.Equal(FulfillmentOutcome.Settled, delivered.Outcome);
+                                        }
+
                                         var status = db.MainDb.Queryable<GameOrderEntity>().Single().Status;
                                         Assert.True(status == OrderStatusEnum.Shipped,
-                                            $"{channel} HTTP {second.Response.StatusCode}, empty ledger before retry, after two scans {status}, grants={handler.RequestPaths.Count}");
+                                            $"{channel} HTTP {second.Response.StatusCode}, shippedInline={shippedInline}, after delivery {status}, grants={handler.Count("/game/api/req_player_send_item")}");
                                         var ledger = Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+                                        Assert.Equal(FulfillmentTypeEnum.Purchase, ledger.Type);
                                         Assert.Equal($"purchase:{db.TestApplication.Id}:7001", ledger.IdempotencyKey);
                                         Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
                                         Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+                                        Assert.Equal(1, handler.GameServer.ReceiptCount);
                                         Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single().AllRecharge);
 
                                         async Task<object> Notify(GameOrderController controller) => channel switch
@@ -1084,5 +1101,60 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         });
         Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
         return config.CurrentVersionId!.Value;
+    }
+}
+
+/// <summary>
+/// 渠道回调测试的游戏服：发货线协议三条路由交给 <see cref="FakeGameServerHandler"/> 出按键幂等的终局回执，
+/// 其余路径沿用通用假应答；同时记录全部请求路径，供断言未触发发货。
+/// </summary>
+internal sealed class CallbackGameServerHandler : DelegatingHandler
+{
+    private readonly List<string> _requestPaths = new();
+
+    private CallbackGameServerHandler(ClientApiRecordingHttpHandler inner) : base(inner)
+    {
+        GameServer = new FakeGameServerHandler(TimeProvider.System);
+    }
+
+    public static CallbackGameServerHandler Create()
+    {
+        return new CallbackGameServerHandler(ClientApiRecordingHttpHandler.WithGameServerDefaults());
+    }
+
+    public FakeGameServerHandler GameServer { get; }
+
+    public IReadOnlyList<string> RequestPaths => _requestPaths;
+
+    public int Count(string path)
+    {
+        return _requestPaths.Count(item => string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public void SetJson(string pathOrUrl, string payload)
+    {
+        ((ClientApiRecordingHttpHandler)InnerHandler!).SetJson(pathOrUrl, payload);
+    }
+
+    /// <summary>与回调内联投递同构的投递器：回调中断后由它补投，验证同一账本行只会结算一次。</summary>
+    internal static FulfillmentDispatcher CreateDispatcher(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider? clock = null)
+    {
+        var effectiveClock = clock ?? TimeProvider.System;
+        return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), effectiveClock,
+            new FulfillmentIntentService(db.MainDb, effectiveClock));
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+        _requestPaths.Add(path);
+        if (path.EndsWith(FulfillmentClient.GrantRoute, StringComparison.Ordinal)
+            || path.EndsWith(FulfillmentClient.QueryRoute, StringComparison.Ordinal)
+            || path.EndsWith(FulfillmentClient.RevokeRoute, StringComparison.Ordinal))
+        {
+            return await GameServer.SendForTestAsync(request, cancellationToken);
+        }
+
+        return await base.SendAsync(request, cancellationToken);
     }
 }

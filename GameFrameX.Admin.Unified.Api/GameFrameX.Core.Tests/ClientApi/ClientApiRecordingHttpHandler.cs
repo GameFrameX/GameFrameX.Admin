@@ -82,7 +82,7 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
             AdventureSuffix = "main",
         })).ToString());
         handler.SetJson("/game/api/req_player_send_item", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Client.Api.GameRedeemCode.Dto.PlayerSendItemResponse())).ToString());
-        handler.SetJson("/game/api/req_player_refund_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerRefundOrderResponse())).ToString());
+        handler.SetJson("/game/api/req_player_refund_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Application.CommerceCenter.GameOrder.Dto.PlayerSendItemReceiptResponse())).ToString());
         handler.SetJson("/game/api/post_mail", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameWebShpBuySendMailResponse { ErrorCode = 0, })).ToString());
         handler.SetJson("https://zlpay.zilancreative.com/submit.php", "window.location.replace('/pay/ok')");
         return handler;

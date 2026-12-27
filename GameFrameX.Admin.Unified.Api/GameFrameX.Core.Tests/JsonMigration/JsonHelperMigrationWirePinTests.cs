@@ -29,21 +29,16 @@ public sealed class JsonHelperMigrationWirePinTests
         ["catalog.grantSpecJson"] = "{\"big\":9007199254740993,\"empty\":{},\"n\":1.5,\"name\":\"奖励<b>&\\\"\",\"nested\":{\"x\":[1,\"a\",null,true]}}",
         ["cursor.decode"] = "9007199254740993|7",
         ["cursor.decodeEmptyPayload"] = "False",
+        ["cursor.decodeExpired"] = "False",
         ["cursor.decodeNotJsonPayload"] = "False",
         ["cursor.decodeNullPayload"] = "False",
         ["cursor.decodeTampered"] = "False",
         ["cursor.decodeWhitespacePayload"] = "False",
-        ["cursor.encode"] = "eyJWZXJzaW9uIjoxLCJTbmFwc2hvdElkIjo5MDA3MTk5MjU0NzQwOTkzLCJPZmZzZXQiOjd9.DlTheY0EXoErO0zhZcXEkZjZa3m7NtoNkwfNoOHz9EI",
-        ["cursor.encode.zeroOffset"] = "eyJWZXJzaW9uIjoxLCJTbmFwc2hvdElkIjoxLCJPZmZzZXQiOjB9.B71HmLfQqaroblVhIDAhH95SMhZ1bWrvGwHxusxoa40",
-        ["cursor.payload"] = "{\"Version\":1,\"SnapshotId\":9007199254740993,\"Offset\":7}",
+        ["cursor.encode"] = "eyJWZXJzaW9uIjoxLCJDcmVhdGVkVGltZSI6OTAwNzE5OTI1NDc0MDk5MywiT3JkZXJJZCI6NywiSXNzdWVkQXQiOjE4MDAwMDAwMDB9.xnL-QCEJh5FoZwpd4SCitTH2p3OpiO7yciEpUn20DpQ",
+        ["cursor.encode.zeroOffset"] = "eyJWZXJzaW9uIjoxLCJDcmVhdGVkVGltZSI6MSwiT3JkZXJJZCI6MCwiSXNzdWVkQXQiOjE4MDAwMDAwMDB9.ryAFnDxLVtn-NJfpkwFWeUwra_ndEY40HsFGygTgyvM",
+        ["cursor.payload"] = "{\"Version\":1,\"CreatedTime\":9007199254740993,\"OrderId\":7,\"IssuedAt\":1800000000}",
         ["featureSwitch.version"] = "a23028e097256604b4c772045e5c7492",
         ["fileService.contentTypes"] = "1|0|1|1|1|1",
-        ["fulfillment.acknowledgement"] = "1|0|fk|PO-<b>&中文|True|True|r-1|rev-9007199254740993|d|1700000000|完成",
-        ["fulfillment.acknowledgementMinimal"] = "0|-1|abc|||",
-        ["fulfillment.acknowledgementNull"] = "null",
-        ["fulfillment.notification"] = "{\"schemaVersion\":1,\"eventId\":\"evt-<b>&\\\"中文\\\"\",\"operation\":\"purchase\",\"applicationId\":\"1300000000001\",\"areaId\":\"9007199254740993\",\"env\":\"sandbox\",\"accountId\":\"account-中文\",\"playerId\":\"3001\",\"orderId\":\"PO-<订单>&\\\"\",\"fulfillmentKey\":\"fulfillment-key-1\",\"channel\":\"wechatminigame\",\"productId\":\"100121\",\"offerKey\":\"offer_AdvancedBattlePass\",\"productType\":\"battlepassPremium\",\"amountMinor\":12800,\"currency\":\"CNY\",\"catalogVersion\":\"catalog-test-v1\",\"catalogDigest\":\"digest-中文\",\"seasonStartAt\":1700000000,\"seasonEndAt\":1900000000,\"paymentObservedAt\":1699999999,\"selection\":{\"color\":\"红色\",\"size\":\"L\"},\"grantSpec\":{\"rewardType\":\"offerCurrency\",\"currencyId\":2,\"currencyAmount\":60},\"grantDigest\":\"grant-digest\",\"paidAt\":1699999998}",
-        ["fulfillment.receiptQuery"] = "{\"schemaVersion\":1,\"applicationId\":\"1300000000001\",\"areaId\":\"2001\",\"env\":\"sandbox\",\"orderId\":\"PO-<订单>\",\"fulfillmentKey\":\"fulfillment-key-1\"}",
-        ["fulfillment.wrapper"] = "{\"payload\":\"eyJzY2hlbWFWZXJzaW9uIjoxLCJldmVudElkIjoiZXZ0LTxiPiZcIuS4reaWh1wiIiwib3BlcmF0aW9uIjoicHVyY2hhc2UiLCJhcHBsaWNhdGlvbklkIjoiMTMwMDAwMDAwMDAwMSIsImFyZWFJZCI6IjkwMDcxOTkyNTQ3NDA5OTMiLCJlbnYiOiJzYW5kYm94IiwiYWNjb3VudElkIjoiYWNjb3VudC3kuK3mlociLCJwbGF5ZXJJZCI6IjMwMDEiLCJvcmRlcklkIjoiUE8tPOiuouWNlT4mXCIiLCJmdWxmaWxsbWVudEtleSI6ImZ1bGZpbGxtZW50LWtleS0xIiwiY2hhbm5lbCI6IndlY2hhdG1pbmlnYW1lIiwicHJvZHVjdElkIjoiMTAwMTIxIiwib2ZmZXJLZXkiOiJvZmZlcl9BZHZhbmNlZEJhdHRsZVBhc3MiLCJwcm9kdWN0VHlwZSI6ImJhdHRsZXBhc3NQcmVtaXVtIiwiYW1vdW50TWlub3IiOjEyODAwLCJjdXJyZW5jeSI6IkNOWSIsImNhdGFsb2dWZXJzaW9uIjoiY2F0YWxvZy10ZXN0LXYxIiwiY2F0YWxvZ0RpZ2VzdCI6ImRpZ2VzdC3kuK3mlociLCJzZWFzb25TdGFydEF0IjoxNzAwMDAwMDAwLCJzZWFzb25FbmRBdCI6MTkwMDAwMDAwMCwicGF5bWVudE9ic2VydmVkQXQiOjE2OTk5OTk5OTksInNlbGVjdGlvbiI6eyJjb2xvciI6Iue6ouiJsiIsInNpemUiOiJMIn0sImdyYW50U3BlYyI6eyJyZXdhcmRUeXBlIjoib2ZmZXJDdXJyZW5jeSIsImN1cnJlbmN5SWQiOjIsImN1cnJlbmN5QW1vdW50Ijo2MH0sImdyYW50RGlnZXN0IjoiZ3JhbnQtZGlnZXN0IiwicGFpZEF0IjoxNjk5OTk5OTk4fQ==\"}",
         ["logRedactor.nestedChinese"] = "\"\\u5BC6\\u7801password=******\"",
         ["logRedactor.nestedSecret"] = "\"password=******\"",
         ["logRedactor.nestedUntouched"] = "\"用户名<玩家>\"",
@@ -93,12 +88,6 @@ public sealed class JsonHelperMigrationWirePinTests
         ["xsolla.transactions"] = "2|2|PO-外部\"<b>|2|",
     };
 
-
-    [Fact]
-    public async Task FulfillmentProtocol_BytesArePinned()
-    {
-        await AssertPinnedAsync("fulfillment.");
-    }
 
     [Fact]
     public async Task PurchaseOrderCursor_BytesArePinned()

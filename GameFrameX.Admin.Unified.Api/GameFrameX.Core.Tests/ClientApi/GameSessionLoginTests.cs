@@ -159,7 +159,7 @@ public sealed class GameSessionLoginTests
             database.SeedPackage(701, "game-session", application);
             database.SeedPackage(702, "other-session", database.SeedApplication(12002, "other").Id);
 
-            database.InitBusinessTables(typeof(GameOrderEntity), typeof(GamePurchaseOrderPageSnapshotEntity),
+            database.InitBusinessTables(typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity),
                 typeof(GamePurchaseOrderPolicyEntity), typeof(GameOrderCatalogEntity));
             await PurchaseOrderTestContext.PublishCatalogAsync(database, PurchaseOrderTestContext.CatalogVersion, applicationId: application);
             database.MainDb.Insertable(new GamePurchaseOrderPolicyEntity

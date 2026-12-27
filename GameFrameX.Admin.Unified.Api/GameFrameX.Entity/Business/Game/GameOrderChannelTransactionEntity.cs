@@ -1,21 +1,21 @@
 using GameFrameX.Entity.Base;
-using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>
-/// 渠道支付流水（支付事实账本）。每条已确认的渠道交易独立成行并以 (应用, 渠道, 渠道交易号) 唯一；
+/// 订单渠道支付流水（支付事实账本）。每条渠道交易独立成行并以 (应用, 环境, 渠道, 商城域, 渠道交易号) 唯一；
 /// 同时记录未绑定订单（回调先于映射到达）与金额/归属不符的隔离流水，供后续绑定与对账，绝不据此盲发。
+/// 发货投递前必须能在此表找到与订单字段全等的已确认流水。
 /// </summary>
 /// <remarks>
-/// Channel payment transaction ledger. Each confirmed channel transaction is one row, unique by (application, channel, transaction id);
+/// Channel payment transaction ledger. Each channel transaction is one row, unique by (application, environment, channel, merchant scope, transaction id);
 /// it also records unbound transactions (callbacks arriving before the order mapping) and isolated mismatching transactions for later
-/// binding and reconciliation, and never drives a blind grant.
+/// binding and reconciliation, and never drives a blind grant. A fulfillment may only be dispatched when a confirmed row matching the order exists.
 /// </remarks>
-[SugarTable(null, "玩家直连订单渠道流水")]
-[SugarIndex("ux_game_purchase_order_channel_transaction", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(Channel), OrderByType.Asc, nameof(MerchantScope), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
-[SugarIndex("idx_game_purchase_order_channel_transaction_order", nameof(PurchaseOrderId), OrderByType.Asc)]
-public sealed class GamePurchaseOrderChannelTransactionEntity : EntityBasic
+[SugarTable(null, "订单渠道支付流水")]
+[SugarIndex("ux_game_order_channel_transaction", nameof(ApplicationId), OrderByType.Asc, nameof(Environment), OrderByType.Asc, nameof(Channel), OrderByType.Asc, nameof(MerchantScope), OrderByType.Asc, nameof(ProviderTransactionId), OrderByType.Asc, true)]
+[SugarIndex("idx_game_order_channel_transaction_order", nameof(OrderId), OrderByType.Asc)]
+public sealed class GameOrderChannelTransactionEntity : EntityBasic
 {
     /// <summary>
     /// 流水所属应用。
@@ -104,13 +104,13 @@ public sealed class GamePurchaseOrderChannelTransactionEntity : EntityBasic
     public string Result { get; set; } = null!;
 
     /// <summary>
-    /// 绑定到的直连订单内部主键；未绑定为 0。
+    /// 绑定到的订单主键；未绑定为 0。
     /// </summary>
     /// <remarks>
-    /// Internal primary key of the bound direct order; 0 when unbound.
+    /// Primary key of the bound order; 0 when unbound.
     /// </remarks>
-    [SugarColumn(ColumnDescription = "直连订单Id", DefaultValue = "0")]
-    public long PurchaseOrderId { get; set; }
+    [SugarColumn(ColumnDescription = "订单Id", DefaultValue = "0")]
+    public long OrderId { get; set; }
 
     /// <summary>
     /// 回调原文留档（脱敏后的 JSON）。

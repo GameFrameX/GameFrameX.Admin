@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameOrder;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
@@ -33,12 +34,17 @@ public sealed class GameOrderRegistrationTests
             Assert.Single(services, entry => entry.ServiceType == typeof(ISignatureKeyResolver));
             Assert.Single(services, entry => entry.ServiceType == typeof(PurchaseOrderPaymentService));
             Assert.Single(services, entry => entry.ServiceType == typeof(IPurchaseOrderChannelBinding));
+            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentClient));
+            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentIntentService));
+            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentDispatcher));
+            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentRefundService));
+            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentReconciliationService));
             using (var provider = services.BuildServiceProvider(validateScopes: true))
             using (var scope = provider.CreateScope())
             {
                 Assert.NotNull(scope.ServiceProvider.GetRequiredService<GameOrderController>());
                 var workers = provider.GetServices<IHostedService>().ToArray();
-                Assert.Single(workers.OfType<PurchaseOrderFulfillmentWorker>());
+                Assert.Single(workers.OfType<FulfillmentWorker>());
                 Assert.Single(workers.OfType<WeChatMiniGameOrderLookupWorker>());
                 Assert.Single(scope.ServiceProvider.GetServices<IPurchasePaymentPayloadProvider>());
             }

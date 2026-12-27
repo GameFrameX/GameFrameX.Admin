@@ -1,4 +1,4 @@
-using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Integrations.Payment;
@@ -9,13 +9,12 @@ using GameFrameX.Payment.WechatMiniGame;
 
 namespace GameFrameX.Client.Api.GameOrder;
 
-/// <summary>统一注册普通订单和直购的渠道、支付确认、履约与后台任务。</summary>
+/// <summary>统一注册普通订单和直购的渠道、支付确认、发货投递与后台任务。</summary>
 internal static class GameOrderServiceExtensions
 {
     internal static void AddGameOrder(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<ISignatureKeyResolver, PurchaseSessionSignatureResolver>();
-        services.AddTransient<GameOrderShipService>();
         // 注册支付渠道服务
         services.AddPaymentChannels();
 
@@ -32,16 +31,18 @@ internal static class GameOrderServiceExtensions
         // 配置来源、会话持久化与订单绑定落库是宿主职责，已在上方登记
         services.AddWechatMiniGamePayment();
         services.AddScoped<IWeChatMiniGameOptionsProvider, DatabaseMiniGameOptions>();
-        services.AddHttpClient(nameof(PurchaseOrderFulfillmentClient)).RemoveAllLoggers()
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        // 履约：支付确认、签名投递、对账与退款边界均为请求作用域服务；后台循环每轮新建作用域领取到期意图
-        services.AddScoped<PurchaseOrderFulfillmentClient>();
-        services.AddScoped<PurchaseOrderFulfillmentDispatcher>();
+        // 发货：账本占位、投递、退款登记与对账都是请求作用域服务，回调内联投递与后台循环共用同一套；
+        // 后台循环每轮新建作用域领取到期账本行
+        services.Configure<FulfillmentOptions>(configuration.GetSection(FulfillmentOptions.SectionName));
+        services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<FulfillmentOptions>>().Value);
+        services.AddScoped<FulfillmentClient>();
+        services.AddScoped<FulfillmentIntentService>();
+        services.AddScoped<FulfillmentDispatcher>();
+        services.AddScoped<FulfillmentRefundService>();
+        services.AddScoped<FulfillmentReconciliationService>();
         services.AddScoped<PurchaseOrderPaymentService>();
-        services.AddScoped<PurchaseOrderReconciliationService>();
-        services.AddScoped<PurchaseOrderRefundService>();
         services.AddTransient<LegacyPaymentExpiry>();
-        services.AddHostedService<PurchaseOrderFulfillmentWorker>();
+        services.AddHostedService<FulfillmentWorker>();
         services.AddScoped<WeChatMiniGameOrderLookup>();
         services.AddHostedService<WeChatMiniGameOrderLookupWorker>();
     }

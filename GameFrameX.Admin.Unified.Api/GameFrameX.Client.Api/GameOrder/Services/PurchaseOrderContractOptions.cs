@@ -1,4 +1,3 @@
-using GameFrameX.Client.Api.GameOrder.Fulfillment;
 using GameFrameX.Payment.WechatMiniGame;
 
 namespace GameFrameX.Client.Api.GameOrder.Services;
@@ -29,10 +28,10 @@ public sealed class PurchaseOrderContractOptions : IWeChatMiniGameOptionsSource
     public List<string> CursorSigningKeys { get; } = new();
 
     /// <summary>
-    /// 分页快照与游标的有效分钟数。
+    /// 游标的有效分钟数。
     /// </summary>
     /// <remarks>
-    /// Lifetime of page snapshots and cursors in minutes.
+    /// Lifetime of cursors in minutes.
     /// </remarks>
     public int CursorLifetimeMinutes { get; set; } = 15;
 
@@ -51,39 +50,6 @@ public sealed class PurchaseOrderContractOptions : IWeChatMiniGameOptionsSource
     /// Maximum allowed page size.
     /// </remarks>
     public int MaxPageLimit { get; set; } = 100;
-
-    /// <summary>
-    /// 履约通知签名目标：按应用、环境与区服（0 表示全部区服）绑定私钥；未配置目标的作用域不投递。
-    /// </summary>
-    /// <remarks>
-    /// Fulfillment signing targets: private keys bound to an application, an environment and an area (0 for all areas);
-    /// scopes without a target are never dispatched to.
-    /// </remarks>
-    public List<PurchaseOrderFulfillmentTargetOptions> FulfillmentTargets { get; } = new();
-
-    /// <summary>
-    /// 接收方允许的时间戳偏差（秒）。
-    /// </summary>
-    /// <remarks>
-    /// Accepted timestamp skew in seconds.
-    /// </remarks>
-    public int FulfillmentClockSkewSeconds { get; set; } = 300;
-
-    /// <summary>
-    /// 投递租约时长（秒）；持有者崩溃后到期即可被其他实例接管。
-    /// </summary>
-    /// <remarks>
-    /// Dispatch lease duration in seconds; after it expires a crashed holder's intent can be taken over by another instance.
-    /// </remarks>
-    public int FulfillmentLeaseSeconds { get; set; } = 60;
-
-    /// <summary>
-    /// 首次投递后超过该秒数仍未结算则转人工核对。
-    /// </summary>
-    /// <remarks>
-    /// Seconds after the first attempt without settlement before the intent is routed to manual review.
-    /// </remarks>
-    public int FulfillmentReviewAfterSeconds { get; set; } = 86400;
 
     /// <summary>首次到期未收到渠道金额证据的订单所分配的运营队列。</summary>
     public string PaymentReviewQueue { get; set; } = "payments-reconciliation";
@@ -107,12 +73,4 @@ public sealed class PurchaseOrderContractOptions : IWeChatMiniGameOptionsSource
     /// Lets the channel assembly read the same option list through <see cref="IWeChatMiniGameOptionsSource"/>; an explicit bridge that keeps the public property type and configuration binding unchanged.
     /// </remarks>
     IReadOnlyList<WeChatMiniGameOptions> IWeChatMiniGameOptionsSource.WeChatMiniGames => WeChatMiniGames;
-
-    /// <summary>
-    /// 重试退避秒数序列，超过长度后沿用最后一项。
-    /// </summary>
-    /// <remarks>
-    /// Retry back-off seconds; the last value applies beyond the list length.
-    /// </remarks>
-    public int[] FulfillmentRetrySeconds { get; set; } = { 5, 30, 120, 600, 3600 };
 }

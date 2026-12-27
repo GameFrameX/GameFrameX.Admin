@@ -12,6 +12,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.PayVerification;
@@ -54,7 +55,7 @@ public sealed class ClientApiWeChatPayCallbackTests
             SeedOrderGraph(db, 7101);
             using (var material = WechatPayCallbackTestMaterial.Create())
             {
-                var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                var handler = CallbackGameServerHandler.Create();
                 var current = material.CreateOptionSetting(new string('a', 32));
                 var previous = material.CreateOptionSetting(new string('b', 32));
                 var oldest = material.CreateOptionSetting(includeOriginal ? null : new string('c', 32));
@@ -216,7 +217,7 @@ public sealed class ClientApiWeChatPayCallbackTests
             using (var material = WechatPayCallbackTestMaterial.Create())
             {
                 var setting = material.CreateOptionSetting();
-                var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, setting);
                 var notification = material.BuildSuccessNotification(7101, 650);
 
@@ -251,16 +252,28 @@ public sealed class ClientApiWeChatPayCallbackTests
                 builder.WebHost.UseUrls("http://127.0.0.1:0");
                 await using (var receiver = builder.Build())
                 {
+                    // 游戏服对端按发货线协议应答：统一信封的 data 字符串内是终局已发放回执，回显请求的订单公开单号与意图键。
                     receiver.MapPost("/game/api/req_player_send_item", async (HttpContext http) =>
                     {
                         using (var payload = await JsonDocument.ParseAsync(http.Request.Body))
                         {
                             var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
-                            Assert.Equal(orderId, fields["OrderId"].GetInt64());
+                            var wireOrderId = fields["OrderId"].GetString()!;
+                            Assert.Equal($"provider-{orderId}", wireOrderId);
                             var key = fields["IdempotencyKey"].GetString()!;
                             requests.Add(key);
                             grants.Add(key);
-                            await http.Response.WriteAsJsonAsync(new { code = 0, data = "{}" });
+                            var receipt = JsonSerializer.Serialize(new
+                            {
+                                granted = true,
+                                final = true,
+                                receiptId = Guid.NewGuid().ToString("D"),
+                                committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                                orderId = wireOrderId,
+                                idempotencyKey = key,
+                                items = new Dictionary<int, long> { [1] = 1 },
+                            });
+                            await http.Response.WriteAsJsonAsync(new { code = 0, message = string.Empty, data = receipt });
                         }
                     });
                     await receiver.StartAsync();
@@ -301,13 +314,17 @@ public sealed class ClientApiWeChatPayCallbackTests
         HttpMessageHandler handler,
         WechatPayOptionSetting setting, params WechatPayOptionSetting[] previous)
     {
-        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity));
+        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity));
 #pragma warning disable CS8625 // 测试桩：微信回调链路不使用 Google 验证服务，传 null 与其它渠道回调用例一致
+        // 回调内联发货与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
+        var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
         return new GameOrderController(
             db.Repository<GameOrderEntity>(),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
-            new GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler)),
+            dispatcher,
+            new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
             new WechatCallbackPaymentFactory(setting, previous),
             new TestGooglePubSubPushAuthenticator(false),
             new TestGooglePlayPurchaseService(null),
@@ -572,7 +589,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                 using (var material = WechatPayCallbackTestMaterial.Create())
                 {
                     var setting = material.CreateOptionSetting();
-                    var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+                    var handler = CallbackGameServerHandler.Create();
                     var first = CreateController(db, handler, setting);
                     var notification = material.BuildSuccessNotification(7101, 650);
                     AttachWechatCallback(first, db, notification);

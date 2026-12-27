@@ -1,10 +1,9 @@
 using GameFrameX.Application.GmCenter.GameAntiCheatEvent;
-using GameFrameX.Application.CommerceCenter.GameOrder;
 using GameFrameX.Client.Api.Integrations.Advertisement;
 using GameFrameX.Core.Tests.ClientApi;
+using GameFrameX.Foundation.Idempotency;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Foundation.Idempotency;
 using GameFrameX.Foundation.Utility;
 
 namespace GameFrameX.Core.Tests.FoundationIdempotency;
@@ -14,6 +13,7 @@ namespace GameFrameX.Core.Tests.FoundationIdempotency;
 /// 反作弊事件表（插入即占位即执行）与广告奖励账本表（claim Pending → 落定），
 /// 验证各站点独立规则下的 <see cref="IIdempotencyStore"/> 硬性契约——并发恰一（唯一索引仲裁）、
 /// 法定覆盖（仅广告账本 Failed 可重试复用）、状态映射回放、落定缺失抛错。仲裁语义被破坏时测试红。
+/// 发货账本不再实现 IIdempotencyStore，其状态推进由 FulfillmentDispatcher 测试覆盖。
 /// </summary>
 public sealed class BusinessTableIdempotencyStoreTests : IDisposable
 {
@@ -132,51 +132,6 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
             () => store.CompleteAsync(new IdempotencyCompletionRequest(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-missing"), ReadOnlyMemory<byte>.Empty, 0)));
     }
 
-    [Fact]
-    public async Task FulfillmentStore_ClaimsPendingRow_FailedReOccupation_AndVoidedMapsCompleted()
-    {
-        _db.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
-
-        var store = new FulfillmentLedgerIdempotencyStore(_db.MainDb, BuildFulfillmentTemplate("fulfillment-key-claim"));
-        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(FulfillmentLedgerIdempotencyStore.OrderShipIdempotencyScope, "fulfillment-key-claim")));
-
-        // Pending 占用中：占位失败（协调器等待后回忙碌）
-        Assert.False(await store.TryBeginProcessingAsync(BuildRecord(FulfillmentLedgerIdempotencyStore.OrderShipIdempotencyScope, "fulfillment-key-claim")));
-
-        // 落定失败 → 法定覆盖：Failed 行复用翻回 Pending（单行）
-        var identifier = new IdempotencyRecordIdentifier(FulfillmentLedgerIdempotencyStore.OrderShipIdempotencyScope, "fulfillment-key-claim");
-        await store.FailAsync(new IdempotencyFailureRequest(identifier, 0));
-        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(identifier.IdempotencyScope, identifier.IdempotencyKey)));
-        var rows = await _db.MainDb.Queryable<GameOrderFulfillmentEntity>().Where(u => u.IdempotencyKey == "fulfillment-key-claim").ToListAsync();
-        Assert.Single(rows);
-        Assert.Equal(FulfillmentStatusEnum.Pending, rows[0].Status);
-
-        // 落定成功 → Completed 映射 + 回放占位失败
-        await store.CompleteAsync(new IdempotencyCompletionRequest(identifier, ReadOnlyMemory<byte>.Empty, 0));
-        var record = await store.TryGetRecordAsync(identifier);
-        Assert.Equal(IdempotencyStatus.Completed, record!.Status);
-        Assert.False(await store.TryBeginProcessingAsync(BuildRecord(identifier.IdempotencyScope, identifier.IdempotencyKey)));
-    }
-
-    [Fact]
-    public async Task FulfillmentStore_VoidedTerminal_MapsCompleted_AndBlocksReOccupation()
-    {
-        _db.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
-
-        var store = new FulfillmentLedgerIdempotencyStore(_db.MainDb, BuildFulfillmentTemplate("fulfillment-key-voided"));
-        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(FulfillmentLedgerIdempotencyStore.OrderRefundIdempotencyScope, "fulfillment-key-voided")));
-
-        // 作废为业务终态：服务侧落 Voided 后 Complete 做存在性校验（不抛错）
-        await _db.MainDb.Updateable<GameOrderFulfillmentEntity>()
-                 .SetColumns(u => u.Status == FulfillmentStatusEnum.Voided)
-                 .Where(u => u.IdempotencyKey == "fulfillment-key-voided")
-                 .ExecuteCommandAsync();
-        await store.CompleteAsync(new IdempotencyCompletionRequest(new IdempotencyRecordIdentifier(FulfillmentLedgerIdempotencyStore.OrderRefundIdempotencyScope, "fulfillment-key-voided"), ReadOnlyMemory<byte>.Empty, 0));
-
-        var record = await store.TryGetRecordAsync(new IdempotencyRecordIdentifier(FulfillmentLedgerIdempotencyStore.OrderRefundIdempotencyScope, "fulfillment-key-voided"));
-        Assert.Equal(IdempotencyStatus.Completed, record!.Status);
-        Assert.False(await store.TryBeginProcessingAsync(BuildRecord(FulfillmentLedgerIdempotencyStore.OrderRefundIdempotencyScope, "fulfillment-key-voided")));
-    }
 
     private static IdempotencyRecord BuildRecord(string scope, string key)
     {
@@ -229,43 +184,6 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
         };
     }
 
-    private GameOrderFulfillmentEntity BuildFulfillmentTemplate(string idempotencyKey)
-    {
-        var now = TimerHelper.UnixTimeSeconds();
-        return new GameOrderFulfillmentEntity
-        {
-            ApplicationId = _db.TestApplication.Id,
-            OrderId = 9001,
-            PayChannel = "google",
-            ProviderTransactionId = "provider-tx-1",
-            Sku = 30001,
-            PlayerId = "20001",
-            AreaId = 10001,
-            AccountId = "account-1",
-            Amount = 100,
-            ItemsJson = "[{\"itemId\":1,\"count\":10}]",
-            Type = FulfillmentTypeEnum.Purchase,
-            Status = FulfillmentStatusEnum.Pending,
-            IdempotencyKey = idempotencyKey,
-#pragma warning disable CS8601 // 实体 FailureReason 字段在 DB schema 实际允许 null；测试模板默认 NULL
-            FailureReason = null,
-#pragma warning restore CS8601
-            OperatorId = 0,
-            CreatedId = 0,
-            CreatedTime = now,
-            CreatedName = "system",
-            UpdateCount = 0,
-            UpdateTime = now,
-            UpdatedId = 0,
-            UpdatedName = "system",
-            IsDeleted = false,
-            IsEnabled = true,
-            DeleteTime = 0,
-            DeletedId = 0,
-            DeletedName = string.Empty,
-            RowVersion = 0,
-        };
-    }
 
     public void Dispose()
     {

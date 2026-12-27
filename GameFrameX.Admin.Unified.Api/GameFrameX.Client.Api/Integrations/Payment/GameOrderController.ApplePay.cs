@@ -236,14 +236,14 @@ public partial class GameOrderController
 
                         if (isSandboxReceipt)
                         {
-                            httpJsonResult = await SendOutGoods(gameOrderEntity, true, true);
+                            httpJsonResult = await SendOutGoods(gameOrderEntity);
                             await AppleConsumptionHandler(transactionInfo, applePaymentOptionSetting);
                             return httpJsonResult;
                         }
 
 
                         // 发货
-                        httpJsonResult = await SendOutGoods(gameOrderEntity, true);
+                        httpJsonResult = await SendOutGoods(gameOrderEntity);
                         await AppleConsumptionHandler(transactionInfo, applePaymentOptionSetting);
                         return httpJsonResult;
                     }
@@ -260,7 +260,7 @@ public partial class GameOrderController
                         return HttpJsonResultData<BaseOperationAckResponse>.Success();
                     }
 
-                    return await _shipService.RefundAsync(gameOrderEntity.Id, $"Apple refund: revocationReason={transactionInfo.RevocationReason}, revocationType={transactionInfo.RevocationType}");
+                    return await RefundOrderAsync(gameOrderEntity.Id, $"Apple refund: revocationReason={transactionInfo.RevocationReason}, revocationType={transactionInfo.RevocationType}");
                 }
 
                 if (applePayNotificationPayload.NotificationType is NotificationTypeV2.REFUND_DECLINED or NotificationTypeV2.REFUND_REVERSED)

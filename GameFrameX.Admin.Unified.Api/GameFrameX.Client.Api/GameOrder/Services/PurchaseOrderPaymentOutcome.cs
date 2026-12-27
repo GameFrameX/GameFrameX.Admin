@@ -10,8 +10,8 @@ namespace GameFrameX.Client.Api.GameOrder.Services;
 /// </remarks>
 public sealed record PurchaseOrderPaymentOutcome
 {
-    /// <summary>流水结论（见 <see cref="PurchaseOrderTransactionResult"/>）。</summary>
-    /// <remarks>Transaction outcome (see <see cref="PurchaseOrderTransactionResult"/>).</remarks>
+    /// <summary>流水结论（见 <see cref="ChannelTransactionResult"/>）。</summary>
+    /// <remarks>Transaction outcome (see <see cref="ChannelTransactionResult"/>).</remarks>
     public string Result { get; init; } = string.Empty;
 
     /// <summary>绑定的订单；未绑定或冲突时为 null。</summary>

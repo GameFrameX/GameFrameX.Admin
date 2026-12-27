@@ -5,11 +5,11 @@ using Microsoft.AspNetCore.Http;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.GameOrder.Dto;
-using GameFrameX.Client.Api.GameOrder.Fulfillment;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Tests.SqlSugar;
 
 namespace GameFrameX.Core.Tests.ClientApi;
@@ -123,21 +123,30 @@ public sealed class PurchaseOrderContractTests
     }
 
     [Fact]
-    public void SignedGameProtocolUsesTheCurrentFieldsOnly()
+    public void GameServerLineProtocol_UsesPascalCaseWireNames_AndPlayerIdOnly()
     {
-        var bytes = PurchaseOrderFulfillmentProtocol.Serialize(new PurchaseOrderFulfillNotification
+        // 角色中心线协议：PascalCase 请求体、数值型角色标识、意图键与道具明细；不再携带签名信封。
+        var request = new PlayerSendItemRequest
         {
-            PlayerId = "3001", OrderId = "abc", GrantSpec = JsonSerializer.SerializeToElement(new { permanent = true }),
-        });
-        using (var body = JsonDocument.Parse(bytes))
-        {
-            Assert.Equal("3001", body.RootElement.GetProperty("playerId").GetString());
-            Assert.Equal("abc", body.RootElement.GetProperty("orderId").GetString());
-            Assert.False(body.RootElement.TryGetProperty("roleId", out _));
-            Assert.Equal("abc", PurchaseOrderFulfillmentProtocol.ReadAcknowledgement("{\"orderId\":\"abc\"}")!.OrderId);
-            foreach (var bad in new[] { "{\"roleId\":1}", "{\"code\":\"0\"}", "{\"code\":1,\"code\":0}" })
-                { Assert.Throws<JsonException>(() => PurchaseOrderFulfillmentProtocol.ReadAcknowledgement(bad)); }
-        }
+            IdempotencyKey = "fulfill|1|PO1", ApplicationId = 1, AreaId = 2001, OrderId = "PO1", AccountId = "1001", PlayerId = 3001,
+            IsRecharge = true, ProductId = 9101, Amount = 12800, Items = { new PropertyItemResponse { Id = 9101, Count = 1 } },
+        };
+
+        // 发往游戏服的请求体由 JsonHelper.DefaultOptions 序列化（无命名策略、数值原样），与管理端宿主选项无关。
+        var wire = JsonSerializer.SerializeToElement(request, JsonHelper.DefaultOptions);
+
+        Assert.Equal("fulfill|1|PO1", wire.GetProperty("IdempotencyKey").GetString());
+        Assert.Equal("PO1", wire.GetProperty("OrderId").GetString());
+        Assert.Equal(JsonValueKind.Number, wire.GetProperty("PlayerId").ValueKind);
+        Assert.Equal(3001, wire.GetProperty("PlayerId").GetInt64());
+        Assert.False(wire.TryGetProperty("RoleId", out _));
+        Assert.False(wire.TryGetProperty("Payload", out _));
+        Assert.All(wire.EnumerateObject(), property => Assert.True(char.IsUpper(property.Name[0]), property.Name));
+        var item = Assert.Single(wire.GetProperty("Items").EnumerateArray());
+        Assert.Equal(9101, item.GetProperty("Id").GetInt32());
+        Assert.Equal(1, item.GetProperty("Count").GetInt64());
+        Assert.Equal(request.IdempotencyKey, wire.Deserialize<PlayerSendItemRequest>(HostJson)!.IdempotencyKey);
+        Assert.Equal(3001, wire.Deserialize<PlayerSendItemRequest>(HostJson)!.PlayerId);
     }
 
     [Fact]
@@ -147,7 +156,7 @@ public sealed class PurchaseOrderContractTests
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             db.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
-            foreach (var table in new[] { "game_order_entity", "game_purchase_order_page_snapshot_entity", "game_order_fulfillment_entity" })
+            foreach (var table in new[] { "game_order_entity", "game_order_fulfillment_entity" })
             {
                 var columns = db.MainDb.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToList();
                 Assert.Contains("player_id", columns);
@@ -340,7 +349,7 @@ public sealed class PurchaseOrderContractTests
         var baseline = PurchaseOrderCatalogDocument.Parse(PurchaseOrderTestContext.CatalogContent);
         var same = PurchaseOrderCatalogDocument.Parse(reordered);
         var changedGrant = PurchaseOrderCatalogDocument.Parse(
-            PurchaseOrderTestContext.CatalogContent.Replace("\"extraLevels\": 0", "\"extraLevels\": 7"));
+            PurchaseOrderTestContext.CatalogContent.Replace("\"count\": 7, \"itemId\": 9102", "\"count\": 8, \"itemId\": 9102"));
 
         Assert.Equal(baseline.Digest, same.Digest);
         Assert.NotEqual(baseline.Digest, changedGrant.Digest);
@@ -367,7 +376,7 @@ public sealed class PurchaseOrderContractTests
             // 缺少不可变发放规格。
             await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
                 PurchaseOrderTestContext.CatalogContent.Replace(
-                    "\"grantSpec\": { \"rewardType\": \"offerPremiumBattlepass\", \"battlepassTypeId\": \"normal\", \"tier\": \"advanced\", \"extraLevels\": 7 }", "\"grantSpec\": null")));
+                    "\"grantSpec\": { \"roleId\": 0, \"sku\": 0, \"priceId\": 0, \"amount\": 0, \"isNeedPay\": false, \"rewardsItem\": [{ \"id\": 9101, \"count\": 1, \"itemId\": 9101, \"star\": 0 }], \"maxBuyCount\": 0, \"adventureSuffix\": \"\" }", "\"grantSpec\": null")));
             // 非 ISO 三字母币种。
             await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
                 PurchaseOrderTestContext.CatalogContent.Replace("\"currency\": \"CNY\", \"channels\"", "\"currency\": \"人民币\", \"channels\"")));
@@ -398,7 +407,7 @@ public sealed class PurchaseOrderContractTests
             using (var db = new ClientApiTestDb(database))
             {
                 db.InitBusinessTables(typeof(GameOrderEntity), typeof(GamePurchaseOrderPolicyEntity),
-                    typeof(GamePurchaseWeChatBindingEntity), typeof(GamePurchaseOrderChannelTransactionEntity),
+                    typeof(GamePurchaseWeChatBindingEntity), typeof(GameOrderChannelTransactionEntity),
                     typeof(GamePurchaseSignatureNonceEntity));
 
                 void CheckColumns<T>(int length, params string[] names)
@@ -426,11 +435,11 @@ public sealed class PurchaseOrderContractTests
                 CheckColumns<GamePurchaseOrderPolicyEntity>(256, "BattlePassSeason");
                 CheckColumns<GamePurchaseWeChatBindingEntity>(256, "WeChatApplicationId");
                 CheckColumns<GamePurchaseWeChatBindingEntity>(256, "PayerDigest", "VerificationSource");
-                CheckColumns<GamePurchaseOrderChannelTransactionEntity>(256, "MerchantScope");
+                CheckColumns<GameOrderChannelTransactionEntity>(256, "MerchantScope");
                 CheckColumns<GamePurchaseSignatureNonceEntity>(256, "Digest");
 
                 foreach (var index in new[] { "ux_game_purchase_order_qualification", "ux_game_order_provider_transaction",
-                             "ux_game_purchase_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest" })
+                             "ux_game_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest" })
                 {
                     Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass('{index}') AND indisvalid AND indisunique") == 1, index);
                 }

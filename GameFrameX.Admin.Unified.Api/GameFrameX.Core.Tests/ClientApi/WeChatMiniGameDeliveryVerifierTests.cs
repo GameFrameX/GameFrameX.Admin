@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using System.Security.Cryptography;
@@ -272,9 +273,9 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal("等待游戏服持久回执", reply.Payload.GetProperty("ErrMsg").GetString());
             var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
             Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped, refreshed.Status);
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(PurchaseOrderTransactionResult.Confirmed,
-                (await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().SingleAsync()).Result);
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(ChannelTransactionResult.Confirmed,
+                (await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().SingleAsync()).Result);
         }
     }
 
@@ -296,8 +297,8 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal("等待游戏服持久回执", first.Payload.GetProperty("ErrMsg").GetString());
             Assert.Equal(99999, repeated.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal("等待游戏服持久回执", repeated.Payload.GetProperty("ErrMsg").GetString());
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().CountAsync());
 
             // 游戏服持久回执落地后同一笔通知再次到达：按官方约定回成功，但不再产生新的履约意图。
             await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Shipped)
@@ -307,8 +308,8 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(200, settled.Status);
             Assert.Equal(0, settled.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal("Success", settled.Payload.GetProperty("ErrMsg").GetString());
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().CountAsync());
         }
     }
 
@@ -335,7 +336,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(200, reply.Status);
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
-            Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
+            Assert.Empty(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync());
             Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid,
                 (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id)).Status);
         }
@@ -364,7 +365,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(200, reply.Status);
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
-            Assert.Empty(await db.MainDb.Queryable<GamePurchaseOrderChannelTransactionEntity>().ToListAsync());
+            Assert.Empty(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync());
             Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid,
                 (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id)).Status);
         }

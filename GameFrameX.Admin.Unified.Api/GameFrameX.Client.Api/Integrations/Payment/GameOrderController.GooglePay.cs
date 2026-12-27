@@ -94,7 +94,7 @@ public partial class GameOrderController
                         { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
                     if (gameOrderEntity != null)
                     {
-                        return await _shipService.RefundAsync(gameOrderEntity.Id, $"Google Play refund: reason={voidedPurchase.VoidedReason}, source={voidedPurchase.VoidedSource}");
+                        return await RefundOrderAsync(gameOrderEntity.Id, $"Google Play refund: reason={voidedPurchase.VoidedReason}, source={voidedPurchase.VoidedSource}");
                     }
 
                     return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -173,7 +173,7 @@ public partial class GameOrderController
                                 if (gameOrderEntity.IsSandbox is true)
                                 {
                                     // 是沙盒用户
-                                    var sandboxResult = await SendOutGoods(gameOrderEntity, true, true);
+                                    var sandboxResult = await SendOutGoods(gameOrderEntity);
                                     return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(sandboxResult, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
                                 }
 
@@ -184,7 +184,7 @@ public partial class GameOrderController
                             }
 
                             // 发货
-                            var result = await SendOutGoods(gameOrderEntity, true);
+                            var result = await SendOutGoods(gameOrderEntity);
                             return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(result, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
                         }
                         else

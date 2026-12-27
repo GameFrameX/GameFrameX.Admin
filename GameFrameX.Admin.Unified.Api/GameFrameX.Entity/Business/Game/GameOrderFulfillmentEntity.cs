@@ -4,20 +4,21 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>
-/// 权益发货账本（权益事实源）。记录每一笔权益发放的完整生命周期：
-/// 来源订单、Provider、商品、道具明细、角色/区服/账号、发放类型与状态、幂等键、失败原因、操作人审计。
-/// <para>幂等：ux_fulfillment_idempotency 在数据库层保证 IdempotencyKey 全局唯一，重复回调/重发不重复入账。</para>
+/// 发货账本（权益事实源，全系统唯一）。每个发放意图（采购 / 退款 / 补偿）一行，支付确认时先占位再投递；
+/// 租约、退避、回执与操作人审计都在同一行上，履约进度只保存在这里。
+/// <para>幂等：ux_fulfillment_idempotency 在数据库层保证 IdempotencyKey 全应用唯一，重复回调或重发不会重复入账；
+/// 并发投递由 LeaseOwner + LeaseUntil 的条件更新仲裁，同一意图同一时刻只有一个持有者。</para>
 /// </summary>
 [SugarTable(null, "权益发货账本")]
 [SugarIndex("ux_fulfillment_idempotency", nameof(ApplicationId), OrderByType.Asc, nameof(IdempotencyKey), OrderByType.Asc, true)]
 [SugarIndex("idx_fulfillment_order", nameof(OrderId), OrderByType.Asc)]
+[SugarIndex("idx_fulfillment_due", nameof(Status), OrderByType.Asc, nameof(NextRetryAt), OrderByType.Asc)]
 [IncrementTable]
 public class GameOrderFulfillmentEntity : EntityBasic
 {
     /// <summary>履约记录所属应用，订单及区服须属于同一应用。</summary>
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }
-
 
     /// <summary>
     /// 来源订单 Id（GameOrderEntity.Id）。
@@ -32,7 +33,7 @@ public class GameOrderFulfillmentEntity : EntityBasic
     public string PayChannel { get; set; } = null!;
 
     /// <summary>
-    /// 第三方支付交易号，来自订单，组成幂等键。可空（无第三方交易号时幂等键退化为 order{OrderId}）。
+    /// 第三方支付交易号，来自订单。可空（无第三方交易号时幂等键退化为 order{OrderId}）。
     /// </summary>
     [SugarColumn(ColumnDescription = "第三方支付交易号", IsNullable = true)]
     public string ProviderTransactionId { get; set; } = null!;
@@ -80,46 +81,61 @@ public class GameOrderFulfillmentEntity : EntityBasic
     public FulfillmentTypeEnum Type { get; set; }
 
     /// <summary>
-    /// 发放状态（Pending/Success/Failed/Voided）。
+    /// 发放状态（Pending/InFlight/AwaitingReceipt/Success/Review/Voided）。
     /// </summary>
     [SugarColumn(ColumnDescription = "发放状态", DefaultValue = "0")]
     public FulfillmentStatusEnum Status { get; set; }
 
     /// <summary>
-    /// 幂等键。组成规则：
-    /// <para>Purchase: purchase:{PayChannel}:{ProviderTransactionId}（ProviderTransactionId 为空退化为 purchase:{PayChannel}:order{OrderId}）</para>
-    /// <para>Refund: refund:{PayChannel}:{ProviderTransactionId}（同上退化规则）</para>
+    /// 幂等键，同时是发往游戏服的意图键。新建行的组成规则：
+    /// <para>Purchase: purchase:{ApplicationId}:{订单公开单号}</para>
+    /// <para>Refund: refund:{ApplicationId}:{订单公开单号}</para>
     /// <para>Compensate: compensate:{OrderId}:{OperatorId}:{Guid前12位}（人工补偿每次新记录，含操作人审计）</para>
+    /// 历史行保留其生成时的键，不做改写。
     /// </summary>
     [SugarColumn(ColumnDescription = "幂等键", Length = EntityStringLength.Length512)]
     public string IdempotencyKey { get; set; } = null!;
 
     /// <summary>
-    /// 失败原因（仅 Failed 状态写）。
+    /// 最近一次失败或转人工的原因；成功结算后清空。
     /// </summary>
     [SugarColumn(ColumnDescription = "失败原因", Length = EntityStringLength.Length2048, IsNullable = true)]
     public string FailureReason { get; set; } = null!;
 
-    /// <summary>本次意图的出站协议。</summary>
-    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "出站协议")]
-    public string? DispatchProtocol { get; set; }
-
-    /// <summary>与原订单绑定的只读接收凭证，保留终局未发或已发的原始核对结果。</summary>
+    /// <summary>与原订单绑定的游戏服应答原文，保留终局已发或未发的原始回执。</summary>
     [SugarColumn(IsNullable = true, ColumnDataType = StaticConfig.CodeFirst_BigString, ColumnDescription = "发放回执")]
     public string? ReceiverReceipt { get; set; }
 
-    /// <summary>可信终局未授予后，必须经显式重试才能再次发送同一意图。</summary>
-    [SugarColumn(IsNullable = true, ColumnDescription = "须显式重试")]
-    public bool? ExplicitRetry { get; set; }
+    /// <summary>游戏服持久回执编号；只有字段全等的终局回执才填写。</summary>
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "回执编号")]
+    public string? ReceiptId { get; set; }
 
-    /// <summary>明确拒绝次数。初次拒绝后自动投递三次，第四次拒绝转人工。</summary>
-    public int? RejectionCount { get; set; }
+    /// <summary>游戏服确认发放或扣除已持久化的时刻（Unix 秒）。</summary>
+    [SugarColumn(IsNullable = true, ColumnDescription = "回执提交时刻")]
+    public long? CommittedAt { get; set; }
 
-    /// <summary>下一次允许自动投递的 Unix 秒。结果未知或耗尽重试时为空。</summary>
+    /// <summary>下一次允许投递或核对的 Unix 秒。仅 Pending 与 AwaitingReceipt 非空，其余状态为空。</summary>
+    [SugarColumn(IsNullable = true, ColumnDescription = "下次尝试时刻")]
     public long? NextRetryAt { get; set; }
 
+    /// <summary>已投递次数。查询回执不计入；初次加三次重投后仍被明确拒绝即转人工。</summary>
+    [SugarColumn(ColumnDescription = "投递次数", DefaultValue = "0")]
+    public int AttemptCount { get; set; }
+
+    /// <summary>首次投递时刻（Unix 秒），未投递为 0；用于判断是否超过转人工时限。</summary>
+    [SugarColumn(ColumnDescription = "首次投递时刻", DefaultValue = "0")]
+    public long FirstAttemptAt { get; set; }
+
+    /// <summary>当前租约持有者；为空表示空闲。同一意图同一时刻只有一个持有者。</summary>
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "租约持有者")]
+    public string? LeaseOwner { get; set; }
+
+    /// <summary>租约到期时刻（Unix 秒）；0 表示无租约。持有者崩溃后到期即可被接管。</summary>
+    [SugarColumn(ColumnDescription = "租约到期", DefaultValue = "0")]
+    public long LeaseUntil { get; set; }
+
     /// <summary>
-    /// 操作人。0=系统自动（支付回调触发）；&gt;0=人工操作（Admin 用户 Id）。
+    /// 操作人。0=系统自动（支付回调或后台循环）；&gt;0=人工操作（Admin 用户 Id）。
     /// </summary>
     [SugarColumn(ColumnDescription = "操作人", DefaultValue = "0")]
     public long OperatorId { get; set; }

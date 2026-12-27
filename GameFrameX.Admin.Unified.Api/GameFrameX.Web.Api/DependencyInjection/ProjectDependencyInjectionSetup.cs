@@ -28,6 +28,8 @@ public static class ProjectDependencyInjectionSetup
         "GameFrameX.Core.Middleware.GameAppRiskEnforcementModeResolver",
         "GameFrameX.Application.PlayerCenter.GamePenalty.GamePenaltyEnforcementService",
         "GameFrameX.Application.PlayerCenter.GameUser.GameUserPasswordService",
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentClient",
+        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher",
     };
 
     /// <summary>

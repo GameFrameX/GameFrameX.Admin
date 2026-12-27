@@ -19,7 +19,7 @@ namespace GameFrameX.Client.Api.Integrations.Payment;
 public partial class GameOrderController
 {
     /// <summary>
-    /// 按实际路径和完整原文验应用签名，无需玩家 Bearer 或协议版本。
+    /// 按实际路径和完整原文验应用签名，无需玩家 Bearer。
     /// 每次建单独立处理。价格与奖励取自权威目录，应用须与签名匹配，账号须与角色和区服匹配。
     /// 渠道不可用时订单仍已持久化，错误信封携带订单快照。
     /// </summary>
@@ -283,8 +283,6 @@ public partial class GameOrderController
             ExpiresAt = order.ExpiresAt,
             UpdatedAt = order.UpdateTime ?? order.CreatedTime,
             Status = order.Status,
-            ReceiptId = order.ReceiptId,
-            EntitlementRevision = order.EntitlementRevision,
         };
     }
 

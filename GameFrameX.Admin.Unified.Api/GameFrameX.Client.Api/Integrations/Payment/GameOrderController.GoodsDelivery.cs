@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Text;
@@ -145,7 +146,7 @@ public partial class GameOrderController
             PaidAt = 0,
         };
         var outcome = await _paymentService.ConfirmPaidAsync(applicationId, delivery.Fact.Environment, fact);
-        if (outcome.Result == PurchaseOrderTransactionResult.Confirmed || outcome.Result == PurchaseOrderTransactionResult.Duplicate)
+        if (outcome.Result == ChannelTransactionResult.Confirmed || outcome.Result == ChannelTransactionResult.Duplicate)
         {
             return outcome.Order?.Status == OrderStatusEnum.Shipped ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
         }

@@ -17,7 +17,6 @@ using GameFrameX.Application.SeedData.Game;
 using GameFrameX.Application.ServerCenter.GameAreaProvision;
 using GameFrameX.Application.ServerCenter.Online;
 using GameFrameX.Client.Api.GameOrder.Dto;
-using GameFrameX.Client.Api.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
 using GameFrameX.Core.Logging;
@@ -58,7 +57,6 @@ internal static class JsonHelperMigrationWirePins
     public static async Task<IReadOnlyDictionary<string, string>> CaptureAsync()
     {
         var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        CaptureFulfillmentProtocol(values);
         CaptureCursorCodec(values);
         await CaptureWeChatMiniGameAsync(values);
         await CaptureAppleAsync(values);
@@ -75,69 +73,25 @@ internal static class JsonHelperMigrationWirePins
         return values;
     }
 
-    private static void CaptureFulfillmentProtocol(IDictionary<string, string> values)
-    {
-        var notification = new PurchaseOrderFulfillNotification
-        {
-            EventId = "evt-<b>&\"中文\"",
-            ApplicationId = "1300000000001",
-            AreaId = "9007199254740993",
-            Env = "sandbox",
-            AccountId = "account-中文",
-            PlayerId = "3001",
-            OrderId = "PO-<订单>&\"",
-            FulfillmentKey = "fulfillment-key-1",
-            Channel = "wechatminigame",
-            ProductId = "100121",
-            OfferKey = "offer_AdvancedBattlePass",
-            ProductType = "battlepassPremium",
-            AmountMinor = 12800,
-            Currency = "CNY",
-            CatalogVersion = "catalog-test-v1",
-            CatalogDigest = "digest-中文",
-            SeasonStartAt = 1700000000,
-            SeasonEndAt = 1900000000,
-            PaymentObservedAt = 1699999999,
-            Selection = JsonSerializer.SerializeToElement(new SortedDictionary<string, string> { ["color"] = "红色", ["size"] = "L", }),
-            GrantSpec = JsonSerializer.SerializeToElement(new { rewardType = "offerCurrency", currencyId = 2, currencyAmount = 60, }),
-            GrantDigest = "grant-digest",
-            PaidAt = 1699999998,
-        };
-        var payloadBytes = PurchaseOrderFulfillmentProtocol.Serialize(notification);
-        values["fulfillment.notification"] = Encoding.UTF8.GetString(payloadBytes);
-        values["fulfillment.wrapper"] = Encoding.UTF8.GetString(PurchaseOrderFulfillmentProtocol.Serialize(
-            new Dictionary<string, string> { ["payload"] = Convert.ToBase64String(payloadBytes) }));
-        values["fulfillment.receiptQuery"] = Encoding.UTF8.GetString(PurchaseOrderFulfillmentProtocol.Serialize(new PurchaseOrderReceiptQuery
-        {
-            ApplicationId = "1300000000001", AreaId = "2001", Env = "sandbox", OrderId = "PO-<订单>", FulfillmentKey = "fulfillment-key-1",
-        }));
-
-        var acknowledgement = PurchaseOrderFulfillmentProtocol.ReadAcknowledgement(
-            "{\"schemaVersion\":1,\"code\":0,\"fulfillmentKey\":\"fk\",\"orderId\":\"PO-<b>&中文\",\"granted\":true,\"final\":true,\"receiptId\":\"r-1\",\"entitlementRevision\":\"rev-9007199254740993\",\"grantDigest\":\"d\",\"committedAt\":1700000000,\"message\":\"完成\"}");
-        values["fulfillment.acknowledgement"] = string.Join("|", acknowledgement!.SchemaVersion.ToString(CultureInfo.InvariantCulture),
-            acknowledgement.Code, acknowledgement.FulfillmentKey, acknowledgement.OrderId, acknowledgement.Granted, acknowledgement.Final,
-            acknowledgement.ReceiptId, acknowledgement.EntitlementRevision, acknowledgement.GrantDigest,
-            acknowledgement.CommittedAt.GetValueOrDefault().ToString(CultureInfo.InvariantCulture), acknowledgement.Message);
-        var minimal = PurchaseOrderFulfillmentProtocol.ReadAcknowledgement("{\"orderId\":\"abc\"}")!;
-        values["fulfillment.acknowledgementMinimal"] = string.Join("|", minimal.SchemaVersion.ToString(CultureInfo.InvariantCulture), minimal.Code,
-            minimal.OrderId, minimal.Granted, minimal.ReceiptId, minimal.Message);
-        values["fulfillment.acknowledgementNull"] = PurchaseOrderFulfillmentProtocol.ReadAcknowledgement("null") is null ? "null" : "not-null";
-    }
 
     private static void CaptureCursorCodec(IDictionary<string, string> values)
     {
-        var codec = new PurchaseOrderCursorCodec(new PurchaseOrderContractOptions { CursorSigningKeys = { PurchaseOrderTestContext.CursorKey } });
+        // 游标负载携带签发时刻，用固定时钟保证字节可固定；镜像游标由客户端回传，解码仅在有效期内成功
+        var clock = new MutableTimeProvider(1_800_000_000);
+        var codec = new PurchaseOrderCursorCodec(new PurchaseOrderContractOptions { CursorSigningKeys = { PurchaseOrderTestContext.CursorKey } }, clock);
         var cursor = codec.Encode(9007199254740993, 7);
         values["cursor.encode"] = cursor;
         values["cursor.encode.zeroOffset"] = codec.Encode(1, 0);
-        codec.TryDecode(cursor, out var snapshotId, out var offset);
-        values["cursor.decode"] = snapshotId.ToString(CultureInfo.InvariantCulture) + "|" + offset.ToString(CultureInfo.InvariantCulture);
+        codec.TryDecode(cursor, out var createdTime, out var orderId);
+        values["cursor.decode"] = createdTime.ToString(CultureInfo.InvariantCulture) + "|" + orderId.ToString(CultureInfo.InvariantCulture);
         values["cursor.payload"] = Encoding.UTF8.GetString(DecodeBase64Url(cursor[..cursor.LastIndexOf('.')]));
         values["cursor.decodeTampered"] = codec.TryDecode(cursor[..^1] + (cursor[^1] == 'A' ? "B" : "A"), out _, out _).ToString();
         values["cursor.decodeNullPayload"] = codec.TryDecode(SignCursorPayload("null"), out _, out _).ToString();
         values["cursor.decodeWhitespacePayload"] = codec.TryDecode(SignCursorPayload("  "), out _, out _).ToString();
         values["cursor.decodeEmptyPayload"] = codec.TryDecode(SignCursorPayload(string.Empty), out _, out _).ToString();
         values["cursor.decodeNotJsonPayload"] = codec.TryDecode(SignCursorPayload("{"), out _, out _).ToString();
+        clock.AdvanceSeconds(16 * 60);
+        values["cursor.decodeExpired"] = codec.TryDecode(cursor, out _, out _).ToString();
     }
 
     private static string SignCursorPayload(string payloadText)

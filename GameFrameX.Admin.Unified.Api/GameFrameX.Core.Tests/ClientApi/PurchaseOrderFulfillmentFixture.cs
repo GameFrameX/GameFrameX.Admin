@@ -1,11 +1,13 @@
-using GameFrameX.Client.Api.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// 夹具：为履约测试准备签名密钥对、协议配置与假游戏服，并提供建单、确认支付与投递的快捷入口。
+/// 发货夹具：可控时钟、投递配置与假游戏服，并提供建单、确认支付、读取账本行与投递的快捷入口。
+/// 订单与账本行都在同一个测试库里，回调内联投递与后台领取共用同一个投递器。
 /// </summary>
 internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
 {
@@ -17,44 +19,33 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
 
     public MutableTimeProvider Clock { get; } = new(1_800_000_000);
 
-    public PurchaseOrderFulfillmentKeyPair Keys { get; private set; } = null!;
-
     public FakeGameServerHandler GameServer { get; private set; } = null!;
 
-    public PurchaseOrderContractOptions Options { get; private set; } = null!;
+    public FulfillmentOptions Options { get; private set; } = null!;
+
+    public FulfillmentIntentService Intents { get; private set; } = null!;
+
+    public FulfillmentDispatcher Dispatcher { get; private set; } = null!;
+
+    public FulfillmentRefundService Refunds { get; private set; } = null!;
+
+    public FulfillmentReconciliationService Reconciliation { get; private set; } = null!;
 
     public long ApplicationId => Db.TestApplication.Id;
 
-    public static async Task<PurchaseOrderFulfillmentFixture> CreateAsync(string kid = "test-kid", long skewSeconds = 300)
+    public static async Task<PurchaseOrderFulfillmentFixture> CreateAsync()
     {
-        var keys = PurchaseOrderFulfillmentCryptography.CreateKeyPair();
-        var clock = new MutableTimeProvider(1_800_000_000);
-        var options = new PurchaseOrderContractOptions
-        {
-            CursorSigningKeys = { PurchaseOrderTestContext.CursorKey },
-            FulfillmentRetrySeconds = new[] { 5, 30, 120, 600, 3600 },
-            FulfillmentReviewAfterSeconds = 86400,
-            FulfillmentLeaseSeconds = 60,
-        };
-        var fixture = new PurchaseOrderFulfillmentFixture { Keys = keys, Options = options };
-        fixture.GameServer = new FakeGameServerHandler(fixture.Clock, new Dictionary<string, string> { [kid] = keys.PublicKeyPem }, skewSeconds);
+        var options = new FulfillmentOptions { RetrySeconds = new[] { 5, 30, 120 }, ReviewAfterSeconds = 86400, LeaseSeconds = 60 };
+        var fixture = new PurchaseOrderFulfillmentFixture { Options = options };
+        // 游戏服与全部服务共用同一个可控时钟，推进 fixture.Clock 即同时推进退避判定与回执时间。
+        fixture.GameServer = new FakeGameServerHandler(fixture.Clock);
+        fixture.Intents = new FulfillmentIntentService(fixture.Db.MainDb, fixture.Clock);
+        fixture.Dispatcher = new FulfillmentDispatcher(fixture.Db.MainDb,
+            new FulfillmentClient(new ClientApiTestHttpClientFactory(fixture.GameServer)), options, fixture.Clock, fixture.Intents);
+        fixture.Refunds = new FulfillmentRefundService(fixture.Db.MainDb, fixture.Intents, fixture.Dispatcher, fixture.Clock);
+        fixture.Reconciliation = new FulfillmentReconciliationService(fixture.Db.MainDb, fixture.Intents, fixture.Clock);
         await PurchaseOrderTestContext.SeedAsync(fixture.Db);
-        options.FulfillmentTargets.Add(new PurchaseOrderFulfillmentTargetOptions
-        {
-            ApplicationId = fixture.ApplicationId,
-            AreaId = 0,
-            Environment = PurchaseOrderEnvironment.Sandbox,
-            Kid = kid,
-            PrivateKeyPem = keys.PrivateKeyPem,
-        });
-        fixture.GameServer.ExpectedTarget = PurchaseOrderFulfillmentProtocol.BuildTarget(fixture.ApplicationId, PurchaseOrderTestContext.AreaId, PurchaseOrderEnvironment.Sandbox);
         return fixture;
-    }
-
-    public PurchaseOrderFulfillmentDispatcher CreateDispatcher(string workerId = "worker-a")
-    {
-        return new PurchaseOrderFulfillmentDispatcher(Db.MainDb,
-            new PurchaseOrderFulfillmentClient(new ClientApiTestHttpClientFactory(GameServer), Options, Clock), Options, Clock);
     }
 
     public PurchaseOrderPaymentService CreatePaymentService()
@@ -83,9 +74,15 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
         return Db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id);
     }
 
-    public Task<GamePurchaseOrderFulfillmentEntity> IntentAsync(GameOrderEntity order)
+    /// <summary>订单的采购发放账本行。</summary>
+    public Task<GameOrderFulfillmentEntity> LedgerAsync(GameOrderEntity order)
     {
-        return Db.MainDb.Queryable<GamePurchaseOrderFulfillmentEntity>().SingleAsync(row => row.PurchaseOrderId == order.Id);
+        return Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.OrderId == order.Id && row.Type == FulfillmentTypeEnum.Purchase);
+    }
+
+    public Task<GameRoleEntity> RoleAsync(long roleId)
+    {
+        return Db.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == roleId);
     }
 
     public static PurchaseOrderPaymentFact Fact(GameOrderEntity order, long? amountMinor = null, string? transactionId = null)

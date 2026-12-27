@@ -11,7 +11,7 @@ public static class ApplicationReferences
     private static readonly HashSet<string> Logical = new(StringComparer.Ordinal)
     {
         "FileEntity", "SystemJobDetailEntity", "GameHomeOnlineSampleEntity", "GameUserArchiveEntity",
-        "GameUserLogoutRecordEntity", "GamePurchaseOrderPageSnapshotEntity", "GameReportEntity",
+        "GameUserLogoutRecordEntity", "GameReportEntity",
         "GameAntiCheatEventEntity", "OperationsParentMutationEntity"
     };
 

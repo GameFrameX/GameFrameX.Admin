@@ -90,7 +90,7 @@ public class GameOrderFulfillmentServiceContractTests
     [Fact]
     public void Service_Exposes_No_HttpJsonResultData_Endpoints()
     {
-        // ：Admin 服务边界内不再有 HttpJsonResultData 返回签名（对外 string 生态收敛在 Client.Api / GameOrderShipService）。
+        // ：Admin 服务边界内不再有 HttpJsonResultData 返回签名（对外 string 生态收敛在 Client.Api 的回调入口）。
         var offender = typeof(GameOrderFulfillmentService)
                        .GetMethods(BindingFlags.Public | BindingFlags.Instance)
                        .Where(m => m.DeclaringType == typeof(GameOrderFulfillmentService))
@@ -110,5 +110,38 @@ public class GameOrderFulfillmentServiceContractTests
         Assert.Contains("OrderId", props);
         Assert.Contains("Type", props);
         Assert.Equal(typeof(FulfillmentTypeEnum), typeof(FulfillmentActionResponse).GetProperty(nameof(FulfillmentActionResponse.Type))!.PropertyType);
+    }
+
+    [Fact]
+    public void PageOutput_CarriesExactlyTheLedgerFieldSet()
+    {
+        var props = typeof(GameOrderFulfillmentResponse)
+                    .GetProperties()
+                    .Select(p => p.Name)
+                    .ToHashSet();
+
+        Assert.Equal(new[]
+        {
+            "Id", "OrderId", "PayChannel", "ProviderTransactionId", "Sku", "PlayerId", "AreaId", "AccountId", "Amount", "ItemsJson",
+            "Type", "Status", "IdempotencyKey", "FailureReason",
+            "AttemptCount", "FirstAttemptAt", "NextRetryAt", "ReceiptId", "CommittedAt", "OperatorId",
+            "IsEnabled", "CreatedTime", "CreatedName", "UpdateTime", "UpdatedName", "RowVersion",
+        }.OrderBy(name => name, StringComparer.Ordinal).ToArray(), props.OrderBy(name => name, StringComparer.Ordinal).ToArray());
+        Assert.Equal(typeof(FulfillmentStatusEnum), typeof(GameOrderFulfillmentResponse).GetProperty(nameof(GameOrderFulfillmentResponse.Status))!.PropertyType);
+        Assert.Equal(typeof(FulfillmentTypeEnum), typeof(GameOrderFulfillmentResponse).GetProperty(nameof(GameOrderFulfillmentResponse.Type))!.PropertyType);
+        Assert.Equal(typeof(long?), typeof(GameOrderFulfillmentResponse).GetProperty(nameof(GameOrderFulfillmentResponse.NextRetryAt))!.PropertyType);
+    }
+
+    [Fact]
+    public void ActionEndpoints_ExcludeReconcilePurchase()
+    {
+        var methodNames = typeof(GameOrderFulfillmentService)
+                          .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                          .Where(m => m.DeclaringType == typeof(GameOrderFulfillmentService))
+                          .Select(m => m.Name)
+                          .ToHashSet();
+
+        Assert.DoesNotContain("ReconcilePurchase", methodNames);
+        Assert.DoesNotContain("ReconcilePurchaseAsync", methodNames);
     }
 }

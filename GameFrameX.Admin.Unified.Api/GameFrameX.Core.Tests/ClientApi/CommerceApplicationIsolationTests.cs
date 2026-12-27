@@ -27,6 +27,8 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.System;
 using GameFrameX.Foundation.Json;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Payment.Abstract;
 using Microsoft.AspNetCore.Http;
 
 namespace GameFrameX.Core.Tests.ClientApi;
@@ -302,7 +304,7 @@ public sealed class CommerceApplicationIsolationTests
                     .AddApplicationPart(typeof(GameOrderController).Assembly).AddControllersAsServices();
                 if (purchase == null)
                 {
-                    services.AddSingleton(PurchaseOrderTestContext.CreateController(db, http: ClientApiRecordingHttpHandler.WithGameServerDefaults()));
+                    services.AddSingleton(CreatePayController(db));
                 }
                 if (purchase != null)
                 {
@@ -555,13 +557,57 @@ public sealed class CommerceApplicationIsolationTests
         db.SeedRole(3002, User, 2002);
         db.SeedPackage(6001, "commerce.a");
         db.SeedPackage(6002, "commerce.b", OtherApplication);
-        db.InitBusinessTables(typeof(GamePurchaseOrderPolicyEntity), typeof(GameOrderFulfillmentEntity));
+        db.InitBusinessTables(typeof(GamePurchaseOrderPolicyEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity), typeof(GameFrameX.Entity.Business.Game.App.GameAppPackageEntity));
         db.InitBusinessTables(typeof(GameOrderEntity), typeof(GameWebShopEntity), typeof(GameWebShopOrderEntity), typeof(GameGoodsEntity), typeof(SystemConfigEntity));
         return db;
     }
 
     private static GameOrderController Pay(ClientApiTestDb db, long app, long package) =>
-        PlayerBusinessTestContext.Attach(PurchaseOrderTestContext.CreateController(db, http: ClientApiRecordingHttpHandler.WithGameServerDefaults()), db, User, app, package);
+        PlayerBusinessTestContext.Attach(CreatePayController(db), db, User, app, package);
+
+    /// <summary>
+    /// 直连订单控制器：与 <see cref="PurchaseOrderTestContext.CreateController"/> 同构（账本、投递器、分包与假支付载荷），
+    /// 仅把游戏服换成能按发货线协议出终局回执的 <see cref="CallbackGameServerHandler"/>，使上报付款后的内联投递可结算。
+    /// </summary>
+    private static GameOrderController CreatePayController(ClientApiTestDb db)
+    {
+        var handler = CallbackGameServerHandler.Create();
+        db.SeedPackage(CommerceTestContext.PackageId, "purchase.fixture");
+        if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
+            !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
+        {
+            foreach (var id in new long[] { 801, 802 })
+            {
+                var config = new GamePaymentConfigEntity { Id = id + 100, ApplicationId = db.TestApplication.Id,
+                    PackageId = CommerceTestContext.PackageId, PayChannel = "wechatminigame", IsSandbox = id == 801,
+                    ConfigJson = "fixture", Remark = "" };
+                db.MainDb.Insertable(config).ExecuteCommand();
+                db.MainDb.Insertable(new GamePaymentConfigVersionEntity { Id = id, ApplicationId = config.ApplicationId,
+                    ConfigId = config.Id, PackageId = config.PackageId, PayChannel = config.PayChannel, IsSandbox = config.IsSandbox,
+                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture" }).ExecuteCommand();
+                db.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == id)
+                    .Where(c => c.Id == config.Id).ExecuteCommand();
+            }
+        }
+
+        var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
+        var controller = new GameOrderController(
+            db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false),
+            dispatcher,
+            new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
+            null!, null!, null!,
+            new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },
+            Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions { CursorSigningKeys = { PurchaseOrderTestContext.CursorKey } }),
+            TimeProvider.System,
+            new ClientApiTestHttpClientFactory(handler),
+            new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions
+            {
+                WeChatMiniGames = { WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
+                    WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id) }
+            }), new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+        return controller;
+    }
 
     private static GameWebShopController Shop(ClientApiTestDb db, ClientApiRecordingHttpHandler handler, long app, long package)
     {

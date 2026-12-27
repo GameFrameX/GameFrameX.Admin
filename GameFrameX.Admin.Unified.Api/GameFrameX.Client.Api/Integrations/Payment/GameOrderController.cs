@@ -4,7 +4,7 @@ using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.Extensions.Options;
 using GameFrameX.Core.Service;
 using GameFrameX.Client.Api.Services.PayVerification;
-using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Payment.Abstract;
 
@@ -25,7 +25,8 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
     private readonly ILogger<GameOrderController>? _logger;
     private readonly Repository<GameRoleEntity> _gameRoleService;
     private readonly HttpClient _httpClient;
-    private readonly GameOrderShipService _shipService;
+    private readonly FulfillmentDispatcher _fulfillmentDispatcher;
+    private readonly FulfillmentRefundService _refundService;
     private readonly IPaymentChannelFactory _paymentChannelFactory;
     private readonly IGooglePubSubPushAuthenticator _googlePubSubPushAuthenticator;
     private readonly IGooglePlayPurchaseService _googlePlayPurchaseService;
@@ -34,7 +35,8 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
     public GameOrderController(SqlSugarRepository<GameOrderEntity> service,
         Repository<GameRoleEntity> gameRoleService,
         HttpClient httpClient,
-        GameOrderShipService shipService,
+        FulfillmentDispatcher fulfillmentDispatcher,
+        FulfillmentRefundService refundService,
         IPaymentChannelFactory paymentChannelFactory,
         IGooglePubSubPushAuthenticator googlePubSubPushAuthenticator,
         IGooglePlayPurchaseService googlePlayPurchaseService,
@@ -56,7 +58,8 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         _logger = logger;
         _gameRoleService = gameRoleService;
         _httpClient = httpClient;
-        _shipService = shipService;
+        _fulfillmentDispatcher = fulfillmentDispatcher;
+        _refundService = refundService;
         _paymentChannelFactory = paymentChannelFactory;
         _googlePubSubPushAuthenticator = googlePubSubPushAuthenticator;
         _googlePlayPurchaseService = googlePlayPurchaseService;
@@ -67,15 +70,26 @@ public partial class GameOrderController : BaseController<GameOrderEntity>
         && id > 0 && text == id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// 发货
+    /// 发货：确保采购意图并立即投递一次，结果按统一信封应答渠道；未落定的意图由后台循环接续。
     /// </summary>
     /// <param name="gameOrderEntity">订单信息</param>
-    /// <param name="isRecharge">是否是充值发货</param>
-    /// <param name="isSandBox">是否是沙盒充值</param>
-    /// <returns></returns>
-    private async Task<HttpJsonResultData<BaseOperationAckResponse>> SendOutGoods(GameOrderEntity gameOrderEntity, bool isRecharge = false, bool isSandBox = false)
+    /// <returns>投递结果 / Delivery result</returns>
+    private async Task<HttpJsonResultData<BaseOperationAckResponse>> SendOutGoods(GameOrderEntity gameOrderEntity)
     {
-        return await _shipService.ShipAsync(gameOrderEntity.Id, isRecharge, isSandBox);
+        return ToAck(await _fulfillmentDispatcher.DeliverAsync(gameOrderEntity.Id));
+    }
+
+    /// <summary>渠道退款通知的本地入账：登记退款意图并按订单来源作废或扣回。</summary>
+    private async Task<HttpJsonResultData<BaseOperationAckResponse>> RefundOrderAsync(long orderId, string reason)
+    {
+        return ToAck(await _refundService.RecordChannelRefundAsync(orderId, reason));
+    }
+
+    private static HttpJsonResultData<BaseOperationAckResponse> ToAck(FulfillmentResult result)
+    {
+        return result.IsSettled
+            ? HttpJsonResultData<BaseOperationAckResponse>.Success()
+            : HttpJsonResultData<BaseOperationAckResponse>.Fail(result.Message);
     }
 
 }

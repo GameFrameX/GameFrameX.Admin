@@ -39,13 +39,13 @@ public sealed partial class PurchaseOrderService
     /// </remarks>
     /// <param name="database">主库连接 / Main database connection</param>
     /// <param name="options">契约配置 / Contract options</param>
-    /// <param name="clock">时钟，用于可支付截止与快照有效期 / Clock used for the payable deadline and snapshot lifetime</param>
+    /// <param name="clock">时钟，用于可支付截止与游标有效期 / Clock used for the payable deadline and cursor lifetime</param>
     public PurchaseOrderService(ISqlSugarClient database, PurchaseOrderContractOptions options, TimeProvider clock)
     {
         _database = database;
         _options = options;
         _clock = clock;
-        _cursorCodec = new PurchaseOrderCursorCodec(options);
+        _cursorCodec = new PurchaseOrderCursorCodec(options, clock);
     }
 
     /// <summary>
@@ -271,108 +271,58 @@ public sealed partial class PurchaseOrderService
     }
 
     /// <summary>
-    /// 分页恢复在途订单。首页建立服务端快照并持久化成员清单；后续页按游标切片，过期快照在访问时清理。
+    /// 按键集分页恢复在途订单。游标携带上一页末条订单的创建时间与主键并签名，后续页只取排在其后的订单；
+    /// 翻页期间新增的订单出现在前页，离开在途的订单不再占位，服务端不保存任何快照。
     /// </summary>
     /// <remarks>
-    /// Pages in-flight orders for recovery. The first page builds and persists a server snapshot of the members;
-    /// later pages slice it by cursor, and expired snapshots are removed on access.
+    /// Pages in-flight orders by keyset. The signed cursor carries the creation time and primary key of the last order of the previous page;
+    /// later pages only return orders sorted after it. Orders created during paging appear on earlier pages and orders that leave
+    /// the in-flight set no longer hold a slot; the server keeps no snapshot.
     /// </remarks>
     /// <param name="scope">订单作用域 / Order scope</param>
     /// <param name="cursor">上一页游标；首页为空 / Cursor from the previous page, or null for the first page</param>
     /// <param name="limit">页长 / Page size</param>
     /// <returns>一页在途订单 / One page of in-flight orders</returns>
-    /// <exception cref="PurchaseOrderException">游标无效、过期或越界时抛出 / Thrown when the cursor is invalid, expired or out of range</exception>
+    /// <exception cref="PurchaseOrderException">游标无效或过期时抛出 / Thrown when the cursor is invalid or expired</exception>
     public async Task<PurchaseOrderPage> ListPendingAsync(PurchaseOrderScope scope, string? cursor, int limit)
     {
-        var now = _clock.GetUtcNow().ToUnixTimeSeconds();
-        long snapshotId;
-        int offset;
-        long asOf;
-        List<long> memberIds;
-        if (string.IsNullOrEmpty(cursor))
+        long? createdBefore = null;
+        long? idAfter = null;
+        if (!string.IsNullOrEmpty(cursor))
         {
-            var expired = await _database.Queryable<GamePurchaseOrderPageSnapshotEntity>().Where(row => row.ExpiresAt < now)
-                .OrderBy(row => row.ExpiresAt).Select(row => row.Id).Take(64).ToListAsync();
-            if (expired.Count > 0)
-            {
-                await _database.Deleteable<GamePurchaseOrderPageSnapshotEntity>().Where(row => expired.Contains(row.Id) && row.ExpiresAt < now).ExecuteCommandAsync();
-            }
-            // 在途订单：待支付、已付待发、退款处理中；已作废、已发货、已退款为终态，不再返回。
-            memberIds = await ScopeQuery(scope)
-                .Where(order => order.Status == OrderStatusEnum.Unpaid || order.Status == OrderStatusEnum.NotShipped ||
-                                order.Status == OrderStatusEnum.InitiateRefund)
-                .OrderBy(order => order.CreatedTime, OrderByType.Desc)
-                .OrderBy(order => order.Id, OrderByType.Desc)
-                .Select(order => order.Id)
-                .ToListAsync();
-            if (memberIds.Count == 0)
-            {
-                return new PurchaseOrderPage { AsOf = now, Orders = Array.Empty<GameOrderEntity>(), NextCursor = null };
-            }
-
-            asOf = now;
-            offset = 0;
-            snapshotId = 0;
-            if (memberIds.Count > limit)
-            {
-                var snapshot = await _database.Insertable(new GamePurchaseOrderPageSnapshotEntity
-                {
-                    ApplicationId = scope.ApplicationId,
-                    SourcePackageId = scope.SourcePackageId,
-                    AccountId = scope.AccountId,
-                    PlayerId = scope.PlayerId,
-                    AreaId = scope.AreaId,
-                    AsOf = asOf,
-                    MemberOrderIds = JsonHelper.Serialize(memberIds, JsonSerializerOptions.Default),
-                    ExpiresAt = now + Math.Max(1, _options.CursorLifetimeMinutes) * 60L,
-                }).ExecuteReturnEntityAsync();
-                snapshotId = snapshot.Id;
-            }
-        }
-        else
-        {
-            if (!_cursorCodec.TryDecode(cursor, out snapshotId, out offset))
+            if (!_cursorCodec.TryDecode(cursor, out var cursorCreatedTime, out var cursorOrderId))
             {
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidCursor);
             }
 
-            var snapshot = await _database.Queryable<GamePurchaseOrderPageSnapshotEntity>().Where(row => row.Id == snapshotId).FirstAsync();
-            if (snapshot == null)
-            {
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidCursor);
-            }
-
-            // 游标绑定快照与作用域：换账号、角色、区、应用或环境后旧游标一律失效，且不透露其来源。
-            if (snapshot.ExpiresAt < now)
-            {
-                await _database.Deleteable<GamePurchaseOrderPageSnapshotEntity>().Where(row => row.Id == snapshot.Id).ExecuteCommandAsync();
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidCursor);
-            }
-
-            if (snapshot.ApplicationId != scope.ApplicationId || snapshot.SourcePackageId != scope.SourcePackageId
-                || snapshot.AccountId != scope.AccountId || snapshot.PlayerId != scope.PlayerId || snapshot.AreaId != scope.AreaId)
-            {
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidCursor);
-            }
-
-            asOf = snapshot.AsOf;
-            memberIds = JsonSerializer.Deserialize<List<long>>(snapshot.MemberOrderIds) ?? new List<long>();
-            if (offset >= memberIds.Count)
-            {
-                throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidCursor);
-            }
+            createdBefore = cursorCreatedTime;
+            idAfter = cursorOrderId;
         }
 
-        var pageIds = memberIds.Skip(offset).Take(limit).ToList();
-        var orders = await ScopeQuery(scope).Where(order => pageIds.Contains(order.Id)).ToListAsync();
-        var byId = orders.ToDictionary(order => order.Id);
-        var page = pageIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
-        var nextOffset = offset + pageIds.Count;
+        // 在途订单：待支付、已付待发、退款处理中；已作废、已发货、已退款为终态，不再返回。
+        var query = ScopeQuery(scope)
+            .Where(order => order.Status == OrderStatusEnum.Unpaid || order.Status == OrderStatusEnum.NotShipped
+                            || order.Status == OrderStatusEnum.InitiateRefund);
+        if (createdBefore is long since && idAfter is long after)
+        {
+            query = query.Where(order => order.CreatedTime < since || (order.CreatedTime == since && order.Id < after));
+        }
+
+        // 多取一条判断是否还有下一页；排序键与游标一致，保证翻页不重不漏。
+        var rows = await query.OrderBy(order => order.CreatedTime, OrderByType.Desc).OrderBy(order => order.Id, OrderByType.Desc)
+            .Take(limit + 1).ToListAsync();
+        var hasMore = rows.Count > limit;
+        if (hasMore)
+        {
+            rows.RemoveAt(rows.Count - 1);
+        }
+
+        var last = rows.Count == 0 ? null : rows[^1];
         return new PurchaseOrderPage
         {
-            AsOf = asOf,
-            Orders = page,
-            NextCursor = nextOffset < memberIds.Count ? _cursorCodec.Encode(snapshotId, nextOffset) : null,
+            AsOf = _clock.GetUtcNow().ToUnixTimeSeconds(),
+            Orders = rows,
+            NextCursor = hasMore && last != null ? _cursorCodec.Encode(last.CreatedTime, last.Id) : null,
         };
     }
 

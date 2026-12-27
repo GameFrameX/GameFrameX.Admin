@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment;
 using System.Text.Json;
 using GameFrameX.Client.Api.GameOrder;
@@ -40,33 +41,33 @@ internal static class PurchaseOrderTestContext
     { ""productId"": ""100121"", ""offerKey"": ""offer_AdvancedBattlePass"", ""productType"": ""battlepassPremium"", ""priceTierId"": ""1014"",
       ""amountMinor"": 12800, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": false, ""oncePerSeason"": true,
       ""seasonRequired"": true, ""selectionKeys"": [], ""exclusivityGroup"": ""premiumBattlepass"", ""status"": ""onSale"",
-      ""grantSpec"": { ""rewardType"": ""offerPremiumBattlepass"", ""battlepassTypeId"": ""normal"", ""tier"": ""advanced"", ""extraLevels"": 0 } },
+      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 9101, ""count"": 1, ""itemId"": 9101, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100122"", ""offerKey"": ""offer_AdvancedBattlePassAndLevels"", ""productType"": ""battlepassPremium"", ""priceTierId"": ""1018"",
       ""amountMinor"": 19800, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": false, ""oncePerSeason"": true,
       ""seasonRequired"": true, ""selectionKeys"": [], ""exclusivityGroup"": ""premiumBattlepass"", ""status"": ""onSale"",
-      ""grantSpec"": { ""rewardType"": ""offerPremiumBattlepass"", ""battlepassTypeId"": ""normal"", ""tier"": ""advanced"", ""extraLevels"": 7 } },
+      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 9101, ""count"": 1, ""itemId"": 9101, ""star"": 0 }, { ""id"": 9102, ""count"": 7, ""itemId"": 9102, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100001"", ""offerKey"": ""offer_Currency"", ""productType"": ""currency"", ""priceTierId"": ""1001"",
       ""amountMinor"": 600, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""onSale"",
-      ""grantSpec"": { ""rewardType"": ""offerCurrency"", ""currencyId"": 2, ""currencyAmount"": 60 } },
+      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100200"", ""offerKey"": ""offer_OffSale"", ""productType"": ""currency"", ""priceTierId"": ""1001"",
       ""amountMinor"": 600, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""offSale"",
-      ""grantSpec"": { ""rewardType"": ""offerCurrency"", ""currencyId"": 2, ""currencyAmount"": 60 } },
+      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100300"", ""offerKey"": ""offer_AmbiguousA"", ""productType"": ""currency"", ""priceTierId"": ""1001"",
       ""amountMinor"": 600, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""onSale"",
-      ""grantSpec"": { ""rewardType"": ""offerCurrency"", ""currencyId"": 2, ""currencyAmount"": 60 } },
+      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100300"", ""offerKey"": ""offer_AmbiguousB"", ""productType"": ""currency"", ""priceTierId"": ""1002"",
       ""amountMinor"": 1800, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""onSale"",
-      ""grantSpec"": { ""rewardType"": ""offerCurrency"", ""currencyId"": 2, ""currencyAmount"": 180 } }
+      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 180, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } }
   ]
 }";
 
     internal static async Task SeedAsync(ClientApiTestDb db)
     {
-        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GamePurchaseOrderPageSnapshotEntity), typeof(GameAppPackageEntity));
+        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity), typeof(GameAppPackageEntity));
         db.SeedAreaClassify(10);
         db.SeedArea(AreaId, 10);
         db.SeedArea(OtherAreaId, 10);
@@ -137,19 +138,24 @@ internal static class PurchaseOrderTestContext
                     .Where(c => c.Id == config.Id).ExecuteCommand();
             }
         }
+        // 控制器与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
+        var effectiveClock = clock ?? TimeProvider.System;
+        var intents = new FulfillmentIntentService(db.MainDb, effectiveClock);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), effectiveClock, intents);
         var controller = new GameOrderController(
             db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false),
-            new GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService(db.MainDb, new ClientApiTestHttpClientFactory(handler)),
+            dispatcher,
+            new FulfillmentRefundService(db.MainDb, intents, dispatcher, effectiveClock),
             null!, null!, null!,
             payloadProviders ?? new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },
             Options.Create(options ?? new PurchaseOrderContractOptions { CursorSigningKeys = { CursorKey } }),
-            clock ?? TimeProvider.System,
+            effectiveClock,
             new ClientApiTestHttpClientFactory(handler),
             new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new PurchaseOrderContractOptions
             {
                 WeChatMiniGames = { WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
                     WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id) }
-            }), new PurchaseOrderPaymentService(db.MainDb, clock ?? TimeProvider.System));
+            }), new PurchaseOrderPaymentService(db.MainDb, effectiveClock));
         PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         return controller;
     }

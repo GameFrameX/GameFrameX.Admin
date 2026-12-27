@@ -1,18 +1,21 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+
 namespace GameFrameX.Client.Api.GameOrder.Services;
 
 /// <summary>
-/// 履约投递后台循环：周期性领取到期意图。循环本身不承载业务，所有状态推进都在 <see cref="PurchaseOrderFulfillmentDispatcher"/> 中可独立测试。
+/// 发货投递后台循环：周期性领取到期账本行，每分钟对账一次。循环本身不承载业务，所有状态推进都在
+/// <see cref="FulfillmentDispatcher"/> 中可独立测试。
 /// </summary>
 /// <remarks>
-/// Background loop of fulfillment dispatch: periodically leases due intents. The loop carries no business itself; every state transition lives in
-/// <see cref="PurchaseOrderFulfillmentDispatcher"/> and is independently testable.
+/// Background loop of fulfillment dispatch: periodically leases due ledger rows and reconciles once a minute.
+/// The loop carries no business itself; every state transition lives in <see cref="FulfillmentDispatcher"/> and is independently testable.
 /// </remarks>
-public sealed class PurchaseOrderFulfillmentWorker : BackgroundService
+public sealed class FulfillmentWorker : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
 
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<PurchaseOrderFulfillmentWorker> _logger;
+    private readonly ILogger<FulfillmentWorker> _logger;
     private readonly string _workerId = Environment.MachineName + "-" + Guid.NewGuid().ToString("N")[..8];
 
     /// <summary>
@@ -23,7 +26,7 @@ public sealed class PurchaseOrderFulfillmentWorker : BackgroundService
     /// </remarks>
     /// <param name="scopeFactory">作用域工厂，每轮新建数据库作用域 / Scope factory creating a fresh database scope per round</param>
     /// <param name="logger">日志 / Logger</param>
-    public PurchaseOrderFulfillmentWorker(IServiceScopeFactory scopeFactory, ILogger<PurchaseOrderFulfillmentWorker> logger)
+    public FulfillmentWorker(IServiceScopeFactory scopeFactory, ILogger<FulfillmentWorker> logger)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
@@ -49,31 +52,29 @@ public sealed class PurchaseOrderFulfillmentWorker : BackgroundService
                 {
                     await using (var scope = _scopeFactory.CreateAsyncScope())
                     {
-                        var dispatcher = scope.ServiceProvider.GetRequiredService<PurchaseOrderFulfillmentDispatcher>();
+                        var dispatcher = scope.ServiceProvider.GetRequiredService<FulfillmentDispatcher>();
                         await dispatcher.DispatchDueAsync(_workerId, cancellationToken: stoppingToken).ConfigureAwait(false);
                         var now = TimeProvider.System.GetUtcNow();
-                        var legacy = scope.ServiceProvider.GetRequiredService<GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService>();
-                        await legacy.RetryDueAsync(now.ToUnixTimeSeconds(), stoppingToken);
+                        await scope.ServiceProvider.GetRequiredService<LegacyPaymentExpiry>().RunAsync(now.ToUnixTimeSeconds(), stoppingToken);
                         if (now >= nextReconciliation)
                         {
                             nextReconciliation = now.AddMinutes(1);
-                            await scope.ServiceProvider.GetRequiredService<LegacyPaymentExpiry>().RunAsync(now.ToUnixTimeSeconds(), stoppingToken);
-                            var reconciliation = scope.ServiceProvider.GetRequiredService<PurchaseOrderReconciliationService>();
+                            var reconciliation = scope.ServiceProvider.GetRequiredService<FulfillmentReconciliationService>();
                             int repaired = await reconciliation.RepairMissingIntentsAsync();
                             if (repaired > 0)
                             {
-                                _logger.LogError("支付已确认但缺少履约意图，本轮补建 {RepairedCount} 条", repaired);
+                                _logger.LogError("支付已确认但缺少发货账本行，本轮补建 {RepairedCount} 条", repaired);
                             }
 
-                            var overdue = await reconciliation.FindOverdueAsync(300);
-                            bool backlog = overdue.Count > 0;
+                            int overdue = await reconciliation.CountOverdueAsync(300);
+                            bool backlog = overdue > 0;
                             if (backlog && !backlogReported)
                             {
-                                _logger.LogWarning("履约已超五分钟，扫描到 {OverdueCount} 条", overdue.Count);
+                                _logger.LogWarning("发货账本超过五分钟未落定 {OverdueCount} 条", overdue);
                             }
                             else { if (!backlog && backlogReported)
                             {
-                                _logger.LogInformation("超五分钟的履约积压已清空");
+                                _logger.LogInformation("超过五分钟未落定的发货账本已清空");
                             } }
                             backlogReported = backlog;
                         }
@@ -86,7 +87,7 @@ public sealed class PurchaseOrderFulfillmentWorker : BackgroundService
                 catch (Exception exception)
                 {
                     // 单轮失败不影响后续轮次；日志只含异常类型，不含订单或玩家标识。
-                    _logger.LogWarning("履约投递轮次失败：{ExceptionType}", exception.GetType().Name);
+                    _logger.LogWarning("发货投递轮次失败：{ExceptionType}", exception.GetType().Name);
                 }
             }
         }

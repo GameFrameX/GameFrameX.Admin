@@ -1,4 +1,5 @@
 using GameFrameX.Core.Export;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Entity.Enum;
@@ -19,12 +20,15 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
         "Sku", "Channel", "IsSandbox", "AdventureSuffix", "OrderId", "SubChannel", "RoleRegisterTime", "CreatedTime",
     };
 
-    private readonly GameOrderShipService _shipService;
+    private readonly FulfillmentIntentService _intents;
+    private readonly FulfillmentDispatcher _dispatcher;
     private readonly CurrentUserContext _currentUserContext;
 
-    public GameOrderService(SqlSugarRepository<Entity.Business.Game.GameOrderEntity> repository, GameOrderShipService shipService, CurrentUserContext currentUserContext) : base(repository)
+    public GameOrderService(SqlSugarRepository<Entity.Business.Game.GameOrderEntity> repository, FulfillmentIntentService intents,
+        FulfillmentDispatcher dispatcher, CurrentUserContext currentUserContext) : base(repository)
     {
-        _shipService = shipService;
+        _intents = intents;
+        _dispatcher = dispatcher;
         _currentUserContext = currentUserContext;
     }
 
@@ -195,8 +199,8 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
     }
 
     /// <summary>
-    /// 游戏支付订单人工补发（高风险）。走 <see cref="GameOrderShipService.CompensateAsync"/> 审计路径：
-    /// 游戏服拒绝补发时保留失败账本并返回业务错误。必须带操作人（当前登录 Admin），独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。
+    /// 游戏支付订单人工补发（高风险）。在订单上新建一条独立的补偿意图并立即投递，必须带操作人（当前登录 Admin）：
+    /// 独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。采购意图在途或重试耗尽时拒绝。
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Send")]
@@ -207,8 +211,21 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
-        var result = await _shipService.CompensateAsync(input.Id, "人工补发", _currentUserContext.UserId);
-        if (!result.IsSuccess) { throw BusinessError.Oh(result.Message ?? "人工补发失败"); }
+        GameOrderFulfillmentEntity ledger;
+        try
+        {
+            ledger = await _intents.CreateCompensateIntentAsync(order, _currentUserContext.UserId);
+        }
+        catch (FulfillmentException exception)
+        {
+            throw BusinessError.Oh(exception.Message);
+        }
+
+        var result = await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker);
+        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue or FulfillmentOutcome.Rejected)
+        {
+            throw BusinessError.Oh(result.Message);
+        }
     }
 
     private class AggregateRow

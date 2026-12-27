@@ -1,0 +1,25 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
+
+namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+
+/// <summary>游戏服一次调用的原始结果。<see cref="Error"/> 非空表示连信封都没拿到，结果未知。</summary>
+public sealed class FulfillmentResponse
+{
+    /// <summary>是否拿到了可解析的应答信封。</summary>
+    public bool TransportSucceeded { get; init; }
+
+    /// <summary>信封里的业务码；业务失败只在未发放时返回。</summary>
+    public int? BusinessCode { get; init; }
+
+    /// <summary>业务失败时游戏服给出的说明。</summary>
+    public string Message { get; init; } = string.Empty;
+
+    /// <summary>信封 data 里的回执；业务失败或无法解析时为空。</summary>
+    public PlayerSendItemReceiptResponse? Receipt { get; init; }
+
+    /// <summary>应答原文，落账本行留档。</summary>
+    public string? RawBody { get; init; }
+
+    /// <summary>传输或解析失败的原因码。</summary>
+    public string? Error { get; init; }
+}
