@@ -101,8 +101,23 @@ public sealed class FulfillmentDispatcher
     /// <summary>
     /// 立即推进一条账本行。终态直接返回；投递中且租约有效、或尚未到重试时刻时不推进。
     /// 领取租约后处理并在结束时释放；处理中抛出的异常原样上抛，租约到期后由后台循环接管。
+    /// 另一持有者正在投递时短暂轮询等待其结果（不使用数据库锁）：并发重复回调由此收敛到同一结果；等待超时按忙返回。
     /// </summary>
     public async Task<FulfillmentResult> DispatchAsync(long ledgerId, string workerId, CancellationToken cancellationToken = default)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            var result = await DispatchOnceAsync(ledgerId, workerId, cancellationToken);
+            if (result.Outcome != FulfillmentOutcome.Busy || started.Elapsed >= ConcurrentDispatchWait) { return result; }
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    /// <summary>并发重复投递等待另一持有者出结果的最长时间；超时后按忙返回，由调用方或后台循环接续。</summary>
+    private static readonly TimeSpan ConcurrentDispatchWait = TimeSpan.FromSeconds(2);
+
+    private async Task<FulfillmentResult> DispatchOnceAsync(long ledgerId, string workerId, CancellationToken cancellationToken)
     {
         var now = Now();
         var ledger = await LoadAsync(ledgerId);
