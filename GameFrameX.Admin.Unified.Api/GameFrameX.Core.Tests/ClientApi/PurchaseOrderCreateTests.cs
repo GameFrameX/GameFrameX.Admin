@@ -286,7 +286,7 @@ public sealed class PurchaseOrderCreateTests
             var catalog = await database.MainDb.Queryable<GameOrderCatalogEntity>()
                 .SingleAsync(row => row.CatalogVersion == policy.CatalogVersion);
             catalog.Content = catalog.Content.Replace("\"amountMinor\": 12800", "\"amountMinor\": 12900")
-                .Replace("\"extraLevels\": 0", "\"extraLevels\": 3");
+                .Replace("\"count\": 1", "\"count\": 3");
             catalog.Digest = PurchaseOrderCatalogDocument.Parse(catalog.Content).Digest;
             await database.MainDb.Updateable(catalog).ExecuteCommandAsync();
             await database.MainDb.Updateable(policy).ExecuteCommandAsync();
@@ -299,7 +299,8 @@ public sealed class PurchaseOrderCreateTests
             Assert.Equal(12900u, order.Amount);
             using (var grant = JsonDocument.Parse(order.Content))
             {
-                Assert.Equal(3, grant.RootElement.GetProperty("extraLevels").GetInt32());
+                // 目录的 grantSpec 是奖励快照：订单内容原样冻结建单时的道具明细。
+                Assert.Equal(3, grant.RootElement.GetProperty("rewardsItem")[0].GetProperty("count").GetInt32());
             }
         }
     }
@@ -543,7 +544,8 @@ public sealed class PurchaseOrderCreateTests
             Assert.Equal(db.TestApplication.Id, gameOrder.ApplicationId);
             Assert.Equal("premiumBattlepass", gameOrder.ExclusivityGroup);
             Assert.Equal("season-2026", gameOrder.SeasonId);
-            Assert.Contains("\"extraLevels\":0", gameOrder.Content);
+            // 订单内容是建单时冻结的奖励快照（规范化 JSON）。
+            Assert.Contains("\"rewardsItem\":[{\"count\":1,\"id\":9101", gameOrder.Content);
             Assert.Equal(64, gameOrder.GrantDigest.Length);
         }
     }
