@@ -45,7 +45,7 @@ public sealed class PurchaseOrderPaymentService
     /// <param name="environment">服务端交易环境 / Server trade environment</param>
     /// <param name="fact">渠道支付事实 / Channel payment fact</param>
     /// <returns>确认结果 / Confirmation result</returns>
-    public async Task<PurchaseOrderPaymentOutcome> ConfirmPaidAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
+    public Task<PurchaseOrderPaymentOutcome> ConfirmPaidAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
     {
         if (string.IsNullOrEmpty(fact.Channel) || string.IsNullOrEmpty(fact.ProviderTransactionId) || fact.AmountMinor <= 0
             || fact.Currency.Length != 3 || (string.IsNullOrEmpty(fact.OutTradeNo)))
@@ -53,15 +53,16 @@ public sealed class PurchaseOrderPaymentService
             throw new ArgumentException("渠道支付事实缺少渠道、交易号、商户单号、金额或币种", nameof(fact));
         }
 
+        // 同一渠道交易的并发通知由 ux_game_order_channel_transaction 唯一索引仲裁：流水落库冲突时回滚重试，重试后按已登记的流水走幂等分支。
+        return OptimisticRetry.ExecuteAsync(() => ConfirmPaidCoreAsync(applicationId, environment, fact), PurchaseOrderService.IsUniqueViolation);
+    }
+
+    private async Task<PurchaseOrderPaymentOutcome> ConfirmPaidCoreAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
+    {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         await _database.Ado.BeginTranAsync();
         try
         {
-            if (_database.CurrentConnectionConfig.DbType == DbType.PostgreSQL)
-            {
-                await _database.Ado.ExecuteCommandAsync("SELECT pg_advisory_xact_lock(hashtextextended(@key, 413))",
-                    new SugarParameter("@key", applicationId + "|" + environment + "|" + fact.Channel + "|" + fact.MerchantScope + "|" + fact.ProviderTransactionId));
-            }
 
             var repeated = await _database.Queryable<GameOrderChannelTransactionEntity>()
                 .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.Channel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)

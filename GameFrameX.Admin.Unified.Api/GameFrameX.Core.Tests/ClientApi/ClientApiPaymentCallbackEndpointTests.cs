@@ -902,60 +902,63 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 
                             var second = Prepare(peer);
                             var first = Prepare(db);
-                            // 用独立行锁排队，观察两个 PG 会话都已读到未付款并在执行条件更新。
+                            // 以一笔未提交的同 行写入排队两个会话（不使用数据库锁）：两者都已读到未付款，并在执行条件更新处等待该事务结束。
+                            object? response = null;
                             await using (var blocker = new Npgsql.NpgsqlConnection(database.ConnectionString))
                             {
                                 await blocker.OpenAsync();
                                 await using (var transaction = await blocker.BeginTransactionAsync())
                                 {
-                                    await using (var locked = new Npgsql.NpgsqlCommand("SELECT id FROM game_order_entity WHERE id=7001 FOR UPDATE", blocker))
+                                    await using (var holding = new Npgsql.NpgsqlCommand("UPDATE game_order_entity SET row_version = row_version WHERE id=7001", blocker, transaction))
                                     {
-                                        Assert.Equal(7001L, await locked.ExecuteScalarAsync());
-                                        var interrupted = false;
-                                        var hooks = db.Repository<GameOrderEntity>().Context.Aop;
-                                        hooks.OnLogExecuted = (sql, _) =>
-                                        {
-                                            if (!sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) ||
-                                                !sql.Contains("transaction_id", StringComparison.OrdinalIgnoreCase)) { return; }
-                                            interrupted = true;
-                                            throw new InvalidOperationException("模拟付款后中断");
-                                        };
-                                        var winner = Record.ExceptionAsync(() => Notify(first));
-                                        await WaitForUpdates(1);
-                                        // SqlSugar 按执行上下文绑定 main 连接，乙不能继承甲的会话。
-                                        Task<object> loser;
-                                        using (ExecutionContext.SuppressFlow())
-                                            { loser = Task.Run(() => Notify(second)); }
-                                        await WaitForUpdates(2);
-                                        await transaction.CommitAsync();
-                                        await winner;
-                                        hooks.OnLogExecuted = null;
-                                        var response = await loser;
-                                        Assert.True(interrupted, "甲请求未在验付条件更新提交后中断");
-                                        Assert.Equal(OrderStatusEnum.NotShipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                                        Assert.Equal(1, await holding.ExecuteNonQueryAsync());
+                                    }
 
-                                        async Task WaitForUpdates(int count)
+                                    var interrupted = false;
+                                    var hooks = db.Repository<GameOrderEntity>().Context.Aop;
+                                    hooks.OnLogExecuted = (sql, _) =>
+                                    {
+                                        if (!sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) ||
+                                            !sql.Contains("transaction_id", StringComparison.OrdinalIgnoreCase)) { return; }
+                                        interrupted = true;
+                                        throw new InvalidOperationException("模拟付款后中断");
+                                    };
+                                    var winner = Record.ExceptionAsync(() => Notify(first));
+                                    await WaitForUpdates(1);
+                                    // SqlSugar 按执行上下文绑定 main 连接，乙不能继承甲的会话。
+                                    Task<object> loser;
+                                    using (ExecutionContext.SuppressFlow())
+                                        { loser = Task.Run(() => Notify(second)); }
+                                    await WaitForUpdates(2);
+                                    await transaction.CommitAsync();
+                                    await winner;
+                                    hooks.OnLogExecuted = null;
+                                    response = await loser;
+                                    Assert.True(interrupted, "甲请求未在验付条件更新提交后中断");
+
+                                    async Task WaitForUpdates(int count)
+                                    {
+                                        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
                                         {
-                                            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
-                                            {
-                                                await using (var waiting = new Npgsql.NpgsqlCommand(@"
+                                            await using (var waiting = new Npgsql.NpgsqlCommand(@"
                 SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
                 AND wait_event_type='Lock' AND query ILIKE '%UPDATE%game_order_entity%'
                 ", blocker))
+                                            {
+                                                while (true)
                                                 {
-                                                    while (true)
+                                                    await using (var refresh = new Npgsql.NpgsqlCommand("SELECT pg_stat_clear_snapshot()", blocker))
                                                     {
-                                                        await using (var refresh = new Npgsql.NpgsqlCommand("SELECT pg_stat_clear_snapshot()", blocker))
-                                                        {
-                                                            await refresh.ExecuteNonQueryAsync(timeout.Token);
-                                                            if (Convert.ToInt32(await waiting.ExecuteScalarAsync(timeout.Token)) == count) { return; }
-                                                            await Task.Delay(25, timeout.Token);
-                                                        }
+                                                        await refresh.ExecuteNonQueryAsync(timeout.Token);
+                                                        if (Convert.ToInt32(await waiting.ExecuteScalarAsync(timeout.Token)) == count) { return; }
+                                                        await Task.Delay(25, timeout.Token);
                                                     }
                                                 }
                                             }
                                         }
-
+                                    }
+                                }
+                            }
                                         Assert.Equal(expectedStatus, second.Response.StatusCode);
                                         Assert.Equal(expectedStatus == 200, ClientApiResultReader.Code(ClientApiResultReader.Read(response)) == 0);
                                         var shippedInline = expectedStatus == 200;
@@ -993,9 +996,6 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                             _ => await controller.NotifyXsolla(),
                                         };
 
-                                    }
-                                }
-                            }
                         }
                     }
                 }

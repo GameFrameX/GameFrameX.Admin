@@ -82,13 +82,12 @@ public class GameUserSessionController : BaseController
                 RequestId = request.RequestId,
             });
         }
-        // 档案建联与存档会话标记一起提交；配置读取等后续失败时不留下半完成登录。
-        await _userRepository.Context.Ado.BeginTranAsync();
-        try
+        // 档案建联与存档会话标记一起提交；配置读取等后续失败时不留下半完成登录。同一账号并发首次建档由档案唯一索引仲裁，冲突时回滚重试。
+        return await OptimisticRetry.ExecuteAsync(async () =>
         {
-            if (_userRepository.Context.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
-                { await _userRepository.Context.Queryable<GameUserEntity>().Where(x => x.Id == request.UserId)
-                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync(); }
+            await _userRepository.Context.Ado.BeginTranAsync();
+            try
+            {
             await new GameFrameX.Core.Middleware.ApplicationPlayerProfileService(_userRepository.Context).EnsureAsync(applicationId, request.UserId);
 
             // 版本过低：保留客户端拒绝码，不建立存档会话。
@@ -140,12 +139,14 @@ public class GameUserSessionController : BaseController
             });
             await _userRepository.Context.Ado.CommitTranAsync();
             return result;
-        }
-        catch
-        {
-            await _userRepository.Context.Ado.RollbackTranAsync();
-            throw;
-        }
+            }
+            catch
+            {
+                await _userRepository.Context.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, failure => GameOrder.Services.PurchaseOrderService.IsUniqueViolation(failure)
+                       || failure.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" });
     }
 
     /// <summary>

@@ -51,23 +51,31 @@ public sealed partial class PurchaseOrderService
         {
             return false;
         }
+
+        // 先以状态条件更新原子认领订单，再复核串单；同一渠道交易被另一订单并发认领时由 ux_game_order_provider_transaction 唯一索引仲裁。
         await _database.Ado.BeginTranAsync();
         try
         {
-            if (_database.CurrentConnectionConfig.DbType == DbType.PostgreSQL)
-            {
-                await _database.Ado.ExecuteCommandAsync("SELECT pg_advisory_xact_lock(hashtextextended(@transaction, 413))",
-                    new SugarParameter("@transaction", transaction));
-            }
-            var conflict = await _database.Queryable<GameOrderEntity>().AnyAsync(row => row.ProviderTransactionId == transaction && row.Id != order.Id);
-            var changed = !conflict && await _database.Updateable<GameOrderEntity>()
+            var changed = await _database.Updateable<GameOrderEntity>()
                 .SetColumns(row => new GameOrderEntity { Status = OrderStatusEnum.NotShipped, ProviderTransactionId = transaction, ReceiptJson = verification.ReceiptJson })
                 .Where(row => row.Id == order.Id && !row.IsDirectPurchase && row.IsDeleted == false && row.Status == OrderStatusEnum.Unpaid &&
                     row.ApplicationId == order.ApplicationId && row.SourcePackageId == order.SourcePackageId &&
                     row.AccountId == order.AccountId && row.OrderId == order.OrderId)
                 .ExecuteCommandAsync() == 1;
+            // 任何其他订单已登记同一渠道交易即视为串单，回滚本次认领。
+            if (changed && await _database.Queryable<GameOrderEntity>().AnyAsync(row => row.ProviderTransactionId == transaction && row.Id != order.Id))
+            {
+                await _database.Ado.RollbackTranAsync();
+                return false;
+            }
+
             await _database.Ado.CommitTranAsync();
             return changed;
+        }
+        catch (Exception exception) when (IsUniqueViolation(exception))
+        {
+            await _database.Ado.RollbackTranAsync();
+            return false;
         }
         catch
         {

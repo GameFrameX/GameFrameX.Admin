@@ -8,6 +8,7 @@ using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Service;
+using GameFrameX.Core.Service.Base;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Extensions;
 
@@ -1248,43 +1249,50 @@ public class GameUserController : BaseController<GameUserEntity>
     private static HttpJsonResultData<GetGameUserEntityResponse> PackageIdentityError()
         => GameApiResult.Error<GetGameUserEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
 
-    /// <summary>原子提交首次账号、应用档案和会话密钥；签发失败不占用注册身份。</summary>
+    /// <summary>原子提交首次账号、应用档案和会话密钥；签发失败不占用注册身份。同一账号并发首次建档由档案唯一索引仲裁，冲突时回滚重试。</summary>
     private async Task<GetGameUserEntityResponse> CreateLoginOutputAsync(Func<Task<GameUserEntity>> getIdentity, string provider, long packageId)
     {
         var database = PRepository.Context;
         var applicationId = await new ApplicationRuntimeResolver(database).RequireAsync(HttpContext);
-        await database.Ado.BeginTranAsync();
-        try
+        // 并发首次建档的档案唯一冲突会使 PostgreSQL 中止整个事务，回滚后重试即可读到并发方已提交的档案。
+        return await OptimisticRetry.ExecuteAsync(async () =>
         {
-            var entity = await getIdentity();
-            var sessionKeyId = Guid.NewGuid().ToString("N");
-            // 同一账号的首次建档串行，避免 PostgreSQL 唯一冲突使整个登录事务失效。
-            if (database.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
-                { await database.Queryable<GameUserEntity>().Where(x => x.Id == entity.Id)
-                    .TranLock(SqlSugar.DbLockType.Wait).FirstAsync(); }
-            if (provider is "Device" or "WeChat" or "QQ" or "Facebook" or "Google" or "Apple")
-                { await RequireActiveSourceSessionAsync(entity.Id, applicationId); }
-            await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
-            var token = await _clientApiTokenIssuer.IssueAsync(entity, provider, applicationId, sessionKeyId);
-            // 会话绑定登录分包：之后的支付与准支付请求必须携带同一分包。
-            var sessionKey = await _clientApiSessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId, packageId);
-            var output = CreateAccountOutput(entity);
-            output.AccessToken = token.Token;
-            output.ExpireTime = token.ExpireTime;
-            output.Provider = provider;
-            output.SessionKeyId = sessionKey.Kid;
-            output.SessionKeySecret = sessionKey.Secret;
-            await database.Ado.CommitTranAsync();
-            return output;
-        }
-        catch
-        {
-            await database.Ado.RollbackTranAsync();
-            throw;
-        }
+            using var scope = ParentSnapshots.BeginScope();
+            await database.Ado.BeginTranAsync();
+            try
+            {
+                var entity = await getIdentity();
+                var sessionKeyId = Guid.NewGuid().ToString("N");
+                if (provider is "Device" or "WeChat" or "QQ" or "Facebook" or "Google" or "Apple")
+                    { await RequireActiveSourceSessionAsync(entity.Id, applicationId); }
+                await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
+                var token = await _clientApiTokenIssuer.IssueAsync(entity, provider, applicationId, sessionKeyId);
+                // 会话绑定登录分包：之后的支付与准支付请求必须携带同一分包。
+                var sessionKey = await _clientApiSessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId, packageId);
+                var output = CreateAccountOutput(entity);
+                output.AccessToken = token.Token;
+                output.ExpireTime = token.ExpireTime;
+                output.Provider = provider;
+                output.SessionKeyId = sessionKey.Kid;
+                output.SessionKeySecret = sessionKey.Secret;
+                await ParentSnapshots.ConfirmPendingAsync(database);
+                await database.Ado.CommitTranAsync();
+                return output;
+            }
+            catch
+            {
+                await database.Ado.RollbackTranAsync();
+                throw;
+            }
+        }, failure => OptimisticRetry.IsVersionConflict(failure) || IsConcurrentProfileCreation(failure));
     }
 
-    /// <summary>公开标识重登须持有同一玩家、同一签发应用且仍有效的源会话；密码登录可独立在目标应用认证。</summary>
+    /// <summary>并发首次建档的判定：档案唯一冲突，或该冲突在 PostgreSQL 事务内遗留的中止状态。</summary>
+    private static bool IsConcurrentProfileCreation(Exception exception)
+        => GameOrder.Services.PurchaseOrderService.IsUniqueViolation(exception)
+           || exception.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" };
+
+    /// <summary>公开标识重登须持有同一玩家、同一签发应用且仍有效的源会话；密码登录可独立在目标应用认证。源会话快照登记到登录事务，提交前以版本条件确认未被并发禁用或删除。</summary>
     private async Task RequireActiveSourceSessionAsync(long userId, long applicationId)
     {
         var authorization = Request.Headers.Authorization.ToString();
@@ -1293,12 +1301,11 @@ public class GameUserController : BaseController<GameUserEntity>
         if (!identity.IsValid || identity.UserId != userId || identity.ApplicationId != applicationId || string.IsNullOrEmpty(identity.SessionKeyId))
             { throw new BadHttpRequestException("重登会话无效", 403); }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var source = PRepository.Context.Queryable<SessionKeyEntity>().Where(row => row.ApplicationId == applicationId
+        var source = await PRepository.Context.Queryable<SessionKeyEntity>().Where(row => row.ApplicationId == applicationId
             && row.Kid == identity.SessionKeyId && row.IsEnabled == true && row.IsDeleted == false
-            && (row.NotBeforeTime == null || row.NotBeforeTime <= now) && (row.ExpireTime == null || row.ExpireTime > now));
-        if (PRepository.Context.CurrentConnectionConfig.DbType == SqlSugar.DbType.PostgreSQL)
-            { source = source.TranLock(SqlSugar.DbLockType.Wait); }
-        if (await source.FirstAsync() == null) { throw new BadHttpRequestException("重登会话已失效", 403); }
+            && (row.NotBeforeTime == null || row.NotBeforeTime <= now) && (row.ExpireTime == null || row.ExpireTime > now)).FirstAsync();
+        if (source == null) { throw new BadHttpRequestException("重登会话已失效", 403); }
+        ParentSnapshots.Track(source);
     }
 
     private GetGameUserEntityResponse CreateAccountOutput(GameUserEntity entity)
