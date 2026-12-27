@@ -151,7 +151,10 @@ def run():
                 self.send_response(200 if valid else 400)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
-                self.wfile.write(json.dumps({'code': 0 if valid and not refused else 400, 'message': '隔离接收端明确拒绝' if refused else '', 'data': json.dumps({'errorCode': 0})}).encode())
+                # 角色中心线协议：data 是回执 JSON 字符串，回显请求的意图键与公开单号，声明已持久发放。
+                receipt = {'granted': True, 'final': True, 'receiptId': 'receipt-' + str(body.get('idempotencyKey')), 'committedAt': 1800000100,
+                           'orderId': body.get('orderId'), 'idempotencyKey': body.get('idempotencyKey')}
+                self.wfile.write(json.dumps({'code': 0 if valid and not refused else 400, 'message': '隔离接收端明确拒绝' if refused else '', 'data': json.dumps(receipt) if valid and not refused else None}).encode())
         receiver = ThreadingHTTPServer(('127.0.0.1', 0), Receiver)
         threading.Thread(target=receiver.serve_forever, daemon=True).start()
         host = work / 'web'
@@ -203,7 +206,7 @@ def run():
                 insert(db, 'game_area_entity', {'id': area, 'application_id': application, 'name': 'Business area ' + label, 'is_enabled': 1, 'is_deleted': 0, 'http_manage_url': f'http://127.0.0.1:{receiver.server_port}/{label}', 'fulfillment_api_prefix': 'game/api'})
                 insert(db, 'game_role_entity', {'id': player, 'area_id': area, 'user_id': 941500201 + index, 'name': 'Business player ' + label, 'is_deleted': 0, 'is_sandbox': 1})
                 insert(db, 'game_mail_entity', {'id': 941500301 + index, 'application_id': application, 'area_id': area, 'title': 'Business mail ' + label, 'body': 'Isolated acceptance', 'status': 0, 'player_id_list_json': json.dumps([str(player)]), 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
-                insert(db, 'game_order_entity', {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'role_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), 'sku': 941500501 + index, 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())})
+                insert(db, 'game_order_entity', {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'player_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), 'sku': 941500501 + index, 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())})
             insert(db, 'game_mail_entity', {'id': 941500304, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business followup mail', 'body': 'Valid followup', 'status': 0, 'player_id_list_json': '["941500101"]', 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
             # A 的持久化草稿引用 B 角色，验证发送前归属检查及零副作用。
             insert(db, 'game_mail_entity', {'id': 941500303, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business cross recipient', 'body': 'Must reject', 'status': 0, 'player_id_list_json': '["941500102"]', 'is_all_post': 0, 'is_deleted': 0, 'attachments_json': '[]'})

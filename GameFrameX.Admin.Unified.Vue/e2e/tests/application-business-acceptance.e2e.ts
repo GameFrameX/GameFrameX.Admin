@@ -295,7 +295,8 @@ test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游
     await expect(page.locator('.p-toast-message').filter({ hasText: '操作成功' })).toHaveCount(0);
     const rejected = snapshot();
     expect(rejected.fulfillments).toHaveLength(initial.fulfillments.length + 1);
-    expect(rejected.fulfillments.at(-1)).toMatchObject({ order_id: 941500402, status: 3 });
+    // 明确拒绝的人工补偿立即转人工（状态 8），失败原因带游戏服说明；订单与游戏服收件不变。
+    expect(rejected.fulfillments.at(-1)).toMatchObject({ order_id: 941500402, status: 8 });
     expect(rejected.orders).toEqual(initial.orders);
     expect(rejected.deliveries).toEqual(initial.deliveries);
     await shot(page, 'B-shipment-explicit-refusal');
@@ -543,7 +544,7 @@ test('运营员从权益发货账本核对未知采购并保持零新发放', as
     const reconcile = response(page, 'gameOrderFulfillment/resend');
     await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
     const result = await reconcile;
-    expect(result.request().postDataJSON()).toMatchObject({ reconcilePurchase: true, reason: '复核合成接收凭证' });
+    expect(result.request().postDataJSON()).toMatchObject({ reason: '复核合成接收凭证' });
     await success(result);
     await expect(dialog).toHaveCount(0);
     await expect(row.getByRole('button', { name: '核对状态', exact: true })).toHaveCount(0);

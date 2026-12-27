@@ -703,7 +703,10 @@ paymentTest('C424 权益发货仅重试耗尽后允许重发，未知只核对',
   const items = readField((await listed.json()).data, 'items') as unknown[];
   for (const id of ['42431', '42432', '42433']) {
     const item = items.find(r => String(readField(r, 'orderId')) === id);
-    expect(readField(item, 'managedDelivery')).toBe(true);
+    // 统一账本：投递次数随行暴露；待人工的行可重发，待核对的行只核对。
+    expect(typeof readField(item, 'attemptCount')).toBe('number');
+    if (id === '42432') expect(readField(item, 'status')).toBe(8);
+    if (id === '42433') expect(readField(item, 'status')).toBe(5);
     const row = page.getByRole('row').filter({ hasText: id });
     await expect(row).toBeVisible();
     await expect(row.getByRole('button', {name: '重发', exact: true})).toHaveCount(id === '42432' ? 1 : 0);

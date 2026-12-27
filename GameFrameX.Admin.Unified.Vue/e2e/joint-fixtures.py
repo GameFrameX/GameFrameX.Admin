@@ -196,7 +196,7 @@ class Fixture:
             self.insert('game_area_entity', dict(id=area, application_id=apps[label], name='Business area '+label, is_enabled=True, is_deleted=False, http_manage_url=f'http://127.0.0.1:{receiver_port}/{label}', fulfillment_api_prefix='game/api'))
             self.insert('game_role_entity', dict(id=player, area_id=area, user_id=941500201+n, name='Business player '+label, is_deleted=False, is_sandbox=True))
             self.insert('game_mail_entity', dict(id=941500301+n, application_id=apps[label], area_id=area, title='Business mail '+label, body='Isolated acceptance', status=0, player_id_list_json=json.dumps([str(player)]), is_all_post=False, expiration_time=int(time.time())+86400, is_deleted=False, attachments_json='[]'))
-            self.insert('game_order_entity', dict(id=941500401+n, application_id=apps[label], area_id=area, role_id=str(player), account_id=str(941500201+n), order_id='Business order '+label, amount=100+n, status=2, content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), sku=941500501+n, pay_channel='acceptance', provider_transaction_id='business-'+label, is_sandbox=True, is_deleted=False, created_time=int(time.time())))
+            self.insert('game_order_entity', dict(id=941500401+n, application_id=apps[label], area_id=area, player_id=str(player), account_id=str(941500201+n), order_id='Business order '+label, amount=100+n, status=2, content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), sku=941500501+n, pay_channel='acceptance', provider_transaction_id='business-'+label, is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         self.insert('game_mail_entity', dict(id=941500303, application_id=apps['A'], area_id=941500001, title='Business cross recipient', body='Must reject', status=0, player_id_list_json='["941500102"]', is_all_post=False, is_deleted=False, attachments_json='[]'))
         self.insert('game_mail_entity', dict(id=941500304, application_id=apps['A'], area_id=941500001, title='Business followup mail', body='Valid followup', status=0, player_id_list_json='["941500101"]', is_all_post=False, expiration_time=int(time.time())+86400, is_deleted=False, attachments_json='[]'))
         self.insert('file_entity', legacy_order_export(self.work/'api/GameFrameX.Web.Api/wwwroot', apps['B']))
@@ -214,7 +214,7 @@ class Fixture:
             self.api('gameMailTemplateCategory/add', {'name': 'operations-'+label+'-marker', 'description': 'Isolated acceptance', 'isEnabled': True}, apps[label])
             areas = self.rows('SELECT id FROM game_area_entity WHERE application_id='+str(apps[label])+' ORDER BY id')
             for n in range(2 if label == 'A' else 1):
-                self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], role_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
+                self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], player_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         # 独立历史回归账号，沿用真实只读角色，避免影响原 operations_read 的单应用断言。
         env = dict(E2E_ACCOUNT='operations_read', E2E_PASSWORD=password, E2E_OPERATIONS_APPLICATION_ID=str(apps['A']), E2E_OPERATIONS_VISIBLE_MARKER='operations-A-marker', E2E_OPERATIONS_HIDDEN_MARKER='operations-B-marker')
         for scenario in ['back', 'forward', 'tab', 'reload', 'navigate', 'allowed', 'failure']:
@@ -339,7 +339,10 @@ def receiver(work):
             self.send_response(200 if valid else 400)
             self.send_header('Content-Type', 'application/json')
             self.end_headers()
-            self.wfile.write(json.dumps({'code': 0 if valid and not refused else 400, 'message': '隔离接收端明确拒绝' if refused else '', 'data': json.dumps({'errorCode': 0})}).encode())
+            # 角色中心线协议：data 是回执 JSON 字符串，回显请求的意图键与公开单号，声明已持久发放。
+            receipt = {'granted': True, 'final': True, 'receiptId': 'receipt-' + str(body.get('idempotencyKey')), 'committedAt': 1800000100,
+                       'orderId': body.get('orderId'), 'idempotencyKey': body.get('idempotencyKey')}
+            self.wfile.write(json.dumps({'code': 0 if valid and not refused else 400, 'message': '隔离接收端明确拒绝' if refused else '', 'data': json.dumps(receipt) if valid and not refused else None}).encode())
     server = ThreadingHTTPServer(('127.0.0.1', 0), Receiver)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
