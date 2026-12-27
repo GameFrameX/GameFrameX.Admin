@@ -1,6 +1,5 @@
 using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Client.Api.Services.PublicCallback;
-using GameFrameX.Core.Middleware;
 using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.Extensions.Options;
 using GameFrameX.Core.Service;
@@ -14,7 +13,7 @@ namespace GameFrameX.Client.Api.Integrations.Payment;
 /// <summary>
 /// 游戏订单控制器
 /// </summary>
-[PaymentCallbackConvention(PublicCallbackRouteContext.ApplicationRouteKey, PublicCallbackRouteContext.PackageRouteKey)]
+[PaymentCallbackConvention]
 public partial class GameOrderController : BaseController<GameOrderEntity>
 {
     private readonly IReadOnlyList<IPurchasePaymentPayloadProvider> _payloadProviders;

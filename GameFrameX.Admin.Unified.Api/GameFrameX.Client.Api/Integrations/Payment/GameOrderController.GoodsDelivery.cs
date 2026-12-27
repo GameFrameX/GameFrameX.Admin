@@ -159,8 +159,8 @@ public partial class GameOrderController
     [HttpGet]
     public async Task<IActionResult> NotifyGoodsDelivery([FromRoute(Name = PublicCallbackRouteContext.PackageRouteKey)] long packageId)
     {
-        var package = await ResolvePushPackageAsync();
-        var options = package == null || package.Id != packageId ? null : _miniGame.FindForPackage(package.ApplicationId, packageId);
+        var package = await ResolvePushPackageAsync(packageId);
+        var options = package == null ? null : _miniGame.FindForPackage(package.ApplicationId, packageId);
         var timestamp = Request.Query[WeChatCallbackQueryFields.Timestamp].ToString();
         var nonce = Request.Query[WeChatCallbackQueryFields.Nonce].ToString();
         var echo = Request.Query[WeChatCallbackQueryFields.EchoString].ToString();
@@ -174,12 +174,11 @@ public partial class GameOrderController
         return Content(echo, "text/plain", Encoding.UTF8);
     }
 
-    private async Task<GameAppPackageEntity?> ResolvePushPackageAsync()
+    private async Task<GameAppPackageEntity?> ResolvePushPackageAsync(long? boundPackageId = null)
     {
         var database = PRepository.AsSugarClient();
-        var packageId = HttpContext.Request.RouteValues.TryGetValue(PublicCallbackRouteContext.PackageRouteKey, out var route) && long.TryParse(route?.ToString(), out var parsed)
-            ? parsed
-            : 0;
+        var packageId = boundPackageId ??
+            (long.TryParse(Request.RouteValues[PublicCallbackRouteContext.PackageRouteKey]?.ToString(), out var parsed) ? parsed : 0);
         var package = packageId > 0
             ? await database.Queryable<GameAppPackageEntity>().FirstAsync(row => row.Id == packageId && row.IsEnabled == true && row.IsDeleted == false)
             : null;

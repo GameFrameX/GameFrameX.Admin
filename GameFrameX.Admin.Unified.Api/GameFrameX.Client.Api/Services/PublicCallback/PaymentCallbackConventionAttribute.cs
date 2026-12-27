@@ -1,18 +1,15 @@
+using GameFrameX.Core.Middleware;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 
 namespace GameFrameX.Client.Api.Services.PublicCallback;
 
-/// <summary>仅在选择此约定的控制器上，按声明顺序为公开支付回调生成正整数路径段。</summary>
+/// <summary>仅在选择此约定的控制器上，为公开支付回调依次生成应用和分包正整数路径段。</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class PaymentCallbackConventionAttribute : Attribute, IControllerModelConvention
 {
-    private readonly string _template;
-
-    public PaymentCallbackConventionAttribute(params string[] positiveLongParameters)
-    {
-        var segments = positiveLongParameters.Select(parameter => $"{{{parameter}:long:min(1)}}");
-        _template = $"~/{string.Join('/', segments)}/[action]";
-    }
+    private const string CallbackTemplate =
+        $"~/{{{PublicCallbackRouteContext.ApplicationRouteKey}:long:min(1)}}/" +
+        $"{{{PublicCallbackRouteContext.PackageRouteKey}:long:min(1)}}/[action]";
 
     public void Apply(ControllerModel controller)
     {
@@ -26,7 +23,7 @@ public sealed class PaymentCallbackConventionAttribute : Attribute, IControllerM
 
             foreach (var selector in action.Selectors)
             {
-                selector.AttributeRouteModel = new AttributeRouteModel { Template = _template };
+                selector.AttributeRouteModel = new AttributeRouteModel { Template = CallbackTemplate };
             }
         }
     }
