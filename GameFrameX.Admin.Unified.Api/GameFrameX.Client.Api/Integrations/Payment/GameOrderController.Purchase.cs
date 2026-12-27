@@ -52,6 +52,14 @@ public partial class GameOrderController
             return PackageIdentityError<CreateOrderResponse>();
         }
 
+        return await CreateVerifiedAsync(database, service, caller, intent, _clock, _miniGame, _payloadProviders, _httpClientFactory);
+    }
+
+    private static async Task<HttpJsonResultData<CreateOrderResponse>> CreateVerifiedAsync(ISqlSugarClient database,
+        PurchaseOrderService service, PurchaseOrderCaller caller, PurchaseOrderIntent intent, TimeProvider clock,
+        IWeChatMiniGameOptionsProvider miniGame, IEnumerable<IPurchasePaymentPayloadProvider> providers, IHttpClientFactory clients,
+        long? expectedPrice = null)
+    {
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (policy == null || !policy.IsContractEnabled)
         {
@@ -62,7 +70,11 @@ public partial class GameOrderController
         try
         {
             var item = await ResolveItemAsync(service, policy, intent);
-            order = await service.CreateAsync(policy, intent, item, caller, _miniGame);
+            if (caller.WeChatPayerDigest != null && expectedPrice != item.AmountMinor)
+            {
+                return Error<CreateOrderResponse>(PurchaseOrderErrorCode.InvalidRequest);
+            }
+            order = await service.CreateAsync(policy, intent, item, caller, miniGame);
         }
         catch (PurchaseOrderException exception)
         {
@@ -70,7 +82,7 @@ public partial class GameOrderController
         }
 
         var snapshot = ToSnapshot<CreateOrderResponse>(order);
-        var payable = order.Status == OrderStatusEnum.Unpaid && _clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
+        var payable = order.Status == OrderStatusEnum.Unpaid && clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
         if (!payable)
         {
             return HttpJsonResultData<CreateOrderResponse>.Success(snapshot);
@@ -85,11 +97,11 @@ public partial class GameOrderController
             return paused;
         }
 
-        var provider = _payloadProviders.SingleOrDefault(candidate =>
+        var provider = providers.SingleOrDefault(candidate =>
             string.Equals(candidate.Channel, order.PayChannel, StringComparison.OrdinalIgnoreCase));
         JsonElement? payload = provider == null
             ? null
-            : await provider.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), _httpClientFactory.CreateClient(nameof(PurchaseOrderCursorCodec)), CancellationToken.None);
+            : await provider.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), clients.CreateClient(nameof(PurchaseOrderCursorCodec)), CancellationToken.None);
         if (payload == null)
         {
             // 已经持久化，返回单号供调用方核对，不能假定再次提交仍是同一单。
@@ -198,7 +210,7 @@ public partial class GameOrderController
         }
     }
 
-    private async Task<PurchaseOrderCatalogItem> ResolveItemAsync(PurchaseOrderService service, GamePurchaseOrderPolicyEntity policy, PurchaseOrderIntent intent)
+    private static async Task<PurchaseOrderCatalogItem> ResolveItemAsync(PurchaseOrderService service, GamePurchaseOrderPolicyEntity policy, PurchaseOrderIntent intent)
     {
         var catalog = await service.FindCatalogAsync(policy.ApplicationId, policy.CatalogVersion);
         if (catalog == null)

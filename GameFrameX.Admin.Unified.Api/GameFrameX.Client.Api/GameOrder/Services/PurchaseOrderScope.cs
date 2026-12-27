@@ -17,6 +17,9 @@ public sealed record PurchaseOrderScope
     /// </remarks>
     public long ApplicationId { get; init; }
 
+    /// <summary>仅来自微信玩家登录身份。原应用签名入口不设置此字段。</summary>
+    internal string? WeChatPayerDigest { get; init; }
+
     /// <summary>签名请求与登录会话共同核验的来源分包。</summary>
     public long SourcePackageId { get; init; }
 

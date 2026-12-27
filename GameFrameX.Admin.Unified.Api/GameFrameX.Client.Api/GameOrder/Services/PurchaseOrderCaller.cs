@@ -16,6 +16,12 @@ public sealed record PurchaseOrderCaller
     /// </remarks>
     public long ApplicationId { get; init; }
 
+    /// <summary>仅来自微信玩家登录身份。原应用签名入口不设置此字段。</summary>
+    internal string? ExpectedEnvironment { get; init; }
+
+    /// <summary>由服务端验证的平台身份摘要。</summary>
+    internal string? WeChatPayerDigest { get; init; }
+
     /// <summary>经签名应用校验的来源分包。</summary>
     public long SourcePackageId { get; init; }
 
@@ -64,6 +70,7 @@ public sealed record PurchaseOrderCaller
         return new PurchaseOrderScope
         {
             ApplicationId = ApplicationId,
+            WeChatPayerDigest = WeChatPayerDigest,
             SourcePackageId = SourcePackageId,
             AccountId = UserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             PlayerId = PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture),

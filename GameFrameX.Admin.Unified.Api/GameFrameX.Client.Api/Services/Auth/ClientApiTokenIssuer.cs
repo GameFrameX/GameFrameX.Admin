@@ -71,7 +71,11 @@ public sealed class ClientApiTokenIssuer
     /// <summary>
     /// 校验 Client API 访问令牌并返回账号 ID。
     /// </summary>
-    public async Task<ClientApiTokenValidationResponse> ValidateAsync(string token)
+    public Task<ClientApiTokenValidationResponse> ValidateAsync(string token) => ValidateCoreAsync(token, false);
+
+    internal Task<ClientApiTokenValidationResponse> InspectSessionAsync(string token) => ValidateCoreAsync(token, true);
+
+    private async Task<ClientApiTokenValidationResponse> ValidateCoreAsync(string token, bool distinguishExpiration)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -114,7 +118,7 @@ public sealed class ClientApiTokenIssuer
             return ClientApiTokenValidationResponse.Fail;
         }
 
-        var result = await _handler.ValidateTokenAsync(token, new TokenValidationParameters
+        var parameters = new TokenValidationParameters
         {
             ValidIssuer = ClientApiPlatformDefaults.GameLoginTicketIssuer,
             ValidAudience = ClientApiTokenAudience,
@@ -124,7 +128,17 @@ public sealed class ClientApiTokenIssuer
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = CreateSecurityKey(signingKey),
             ClockSkew = TimeSpan.FromSeconds(10),
-        });
+        };
+        var result = await _handler.ValidateTokenAsync(token, parameters);
+        var expired = distinguishExpiration && !result.IsValid && result.Exception is SecurityTokenExpiredException;
+        if (expired)
+        {
+            // 首次生命周期验证可能先于验签失败。重新完整验证，仅接受确已过期且生效时间合法的令牌。
+            parameters.LifetimeValidator = (start, end, _, policy) =>
+                end.HasValue && end.Value < DateTime.UtcNow - policy.ClockSkew &&
+                (!start.HasValue || start.Value <= end.Value);
+            result = await _handler.ValidateTokenAsync(token, parameters);
+        }
 
         if (!result.IsValid)
         {
@@ -137,7 +151,7 @@ public sealed class ClientApiTokenIssuer
                          claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Sub)?.Value;
         long.TryParse(claims.FirstOrDefault(c => c.Type == "applicationId")?.Value, out var applicationId);
         return tokenUse == ClientApiAccessTokenUse && long.TryParse(userIdText, out var userId)
-                   ? new ClientApiTokenValidationResponse(true, userId, applicationId) { SessionKeyId = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Jti)?.Value,
+                   ? new ClientApiTokenValidationResponse(!expired, userId, applicationId) { IsExpired = expired, SessionKeyId = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Jti)?.Value,
                        Provider = claims.FirstOrDefault(c => c.Type == "provider")?.Value,
                        PurchasePackageId = long.TryParse(claims.FirstOrDefault(c => c.Type == "purchasePackageId")?.Value, out var pkg) ? pkg : null }
                    : ClientApiTokenValidationResponse.Fail;

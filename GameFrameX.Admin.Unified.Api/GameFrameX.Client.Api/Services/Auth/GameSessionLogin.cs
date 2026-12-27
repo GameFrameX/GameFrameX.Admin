@@ -8,7 +8,7 @@ using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
-using GameFrameX.Payment.WechatMiniGame;
+using System.Text.Json.Serialization;
 using SqlSugar;
 
 namespace GameFrameX.Client.Api.Services.Auth;
@@ -19,34 +19,41 @@ public sealed class GameSessionLogin
     private readonly IConfiguration configuration;
     private readonly SqlSugarRepository<GameUserEntity> users;
     private readonly GameUserPasswordService passwords;
-    private readonly IWeChatMiniGameOptionsProvider options;
-    private readonly IWeChatMiniGameIdentityClient weChat;
+    private readonly IReadOnlyDictionary<string, IGameLoginProvider> providers;
     private readonly ClientApiTokenIssuer tokens;
     private readonly ApplicationPlayerProfileService profiles;
 
     public GameSessionLogin(IConfiguration configuration, SqlSugarRepository<GameUserEntity> users,
-        GameUserPasswordService passwords, IWeChatMiniGameOptionsProvider options, IWeChatMiniGameIdentityClient weChat,
+        GameUserPasswordService passwords, IEnumerable<IGameLoginProvider> providers,
         ClientApiTokenIssuer tokens, ApplicationPlayerProfileService profiles)
     {
         this.configuration = configuration;
         this.users = users;
         this.passwords = passwords;
-        this.options = options;
-        this.weChat = weChat;
+        this.providers = providers.ToDictionary(provider => provider.Name, StringComparer.Ordinal);
         this.tokens = tokens;
         this.profiles = profiles;
         database = users.AsSugarClient();
     }
     public sealed class LoginEndpoint { }
-    public sealed record LoginRequest(long PackageId, string Channel, string? Code, string? DeviceSecret, string? AccessToken);
-    public sealed record LoginResponse(string AccountId, string AccessToken);
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class LoginRequest
+    {
+        public long PackageId { get; init; }
+        public string Channel { get; init; } = string.Empty;
+        public string Provider { get; init; } = string.Empty;
+        public JsonElement Credential { get; init; }
+    }
+
+    public sealed record LoginResponse(string AccountId, string AccessToken, long ExpireTime, string ApplicationId)
+    {
+        public override string ToString() => nameof(LoginResponse);
+    }
     // 登录与角色入口的线缆统一按声明名写出，不依赖字段重命名特性。
     internal static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = null };
 
-    private const string ProviderPrefix = "GameSession/";
+    internal const string ProviderPrefix = "GameSession/";
     internal const string ConfigurationSection = "GameSessionLogin";
-    private const string WeChatChannel = "wechatminigame";
-    private const string DeviceChannel = "device";
     private readonly ISqlSugarClient database;
 
     // 独立入口避免 MVC 请求和响应正文审计记录凭证。
@@ -55,6 +62,7 @@ public sealed class GameSessionLogin
         application.MapPost("/api/GameAccount/Login", (HttpContext context, GameSessionLogin service, LoginRequest request) =>
             service.LoginAsync(context, request)).WithMetadata(new LoginEndpoint());
         GamePlayerService.Map(application);
+        Integrations.Payment.GameOrderController.MapPlayerOrders(application);
     }
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
@@ -70,8 +78,14 @@ public sealed class GameSessionLogin
         {
             return Task.FromResult(Results.Unauthorized());
         }
-        return AuthenticateAsync(context, new LoginRequest(packageId, channel, null, null, header[7..].Trim()), action);
+        return AuthenticateAsync(context, new LoginRequest
+        {
+            PackageId = packageId, Channel = channel, Provider = SessionLoginProvider.ProviderName, Credential = JsonSerializer.SerializeToElement(new SessionLoginProvider.Parameters { AccessToken = header[7..].Trim() })
+        }, action);
     }
+
+    private static bool ValidName(string name) => name is { Length: > 0 and <= 64 } &&
+        name.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '_');
 
     private async Task<IResult> AuthenticateAsync(HttpContext context, LoginRequest request,
         Func<GameLoginIdentityEntity, string, Task<IResult>>? action)
@@ -79,93 +93,105 @@ public sealed class GameSessionLogin
         context.Response.Headers.CacheControl = "no-store";
         try
         {
-            if (request.PackageId <= 0 || request.Channel is not (WeChatChannel or DeviceChannel) ||
-                new[] { request.Code, request.DeviceSecret, request.AccessToken }.Count(value => value != null) != 1)
+            if (request.PackageId <= 0 || !ValidName(request.Channel) || !ValidName(request.Provider) ||
+                request.Credential.ValueKind != JsonValueKind.Object || request.Credential.GetRawText().Length > 16384)
             {
                 return Results.BadRequest();
             }
+
             var package = request.PackageId;
-            var application = configuration.GetValue<long>($"{ConfigurationSection}:{package}:{request.Channel}");
-            if (application <= 0) { return Results.StatusCode(403); }
-            // 此映射由运维配置，包号只作索引。交叉核实主库的应用和分包。
+            var channel = request.Channel;
+            var packageSettings = configuration.GetSection($"{ConfigurationSection}:{package}");
+            var channels = packageSettings.GetSection("Channels");
+            var distribution = channels.GetSection(channel);
+            // 配置了新渠道表后只按显式允许项处理。旧配置仅开放原来的同名登录和续登。
+            var legacy = !channels.Exists();
+            if (legacy && channel is not (DeviceLoginProvider.ProviderName or WeChatMiniGameLoginProvider.ProviderName))
+            {
+                return Results.StatusCode(403);
+            }
+            var application = legacy ? packageSettings.GetValue<long>(channel) : distribution.GetValue<long>("ApplicationId");
+            bool Allowed(string name) => legacy
+                ? name == channel || name == SessionLoginProvider.ProviderName
+                : distribution.GetValue<bool>($"Providers:{name}");
+            if (application <= 0 || !providers.TryGetValue(request.Provider, out var adapter) ||
+                (action == null && !Allowed(request.Provider)))
+            {
+                return Results.StatusCode(403);
+            }
+
             context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = application;
             await new ApplicationRuntimeResolver(database).RequireAsync(context, package);
-            var scope = $"{application}:{package}:{request.Channel}";
-            var settings = request.Channel == WeChatChannel ? options.FindForPackage(application, package) : null;
-            if (request.Channel == WeChatChannel && (settings == null || string.IsNullOrWhiteSpace(settings.AppId) ||
-                string.IsNullOrWhiteSpace(settings.AppSecret))) { return Results.StatusCode(503); }
-            var prefix = $"{scope}:{settings?.AppId}:";
-            GameLoginIdentityEntity? binding;
-            if (request.AccessToken != null)
+            var proof = await adapter.VerifyAsync(application, package, request.Credential, context.RequestAborted);
+            if (proof == null) { return Results.Unauthorized(); }
+
+            var principal = proof.Session;
+            var source = request.Provider;
+            var platform = proof.PlatformId;
+            if (principal != null)
             {
-                if (request.AccessToken.Length is 0 or > 4096) { return Results.Unauthorized(); }
-                var principal = await tokens.ValidateAsync(request.AccessToken);
-                if (!principal.IsValid || principal.ApplicationId != application || principal.PurchasePackageId != package ||
-                    principal.Provider?.StartsWith(ProviderPrefix, StringComparison.Ordinal) != true)
+                // 历史会话只含摘要和随机编号，原登录方式与旧渠道同名。
+                var parts = principal.SessionKeyId!.Split('.');
+                source = parts.Length == 2 ? channel : parts.Length == 3 ? parts[2] : string.Empty;
+                if (!ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
+                    !providers.TryGetValue(source, out var original))
                 {
                     return Results.Unauthorized();
                 }
-                var subject = principal.Provider[ProviderPrefix.Length..];
+                platform = original.GetPlatformId(application, package);
+            }
+
+            // 保持历史主体摘要、D0/D1 标记和游戏服 loginScope；发行渠道只额外约束会话。
+            var scope = $"{application}:{package}:{source}:{platform}";
+            var prefix = scope + ":";
+            string SessionBinding(string subject) =>
+                Digest(prefix + subject + (source == channel ? string.Empty : ":" + channel));
+
+            GameLoginIdentityEntity? binding;
+            if (principal != null)
+            {
+                var subject = principal.Provider![ProviderPrefix.Length..];
+                if (!principal.SessionKeyId!.StartsWith(SessionBinding(subject) + ".", StringComparison.Ordinal))
+                {
+                    return Results.Unauthorized();
+                }
                 binding = await FindAsync(subject);
-                if (binding == null || binding.UserId != principal.UserId || principal.SessionKeyId?.StartsWith(Digest(prefix + subject) + ".", StringComparison.Ordinal) != true)
-                {
-                    return Results.Unauthorized();
-                }
+                if (binding == null || binding.UserId != principal.UserId) { return Results.Unauthorized(); }
             }
             else
             {
-                string credential;
-                string payer = string.Empty;
-                if (settings != null)
-                {
-                    if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 256) { return Results.BadRequest(); }
-                    WeChatMiniGameIdentityResult verified;
-                    using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted))
-                    {
-                        timeout.CancelAfter(TimeSpan.FromSeconds(7));
-                        verified = await weChat.CodeToSessionAsync(settings, request.Code, timeout.Token);
-                    }
-                    if (!verified.Success || string.IsNullOrWhiteSpace(verified.OpenId) || string.IsNullOrWhiteSpace(verified.SessionKey))
-                    {
-                        return Results.Unauthorized();
-                    }
-                    credential = verified.OpenId;
-                    payer = WeChatMiniGameSignature.PayerDigest(settings.AppId, credential);
-                }
-                else
-                {
-                    // 安装密钥或旧版随机重登令牌，禁止设备编号作为证明。
-                    if (request.DeviceSecret is not { Length: 48 or 64 } secret || !secret.All(char.IsAsciiHexDigit))
-                    {
-                        return Results.BadRequest();
-                    }
-                    credential = secret;
-                }
-                var digest = Digest(prefix + credential);
-                if (settings == null)
-                {
-                    // D0 必须由冻结清单找回旧角色。D1 是随机安装密钥，可建立新角色。
-                    digest = (credential.Length == 48 ? "D0" : "D1") + digest.Substring(2);
-                }
-                binding = await FindAsync(digest) ?? await CreateAsync(application, package, digest, payer, settings?.AppId);
+                if (string.IsNullOrWhiteSpace(proof.Subject)) { return Results.Unauthorized(); }
+                var digest = Digest(prefix + proof.Subject);
+                if (proof.DeviceMarker.Length != 0) { digest = proof.DeviceMarker + digest[2..]; }
+                binding = await FindAsync(digest) ?? await CreateAsync(application, package, digest, proof.PayerDigest, platform);
+                if (binding == null || binding.PayerDigest != proof.PayerDigest) { return Results.Unauthorized(); }
             }
             if (binding == null || binding.ApplicationId != application || binding.PackageId != package ||
                 binding.IsEnabled != true || binding.IsDeleted != false || binding.UserId <= 0 ||
-                (settings != null) != !string.IsNullOrEmpty(binding.PayerDigest))
+                (source == WeChatMiniGameLoginProvider.ProviderName) != !string.IsNullOrEmpty(binding.PayerDigest))
             {
                 return Results.Unauthorized();
             }
-            var owner = await PaymentOwnerAsync(application, binding.PayerDigest, settings?.AppId);
+            var owner = await PaymentOwnerAsync(application, binding.PayerDigest, platform);
             if (owner != null && owner != binding.UserId) { return Results.Unauthorized(); }
             await profiles.EnsureAsync(application, binding.UserId);
             var user = await database.Queryable<GameUserEntity>().SingleAsync(row => row.Id == binding.UserId);
             if (user == null || user.Status != GameUserStatus.Active) { return Results.Unauthorized(); }
-            if (action != null)
+            // 仅在验签、用途、归属和当前账号状态均通过后返回可恢复的过期标识。
+            if (principal?.IsExpired == true)
             {
-                return await action(binding, scope + ":" + settings?.AppId);
+                return Results.Json(new { Code = "TokenExpired" }, Wire, statusCode: StatusCodes.Status401Unauthorized);
             }
-            var access = await tokens.IssueAsync(user, ProviderPrefix + binding.SubjectDigest, application, Digest(prefix + binding.SubjectDigest) + "." + Guid.NewGuid().ToString("N"), package);
-            return Results.Json(new LoginResponse(user.Id.ToString(), access.Token), Wire);
+            if (action != null) { return await action(binding, scope); }
+
+            var sessionKey = SessionBinding(binding.SubjectDigest) + "." + Guid.NewGuid().ToString("N");
+            if (source != channel) { sessionKey += "." + source; }
+            var access = await tokens.IssueAsync(user, ProviderPrefix + binding.SubjectDigest, application, sessionKey, package);
+            if (proof.SavePaymentSessionAsync != null)
+            {
+                await proof.SavePaymentSessionAsync(user.Id, access.ExpireTime, context.RequestAborted);
+            }
+            return Results.Json(new LoginResponse(user.Id.ToString(), access.Token, access.ExpireTime, application.ToString(System.Globalization.CultureInfo.InvariantCulture)), Wire);
         }
         catch (BadHttpRequestException) { return Results.StatusCode(403); }
         catch (Exception) { return Results.StatusCode(503); } // 上游异常可能包含请求地址和凭证

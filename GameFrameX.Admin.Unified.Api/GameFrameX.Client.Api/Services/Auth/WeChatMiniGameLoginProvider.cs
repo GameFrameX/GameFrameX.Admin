@@ -1,0 +1,66 @@
+using GameFrameX.Payment.WechatMiniGame;
+
+namespace GameFrameX.Client.Api.Services.Auth;
+
+public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGameLoginProvider.Parameters>
+{
+    private readonly IWeChatMiniGameOptionsProvider options;
+    private readonly IWeChatMiniGameIdentityClient client;
+    private readonly IWeChatMiniGameSessionStore? sessions;
+
+    public WeChatMiniGameLoginProvider(IWeChatMiniGameOptionsProvider options, IWeChatMiniGameIdentityClient client,
+        IWeChatMiniGameSessionStore? sessions = null)
+    {
+        this.options = options;
+        this.client = client;
+        this.sessions = sessions;
+    }
+
+    public const string ProviderName = "wechatminigame";
+    public override string Name => ProviderName;
+
+    private WeChatMiniGameOptions RequireSettings(long applicationId, long packageId)
+    {
+        var settings = options.FindForPackage(applicationId, packageId);
+        if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != packageId ||
+            string.IsNullOrWhiteSpace(settings.AppId) || string.IsNullOrWhiteSpace(settings.AppSecret))
+        {
+            throw new InvalidOperationException("微信登录未配置");
+        }
+        return settings;
+    }
+
+    public override string GetPlatformId(long applicationId, long packageId) => RequireSettings(applicationId, packageId).AppId;
+
+    public sealed class Parameters
+    {
+        public string Code { get; init; } = string.Empty;
+    }
+
+    protected override bool Validate(Parameters parameters) => ValidText(parameters.Code, 256);
+
+    protected override async Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId, Parameters parameters, CancellationToken cancellation)
+    {
+        var credential = parameters.Code;
+        var settings = RequireSettings(applicationId, packageId);
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
+        {
+            timeout.CancelAfter(TimeSpan.FromSeconds(7));
+            var verified = await client.CodeToSessionAsync(settings, credential, timeout.Token);
+            if (!verified.Success || string.IsNullOrWhiteSpace(verified.OpenId) || string.IsNullOrWhiteSpace(verified.SessionKey))
+            {
+                return null;
+            }
+            return new GameLoginProof
+            {
+                Subject = verified.OpenId, PlatformId = settings.AppId,
+                // 只使用本次 code2Session 的结果，绑定账号后在可信后端加密保存，禁止再次消费 Code。
+                SavePaymentSessionAsync = sessions == null || settings.RequirePurchaseEnvelope ||
+                    !settings.Enabled ? null : (account, expires, cancellationToken) =>
+                    sessions.SaveAsync(applicationId, packageId, settings.AppId, account, verified.OpenId,
+                        verified.SessionKey, verified.UnionId ?? string.Empty, expires, cancellationToken),
+                PayerDigest = WeChatMiniGameSignature.PayerDigest(settings.AppId, verified.OpenId)
+            };
+        }
+    }
+}

@@ -137,6 +137,10 @@ public sealed class PurchaseOrderService
             var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(_database, source, out var reason);
             if (effective == null) { throw new PurchaseOrderException(PaymentErrorCode.PaymentInheritRejected, reason); }
             var scope = caller.WithEnvironment(role.IsSandbox == true ? PurchaseOrderEnvironment.Sandbox : PurchaseOrderEnvironment.Release);
+            if (caller.WeChatPayerDigest != null && (role.IsEnabled != true || caller.ExpectedEnvironment != scope.Environment))
+            {
+                throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+            }
             if (await U2PurchaseSafetyGate.IsTargetApplicationAsync(_database, caller.ApplicationId) &&
                 U2PurchaseSafetyGate.BlocksNewPurchase(item, scope.Environment))
                 { throw new PurchaseOrderException(PurchaseOrderErrorCode.PurchasePaused); }
@@ -163,6 +167,15 @@ public sealed class PurchaseOrderService
                     .Where(row => row.QualificationKey == qualificationKey && row.Status == OrderStatusEnum.Voided).ExecuteCommandAsync();
             }
 
+            if (!item.OncePerSeason && caller.WeChatPayerDigest != null)
+            {
+                // 玩家直购同一商品只允许一笔在途单。复用现有唯一占位，终态后才释放。
+                qualificationKey = PurchaseOrderCanonicalJson.Sha256Hex($"wechat-player:{scope.ApplicationId}:{scope.SourcePackageId}:{scope.AccountId}:{scope.PlayerId}:{scope.AreaId}:{scope.Environment}:{intent.ProductId}");
+                await _database.Updateable<GameOrderEntity>().SetColumns(row => row.QualificationKey == null)
+                    .Where(row => row.QualificationKey == qualificationKey && row.Status != OrderStatusEnum.Unpaid &&
+                        row.Status != OrderStatusEnum.NotShipped && row.Status != OrderStatusEnum.InitiateRefund)
+                    .ExecuteCommandAsync();
+            }
             var expiresAt = now + Math.Max(60, policy.OrderPayableSeconds);
             if (item.SeasonRequired && policy.SeasonEndAt is long seasonEnd)
                 { expiresAt = Math.Min(expiresAt, seasonEnd); }
@@ -204,6 +217,7 @@ public sealed class PurchaseOrderService
                 CatalogVersion = policy.CatalogVersion,
                 OfferKey = item.OfferKey,
                 QualificationKey = qualificationKey,
+                ChannelPayerDigest = caller.WeChatPayerDigest,
                 ProductType = item.ProductType,
                 SeasonId = seasonId,
                 SeasonStartAt = item.SeasonRequired ? policy.SeasonStartAt : null,
@@ -375,12 +389,14 @@ public sealed class PurchaseOrderService
 
     private ISugarQueryable<GameOrderEntity> ScopeQuery(PurchaseOrderScope scope)
     {
-        return _database.Queryable<GameOrderEntity>()
+        var query = _database.Queryable<GameOrderEntity>()
             .Where(order => order.IsDirectPurchase && order.ApplicationId == scope.ApplicationId
                             && order.SourcePackageId == scope.SourcePackageId
                             && order.AccountId == scope.AccountId
                             && order.PlayerId == scope.PlayerId
                             && order.AreaId == scope.AreaId);
+        return scope.WeChatPayerDigest == null ? query : query.Where(order => order.PayChannel == "wechatminigame" &&
+            order.Environment == scope.Environment && order.ChannelPayerDigest == scope.WeChatPayerDigest);
     }
 
     private static string NewPublicOrderId(long now)
