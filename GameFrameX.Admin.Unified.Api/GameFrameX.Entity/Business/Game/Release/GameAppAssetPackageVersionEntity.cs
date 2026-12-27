@@ -4,7 +4,7 @@ namespace GameFrameX.Entity.Business.Game.Release;
 
 [SugarTable(null, "客户端资源包版本")]
 [IncrementTable]
-public sealed class GameAppAssetPackageVersionEntity : EntityBasic
+public sealed class GameAppAssetPackageVersionEntity : EntityBasic, IApplicationOwnedEntity
 {
     /// <summary>业务所属应用，默认版本仅在本应用内生效。</summary>
     [SugarColumn(ColumnDescription = "应用Id")]

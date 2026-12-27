@@ -5,7 +5,7 @@ namespace GameFrameX.Entity.Log;
 /// <summary>
 /// 差异日志公共字段基类。不映射物理表，供 <see cref="SystemLogDiffEntity"/> 与 <see cref="LogDiffEntity"/> 复用字段。
 /// </summary>
-public class LogDiffFields : EntityBasic
+public class LogDiffFields : EntityBasic, IApplicationScopedLog
 {
     /// <summary>已确认的事件所属应用；未知历史行保留空值并隔离。</summary>
     [SugarColumn(ColumnDescription = "应用Id", IsNullable = true)]

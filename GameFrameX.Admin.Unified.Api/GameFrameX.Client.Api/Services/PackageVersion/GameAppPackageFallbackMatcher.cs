@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using GameFrameX.Entity.Base;
 
 namespace GameFrameX.Client.Api.Services.PackageVersion;
 
@@ -23,7 +24,7 @@ namespace GameFrameX.Client.Api.Services.PackageVersion;
 /// 具体实现类提供六级查询条件。
 /// </remarks>
 public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallbackMatcher<TRequest, TEntity>
-    where TEntity : EntityBase, new()
+    where TEntity : EntityBase, IApplicationOwnedEntity, new()
     where TRequest : class, IPackageRequest
 {
     /// <summary>
@@ -119,7 +120,7 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     /// </summary>
     private Task<TEntity> FindAsync(Expression<Func<TEntity, bool>> predicate, long applicationId)
     {
-        return Repository.AsQueryable().Where("application_id = @applicationId", new { applicationId })
+        return Repository.AsQueryable().Where(row => row.ApplicationId == applicationId)
             .Where(predicate).FirstAsync();
     }
 

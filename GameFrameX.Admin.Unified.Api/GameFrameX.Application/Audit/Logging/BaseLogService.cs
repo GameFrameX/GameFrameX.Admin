@@ -6,6 +6,7 @@ using GameFrameX.Application.Audit.Logging.Dto;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Foundation.Orm.Entity;
 using GameFrameX.Core.Service.Application;
+using GameFrameX.Entity.Log;
 
 namespace GameFrameX.Application.Audit.Logging;
 
@@ -18,8 +19,8 @@ namespace GameFrameX.Application.Audit.Logging;
 /// <typeparam name="TLog">应用日志实体</typeparam>
 /// <typeparam name="TDto">日志投影 DTO，字段与实体共享基类一致</typeparam>
 public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiController
-    where TSystemLog : EntityBase, new()
-    where TLog : EntityBase, new()
+    where TSystemLog : EntityBase, IApplicationScopedLog, new()
+    where TLog : EntityBase, IApplicationScopedLog, new()
     where TDto : class, new()
 {
     /// <summary>
@@ -60,8 +61,9 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
 
     private string ActionRoute(string action) => $"api/{GetType().Name.Replace("Service", string.Empty)}/{action}";
 
-    /// <summary>应用日志表的来源模块物理列。</summary>
-    private const string SourceModuleColumn = "source_module";
+    /// <summary>平台审计入口只读取的事件范围；应用审计入口只读取 <see cref="ApplicationScope"/>。</summary>
+    private const string GlobalScope = "Global";
+    private const string ApplicationScope = "Application";
 
     /// <summary>在 SQL 内限定可信事件及来源模块，未知记录不会进入列表或计数。</summary>
     private async Task<ISugarQueryable<TProjection>> ScopedQueryAsync<TProjection>(PageLogRequest input, string action) where TProjection : class, new()
@@ -71,15 +73,15 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         {
             await MixedScopeReadGuard.RequirePlatformAsync(SystemLogRepository.Context, ActionRoute(action));
             return QueryFiltered(SystemLogRepository, input, range)
-                .Where("event_scope = @scope AND application_id IS NULL", new { scope = "Global" }).Select<TProjection>();
+                .Where(log => log.EventScope == GlobalScope && log.ApplicationId == null).Select<TProjection>();
         }
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute(action));
         var sources = await LogRepository.AsQueryable()
-            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
-            .Select<string>(SourceModuleColumn).Distinct().ToListAsync();
+            .Where(log => log.EventScope == ApplicationScope && log.ApplicationId == applicationId)
+            .Select<string>(log => log.SourceModule!).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
         return QueryFiltered(LogRepository, input, range)
-            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
+            .Where(log => log.EventScope == ApplicationScope && log.ApplicationId == applicationId)
             .Where(BuildSourceFilter<TLog>(allowed)).Select<TProjection>();
     }
 
@@ -152,18 +154,18 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
             await MixedScopeReadGuard.RequirePlatformAsync(SystemLogRepository.Context, ActionRoute("clear"));
             return await SystemLogRepository.AsDeleteable()
                 .Where(AuditActorVisibility.For<TSystemLog>(SystemLogRepository.Context, CurrentUserContext))
-                .Where("event_scope = @scope AND application_id IS NULL", new { scope = "Global" }).ExecuteCommandAsync() > 0;
+                .Where(log => log.EventScope == GlobalScope && log.ApplicationId == null).ExecuteCommandAsync() > 0;
         }
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute("clear"));
         var sources = await LogRepository.AsQueryable()
-            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
-            .Select<string>(SourceModuleColumn).Distinct().ToListAsync();
+            .Where(log => log.EventScope == ApplicationScope && log.ApplicationId == applicationId)
+            .Select<string>(log => log.SourceModule!).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
         if (sources.Any(source => !allowed.Contains(source)))
             { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         return await LogRepository.AsDeleteable()
             .Where(AuditActorVisibility.For<TLog>(LogRepository.Context, CurrentUserContext))
-            .Where("event_scope = @scope AND application_id = @applicationId", new { scope = "Application", applicationId })
+            .Where(log => log.EventScope == ApplicationScope && log.ApplicationId == applicationId)
             .Where(BuildSourceFilter<TLog>(allowed)).ExecuteCommandAsync() > 0;
     }
 
@@ -194,7 +196,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         var searchKey = input.SearchKey?.Trim();
         return repo.AsQueryable()
                          .Where(AuditActorVisibility.For<TLog>(repo.Context, CurrentUserContext))
-                         .Where("is_deleted = @deleted", new { deleted = false })
+                         .Where(log => log.IsDeleted == false)
                          .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= timestampRange.StartTimestamp)
                          .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= timestampRange.EndTimestamp)
                          .WhereIF(!string.IsNullOrWhiteSpace(searchKey) && SearchableTextColumns.Count > 0,

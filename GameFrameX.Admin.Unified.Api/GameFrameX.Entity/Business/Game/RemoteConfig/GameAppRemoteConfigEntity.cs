@@ -4,7 +4,7 @@ namespace GameFrameX.Entity.Business.Game.RemoteConfig;
 
 [SugarTable(null, "客户端远程配置表")]
 [IncrementTable]
-public sealed class GameAppRemoteConfigEntity : EntityBasic
+public sealed class GameAppRemoteConfigEntity : EntityBasic, IApplicationOwnedEntity
 {
     /// <summary>业务所属应用，默认配置仅在本应用内生效。</summary>
     [SugarColumn(ColumnDescription = "应用Id")]

@@ -6,7 +6,7 @@ namespace GameFrameX.Entity.Log;
 /// <summary>
 /// 审计日志公共字段基类。不映射物理表，供 <see cref="SystemLogAuditEntity"/> 与 <see cref="LogAuditEntity"/> 复用字段。
 /// </summary>
-public class LogAuditFields : EntityBasic
+public class LogAuditFields : EntityBasic, IApplicationScopedLog
 {
     /// <summary>已确认的事件所属应用；未知历史行保留空值并隔离。</summary>
     [SugarColumn(ColumnDescription = "应用Id", IsNullable = true)]

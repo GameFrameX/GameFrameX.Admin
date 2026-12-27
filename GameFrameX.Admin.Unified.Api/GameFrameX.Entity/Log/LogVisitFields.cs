@@ -7,7 +7,7 @@ namespace GameFrameX.Entity.Log;
 /// 访问日志公共字段基类。不映射物理表，仅供 <see cref="SystemLogVisitEntity"/> 与 <see cref="LogVisitEntity"/> 复用字段，
 /// 避免单个 CLR 实体按运行上下文切换物理表。
 /// </summary>
-public class LogVisitFields : EntityBase
+public class LogVisitFields : EntityBase, IApplicationScopedLog
 {
     /// <summary>已确认的事件所属应用；未知历史行保留空值并隔离。</summary>
     [SugarColumn(ColumnDescription = "应用Id", IsNullable = true)]
