@@ -206,7 +206,7 @@ services:
       web-api:
         condition: service_healthy
     healthcheck:
-      # 同 web-api：容器内自连 20808 检查 /health 是否 200（探针端点已豁免 X-Proto-Ver 缺头拒绝）
+      # 同 web-api：容器内自连 20808 检查 /health 是否 200
       test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/20808; printf \"GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; read -r status <&3; [[ $$status == *\" 200 \"* ]]'"]
       interval: 30s
       timeout: 10s

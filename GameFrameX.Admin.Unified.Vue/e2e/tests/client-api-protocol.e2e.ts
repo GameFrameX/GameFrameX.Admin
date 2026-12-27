@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectOverview, navigateByMenu, shot } from './helpers';
 
-// 新单游戏 Client.Api 不再校验协议版本头，也不再读取旧作用域头；旧三头
+// 新单游戏 Client.Api 不再读取旧作用域头；旧三头
 // （GameFrameX-Tenant-Id / GameFrameX-App-Id / GameFrameX-App-Secret）在生产代码已无读取方——
 // 本用例证明：附带旧头时结果与不带时完全一致（被忽略）。
 const CLIENT_API_URL = process.env.E2E_CLIENT_API_URL;

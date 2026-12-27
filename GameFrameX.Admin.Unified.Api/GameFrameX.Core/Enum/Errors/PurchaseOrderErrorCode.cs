@@ -9,12 +9,12 @@ namespace GameFrameX.Core.Enum.Errors;
 public enum PurchaseOrderErrorCode
 {
     /// <summary>
-    /// 请求参数或协议版本无效。
+    /// 请求参数无效。
     /// </summary>
     /// <remarks>
-    /// Invalid request parameters or protocol version.
+    /// Invalid request parameters.
     /// </remarks>
-    [ErrorText("请求参数或协议版本无效", "Invalid purchase order request")]
+    [ErrorText("请求参数无效", "Invalid purchase order request")]
     InvalidRequest = 70200001,
 
     /// <summary>

@@ -527,7 +527,7 @@ test('i 广告回调配置分包选择回显且回调地址应用和分包固定
   // 缺分包段直接 404——不存在旧的多段路由形态。
   const withPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify/${FIXTURE_PACKAGE_A.id}`);
   expect(withPackage.status(), '带 packageId 的回调地址必须命中端点').toBe(601);
-  // 缺分包段直接 404：请求走到路由层验证「缺 packageId 段 → 404」，不存在协议版本头守卫。
+  // 缺分包段直接 404：请求走到路由层验证「缺 packageId 段 → 404」。
   const withoutPackage = await request.get(`${CLIENT_API}/api/GameAdWebHook/TopOnNotify`);
   expect(withoutPackage.status(), '缺 packageId 的回调地址必须 404').toBe(404);
   await shot(page, 'c406-i-adconfig-callback-url-form');
