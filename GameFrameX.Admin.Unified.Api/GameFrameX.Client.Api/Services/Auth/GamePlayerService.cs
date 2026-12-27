@@ -41,6 +41,15 @@ public sealed class GamePlayerService
     }
 
     public sealed record PlayerRequest(long PackageId, string Channel, long? PlayerId);
+
+    /// <summary>角色列表成功响应的 data。</summary>
+    public sealed record PlayerListResponse(string AccountId, string AreaId, string[] PlayerIds);
+
+    /// <summary>角色注册成功响应的 data。</summary>
+    public sealed record PlayerRegistrationResponse(string AccountId, string AreaId, string PlayerId);
+
+    /// <summary>角色登录成功响应的 data，Token 只交给游戏服握手。</summary>
+    public sealed record PlayerLoginResponse(string AccountId, string AreaId, string PlayerId, string Token);
     private sealed record RegistrationResponse(string AccountId, string PlayerId, string AreaId, string RequestId);
     private enum Operation { List, Register, Login }
 
@@ -57,14 +66,14 @@ public sealed class GamePlayerService
 
     private async Task<IResult> ExecuteAsync(GameLoginIdentityEntity identity, string scope, Operation operation, long? requested, HttpContext context)
     {
-        if (operation == Operation.Login ? requested is not > 0 : requested.HasValue) { return Results.BadRequest(); }
+        if (operation == Operation.Login ? requested is not > 0 : requested.HasValue) { return ClientApiEnvelope.BadRequest(); }
         var account = identity.UserId;
         var application = identity.ApplicationId;
         var areaId = configuration.GetValue<long>($"{GameSessionLogin.ConfigurationSection}:{identity.PackageId}:{AreaSetting}");
-        if (areaId <= 0) { return Results.StatusCode(503); }
+        if (areaId <= 0) { return ClientApiEnvelope.Unavailable(); }
         await new ApplicationRuntimeResolver(database).RequireAsync(context, identity.PackageId, areaId);
         var area = await database.Queryable<GameAreaEntity>().SingleAsync(row => row.Id == areaId && row.ApplicationId == application);
-        if (area == null || area.ServerStatus != GameServerStatus.Online) { return Results.StatusCode(503); }
+        if (area == null || area.ServerStatus != GameServerStatus.Online) { return ClientApiEnvelope.Unavailable(); }
 
         // 单分包固定区服。停用、删除或仅有其他区角色时禁止把不可用误判为首次注册。
         var roles = await database.Queryable<GameRoleEntity>().ClearFilter()
@@ -72,20 +81,20 @@ public sealed class GamePlayerService
                 .Where(server => server.Id == row.AreaId && server.ApplicationId == application).Any())
             .OrderBy(row => row.Id).ToListAsync();
         var available = roles.Where(row => row.AreaId == areaId && row.IsEnabled == true && row.IsDeleted == false && row.Id > 0).ToArray();
-        if (roles.Count != 0 && available.Length == 0) { return Results.Conflict(); }
+        if (roles.Count != 0 && available.Length == 0) { return ClientApiEnvelope.Rejected(StatusCodes.Status409Conflict, GameRoleErrorCode.RoleBanned); }
         if (operation == Operation.List)
         {
-            return Results.Json(new { AccountId = account.ToString(), AreaId = areaId.ToString(),
-                PlayerIds = available.Select(role => role.Id.ToString()).ToArray() }, Wire);
+            return ClientApiEnvelope.Success(new PlayerListResponse(account.ToString(), areaId.ToString(),
+                available.Select(role => role.Id.ToString()).ToArray()));
         }
         if (operation == Operation.Register)
         {
             var player = available.FirstOrDefault() ?? await RegisterAsync(identity, scope, area, context.RequestAborted);
-            if (player == null) { return Results.Conflict(); }
-            return Results.Json(new { AccountId = account.ToString(), AreaId = areaId.ToString(), PlayerId = player.Id.ToString() }, Wire);
+            if (player == null) { return ClientApiEnvelope.Rejected(StatusCodes.Status409Conflict, CommonErrorCode.ConcurrencyConflict); }
+            return ClientApiEnvelope.Success(new PlayerRegistrationResponse(account.ToString(), areaId.ToString(), player.Id.ToString()));
         }
         var selected = available.SingleOrDefault(row => row.Id == requested);
-        if (selected == null) { return Results.StatusCode(403); }
+        if (selected == null) { return ClientApiEnvelope.Forbidden(); }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var playerText = selected.Id.ToString();
         if (await database.Queryable<GamePenaltyEntity>().AnyAsync(row => row.ApplicationId == application &&
@@ -93,10 +102,10 @@ public sealed class GamePlayerService
             (row.ExpireTime == null || row.ExpireTime > now) && (row.AreaId == null || row.AreaId == areaId) &&
             (row.ActionType == PenaltyActionTypeEnum.Ban || row.ActionType == PenaltyActionTypeEnum.RestrictLogin)))
         {
-            return Results.StatusCode(403);
+            return ClientApiEnvelope.Rejected(StatusCodes.Status403Forbidden, GameRoleErrorCode.RoleBanned);
         }
         var token = await SignAsync(identity, scope, areaId, selected.Id, Guid.NewGuid().ToString("N"));
-        return Results.Json(new { AccountId = account.ToString(), AreaId = areaId.ToString(), PlayerId = playerText, Token = token }, Wire);
+        return ClientApiEnvelope.Success(new PlayerLoginResponse(account.ToString(), areaId.ToString(), playerText, token));
     }
 
     private async Task<GameRoleEntity?> RegisterAsync(GameLoginIdentityEntity identity, string scope, GameAreaEntity area, CancellationToken cancellation)

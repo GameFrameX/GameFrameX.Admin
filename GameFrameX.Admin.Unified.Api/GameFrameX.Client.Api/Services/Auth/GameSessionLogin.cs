@@ -79,7 +79,7 @@ public sealed class GameSessionLogin
         var header = context.Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
-            return Task.FromResult(Results.Unauthorized());
+            return Task.FromResult(ClientApiEnvelope.Unauthorized());
         }
         return AuthenticateAsync(context, new LoginRequest
         {
@@ -102,7 +102,7 @@ public sealed class GameSessionLogin
             if (request.PackageId <= 0 || !ValidName(request.Channel) || !ValidName(request.Provider) ||
                 request.Credential.ValueKind != JsonValueKind.Object || request.Credential.GetRawText().Length > 16384)
             {
-                return Results.BadRequest();
+                return ClientApiEnvelope.BadRequest();
             }
 
             var package = request.PackageId;
@@ -114,7 +114,7 @@ public sealed class GameSessionLogin
             var legacy = !channels.Exists();
             if (legacy && channel is not (DeviceLoginProvider.ProviderName or WeChatMiniGameLoginProvider.ProviderName))
             {
-                return Results.StatusCode(403);
+                return ClientApiEnvelope.Forbidden();
             }
             var application = legacy ? packageSettings.GetValue<long>(channel) : distribution.GetValue<long>("ApplicationId");
             bool Allowed(string name)
@@ -126,13 +126,13 @@ public sealed class GameSessionLogin
             if (application <= 0 || !providers.TryGetValue(request.Provider, out var adapter) ||
                 (action == null && !Allowed(request.Provider)))
             {
-                return Results.StatusCode(403);
+                return ClientApiEnvelope.Forbidden();
             }
 
             context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = application;
             await new ApplicationRuntimeResolver(database).RequireAsync(context, package);
             var proof = await adapter.VerifyAsync(application, package, request.Credential, context.RequestAborted);
-            if (proof == null) { return Results.Unauthorized(); }
+            if (proof == null) { return ClientApiEnvelope.Unauthorized(); }
 
             var principal = proof.Session;
             var source = request.Provider;
@@ -145,7 +145,7 @@ public sealed class GameSessionLogin
                 if (!ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
                     !providers.TryGetValue(source, out var original))
                 {
-                    return Results.Unauthorized();
+                    return ClientApiEnvelope.Unauthorized();
                 }
                 platform = original.GetPlatformId(application, package);
             }
@@ -164,34 +164,34 @@ public sealed class GameSessionLogin
                 var subject = principal.Provider![ProviderPrefix.Length..];
                 if (!principal.SessionKeyId!.StartsWith(SessionBinding(subject) + ".", StringComparison.Ordinal))
                 {
-                    return Results.Unauthorized();
+                    return ClientApiEnvelope.Unauthorized();
                 }
                 binding = await FindAsync(subject);
-                if (binding == null || binding.UserId != principal.UserId) { return Results.Unauthorized(); }
+                if (binding == null || binding.UserId != principal.UserId) { return ClientApiEnvelope.Unauthorized(); }
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(proof.Subject)) { return Results.Unauthorized(); }
+                if (string.IsNullOrWhiteSpace(proof.Subject)) { return ClientApiEnvelope.Unauthorized(); }
                 var digest = Digest(prefix + proof.Subject);
                 if (proof.DeviceMarker.Length != 0) { digest = proof.DeviceMarker + digest[2..]; }
                 binding = await FindAsync(digest) ?? await CreateAsync(application, package, digest, proof.PayerDigest, platform);
-                if (binding == null || binding.PayerDigest != proof.PayerDigest) { return Results.Unauthorized(); }
+                if (binding == null || binding.PayerDigest != proof.PayerDigest) { return ClientApiEnvelope.Unauthorized(); }
             }
             if (binding == null || binding.ApplicationId != application || binding.PackageId != package ||
                 binding.IsEnabled != true || binding.IsDeleted != false || binding.UserId <= 0 ||
                 (source == WeChatMiniGameLoginProvider.ProviderName) != !string.IsNullOrEmpty(binding.PayerDigest))
             {
-                return Results.Unauthorized();
+                return ClientApiEnvelope.Unauthorized();
             }
             var owner = await PaymentOwnerAsync(application, binding.PayerDigest, platform);
-            if (owner != null && owner != binding.UserId) { return Results.Unauthorized(); }
+            if (owner != null && owner != binding.UserId) { return ClientApiEnvelope.Unauthorized(); }
             await profiles.EnsureAsync(application, binding.UserId);
             var user = await database.Queryable<GameUserEntity>().SingleAsync(row => row.Id == binding.UserId);
-            if (user == null || user.Status != GameUserStatus.Active) { return Results.Unauthorized(); }
+            if (user == null || user.Status != GameUserStatus.Active) { return ClientApiEnvelope.Unauthorized(); }
             // 仅在验签、用途、归属和当前账号状态均通过后返回可恢复的过期标识。
             if (principal?.IsExpired == true)
             {
-                return Results.Json(new { Code = "TokenExpired" }, Wire, statusCode: StatusCodes.Status401Unauthorized);
+                return ClientApiEnvelope.Rejected(StatusCodes.Status401Unauthorized, AuthErrorCode.TokenExpired);
             }
             if (action != null) { return await action(binding, scope); }
 
@@ -202,10 +202,10 @@ public sealed class GameSessionLogin
             {
                 await proof.SavePaymentSessionAsync(user.Id, access.ExpireTime, context.RequestAborted);
             }
-            return Results.Json(new LoginResponse(user.Id.ToString(), access.Token, access.ExpireTime, application.ToString(System.Globalization.CultureInfo.InvariantCulture)), Wire);
+            return ClientApiEnvelope.Success(new LoginResponse(user.Id.ToString(), access.Token, access.ExpireTime, application.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
-        catch (BadHttpRequestException) { return Results.StatusCode(403); }
-        catch (Exception) { return Results.StatusCode(503); } // 上游异常可能包含请求地址和凭证
+        catch (BadHttpRequestException) { return ClientApiEnvelope.Forbidden(); }
+        catch (Exception) { return ClientApiEnvelope.Unavailable(); } // 上游异常可能包含请求地址和凭证
     }
 
     private Task<GameLoginIdentityEntity> FindAsync(string digest) =>

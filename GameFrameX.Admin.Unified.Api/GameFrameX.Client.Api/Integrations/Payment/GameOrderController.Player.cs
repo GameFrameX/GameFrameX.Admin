@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Services;
 using System.Text.Json.Serialization;
 using GameFrameX.Client.Api.GameOrder.Dto;
 using GameFrameX.Client.Api.GameOrder.Services;
@@ -52,7 +53,7 @@ public partial class GameOrderController
         if (settings == null || string.IsNullOrWhiteSpace(identity.PayerDigest) ||
             loginScope != $"{application}:{package}:{WeChatMiniGameLoginProvider.ProviderName}:{settings.AppId}")
         {
-            return Results.StatusCode(403);
+            return ClientApiEnvelope.Forbidden();
         }
 
         try
@@ -62,11 +63,11 @@ public partial class GameOrderController
             if (area != services.GetRequiredService<IConfiguration>().GetValue<long>($"GameSessionLogin:{package}:AreaId") ||
                 await new ApplicationRuntimeResolver(database).RequireAsync(context, package, area) != application)
             {
-                return Results.StatusCode(403);
+                return ClientApiEnvelope.Forbidden();
             }
             var role = await database.Queryable<GameRoleEntity>().FirstAsync(row => row.Id == player &&
                 row.UserId == identity.UserId && row.AreaId == area && row.IsEnabled == true && row.IsDeleted == false);
-            if (role == null) { return Results.StatusCode(403); }
+            if (role == null) { return ClientApiEnvelope.Forbidden(); }
             var caller = new PurchaseOrderCaller
             {
                 ApplicationId = application, SourcePackageId = package, UserId = identity.UserId,
@@ -79,12 +80,12 @@ public partial class GameOrderController
             var service = new PurchaseOrderService(database, contract, clock);
             if (operation == nameof(Create))
             {
-                if (request.Order == null || request.Cursor != null || request.OrderId != null) { return Results.BadRequest(); }
+                if (request.Order == null || request.Cursor != null || request.OrderId != null) { return ClientApiEnvelope.BadRequest(); }
                 var intent = PurchaseOrderIntentParser.Parse(request.Order);
                 if (request.ExpectedEnvironment != scope.Environment || intent.ApplicationId != application || request.Order.PackageId != package || intent.AccountId != identity.UserId ||
                     intent.PlayerId != player || intent.AreaId != area || intent.Channel != WeChatMiniGameLoginProvider.ProviderName)
                 {
-                    return Results.StatusCode(403);
+                    return ClientApiEnvelope.Forbidden();
                 }
                 var now = clock.GetUtcNow().ToUnixTimeSeconds();
                 if (await database.Queryable<GamePenaltyEntity>().AnyAsync(row => row.ApplicationId == application &&
@@ -93,36 +94,36 @@ public partial class GameOrderController
                     (row.AreaId == null || row.AreaId == area) &&
                     (row.ActionType == PenaltyActionTypeEnum.Ban || row.ActionType == PenaltyActionTypeEnum.RestrictLogin)))
                 {
-                    return Results.StatusCode(403);
+                    return ClientApiEnvelope.Rejected(StatusCodes.Status403Forbidden, GameRoleErrorCode.RoleBanned);
                 }
                 var payment = options.FindPayment(application, package, scope.Environment);
                 if (payment == null || !payment.IsUsable() || payment.AppId != settings.AppId || payment.RequirePurchaseEnvelope)
                 {
-                    return Results.StatusCode(503);
+                    return ClientApiEnvelope.Unavailable();
                 }
                 var session = await services.GetRequiredService<IWeChatMiniGameSessionStore>()
                     .FindLatestAsync(application, package, settings.AppId, identity.UserId, context.RequestAborted);
                 if (session == null || string.IsNullOrEmpty(session.OpenId) || string.IsNullOrEmpty(session.SessionKey) ||
                     WeChatMiniGameSignature.PayerDigest(settings.AppId, session.OpenId) != identity.PayerDigest)
                 {
-                    return Results.StatusCode(403);
+                    return ClientApiEnvelope.Forbidden();
                 }
                 var result = await CreateVerifiedAsync(database, service, caller, intent, clock, options,
                     services.GetServices<IPurchasePaymentPayloadProvider>(), services.GetRequiredService<IHttpClientFactory>(), request.Order.Price);
-                return Results.Json(new { code = result.Code, message = result.Message, data = result.Data }, GameSessionLogin.Wire);
+                return ClientApiEnvelope.Json(result);
             }
-            if (request.Order != null || request.ExpectedEnvironment != null) { return Results.BadRequest(); }
+            if (request.Order != null || request.ExpectedEnvironment != null) { return ClientApiEnvelope.BadRequest(); }
             if (operation == nameof(QueryOrder))
             {
-                if (request.Cursor != null || string.IsNullOrWhiteSpace(request.OrderId)) { return Results.BadRequest(); }
+                if (request.Cursor != null || string.IsNullOrWhiteSpace(request.OrderId)) { return ClientApiEnvelope.BadRequest(); }
                 var order = await service.FindVisibleAsync(scope, request.OrderId);
-                if (order == null) { return Results.NotFound(); }
-                return Results.Json(new { code = 0, data = ToSnapshot<PurchaseOrderSnapshotResponse>(order) }, GameSessionLogin.Wire);
+                if (order == null) { return ClientApiEnvelope.NotFound(); }
+                return ClientApiEnvelope.Success(ToSnapshot<PurchaseOrderSnapshotResponse>(order));
             }
-            if (request.OrderId != null || request.Cursor?.Length > 4096) { return Results.BadRequest(); }
+            if (request.OrderId != null || request.Cursor?.Length > 4096) { return ClientApiEnvelope.BadRequest(); }
             var page = await service.ListPendingAsync(scope, request.Cursor, Math.Clamp(contract.DefaultPageLimit, 1, contract.MaxPageLimit));
-            return Results.Json(new { code = 0, data = ToPageResponse(page) }, GameSessionLogin.Wire);
+            return ClientApiEnvelope.Success(ToPageResponse(page));
         }
-        catch (PurchaseOrderException) { return Results.BadRequest(); }
+        catch (PurchaseOrderException) { return ClientApiEnvelope.BadRequest(); }
     }
 }

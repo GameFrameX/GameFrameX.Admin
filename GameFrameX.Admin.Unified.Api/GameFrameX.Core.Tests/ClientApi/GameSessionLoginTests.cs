@@ -52,12 +52,12 @@ public sealed class GameSessionLoginTests
 
     private sealed class PaymentSessions : IWeChatMiniGameSessionStore
     {
-        private readonly Dictionary<(long, long, string, long), WeChatMiniGameSession> sessions = new();
+        private readonly Dictionary<StoredSession, WeChatMiniGameSession> sessions = new();
         public bool WrongPayer { get; set; }
         public Task SaveAsync(long applicationId, long packageId, string appId, long userId, string openId, string sessionKey,
             string unionId, long expiresAt, CancellationToken cancellationToken)
         {
-            sessions[(applicationId, packageId, appId, userId)] = new WeChatMiniGameSession { OpenId = openId, SessionKey = sessionKey };
+            sessions[new StoredSession(applicationId, packageId, appId, userId)] = new WeChatMiniGameSession { OpenId = openId, SessionKey = sessionKey };
             return Task.CompletedTask;
         }
 
@@ -66,9 +66,12 @@ public sealed class GameSessionLoginTests
         {
             return Task.FromResult(WrongPayer
                     ? new WeChatMiniGameSession { OpenId = "different", SessionKey = "fixture" }
-                    : sessions.GetValueOrDefault((applicationId, packageId, appId, userId)));
+                    : sessions.GetValueOrDefault(new StoredSession(applicationId, packageId, appId, userId)));
         }
     }
+
+    /// <summary>会话存储的定位键：应用、分包、小程序与玩家；记录类型保证按值相等。</summary>
+    private sealed record StoredSession(long ApplicationId, long PackageId, string MiniProgram, long UserId);
 
     private sealed class Provider : IWeChatMiniGameIdentityClient
     {
@@ -220,9 +223,23 @@ public sealed class GameSessionLoginTests
                             var body = await response.Content.ReadAsStringAsync();
                             Assert.DoesNotContain("private-session", body);
                             Assert.DoesNotContain("existing-player", body);
-                            return JsonSerializer.Deserialize<GameSessionLogin.LoginResponse>(body);
+                            using (var document = JsonDocument.Parse(body))
+                            {
+                                AssertEnvelope(document.RootElement);
+                                return document.RootElement.GetProperty("data").Deserialize<GameSessionLogin.LoginResponse>();
+                            }
                         }
                     }
+
+                    // 最小 API 统一写出 Foundation 信封：八个字段齐全，code 为整数，time 为数值。
+                    static void AssertEnvelope(JsonElement root, int code = 0)
+                    {
+                        Assert.Equal(new[] { "code", "data", "errorCode", "extras", "message", "time", "trackId", "type" },
+                            root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
+                        Assert.Equal(code, root.GetProperty("code").GetInt32());
+                        Assert.Equal(JsonValueKind.Number, root.GetProperty("time").ValueKind);
+                    }
+
                     async Task<GameSessionLogin.LoginResponse?> Submit(string provider, string credential, string channel,
                         HttpStatusCode expected = HttpStatusCode.OK)
                     {
@@ -239,9 +256,13 @@ public sealed class GameSessionLoginTests
                         {
                             Assert.Equal(expected, response.StatusCode);
                             if (!response.IsSuccessStatusCode) { return null; }
-                            var result = await response.Content.ReadFromJsonAsync<GameSessionLogin.LoginResponse>();
-                            Assert.True(result!.ExpireTime > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-                            return result;
+                            using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+                            {
+                                AssertEnvelope(document.RootElement);
+                                var result = document.RootElement.GetProperty("data").Deserialize<GameSessionLogin.LoginResponse>();
+                                Assert.True(result!.ExpireTime > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                                return result;
+                            }
                         }
                     }
 
@@ -318,7 +339,8 @@ public sealed class GameSessionLoginTests
                             using (var response = await client.SendAsync(request))
                             {
                                 Assert.Equal(expected, response.StatusCode);
-                                Assert.Equal(expired, (await response.Content.ReadAsStringAsync()).Contains("TokenExpired"));
+                                using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                                Assert.Equal(expired, body.RootElement.GetProperty("code").GetInt32() == (int)GameFrameX.Core.Enum.Errors.AuthErrorCode.TokenExpired);
                             }
                         }
                     }
@@ -344,8 +366,9 @@ public sealed class GameSessionLoginTests
                                 Assert.Equal(expected, response.StatusCode);
                                 if (!response.IsSuccessStatusCode) { return default; }
                                 var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-                                Assert.Equal(identity.AccountId, body.GetProperty("AccountId").GetString());
-                                return body;
+                                AssertEnvelope(body);
+                                Assert.Equal(identity.AccountId, body.GetProperty("data").GetProperty("AccountId").GetString());
+                                return body.GetProperty("data");
                             }
                         }
                     }
@@ -402,7 +425,10 @@ public sealed class GameSessionLoginTests
                             using (var response = await client.SendAsync(request))
                             {
                                 Assert.Equal(expected, response.StatusCode);
-                                return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<JsonElement>() : default;
+                                if (!response.IsSuccessStatusCode) { return default; }
+                                var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                                AssertEnvelope(body, body.GetProperty("code").GetInt32());
+                                return body;
                             }
                         }
                     }
