@@ -22,4 +22,10 @@ public enum OrderErrorCode
     /// </summary>
     [ErrorText("支付金额与订单不符", "Notify amount mismatch")]
     NotifyAmountMismatch = 70100003,
+
+    /// <summary>
+    /// 发货结果不明（请求可能已到达游戏服但未查到回执），只能核对回执，不能重新投递。
+    /// </summary>
+    [ErrorText("发货结果不明，只能核对回执，不能重新投递", "Delivery outcome is unknown; reconcile the receipt instead of resending")]
+    FulfillmentOutcomeUnknown = 70100004,
 }

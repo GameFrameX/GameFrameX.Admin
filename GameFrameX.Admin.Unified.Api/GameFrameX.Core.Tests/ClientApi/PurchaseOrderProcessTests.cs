@@ -128,7 +128,7 @@ public sealed class PurchaseOrderProcessTests
         }
         var exhausted = await fixture.LedgerAsync(manual);
         Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-        Assert.StartsWith("rejected: ", exhausted.FailureReason);
+        Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
         Assert.Equal(before + 4, fixture.GameServer.GrantCalls);
         Assert.Equal(0, await survivor.DispatchDueAsync("node-b"));
         Assert.Equal(FulfillmentOutcome.Review, (await survivor.DeliverAsync(manual.Id)).Outcome);

@@ -92,7 +92,8 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
                          ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "关联订单没有采购发放账本行，请到权益发货账本页处理" });
             return ledger.Id;
         });
-        await _fulfillment.ResendRowAsync(ledgerId, applicationId);
+        // 重做走账本页「重发」同一方法（重发语义）：结果不明的行被 70100004 拒绝，异常先于标记抛出，侧表行不会被标记为已受理。
+        await _fulfillment.ResendRowAsync(ledgerId, applicationId, reconcileOnly: false);
         await InMutationTransactionAsync(async () =>
         {
             var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);

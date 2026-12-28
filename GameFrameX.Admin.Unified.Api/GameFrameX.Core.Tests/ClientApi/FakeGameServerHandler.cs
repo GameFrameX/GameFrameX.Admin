@@ -40,6 +40,15 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
 
     public List<Dictionary<int, long>> SeenItems { get; } = new();
 
+    /// <summary>
+    /// 假游戏服是否按意图键幂等：true（缺省）是 FUL-DERIVE-05 落地后的目标形态，同键重投返回同一回执、不重复发放；
+    /// false 模拟真实游戏服现状（无按键幂等、无回执查询），每次投递都会实际发放并生成新回执，核对永远查不到。
+    /// </summary>
+    public bool DeduplicateByKey { get; set; } = true;
+
+    /// <summary>实际发放次数：去重模式下同一键只计一次，无去重模式等于投递请求数。断言「不得双发」以此为准。</summary>
+    public int GrantsDelivered { get; private set; }
+
     /// <summary>下一次投递请求在持久回执之后丢弃应答（模拟应答丢失）。</summary>
     public bool DropNextAckAfterPersist { get; set; }
 
@@ -139,7 +148,17 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                 return Envelope(new Dictionary<string, object?> { ["granted"] = false, ["final"] = false, ["orderId"] = orderId, ["idempotencyKey"] = key });
             }
 
-            var receipt = _receipts.GetOrAdd(key, _ => new Receipt(Guid.NewGuid().ToString("D"), _clock.GetUtcNow().ToUnixTimeSeconds()));
+            Receipt receipt;
+            if (DeduplicateByKey && _receipts.TryGetValue(key, out var existing))
+            {
+                receipt = existing;
+            }
+            else
+            {
+                receipt = new Receipt(Guid.NewGuid().ToString("D"), _clock.GetUtcNow().ToUnixTimeSeconds());
+                _receipts[key] = receipt;
+                GrantsDelivered++;
+            }
             var ack = AckOf(receipt, TamperNextAckOrderId ? "PO261217WRONGORDER00000000000" : orderId, key);
             TamperNextAckOrderId = false;
             // 回执已持久化：先执行发放后置钩子（例如此刻登记退款），再按注入丢弃应答。

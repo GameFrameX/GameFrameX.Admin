@@ -1,0 +1,341 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Core.SqlSugar;
+using GameFrameX.Core.Tests.Application;
+using GameFrameX.Core.Tests.ClientApi;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Json;
+using SqlSugar;
+
+namespace GameFrameX.Core.Tests.GameOrder;
+
+/// <summary>
+/// 「结果不明禁止再投」（2026-12-28 返修）：在真实游戏服无按键幂等、无回执查询的现状下，丢回执的订单经 overdue 再补发会双发。
+/// 这里以内购旧渠道订单（<see cref="FulfillmentTestSeed"/>）在假游戏服的「按键去重」与「无去重」两种模式下验证：
+/// 结果不明的行只核对不重投，可重投的只有明确拒绝耗尽与投递前置门失败；并发补发至多一次投递；迟到回执恰好结算一次。
+/// 网页商城一侧见 <see cref="WebShopFulfillmentTests"/>，HTTP 层的稳定错误码见 OwnerOpsParentMutationTests。
+/// </summary>
+public sealed class FulfillmentRedeliveryTests : IDisposable
+{
+    private const long OrderId = 7101;
+    private const long RoleId = 20001;
+
+    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"fulfillment_redelivery_{Guid.NewGuid():N}.db");
+    private readonly SqlSugarScope _db;
+    private readonly MutableTimeProvider _clock = new(1_800_000_000);
+    private readonly FakeGameServerHandler _gameServer;
+    private readonly FulfillmentIntentService _intents;
+    private readonly FulfillmentDispatcher _dispatcher;
+
+    public FulfillmentRedeliveryTests()
+    {
+        var config = new ConnectionConfig { ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}" };
+        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+        _db = new SqlSugarScope(config);
+        _db.Aop.DataExecuting = SqlSugarAopHelper.HandleBaseAudit;
+        _db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity, GameOrderChannelTransactionEntity>();
+        _db.CodeFirst.InitTables<GamePaymentConfigVersionEntity>();
+        _db.CodeFirst.InitTables<ApplicationEntity>();
+        ReadServiceTestAuthorization.Insert(_db, new ApplicationEntity { Id = ReadServiceTestAuthorization.ApplicationId, Name = "redelivery", Code = "redelivery", IsEnabled = true });
+        _gameServer = new FakeGameServerHandler(_clock);
+        _intents = new FulfillmentIntentService(_db, _clock);
+        _dispatcher = new FulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(_gameServer)),
+            new FulfillmentOptions { RetrySeconds = new[] { 5, 30, 120 }, ReviewAfterSeconds = 600, LeaseSeconds = 60 }, _clock, _intents);
+    }
+
+    /// <summary>a. 首投已发放但丢回执：只核对不重投，核对查到回执后结算一次；两种替身模式都恰一发放、恰一累充。</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LostAck_OnlyReconciles_AndSettlesOnce_WithSingleGrant(bool dedup)
+    {
+        _gameServer.DeduplicateByKey = dedup;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        _gameServer.DropNextAckAfterPersist = true;
+
+        var delivered = await _dispatcher.DeliverAsync(OrderId);
+
+        Assert.Equal(FulfillmentOutcome.Retry, delivered.Outcome);
+        var awaiting = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, awaiting.Status);
+        Assert.Equal(FulfillmentReasons.ReceiptUnconfirmed, awaiting.FailureReason);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(awaiting));
+
+        // 结果不明：重发被拒，只有核对可用；多轮后台接管只查询，发放次数不变。
+        var refused = await _dispatcher.RetryManuallyAsync(awaiting.Id);
+        Assert.Equal(FulfillmentOutcome.Review, refused.Outcome);
+        Assert.Contains("只能核对", refused.Message, StringComparison.Ordinal);
+        _clock.AdvanceSeconds(5);
+        Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
+        _clock.AdvanceSeconds(30);
+        Assert.Equal(0, await _dispatcher.DispatchDueAsync("worker"));
+
+        var settled = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Success, settled.Status);
+        Assert.Equal(OrderStatusEnum.Shipped, (await OrderAsync()).Status);
+        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        Assert.Equal(1, _gameServer.GrantCalls);
+        Assert.True(_gameServer.QueryCalls >= 1);
+        // 结算后再重发 / 再核对都幂等回放，不再发放。
+        Assert.Equal(FulfillmentOutcome.Settled, (await _dispatcher.RetryManuallyAsync(settled.Id)).Outcome);
+        Assert.Equal(FulfillmentOutcome.Settled, (await _dispatcher.ReconcileAsync(settled.Id, "operator")).Outcome);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+    }
+
+    /// <summary>
+    /// b. 持续丢回执（核对也查不到）：多轮核对仍恰一发放；超时转 overdue 后重发被拒；迟到回执出现后经核对恰好结算一次、不重复累充。
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PersistentAckLoss_NeverRedelivers_LateReceiptSettlesOnce(bool dedup)
+    {
+        _gameServer.DeduplicateByKey = dedup;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        _gameServer.DropNextAckAfterPersist = true;
+        await _dispatcher.DeliverAsync(OrderId);
+        // 核对阶段每轮都查无记录（回执未终局），后台接管只查询、不重投。
+        foreach (var backoff in new long[] { 5, 30, 120 })
+        {
+            _clock.AdvanceSeconds(backoff);
+            _gameServer.NextNotFinal = true;
+            Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await PurchaseAsync()).Status);
+        }
+
+        // 超过核对时限仍未查到回执：转 overdue（只核对），重发入口一律拒绝，发放次数不变。
+        _clock.AdvanceSeconds(601);
+        _gameServer.NextNotFinal = true;
+        Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
+        var overdue = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Review, overdue.Status);
+        Assert.Equal(FulfillmentReasons.Overdue, overdue.FailureReason);
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(overdue));
+        var refused = await _dispatcher.RetryManuallyAsync(overdue.Id);
+        Assert.Equal(FulfillmentOutcome.Review, refused.Outcome);
+        Assert.Equal(1, overdue.AttemptCount);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        Assert.Equal(1, _gameServer.GrantCalls);
+        Assert.Equal(OrderStatusEnum.NotShipped, (await OrderAsync()).Status);
+        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+
+        // 迟到回执：人工核对（只查回执）时游戏服才返回已发放 → 结算一次，不重复累充；再次核对幂等。
+        var reconciled = await _dispatcher.ReconcileAsync(overdue.Id, "operator");
+        Assert.Equal(FulfillmentOutcome.Settled, reconciled.Outcome);
+        Assert.Equal(FulfillmentStatusEnum.Success, (await PurchaseAsync()).Status);
+        Assert.Equal(OrderStatusEnum.Shipped, (await OrderAsync()).Status);
+        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        Assert.Equal(1, _gameServer.GrantCalls);
+        Assert.Equal(FulfillmentOutcome.Settled, (await _dispatcher.ReconcileAsync(overdue.Id, "operator")).Outcome);
+        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+    }
+
+    /// <summary>c. 人工核对不改变可操作性：overdue 行核对未查到回执仍是 overdue，后台也不会把它当到期行领取。</summary>
+    [Fact]
+    public async Task Reconcile_KeepsDisposition_WhenReceiptIsStillMissing()
+    {
+        _gameServer.DeduplicateByKey = false;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        _gameServer.DropNextAckAfterPersist = true;
+        await _dispatcher.DeliverAsync(OrderId);
+        _clock.AdvanceSeconds(601);
+        _gameServer.NextNotFinal = true;
+        await _dispatcher.DispatchDueAsync("worker");
+        var overdue = await PurchaseAsync();
+        Assert.Equal(FulfillmentReasons.Overdue, overdue.FailureReason);
+
+        // 核对：替身回未终局（查无记录），行还原为 overdue，重试时刻为空，可操作性不变。
+        _gameServer.NextNotFinal = true;
+        var reconciled = await _dispatcher.ReconcileAsync(overdue.Id, "operator");
+        Assert.Equal(FulfillmentOutcome.Review, reconciled.Outcome);
+        var restored = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Review, restored.Status);
+        Assert.Equal(FulfillmentReasons.Overdue, restored.FailureReason);
+        Assert.Null(restored.NextRetryAt);
+        Assert.Null(restored.LeaseOwner);
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(restored));
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        Assert.Equal(1, _gameServer.GrantCalls);
+        _clock.AdvanceSeconds(10_000);
+        Assert.Equal(0, await _dispatcher.DispatchDueAsync("worker"));
+    }
+
+    /// <summary>d. 结果不明的行在核对阶段前置门失败（角色被删）：只写 outcome-unknown，不写成可重投的 target-invalid，也不发放。</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GateFailureDuringReconcile_ReviewsAsOutcomeUnknown(bool dedup)
+    {
+        _gameServer.DeduplicateByKey = dedup;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        _gameServer.DropNextAckAfterPersist = true;
+        await _dispatcher.DeliverAsync(OrderId);
+        Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await PurchaseAsync()).Status);
+        await _db.Updateable<GameRoleEntity>().SetColumns(role => role.IsDeleted == true).Where(role => role.Id == RoleId).ExecuteCommandAsync();
+
+        _clock.AdvanceSeconds(5);
+        Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
+
+        var ledger = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+        Assert.Equal(FulfillmentReasons.OutcomeUnknown, ledger.FailureReason);
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(ledger));
+        Assert.Equal(FulfillmentOutcome.Review, (await _dispatcher.RetryManuallyAsync(ledger.Id)).Outcome);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        Assert.Equal(0, _gameServer.QueryCalls);
+    }
+
+    /// <summary>e. 明确拒绝：退避中的行核对未查到回执仍可投递；四次拒绝后 retry-exhausted 可重发，重发恰一次投递。</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExplicitRejection_RemainsRedeliverable_AfterReconcile_AndResendDeliversOnce(bool dedup)
+    {
+        _gameServer.DeduplicateByKey = dedup;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        _gameServer.NextBusinessCode = 1001;
+        await _dispatcher.DeliverAsync(OrderId);
+        var pending = await PurchaseAsync();
+        Assert.Equal(FulfillmentReasons.Rejected, pending.FailureReason);
+        Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(pending));
+
+        // 人工核对发放意图：替身查无记录 → 还原为退避中的发放意图，原因与重试时刻不变。
+        _gameServer.NextNotFinal = true;
+        var reconciled = await _dispatcher.ReconcileAsync(pending.Id, "operator");
+        Assert.Equal(FulfillmentOutcome.Review, reconciled.Outcome);
+        var restored = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Pending, restored.Status);
+        Assert.Equal(FulfillmentReasons.Rejected, restored.FailureReason);
+        Assert.Equal(pending.NextRetryAt, restored.NextRetryAt);
+        Assert.Equal(0, _gameServer.GrantsDelivered);
+
+        // 后台按退避重投三次都被明确拒绝：第四次后转 retry-exhausted（可重投），发放次数仍为 0。
+        foreach (var backoff in new long[] { 5, 30, 120 })
+        {
+            _clock.AdvanceSeconds(backoff);
+            _gameServer.NextBusinessCode = 1001;
+            Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
+        }
+
+        var exhausted = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
+        Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
+        Assert.Equal(4, exhausted.AttemptCount);
+        Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(exhausted));
+        Assert.Equal(4, _gameServer.GrantCalls);
+        Assert.Equal(0, _gameServer.GrantsDelivered);
+
+        _gameServer.NextBusinessCode = null;
+        var settled = await _dispatcher.RetryManuallyAsync(exhausted.Id);
+        Assert.True(settled.IsSettled);
+        Assert.Equal(FulfillmentStatusEnum.Success, (await PurchaseAsync()).Status);
+        Assert.Equal(OrderStatusEnum.Shipped, (await OrderAsync()).Status);
+        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(5, _gameServer.GrantCalls);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+    }
+
+    /// <summary>f. 并发 resend 同一行至多一次投递：条件更新仲裁，只有一方复位并投递，另一方按已入账或忙回放。</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConcurrentResend_DeliversAtMostOnce(bool dedup)
+    {
+        _gameServer.DeduplicateByKey = dedup;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        var ledger = await _intents.EnsurePurchaseIntentAsync(await OrderAsync());
+        await _db.Updateable<GameOrderFulfillmentEntity>()
+            .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.Review, FailureReason = FulfillmentReasons.RetryExhausted, NextRetryAt = null, AttemptCount = 4 })
+            .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
+        _gameServer.AfterGrant = () => Task.Delay(300);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => _dispatcher.RetryManuallyAsync(ledger.Id)));
+
+        Assert.Equal(1, _gameServer.GrantCalls);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        Assert.Equal(FulfillmentStatusEnum.Success, (await PurchaseAsync()).Status);
+        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.All(results, result => Assert.Contains(result.Outcome, new[] { FulfillmentOutcome.Settled, FulfillmentOutcome.Review, FulfillmentOutcome.Busy }));
+    }
+
+    /// <summary>原因清单封闭：三类待人工原因互不重叠并覆盖全部待人工原因码，分类口径固定，未登记原因按只核对处理。</summary>
+    [Fact]
+    public void ReasonCatalog_ClassifiesEveryCode()
+    {
+        var reviewSets = FulfillmentReasons.RedeliverableReviewReasons.Concat(FulfillmentReasons.ReconcileOnlyReviewReasons).Concat(FulfillmentReasons.BlockedReviewReasons).ToList();
+        Assert.Equal(reviewSets.Count, reviewSets.Distinct().Count());
+        Assert.Equal(12, reviewSets.Count);
+
+        GameOrderFulfillmentEntity Row(FulfillmentStatusEnum status, string? reason) => new() { Status = status, FailureReason = reason ?? string.Empty, Type = FulfillmentTypeEnum.Purchase };
+        Assert.Equal(FulfillmentReasons.Disposition.Settled, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Success, null)));
+        Assert.Equal(FulfillmentReasons.Disposition.Settled, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Voided, FulfillmentReasons.OrderAlreadyShipped)));
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.AwaitingReceipt, FulfillmentReasons.ReceiptUnconfirmed)));
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.InFlight, null)));
+        Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Pending, null)));
+        Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Pending, FulfillmentReasons.Rejected)));
+        foreach (var code in FulfillmentReasons.RedeliverableReviewReasons) { Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Review, code))); }
+        foreach (var code in FulfillmentReasons.ReconcileOnlyReviewReasons) { Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Review, code))); }
+        foreach (var code in FulfillmentReasons.BlockedReviewReasons) { Assert.Equal(FulfillmentReasons.Disposition.Blocked, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Review, code))); }
+        // 未登记的原因按只核对处理（宁可少发不可双发）。
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Review, "something-new")));
+        Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Review, null)));
+    }
+
+    /// <summary>③ 快照摘要：旧快照（无摘要）与摘要不一致的内容都转 grant-spec-unverified，不发出任何道具标识；内容恢复已验证后可重发。</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
+    public async Task UnverifiedSnapshot_ReviewsWithoutDelivery_UntilContentIsVerified(string grantDigest)
+    {
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        // 旧网页商城快照：道具 Id 存的是商品主键 941500777，没有建单方摘要（或摘要对不上）。
+        var legacy = JsonHelper.Serialize(new GameFrameX.Client.Api.GameWebShop.Dto.PlayerCreateOrderResponse
+        {
+            RoleId = RoleId, Sku = 941500777, Amount = 100, IsNeedPay = true,
+            RewardsItem = new List<GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse> { new() { Id = 941500777, Count = 1 } },
+        });
+        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, legacy, grantDigest);
+        Assert.False(FulfillmentItems.IsVerified(await OrderAsync()));
+
+        var result = await _dispatcher.DeliverAsync(OrderId);
+
+        Assert.Equal(FulfillmentOutcome.Review, result.Outcome);
+        var ledger = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+        Assert.Equal(FulfillmentReasons.GrantSpecUnverified, ledger.FailureReason);
+        Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(ledger));
+        Assert.Equal(0, _gameServer.GrantCalls);
+        Assert.Empty(_gameServer.SeenItems);
+        Assert.Equal("[]", ledger.ItemsJson);
+
+        // 内容改回已验证快照（摘要同源计算）后人工补发照常结算，道具 Id 是快照里的值。
+        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, FulfillmentTestSeed.Content, FulfillmentItems.Sha256Hex(FulfillmentTestSeed.Content));
+        Assert.True(FulfillmentItems.IsVerified(await OrderAsync()));
+        Assert.True((await _dispatcher.RetryManuallyAsync(ledger.Id)).IsSettled);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+        var deliveredItems = Assert.Single(_gameServer.SeenItems);
+        var deliveredItem = Assert.Single(deliveredItems);
+        Assert.Equal(1, deliveredItem.Key);
+        Assert.Equal(10, deliveredItem.Value);
+    }
+
+    private Task<GameOrderFulfillmentEntity> PurchaseAsync() => _intents.FindPurchaseAsync(ReadServiceTestAuthorization.ApplicationId, OrderId)!;
+
+    private Task<GameOrderEntity> OrderAsync() => _db.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == OrderId);
+
+    private Task<GameRoleEntity> RoleAsync() => _db.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == RoleId);
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
+    }
+}

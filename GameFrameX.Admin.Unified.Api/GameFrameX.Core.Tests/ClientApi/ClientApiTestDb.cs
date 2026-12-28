@@ -1,4 +1,5 @@
 using GameFrameX.Core.Tests.Application;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Core.Cache;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Core.Middleware;
@@ -423,6 +424,18 @@ internal sealed class ClientApiTestDb : IDisposable
     public GameOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", OrderStatusEnum status = OrderStatusEnum.Unpaid, decimal amount = 100m, long sku = 1, string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
     {
         InitBusinessTables(typeof(GameOrderEntity));
+        // 奖励快照与建单方摘要同源计算，投递器只放行摘要一致的快照。
+        var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
+        {
+            RoleId = roleId,
+            Sku = sku,
+            Amount = (uint)amount,
+            IsNeedPay = true,
+            RewardsItem = new List<PropertyItemResponse>
+            {
+                new() { Id = 1, ItemId = 1, Count = 1, },
+            },
+        });
         var entity = WithBasic(new GameOrderEntity
         {
             Id = orderId,
@@ -432,17 +445,8 @@ internal sealed class ClientApiTestDb : IDisposable
             Status = status,
             PlayerId = roleId.ToString(),
             Amount = (uint)amount,
-            Content = JsonHelper.Serialize(new PlayerCreateOrderResponse
-            {
-                RoleId = roleId,
-                Sku = sku,
-                Amount = (uint)amount,
-                IsNeedPay = true,
-                RewardsItem = new List<PropertyItemResponse>
-                {
-                    new() { Id = 1, ItemId = 1, Count = 1, },
-                },
-            }),
+            Content = content,
+            GrantDigest = FulfillmentItems.Sha256Hex(content),
             AreaId = areaId,
             OrderId = orderProviderId ?? $"provider-{orderId}",
             Sku = sku,

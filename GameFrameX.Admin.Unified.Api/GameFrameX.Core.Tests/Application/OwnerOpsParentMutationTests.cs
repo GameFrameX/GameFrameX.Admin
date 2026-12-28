@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Net;
 using System.Globalization;
 using System.Text.Json;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Application.ServerCenter.Online;
@@ -43,7 +45,7 @@ public sealed class OwnerOpsParentMutationTests
             var buttons = new List<long>();
             long next = 780000;
             foreach (var group in new[] { "gameRole:add,update,delete,updateToSandBox,updateToUnSandBox,sync",
-                         "gamePenaltyAppeal:add,update,delete,review", "gameWebShopOrder:update,delete,redo",
+                         "gamePenaltyAppeal:add,update,delete,review", "gameWebShopOrder:update,delete,redo", "gameOrderFulfillment:resend",
                          "gameRedeemCodeUseRecord:update,delete", "gameOnlineConfigRollout:publish,rollback" })
             {
                 var parts = group.Split(':');
@@ -189,7 +191,7 @@ public sealed class OwnerOpsParentMutationTests
                 var db = fixture.Database.Db;
                 var a = await Parents(db, fixture.ApplicationA, remote.Url);
                 var shop = await Insert(db, new GameWebShopEntity { ApplicationId = fixture.ApplicationA, Name = "shop", ItemJson = "[]" });
-                // 关联订单：已认领未发货的网页商城订单，采购账本行已转人工，等待人工补发。
+                // 关联订单：已认领未发货的网页商城订单，采购账本行「明确拒绝耗尽」转人工（可重投），等待人工补发。
                 var paid = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop);
                 var order = paid.Order;
                 var ledger = paid.Ledger;
@@ -199,7 +201,7 @@ public sealed class OwnerOpsParentMutationTests
                 {
                     ApplicationId = fixture.ApplicationA, SourcePackageId = (await Package(db, fixture.ApplicationA)).Id, EffectivePackageId = (await Package(db, fixture.ApplicationA)).Id,
                     AreaId = a.Area.Id, PlayerId = a.Role.Id.ToString(), AccountId = "77", OrderId = "shop-unledgred",
-                    Amount = 100, Status = OrderStatusEnum.NotShipped, Content = JsonSerializer.Serialize(new { RewardsItem = new[] { new { Id = 1, Count = 1 } } }), PayChannel = "网页支付",
+                    Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.Sha256Hex(Snapshot()), PayChannel = "网页支付",
                 });
                 var unledgred = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = "shop-unledgred" });
                 using (var client = fixture.CreateClient())
@@ -212,7 +214,7 @@ public sealed class OwnerOpsParentMutationTests
                     using (var success = await Redo(orderRow))
                     {
                         await Success(success);
-                        // 与账本页「重发」同一服务方法：转人工的采购行复位重投恰一次，订单已发货、累充入账、失败单标记已补发。
+                        // 与账本页「重发」同一服务方法：明确拒绝耗尽的采购行复位重投恰一次，订单已发货、累充入账、失败单标记已补发。
                         Assert.Equal(1, remote.Calls);
                         Assert.Equal(FulfillmentStatusEnum.Success, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(ledger.Id)).Status);
                         Assert.Equal(OrderStatusEnum.Shipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(order.Id)).Status);
@@ -228,6 +230,18 @@ public sealed class OwnerOpsParentMutationTests
                     using (var missingLedger = await Redo(unledgred))
                     { await AssertPointsToLedgerPage(missingLedger); }
                     Assert.Equal(1, remote.Calls);
+                    // 结果不明（超时未查到回执）的行：重做被 70100004 拒绝，不请求游戏服，账本行、订单、累充与侧表标记都不变。
+                    var paidUnknown = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop, "overdue");
+                    var unknownRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = paidUnknown.Order.OrderId, Reason = "overdue" });
+                    using (var unknown = await Redo(unknownRow))
+                    {
+                        await AssertOutcomeUnknown(unknown); Assert.Equal(1, remote.Calls);
+                        var row = await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(paidUnknown.Ledger.Id);
+                        Assert.Equal(FulfillmentStatusEnum.Review, row.Status); Assert.Equal("overdue", row.FailureReason); Assert.Equal(4, row.AttemptCount);
+                        Assert.Equal(OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(paidUnknown.Order.Id)).Status);
+                        Assert.False((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(unknownRow.Id)).OrderStatus);
+                    }
+                    Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
                     // 跨应用：B 的失败单不能被 A 的操作员重做；B 自己的操作员重做成功且只动 B 的订单、账本与角色。
                     var b = await Parents(db, fixture.ApplicationB, remote.Url);
                     var shopB = await Insert(db, new GameWebShopEntity { ApplicationId = fixture.ApplicationB, Name = "other-shop", ItemJson = "[]" });
@@ -249,30 +263,47 @@ public sealed class OwnerOpsParentMutationTests
                         Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(b.Role.Id)).AllRecharge);
                         Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
                     }
-                    // 结果未知（对端中断）：账本行转待核对、订单与累充不变；重做按已受理标记，后续由账本页核对而不是再次重做。
+                    // 合法重发后对端中断：账本行转待核对、订单与累充不变，重做按已受理标记；该行从此只能核对，再经账本页重发会被 70100004 拒绝。
                     remote.Unknown = true;
-                    var paidUnknown = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop);
-                    var unknownOrder = paidUnknown.Order;
-                    var unknownLedger = paidUnknown.Ledger;
-                    var unknownRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = unknownOrder.OrderId, Reason = "second" });
-                    using (var unknown = await Redo(unknownRow))
+                    var paidInterrupted = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop);
+                    var interruptedRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = paidInterrupted.Order.OrderId, Reason = "second" });
+                    using (var interrupted = await Redo(interruptedRow))
                     {
-                        await Success(unknown); Assert.Equal(3, remote.Calls);
-                        Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(unknownLedger.Id)).Status);
-                        Assert.Equal(OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(unknownOrder.Id)).Status);
+                        await Success(interrupted); Assert.Equal(3, remote.Calls);
+                        Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(paidInterrupted.Ledger.Id)).Status);
+                        Assert.Equal(OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(paidInterrupted.Order.Id)).Status);
                         Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
-                        Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(unknownRow.Id)).OrderStatus);
+                        Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(interruptedRow.Id)).OrderStatus);
                     }
-                    using (var afterUnknown = await Redo(unknownRow))
+                    using (var afterUnknown = await Redo(interruptedRow))
                     { Assert.NotEqual(HttpStatusCode.OK, afterUnknown.StatusCode); Assert.Equal(3, remote.Calls); }
+                    using (var ledgerResend = await fixture.SendAsync(client, "api/gameOrderFulfillment/resend", AuthorizationPipelineDatabase.Member, new { id = paidInterrupted.Ledger.Id, reason = "结果不明禁止重投" }, applicationId: fixture.ApplicationA))
+                    { await AssertOutcomeUnknown(ledgerResend); Assert.Equal(3, remote.Calls); }
                 }
             }
         }
         finally { await fixture.DisposeAsync(); }
     }
 
-    /// <summary>网页商城已认领未发货订单及其转人工的采购账本行（账本键沿用公开单号）。</summary>
-    private static async Task<PaidShopOrder> InsertPaidShopOrder(ISqlSugarClient db, long application, AreaAndRole parents, GameWebShopEntity shop)
+    /// <summary>结果不明的行被重发 / 重做拒绝：稳定错误码 70100004，消息说明只能核对。</summary>
+    private static async Task AssertOutcomeUnknown(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+        var root = JsonSerializer.Deserialize<JsonElement>(body);
+        Assert.Equal((int)OrderErrorCode.FulfillmentOutcomeUnknown, root.GetProperty("code").GetInt32());
+        var message = global::System.Text.RegularExpressions.Regex.Replace(root.GetProperty("message").GetString()!, @"\\u([0-9A-Fa-f]{4})", match => ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString());
+        Assert.Contains("只能核对", message, StringComparison.Ordinal);
+    }
+
+    /// <summary>与 Buy 同口径的奖励快照原文。</summary>
+    private static string Snapshot()
+    {
+        return JsonSerializer.Serialize(new { RewardsItem = new[] { new { Id = 1, Count = 1 } } });
+    }
+
+    /// <summary>网页商城已认领未发货订单及其转人工的采购账本行（账本键沿用公开单号）；原因缺省为明确拒绝耗尽（可重传）。</summary>
+    private static async Task<PaidShopOrder> InsertPaidShopOrder(ISqlSugarClient db, long application, AreaAndRole parents, GameWebShopEntity shop, string reason = "retry-exhausted")
     {
         var publicId = "shop-" + Guid.NewGuid().ToString("N");
         // PostgreSQL 上订单的分包列有正数 CHECK 与 (application_id, 分包) 组合外键：按应用登记一张真实分包。
@@ -281,14 +312,14 @@ public sealed class OwnerOpsParentMutationTests
         {
             ApplicationId = application, SourcePackageId = package.Id, EffectivePackageId = package.Id,
             AreaId = parents.Area.Id, PlayerId = parents.Role.Id.ToString(), AccountId = "77", OrderId = publicId,
-            Amount = 100, Status = OrderStatusEnum.NotShipped, Content = JsonSerializer.Serialize(new { RewardsItem = new[] { new { Id = 1, Count = 1 } } }),
+            Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.Sha256Hex(Snapshot()),
             PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, Sku = shop.Id,
         });
         var ledger = await Insert(db, new GameOrderFulfillmentEntity
         {
             ApplicationId = application, OrderId = order.Id, PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, Sku = shop.Id,
             PlayerId = parents.Role.Id.ToString(), AreaId = parents.Area.Id, AccountId = "77", Amount = 100, ItemsJson = "[]", Type = FulfillmentTypeEnum.Purchase,
-            Status = FulfillmentStatusEnum.Review, FailureReason = "overdue", IdempotencyKey = "purchase:" + application + ":" + publicId, AttemptCount = 4,
+            Status = FulfillmentStatusEnum.Review, FailureReason = reason, IdempotencyKey = "purchase:" + application + ":" + publicId, AttemptCount = 4,
         });
         return new PaidShopOrder(order, ledger);
     }

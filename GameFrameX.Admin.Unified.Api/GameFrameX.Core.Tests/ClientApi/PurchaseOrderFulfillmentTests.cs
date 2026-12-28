@@ -395,8 +395,8 @@ public sealed class PurchaseOrderFulfillmentTests
                 Assert.Equal(attempts, fixture.GameServer.GrantCalls);
                 Assert.Equal(attempts, ledger.AttemptCount);
                 Assert.Equal(FulfillmentStatusEnum.Pending, ledger.Status);
-                Assert.StartsWith("rejected: ", ledger.FailureReason);
-                Assert.Contains("injected", ledger.FailureReason);
+                Assert.Equal(FulfillmentReasons.Rejected, ledger.FailureReason);
+                Assert.Contains("injected", ledger.ReceiverReceipt);
                 Assert.Equal(fixture.Clock.UnixSeconds + delay, ledger.NextRetryAt);
                 fixture.Clock.AdvanceSeconds(delay);
             }
@@ -404,8 +404,8 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             var exhausted = await fixture.LedgerAsync(order);
             Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-            Assert.StartsWith("rejected: ", exhausted.FailureReason);
-            Assert.Contains("injected", exhausted.FailureReason);
+            Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
+            Assert.Contains("injected", exhausted.ReceiverReceipt);
             Assert.Equal(4, exhausted.AttemptCount);
             Assert.Null(exhausted.NextRetryAt);
             Assert.Equal(4, fixture.GameServer.GrantCalls);
@@ -422,7 +422,7 @@ public sealed class PurchaseOrderFulfillmentTests
             var onceMore = await fixture.LedgerAsync(order);
             Assert.Equal(5, onceMore.AttemptCount);
             Assert.Equal(FulfillmentStatusEnum.Review, onceMore.Status);
-            Assert.StartsWith("rejected: ", onceMore.FailureReason);
+            Assert.Equal(FulfillmentReasons.RetryExhausted, onceMore.FailureReason);
             Assert.Null(onceMore.NextRetryAt);
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             Assert.Equal(5, fixture.GameServer.GrantCalls);
@@ -436,7 +436,7 @@ public sealed class PurchaseOrderFulfillmentTests
     }
 
     [Fact]
-    public async Task ManualRetry_ResetsAnyReviewRow_ExceptRefundFreeze()
+    public async Task ManualRetry_NeverResendsUnknownOutcomeRows_ReconcileSettlesOnce_WhenReceiptTurnsCorrect()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
@@ -445,31 +445,37 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             var ledger = await fixture.LedgerAsync(order);
             Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
-            Assert.Equal("receipt-mismatch", ledger.FailureReason);
+            Assert.Equal(FulfillmentReasons.ReceiptMismatch, ledger.FailureReason);
+            Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(ledger));
 
-            // 错回执转人工的行允许人工补发；回执错在游戏服一侧，补发拿到同一回执仍不能入账。
-            fixture.GameServer.TamperNextAckOrderId = true;
-            var mismatchedAgain = await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
-            Assert.Equal(FulfillmentOutcome.Review, mismatchedAgain.Outcome);
-            Assert.Equal("receipt-mismatch", (await fixture.LedgerAsync(order)).FailureReason);
-            Assert.Equal(2, fixture.GameServer.GrantCalls);
-            fixture.GameServer.ClearReceipts();
-            var settled = await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
+            // 错回执属于结果不明（请求已到达游戏服）：人工补发被拒且不再投递，只允许核对。
+            var refused = await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal(FulfillmentOutcome.Review, refused.Outcome);
+            Assert.Contains("只能核对", refused.Message, StringComparison.Ordinal);
+            Assert.Equal(FulfillmentReasons.ReceiptMismatch, (await fixture.LedgerAsync(order)).FailureReason);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.GrantsDelivered);
+
+            // 核对只查回执：查询路径回的是真实回执（错回执只出现在投递应答上），核对恰好结算一次，不重复投递、不重复累充。
+            var settled = await fixture.Dispatcher.ReconcileAsync(ledger.Id, "operator");
             Assert.True(settled.IsSettled);
-            Assert.Equal(3, (await fixture.LedgerAsync(order)).AttemptCount);
+            Assert.Equal(1, (await fixture.LedgerAsync(order)).AttemptCount);
             Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
-            Assert.Equal(3, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.GrantsDelivered);
+            // 夹具按沙盒确认支付：沙盒订单不累充，结算一次也不会把累充从 0 改变。
+            Assert.Equal(0, (await fixture.RoleAsync(PurchaseOrderTestContext.PlayerId)).AllRecharge ?? 0);
 
             // 退款冻结的行不能通过补发绕过：补发不改变账本行，也不投递。
             // 第二笔单用可重复购买的商品，避免被同赛季一次性权益的在途占位拒绝。
             var frozen = await fixture.CreatePaidOrderAsync(600, "100001");
             await fixture.Refunds.RequestAsync(frozen, "player-request", 0);
             var frozenLedger = await fixture.LedgerAsync(frozen);
-            var refused = await fixture.Dispatcher.RetryManuallyAsync(frozenLedger.Id);
-            Assert.Equal(FulfillmentOutcome.Review, refused.Outcome);
+            var frozenRefused = await fixture.Dispatcher.RetryManuallyAsync(frozenLedger.Id);
+            Assert.Equal(FulfillmentOutcome.Review, frozenRefused.Outcome);
             Assert.Equal(frozenLedger.Status, (await fixture.LedgerAsync(frozen)).Status);
-            Assert.Equal("refund-freeze", (await fixture.LedgerAsync(frozen)).FailureReason);
-            Assert.Equal(3, fixture.GameServer.GrantCalls);
+            Assert.Equal(FulfillmentReasons.RefundFreeze, (await fixture.LedgerAsync(frozen)).FailureReason);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
         }
     }
 
@@ -487,10 +493,11 @@ public sealed class PurchaseOrderFulfillmentTests
 
             // 人工补偿没有自动重投：一次明确拒绝即转人工。
             Assert.Equal(FulfillmentOutcome.Review, result.Outcome);
-            Assert.StartsWith("rejected: ", result.Message);
+            Assert.StartsWith("游戏服明确拒绝：", result.Message);
+            Assert.Contains("injected", result.Message);
             var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == compensate.Id);
             Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
-            Assert.StartsWith("rejected: ", ledger.FailureReason);
+            Assert.Equal(FulfillmentReasons.RetryExhausted, ledger.FailureReason);
             Assert.Equal(1, ledger.AttemptCount);
             Assert.Null(ledger.NextRetryAt);
             Assert.Equal(2, fixture.GameServer.GrantCalls);

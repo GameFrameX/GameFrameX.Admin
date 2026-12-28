@@ -177,33 +177,71 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 重新发货（高风险）。重试耗尽转人工的发放意图复位后立即投递一次；待核对或投递中租约过期的意图立即按键核对回执。
+    /// 重发 / 核对（高风险）。缺省为重发：只对可重投的待人工行（投递前置门失败、明确拒绝耗尽）复位原意图并投递一次；
+    /// 结果不明的行（待核对、投递中、超时未查到回执、回执不符）返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改任何状态。
+    /// <paramref name="input"/>.ReconcileOnly 为 true 时只按键查询回执、绝不投递，无论账本行处于什么状态。
     /// 动作结果由账本行状态决定，不按订单来源分流。
     /// </summary>
+    /// <param name="input">账本主键、操作原因与是否只核对。</param>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Resend")]
     public async Task<FulfillmentActionResponse> ResendAsync(FulfillmentActionRequest input)
     {
-        return await ResendRowAsync(input.Id, await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/resend"));
+        return await ResendRowAsync(input.Id, await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/resend"), input.ReconcileOnly);
     }
 
     /// <summary>
-    /// 账本行补发的唯一实现，账本页「重发」与网页商城失败单「重做」共用：按当前应用逐层校验账本行及其订单归属后，
-    /// 重试耗尽转人工的采购行复位重投一次，其余行立即推进（待核对或投递中租约过期只按键核对，不重投）。
+    /// 账本行人工动作的唯一实现，账本页「重发 / 核对」与网页商城失败单「重做」共用：按当前应用逐层校验账本行及其订单归属后，
+    /// 再投判定只取 <see cref="FulfillmentReasons.Classify"/>：可重投的待人工行复位重投一次、发放意图立即投递；
+    /// 结果不明的行重发时抛 OrderErrorCode.FulfillmentOutcomeUnknown（不改状态），核对时只查回执；不可操作的行按业务错误返回。
     /// 调用方必须先完成各自端点的授权并传入当前应用。
     /// </summary>
     /// <param name="ledgerId">账本行主键。</param>
     /// <param name="applicationId">调用方端点授权得到的当前应用。</param>
-    internal async Task<FulfillmentActionResponse> ResendRowAsync(long ledgerId, long applicationId)
+    /// <param name="reconcileOnly">true 只核对回执；false 为重发语义。</param>
+    internal async Task<FulfillmentActionResponse> ResendRowAsync(long ledgerId, long applicationId, bool reconcileOnly)
     {
         var ledger = await Repository.GetFirstAsync(row => row.Id == ledgerId && row.IsDeleted == false)
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var order = await RequireOwnedOrderAsync(ledger, applicationId);
-        var result = ledger.Type == FulfillmentTypeEnum.Purchase && ledger.Status == FulfillmentStatusEnum.Review
-            ? await _dispatcher.RetryManuallyAsync(ledger.Id)
-            : await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker);
-        EnsureAccepted(result);
+        if (reconcileOnly)
+        {
+            EnsureReconciled(await _dispatcher.ReconcileAsync(ledger.Id, FulfillmentDispatcher.InlineWorker));
+            return new FulfillmentActionResponse { OrderId = order.Id, Type = ledger.Type };
+        }
+
+        switch (FulfillmentReasons.Classify(ledger))
+        {
+            case FulfillmentReasons.Disposition.Redeliverable:
+                EnsureAccepted(ledger.Status == FulfillmentStatusEnum.Review
+                    ? await _dispatcher.RetryManuallyAsync(ledger.Id)
+                    : await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker));
+                break;
+            case FulfillmentReasons.Disposition.Settled:
+                EnsureAccepted(await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker));
+                break;
+            case FulfillmentReasons.Disposition.ReconcileOnly:
+                // 结果不明：请求可能已到达游戏服，再投会双发；不改任何状态。
+                throw BusinessError.Oh(OrderErrorCode.FulfillmentOutcomeUnknown);
+            default:
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = ledger.Type == FulfillmentTypeEnum.Compensate ? "人工补偿行不复位，需要时另起一次补偿" : "退款冻结或订单缺失的账本行不允许补发" });
+        }
+
         return new FulfillmentActionResponse { OrderId = order.Id, Type = ledger.Type };
+    }
+
+    /// <summary>核对只查回执：查到终局回执即入账；仍不明（未查到回执、回执不符、被其他持有者占用）按结果不明或并发冲突返回，账本行可操作性不变。</summary>
+    private static void EnsureReconciled(FulfillmentResult result)
+    {
+        if (result.Outcome == FulfillmentOutcome.Busy)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+        }
+
+        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.NotDue)
+        {
+            throw BusinessError.Oh(OrderErrorCode.FulfillmentOutcomeUnknown);
+        }
     }
 
     /// <summary>人工履约只接受账本主键：端点授权后按当前应用逐层校验账本及关联订单归属。</summary>

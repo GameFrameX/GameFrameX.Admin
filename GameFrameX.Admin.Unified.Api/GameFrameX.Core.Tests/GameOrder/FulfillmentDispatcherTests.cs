@@ -164,7 +164,9 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(FulfillmentOutcome.Rejected, rejected.Outcome);
         var pending = await PurchaseAsync();
         Assert.Equal(FulfillmentStatusEnum.Pending, pending.Status);
-        Assert.Equal("rejected: injected", pending.FailureReason);
+        Assert.Equal(FulfillmentReasons.Rejected, pending.FailureReason);
+        Assert.StartsWith("游戏服明确拒绝：", rejected.Message);
+        Assert.Contains("injected", pending.ReceiverReceipt);
         Assert.Equal(1, pending.AttemptCount);
         Assert.Equal(_clock.UnixSeconds + 5, pending.NextRetryAt);
         Assert.Equal(_clock.UnixSeconds, pending.FirstAttemptAt);
@@ -190,7 +192,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
         var exhausted = await PurchaseAsync();
         Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-        Assert.StartsWith("rejected: ", exhausted.FailureReason);
+        Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
         Assert.Equal(4, exhausted.AttemptCount);
         Assert.Null(exhausted.NextRetryAt);
         Assert.Equal(OrderStatusEnum.NotShipped, (await OrderAsync()).Status);
@@ -218,7 +220,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(FulfillmentOutcome.Review, rejected.Outcome);
         var again = await PurchaseAsync();
         Assert.Equal(FulfillmentStatusEnum.Review, again.Status);
-        Assert.StartsWith("rejected: ", again.FailureReason);
+        Assert.Equal(FulfillmentReasons.RetryExhausted, again.FailureReason);
         Assert.Equal(5, again.AttemptCount);
 
         var settled = await _dispatcher.RetryManuallyAsync(ledger.Id);
@@ -259,8 +261,10 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     [Theory]
     [InlineData("payment-unverified")]
     [InlineData("target-invalid")]
-    [InlineData("receipt-mismatch")]
-    public async Task RetryManuallyAsync_OnOtherReviewReasons_RetriesOriginalIntentAfterCauseFixed(string reason)
+    [InlineData("grant-spec-invalid")]
+    [InlineData("grant-spec-unverified")]
+    [InlineData("retry-exhausted")]
+    public async Task RetryManuallyAsync_OnRedeliverableReviewReasons_RetriesOriginalIntentAfterCauseFixed(string reason)
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId, providerTransactionId: "");
         await _dispatcher.DeliverAsync(OrderId);
@@ -279,6 +283,34 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(FulfillmentStatusEnum.Success, (await PurchaseAsync()).Status);
         Assert.Equal(ledger.IdempotencyKey, (await PurchaseAsync()).IdempotencyKey);
         Assert.Equal(1, _gameServer.GrantCalls);
+    }
+
+    /// <summary>结果不明的原因（超时未查到回执、回执不符、核对阶段前置门失败）与未登记原因：补发一律拒绝，账本行与发放次数不变。</summary>
+    [Theory]
+    [InlineData("overdue")]
+    [InlineData("receipt-mismatch")]
+    [InlineData("outcome-unknown")]
+    [InlineData("unregistered-reason")]
+    public async Task RetryManuallyAsync_OnUnknownOutcomeReasons_IsRefusedWithoutDelivery(string reason)
+    {
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId, providerTransactionId: "");
+        await _dispatcher.DeliverAsync(OrderId);
+        var ledger = await PurchaseAsync();
+        await _db.Updateable<GameOrderEntity>().SetColumns(row => row.ProviderTransactionId == "txn-7001").Where(row => row.Id == OrderId).ExecuteCommandAsync();
+        await ChannelTransactionRecorder.EnsureConfirmedForLegacyAsync(_db, await OrderAsync(), 0);
+        await _db.Updateable<GameOrderFulfillmentEntity>()
+            .SetColumns(row => new GameOrderFulfillmentEntity { FailureReason = reason, AttemptCount = 1 })
+            .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
+
+        var result = await _dispatcher.RetryManuallyAsync(ledger.Id);
+
+        Assert.Equal(FulfillmentOutcome.Review, result.Outcome);
+        var current = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Review, current.Status);
+        Assert.Equal(reason, current.FailureReason);
+        Assert.Null(current.NextRetryAt);
+        Assert.Equal(0, _gameServer.GrantCalls);
+        Assert.Equal(OrderStatusEnum.NotShipped, (await OrderAsync()).Status);
     }
 
     [Fact]
@@ -327,7 +359,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     [Theory]
     [InlineData(FulfillmentStatusEnum.InFlight, null, "purchase-in-progress")]
     [InlineData(FulfillmentStatusEnum.AwaitingReceipt, "receipt-unconfirmed", "purchase-in-progress")]
-    [InlineData(FulfillmentStatusEnum.Review, "rejected: injected", "purchase-review")]
+    [InlineData(FulfillmentStatusEnum.Review, "retry-exhausted", "purchase-review")]
     public async Task CompensateIntent_WhilePurchaseRowActiveOrExhausted_IsRejected(FulfillmentStatusEnum status, string? reason, string code)
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
@@ -536,6 +568,11 @@ internal static class FulfillmentTestSeed
             Gender = false, AvatarFrame = 0, AllRecharge = 0, OnlineTime = 0,
         }).ExecuteCommandAsync();
 
+        var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
+        {
+            RoleId = roleId, Sku = 30001, Amount = 100, IsNeedPay = true,
+            RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
+        });
         await db.Insertable(new GameOrderEntity
         {
             ApplicationId = applicationId, Id = orderId, CreatedId = 1, CreatedTime = now, CreatedName = "test", UpdateCount = 0, UpdateTime = now,
@@ -544,13 +581,24 @@ internal static class FulfillmentTestSeed
             Channel = "channel", PayChannel = "google", Platform = "android", IsSandbox = isSandbox, IsDirectPurchase = isDirect, AdventureSuffix = string.Empty,
             RoleRegisterTime = now, AppleTransactionId = string.Empty, AppleOriginalTransactionId = string.Empty, AppleReceiptEnvironment = string.Empty, AppleVerifiedTime = now,
             ProviderTransactionId = providerTransactionId, PaidAt = now, Currency = "CNY",
-            Content = JsonHelper.Serialize(new PlayerCreateOrderResponse
-            {
-                RoleId = roleId, Sku = 30001, Amount = 100, IsNeedPay = true,
-                RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
-            }),
+            Content = content,
+            GrantDigest = FulfillmentItems.Sha256Hex(content),
         }).ExecuteCommandAsync();
     }
+
+    /// <summary>改写订单快照：内容与摘要分别指定（摘要缺省置空），用于模拟旧快照或摘要不一致。</summary>
+    public static async Task RewriteContentAsync(ISqlSugarClient db, long orderId, string content, string grantDigest = "")
+    {
+        await db.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity { Content = content, GrantDigest = grantDigest })
+            .Where(row => row.Id == orderId).ExecuteCommandAsync();
+    }
+
+    /// <summary>已验证奖励快照原文（与 <see cref="SeedAsync"/> 缺省角色一致），配合 <see cref="RewriteContentAsync"/> 把订单改回可发放内容。</summary>
+    public static string Content { get; } = JsonHelper.Serialize(new PlayerCreateOrderResponse
+    {
+        RoleId = 20001, Sku = 30001, Amount = 100, IsNeedPay = true,
+        RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
+    });
 
     /// <summary>直连订单的已确认渠道流水（正常由支付确认事务写入）。</summary>
     public static async Task SeedConfirmedTransactionAsync(ISqlSugarClient db, long orderId)
