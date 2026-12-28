@@ -1,11 +1,12 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.Services;
-using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Payment.WechatMiniGame;
@@ -485,12 +486,12 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
         return value[..^1] + (value.EndsWith("0", StringComparison.Ordinal) ? "1" : "0");
     }
 
-    private static GameOrderController Controller(ClientApiTestDb db, WeChatMiniGameOptions options)
+    private static GamePlayerOrderController Controller(ClientApiTestDb db, WeChatMiniGameOptions options)
     {
         return WeChatMiniGameDeliveryTests.CallbackController(db, options: options);
     }
 
-    private static async Task<Reply> NotifyAsync(GameOrderController controller, string body, string query)
+    private static async Task<Reply> NotifyAsync(GamePlayerOrderController controller, string body, string query)
     {
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Method = "POST";

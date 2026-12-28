@@ -1,9 +1,9 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder;
-using GameFrameX.Client.Api.GameOrder.Dto;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Tests.GameApi;
 using GameFrameX.Entity.Business.Game;
@@ -111,7 +111,7 @@ internal static class PurchaseOrderTestContext
         }
     }
 
-    internal static GameOrderController CreateController(
+    internal static GamePlayerOrderController CreateController(
         ClientApiTestDb db,
         IEnumerable<IPurchasePaymentPayloadProvider>? payloadProviders = null,
         TimeProvider? clock = null,
@@ -142,7 +142,7 @@ internal static class PurchaseOrderTestContext
         var effectiveClock = clock ?? TimeProvider.System;
         var intents = new FulfillmentIntentService(db.MainDb, effectiveClock);
         var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), effectiveClock, intents);
-        var controller = new GameOrderController(
+        var controller = new GamePlayerOrderController(
             db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false),
             dispatcher,
             new FulfillmentRefundService(db.MainDb, intents, dispatcher, effectiveClock),

@@ -1,4 +1,4 @@
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Payment.Abstract;
 using System.Net;
 using System.Net.Http.Headers;
@@ -408,7 +408,7 @@ public sealed class GameSessionLoginTests
                         string? orderId = null, HttpStatusCode expected = HttpStatusCode.OK, string role = "501",
                         long app = 12001, string? ownerId = null, long price = 600, string area = "901", long package = 701, string environment = "release")
                     {
-                        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayerOrder/" + operation))
+                        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayerOrder/" + operation + "WithSession"))
                         {
                             if (account != null) { request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", account.AccessToken); }
                             request.Content = JsonContent.Create(new

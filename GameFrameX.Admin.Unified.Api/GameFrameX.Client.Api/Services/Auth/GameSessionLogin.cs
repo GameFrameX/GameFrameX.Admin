@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Application.PlayerCenter.GameUser;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GameUser;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Core.Middleware;
@@ -65,7 +65,7 @@ public sealed class GameSessionLogin
         application.MapPost("/api/GameAccount/Login", (HttpContext context, GameSessionLogin service, LoginRequest request) =>
             service.LoginAsync(context, request)).WithMetadata(new LoginEndpoint());
         GamePlayerService.Map(application);
-        Integrations.Payment.GameOrderController.MapPlayerOrders(application);
+        GamePlayerOrder.GamePlayerOrderController.MapPlayerOrders(application);
     }
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

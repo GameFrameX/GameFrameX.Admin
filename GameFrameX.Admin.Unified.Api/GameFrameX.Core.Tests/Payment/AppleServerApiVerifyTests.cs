@@ -6,7 +6,7 @@ using System.Text;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Json;
-using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Payment.Abstract;

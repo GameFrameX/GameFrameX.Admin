@@ -1,7 +1,7 @@
 using GameFrameX.Client.Api.Integrations.Payment;
 using System.Globalization;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Abstract.Interface;
 using GameFrameX.Payment.Apple.Models;

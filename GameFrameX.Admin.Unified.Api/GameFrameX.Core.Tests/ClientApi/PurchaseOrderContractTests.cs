@@ -1,13 +1,16 @@
+using System.Reflection;
+using GameFrameX.Client.Api.GamePlayerOrder;
+using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Core.Bootstrap;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Http;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Tests.SqlSugar;
@@ -555,7 +558,7 @@ public sealed class PurchaseOrderContractTests
             {
                 db.InitBusinessTables(typeof(GamePurchaseSignatureNonceEntity));
                 var request = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-                var action = new Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor { ControllerName = "GameOrder", ActionName = nameof(GameFrameX.Client.Api.Integrations.Payment.GameOrderController.QueryOrder) };
+                var action = new Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor { ControllerTypeInfo = typeof(GamePlayerOrderController).GetTypeInfo(), ActionName = nameof(GamePlayerOrderController.QueryOrder) };
                 request.SetEndpoint(new Microsoft.AspNetCore.Http.Endpoint(null, new Microsoft.AspNetCore.Http.EndpointMetadataCollection(action), "fixture"));
                 // HttpContextAccessor uses AsyncLocal; set the scope in each independent caller.
                 var expires = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600;

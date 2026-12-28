@@ -43,5 +43,5 @@ namespace 统一 `GameFrameX.Client.Api.Integrations.<Category>`（Dto 用 `.Dto
 
 ## 已有类别
 
-- `Payment/`（迁入，2026-08-12）：`GameOrderController`（下单 + 各渠道 webhook）+ `PaymentChannel*` 编排 + `PaymentOptionSettingProvider` + `PaymentWebhookPolicy`。
+- `Payment/`（迁入，2026-08-12）：`PaymentChannel*` 编排 + `PaymentOptionSettingProvider` + `PaymentWebhookPolicy`。订单控制器及渠道回调分部位于 `../GamePlayerOrder/`。
 - `Ad/`（迁入， provider 模式）：`GameAdWebHookController` + `GameAdRewardService`（通用流程）+ `IAdCallbackHandler`（TopOn / AdMob / UnityAds 各 Handler）+ `AdCallbackFactory`。加平台 = 加 Handler + 一行 DI 注册，Service 不动。

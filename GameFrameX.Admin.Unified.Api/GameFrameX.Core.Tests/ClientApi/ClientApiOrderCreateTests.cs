@@ -7,8 +7,8 @@ using GameFrameX.Core.SignatureAuth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using GameFrameX.Client.Api.GameOrder;
-using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Entity.Business.Game;
 
 namespace GameFrameX.Core.Tests.ClientApi;
@@ -81,14 +81,14 @@ public sealed class ClientApiOrderCreateTests
         }
     }
 
-    private static async Task<JsonElement> SubmitSignedAsync(GameOrderController controller, ClientApiTestDb database,
+    private static async Task<JsonElement> SubmitSignedAsync(GamePlayerOrderController controller, ClientApiTestDb database,
         CreateOrderRequest request, string scenario)
     {
         var context = controller.HttpContext;
         context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
         Assert.True(string.IsNullOrEmpty(context.Request.Headers.Authorization));
         context.Request.Method = "POST";
-        context.Request.Path = "/api/GameOrder/Create";
+        context.Request.Path = "/api/GamePlayerOrder/Create";
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var keyIdentifier = "player-test-" + database.TestApplication.Id;
         var key = database.MainDb.Queryable<AppSignatureKeyEntity>().Single(row => row.Kid == keyIdentifier);

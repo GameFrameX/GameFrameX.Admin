@@ -1,4 +1,4 @@
-/** 已知支付渠道 → 后端 GameOrderController 公开回调 action 的 lowerCamelCase URL 段。 */
+/** 已知支付渠道 → 后端 GamePlayerOrderController 公开回调 action 的 lowerCamelCase URL 段。 */
 export const NOTIFY_ACTION_MAP: Record<string, string> = {
   wechat: 'notifyWeChatPay',
   wechatminigame: 'notifyGoodsDelivery',

@@ -14,7 +14,7 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Extensions;
 using GameFrameX.Foundation.Utility.DistributedSystem.Snowflake;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using Microsoft.Extensions.Options;
 
 namespace GameFrameX.Client.Api.GameWebShop;

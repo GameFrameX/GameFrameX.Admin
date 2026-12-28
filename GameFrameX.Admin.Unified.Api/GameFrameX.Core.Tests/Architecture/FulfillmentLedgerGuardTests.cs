@@ -22,7 +22,7 @@ public sealed class FulfillmentLedgerGuardTests
     {
         "GameFrameX.Application/CommerceCenter/GameOrder/", "GameFrameX.Application/CommerceCenter/GameOrderFulfillment/",
         "GameFrameX.Application/CommerceCenter/GameWebShop/", "GameFrameX.Application/CommerceCenter/GameWebShopOrder/",
-        "GameFrameX.Client.Api/GameOrder/", "GameFrameX.Client.Api/GameWebShop/", "GameFrameX.Client.Api/Integrations/Payment/",
+        "GameFrameX.Client.Api/GamePlayerOrder/", "GameFrameX.Client.Api/GameWebShop/", "GameFrameX.Client.Api/Integrations/Payment/",
     };
 
     private static readonly string[] GameServerDeliveryRoutes = { "post_mail", "req_player_send_item", "query_player_send_item", "req_player_refund_order" };

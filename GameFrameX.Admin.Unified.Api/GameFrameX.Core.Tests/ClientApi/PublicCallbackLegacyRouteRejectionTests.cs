@@ -49,10 +49,15 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
 
     [Theory]
     [InlineData("POST", "/api/GameOrder/NotifyAliPay")]
+    [InlineData("POST", "/api/GamePlayerOrder/NotifyAliPay")]
     [InlineData("POST", "/api/GameOrder/NotifyApple")]
+    [InlineData("POST", "/api/GamePlayerOrder/NotifyApple")]
     [InlineData("POST", "/api/GameOrder/NotifyGoogle")]
+    [InlineData("POST", "/api/GamePlayerOrder/NotifyGoogle")]
     [InlineData("POST", "/api/GameOrder/NotifyWeChatPay")]
+    [InlineData("POST", "/api/GamePlayerOrder/NotifyWeChatPay")]
     [InlineData("POST", "/api/GameOrder/NotifyXsolla")]
+    [InlineData("POST", "/api/GamePlayerOrder/NotifyXsolla")]
     [InlineData("GET", "/api/GameWebShop/NotifyWebShop")]
     public async Task PaymentCallback_MultipleApplicationsRequirePackageRoute(string method, string path)
     {

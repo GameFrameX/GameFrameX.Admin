@@ -1289,7 +1289,7 @@ public class GameUserController : BaseController<GameUserEntity>
 
     /// <summary>并发首次建档的判定：档案唯一冲突，或该冲突在 PostgreSQL 事务内遗留的中止状态。</summary>
     private static bool IsConcurrentProfileCreation(Exception exception)
-        => GameOrder.Services.PurchaseOrderService.IsUniqueViolation(exception)
+        => GamePlayerOrder.Services.PurchaseOrderService.IsUniqueViolation(exception)
            || exception.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" };
 
     /// <summary>公开标识重登须持有同一玩家、同一签发应用且仍有效的源会话；密码登录可独立在目标应用认证。源会话快照登记到登录事务，提交前以版本条件确认未被并发禁用或删除。</summary>

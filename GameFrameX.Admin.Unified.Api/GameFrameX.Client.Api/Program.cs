@@ -1,4 +1,4 @@
-using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
@@ -14,7 +14,7 @@ using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Client.Api.Services.Email;
-using GameFrameX.Client.Api.GameOrder;
+using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Client.Api.GameAppVersion.Dto;
 using GameFrameX.Client.Api.RemoteConfig.Dto;
@@ -149,7 +149,7 @@ internal static class Program
         builder.Services.AddHostHealthChecks();
 
         builder.Services.AddScoped<IWeChatMiniGameSessionStore, WeChatMiniGameSessionStore>();
-        builder.Services.AddGameOrder(builder.Configuration);
+        builder.Services.AddGamePlayerOrder(builder.Configuration);
 
         // Swagger 注册与暴露统一用配置开关（与 Web.Api 一致）：开发环境默认开，生产/Docker 用 Swagger:Enabled（环境变量 Swagger__Enabled）开启。
         var enableSwagger = builder.Environment.IsHostSwaggerEnabled(builder.Configuration);

@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services.PublicCallback;
@@ -98,7 +99,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyAliPay_ValidSignatureShipsOrderOnce()
+    public async Task GamePlayerOrder_NotifyAliPay_ValidSignatureShipsOrderOnce()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -143,7 +144,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                         services.AddSingleton<global::SqlSugar.ISqlSugarClient>(db.MainDb);
                         services.AddSingleton<PublicCallbackRouteResolver>();
                         services.AddSingleton(controller);
-                        services.AddControllers().AddApplicationPart(typeof(GameOrderController).Assembly).AddControllersAsServices();
+                        services.AddControllers().AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
                     });
                     web.Configure(app =>
                     {
@@ -157,7 +158,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     {
                         foreach (var action in new[] { "NotifyAliPay", "NotifyApple", "NotifyGoogle", "NotifyWeChatPay", "NotifyXsolla", "NotifyGoodsDelivery", "NotifyWebShop" })
                         {
-                            foreach (var url in new[] { $"/6001/{action}", $"/api/GameOrder/{action}/6001", $"/api/v1/GameOrder/{action}/6001",
+                            foreach (var url in new[] { $"/6001/{action}", $"/api/GameOrder/{action}/6001", $"/api/GamePlayerOrder/{action}/6001", $"/api/v1/GameOrder/{action}/6001",
                                          $"/api/{db.TestApplication.Id}/6001/{action}", $"/v1/{db.TestApplication.Id}/6001/{action}", $"/{action}/6001" })
                             {
                                 using (var rejected = await client.PostAsync(url, null))
@@ -202,7 +203,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyAliPay_RejectsInvalidSignature()
+    public async Task GamePlayerOrder_NotifyAliPay_RejectsInvalidSignature()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -231,7 +232,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GameOrder_NotifyXsolla_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
+    public async Task GamePlayerOrder_NotifyXsolla_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
         using (var db = new ClientApiTestDb())
         {
@@ -268,7 +269,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyXsolla_RejectsMissingSignature()
+    public async Task GamePlayerOrder_NotifyXsolla_RejectsMissingSignature()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -288,7 +289,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GameOrder_NotifyGoogle_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
+    public async Task GamePlayerOrder_NotifyGoogle_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
         using (var db = new ClientApiTestDb())
         {
@@ -335,7 +336,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyGoogle_RejectsInvalidPushJwt()
+    public async Task GamePlayerOrder_NotifyGoogle_RejectsInvalidPushJwt()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -358,7 +359,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GameOrder_NotifyApple_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
+    public async Task GamePlayerOrder_NotifyApple_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
         using (var db = new ClientApiTestDb())
         {
@@ -412,7 +413,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyApple_RejectsInvalidBody()
+    public async Task GamePlayerOrder_NotifyApple_RejectsInvalidBody()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -454,7 +455,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         }
     }
 
-    private static GameOrderController CreateController(
+    private static GamePlayerOrderController CreateController(
         ClientApiTestDb db,
         HttpMessageHandler handler,
         IPaymentChannelFactory factory,
@@ -466,7 +467,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         // 回调内联发货与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
-        return new GameOrderController(
+        return new GamePlayerOrderController(
             db.Repository<GameOrderEntity>(),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
@@ -475,9 +476,9 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             factory,
             authenticator ?? new TestGooglePubSubPushAuthenticator(false),
             googlePurchaseService ?? new TestGooglePlayPurchaseService(null),
-            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions()),
-            TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GameOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
-            new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderContractOptions()),
+            TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
+            new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 
@@ -491,7 +492,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => new GameOrderEntity { AccountId = "1001", SourcePackageId = 6001, EffectivePackageId = 6001 }).Where(x => x.Id == orderId).ExecuteCommand();
     }
 
-    private static void AttachQuery(GameOrderController controller, ClientApiTestDb db, Dictionary<string, string> query)
+    private static void AttachQuery(GamePlayerOrderController controller, ClientApiTestDb db, Dictionary<string, string> query)
     {
         var context = db.CreateHttpContext(6001);
         context.Response.Body = new MemoryStream();
@@ -501,7 +502,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         controller.ControllerContext = new ControllerContext { HttpContext = context, };
     }
 
-    private static void AttachBody(GameOrderController controller, ClientApiTestDb db, string body)
+    private static void AttachBody(GamePlayerOrderController controller, ClientApiTestDb db, string body)
     {
         var context = db.CreateHttpContext(6001);
         context.Response.Body = new MemoryStream();
@@ -828,9 +829,9 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     {
                         using (var appleMaterial = AppleJwsTestMaterial.Create())
                         {
-                            GameOrderController Prepare(ClientApiTestDb connection)
+                            GamePlayerOrderController Prepare(ClientApiTestDb connection)
                             {
-                                GameOrderController controller;
+                                GamePlayerOrderController controller;
                                 if (channel == "alipay")
                                 {
                                     controller = CreateController(connection, handler, CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
@@ -988,7 +989,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         Assert.Equal(1, handler.GameServer.ReceiptCount);
                                         Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single().AllRecharge);
 
-                                        async Task<object> Notify(GameOrderController controller) => channel switch
+                                        async Task<object> Notify(GamePlayerOrderController controller) => channel switch
                                         {
                                             "alipay" => await controller.NotifyAliPay(),
                                             "google" => await controller.NotifyGoogle(),

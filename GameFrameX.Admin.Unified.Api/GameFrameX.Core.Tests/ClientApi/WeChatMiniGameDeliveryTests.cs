@@ -1,4 +1,5 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using Serilog;
@@ -6,8 +7,8 @@ using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.Services;
-using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
@@ -142,7 +143,7 @@ public sealed class WeChatMiniGameDeliveryTests
                 using (var sink = new LoggerConfiguration().MinimumLevel.Warning().WriteTo.File(file).CreateLogger())
                 { using (var factory = LoggerFactory.Create(builder => builder.AddSerilog(sink)))
                 {
-                    var logger = factory.CreateLogger<GameOrderController>();
+                    var logger = factory.CreateLogger<GamePlayerOrderController>();
                     foreach (var id in ids.Append(ids[0]))
                     {
                         var push = BuildDeliveryPush(order, false, false, outTradeNo: id);
@@ -325,7 +326,7 @@ public sealed class WeChatMiniGameDeliveryTests
     }
 
     internal static async Task<Reply> NotifyAsync(ClientApiTestDb db, string body, string timestamp, string nonce, string signature,
-        Microsoft.Extensions.Logging.ILogger<GameOrderController>? logger = null)
+        Microsoft.Extensions.Logging.ILogger<GamePlayerOrderController>? logger = null)
     {
         var controller = CallbackController(db, logger);
         var httpContext = new DefaultHttpContext();
@@ -345,14 +346,14 @@ public sealed class WeChatMiniGameDeliveryTests
         }
     }
 
-    internal static GameOrderController CallbackController(ClientApiTestDb db,
-        Microsoft.Extensions.Logging.ILogger<GameOrderController>? logger = null, WeChatMiniGameOptions? options = null, HttpMessageHandler? gameServer = null)
+    internal static GamePlayerOrderController CallbackController(ClientApiTestDb db,
+        Microsoft.Extensions.Logging.ILogger<GamePlayerOrderController>? logger = null, WeChatMiniGameOptions? options = null, HttpMessageHandler? gameServer = null)
     {
         // 回调内联投递与后台循环共用同一账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var handler = gameServer ?? new ClientApiRecordingHttpHandler();
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
-        return new GameOrderController(db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false), dispatcher,
+        return new GamePlayerOrderController(db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false), dispatcher,
             new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System), null!, null!, null!, Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(),
             Microsoft.Extensions.Options.Options.Create(new PurchaseOrderContractOptions()), TimeProvider.System, new ClientApiTestHttpClientFactory(handler),
             new StubOptionsProvider(options ?? Options(applicationId: db.TestApplication.Id)),

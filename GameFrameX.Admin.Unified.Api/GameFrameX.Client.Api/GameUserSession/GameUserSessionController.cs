@@ -145,7 +145,7 @@ public class GameUserSessionController : BaseController
                 await _userRepository.Context.Ado.RollbackTranAsync();
                 throw;
             }
-        }, failure => GameOrder.Services.PurchaseOrderService.IsUniqueViolation(failure)
+        }, failure => GamePlayerOrder.Services.PurchaseOrderService.IsUniqueViolation(failure)
                        || failure.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" });
     }
 

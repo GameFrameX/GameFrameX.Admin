@@ -1,8 +1,8 @@
 using GameFrameX.Client.Api.Integrations.Payment;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder;
-using GameFrameX.Client.Api.GameOrder.Dto;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 
@@ -283,7 +283,7 @@ public sealed class PurchaseOrderListPendingTests
         };
     }
 
-    private static async Task<PageView> PageAsync(GameOrderController controller, ListPendingPurchaseOrdersRequest request)
+    private static async Task<PageView> PageAsync(GamePlayerOrderController controller, ListPendingPurchaseOrdersRequest request)
     {
         var root = ClientApiResultReader.Read(await controller.ListPendingOrders(request));
         Assert.Equal(0, ClientApiResultReader.Code(root));
@@ -293,7 +293,7 @@ public sealed class PurchaseOrderListPendingTests
         return new PageView(data, data.GetProperty("AsOf").GetInt64(), ids, next.ValueKind == JsonValueKind.Null ? null : next.GetString());
     }
 
-    private static async Task<List<string>> CreateCurrencyOrdersAsync(ClientApiTestDb db, GameOrderController controller, int count)
+    private static async Task<List<string>> CreateCurrencyOrdersAsync(ClientApiTestDb db, GamePlayerOrderController controller, int count)
     {
         var ids = new List<string>();
         for (var index = 1; index <= count; index++)

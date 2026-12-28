@@ -1,4 +1,4 @@
-using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 
 namespace GameFrameX.Client.Api.Services.PayVerification;
 

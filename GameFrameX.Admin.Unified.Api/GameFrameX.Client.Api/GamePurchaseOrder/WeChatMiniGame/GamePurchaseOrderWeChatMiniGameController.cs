@@ -1,5 +1,5 @@
 using System.Globalization;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Core.Middleware;

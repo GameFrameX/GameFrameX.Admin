@@ -1,6 +1,6 @@
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.Dto;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 

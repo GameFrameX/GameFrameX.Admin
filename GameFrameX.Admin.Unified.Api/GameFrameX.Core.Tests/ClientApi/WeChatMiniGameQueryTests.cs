@@ -1,9 +1,9 @@
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Payment.WechatMiniGame;
 using Microsoft.AspNetCore.WebUtilities;
 

@@ -1,5 +1,5 @@
 using GameFrameX.Client.Api.Integrations.Payment;
-using GameFrameX.Client.Api.GameOrder;
+using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.GameLoginTicketKey;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameAnnouncement;
@@ -108,9 +108,9 @@ public sealed class ThreeHostApiRoutingContractTests
     [InlineData(typeof(GameUserController), nameof(GameUserController.WeChatLogin), "POST", null)]
     [InlineData(typeof(GameAnnouncementController), nameof(GameAnnouncementController.List), "GET", null)]
     [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
-    [InlineData(typeof(GameOrderController), nameof(GameOrderController.Create), "POST", null)]
-    [InlineData(typeof(GameOrderController), nameof(GameOrderController.QueryOrder), "POST", null)]
-    [InlineData(typeof(GameOrderController), nameof(GameOrderController.ListPendingOrders), "POST", null)]
+    [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.Create), "POST", null)]
+    [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.QueryOrder), "POST", null)]
+    [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.ListPendingOrders), "POST", null)]
     [InlineData(typeof(GameLoginTicketKeyController), nameof(GameLoginTicketKeyController.PublicKeys), "GET", null)]
     [InlineData(typeof(FeatureSwitchSyncController), nameof(FeatureSwitchSyncController.Sync), "POST", null)]
     [InlineData(typeof(PackageBuildReportController), nameof(PackageBuildReportController.Report), "POST", null)]

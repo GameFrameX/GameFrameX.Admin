@@ -47,7 +47,7 @@ public sealed class ClientApiEndpointCoverageTests
                 var key = $"{action.ControllerName}.{action.MethodInfo.Name}";
                 var httpMethod = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
                 var route = endpoint.RoutePattern.RawText!.TrimStart('/');
-                if (action.ControllerName == "GameOrder")
+                if (action.ControllerName == "GamePlayerOrder")
                 {
                     var verb = Assert.Single(action.MethodInfo.GetCustomAttributes(false).OfType<IRouteTemplateProvider>());
                     Assert.Null(verb.Template);
@@ -95,6 +95,22 @@ public sealed class ClientApiEndpointCoverageTests
         Assert.All(loginEndpoints, endpoint => Assert.Contains("pascal-case", endpoint.FailureCases));
     }
 
+    [Theory]
+    [InlineData("GameOrder/Create")]
+    [InlineData("GameOrder/QueryOrder")]
+    [InlineData("GameOrder/ListPendingOrders")]
+    [InlineData("GameOrder/Verify")]
+    [InlineData("GameOrder/Report")]
+    public async Task RemovedRoutesAreAbsent(string route)
+    {
+        using (var host = await StartClientHost())
+        using (var client = host.GetTestClient())
+        using (var response = await client.PostAsync("/api/" + route, null))
+        {
+            Assert.Equal(StatusCodes.Status404NotFound, (int)response.StatusCode);
+        }
+    }
+
     [Fact]
     public async Task AdvertisementCallback_LegacyThreeSegmentRoute_ReturnsNotFound()
     {
@@ -117,7 +133,7 @@ public sealed class ClientApiEndpointCoverageTests
         {
             var paths = document.RootElement.GetProperty("paths");
             var payments = ClientApiEndpointCoverageMatrix.ByKey.Values
-                .Where(endpoint => endpoint.Key.StartsWith("GameOrder.", StringComparison.Ordinal) || endpoint.Group == "web-shop-callback").ToArray();
+                .Where(endpoint => endpoint.Key.StartsWith("GamePlayerOrder.", StringComparison.Ordinal) || endpoint.Group == "web-shop-callback").ToArray();
             Assert.Equal(13, payments.Length);
             foreach (var payment in payments)
             {

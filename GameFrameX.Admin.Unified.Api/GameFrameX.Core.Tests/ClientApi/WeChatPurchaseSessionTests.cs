@@ -1,10 +1,11 @@
+using System.Reflection;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
-using GameFrameX.Client.Api.GameOrder;
+using GameFrameX.Client.Api.GamePlayerOrder;
 using System.Security.Cryptography;
 using System.Text;
-using GameFrameX.Client.Api.GameOrder.Services;
-using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Cache;
@@ -132,9 +133,9 @@ public sealed class WeChatPurchaseSessionTests
                 Assert.True(SecretCrypto.IsEncrypted((await db.MainDb.Queryable<GamePurchaseOrderWeChatSessionEntity>().SingleAsync()).SessionKeyCipherText));
                 Assert.DoesNotContain("provider-session-test", data.ToString());
                 var context = new DefaultHttpContext();
-                context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new ControllerActionDescriptor { ControllerName = "GameOrder", ActionName = nameof(GameOrderController.QueryOrder) }), "query"));
+                context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new ControllerActionDescriptor { ControllerTypeInfo = typeof(GamePlayerOrderController).GetTypeInfo(), ActionName = nameof(GamePlayerOrderController.QueryOrder) }), "query"));
                 context.Request.Method = "POST";
-                context.Request.Path = "/api/GameOrder/QueryOrder";
+                context.Request.Path = "/api/GamePlayerOrder/QueryOrder";
                 context.Request.Headers.Authorization = "Bearer " + token;
                 var accessor = new HttpContextAccessor { HttpContext = context };
                 var resolver = new PurchaseSessionSignatureResolver(new SignatureKeyResolver(db.MainDb), accessor, db.MainDb, issuer, new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy));
@@ -163,7 +164,7 @@ public sealed class WeChatPurchaseSessionTests
         }
     }
 
-    internal sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>, ILogger<GameOrderController>
+    internal sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>, ILogger<GamePlayerOrderController>
     {
         public List<string> Warnings { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

@@ -13,6 +13,7 @@ using System.Text;
 using System.Text.Json;
 using GameFrameX.Application.CommerceCenter.GameOrder;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.PayVerification;
@@ -120,7 +121,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GameOrder_NotifyWeChatPay_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
+    public async Task GamePlayerOrder_NotifyWeChatPay_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
         using (var db = new ClientApiTestDb())
         {
@@ -157,7 +158,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyWeChatPay_RejectsInvalidSignature()
+    public async Task GamePlayerOrder_NotifyWeChatPay_RejectsInvalidSignature()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -185,7 +186,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyWeChatPay_RejectsMismatchedAmount()
+    public async Task GamePlayerOrder_NotifyWeChatPay_RejectsMismatchedAmount()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -209,7 +210,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     }
 
     [Fact]
-    public async Task GameOrder_NotifyWeChatPay_RepeatedNotificationShipsOnce()
+    public async Task GamePlayerOrder_NotifyWeChatPay_RepeatedNotificationShipsOnce()
     {
         using (var db = new ClientApiTestDb())
         {
@@ -309,7 +310,7 @@ public sealed class ClientApiWeChatPayCallbackTests
         }
     }
 
-    private static GameOrderController CreateController(
+    private static GamePlayerOrderController CreateController(
         ClientApiTestDb db,
         HttpMessageHandler handler,
         WechatPayOptionSetting setting, params WechatPayOptionSetting[] previous)
@@ -319,7 +320,7 @@ public sealed class ClientApiWeChatPayCallbackTests
         // 回调内联发货与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
-        return new GameOrderController(
+        return new GamePlayerOrderController(
             db.Repository<GameOrderEntity>(),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
@@ -328,9 +329,9 @@ public sealed class ClientApiWeChatPayCallbackTests
             new WechatCallbackPaymentFactory(setting, previous),
             new TestGooglePubSubPushAuthenticator(false),
             new TestGooglePlayPurchaseService(null),
-            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions()),
-            TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GameOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
-            new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderContractOptions()),
+            TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
+            new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 
@@ -344,7 +345,7 @@ public sealed class ClientApiWeChatPayCallbackTests
         db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => x.AccountId == "1001").Where(x => x.Id == orderId).ExecuteCommand();
     }
 
-    private static void AttachWechatCallback(GameOrderController controller, ClientApiTestDb db, WechatPayCallbackNotification notification)
+    private static void AttachWechatCallback(GamePlayerOrderController controller, ClientApiTestDb db, WechatPayCallbackNotification notification)
     {
         var context = db.CreateHttpContext(6001);
         context.Response.Body = new MemoryStream();

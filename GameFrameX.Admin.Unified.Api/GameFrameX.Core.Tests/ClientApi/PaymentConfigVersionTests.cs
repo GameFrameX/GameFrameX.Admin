@@ -1,5 +1,5 @@
 using System.Text.Json;
-using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;

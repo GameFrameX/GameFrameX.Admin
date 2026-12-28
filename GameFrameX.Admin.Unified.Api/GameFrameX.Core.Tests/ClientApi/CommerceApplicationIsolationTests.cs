@@ -13,8 +13,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System.Globalization;
+using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Payment;
-using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameWebShop.Dto;
 using GameFrameX.Client.Api.GameRedeemCode;
@@ -250,7 +251,7 @@ public sealed class CommerceApplicationIsolationTests
             {
                 using (var client = host.GetTestClient())
                 {
-                    var Send = SignedSender(db, client, "GameOrder");
+                    var Send = SignedSender(db, client, "GamePlayerOrder");
                     var orderId = SeedReceiptOrder(db, OwnPackage);
                     if (foreignTokenOnly)
                     {
@@ -284,7 +285,7 @@ public sealed class CommerceApplicationIsolationTests
     }
 
     private static async Task<IHost> PaymentHost(ClientApiTestDb db, ReceiptVerifier verifier,
-        GameFrameX.Client.Api.Integrations.Payment.GameOrderController? purchase = null)
+        GameFrameX.Client.Api.GamePlayerOrder.GamePlayerOrderController? purchase = null)
     {
         var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
         return await new HostBuilder().ConfigureWebHost(web =>
@@ -307,7 +308,7 @@ public sealed class CommerceApplicationIsolationTests
                 services.AddSingleton<IGameAppRiskEnforcementModeResolver, EnforceSignatures>();
                 services.Configure<SignatureValidationOptions>(options => options.IsEnabled = true);
                 services.AddControllers(options => options.Filters.Add<ApplicationRuntimeRejectionFilter>())
-                    .AddApplicationPart(typeof(GameOrderController).Assembly).AddControllersAsServices();
+                    .AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
                 if (purchase == null)
                 {
                     services.AddSingleton(CreatePayController(db));
@@ -319,8 +320,8 @@ public sealed class CommerceApplicationIsolationTests
                     services.AddHttpContextAccessor();
                     services.AddSingleton<SignatureKeyResolver>();
                     services.AddSingleton<GameFrameX.Payment.WechatMiniGame.IWeChatMiniGameOptionsProvider>(
-                        new GameFrameX.Client.Api.GameOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb));
-                    services.AddScoped<ISignatureKeyResolver, GameFrameX.Client.Api.GameOrder.Services.PurchaseSessionSignatureResolver>();
+                        new GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb));
+                    services.AddScoped<ISignatureKeyResolver, GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseSessionSignatureResolver>();
                     services.AddSingleton(purchase);
                 }
             });
@@ -388,8 +389,8 @@ public sealed class CommerceApplicationIsolationTests
             using (var host = await PaymentHost(db, new ReceiptVerifier(), purchase))
             using (var client = host.GetTestClient())
             {
-                const string path = "/api/GameOrder/Create";
-                const string controllerName = "GameOrder";
+                const string path = "/api/GamePlayerOrder/Create";
+                const string controllerName = "GamePlayerOrder";
                 const string actionName = "Create";
                 var endpoints = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
                 var creation = Assert.Single(endpoints, endpoint =>
@@ -407,7 +408,7 @@ public sealed class CommerceApplicationIsolationTests
                 {
                     Assert.Equal(404, (await removed(action, request, applicationId, string.Empty)).Status);
                 }
-                foreach (var otherPath in new[] { "/api/GameOrder/QueryOrder", "/api/GameOrder/ListPendingOrders", "/api/GameOrder/Report", "/api/GameOrder/Verify" })
+                foreach (var otherPath in new[] { "/api/GamePlayerOrder/QueryOrder", "/api/GamePlayerOrder/ListPendingOrders", "/api/GamePlayerOrder/Report", "/api/GamePlayerOrder/Verify" })
                 {
                     using (var response = await client.PostAsync(otherPath, null))
                     {
@@ -541,7 +542,7 @@ public sealed class CommerceApplicationIsolationTests
             {
                 using (var client = host.GetTestClient())
                 {
-                    var send = SignedSender(db, client, "GameOrder");
+                    var send = SignedSender(db, client, "GamePlayerOrder");
                     var response = await send("Create", body, db.TestApplication.Id, string.Empty);
                     Assert.Equal(200, response.Status);
                     Assert.Equal(expected, ClientApiResultReader.Code(response.Root));
@@ -568,14 +569,14 @@ public sealed class CommerceApplicationIsolationTests
         return db;
     }
 
-    private static GameOrderController Pay(ClientApiTestDb db, long app, long package) =>
+    private static GamePlayerOrderController Pay(ClientApiTestDb db, long app, long package) =>
         PlayerBusinessTestContext.Attach(CreatePayController(db), db, User, app, package);
 
     /// <summary>
     /// 直连订单控制器：与 <see cref="PurchaseOrderTestContext.CreateController"/> 同构（账本、投递器、分包与假支付载荷），
     /// 仅把游戏服换成能按发货线协议出终局回执的 <see cref="CallbackGameServerHandler"/>，使上报付款后的内联投递可结算。
     /// </summary>
-    private static GameOrderController CreatePayController(ClientApiTestDb db)
+    private static GamePlayerOrderController CreatePayController(ClientApiTestDb db)
     {
         var handler = CallbackGameServerHandler.Create();
         db.SeedPackage(CommerceTestContext.PackageId, "purchase.fixture");
@@ -598,20 +599,20 @@ public sealed class CommerceApplicationIsolationTests
 
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
-        var controller = new GameOrderController(
+        var controller = new GamePlayerOrderController(
             db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false),
             dispatcher,
             new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
             null!, null!, null!,
             new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },
-            Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions { CursorSigningKeys = { PurchaseOrderTestContext.CursorKey } }),
+            Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderContractOptions { CursorSigningKeys = { PurchaseOrderTestContext.CursorKey } }),
             TimeProvider.System,
             new ClientApiTestHttpClientFactory(handler),
-            new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions
+            new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderContractOptions
             {
                 WeChatMiniGames = { WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
                     WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id) }
-            }), new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+            }), new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
         return controller;
     }
 
@@ -621,8 +622,8 @@ public sealed class CommerceApplicationIsolationTests
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
         var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler, false), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GameOrderEntity>(), db.Repository<SystemConfigEntity>(), intents, dispatcher,
-            new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System),
-            Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions()), TimeProvider.System), db, User, app, package);
+            new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System),
+            Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderContractOptions()), TimeProvider.System), db, User, app, package);
         result.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package;
         return result;
     }

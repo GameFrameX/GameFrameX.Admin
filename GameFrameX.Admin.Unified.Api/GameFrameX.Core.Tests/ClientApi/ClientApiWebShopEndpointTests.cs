@@ -1,8 +1,8 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameWebShop.Dto;
-using GameFrameX.Client.Api.GameOrder.Services;
-using GameFrameX.Client.Api.GameOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Core.Enum;
 using GameFrameX.Entity.System;
 using GameFrameX.Entity.Business.Game;

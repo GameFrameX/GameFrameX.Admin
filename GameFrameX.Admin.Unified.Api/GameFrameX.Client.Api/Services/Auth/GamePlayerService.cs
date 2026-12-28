@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using GameFrameX.Application.ServerCenter;
-using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Core.Middleware;

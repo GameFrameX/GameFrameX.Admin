@@ -16,9 +16,9 @@ using GameFrameX.Application.SeedData.Client;
 using GameFrameX.Application.SeedData.Game;
 using GameFrameX.Application.ServerCenter.GameAreaProvision;
 using GameFrameX.Application.ServerCenter.Online;
-using GameFrameX.Client.Api.GameOrder.Dto;
-using GameFrameX.Client.Api.GameOrder.Services;
-using GameFrameX.Client.Api.GameOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Core.Logging;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.Service.File;
@@ -143,7 +143,7 @@ internal static class JsonHelperMigrationWirePins
         values["minigame.querySignatureMatchesBody"] = (query["signature"].ToString() == LowerHex(session.SessionKey, body)).ToString();
         values["minigame.queryPaySignatureMatchesBody"] = (query["pay_sig"].ToString() == LowerHex(options.AppKey, "/wxa/game/queryorderinfo&" + body)).ToString();
 
-        var deliveryFailure = typeof(GameFrameX.Client.Api.Integrations.Payment.GameOrderController).GetMethod("DeliveryFailure", PrivateStatic)!;
+        var deliveryFailure = typeof(GameFrameX.Client.Api.GamePlayerOrder.GamePlayerOrderController).GetMethod("DeliveryFailure", PrivateStatic)!;
         values["minigame.deliveryFailure"] = ((ContentResult)deliveryFailure.Invoke(null, new object[] { "订单不存在<中文>\"'" })!).Content ?? string.Empty;
     }
 
