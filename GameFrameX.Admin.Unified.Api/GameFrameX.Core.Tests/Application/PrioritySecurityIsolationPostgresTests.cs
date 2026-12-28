@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
 using GameFrameX.Application.Dashboard.GameHome;
 using GameFrameX.Core.Export;
@@ -324,16 +325,19 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     var areaA = await InsertAsync(new GameAreaEntity { ApplicationId = a, Name = $"exp-area-a-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
                     var areaB = await InsertAsync(new GameAreaEntity { ApplicationId = b, Name = $"exp-area-b-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
                     var roleB = await InsertAsync(new GameRoleEntity { AreaId = areaB.Id, UserId = 9001, Name = $"player-b-{marker}", IsSandbox = true, AllRecharge = 0 });
+                    // 快照与建单方摘要同源计算：投递器只放行摘要一致的订单内容。
+                    const string snapshot = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}";
+                    var snapshotDigest = FulfillmentItems.Sha256Hex(snapshot);
                     await InsertAsync(new GameOrderEntity
                     {
                         ApplicationId = a, AreaId = areaA.Id, OrderId = $"EXPORT-SECRET-A-{marker}", Amount = 500,
-                        Status = OrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
+                        Status = OrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = snapshot, GrantDigest = snapshotDigest,
                     });
                     var orderB = await InsertAsync(new GameOrderEntity
                     {
                         ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
                         Status = OrderStatusEnum.NotShipped, PlayerId = roleB.Id.ToString(), AccountId = "9001", IsSandbox = true,
-                        Content = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}",
+                        Content = snapshot, GrantDigest = snapshotDigest,
                     });
 
                     var operatorRole = await _fixture.Database.SeedRoleAsync($"order-exp-ship-{marker}", RoleUsageEnum.ApplicationTemplate, false);
