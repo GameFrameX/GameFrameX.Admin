@@ -560,7 +560,7 @@ test('运营员从权益发货账本核对未知采购并保持零新发放', as
   }
 });
 
-test('WebShop 订单进账本并发货：真实回调后账本出现网页支付行并恰一发放，离线遗留的待人工行经页面重发恰好发放一次', async ({ page }) => {
+test('WebShop 订单进账本并发货：真实回调后账本出现网页支付行并恰一发放，明确拒绝耗尽的待人工行经页面重发恰好发放一次', async ({ page }) => {
   test.skip(process.env.E2E_BUSINESS_CLIENT_API !== '1', '需独占栈启动 Client.Api（E2E_BUSINESS_CLIENT_API=1）承接真实回调');
   control('grant', 'reconcile');
   try {
@@ -583,7 +583,7 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     const replayed = snapshot();
     expect(replayed.fulfillments.filter(row => row.order_id === 941500406)).toHaveLength(1);
     expect(grants(replayed)).toBe(grants(settled));
-    // ② 区服离线遗留的待人工行：账本页可见，页面「重发」复位原意图并恰好发放一次。
+    // ② 明确拒绝耗尽的待人工行（retry-exhausted，可重投）：账本页可见，页面「重发」复位原意图并恰好发放一次。
     control('seed-webshop-review');
     // 不复用 orders()：它断言 B 只有 1 笔订单，而本用例为 B 追加了两笔网页商城订单。
     await navigateByMenu(page, '游戏订单', '商业化');
@@ -620,3 +620,100 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     control('revoke', 'reconcile');
   }
 });
+
+test('结果不明禁止再投：overdue 行在账本页只能核对、重发接口被 70100004 拒绝且不改状态，核对后结算一次；明确拒绝耗尽的行重发恰一次（无去重替身）', async ({ page }) => {
+  control('grant', 'reconcile');
+  try {
+    await login(page, 'B');
+    const before = snapshot();
+    const grants = (state: Snapshot) => state.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item').length;
+    // 丢回执的那次发放直接打到替身（无去重：记录收件并保存回执）；账本行是 overdue（只核对）。
+    control('seed-webshop-unknown', 'lost-ack');
+    const unknown = snapshot();
+    expect(unknown.fulfillments.find(row => row.order_id === 941500408)).toMatchObject({ type: 1, status: 8, failure_reason: 'overdue', attempt_count: 1 });
+    expect(grants(unknown)).toBe(grants(before) + 1);
+    await navigateByMenu(page, '游戏订单', '商业化');
+    const listed = response(page, 'gameOrderFulfillment/page');
+    await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+    const listing = await listed;
+    await success(listing);
+    const row = page.getByRole('row').filter({ hasText: '941500408' });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('待人工');
+    await expect(row).toContainText('只能核对');
+    await expect(row.getByRole('button', { name: '核对状态', exact: true })).toBeVisible();
+    await expect(row.getByRole('button', { name: '重发', exact: true })).toHaveCount(0);
+    await shot(page, 'unknown-overdue-reconcile-only');
+    // 重发接口（不带 reconcileOnly）对结果不明的行返回 70100004，不改任何状态、不再发放。
+    const resendUrl = new URL(listing.url());
+    resendUrl.pathname = '/api/gameOrderFulfillment/resend';
+    resendUrl.search = '';
+    const rejected = await page.request.post(resendUrl.href, { headers: sessionHeaders(listing), data: { id: '941500907', reason: '尝试重发结果不明的行' } });
+    expect((await rejected.json()).code).toBe(70100004);
+    const afterReject = snapshot();
+    expect(afterReject.fulfillments.find(row => row.order_id === 941500408)).toMatchObject({ status: 8, failure_reason: 'overdue', attempt_count: 1 });
+    expect(grants(afterReject)).toBe(grants(before) + 1);
+    // 核对只查回执：替身回传丢回执那次的回执，结算一次，发放次数不变。
+    const reconciled = response(page, 'gameOrderFulfillment/resend');
+    await row.getByRole('button', { name: '核对状态', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '核对状态', exact: true });
+    await dialog.locator('textarea').fill('核对丢回执的发放');
+    await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
+    const result = await reconciled;
+    expect(result.request().postDataJSON()).toMatchObject({ reason: '核对丢回执的发放', reconcileOnly: true });
+    await success(result);
+    await expect.poll(() => snapshot().fulfillments.find(row => row.order_id === 941500408)?.status).toBe(2);
+    const settled = snapshot();
+    expect(settled.orders.find(row => row.id === 941500408)?.status).toBe(3);
+    expect(grants(settled)).toBe(grants(before) + 1);
+    await expect(row).toContainText('发放成功');
+    await shot(page, 'unknown-overdue-settled-by-reconcile');
+    // 尚无回执的 overdue 行：核对查无记录，后端 70100004 在页面明确提示「结果不明，只能核对」，行保持 overdue。
+    control('seed-webshop-unknown', 'no-receipt');
+    await requery(page);
+    const missing = page.getByRole('row').filter({ hasText: '941500409' });
+    await expect(missing).toContainText('只能核对');
+    await missing.getByRole('button', { name: '核对状态', exact: true }).click();
+    await dialog.locator('textarea').fill('核对尚无回执的发放');
+    const stillUnknown = response(page, 'gameOrderFulfillment/resend');
+    await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
+    expect((await (await stillUnknown).json()).code).toBe(70100004);
+    await expect(page.locator('.p-toast-message').filter({ hasText: '只能核对' })).toBeVisible();
+    // 被拒绝时对话框保持打开供操作者阅读提示；截图后取消关闭再继续。
+    await expect(dialog).toBeVisible();
+    expect(snapshot().fulfillments.find(row => row.order_id === 941500409)).toMatchObject({ status: 8, failure_reason: 'overdue' });
+    expect(grants(snapshot())).toBe(grants(before) + 1);
+    await shot(page, 'unknown-no-receipt-reconcile-prompt');
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    // 明确拒绝耗尽的行仍可重发：重发请求不带 reconcileOnly，恰好再发放一次。
+    control('seed-webshop-review');
+    await requery(page);
+    const exhausted = page.getByRole('row').filter({ hasText: '941500407' });
+    await expect(exhausted).toContainText('可重发');
+    const resend = response(page, 'gameOrderFulfillment/resend');
+    await exhausted.getByRole('button', { name: '重发', exact: true }).click();
+    const resendDialog = page.getByRole('dialog', { name: '重发发货', exact: true });
+    await resendDialog.locator('textarea').fill('明确拒绝耗尽后人工补发');
+    await resendDialog.getByRole('button', { name: '重发', exact: true }).click();
+    const resent = await resend;
+    expect(resent.request().postDataJSON()).toMatchObject({ reason: '明确拒绝耗尽后人工补发', reconcileOnly: false });
+    await success(resent);
+    await expect.poll(() => snapshot().fulfillments.find(row => row.order_id === 941500407)?.status).toBe(2);
+    const afterResend = snapshot();
+    expect(afterResend.fulfillments.find(row => row.order_id === 941500407)).toMatchObject({ status: 2, failure_reason: null, attempt_count: 5 });
+    expect(grants(afterResend)).toBe(grants(before) + 2);
+    expect(afterResend.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102] });
+    await shot(page, 'retry-exhausted-resent-once');
+    await test.info().attach('unknown-redelivery-proof', { body: JSON.stringify({ before: grants(before), after: afterResend.fulfillments.filter(row => [941500407, 941500408, 941500409].includes(row.order_id)), deliveries: afterResend.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item') }), contentType: 'application/json' });
+  } finally {
+    control('revoke', 'reconcile');
+  }
+});
+
+/** 账本页点击「查询」重新拉取列表，等待页面自身的分页请求成功。 */
+async function requery(page: Page) {
+  const listed = response(page, 'gameOrderFulfillment/page');
+  await page.getByRole('button', { name: '查询', exact: true }).click();
+  await success(await listed);
+}

@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'e2e'))
-from business_fixture_data import legacy_order_export, seed_reconciliation, seed_webshop, webshop_notify_url, write_reconciliation_receipt
+from business_fixture_data import legacy_order_export, seed_reconciliation, seed_webshop, seed_webshop_unknown, snapshot_content, snapshot_digest, webshop_notify_url, write_reconciliation_receipt
 
 def lower(value):
     return {key[0].lower() + key[1:]: item for key, item in value.items()}
@@ -70,6 +70,20 @@ def command():
         # 网页商城订单：未付款单等待真实回调，或区服离线遗留的待人工账本行等待页面补发。
         with database(config) as db:
             seed_webshop(lambda table, values: insert(db, table, values), int(config['applications']['B']), review=action == 'seed-webshop-review')
+        return
+    if action == 'seed-webshop-unknown':
+        # 结果不明的网页商城行（overdue，只核对）：lost-ack 表示游戏服已发放但回执丢失（替身持有回执），no-receipt 表示尚无回执。
+        with database(config) as db:
+            seeded = seed_webshop_unknown(lambda table, values: insert(db, table, values), int(config['applications']['B']), sys.argv[2] == 'lost-ack')
+        if seeded['lostAck']:
+            # 模拟丢回执的那次发放：直接向隔离游戏服替身投递，替身记录收件并保存回执，供之后的核对查到。
+            body = {'idempotencyKey': seeded['idempotencyKey'], 'orderId': seeded['orderId'], 'playerId': 941500102}
+            # 直连回环替身，绕过系统代理（urllib 默认读取 macOS 系统代理）。
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            try:
+                opener.open(urllib.request.Request(config['receiver'] + '/B/game/api/req_player_send_item', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'}), timeout=30).read()
+            except urllib.error.HTTPError as error:
+                raise RuntimeError('lost-ack grant rejected by receiver: HTTP ' + str(error.code) + ' ' + error.read().decode()) from None
         return
     if action == 'notify-webshop':
         # 真实回调打到独占 Client.Api 的 NotifyWebShop；断言依据库内账本与隔离游戏服收件，这里只留档应答。
@@ -131,6 +145,8 @@ def run():
     try:
         # 正常游戏服协议替身只接受两条能力路由及已准备的测试角色；不接触支付商或真实玩家。
         records = []
+        # 替身为已处理的发放保存回执（无去重：每次投递都记录收件）；核对按意图键从这里回查。
+        receipts = {}
         class Receiver(BaseHTTPRequestHandler):
             def log_message(self, *_):
                 pass
@@ -149,6 +165,12 @@ def run():
                 else:
                     payload = self.rfile.read(int(self.headers.get('Content-Length', '0')))
                 body = lower(json.loads(payload))
+                if self.path == '/B/game/api/query_player_send_item' and body.get('idempotencyKey') in receipts:
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({'code': 0, 'data': json.dumps(receipts[body.get('idempotencyKey')])}).encode())
+                    return
                 if write_reconciliation_receipt(self, work, body):
                     return
                 roles = body.get('roles', [body.get('playerId')])
@@ -171,9 +193,12 @@ def run():
                 # 角色中心线协议：data 是回执 JSON 字符串，回显请求的意图键与公开单号，声明已持久发放。
                 receipt = {'granted': True, 'final': True, 'receiptId': 'receipt-' + str(body.get('idempotencyKey')), 'committedAt': 1800000100,
                            'orderId': body.get('orderId'), 'idempotencyKey': body.get('idempotencyKey')}
+                if valid and not refused:
+                    receipts[body.get('idempotencyKey')] = receipt
                 self.wfile.write(json.dumps({'code': 0 if valid and not refused else 400, 'message': '隔离接收端明确拒绝' if refused else '', 'data': json.dumps(receipt) if valid and not refused else None}).encode())
         receiver = ThreadingHTTPServer(('127.0.0.1', 0), Receiver)
         threading.Thread(target=receiver.serve_forever, daemon=True).start()
+        config['receiver'] = f'http://127.0.0.1:{receiver.server_port}'
         host = work / 'web'
         shutil.copytree(ROOT.parent / 'GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/bin/Debug/net10.0', host)
         config['binarySha256'] = hashlib.sha256((host / 'GameFrameX.Application.dll').read_bytes()).hexdigest()
@@ -223,7 +248,7 @@ def run():
                 insert(db, 'game_area_entity', {'id': area, 'application_id': application, 'name': 'Business area ' + label, 'is_enabled': 1, 'is_deleted': 0, 'http_manage_url': f'http://127.0.0.1:{receiver.server_port}/{label}', 'fulfillment_api_prefix': 'game/api'})
                 insert(db, 'game_role_entity', {'id': player, 'area_id': area, 'user_id': 941500201 + index, 'name': 'Business player ' + label, 'is_deleted': 0, 'is_sandbox': 1})
                 insert(db, 'game_mail_entity', {'id': 941500301 + index, 'application_id': application, 'area_id': area, 'title': 'Business mail ' + label, 'body': 'Isolated acceptance', 'status': 0, 'player_id_list_json': json.dumps([str(player)]), 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
-                insert(db, 'game_order_entity', {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'player_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), 'sku': 941500501 + index, 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())})
+                insert(db, 'game_order_entity', {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'player_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': snapshot_content(), 'grant_digest': snapshot_digest(snapshot_content()), 'sku': 941500501 + index, 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())})
             insert(db, 'game_mail_entity', {'id': 941500304, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business followup mail', 'body': 'Valid followup', 'status': 0, 'player_id_list_json': '["941500101"]', 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
             # A 的持久化草稿引用 B 角色，验证发送前归属检查及零副作用。
             insert(db, 'game_mail_entity', {'id': 941500303, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business cross recipient', 'body': 'Must reject', 'status': 0, 'player_id_list_json': '["941500102"]', 'is_all_post': 0, 'is_deleted': 0, 'attachments_json': '[]'})

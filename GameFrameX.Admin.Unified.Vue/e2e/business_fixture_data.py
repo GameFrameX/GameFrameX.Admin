@@ -12,12 +12,26 @@ def legacy_order_export(web_root, application_id):
                 storage_config_id=None, is_deleted=False)
 
 
+import hashlib
+
+
+def snapshot_content(item_id=1, count=1):
+    """Reward snapshot written into game_order_entity.content (same shape the WebShop Buy writes)."""
+    return json.dumps({'RewardsItem': [{'Id': item_id, 'Count': count}]})
+
+
+def snapshot_digest(content):
+    """Builder-side digest the dispatcher verifies before delivering (SHA-256 hex of the exact content string)."""
+    return hashlib.sha256(content.encode('utf-8')).hexdigest()
+
+
 def seed_reconciliation(insert_row, app):
     """Create an undecided purchase and its read-only receipt in an isolated fixture."""
     order = 941500405
+    content = snapshot_content()
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102',
         account_id='941500202', order_id='Business reconciliation', amount=101, status=2,
-        content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), sku=941500502, pay_channel='acceptance',
+        content=content, grant_digest=snapshot_digest(content), sku=941500502, pay_channel='acceptance',
         provider_transaction_id='reconciliation', is_sandbox=1, is_deleted=False, created_time=1700000000))
     # 账本行键沿用公开单号；待核对行的重试时刻为 0，人工核对可以立即按键查回执。
     key = f'purchase:{app}:Business reconciliation'
@@ -46,7 +60,7 @@ WEB_SHOP_SIGN = 'isolated-webshop-sign'
 
 def seed_webshop(insert_row, app, review=False):
     """Create a web-shop order in an isolated fixture: an unpaid order awaiting the gateway callback, or a paid order whose
-    purchase row went to manual review after the game server was offline (status 8, reason overdue)."""
+    purchase row went to manual review after four explicit rejections (status 8, reason retry-exhausted: resendable)."""
     if not review:
         # 分包与分包支付配置：回调按分包验签（易支付 MD5，key 复用 web_shop_params.Sign）。
         insert_row('game_app_package_entity', dict(id=WEB_SHOP_PACKAGE, application_id=app, name='Business webshop package', package_name='business.webshop',
@@ -54,18 +68,41 @@ def seed_webshop(insert_row, app, review=False):
         insert_row('system_config_entity', dict(id=941500902, name='web_shop_params', code=f'web_shop_params:{WEB_SHOP_PACKAGE}',
             value=json.dumps({'Pid': '1001', 'Sign': WEB_SHOP_SIGN, 'Type': 'alipay', 'NotifyUrl': 'https://client.example.test', 'ReturnUrl': 'https://client.example.test/return'}),
             sys_flag=1, group_code='webshop', order_no=100, remark='isolated', is_deleted=0, is_enabled=1))
+    content = snapshot_content()
     order, public_id, status = (941500407, 'Business webshop review', 2) if review else (941500406, 'Business webshop', 1)
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
-        order_id=public_id, amount=100, status=status, content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), sku=941500501,
+        order_id=public_id, amount=100, status=status, content=content, grant_digest=snapshot_digest(content), sku=941500501,
         pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
-        provider_transaction_id='webshop-review-txn' if review else None, is_sandbox=1, is_deleted=False, created_time=1700000000))
+        provider_transaction_id='webshop-review-txn' if review else None, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     if review:
-        # 区服离线遗留：已认领未发货，账本行超时转人工（重试时刻为空）；账本页「重发」复位原意图并立即投递一次。
+        # 明确拒绝四次后转人工（可重投）：账本页「重发」复位原意图并立即投递一次。
         insert_row('game_order_fulfillment_entity', dict(id=941500906, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
-            account_id='941500202', amount=100, type=1, status=8, idempotency_key=f'purchase:{app}:{public_id}', failure_reason='overdue',
+            account_id='941500202', amount=100, type=1, status=8, idempotency_key=f'purchase:{app}:{public_id}', failure_reason='retry-exhausted',
             next_retry_at=None, attempt_count=4, first_attempt_at=1700000000, pay_channel='网页支付', provider_transaction_id='webshop-review-txn',
             items_json='[]', is_deleted=0))
     return dict(order=order, orderId=public_id)
+
+
+def seed_webshop_unknown(insert_row, app, lost_ack):
+    """Result-unknown web-shop row (status 8, reason overdue: reconcile-only). With lost_ack=True the game server already granted the
+    items but the acknowledgement was lost, so the receiver holds a receipt for the key; otherwise no receipt exists yet."""
+    order, ledger, public_id, suffix = (941500408, 941500907, 'Business webshop unknown', '') if lost_ack else (941500409, 941500908, 'Business webshop unknown 2', '-2')
+    content = snapshot_content()
+    key = f'purchase:{app}:{public_id}'
+    insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
+        order_id=public_id, amount=100, status=2, content=content, grant_digest=snapshot_digest(content), sku=941500501,
+        pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
+        provider_transaction_id='webshop-unknown-txn' + suffix, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
+    insert_row('game_order_fulfillment_entity', dict(id=ledger, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
+        account_id='941500202', amount=100, type=1, status=8, idempotency_key=key, failure_reason='overdue',
+        next_retry_at=None, attempt_count=1, first_attempt_at=1700000000, pay_channel='网页支付', provider_transaction_id='webshop-unknown-txn' + suffix,
+        items_json='[]', is_deleted=0))
+    return dict(order=order, orderId=public_id, idempotencyKey=key, lostAck=lost_ack, ledger=ledger)
+
+
+def lost_ack_grant_url(receiver, body):
+    """POST target on the isolated receiver that stands in for the grant whose acknowledgement was lost."""
+    return receiver + '/B/game/api/req_player_send_item', json.dumps(body)
 
 
 def webshop_notify_url(client, app, public_id, trade_no):
