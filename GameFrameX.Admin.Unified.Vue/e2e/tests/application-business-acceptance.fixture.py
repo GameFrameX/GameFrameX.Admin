@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'e2e'))
-from business_fixture_data import legacy_order_export, seed_reconciliation, write_reconciliation_receipt
+from business_fixture_data import legacy_order_export, seed_reconciliation, seed_webshop, webshop_notify_url, write_reconciliation_receipt
 
 def lower(value):
     return {key[0].lower() + key[1:]: item for key, item in value.items()}
@@ -46,10 +46,11 @@ def snapshot(config):
         db.row_factory = sqlite3.Row
         return {name: [dict(row) for row in db.execute(query)] for name, query in {
             'mails': 'select id,application_id,status from game_mail_entity order by id',
-            'fulfillments': 'select application_id,order_id,status,operator_id,type from game_order_fulfillment_entity order by id',
+            'fulfillments': 'select application_id,order_id,status,operator_id,type,pay_channel,failure_reason,attempt_count from game_order_fulfillment_entity order by id',
             'orders': 'select id,application_id,status from game_order_entity order by id',
             'files': 'select id,application_id,file_scope,source_module,file_path,file_name,suffix,url from file_entity order by id',
-        }.items()} | {'deliveries': json.loads(Path(config['deliveries']).read_text())}
+        }.items()} | {'deliveries': json.loads(Path(config['deliveries']).read_text())} | {
+            'webshopNotify': json.loads(Path(config['deliveries']).with_name('webshop-notify.json').read_text()) if Path(config['deliveries']).with_name('webshop-notify.json').exists() else None}
 
 def command():
     config = json.loads(Path(os.environ['E2E_BUSINESS_PRIVATE']).read_text())
@@ -64,6 +65,22 @@ def command():
         return
     if action == 'reject-next-shipment':
         Path(config['deliveries']).with_name('reject-next-shipment').touch()
+        return
+    if action == 'seed-webshop' or action == 'seed-webshop-review':
+        # 网页商城订单：未付款单等待真实回调，或区服离线遗留的待人工账本行等待页面补发。
+        with database(config) as db:
+            seed_webshop(lambda table, values: insert(db, table, values), int(config['applications']['B']), review=action == 'seed-webshop-review')
+        return
+    if action == 'notify-webshop':
+        # 真实回调打到独占 Client.Api 的 NotifyWebShop；断言依据库内账本与隔离游戏服收件，这里只留档应答。
+        url = webshop_notify_url(config['client'], config['applications']['B'], 'Business webshop', 'webshop-trade-1')
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url), timeout=60) as response:
+                result = {'status': response.status, 'body': response.read().decode()}
+        except urllib.error.HTTPError as error:
+            result = {'status': error.code, 'body': error.read().decode()}
+        Path(config['deliveries']).with_name('webshop-notify.json').write_text(json.dumps(result))
+        print('Webshop notify HTTP ' + str(result['status']))
         return
     if action == 'switch':
         # 切换该应用的成员角色：先撤销全部角色再授予目标角色，授权只走正式 API。
@@ -210,12 +227,21 @@ def run():
             insert(db, 'game_mail_entity', {'id': 941500304, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business followup mail', 'body': 'Valid followup', 'status': 0, 'player_id_list_json': '["941500101"]', 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
             # A 的持久化草稿引用 B 角色，验证发送前归属检查及零副作用。
             insert(db, 'game_mail_entity', {'id': 941500303, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business cross recipient', 'body': 'Must reject', 'status': 0, 'player_id_list_json': '["941500102"]', 'is_all_post': 0, 'is_deleted': 0, 'attachments_json': '[]'})
+        # 独占 Client.Api 与 Web.Api 共用同一 SQLite 库：网页商城回调（NotifyWebShop）在 Client.Api，由它认领订单并经统一投递器发货到隔离游戏服。
+        # 它的后台循环会给本栈预置的已付订单补建账本行，只在显式要求时启动（E2E_BUSINESS_CLIENT_API=1），其余用例保持原环境。
+        if os.environ.get('E2E_BUSINESS_CLIENT_API') == '1':
+            client = work / 'client'
+            shutil.copytree(ROOT.parent / 'GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/bin/Debug/net10.0', client)
+            client_port = port()
+            config['client'] = f'http://127.0.0.1:{client_port}'
+            processes.append(subprocess.Popen(['dotnet', str(client / 'GameFrameX.Client.Api.dll'), '--DbType', 'Sqlite', '--ConnectionString', 'DataSource=' + config['database'], '--urls', config['client']], cwd=client, env=env, stdout=(work / 'Client.private.log').open('w'), stderr=subprocess.STDOUT))
+            wait_port(processes[-1], client_port)
         private.write_text(json.dumps(config))
         private.chmod(0o600)
         vue = work / 'vue'
         shutil.copytree(ROOT, vue, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.git', '.vite', '.e2e', 'dist', '.codegraph'))
         (vue / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
-        env.update(VITE_API_URL=config['api'], VITE_OPEN='false', E2E_APP_URL=config['ui'], E2E_ADMIN_API_URL=config['api'], E2E_BUSINESS_PRIVATE=str(private), E2E_BUSINESS_OWNER=owner_account, E2E_BUSINESS_OWNER_PASSWORD=owner_password, E2E_BUSINESS_ACCOUNT=account, E2E_BUSINESS_PASSWORD=account_password)
+        env.update(VITE_API_URL=config['api'], VITE_OPEN='false', E2E_APP_URL=config['ui'], E2E_ADMIN_API_URL=config['api'], E2E_BUSINESS_PRIVATE=str(private), E2E_BUSINESS_OWNER=owner_account, E2E_BUSINESS_OWNER_PASSWORD=owner_password, E2E_BUSINESS_ACCOUNT=account, E2E_BUSINESS_PASSWORD=account_password, E2E_BUSINESS_CLIENT_API=os.environ.get('E2E_BUSINESS_CLIENT_API', '0'))
         processes.append(subprocess.Popen(['node', str(ROOT / 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--strictPort', '--port', str(ui_port)], cwd=vue, env=env, stdout=(work / 'Vue.log').open('w'), stderr=subprocess.STDOUT))
         wait_port(processes[-1], ui_port)
         arguments = ['node', str(ROOT / 'node_modules/@playwright/test/cli.js'), 'test', 'e2e/tests/application-business-acceptance.e2e.ts', '--project=admin', '--no-deps', '--output=' + str(work / 'results')]

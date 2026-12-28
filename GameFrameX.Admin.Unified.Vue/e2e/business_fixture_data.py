@@ -38,3 +38,42 @@ def write_reconciliation_receipt(handler, work, body):
         handler.wfile.write(json.dumps({'code': 0 if valid else 1, 'data': json.dumps(receipt) if valid else None}).encode())
         return True
     return False
+
+
+WEB_SHOP_PACKAGE = 941500901
+WEB_SHOP_SIGN = 'isolated-webshop-sign'
+
+
+def seed_webshop(insert_row, app, review=False):
+    """Create a web-shop order in an isolated fixture: an unpaid order awaiting the gateway callback, or a paid order whose
+    purchase row went to manual review after the game server was offline (status 8, reason overdue)."""
+    if not review:
+        # 分包与分包支付配置：回调按分包验签（易支付 MD5，key 复用 web_shop_params.Sign）。
+        insert_row('game_app_package_entity', dict(id=WEB_SHOP_PACKAGE, application_id=app, name='Business webshop package', package_name='business.webshop',
+            platform_code='web', platform_name='Web', channel_code='official', channel_name='Official', is_enabled=1, is_deleted=0))
+        insert_row('system_config_entity', dict(id=941500902, name='web_shop_params', code=f'web_shop_params:{WEB_SHOP_PACKAGE}',
+            value=json.dumps({'Pid': '1001', 'Sign': WEB_SHOP_SIGN, 'Type': 'alipay', 'NotifyUrl': 'https://client.example.test', 'ReturnUrl': 'https://client.example.test/return'}),
+            sys_flag=1, group_code='webshop', order_no=100, remark='isolated', is_deleted=0, is_enabled=1))
+    order, public_id, status = (941500407, 'Business webshop review', 2) if review else (941500406, 'Business webshop', 1)
+    insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
+        order_id=public_id, amount=100, status=status, content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), sku=941500501,
+        pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
+        provider_transaction_id='webshop-review-txn' if review else None, is_sandbox=1, is_deleted=False, created_time=1700000000))
+    if review:
+        # 区服离线遗留：已认领未发货，账本行超时转人工（重试时刻为空）；账本页「重发」复位原意图并立即投递一次。
+        insert_row('game_order_fulfillment_entity', dict(id=941500906, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
+            account_id='941500202', amount=100, type=1, status=8, idempotency_key=f'purchase:{app}:{public_id}', failure_reason='overdue',
+            next_retry_at=None, attempt_count=4, first_attempt_at=1700000000, pay_channel='网页支付', provider_transaction_id='webshop-review-txn',
+            items_json='[]', is_deleted=0))
+    return dict(order=order, orderId=public_id)
+
+
+def webshop_notify_url(client, app, public_id, trade_no):
+    """Signed zlpay notify (GET) for the web-shop callback: sorted k=v pairs excluding sign/sign_type and empty values, MD5 with the package sign key."""
+    import hashlib
+    import urllib.parse
+    params = {'pid': '1001', 'trade_no': trade_no, 'out_trade_no': public_id, 'type': 'alipay', 'name': 'Business webshop item', 'money': '1.00',
+              'trade_status': 'TRADE_SUCCESS', 'param': json.dumps({'RoleId': '941500102', 'AreaId': '941500002', 'ShopId': '941500501'}), 'sign_type': 'MD5'}
+    raw = '&'.join(f'{key}={value}' for key, value in sorted(params.items()) if key not in ('sign', 'sign_type') and value != '') + WEB_SHOP_SIGN
+    params['sign'] = hashlib.md5(raw.encode()).hexdigest()
+    return f'{client}/{app}/{WEB_SHOP_PACKAGE}/NotifyWebShop?' + urllib.parse.urlencode(params)

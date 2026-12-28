@@ -31,8 +31,9 @@ interface Snapshot {
   mails: { id: number; application_id: number; status: number }[];
   orders: { id: number; application_id: number; status: number }[];
   files: { id: number; application_id: number; file_scope: string; source_module: string; url: string }[];
-  fulfillments: { application_id: number; order_id: number; operator_id: number; status: number; type: number }[];
+  fulfillments: { application_id: number; order_id: number; operator_id: number; status: number; type: number; pay_channel: string; failure_reason: string | null; attempt_count: number }[];
   deliveries: { path: string; roles: number[]; title?: string; isSandbox?: boolean }[];
+  webshopNotify: { status: number; body: string } | null;
 }
 const snapshot = (): Snapshot => JSON.parse(control('snapshot'));
 function response(page: Page, path: string) {
@@ -554,6 +555,67 @@ test('运营员从权益发货账本核对未知采购并保持零新发放', as
     expect(after.orders.find(item => item.id === 941500405)?.status).toBe(3);
     expect(after.deliveries).toEqual(before.deliveries);
     await shot(page, 'purchase-reconciled-without-dispatch');
+  } finally {
+    control('revoke', 'reconcile');
+  }
+});
+
+test('WebShop 订单进账本并发货：真实回调后账本出现网页支付行并恰一发放，离线遗留的待人工行经页面重发恰好发放一次', async ({ page }) => {
+  test.skip(process.env.E2E_BUSINESS_CLIENT_API !== '1', '需独占栈启动 Client.Api（E2E_BUSINESS_CLIENT_API=1）承接真实回调');
+  control('grant', 'reconcile');
+  try {
+    await login(page, 'B');
+    const before = snapshot();
+    const grants = (state: Snapshot) => state.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item').length;
+    expect(before.fulfillments.filter(row => row.order_id === 941500406 || row.order_id === 941500407)).toEqual([]);
+    // ① 真实回调打到独占 Client.Api：认领 → 账本占位 → 内联投递到隔离游戏服 → 回执结算；回调应答网关成功。
+    control('seed-webshop');
+    control('notify-webshop');
+    await expect.poll(() => snapshot().fulfillments.find(row => row.order_id === 941500406)?.status).toBe(2);
+    const settled = snapshot();
+    const application = settled.orders.find(row => row.id === 941500406)!.application_id;
+    expect(settled.fulfillments.find(row => row.order_id === 941500406)).toMatchObject({ application_id: application, type: 1, pay_channel: '网页支付', status: 2, attempt_count: 1 });
+    expect(settled.orders.find(row => row.id === 941500406)!.status).toBe(3);
+    expect(grants(settled)).toBe(grants(before) + 1);
+    expect(settled.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102] });
+    // 重复回调：网关重推不再发放，也不新增账本行。
+    control('notify-webshop');
+    const replayed = snapshot();
+    expect(replayed.fulfillments.filter(row => row.order_id === 941500406)).toHaveLength(1);
+    expect(grants(replayed)).toBe(grants(settled));
+    // ② 区服离线遗留的待人工行：账本页可见，页面「重发」复位原意图并恰好发放一次。
+    control('seed-webshop-review');
+    // 不复用 orders()：它断言 B 只有 1 笔订单，而本用例为 B 追加了两笔网页商城订单。
+    await navigateByMenu(page, '游戏订单', '商业化');
+    const listed = response(page, 'gameOrderFulfillment/page');
+    await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+    await success(await listed);
+    const settledRow = page.getByRole('row').filter({ hasText: '941500406' });
+    await expect(settledRow).toContainText('网页支付');
+    await expect(settledRow).toContainText('发放成功');
+    await expect(settledRow.getByRole('button', { name: '重发', exact: true })).toHaveCount(0);
+    const reviewRow = page.getByRole('row').filter({ hasText: '941500407' });
+    await expect(reviewRow).toBeVisible();
+    await expect(reviewRow).toContainText('网页支付');
+    await expect(reviewRow).toContainText('待人工');
+    await shot(page, 'webshop-rows-on-ledger');
+    const resend = response(page, 'gameOrderFulfillment/resend');
+    await reviewRow.getByRole('button', { name: '重发', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '重发发货', exact: true });
+    await dialog.locator('textarea').fill('区服已恢复，补发网页商城订单');
+    await dialog.getByRole('button', { name: '重发', exact: true }).click();
+    const result = await resend;
+    expect(result.request().postDataJSON()).toMatchObject({ reason: '区服已恢复，补发网页商城订单' });
+    await success(result);
+    await expect.poll(() => snapshot().fulfillments.find(row => row.order_id === 941500407)?.status).toBe(2);
+    const after = snapshot();
+    expect(after.fulfillments.find(row => row.order_id === 941500407)).toMatchObject({ application_id: application, type: 1, pay_channel: '网页支付', status: 2, attempt_count: 5 });
+    expect(after.orders.find(row => row.id === 941500407)!.status).toBe(3);
+    expect(grants(after)).toBe(grants(settled) + 1);
+    expect(after.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102] });
+    await expect(reviewRow).toContainText('发放成功');
+    await shot(page, 'webshop-review-row-resent');
+    await test.info().attach('webshop-ledger-proof', { body: JSON.stringify({ notify: after.webshopNotify, fulfillments: after.fulfillments, deliveries: after.deliveries }), contentType: 'application/json' });
   } finally {
     control('revoke', 'reconcile');
   }
