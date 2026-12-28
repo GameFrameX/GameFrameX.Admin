@@ -1,46 +1,39 @@
-using GameFrameX.Application.ServerCenter;
-using GameFrameX.Application.NoticeCenter.GameMail.Dto;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
 using GameFrameX.Application.CommerceCenter.GameWebShopOrder.Dto;
-using GameFrameX.Entity.Enum;
-using GameFrameX.Entity.System;
-using GameFrameX.Foundation.Http.Extension;
-using GameFrameX.Foundation.Http.Normalization;
-using GameFrameX.Foundation.Json;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Application.GmCenter;
+using GameFrameX.Core.Service.Base;
+using GameFrameX.Core.Exceptions;
 
 #pragma warning disable CS8602, CS8629 // SqlSugar WhereIF(condition, lambda)：lambda 仅在 condition=true 时执行；NRT 无法跨方法传播条件守卫，lambda 内 .Trim()/.Value 实际安全
 namespace GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 
 /// <summary>
-/// 页面商城订单
+/// 页面商城订单（网页商城失败单）。失败单的补发不再直接请求游戏服：按关联订单调用与权益发货账本页「重发」同一服务方法，
+/// 发货、重试、核对与累充全部由统一发货账本承担。
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.Game.GameWebShopOrderEntity, AddGameWebShopOrderEntityRequest, UpdateGameWebShopOrderEntityRequest, GameWebShopOrderResponse, PageGameWebShopOrderEntityRequest>
 {
-    private readonly SqlSugarRepository<SystemConfigEntity> _configService;
-    private readonly SqlSugarRepository<Entity.Business.Game.GameWebShopEntity> _webShopService;
-    private readonly SqlSugarRepository<Entity.Business.Game.GameAreaEntity> _gameAreaService;
-    private readonly HttpClient _httpClient;
+    private readonly FulfillmentIntentService _intents;
+    private readonly GameOrderFulfillmentService _fulfillment;
 
     /// <summary>
     /// 页面商城订单订单失败
     /// </summary>
     /// <param name="repository"></param>
-    /// <param name="configService">系统参数</param>
-    /// <param name="webShopService"></param>
-    /// <param name="gameAreaService">区服信息</param>
-    /// <param name="httpClient"></param>
+    /// <param name="intents">发货账本占位服务：按关联订单查找采购发放账本行。</param>
+    /// <param name="fulfillment">权益发货账本服务：补发与账本页「重发」走同一方法。</param>
     /// <returns></returns>
     public GameWebShopOrderService(
         SqlSugarRepository<Entity.Business.Game.GameWebShopOrderEntity> repository,
-        SqlSugarRepository<SystemConfigEntity> configService,
-        SqlSugarRepository<Entity.Business.Game.GameWebShopEntity> webShopService,
-        SqlSugarRepository<Entity.Business.Game.GameAreaEntity> gameAreaService,
-        HttpClient httpClient) : base(repository)
+        FulfillmentIntentService intents,
+        GameOrderFulfillmentService fulfillment) : base(repository)
     {
-        _configService = configService;
-        _webShopService = webShopService;
-        _gameAreaService = gameAreaService;
-        _httpClient = httpClient;
+        _intents = intents;
+        _fulfillment = fulfillment;
     }
 
     /// <summary>
@@ -66,139 +59,51 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     }
 
     /// <summary>
-    /// 补发仅依据事务内读取并在提交前以版本条件确认的原订单及本应用父链构造请求；先提交操作占位，再请求远端，结果未知保留待核对且不自动重发。
+    /// 失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 <c>OrderId</c>（订单公开单号，应用内唯一）找到关联订单及其
+    /// 采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误，
+    /// 指向权益发货账本页处理。本方法不直接请求游戏服。
     /// </summary>
-    /// <param name="input"></param>
+    /// <param name="input">失败单主键与版本。</param>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Redo")]
     public async Task RedoAsync(BaseUpdateRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameWebShopOrder/redo");
+        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameWebShopOrder/redo");
         if (Repository.Context.Ado.Transaction != null)
             { throw new InvalidOperationException("Order delivery requires an independently committed claim."); }
-        var prepared = await InMutationTransactionAsync(async () =>
+        var ledgerId = await InMutationTransactionAsync(async () =>
         {
-        var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
-        ParentSnapshots.Track(entity);
-        await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
-        if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" }); }
+            var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
+            ParentSnapshots.Track(entity);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
+            if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" }); }
 
-        if (entity.OrderStatus)
-        {
-            throw new Exception("已经补发过");
-        }
-
-        //获取服务器信息
-        var gameAreaEntity = await _gameAreaService.GetFirstAsync(u => u.Id == entity.AreaId && u.IsDeleted == false && u.ApplicationId == applicationId)
-                            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        var role = await Repository.Context.Queryable<Entity.Business.Game.GameRoleEntity>()
-            .FirstAsync(u => u.Id == entity.RoleId && u.AreaId == entity.AreaId && u.IsDeleted == false)
-            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (gameAreaEntity.ServerStatus != GameServerStatus.Online)
-        {
-            throw new Exception("服务器不在线");
-        }
-
-        //查询商品
-        var shop = await _webShopService.GetFirstAsync(u => u.Id == entity.GameShopId && u.ApplicationId == applicationId && u.IsDeleted == false)
-                   ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        var list = JsonHelper.Deserialize<List<GamePropItem>>(shop.ItemJson);
-
-        // 批量预加载所有商品，避免 N+1 查询
-        var goodsIds = list.Select(p => p.Id).Distinct().ToList();
-        var goodsDict = (await Repository.AsSugarClient()
-                                         .Queryable<Entity.Business.Game.GameGoodsEntity>()
-                                         .Where(m => goodsIds.Contains(m.Id) && m.ApplicationId == applicationId && m.IsDeleted == false)
-                                         .ToListAsync())
-            .ToDictionary(m => m.Id);
-        if (goodsDict.Count != goodsIds.Count)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
-        foreach (var goodsId in goodsIds.OrderBy(id => id))
-        {
-            var good = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameGoodsEntity>(Repository.Context, goodsId);
-            ParentSnapshots.Track(good);
-            GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, good.ApplicationId);
-            goodsDict[goodsId] = good;
-        }
-
-        var newList = new List<GamePropItem>();
-        foreach (var propertyItem in list)
-        {
-            if (goodsDict.TryGetValue(propertyItem.Id, out var gameGoodsEntity))
+            if (entity.OrderStatus)
             {
-                propertyItem.Id = gameGoodsEntity.ConfigId;
-                newList.Add(propertyItem);
+                throw new Exception("已经补发过");
             }
-        }
 
-        //获取邮件的标题
-        var reqPostMailRequest = new PostMailRequest
-        {
-            Roles = new List<long>
-            {
-                entity.RoleId,
-            },
-            Title = (await _configService.GetFirstAsync(g => g.Code == "web_shop_title"))?.Value ?? string.Empty,
-            SubTitle = (await _configService.GetFirstAsync(g => g.Code == "web_shop_sub_title"))?.Value ?? string.Empty,
-            Content = (await _configService.GetFirstAsync(g => g.Code == "web_shop_content"))?.Value ?? string.Empty,
-            PostType = false,
-            ExpirationTime = TimerHelper.UnixTimeSeconds() + 30 * 24 * 60 * 60,
-            Items = newList,
-            IsTranslate = true,
-        };
-        var address = GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail");
-        var operation = await GameFrameX.Application.GmCenter.OperationsParentMutation.ClaimAsync(Repository.Context,
-            applicationId, entity.Id, "api/gameWebShopOrder/redo", new { Order = entity, Request = reqPostMailRequest }, once: true);
-        return new PreparedWebShopOrderRedo(entity, address, reqPostMailRequest, operation);
+            // 侧表 OrderId 即订单公开单号，应用内唯一索引保证至多一张订单；跨应用的订单不会被当前应用命中。
+            var order = await Repository.Context.Queryable<Entity.Business.Game.GameOrderEntity>()
+                               .FirstAsync(u => u.ApplicationId == applicationId && u.OrderId == entity.OrderId && u.IsDeleted == false)
+                           ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "关联订单不存在，请到权益发货账本页处理" });
+            var ledger = await _intents.FindPurchaseAsync(applicationId, order.Id)
+                         ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "关联订单没有采购发放账本行，请到权益发货账本页处理" });
+            return ledger.Id;
         });
-        var content = await _httpClient.PostJsonToStringAsync(prepared.Address, prepared.Request);
-        var resultData = content.ToHttpJsonResult<PostMailResponse>();
-        if (resultData.IsSuccess)
+        await _fulfillment.ResendRowAsync(ledgerId, applicationId);
+        await InMutationTransactionAsync(async () =>
         {
-            await InMutationTransactionAsync(async () =>
-            {
-                var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, prepared.Entity.Id);
-                await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
-                if (entity.AreaId != prepared.Entity.AreaId || entity.RowVersion != prepared.Entity.RowVersion)
-                    { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "发货结果待核对，原记录已变化" }); }
-                entity.OrderStatus = true;
-                GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
-                    .Where(row => row.Id == entity.Id && row.IsDeleted == false && row.OrderStatus == false)
-                    .UpdateColumns(row => new { row.OrderStatus }).ExecuteCommandWithOptLockAsync(true));
-                await GameFrameX.Application.GmCenter.OperationsParentMutation.CompleteAsync(Repository.Context, prepared.Operation);
-                return true;
-            });
-        }
-        else
-        {
-            throw new Exception("邮件发送未获成功确认，结果待核对，禁止自动重试");
-        }
-    }
-
-    /// <summary>
-    /// 网页商城订单补发准备结果（事务内锁定并占位后的不可变上下文，避免匿名元组）。
-    /// </summary>
-    private sealed class PreparedWebShopOrderRedo
-    {
-        public PreparedWebShopOrderRedo(
-            Entity.Business.Game.GameWebShopOrderEntity entity,
-            string address,
-            PostMailRequest request,
-            Entity.Business.Game.OperationsParentMutationEntity operation)
-        {
-            Entity = entity;
-            Address = address;
-            Request = request;
-            Operation = operation;
-        }
-
-        public Entity.Business.Game.GameWebShopOrderEntity Entity { get; }
-        public string Address { get; }
-        public PostMailRequest Request { get; }
-        public Entity.Business.Game.OperationsParentMutationEntity Operation { get; }
+            var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
+            await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
+            // 账本行已被接续（入账、作废或安排核对）即视为已补发；只有仍为未补发的失败单才标记。
+            entity.OrderStatus = true;
+            OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                .Where(row => row.Id == entity.Id && row.IsDeleted == false && row.OrderStatus == false)
+                .UpdateColumns(row => new { row.OrderStatus }).ExecuteCommandWithOptLockAsync(true));
+            return true;
+        });
     }
 }
 #pragma warning restore CS8602, CS8629

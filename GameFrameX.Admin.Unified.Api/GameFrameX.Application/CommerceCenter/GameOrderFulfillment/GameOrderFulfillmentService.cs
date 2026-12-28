@@ -184,9 +184,21 @@ public class GameOrderFulfillmentService
     [ApiDescriptionSettings(Name = "Resend")]
     public async Task<FulfillmentActionResponse> ResendAsync(FulfillmentActionRequest input)
     {
-        var order = await RequireOrderAsync(input.Id, "api/gameOrderFulfillment/resend");
-        var ledger = await Repository.GetFirstAsync(row => row.Id == input.Id && row.IsDeleted == false)
+        return await ResendRowAsync(input.Id, await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/resend"));
+    }
+
+    /// <summary>
+    /// 账本行补发的唯一实现，账本页「重发」与网页商城失败单「重做」共用：按当前应用逐层校验账本行及其订单归属后，
+    /// 重试耗尽转人工的采购行复位重投一次，其余行立即推进（待核对或投递中租约过期只按键核对，不重投）。
+    /// 调用方必须先完成各自端点的授权并传入当前应用。
+    /// </summary>
+    /// <param name="ledgerId">账本行主键。</param>
+    /// <param name="applicationId">调用方端点授权得到的当前应用。</param>
+    internal async Task<FulfillmentActionResponse> ResendRowAsync(long ledgerId, long applicationId)
+    {
+        var ledger = await Repository.GetFirstAsync(row => row.Id == ledgerId && row.IsDeleted == false)
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        var order = await RequireOwnedOrderAsync(ledger, applicationId);
         var result = ledger.Type == FulfillmentTypeEnum.Purchase && ledger.Status == FulfillmentStatusEnum.Review
             ? await _dispatcher.RetryManuallyAsync(ledger.Id)
             : await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker);
@@ -194,12 +206,20 @@ public class GameOrderFulfillmentService
         return new FulfillmentActionResponse { OrderId = order.Id, Type = ledger.Type };
     }
 
-    /// <summary>人工履约仅接受账本主键，逐层校验账本及关联订单的应用归属。</summary>
+    /// <summary>人工履约只接受账本主键：端点授权后按当前应用逐层校验账本及关联订单归属。</summary>
     private async Task<Entity.Business.Game.GameOrderEntity> RequireOrderAsync(long inputId, string route)
     {
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
         var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId && u.IsDeleted == false);
         if (fulfillment == null || fulfillment.OrderId <= 0)
+            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        return await RequireOwnedOrderAsync(fulfillment, applicationId);
+    }
+
+    /// <summary>账本行及其关联订单都必须属于当前应用，且订单的区服 / 分包等引用在该应用内成立。</summary>
+    private async Task<Entity.Business.Game.GameOrderEntity> RequireOwnedOrderAsync(Entity.Business.Game.GameOrderFulfillmentEntity fulfillment, long applicationId)
+    {
+        if (fulfillment.OrderId <= 0)
             { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
         var order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId && u.IsDeleted == false)
