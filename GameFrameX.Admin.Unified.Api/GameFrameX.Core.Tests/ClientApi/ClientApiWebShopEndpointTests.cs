@@ -1,6 +1,8 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameWebShop.Dto;
+using GameFrameX.Client.Api.GameOrder.Services;
+using GameFrameX.Client.Api.GameOrder.Dto;
 using GameFrameX.Core.Enum;
 using GameFrameX.Entity.System;
 using GameFrameX.Entity.Business.Game;
@@ -404,6 +406,150 @@ public sealed class ClientApiWebShopEndpointTests
             var root = ClientApiResultReader.Read(result);
             Assert.Equal((int)AreaErrorCode.AreaCannotBuy, ClientApiResultReader.Code(root));
             Assert.Contains("联系管理员", ClientApiResultReader.Message(root));
+        }
+    }
+
+    /// <summary>① 并发：两次 Buy 同时到达各产生恰一张订单（公开单号互不相同、归属一致、摘要与币种齐全），不重复插单。</summary>
+    [Fact]
+    public async Task GameWebShop_Buy_ConcurrentRequests_CreateExactlyOneOrderEach()
+    {
+        using (var db = new ClientApiTestDb())
+        {
+            SeedBuyGraph(db, null, out var handler, out var first);
+            var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
+            var second = WebShopTestContext.CreateController(db, handler, TimeProvider.System, intents, WebShopTestContext.CreateDispatcher(db, handler, TimeProvider.System, intents));
+
+            var results = await Task.WhenAll(first.Buy(BuyRequest()), second.Buy(BuyRequest()));
+
+            Assert.All(results, result => Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result))));
+            var orders = await db.MainDb.Queryable<GameOrderEntity>().ToListAsync();
+            Assert.Equal(2, orders.Count);
+            Assert.Equal(2, orders.Select(order => order.OrderId).Distinct().Count());
+            Assert.All(orders, order =>
+            {
+                Assert.Equal(db.TestApplication.Id, order.ApplicationId);
+                Assert.Equal(CommerceTestContext.PackageId, order.SourcePackageId);
+                Assert.Equal(CommerceTestContext.PackageId, order.EffectivePackageId);
+                Assert.Equal("3001", order.PlayerId);
+                Assert.Equal("1001", order.AccountId);
+                Assert.Equal(2001, order.AreaId);
+                Assert.Equal(WebShopTestContext.Currency, order.Currency);
+                Assert.Equal(FulfillmentItems.Sha256Hex(order.Content), order.GrantDigest);
+                Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
+                Assert.False(order.IsDirectPurchase);
+            });
+            Assert.Equal(2, handler.Count("/submit.php"));
+        }
+    }
+
+    /// <summary>① 金额：回调金额与订单金额不符只隔离流水（Mismatch），不认领、不建意图、不发货。</summary>
+    [Fact]
+    public async Task GameWebShop_NotifyWebShop_IsolatesAmountMismatch_AsTransactionRow()
+    {
+        using (var db = new ClientApiTestDb())
+        {
+            db.SeedShop();
+            var handler = CallbackGameServerHandler.Create();
+            var controller = CreateController(db, handler);
+            var outTradeNo = (await WebShopTestContext.SeedUnpaidOrderAsync(db)).OrderId;
+
+            var result = await controller.NotifyWebShop(WebShopTestContext.SignedNotify(outTradeNo, 1.00m));
+
+            Assert.Equal((int)OrderErrorCode.NotifyAmountMismatch, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+            Assert.Equal(OrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo)).Status);
+            var transaction = Assert.Single(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync());
+            Assert.Equal(ChannelTransactionResult.Mismatch, transaction.Result);
+            Assert.Equal(100, transaction.AmountMinor);
+            Assert.Empty(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+            Assert.Equal(0, handler.GameServer.GrantCalls);
+        }
+    }
+
+    /// <summary>① 币种：订单币种与回调事实（zlpay 结算 CNY）不符同样只隔离流水，不确认。</summary>
+    [Fact]
+    public async Task GameWebShop_NotifyWebShop_IsolatesCurrencyMismatch()
+    {
+        using (var db = new ClientApiTestDb())
+        {
+            db.SeedShop();
+            var handler = CallbackGameServerHandler.Create();
+            var controller = CreateController(db, handler);
+            var outTradeNo = (await WebShopTestContext.SeedUnpaidOrderAsync(db, currency: "USD")).OrderId;
+
+            var result = await controller.NotifyWebShop(WebShopTestContext.SignedNotify(outTradeNo));
+
+            Assert.Equal((int)OrderErrorCode.NotifyAmountMismatch, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
+            Assert.Equal(OrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo)).Status);
+            Assert.Equal(ChannelTransactionResult.Mismatch, Assert.Single(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync()).Result);
+            Assert.Equal(0, handler.GameServer.GrantCalls);
+        }
+    }
+
+    /// <summary>① 串单：已付订单再来一笔不同交易号的回调只隔离为 Conflict，不重复确认、不发货、不应答成功；同一交易的重复通知幂等。</summary>
+    [Fact]
+    public async Task GameWebShop_NotifyWebShop_IsolatesConflictingTransaction_ForPaidOrder()
+    {
+        using (var db = new ClientApiTestDb())
+        {
+            db.SeedShop();
+            var handler = CallbackGameServerHandler.Create();
+            var controller = CreateController(db, handler);
+            var outTradeNo = (await WebShopTestContext.SeedUnpaidOrderAsync(db)).OrderId;
+            // 首个交易确认支付；内联投递被明确拒绝（退避中），订单停在已付款未发货，便于观察第二笔交易的处理。
+            handler.GameServer.NextBusinessCode = 1001;
+            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.NotifyWebShop(WebShopTestContext.SignedNotify(outTradeNo, tradeNo: "txn-a")))));
+            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.NotifyWebShop(WebShopTestContext.SignedNotify(outTradeNo, tradeNo: "txn-a")))));
+            Assert.Equal(1, handler.GameServer.GrantCalls);
+
+            var conflict = ClientApiResultReader.Read(await controller.NotifyWebShop(WebShopTestContext.SignedNotify(outTradeNo, tradeNo: "txn-b")));
+
+            Assert.Equal((int)OrderErrorCode.NotifyOrderNotFound, ClientApiResultReader.Code(conflict));
+            var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
+            Assert.Equal(OrderStatusEnum.NotShipped, order.Status);
+            Assert.Equal("txn-a", order.ProviderTransactionId);
+            var transactions = await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync();
+            // 同一交易的重复通知按已登记流水幂等返回，不另记行；冲突交易隔离为 conflict 行。
+            Assert.Equal(new[] { ChannelTransactionResult.Confirmed, ChannelTransactionResult.Conflict }, transactions.Select(row => row.Result).OrderBy(result => result, StringComparer.Ordinal).ToArray());
+            Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+            Assert.Equal(1, handler.GameServer.GrantCalls);
+            Assert.Equal(0, handler.GameServer.GrantsDelivered);
+        }
+    }
+
+    /// <summary>① 归属：统一建单核心在事务内复核分包与角色归属，跨应用分包 / 跨账号 / 跨区服的订单行不会落库；归属一致的订单补齐角色注册时间。</summary>
+    [Fact]
+    public async Task PurchaseOrderService_CreateOrder_RejectsForeignPackageAndRole()
+    {
+        using (var db = new ClientApiTestDb())
+        {
+            db.SeedAreaClassify(10);
+            db.SeedArea(2001, 10);
+            db.SeedRole(3001, 1001, 2001);
+            db.SeedPackage(CommerceTestContext.PackageId, "webshop.own");
+            db.SeedApplication(8_000_000_002, "webshop-other");
+            db.SeedPackage(6002, "webshop.other", 8_000_000_002);
+            db.InitBusinessTables(typeof(GameOrderEntity));
+            var service = new PurchaseOrderService(db.MainDb, new PurchaseOrderContractOptions(), TimeProvider.System);
+            var content = WebShopTestContext.SnapshotJson();
+            GameOrderEntity Draft(long packageId, string accountId, long areaId) => new()
+            {
+                ApplicationId = db.TestApplication.Id, SourcePackageId = packageId, EffectivePackageId = packageId, AreaId = areaId, OrderId = "shop-own",
+                PlayerId = "3001", AccountId = accountId, Amount = 650, Content = content, GrantDigest = FulfillmentItems.Sha256Hex(content),
+                Currency = WebShopTestContext.Currency, PayChannel = "网页支付", Channel = "聚支付平台", Platform = "web", Status = OrderStatusEnum.Unpaid, AdventureSuffix = string.Empty,
+            };
+
+            var packageError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(6002, "1001", 2001)));
+            Assert.Equal(PaymentErrorCode.PackageIdentityRequired, packageError.PaymentCode);
+            var accountError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "9999", 2001)));
+            Assert.Equal(PurchaseOrderErrorCode.ScopeMismatch, accountError.Code);
+            var areaError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "1001", 9999)));
+            Assert.Equal(PurchaseOrderErrorCode.ScopeMismatch, areaError.Code);
+            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+
+            var created = await service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "1001", 2001));
+            Assert.True(created.Id > 0);
+            Assert.NotEqual(0, created.RoleRegisterTime);
+            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
     }
 

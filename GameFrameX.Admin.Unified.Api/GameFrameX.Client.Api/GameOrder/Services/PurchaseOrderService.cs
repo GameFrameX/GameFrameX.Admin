@@ -187,7 +187,7 @@ public sealed partial class PurchaseOrderService
                 { throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing,
                     PaymentOptionSettingProvider.MissingReason(_database, source, intent.Channel, role.IsSandbox == true)); }
             var publicOrderId = NewPublicOrderId(now);
-            var order = await _database.Insertable(new GameOrderEntity
+            var order = await InsertOrderRowAsync(new GameOrderEntity
             {
                 ApplicationId = scope.ApplicationId,
                 SourcePackageId = scope.SourcePackageId,
@@ -228,7 +228,7 @@ public sealed partial class PurchaseOrderService
                 Currency = item.Currency,
                 IsDirectPurchase = true,
                 UpdateTime = now,
-            }).ExecuteReturnEntityAsync();
+            });
 
             await _database.Ado.CommitTranAsync();
             return order;
@@ -247,6 +247,49 @@ public sealed partial class PurchaseOrderService
             await _database.Ado.RollbackTranAsync();
             throw;
         }
+    }
+
+
+    /// <summary>
+    /// 统一建单核心（非目录来源，如网页商城）：校验来源分包属于订单应用且启用、角色属于订单账号与区服且未删除，
+    /// 补齐角色注册时间，并在同一事务内写入订单行。目录建单与本方法共用 <see cref="InsertOrderRowAsync"/>，订单行只有一个写入点。
+    /// 并发两次建单各自写入一张订单（公开单号由调用方生成且应用内唯一），不会重复插单或串归属。
+    /// </summary>
+    /// <param name="draft">调用方已填充业务字段的订单行（应用、分包、区服、角色、账号、金额、内容与摘要、支付渠道）。</param>
+    /// <returns>带主键的订单 / The persisted order</returns>
+    /// <exception cref="PurchaseOrderException">分包不属于订单应用或已停用（PackageIdentityRequired）；角色不属于订单账号或区服（ScopeMismatch）。</exception>
+    public async Task<GameOrderEntity> CreateOrderAsync(GameOrderEntity draft)
+    {
+        await _database.Ado.BeginTranAsync();
+        try
+        {
+            var source = await _database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == draft.SourcePackageId && p.ApplicationId == draft.ApplicationId);
+            if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) { throw new PurchaseOrderException(PaymentErrorCode.PackageIdentityRequired); }
+            if (!long.TryParse(draft.PlayerId, out var playerId) || !long.TryParse(draft.AccountId, out var accountId))
+            {
+                throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+            }
+
+            var role = await _database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == playerId && x.UserId == accountId && x.IsDeleted == false);
+            if (role == null || role.AreaId != draft.AreaId) { throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch); }
+
+            draft.RoleRegisterTime = role.CreatedTime;
+            draft.UpdateTime = _clock.GetUtcNow().ToUnixTimeSeconds();
+            var order = await InsertOrderRowAsync(draft);
+            await _database.Ado.CommitTranAsync();
+            return order;
+        }
+        catch
+        {
+            await _database.Ado.RollbackTranAsync();
+            throw;
+        }
+    }
+
+    /// <summary>订单行的唯一写入点：目录建单与统一建单核心都经此落库，返回带主键的订单。</summary>
+    private async Task<GameOrderEntity> InsertOrderRowAsync(GameOrderEntity order)
+    {
+        return await _database.Insertable(order).ExecuteReturnEntityAsync();
     }
 
     /// <summary>

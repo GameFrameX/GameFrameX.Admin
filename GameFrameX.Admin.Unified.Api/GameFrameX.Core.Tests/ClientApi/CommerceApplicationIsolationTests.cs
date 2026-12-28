@@ -620,7 +620,9 @@ public sealed class CommerceApplicationIsolationTests
         // 与 CreatePayController 同构：回调内联投递共用账本、投递器与能出终局回执的游戏服。
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
-        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler, false), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GameOrderEntity>(), db.Repository<SystemConfigEntity>(), intents, dispatcher), db, User, app, package);
+        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler, false), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GameOrderEntity>(), db.Repository<SystemConfigEntity>(), intents, dispatcher,
+            new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System),
+            Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GameOrder.Services.PurchaseOrderContractOptions()), TimeProvider.System), db, User, app, package);
         result.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package;
         return result;
     }

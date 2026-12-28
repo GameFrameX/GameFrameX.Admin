@@ -198,10 +198,14 @@ public sealed class PurchaseOrderPaymentService
         }).ExecuteCommandAsync();
     }
 
+    /// <summary>
+    /// 支付事实对应的订单：公共核心同时服务直连、旧渠道与网页商城订单。优先按渠道交易号定位已绑定的订单，
+    /// 否则按公开单号定位；两者都限定应用、环境、支付渠道与商户域。金额、币种与归属由 <see cref="Matches"/> 判定。
+    /// </summary>
     private async Task<GameOrderEntity?> FindOrderAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
     {
         var byTransaction = await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.IsDirectPurchase && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
+            .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
             .FirstAsync();
         if (byTransaction != null)
         {
@@ -209,7 +213,7 @@ public sealed class PurchaseOrderPaymentService
         }
 
         return await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.IsDirectPurchase && row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.OrderId == fact.OutTradeNo)
+            .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.OrderId == fact.OutTradeNo)
             .FirstAsync();
     }
 

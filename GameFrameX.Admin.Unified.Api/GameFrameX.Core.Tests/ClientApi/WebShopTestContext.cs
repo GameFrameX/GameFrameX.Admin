@@ -1,21 +1,26 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Client.Api.GameOrder.Services;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameWebShop.Dto;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
-using GameFrameX.Foundation.Json;
 using GameFrameX.Entity.System;
+using GameFrameX.Foundation.Json;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// 网页商城测试上下文：与生产同构的控制器（回调内联投递共用账本、投递器与假游戏服）、Buy 同口径的预创建订单、
-/// 按易支付 MD5 口径签名的回调请求。供 <see cref="ClientApiWebShopEndpointTests"/> 与 <see cref="WebShopFulfillmentTests"/> 共用。
+/// 网页商城测试上下文：与生产同构的控制器（回调内联投递共用账本、投递器与假游戏服；建单与支付确认走统一核心）、
+/// Buy 同口径的预创建订单、按易支付 MD5 口径签名的回调请求。供 <see cref="ClientApiWebShopEndpointTests"/> 与 <see cref="WebShopFulfillmentTests"/> 共用。
 /// </summary>
 internal static class WebShopTestContext
 {
     public const string SignKey = "sign-secret";
+
+    /// <summary>zlpay 结算币种，与控制器一致。</summary>
+    public const string Currency = "CNY";
 
     /// <summary>建表并植入区服、角色、商品（道具 ConfigId 90011）、商城商品与分包支付配置。</summary>
     public static void SeedShop(this ClientApiTestDb db)
@@ -43,6 +48,12 @@ internal static class WebShopTestContext
         return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), options ?? new FulfillmentOptions(), clock, intents);
     }
 
+    /// <summary>统一支付确认事务核心（Client.Api 注册同构）。</summary>
+    public static PurchaseOrderPaymentService CreatePaymentService(ClientApiTestDb db, TimeProvider clock)
+    {
+        return new PurchaseOrderPaymentService(db.MainDb, clock);
+    }
+
     /// <summary>生产同构的控制器，并挂上默认分包上下文。</summary>
     public static GameWebShopController CreateController(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider clock, FulfillmentIntentService intents, FulfillmentDispatcher dispatcher)
     {
@@ -54,15 +65,19 @@ internal static class WebShopTestContext
             db.Repository<GameOrderEntity>(),
             db.Repository<SystemConfigEntity>(),
             intents,
-            dispatcher);
+            dispatcher,
+            CreatePaymentService(db, clock),
+            Options.Create(new PurchaseOrderContractOptions()),
+            clock);
         CommerceTestContext.Attach(controller, db);
         return controller;
     }
 
-    /// <summary>Buy 同口径的预创建订单：Content 是奖励快照，道具 Id 为游戏侧 ConfigId。</summary>
+    /// <summary>Buy 同口径的预创建订单：Content 是奖励快照，道具 Id 为游戏侧 ConfigId，币种 CNY，摘要与 Buy 同口径计算。</summary>
     public static async Task<GameOrderEntity> SeedUnpaidOrderAsync(ClientApiTestDb db, OrderStatusEnum status = OrderStatusEnum.Unpaid, string orderId = "800000000000001",
-        string playerId = "3001", long areaId = 2001, string accountId = "1001", bool isSandbox = false)
+        string playerId = "3001", long areaId = 2001, string accountId = "1001", bool isSandbox = false, bool verified = true, string currency = Currency)
     {
+        var content = SnapshotJson();
         var order = new GameOrderEntity
         {
             ApplicationId = db.TestApplication.Id,
@@ -74,16 +89,11 @@ internal static class WebShopTestContext
             Sku = 5001,
             AccountId = accountId,
             Amount = 650,
-            IsSandbox = isSandbox ? true : null,
             Status = status,
-            Content = JsonHelper.Serialize(new PlayerCreateOrderResponse
-            {
-                RoleId = 3001,
-                Sku = 5001,
-                Amount = 650,
-                IsNeedPay = true,
-                RewardsItem = new List<PropertyItemResponse> { new() { Id = 90011, ItemId = 11, Count = 2, }, },
-            }),
+            IsSandbox = isSandbox ? true : null,
+            Content = content,
+            GrantDigest = verified ? FulfillmentItems.Sha256Hex(content) : string.Empty,
+            Currency = currency,
             Channel = "聚支付平台",
             PayChannel = "网页支付",
             Platform = "web",
@@ -93,13 +103,26 @@ internal static class WebShopTestContext
         return order;
     }
 
+    /// <summary>预创建订单的奖励快照原文（与 Buy 写入形状一致）。</summary>
+    public static string SnapshotJson(long roleId = 3001, long configId = 90011, long count = 2)
+    {
+        return JsonHelper.Serialize(new PlayerCreateOrderResponse
+        {
+            RoleId = roleId,
+            Sku = 5001,
+            Amount = 650,
+            IsNeedPay = true,
+            RewardsItem = new List<PropertyItemResponse> { new() { Id = configId, ItemId = 11, Count = count, }, },
+        });
+    }
+
     /// <summary>按易支付 MD5 口径构造带正确签名的回调请求；overrideSign 用于伪造签名场景。</summary>
-    public static GameWebShopEntityBuyNotifyRequest SignedNotify(string outTradeNo, decimal money = 6.50m, string? overrideSign = null, string tradeStatus = "TRADE_SUCCESS")
+    public static GameWebShopEntityBuyNotifyRequest SignedNotify(string outTradeNo, decimal money = 6.50m, string? overrideSign = null, string tradeStatus = "TRADE_SUCCESS", string tradeNo = "")
     {
         var request = new GameWebShopEntityBuyNotifyRequest
         {
             Pid = 1001,
-            TradeNo = "provider-" + outTradeNo,
+            TradeNo = tradeNo.Length == 0 ? "provider-" + outTradeNo : tradeNo,
             OutTradeNo = outTradeNo,
             Type = "alipay",
             Name = "Shop-5001",

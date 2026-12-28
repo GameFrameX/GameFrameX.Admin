@@ -14,12 +14,15 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Extensions;
 using GameFrameX.Foundation.Utility.DistributedSystem.Snowflake;
+using GameFrameX.Client.Api.GameOrder.Services;
+using Microsoft.Extensions.Options;
 
 namespace GameFrameX.Client.Api.GameWebShop;
 
 /// <summary>
-/// 网页商城：商品查询、下单与支付回调。下单只预创建订单；回调完成验签、查单、归属与金额校验后认领订单，
-/// 发货交给统一发货账本（账本占位 + 投递器），本控制器不再直接向游戏服发货。
+/// 网页商城：商品查询、下单与支付回调。下单经统一建单核心（<see cref="PurchaseOrderService.CreateOrderAsync"/>）预创建订单并写入快照摘要；
+/// 回调只保留渠道差异（MD5 验签、TRADE_SUCCESS 过滤、out_trade_no 查单），支付确认经统一支付确认事务核心
+/// （<see cref="PurchaseOrderPaymentService.ConfirmPaidAsync"/>），发货交给统一发货账本（账本占位 + 投递器），本控制器不直接向游戏服发货。
 /// </summary>
 public class GameWebShopController : BaseController<GameWebShopEntity>
 {
@@ -31,6 +34,9 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     private readonly Repository<SystemConfigEntity> _systemConfigService;
     private readonly FulfillmentIntentService _fulfillmentIntents;
     private readonly FulfillmentDispatcher _fulfillmentDispatcher;
+    private readonly PurchaseOrderPaymentService _paymentService;
+    private readonly PurchaseOrderContractOptions _contractOptions;
+    private readonly TimeProvider _clock;
 
     /// <summary>
     /// 网页商城回调端点路由段（公开回调 {packageId} 可选路由模板，不含分包段）。
@@ -45,8 +51,11 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <param name="areaService">区服服务</param>
     /// <param name="gameOrderEntity"></param>
     /// <param name="systemConfigService"></param>
-    /// <param name="fulfillmentIntents">发货账本占位服务：回调认领订单后为已付订单确保唯一采购意图。</param>
+    /// <param name="fulfillmentIntents">发货账本占位服务：回调确认订单后为已付订单确保唯一采购意图。</param>
     /// <param name="fulfillmentDispatcher">统一发货投递器：回调内联投递一次，未落定的意图由后台循环接续。</param>
+    /// <param name="paymentService">统一支付确认事务核心：认领订单、占位采购意图与记录已确认流水同一事务提交。</param>
+    /// <param name="contractOptions">订单契约配置：构造统一建单核心。</param>
+    /// <param name="clock">时钟：统一建单核心写入更新时间。</param>
     public GameWebShopController(
         HttpClient httpClientFactory,
         SqlSugarRepository<GameWebShopEntity> service,
@@ -55,7 +64,10 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         Repository<GameOrderEntity> gameOrderEntity,
         Repository<SystemConfigEntity> systemConfigService,
         FulfillmentIntentService fulfillmentIntents,
-        FulfillmentDispatcher fulfillmentDispatcher) : base(service)
+        FulfillmentDispatcher fulfillmentDispatcher,
+        PurchaseOrderPaymentService paymentService,
+        IOptions<PurchaseOrderContractOptions> contractOptions,
+        TimeProvider clock) : base(service)
     {
         _httpClientFactory = httpClientFactory;
         _roleService = roleService;
@@ -64,6 +76,9 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         _systemConfigService = systemConfigService;
         _fulfillmentIntents = fulfillmentIntents;
         _fulfillmentDispatcher = fulfillmentDispatcher;
+        _paymentService = paymentService;
+        _contractOptions = contractOptions.Value;
+        _clock = clock;
     }
 
     /// <summary>
@@ -195,10 +210,16 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             postParams[WebShopPaymentFields.SignatureType] = "MD5";
             postParams[WebShopPaymentFields.Signature] = CreateMd5Sign(postParams, systemConfigParams.Sign);
 
-            // 预创建 Unpaid 订单落参数快照，回调只信此单；预创建失败则不向网关提交
-            if (!await InsertPreCreatedOrderAsync(input, role, shop, outTradeNo, realPrice, rewards, goodsById))
+            // 预创建 Unpaid 订单走统一建单核心：归属由核心在事务内复核，快照道具 Id 写游戏侧 ConfigId 并写内容摘要；预创建失败则不向网关提交
+            try
             {
-                return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "预创建订单失败");
+                await CreatePreCreatedOrderAsync(input, role, shop, outTradeNo, realPrice, rewards, goodsById);
+            }
+            catch (PurchaseOrderException exception)
+            {
+                return exception.PaymentCode is { } paymentCode
+                    ? GameApiResult.Error<GameWebShopEntityBuyResponse>(paymentCode, PaymentPackageScope.RejectedMessage)
+                    : GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaNotFound, "区服不一致");
             }
 
             // 发送POST请求
@@ -230,8 +251,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 
     /// <summary>
     /// 支付网关回调（zlpay notify）。信任链固定为：① 强制验签（签名不匹配一律拒绝且不发货）→ ② 按 out_trade_no 幂等查单并校验归属
-    /// → ③ 状态守卫（仅 Unpaid / NotShipped 可进入，其余状态幂等返回成功）→ ④ 金额比对 → ⑤ 认领 Unpaid→NotShipped 并记录渠道交易号
-    /// → ⑥ 在统一发货账本占位采购意图 → ⑦ 内联投递一次。业务参数（RoleId/AreaId/ShopId/实付金额）不取自回调，
+    /// → ③ 状态守卫（仅 Unpaid / NotShipped 可进入，其余状态幂等返回成功）→ ④ 统一支付确认事务核心认领订单（金额、币种、渠道与订单
+    /// 全等才确认，同一事务占位采购意图并记录已确认流水）→ ⑤ 内联投递一次。业务参数（RoleId/AreaId/ShopId/实付金额）不取自回调，
     /// 一律回读 Buy 预创建的订单快照；param 回显不解析（不可信输入不参与解析）。
     /// 发货与内购走同一执行链：意图按 <c>purchase:{ApplicationId}:{公开单号}</c> 唯一，投递器以租约仲裁并发，回执全等才在同一事务
     /// 落定账本、订单与累充。回调只在支付确认与意图持久化之后应答网关；内联投递未落定或抛出异常都不让回调报错，
@@ -284,43 +305,69 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
-        // ③ 金额比对：回传金额（分）必须与预创建实付金额一致，少付/多付/非正数均拒绝发货，订单保持 Unpaid。
-        // 用 decimal 直接比较（uint 隐式提升），避免不可信金额经 decimal→uint 强转溢出抛异常。
-        if (data.Money <= 0 || data.Money * 100 != order.Amount)
+        // ③ 支付确认走统一支付确认事务核心：认领 Unpaid→NotShipped、记录渠道交易号、占位采购意图与记录已确认流水在同一事务提交；
+        //    金额、币种、渠道与订单不符只隔离流水，不认领、不发货；并发重复通知由渠道流水唯一索引仲裁，只产生一次确认。
+        //    渠道、商户域、环境以订单行为准，币种为 zlpay 结算币种；回调原文（不含签名）随流水留档。
+        if (data.Money <= 0)
         {
-            LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=金额不符");
+            LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=金额非正数");
             return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyAmountMismatch, "支付金额与订单不符");
         }
 
-        // ④ 支付确认：首个回调完成 Unpaid→NotShipped 认领并记录渠道交易号（投递前置门据此补记已确认流水；
-        //    同一交易号绑定第二张订单由 ux_game_order_provider_transaction 唯一索引拒绝）。
-        //    并发重复通知的认领输家继续走下方建意图与投递：账本按意图键幂等，租约保证同一行同一时刻只有一个持有者。
-        if (order.Status == OrderStatusEnum.Unpaid)
+        var fact = new PurchaseOrderPaymentFact
         {
-            await _gameOrderEntity.AsUpdateable()
-                .SetColumns(u => new GameOrderEntity { Status = OrderStatusEnum.NotShipped, ProviderTransactionId = data.TradeNo })
-                .Where(u => u.OrderId == data.OutTradeNo && u.Status == OrderStatusEnum.Unpaid)
-                .ExecuteCommandAsync();
-            order.Status = OrderStatusEnum.NotShipped;
-            order.ProviderTransactionId = data.TradeNo;
+            Channel = order.PayChannel ?? string.Empty,
+            MerchantScope = order.MerchantScope ?? string.Empty,
+            OutTradeNo = data.OutTradeNo,
+            ProviderTransactionId = data.TradeNo,
+            AmountMinor = (long)(data.Money * 100),
+            Currency = WebShopCurrency,
+            RawPayloadJson = JsonHelper.Serialize(new { data.Pid, data.TradeNo, data.OutTradeNo, data.Type, data.Name, data.Money, data.TradeStatus, data.Param }),
+        };
+        PurchaseOrderPaymentOutcome outcome;
+        try
+        {
+            outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, order.Environment ?? string.Empty, fact);
+        }
+        catch (ArgumentException)
+        {
+            // 交易号、金额或币种缺失：按金额不符拒绝，订单保持 Unpaid。
+            LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=支付事实不完整");
+            return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyAmountMismatch, "支付金额与订单不符");
         }
 
-        // ⑤ 账本占位：与内购同一入口。意图持久化之前不应答网关；占位失败按异常应答，由网关重试。
-        var ledger = await _fulfillmentIntents.EnsurePurchaseIntentAsync(order);
+        switch (outcome.Result)
+        {
+            case ChannelTransactionResult.Mismatch:
+                LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=金额或币种不符");
+                return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyAmountMismatch, "支付金额与订单不符");
+            case ChannelTransactionResult.Conflict:
+                // 已付订单只接受同一交易的重复通知；另一笔交易命中同一单属于串单，隔离待查，不应答成功。
+                LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=交易冲突");
+                return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调交易与订单已记录的支付交易不一致");
+            case ChannelTransactionResult.Unbound:
+                LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=订单未绑定");
+                return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在");
+        }
 
-        // ⑥ 内联投递一次：任何结果都不影响应答。未落定（退避重投、待核对、转人工、被其他持有者占用）由后台循环与账本页接续。
+        var confirmed = outcome.Order ?? order;
+
+        // ④ 账本占位：确认事务内已插入采购意图；重复通知或并入前认领的订单在此补齐。意图持久化之后才应答网关。
+        var ledger = await _fulfillmentIntents.EnsurePurchaseIntentAsync(confirmed);
+
+        // ⑤ 内联投递一次：任何结果都不影响应答。未落定（退避重投、待核对、转人工、被其他持有者占用）由后台循环与账本页接续。
         try
         {
             var result = await _fulfillmentDispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker);
             if (!result.IsSettled)
             {
-                LogHelper.Warning($"网页商城订单内联投递未落定：order={order.Id}, ledger={ledger.Id}, outcome={result.Outcome}, reason={result.Message}");
+                LogHelper.Warning($"网页商城订单内联投递未落定：order={confirmed.Id}, ledger={ledger.Id}, outcome={result.Outcome}, reason={result.Message}");
             }
         }
         catch (Exception exception)
         {
             // 租约不释放，到期后由后台循环接管；日志只含异常类型，不含订单或玩家标识。
-            LogHelper.Warning($"网页商城订单内联投递异常：order={order.Id}, ledger={ledger.Id}, type={exception.GetType().Name}");
+            LogHelper.Warning($"网页商城订单内联投递异常：order={confirmed.Id}, ledger={ledger.Id}, type={exception.GetType().Name}");
         }
 
         return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -368,9 +415,13 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
                && CryptographicOperations.FixedTimeEquals(expectedBytes, receivedBytes);
     }
 
+    /// <summary>zlpay 结算币种：商城订单与回调事实都以它核对金额与币种。</summary>
+    private const string WebShopCurrency = "CNY";
+
     /// <summary>
-    /// Buy 校验全部通过后预创建 Unpaid 订单：快照 RoleId/AreaId/Sku/实付金额（分）与发货道具列表（PlayerCreateOrderResponse 形状），
-    /// 道具 Id 写游戏侧 ConfigId。回调按 out_trade_no 回读此单完成认领与发货，业务参数不取自回调；预创建失败则 Buy 报错且不向网关提交。
+    /// Buy 校验全部通过后经统一建单核心预创建 Unpaid 订单：快照 RoleId/AreaId/Sku/实付金额（分）与发货道具列表（PlayerCreateOrderResponse 形状），
+    /// 道具 Id 写游戏侧 ConfigId，并对将要原样写入 Content 的内容计算 SHA-256 作为建单方摘要（投递器据此辨识快照语义）。
+    /// 回调按 out_trade_no 回读此单完成确认与发货，业务参数不取自回调；预创建失败抛 PurchaseOrderException，Buy 报错且不向网关提交。
     /// </summary>
     /// <param name="input">下单参数（RoleId/AreaId/商品 Id）。</param>
     /// <param name="role">已校验的角色（AccountId/IsSandbox 来源）。</param>
@@ -379,8 +430,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <param name="realPrice">实付金额（元，已 TryParse 校验）。</param>
     /// <param name="rewards">商城商品道具列表（Id 为商品主键）。</param>
     /// <param name="goodsById">已核验应用归属的商品行，按商品主键索引。</param>
-    /// <returns>预创建是否成功。</returns>
-    private async Task<bool> InsertPreCreatedOrderAsync(GameWebShopEntityBuyRequest input, GameRoleEntity role, GameWebShopEntity shop, string outTradeNo, decimal realPrice,
+    private async Task CreatePreCreatedOrderAsync(GameWebShopEntityBuyRequest input, GameRoleEntity role, GameWebShopEntity shop, string outTradeNo, decimal realPrice,
         List<PropertyItemResponse> rewards, Dictionary<long, GameGoodsEntity> goodsById)
     {
         var snapshot = new PlayerCreateOrderResponse
@@ -397,7 +447,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
                 Count = item.Count,
             }).ToList(),
         };
-        var order = new GameOrderEntity
+        var content = JsonHelper.Serialize(snapshot);
+        await new PurchaseOrderService(PRepository.AsSugarClient(), _contractOptions, _clock).CreateOrderAsync(new GameOrderEntity
         {
             ApplicationId = shop.ApplicationId,
             SourcePackageId = input.PackageId,
@@ -408,15 +459,16 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             PlayerId = input.RoleId.ToString(),
             Status = OrderStatusEnum.Unpaid,
             Amount = (uint)(realPrice * 100),
-            Content = JsonHelper.Serialize(snapshot),
+            Content = content,
+            GrantDigest = PurchaseOrderCanonicalJson.Sha256Hex(content),
             AccountId = role.UserId.ToString(),
             Channel = "聚支付平台",
             PayChannel = "网页支付",
             Platform = "web",
+            Currency = WebShopCurrency,
             IsSandbox = role.IsSandbox ?? false,
             AdventureSuffix = string.Empty,
-        };
-        return await _gameOrderEntity.InsertAsync(order);
+        });
     }
 
     /// <summary>

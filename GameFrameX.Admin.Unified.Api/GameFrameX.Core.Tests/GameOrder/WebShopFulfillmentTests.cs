@@ -4,26 +4,27 @@ using GameFrameX.Client.Api.GameWebShop.Dto;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Json;
 
 namespace GameFrameX.Core.Tests.GameOrder;
 
 /// <summary>
-/// 网页商城订单在统一发货账本上的履约：回调 → 账本占位 → 投递器。以假游戏服 + SQLite + 可控时钟观察
-/// 账本行状态、订单状态、角色累充与游戏服调用次数；场景与内购一侧（<see cref="FulfillmentDispatcherTests"/>）各覆盖一遍。
+/// 网页商城订单在统一发货账本上的履约：回调 → 统一支付确认事务核心 → 账本行 → 投递器。以假游戏服（可切换按键去重 / 无去重）+ SQLite +
+/// 可控时钟观察账本行状态、订单状态、角色累充与游戏服发放次数；场景与内购一侧（<see cref="FulfillmentDispatcherTests"/> /
+/// <see cref="FulfillmentRedeliveryTests"/>）各覆盖一遍。2026-12-28 返修：结果不明的行只核对不重投。
 /// </summary>
 public sealed class WebShopFulfillmentTests
 {
-    /// <summary>明确拒绝重投序列中的一次：注入的业务码与期望的退避秒数（0 表示转人工）。</summary>
-    private sealed record Rejection(int Code, int Backoff);
-
     /// <summary>
-    /// b. 重复回调与并发回调：同一屏障放行两次，不重复发货、不重复累充、只有一条账本行。
-    /// 第一个回调进入游戏服发放（租约持有中）后由屏障放行第二个回调；第二个只能等待持有者结果，随后按已入账回放。
+    /// b. 重复回调与并发回调：同一屏障放行两次，不重复发货、不重复累充、只有一条账本行与一条已确认流水。
+    /// 第一个回调在游戏服发放（租约持有中）后由屏障放行第二个回调；第二个只能等待持有者结果，随后按已入账回放。
     /// </summary>
-    [Fact]
-    public async Task ConcurrentCallbacks_SettleOnce_WithSingleLedgerRowAndRecharge()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConcurrentCallbacks_SettleOnce_WithSingleLedgerRowAndRecharge(bool dedup)
     {
-        var fixture = await Fixture.CreateAsync();
+        var fixture = await Fixture.CreateAsync(dedup);
         try
         {
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
@@ -39,6 +40,7 @@ public sealed class WebShopFulfillmentTests
 
             Assert.All(results, root => Assert.Equal(0, ClientApiResultReader.Code(root)));
             Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             Assert.Equal(0, fixture.GameServer.QueryCalls);
             Assert.Equal(OrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
             Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
@@ -46,6 +48,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
             Assert.Equal(FulfillmentKeys.Purchase(fixture.Db.TestApplication.Id, orderId), ledger.IdempotencyKey);
             Assert.Equal(new[] { ledger.IdempotencyKey }, fixture.GameServer.SeenKeys.Distinct().ToArray());
+            Assert.Equal(ChannelTransactionResult.Confirmed, Assert.Single(await fixture.TransactionsAsync(orderId)).Result);
         }
         finally
         {
@@ -54,7 +57,7 @@ public sealed class WebShopFulfillmentTests
     }
 
     /// <summary>
-    /// d. 明确拒绝：退避重投三次（5 / 30 / 120 秒）后转人工，AttemptCount 与 NextRetryAt 符合 FulfillmentOptions；
+    /// d. 明确拒绝：退避重投三次（5 / 30 / 120 秒）后转人工 retry-exhausted，AttemptCount 与 NextRetryAt 符合 FulfillmentOptions；
     /// 回调本身应答成功；人工补发复位原意图恰再投一次。
     /// </summary>
     [Fact]
@@ -70,7 +73,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(0, ClientApiResultReader.Code(callback));
             var pending = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.Pending, pending.Status);
-            Assert.StartsWith("rejected: ", pending.FailureReason);
+            Assert.Equal(FulfillmentReasons.Rejected, pending.FailureReason);
             Assert.Equal(1, pending.AttemptCount);
             Assert.Equal(fixture.Clock.UnixSeconds + 5, pending.NextRetryAt);
             Assert.Equal(FulfillmentOutcome.NotDue, (await fixture.Dispatcher.DeliverAsync(await fixture.OrderIdOf(orderId))).Outcome);
@@ -91,20 +94,21 @@ public sealed class WebShopFulfillmentTests
 
             var exhausted = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-            Assert.StartsWith("rejected: ", exhausted.FailureReason);
+            Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
             Assert.Equal(4, exhausted.AttemptCount);
             Assert.Null(exhausted.NextRetryAt);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
             Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
-            Assert.Equal(0, fixture.GameServer.ReceiptCount);
+            Assert.Equal(0, fixture.GameServer.GrantsDelivered);
 
             // e. 人工补发：投递次数不清零，只换取一次投递；再次入账后对已成功行幂等。
+            fixture.GameServer.NextBusinessCode = null;
             Assert.True((await fixture.Dispatcher.RetryManuallyAsync(exhausted.Id)).IsSettled);
             Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
             Assert.Equal(5, (await fixture.LedgerAsync()).AttemptCount);
             Assert.Equal(OrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
             Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
-            Assert.Equal(1, fixture.GameServer.ReceiptCount);
+            Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             var replay = await fixture.Dispatcher.RetryManuallyAsync(exhausted.Id);
             Assert.Equal(FulfillmentOutcome.Settled, replay.Outcome);
             Assert.Equal(5, fixture.GameServer.GrantCalls);
@@ -118,12 +122,14 @@ public sealed class WebShopFulfillmentTests
     }
 
     /// <summary>
-    /// d. 应答丢失只核对不重投：游戏服已持久发放但回执丢失，后台按键核对后结算，游戏服恰一发放。
+    /// a / d. 应答丢失只核对不重投：游戏服已持久发放但回执丢失，后台按键核对后结算，游戏服恰一发放；结果不明期间重发被拒。
     /// </summary>
-    [Fact]
-    public async Task LostAck_QuriesReceiptAndSettles_WithoutRedelivery()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LostAck_QueriesReceiptAndSettles_WithoutRedelivery(bool dedup)
     {
-        var fixture = await Fixture.CreateAsync();
+        var fixture = await Fixture.CreateAsync(dedup);
         try
         {
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
@@ -134,12 +140,13 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(0, ClientApiResultReader.Code(callback));
             var awaiting = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, awaiting.Status);
-            Assert.Equal("receipt-unconfirmed", awaiting.FailureReason);
-            Assert.Equal(1, fixture.GameServer.ReceiptCount);
+            Assert.Equal(FulfillmentReasons.ReceiptUnconfirmed, awaiting.FailureReason);
+            Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
 
-            // 离线/未知期间的重复通知：回调成功，不新增账本行，也不重投
+            // 结果不明期间的重复通知：回调成功，不新增账本行、不重投；重发入口被拒。
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)))));
+            Assert.Equal(FulfillmentOutcome.Review, (await fixture.Dispatcher.RetryManuallyAsync(awaiting.Id)).Outcome);
             fixture.Clock.AdvanceSeconds(5);
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker"));
 
@@ -147,6 +154,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(OrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
             Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
             Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             Assert.Equal(1, fixture.GameServer.QueryCalls);
             Assert.Single(await fixture.LedgersAsync());
         }
@@ -157,13 +165,16 @@ public sealed class WebShopFulfillmentTests
     }
 
     /// <summary>
-    /// 区服离线：回调成功、账本 AwaitingReceipt 零发放；离线期间的重复通知不产生第二条账本行；
-    /// 恢复后超过 ReviewAfterSeconds 转 overdue 待人工，人工补发恰好发放一次。
+    /// 区服离线（请求未达游戏服，传输失败）：回调成功、账本 AwaitingReceipt 零发放；重复通知不产生第二条账本行；
+    /// 超过 ReviewAfterSeconds 转 overdue 后重发被拒，人工核对查无记录仍保持 overdue——在真实游戏服提供回执查询（FUL-DERIVE-05）前，
+    /// 账本无法证明请求从未到达，这类行只能核对，不会自动或人工再投。
     /// </summary>
-    [Fact]
-    public async Task AreaOffline_CallbackSucceedsWithoutDelivery_RepeatNotifyKeepsSingleRow_ManualResendGrantsOnce()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AreaOffline_NeverRedelivers_OverdueRowOnlyReconciles(bool dedup)
     {
-        var fixture = await Fixture.CreateAsync();
+        var fixture = await Fixture.CreateAsync(dedup);
         try
         {
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
@@ -173,7 +184,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(0, ClientApiResultReader.Code(first));
             var awaiting = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, awaiting.Status);
-            Assert.Equal(0, fixture.GameServer.ReceiptCount);
+            Assert.Equal(0, fixture.GameServer.GrantsDelivered);
             Assert.Empty(fixture.GameServer.SeenItems);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
             Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
@@ -183,21 +194,29 @@ public sealed class WebShopFulfillmentTests
             Assert.Single(await fixture.LedgersAsync());
             Assert.Equal(0, fixture.GameServer.QueryCalls);
 
-            // 区服恢复但请求从未到达游戏服：核对查无记录，只核对不重投，直至超时转人工
             fixture.Clock.AdvanceSeconds(fixture.Options.ReviewAfterSeconds + 1);
+            fixture.GameServer.NextNotFinal = true;
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker"));
             var overdue = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.Review, overdue.Status);
-            Assert.Equal("overdue", overdue.FailureReason);
+            Assert.Equal(FulfillmentReasons.Overdue, overdue.FailureReason);
+            Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(overdue));
             Assert.Equal(1, fixture.GameServer.QueryCalls);
-            Assert.Equal(0, fixture.GameServer.ReceiptCount);
+            Assert.Equal(0, fixture.GameServer.GrantsDelivered);
 
-            Assert.True((await fixture.Dispatcher.RetryManuallyAsync(overdue.Id)).IsSettled);
-            Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
-            Assert.Equal(OrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
-            Assert.Equal(1, fixture.GameServer.ReceiptCount);
-            Assert.Single(await fixture.LedgersAsync());
+            // 重发被拒；人工核对只查回执，查无记录时还原为 overdue，零发放。
+            var refused = await fixture.Dispatcher.RetryManuallyAsync(overdue.Id);
+            Assert.Equal(FulfillmentOutcome.Review, refused.Outcome);
+            Assert.Contains("只能核对", refused.Message, StringComparison.Ordinal);
+            fixture.GameServer.NextNotFinal = true;
+            Assert.Equal(FulfillmentOutcome.Review, (await fixture.Dispatcher.ReconcileAsync(overdue.Id, "operator")).Outcome);
+            var restored = await fixture.LedgerAsync();
+            Assert.Equal(FulfillmentStatusEnum.Review, restored.Status);
+            Assert.Equal(FulfillmentReasons.Overdue, restored.FailureReason);
+            Assert.Equal(0, fixture.GameServer.GrantsDelivered);
+            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
+            Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
         }
         finally
         {
@@ -233,9 +252,9 @@ public sealed class WebShopFulfillmentTests
 
             var ledger = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
-            Assert.Equal("target-invalid", ledger.FailureReason);
+            Assert.Equal(FulfillmentReasons.TargetInvalid, ledger.FailureReason);
             Assert.Equal(1, ledger.AttemptCount);
-            Assert.Equal(0, fixture.GameServer.ReceiptCount);
+            Assert.Equal(0, fixture.GameServer.GrantsDelivered);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
             Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
         }
@@ -270,7 +289,7 @@ public sealed class WebShopFulfillmentTests
         }
     }
 
-    /// <summary>e. 后台补发：认领后内联投递未发生的意图由 DispatchDueAsync 领取并成功（与 FulfillmentWorker 同一入口）。</summary>
+    /// <summary>e. 后台补发：认领后内联投递未发生的意图由 DispatchDueAsync 领取并成功；对账补建不再排除网页商城订单。</summary>
     [Fact]
     public async Task WorkerClaimsDueIntent_AndReconciliationRebuildsMissingIntent_WithZeroSecondGrant()
     {
@@ -292,7 +311,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
             Assert.Equal(OrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
             Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
-            Assert.Equal(1, fixture.GameServer.GrantCalls);
+            Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             Assert.Equal(0, await new FulfillmentReconciliationService(fixture.Db.MainDb, fixture.Intents, fixture.Clock).RepairMissingIntentsAsync());
             Assert.Single(await fixture.LedgersAsync());
         }
@@ -302,7 +321,51 @@ public sealed class WebShopFulfillmentTests
         }
     }
 
-    /// <summary>网页商城履约夹具：可控时钟、投递配置、假游戏服与账本表；回调内联投递与后台领取共用同一投递器。</summary>
+    /// <summary>
+    /// ③ 旧快照：并入前预创建的订单把商品主键（如 941500777）写在 RewardsItem.Id 且没有建单方摘要。
+    /// 支付照常确认并入账，但投递器辨识不出道具标识语义，转 Review(grant-spec-unverified)，不发出任何道具标识。
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LegacySnapshotWithoutDigest_ReviewsGrantSpecUnverified_WithoutDelivery(bool dedup)
+    {
+        var fixture = await Fixture.CreateAsync(dedup);
+        try
+        {
+            var legacy = JsonHelper.Serialize(new PlayerCreateOrderResponse
+            {
+                RoleId = 3001, Sku = 5001, Amount = 650, IsNeedPay = true,
+                RewardsItem = new List<PropertyItemResponse> { new() { Id = 941500777, ItemId = 941500777, Count = 2, }, },
+            });
+            var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, verified: false)).OrderId;
+            await fixture.Db.MainDb.Updateable<GameOrderEntity>().SetColumns(order => new GameOrderEntity { Content = legacy, GrantDigest = "" })
+                .Where(order => order.OrderId == orderId).ExecuteCommandAsync();
+
+            var callback = ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)));
+
+            Assert.Equal(0, ClientApiResultReader.Code(callback));
+            var order = await fixture.OrderAsync(orderId);
+            Assert.Equal(OrderStatusEnum.NotShipped, order.Status);
+            Assert.Equal("provider-" + orderId, order.ProviderTransactionId);
+            var ledger = Assert.Single(await fixture.LedgersAsync());
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal(FulfillmentReasons.GrantSpecUnverified, ledger.FailureReason);
+            Assert.Equal("[]", ledger.ItemsJson);
+            Assert.Equal(0, fixture.GameServer.GrantCalls);
+            Assert.Empty(fixture.GameServer.SeenItems);
+            Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
+        }
+        finally
+        {
+            fixture.Dispose();
+        }
+    }
+
+    /// <summary>明确拒绝重投序列中的一次：注入的业务码与期望的退避秒数（0 表示转人工）。</summary>
+    private sealed record Rejection(int Code, int Backoff);
+
+    /// <summary>网页商城履约夹具：可控时钟、投递配置、假游戏服（可切换按键去重）与账本表；回调内联投递与后台领取共用同一投递器。</summary>
     private sealed class Fixture : IDisposable
     {
         private Fixture()
@@ -323,11 +386,11 @@ public sealed class WebShopFulfillmentTests
 
         public GameWebShopController Controller { get; private set; } = null!;
 
-        public static async Task<Fixture> CreateAsync()
+        public static async Task<Fixture> CreateAsync(bool deduplicateByKey = true)
         {
             var fixture = new Fixture { Options = new FulfillmentOptions { RetrySeconds = new[] { 5, 30, 120 }, ReviewAfterSeconds = 600, LeaseSeconds = 60 } };
             fixture.Db.SeedShop();
-            fixture.GameServer = new FakeGameServerHandler(fixture.Clock);
+            fixture.GameServer = new FakeGameServerHandler(fixture.Clock) { DeduplicateByKey = deduplicateByKey };
             fixture.Intents = new FulfillmentIntentService(fixture.Db.MainDb, fixture.Clock);
             fixture.Dispatcher = WebShopTestContext.CreateDispatcher(fixture.Db, fixture.GameServer, fixture.Clock, fixture.Intents, fixture.Options);
             fixture.Controller = Controllers(fixture.Db, fixture.GameServer, fixture.Clock, fixture.Intents, fixture.Dispatcher, 1)[0];
@@ -343,7 +406,6 @@ public sealed class WebShopFulfillmentTests
 
         public async Task<long> OrderIdOf(string publicOrderId) => (await Db.MainDb.Queryable<GameOrderEntity>().FirstAsync(order => order.OrderId == publicOrderId)).Id;
 
-
         public Task<GameOrderEntity> OrderAsync(string publicOrderId) => Db.MainDb.Queryable<GameOrderEntity>().FirstAsync(order => order.OrderId == publicOrderId);
 
         /// <summary>角色行绕过软删过滤器读取：角色被软删除后仍要确认累充未变。</summary>
@@ -352,6 +414,9 @@ public sealed class WebShopFulfillmentTests
         public Task<GameOrderFulfillmentEntity> LedgerAsync() => Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Type == FulfillmentTypeEnum.Purchase);
 
         public Task<List<GameOrderFulfillmentEntity>> LedgersAsync() => Db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync();
+
+        public Task<List<GameOrderChannelTransactionEntity>> TransactionsAsync(string publicOrderId) =>
+            Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().Where(row => row.OutTradeNo == publicOrderId).ToListAsync();
 
         public void Dispose()
         {
