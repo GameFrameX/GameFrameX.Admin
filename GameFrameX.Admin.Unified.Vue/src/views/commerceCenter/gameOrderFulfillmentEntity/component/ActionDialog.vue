@@ -98,7 +98,8 @@ const confirm = async () => {
   }
   loading.value = true
   try {
-    await apiMap[action.value]({ id: row.value.id, reason: trimmed })
+    // 核对与重发共用 resend 端点：核对显式带 reconcileOnly，后端只查回执、绝不投递。
+    await apiMap[action.value]({ id: row.value.id, reason: trimmed, reconcileOnly: action.value === 'reconcile' })
     showSuccess(t('message.common.message.success'))
     emit('done')
     close()

@@ -36,7 +36,44 @@ export const FULFILLMENT_STATUS_OPTIONS = [
 ]
 
 /**
- * 不允许人工补发的待人工原因：退款冻结由退款流程处理，订单缺失由订单侧处理（决策 2026-12-27「人工补发」）。
- * 其余任何待人工的采购行都可复位原意图；投递器写入的耗尽原因是 rejected: <游戏服说明>，另有 overdue / target-invalid 等。
+ * 账本行失败原因的封闭清单（镜像后端 FulfillmentReasons；唯一事实来源在后端，按钮可用性据此推导）。
+ * 每个原因码按「请求是否可能已到达游戏服」归类：可重投 / 只核对 / 不可操作。
+ * 在真实游戏服的按键幂等与回执查询落地前，结果不明的行禁止再投，否则会双发（2026-12-28 返修）。
  */
-export const RESEND_BLOCKED_REASONS = ['refund-freeze', 'order-missing'] as const
+export const FULFILLMENT_REASONS = {
+  /** 可重投：请求从未发往游戏服（投递前置门失败），或游戏服明确拒绝且未发放（耗尽转人工）。 */
+  redeliverable: [
+    'payment-unverified',
+    'target-invalid',
+    'grant-spec-invalid',
+    'grant-spec-unverified',
+    'order-not-paid',
+    'refund-state-changed',
+    'retry-exhausted',
+  ],
+  /** 只核对：请求可能已到达游戏服，结果不明。 */
+  reconcileOnly: ['overdue', 'outcome-unknown', 'receipt-mismatch'],
+  /** 不可操作：由退款流程或订单侧处理。 */
+  blocked: ['refund-freeze', 'order-missing'],
+  /** 非待人工状态携带的原因：退避中的明确拒绝、待核对的回执未确认、作废原因。 */
+  transient: ['rejected', 'receipt-unconfirmed', 'order-already-shipped'],
+} as const
+
+/** 原因码到 i18n 键（message.gameBusiness.orderFulfillment.reasons.*）的映射；未登记的原因码原样显示。 */
+export const FULFILLMENT_REASON_I18N_KEYS: Record<string, string> = {
+  'payment-unverified': 'paymentUnverified',
+  'target-invalid': 'targetInvalid',
+  'grant-spec-invalid': 'grantSpecInvalid',
+  'grant-spec-unverified': 'grantSpecUnverified',
+  'order-not-paid': 'orderNotPaid',
+  'refund-state-changed': 'refundStateChanged',
+  rejected: 'rejected',
+  'retry-exhausted': 'retryExhausted',
+  'receipt-unconfirmed': 'receiptUnconfirmed',
+  overdue: 'overdue',
+  'outcome-unknown': 'outcomeUnknown',
+  'receipt-mismatch': 'receiptMismatch',
+  'refund-freeze': 'refundFreeze',
+  'order-missing': 'orderMissing',
+  'order-already-shipped': 'orderAlreadyShipped',
+}

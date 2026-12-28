@@ -40,6 +40,8 @@ export interface FulfillmentActionRequest {
   id: string;
   /** 操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。 */
   reason?: string | null;
+  /** ResendAsync 专用：true 表示只核对回执（无论账本行处于什么状态都只按键查询、绝不投递）；缺省 false 为重发语义，遇结果不明的账本行返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改变任何状态。 */
+  reconcileOnly?: boolean;
 }
 
 /**

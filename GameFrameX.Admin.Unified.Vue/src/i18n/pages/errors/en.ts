@@ -156,6 +156,7 @@ export default {
             '70100001': 'Product not found',
             '70100002': 'Notify order not found',
             '70100003': 'Notify amount mismatch',
+            '70100004': 'Delivery outcome is unknown; reconcile the receipt instead of resending',
             '70300001': 'Redeem code has expired',
             '70300002': 'Redeem code usage limit reached',
             '70300003': 'Redeem code is not activated',
