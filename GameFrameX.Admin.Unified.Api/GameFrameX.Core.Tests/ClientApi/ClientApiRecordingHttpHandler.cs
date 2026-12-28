@@ -2,7 +2,6 @@ using GameFrameX.Foundation.Json;
 using System.Net;
 using System.Text;
 using GameFrameX.Client.Api.GameRole.Dto;
-using GameFrameX.Client.Api.GameUserEmail.Dto;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Client.Api.GameRedeemCode.Dto;
 using GameFrameX.Client.Api.GameWebShop.Dto;
@@ -83,7 +82,6 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
         })).ToString());
         handler.SetJson("/game/api/req_player_send_item", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Client.Api.GameRedeemCode.Dto.PlayerSendItemResponse())).ToString());
         handler.SetJson("/game/api/req_player_refund_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Application.CommerceCenter.GameOrder.Dto.PlayerSendItemReceiptResponse())).ToString());
-        handler.SetJson("/game/api/post_mail", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameWebShpBuySendMailResponse { ErrorCode = 0, })).ToString());
         handler.SetJson("https://zlpay.zilancreative.com/submit.php", "window.location.replace('/pay/ok')");
         return handler;
     }

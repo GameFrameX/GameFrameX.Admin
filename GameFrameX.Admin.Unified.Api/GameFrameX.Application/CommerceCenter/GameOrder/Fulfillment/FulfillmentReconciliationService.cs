@@ -20,13 +20,12 @@ public sealed class FulfillmentReconciliationService
 
     /// <summary>
     /// 已付订单本身就是持久化待办：未发货却没有任何采购账本行的订单在这里补建意图，返回修复条数。
-    /// 网页商城订单由商城回调发货，不在范围内；缺少公开单号或奖励快照的订单无法建意图，留在订单侧待人工。
+    /// 缺少公开单号或奖励快照的订单无法建意图，留在订单侧待人工。
     /// </summary>
     public async Task<int> RepairMissingIntentsAsync(int limit = 200)
     {
         var paidOrders = await _db.Queryable<GameOrderEntity>()
             .Where(order => order.Status == OrderStatusEnum.NotShipped && order.OrderId != null && order.OrderId != ""
-                            && order.PayChannel != FulfillmentIntentService.WebShopPayChannel
                             && !SqlFunc.Subqueryable<GameOrderFulfillmentEntity>().Where(ledger => ledger.ApplicationId == order.ApplicationId
                                 && ledger.OrderId == order.Id && ledger.Type == FulfillmentTypeEnum.Purchase).Any())
             .OrderBy(order => order.Id)

@@ -499,24 +499,6 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameWebShopOrderEntity SeedWebShopOrder(long orderId, long roleId, long areaId, long shopId, string reason = "", bool orderStatus = false)
-    {
-        InitBusinessTables(typeof(GameWebShopOrderEntity));
-        AreaApplication(areaId);
-        var entity = WithSelect(new GameWebShopOrderEntity
-        {
-            Id = orderId,
-            GameShopId = shopId,
-            RoleId = roleId,
-            AreaId = areaId,
-            Reason = reason,
-            OrderStatus = orderStatus,
-            OrderId = $"webshop-{orderId}",
-        });
-        MainDb.Insertable(entity).ExecuteCommand();
-        return entity;
-    }
-
     public SystemConfigEntity SeedSystemConfig(string code, string value, string name = "C108 system config")
     {
         MainDb.CodeFirst.InitTables(typeof(SystemConfigEntity));

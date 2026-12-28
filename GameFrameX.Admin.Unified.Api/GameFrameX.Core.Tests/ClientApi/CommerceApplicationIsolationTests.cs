@@ -166,7 +166,7 @@ public sealed class CommerceApplicationIsolationTests
             db.SeedGoods(11, configId: 90011);
             db.SeedSystemConfig("web_shop_params:6001", WebConfig("secret-a"));
             db.SeedSystemConfig("web_shop_params:6002", WebConfig("secret-b"));
-            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            var handler = CallbackGameServerHandler.Create();
             var a = Shop(db, handler, db.TestApplication.Id, 6001);
             var b = Shop(db, handler, OtherApplication, 6002);
             Assert.Equal(5001, Data(await a.Get(new GameWebShopListRequest { PackageId = OwnPackage }))[0].GetProperty("Id").GetInt64());
@@ -184,15 +184,21 @@ public sealed class CommerceApplicationIsolationTests
             Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GameOrderEntity>().Single().ApplicationId);
             Assert.NotEqual(0, Code(await b.NotifyWebShop(Notify(orderId, "secret-b"))));
             Assert.NotEqual(0, Code(await a.NotifyWebShop(Notify(orderId, "secret-b"))));
-            Assert.Equal(0, handler.Count("/game/api/post_mail"));
+            Assert.Equal(0, handler.GameServer.GrantCalls);
             Assert.Equal(0, Code(await a.NotifyWebShop(Notify(orderId, "secret-a"))));
             Assert.Equal(0, Code(await a.NotifyWebShop(Notify(orderId, "secret-a"))));
-            Assert.Equal(1, handler.Count("/game/api/post_mail"));
+            Assert.Equal(1, handler.GameServer.GrantCalls);
             Assert.Equal(OrderStatusEnum.Shipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
             Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single(x => x.Id == 3001).AllRecharge);
             Assert.Equal(0, db.MainDb.Queryable<GameRoleEntity>().Single(x => x.Id == 3002).AllRecharge);
             Assert.NotEqual(0, Code(await b.NotifyWebShop(Notify(orderId, "secret-b"))));
-            Assert.Equal(1, handler.Count("/game/api/post_mail"));
+            Assert.Equal(1, handler.GameServer.GrantCalls);
+            // 统一账本：A 应用的回调只在 A 应用建一行采购意图并经同一投递器发放；B 应用的角色与账本不受影响。
+            var ledger = Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+            Assert.Equal(db.TestApplication.Id, ledger.ApplicationId);
+            Assert.Equal(FulfillmentKeys.Purchase(db.TestApplication.Id, orderId), ledger.IdempotencyKey);
+            Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
+            Assert.Equal(new[] { ledger.IdempotencyKey }, handler.GameServer.SeenKeys.Distinct().ToArray());
         }
     }
 
@@ -558,7 +564,7 @@ public sealed class CommerceApplicationIsolationTests
         db.SeedPackage(6001, "commerce.a");
         db.SeedPackage(6002, "commerce.b", OtherApplication);
         db.InitBusinessTables(typeof(GamePurchaseOrderPolicyEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity), typeof(GameFrameX.Entity.Business.Game.App.GameAppPackageEntity));
-        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GameWebShopEntity), typeof(GameWebShopOrderEntity), typeof(GameGoodsEntity), typeof(SystemConfigEntity));
+        db.InitBusinessTables(typeof(GameOrderEntity), typeof(GameWebShopEntity), typeof(GameGoodsEntity), typeof(SystemConfigEntity));
         return db;
     }
 
@@ -609,9 +615,12 @@ public sealed class CommerceApplicationIsolationTests
         return controller;
     }
 
-    private static GameWebShopController Shop(ClientApiTestDb db, ClientApiRecordingHttpHandler handler, long app, long package)
+    private static GameWebShopController Shop(ClientApiTestDb db, CallbackGameServerHandler handler, long app, long package)
     {
-        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GameWebShopOrderEntity>(), db.Repository<GameOrderEntity>(), db.Repository<SystemConfigEntity>()), db, User, app, package);
+        // 与 CreatePayController 同构：回调内联投递共用账本、投递器与能出终局回执的游戏服。
+        var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
+        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler, false), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GameOrderEntity>(), db.Repository<SystemConfigEntity>(), intents, dispatcher), db, User, app, package);
         result.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package;
         return result;
     }
@@ -627,7 +636,7 @@ public sealed class CommerceApplicationIsolationTests
     }
     private static global::System.Text.Json.JsonElement Data<T>(T result) => ClientApiResultReader.Data(ClientApiResultReader.Read(result!));
     private static int Code<T>(T result) => ClientApiResultReader.Code(ClientApiResultReader.Read(result!));
-    private static string WebConfig(string key) => JsonHelper.Serialize(new GameWebConfig { Sign = key, Pid = "1001", Type = "alipay", NotifyUrl = "https://client.example.test", ReturnUrl = "https://client.example.test/return", WebShopTitle = "Gift", WebShopSubTitle = "Gift", WebShopContent = "Gift" });
+    private static string WebConfig(string key) => JsonHelper.Serialize(new GameWebConfig { Sign = key, Pid = "1001", Type = "alipay", NotifyUrl = "https://client.example.test", ReturnUrl = "https://client.example.test/return" });
 
     private static GameWebShopEntityBuyNotifyRequest Notify(string orderId, string key)
     {

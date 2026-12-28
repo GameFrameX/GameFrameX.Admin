@@ -6,21 +6,6 @@
 public sealed class GameWebConfig
 {
     /// <summary>
-    /// 邮件副标题
-    /// </summary>
-    public string WebShopSubTitle { get; set; } = null!;
-
-    /// <summary>
-    /// 邮件内容
-    /// </summary>
-    public string WebShopContent { get; set; } = null!;
-
-    /// <summary>
-    /// 邮件标题
-    /// </summary>
-    public string WebShopTitle { get; set; } = null!;
-
-    /// <summary>
     /// 支付返回地址
     /// </summary>
     public string ReturnUrl { get; set; } = null!;

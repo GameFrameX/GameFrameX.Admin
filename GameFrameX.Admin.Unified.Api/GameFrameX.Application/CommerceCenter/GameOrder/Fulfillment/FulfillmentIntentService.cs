@@ -11,9 +11,6 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 /// </summary>
 public sealed class FulfillmentIntentService
 {
-    /// <summary>网页商城订单的支付渠道。商城回调经邮件自行发货，不进统一投递器；待商城发货纳入账本后移除。</summary>
-    public const string WebShopPayChannel = "网页支付";
-
     private readonly ISqlSugarClient _db;
     private readonly TimeProvider _clock;
 
@@ -93,11 +90,6 @@ public sealed class FulfillmentIntentService
     /// </summary>
     public async Task RequireCompensableAsync(GameOrderEntity order)
     {
-        if (string.Equals(order.PayChannel, WebShopPayChannel, StringComparison.Ordinal))
-        {
-            throw new FulfillmentException("webshop-order", "网页商城订单由商城回调发货");
-        }
-
         if (!order.Status.IsPaid() || order.Status is OrderStatusEnum.InitiateRefund or OrderStatusEnum.RefundAgreement or OrderStatusEnum.Refunded)
         {
             throw new FulfillmentException("order-not-compensable", "当前订单不允许补偿发放");
@@ -204,11 +196,6 @@ public sealed class FulfillmentIntentService
 
     private static void RequirePurchasable(GameOrderEntity order)
     {
-        if (string.Equals(order.PayChannel, WebShopPayChannel, StringComparison.Ordinal))
-        {
-            throw new FulfillmentException("webshop-order", "网页商城订单由商城回调发货");
-        }
-
         RequirePublicOrderId(order);
     }
 
