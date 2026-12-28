@@ -43,8 +43,10 @@ def seed_reconciliation(insert_row, app):
 
 
 def write_reconciliation_receipt(handler, work, body):
-    if handler.path == '/B/game/api/query_player_send_item':
-        receipt = json.loads((work/'purchase-receipt.json').read_text())
+    # 只服务采购对账场景（该场景写出 purchase-receipt.json）；其他场景的按键查询由夹具按「查无记录」应答。
+    saved = work/'purchase-receipt.json'
+    if handler.path == '/B/game/api/query_player_send_item' and saved.exists():
+        receipt = json.loads(saved.read_text())
         valid = body.get('orderId') == receipt['orderId'] and body.get('idempotencyKey') == receipt['idempotencyKey']
         handler.send_response(200)
         handler.send_header('Content-Type', 'application/json')
@@ -58,9 +60,10 @@ WEB_SHOP_PACKAGE = 941500901
 WEB_SHOP_SIGN = 'isolated-webshop-sign'
 
 
-def seed_webshop(insert_row, app, review=False):
+def seed_webshop(insert_row, app, review=False, variant=1):
     """Create a web-shop order in an isolated fixture: an unpaid order awaiting the gateway callback, or a paid order whose
-    purchase row went to manual review after four explicit rejections (status 8, reason retry-exhausted: resendable)."""
+    purchase row went to manual review after four explicit rejections (status 8, reason retry-exhausted: resendable).
+    variant numbers the review order so several cases in one stack each get their own row (unique application + public id)."""
     if not review:
         # 分包与分包支付配置：回调按分包验签（易支付 MD5，key 复用 web_shop_params.Sign）。
         insert_row('game_app_package_entity', dict(id=WEB_SHOP_PACKAGE, application_id=app, name='Business webshop package', package_name='business.webshop',
@@ -69,16 +72,20 @@ def seed_webshop(insert_row, app, review=False):
             value=json.dumps({'Pid': '1001', 'Sign': WEB_SHOP_SIGN, 'Type': 'alipay', 'NotifyUrl': 'https://client.example.test', 'ReturnUrl': 'https://client.example.test/return'}),
             sys_flag=1, group_code='webshop', order_no=100, remark='isolated', is_deleted=0, is_enabled=1))
     content = snapshot_content()
-    order, public_id, status = (941500407, 'Business webshop review', 2) if review else (941500406, 'Business webshop', 1)
+    suffix = '' if variant == 1 else f' {variant}'
+    order, public_id, status, transaction = ((941500407, 'Business webshop review', 2, 'webshop-review-txn') if review
+                                             else (941500406, 'Business webshop', 1, None))
+    if review and variant != 1:
+        order, public_id, transaction = 941500410 + variant - 2, f'Business webshop review{suffix}', f'webshop-review-txn-{variant}'
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
         order_id=public_id, amount=100, status=status, content=content, grant_digest=snapshot_digest(content), sku=941500501,
         pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
-        provider_transaction_id='webshop-review-txn' if review else None, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
+        provider_transaction_id=transaction, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     if review:
         # 明确拒绝四次后转人工（可重投）：账本页「重发」复位原意图并立即投递一次。
-        insert_row('game_order_fulfillment_entity', dict(id=941500906, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
+        insert_row('game_order_fulfillment_entity', dict(id=941500906 if variant == 1 else 941500910 + variant - 2, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
             account_id='941500202', amount=100, type=1, status=8, idempotency_key=f'purchase:{app}:{public_id}', failure_reason='retry-exhausted',
-            next_retry_at=None, attempt_count=4, first_attempt_at=1700000000, pay_channel='网页支付', provider_transaction_id='webshop-review-txn',
+            next_retry_at=None, attempt_count=4, first_attempt_at=1700000000, pay_channel='网页支付', provider_transaction_id=transaction,
             items_json='[]', is_deleted=0))
     return dict(order=order, orderId=public_id)
 

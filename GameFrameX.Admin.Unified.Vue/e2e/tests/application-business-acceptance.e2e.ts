@@ -686,10 +686,10 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     await shot(page, 'unknown-no-receipt-reconcile-prompt');
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    // 明确拒绝耗尽的行仍可重发：重发请求不带 reconcileOnly，恰好再发放一次。
-    control('seed-webshop-review');
+    // 明确拒绝耗尽的行仍可重发：重发请求不带 reconcileOnly，恰好再发放一次。待人工行用变体 2（同一独占栈里上一条用例已消费变体 1）。
+    control('seed-webshop-review', '2');
     await requery(page);
-    const exhausted = page.getByRole('row').filter({ hasText: '941500407' });
+    const exhausted = page.getByRole('row').filter({ hasText: '941500410' });
     await expect(exhausted).toContainText('可重发');
     const resend = response(page, 'gameOrderFulfillment/resend');
     await exhausted.getByRole('button', { name: '重发', exact: true }).click();
@@ -699,13 +699,13 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     const resent = await resend;
     expect(resent.request().postDataJSON()).toMatchObject({ reason: '明确拒绝耗尽后人工补发', reconcileOnly: false });
     await success(resent);
-    await expect.poll(() => snapshot().fulfillments.find(row => row.order_id === 941500407)?.status).toBe(2);
+    await expect.poll(() => snapshot().fulfillments.find(row => row.order_id === 941500410)?.status).toBe(2);
     const afterResend = snapshot();
-    expect(afterResend.fulfillments.find(row => row.order_id === 941500407)).toMatchObject({ status: 2, failure_reason: null, attempt_count: 5 });
+    expect(afterResend.fulfillments.find(row => row.order_id === 941500410)).toMatchObject({ status: 2, failure_reason: null, attempt_count: 5 });
     expect(grants(afterResend)).toBe(grants(before) + 2);
     expect(afterResend.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102] });
     await shot(page, 'retry-exhausted-resent-once');
-    await test.info().attach('unknown-redelivery-proof', { body: JSON.stringify({ before: grants(before), after: afterResend.fulfillments.filter(row => [941500407, 941500408, 941500409].includes(row.order_id)), deliveries: afterResend.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item') }), contentType: 'application/json' });
+    await test.info().attach('unknown-redelivery-proof', { body: JSON.stringify({ before: grants(before), after: afterResend.fulfillments.filter(row => [941500408, 941500409, 941500410].includes(row.order_id)), deliveries: afterResend.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item') }), contentType: 'application/json' });
   } finally {
     control('revoke', 'reconcile');
   }

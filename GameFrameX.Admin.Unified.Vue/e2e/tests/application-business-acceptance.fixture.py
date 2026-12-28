@@ -67,9 +67,12 @@ def command():
         Path(config['deliveries']).with_name('reject-next-shipment').touch()
         return
     if action == 'seed-webshop' or action == 'seed-webshop-review':
-        # 网页商城订单：未付款单等待真实回调，或区服离线遗留的待人工账本行等待页面补发。
+        # 网页商城订单：未付款单等待真实回调，或明确拒绝耗尽的待人工账本行等待页面重发；可选第二个参数是待人工行的变体序号，
+        # 同一独占栈里多条用例各用自己的待人工行（应用 + 公开单号唯一）。
+        review = action == 'seed-webshop-review'
+        variant = int(sys.argv[2]) if review and len(sys.argv) > 2 else 1
         with database(config) as db:
-            seed_webshop(lambda table, values: insert(db, table, values), int(config['applications']['B']), review=action == 'seed-webshop-review')
+            seed_webshop(lambda table, values: insert(db, table, values), int(config['applications']['B']), review=review, variant=variant)
         return
     if action == 'seed-webshop-unknown':
         # 结果不明的网页商城行（overdue，只核对）：lost-ack 表示游戏服已发放但回执丢失（替身持有回执），no-receipt 表示尚无回执。
@@ -172,6 +175,15 @@ def run():
                     self.wfile.write(json.dumps({'code': 0, 'data': json.dumps(receipts[body.get('idempotencyKey')])}).encode())
                     return
                 if write_reconciliation_receipt(self, work, body):
+                    return
+                if self.path == '/B/game/api/query_player_send_item':
+                    # 查无记录：应答未落定的回执（granted=false, final=false），核对方据此还原原状态与原因，不投递。
+                    unanswered = {'granted': False, 'final': False, 'receiptId': '', 'committedAt': 0,
+                                  'orderId': body.get('orderId'), 'idempotencyKey': body.get('idempotencyKey')}
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({'code': 0, 'data': json.dumps(unanswered)}).encode())
                     return
                 roles = body.get('roles', [body.get('playerId')])
                 allowed = {'/A/game/api/post_mail': [941500101], '/B/game/api/post_mail': [941500102], '/B/game/api/req_player_send_item': [941500102]}
