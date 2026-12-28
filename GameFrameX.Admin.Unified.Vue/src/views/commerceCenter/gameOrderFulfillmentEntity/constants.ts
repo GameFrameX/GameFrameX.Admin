@@ -35,5 +35,8 @@ export const FULFILLMENT_STATUS_OPTIONS = [
   { value: FULFILLMENT_STATUS_VALUES.Voided, i18nKey: 'statusVoided' },
 ]
 
-/** 重试耗尽转人工时账本行的失败原因码；只有这种待人工行允许人工补发复位原意图 */
-export const RETRY_EXHAUSTED = 'retry-exhausted'
+/**
+ * 不允许人工补发的待人工原因：退款冻结由退款流程处理，订单缺失由订单侧处理（决策 2026-12-27「人工补发」）。
+ * 其余任何待人工的采购行都可复位原意图；投递器写入的耗尽原因是 rejected: <游戏服说明>，另有 overdue / target-invalid 等。
+ */
+export const RESEND_BLOCKED_REASONS = ['refund-freeze', 'order-missing'] as const

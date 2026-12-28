@@ -90,7 +90,7 @@ import {
   FULFILLMENT_STATUS_OPTIONS,
   FULFILLMENT_TYPE_VALUES,
   FULFILLMENT_STATUS_VALUES,
-  RETRY_EXHAUSTED,
+  RESEND_BLOCKED_REASONS,
 } from './constants'
 
 const detailDialogRef = ref()
@@ -169,9 +169,9 @@ const onResend = (row: any) => {
 
 // 退款：仅成功购买的账本可退（Purchase + Success）
 const canRefund = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase && row.status === FULFILLMENT_STATUS_VALUES.Success
-// 补发：只有重试耗尽转人工的采购意图允许复位原意图，每次补发换取一次投递
+// 补发：待人工的采购意图允许复位原意图（投递次数不清零，每次补发只换取一次投递）；退款冻结与订单缺失行除外
 const canResend = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
-  row.status === FULFILLMENT_STATUS_VALUES.Review && row.failureReason === RETRY_EXHAUSTED
+  row.status === FULFILLMENT_STATUS_VALUES.Review && !RESEND_BLOCKED_REASONS.includes(row.failureReason)
 // 补偿：订单已有成功或待人工的采购事实，且没有在途的发放时才允许另起独立补偿；服务端会再次校验
 const canCompensate = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
   [FULFILLMENT_STATUS_VALUES.Success, FULFILLMENT_STATUS_VALUES.Review].includes(row.status)
