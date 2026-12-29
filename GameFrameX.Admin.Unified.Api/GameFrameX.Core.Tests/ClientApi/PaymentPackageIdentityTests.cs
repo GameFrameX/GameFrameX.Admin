@@ -1,6 +1,6 @@
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
-using GameFrameX.Client.Api.GameUser;
+using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.Auth;
@@ -18,19 +18,18 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class PaymentPackageIdentityTests
 {
     [Fact]
-    public async Task Login_WritesSessionPackageBoundToRequestBody()
+    public async Task Register_WritesSessionPackageBoundToRequestBody()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.InitBusinessTables(typeof(GameUserEntity), typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
-            db.SeedUser(1001, "guest-c108", "right-password");
-            var controller = new GameUserController(db.Repository<GameUserEntity>(),
+            var controller = new GameAccountController(db.Repository<GameUserEntity>(),
                 new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)),
                 new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), db.Repository<GameUserEmailEntity>(),
                 new GameUserPasswordService());
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Login));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
-            var result = await controller.Login(new LoginGameUserEntityRequest
+            var result = await controller.Register(new GameUserGuestRegisterEntityRequest
             {
                 UserName = "guest-c108",
                 Password = "right-password",
@@ -44,19 +43,18 @@ public sealed class PaymentPackageIdentityTests
     }
 
     [Fact]
-    public async Task Login_WithoutPackage_IsRejectedByPackageIdentityCode()
+    public async Task Register_WithoutPackage_IsRejectedByPackageIdentityCode()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.InitBusinessTables(typeof(GameUserEntity), typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
-            db.SeedUser(1001, "guest-c108", "right-password");
-            var controller = new GameUserController(db.Repository<GameUserEntity>(),
+            var controller = new GameAccountController(db.Repository<GameUserEntity>(),
                 new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)),
                 new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), db.Repository<GameUserEmailEntity>(),
                 new GameUserPasswordService());
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Login));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
-            var result = await controller.Login(new LoginGameUserEntityRequest
+            var result = await controller.Register(new GameUserGuestRegisterEntityRequest
             {
                 UserName = "guest-c108",
                 Password = "right-password",
@@ -71,7 +69,7 @@ public sealed class PaymentPackageIdentityTests
     [Fact]
     public async Task DirectOrder_WithBodyPackage_Succeeds()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -85,7 +83,7 @@ public sealed class PaymentPackageIdentityTests
     [Fact]
     public async Task DirectOrder_WithoutPackage_IsRejectedByPackageIdentityCode()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -102,7 +100,7 @@ public sealed class PaymentPackageIdentityTests
     [Fact]
     public async Task DirectOrder_WithDisabledPackageOfSameApplication_IsRejected()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var disabled = db.SeedPackage(CommerceTestContext.PackageId + 1, "purchase.fixture.second");
@@ -121,7 +119,7 @@ public sealed class PaymentPackageIdentityTests
     [Fact]
     public async Task DirectOrder_WithForeignApplicationPackage_IsRejected()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             db.SeedPackage(7002, "purchase.other", 8_000_000_002);

@@ -13,10 +13,12 @@ public sealed class HostApplicationGameReferenceGuardTests
     // 白名单 = 2026-08-21 RemoteConfig 并入批次合并后现状基线（首跑采集）
     private static readonly HashSet<string> ClientApiAllowedReferences = new(StringComparer.Ordinal)
     {
-        // GameUserController 封禁/踢下线联动处罚执行（DI 注入接口）
+        // GameAccountController 封禁/踢下线联动处罚执行（DI 注入接口）
         "GameFrameX.Application.PlayerCenter.GamePenalty.IGamePenaltyEnforcementService",
-        // GameUserController 用户密码校验（Argon2id 路径）
+        // GameAccountController 用户密码校验（Argon2id 路径）
         "GameFrameX.Application.PlayerCenter.GameUser.GameUserPasswordService",
+        // 网页商城向 PurchaseOrderService 传入商品奖励，建单快照与发货账本共用同一物品契约。
+        "GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse",
         // GamePlayerOrderController 统一发货账本：支付回调内联投递（DeliverAsync）与渠道退款登记（RecordChannelRefundAsync）
         "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher",
         "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentRefundService",

@@ -11,7 +11,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.PlayerCenter.GameUser;
-using GameFrameX.Client.Api.GameUser;
+using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Core.Cache;
@@ -54,7 +54,7 @@ public sealed class ClientIdentityAttributionPostgresTests
             config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
             using (var database = new SqlSugarScope(new List<ConnectionConfig> { config }))
             {
-                SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
+                SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity), typeof(GameLoginIdentityEntity),
                     typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
                     typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity), typeof(ClientApiPolicyEntity),
                     typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameLoginTicketKeyEntity) });
@@ -75,7 +75,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                 // 真实内部登记步骤，尚未执行 Register 的第二步认证、建档和签发。
                 var credentials = new GameFrameX.Client.Api.GameUser.Dto.GameUserGuestRegisterEntityRequest { UserName = "identity-registration", Password = "local-test-password", PackageId = _packageA };
                 var passwords = new GameUserPasswordService();
-                var user = await GameUserController.RegisterIdentityAsync(new(database), credentials, passwords);
+                var user = await GameAccountController.RegisterIdentityAsync(new(database), credentials, passwords);
                 var emailPassword = passwords.Hash(credentials.Password);
                 await database.Updateable<GameUserEntity>().SetColumns(row => new GameUserEntity
                 {
@@ -182,7 +182,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                                     using (var denied = await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b", token))
                                     {
                                         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-                                        using (var independent = await Send(client, "EmailLogin", new { userName = "registered@example.test", password = credentials.Password }, "b"))
+                                        using (var independent = await Send(client, "Login", new { userName = "registered@example.test", password = credentials.Password }, "b"))
                                         {
                                             Assert.Equal(HttpStatusCode.OK, independent.StatusCode);
                                             var tokenB = await Token(independent);
@@ -236,7 +236,7 @@ public sealed class ClientIdentityAttributionPostgresTests
             config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
             using (var database = new SqlSugarScope(new List<ConnectionConfig> { config }))
             {
-                SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
+                SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity), typeof(GameLoginIdentityEntity),
                     typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
                     typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity), typeof(ClientApiPolicyEntity),
                     typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameLoginTicketKeyEntity) });
@@ -279,7 +279,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                         Assert.Equal(b.Id, (await issuer.ValidateAsync(tokenB)).ApplicationId);
                         foreach (var application in new[] { "a", "b" })
                         {
-                            using (var emailLogin = await Send(client, "EmailLogin", new { userName = user.Email, password = "test-password" }, application))
+                            using (var emailLogin = await Send(client, "Login", new { userName = user.Email, password = "test-password" }, application))
                             {
                                 Assert.Equal(HttpStatusCode.OK, emailLogin.StatusCode);
                                 var emailIdentity = await issuer.ValidateAsync(await Token(emailLogin));
@@ -354,7 +354,8 @@ public sealed class ClientIdentityAttributionPostgresTests
                                         }
                                         Assert.Equal(foreignBefore, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(foreign.Id)));
                                         Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "BindWeChat", new { userId = foreign.Id, weChatId = "attacker" }, "b", tokenB)).StatusCode);
-                                        Assert.Equal(HttpStatusCode.OK, (await Send(client, "BindWeChat", new { userId = user.Id, weChatId = "same-global-account" }, "b", tokenA)).StatusCode);
+                                        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "BindWeChat", new { userId = user.Id, weChatId = "same-global-account" }, "b", tokenA)).StatusCode);
+                                        Assert.Equal(HttpStatusCode.OK, (await Send(client, "BindWeChat", new { userId = user.Id, weChatId = "same-global-account" }, "b", tokenB)).StatusCode);
                                         Assert.Equal("same-global-account", (await database.Queryable<GameUserEntity>().InSingleAsync(user.Id)).WeChatId);
                                         Assert.NotEqual("attacker", (await database.Queryable<GameUserEntity>().InSingleAsync(foreign.Id)).WeChatId);
                                         Assert.Equal(sessions, await database.Queryable<SessionKeyEntity>().CountAsync());
@@ -397,7 +398,7 @@ public sealed class ClientIdentityAttributionPostgresTests
             config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
             using (var database = new SqlSugarScope(new List<ConnectionConfig> { config }))
             {
-                SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity),
+                SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity), typeof(GameLoginIdentityEntity),
                     typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
                     typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(ClientApiPolicyEntity),
                     typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameAppPackageEntity) });
@@ -434,6 +435,20 @@ public sealed class ClientIdentityAttributionPostgresTests
                                 Assert.Equal(0, await database.Queryable<SessionKeyEntity>().CountAsync());
                             }
                         }
+                        var email = new { Email = "registration@example.test", Password = "test-password", Code = "789123" };
+                        var verification = Fill(new GameUserEmailEntity
+                        {
+                            ApplicationId = application.Id, Email = email.Email, UserName = email.Email, Language = "en",
+                            TemplateId = "145226", Code = email.Code, ExpirationTime = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds(),
+                            IsEnabled = true
+                        });
+                        await database.Insertable(verification).ExecuteCommandAsync();
+                        using (var failed = await Send(client, "RegisterByEmail", email, "a"))
+                        {
+                            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+                            Assert.Equal(0, await database.Queryable<GameUserEntity>().CountAsync());
+                            Assert.Equal(verification.ExpirationTime, (await database.Queryable<GameUserEmailEntity>().SingleAsync()).ExpirationTime);
+                        }
                         await database.Ado.ExecuteCommandAsync($"ALTER TABLE \"{table}\" DROP CONSTRAINT reject_identity_session");
                         using (var registered = await Send(client, "Register", register, "a"))
                         {
@@ -450,7 +465,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                             await database.Ado.ExecuteCommandAsync($"ALTER TABLE \"{table}\" ADD CONSTRAINT reject_identity_session CHECK (false) NOT VALID");
                             using (var failedLogin = await Send(client, "Login", register, "a"))
                             {
-                                Assert.Equal(HttpStatusCode.InternalServerError, failedLogin.StatusCode);
+                                Assert.Equal(HttpStatusCode.ServiceUnavailable, failedLogin.StatusCode);
                                 Assert.Equal(snapshot, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().ToListAsync()));
                                 Assert.Equal(1, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync());
                                 Assert.Equal(1, await database.Queryable<SessionKeyEntity>().CountAsync());
@@ -483,18 +498,67 @@ public sealed class ClientIdentityAttributionPostgresTests
                                 }
                             }
                         }
+                        async Task AssertSingleRegistration(string action, object request)
+                        {
+                            var responses = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Send(client, action, request, "a")));
+                            var successes = 0;
+                            foreach (var response in responses)
+                            {
+                                using (response)
+                                {
+                                    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                                    using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+                                    {
+                                        if (document.RootElement.GetProperty("code").GetInt32() == 0) { successes++; }
+                                    }
+                                }
+                            }
+                            Assert.Equal(1, successes);
+                        }
+                        await AssertSingleRegistration("RegisterByEmail", email);
+                        Assert.Equal(1, await database.Queryable<GameUserEntity>().CountAsync(row => row.Email == email.Email));
+                        Assert.Equal(0, (await database.Queryable<GameUserEmailEntity>().SingleAsync()).ExpirationTime);
+                        // 在最后一次写入后拉长并发窗口，覆盖提交阶段才报告的序列化冲突。
+                        await database.Ado.ExecuteCommandAsync($@"
+                            CREATE FUNCTION delay_registration_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+                            BEGIN
+                                PERFORM pg_sleep(0.5);
+                                RETURN NEW;
+                            END;
+                            $$;
+                            CREATE TRIGGER delay_registration_commit AFTER INSERT ON ""{table}""
+                            FOR EACH ROW EXECUTE FUNCTION delay_registration_commit();
+                            ");
+                        var duplicate = new { userName = "concurrent-registration", password = "test-password" };
+                        await AssertSingleRegistration("Register", duplicate);
+                        Assert.Equal(1, await database.Queryable<GameUserEntity>().CountAsync(row => row.UserName == duplicate.userName));
                     }
                 }
             }
         }
     }
 
-    private static async Task<IHost> Host(ISqlSugarClient database)
+    private async Task<IHost> Host(ISqlSugarClient database)
     {
         var host = new HostBuilder().ConfigureWebHost(web => web.UseTestServer().ConfigureServices(services =>
         {
             services.AddLogging();
             services.AddSingleton(database);
+            var configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();
+            foreach (var package in database.Queryable<GameAppPackageEntity>().ToList())
+            {
+                var section = $"GameSessionLogin:{package.Id}:Channels:store";
+                configuration[section + ":ApplicationId"] = package.ApplicationId.ToString();
+                foreach (var provider in new[] { "password", "session", "binding" })
+                {
+                    configuration[section + ":Providers:" + provider] = "true";
+                }
+            }
+            services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);
+            services.AddScoped<GameSessionLogin>();
+            services.AddScoped<IGameLoginProvider, PasswordLoginProvider>();
+            services.AddScoped<IGameLoginProvider, BindingLoginProvider>();
+            services.AddScoped<IGameLoginProvider, SessionLoginProvider>();
             services.AddScoped(typeof(Repository<>));
             services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
             services.AddHttpContextAccessor();
@@ -512,7 +576,7 @@ public sealed class ClientIdentityAttributionPostgresTests
             services.AddControllers(options => {
                 options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
                 options.Filters.Add<ApplicationRuntimeRejectionFilter>();
-            }).AddApplicationPart(typeof(GameUserController).Assembly);
+            }).AddApplicationPart(typeof(GameAccountController).Assembly);
         }).Configure(app =>
         {
             app.UseExceptionHandler(error => error.Run(context =>
@@ -522,7 +586,11 @@ public sealed class ClientIdentityAttributionPostgresTests
             }));
             app.UseRouting();
             app.UseMiddleware<SignatureValidationMiddleware>();
-            app.UseEndpoints(endpoints => endpoints.MapControllers());
+            app.UseEndpoints(endpoints =>
+            {
+                endpoints.MapControllers();
+                GameSessionLogin.MapLogin(endpoints);
+            });
         })).Build();
         await host.StartAsync();
         return host;
@@ -551,10 +619,22 @@ public sealed class ClientIdentityAttributionPostgresTests
 
     private async Task<HttpResponseMessage> Send(HttpClient client, string action, object input, string? application, string? token = null)
     {
-        var path = action.Contains('/') ? "/api/" + action : "/api/GameUser/" + action;
+        var external = !action.Contains('/') && action != "Login" && action.EndsWith("Login", StringComparison.Ordinal);
+        var path = action.Contains('/') ? "/api/" + action : "/api/GameAccount/" + (external ? "Login" : action);
         // 登录分包随请求体提交：按签名应用取对应分包。
         var payload = JsonSerializer.SerializeToNode(input) as JsonObject ?? new JsonObject();
-        payload["PackageId"] = application switch { "a" => _packageA, "b" => _packageB, _ => 0L };
+        payload["PackageId"] = application switch { "a" => _packageA, "b" => _packageB, _ => _packageA };
+        if (external || action == "Login")
+        {
+            var kind = action[..^5].ToLowerInvariant();
+            var credential = external
+                ? (object)new { Kind = kind, Identifier = payload.First(pair => pair.Key.Equals(kind + "Id", StringComparison.OrdinalIgnoreCase)).Value, AccessToken = token }
+                : new { Identifier = payload["userName"] ?? payload["UserName"], Password = payload["password"] ?? payload["Password"] };
+            payload = JsonSerializer.SerializeToNode(new
+            {
+                PackageId = payload["PackageId"], Channel = "store", Provider = external ? "binding" : "password", Credential = credential
+            })!.AsObject();
+        }
         var body = JsonSerializer.SerializeToUtf8Bytes(payload);
         using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) })
         {

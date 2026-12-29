@@ -7,6 +7,8 @@ public static class GameLoginRegistration
         services.AddScoped<IGameLoginProvider, DeviceLoginProvider>();
         services.AddScoped<IGameLoginProvider, WeChatMiniGameLoginProvider>();
         services.AddScoped<IGameLoginProvider, SessionLoginProvider>();
+        services.AddScoped<IGameLoginProvider, PasswordLoginProvider>();
+        services.AddScoped<IGameLoginProvider, BindingLoginProvider>();
         return services;
     }
 }

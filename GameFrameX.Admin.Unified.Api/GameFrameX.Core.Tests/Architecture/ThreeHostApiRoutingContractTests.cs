@@ -3,7 +3,7 @@ using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.GameLoginTicketKey;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameAnnouncement;
-using GameFrameX.Client.Api.GameUser;
+using GameFrameX.Client.Api.GameAccount;
 using System.Reflection;
 using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.Platform.Dictionary;
@@ -105,7 +105,7 @@ public sealed class ThreeHostApiRoutingContractTests
     }
 
     [Theory]
-    [InlineData(typeof(GameUserController), nameof(GameUserController.WeChatLogin), "POST", null)]
+    [InlineData(typeof(GameAccountController), nameof(GameAccountController.Register), "POST", null)]
     [InlineData(typeof(GameAnnouncementController), nameof(GameAnnouncementController.List), "GET", null)]
     [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.Create), "POST", null)]

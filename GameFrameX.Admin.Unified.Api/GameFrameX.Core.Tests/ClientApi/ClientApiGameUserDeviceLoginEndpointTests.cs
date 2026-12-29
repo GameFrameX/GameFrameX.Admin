@@ -1,6 +1,6 @@
 using System.Text.Json;
 using GameFrameX.Client.Api.Services.Auth;
-using GameFrameX.Client.Api.GameUser;
+using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Core.Enum;
@@ -14,65 +14,24 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class ClientApiGameUserDeviceLoginEndpointTests
 {
     [Theory]
-    [InlineData("known-device")]
-    [InlineData("unknown-device")]
-    [InlineData("")]
-    [InlineData(" ")]
-    public async Task GameUser_DeviceLogin_WithoutSessionRejectsWithoutWrites(string deviceId)
+    [InlineData(GameUserStatus.Active, "known-device", true)]
+    [InlineData(GameUserStatus.Active, "unknown-device", false)]
+    [InlineData(GameUserStatus.Active, "", false)]
+    [InlineData(GameUserStatus.Deleted, "known-device", false)]
+    [InlineData(GameUserStatus.Banned, "known-device", false)]
+    public async Task BindingRequiresExistingActiveOwner(GameUserStatus status, string identifier, bool valid)
     {
-        using (var db = new ClientApiTestDb())
+        using (var database = new ClientApiTestDb())
         {
-            var controller = CreateController(db);
-            db.SeedUser(3001, "existing", deviceId: "known-device");
-            var before = await Snapshot(db);
-            var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.DeviceLogin(new LoginDeviceRequest { PackageId = CommerceTestContext.PackageId, DeviceId = deviceId }));
-            Assert.Equal(403, error.StatusCode);
-            Assert.Equal(before, await Snapshot(db));
-        }
-    }
-
-    [Fact]
-    public async Task GameUser_DeviceLogin_ExistingBindingReturnsPascalCaseTokenAndSessionKeyWithoutRegistering()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            var controller = CreateController(db);
-            var user = db.SeedUser(3001, "existing", deviceId: "known-device");
-            var token = await IssueActiveSourceAsync(db, user);
-            controller.Request.Headers.Authorization = "Bearer " + token.Token;
-            var result = await controller.DeviceLogin(new LoginDeviceRequest { PackageId = CommerceTestContext.PackageId, DeviceId = "known-device" });
-            var root = ClientApiResultReader.Read(result);
-            var data = ClientApiResultReader.Data(root);
-            Assert.Equal(0, ClientApiResultReader.Code(root));
-            Assert.Equal(user.Id, data.GetProperty("Id").GetInt64());
-            Assert.False(data.GetProperty("IsNewRegister").GetBoolean());
-            Assert.Equal("Device", data.GetProperty("Provider").GetString());
-            Assert.True(data.TryGetProperty("AccessToken", out var accessToken));
-            Assert.False(string.IsNullOrWhiteSpace(accessToken.GetString()));
-            Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("SessionKeyId").GetString()));
-            Assert.Matches("^[0-9a-f]{64}$", data.GetProperty("SessionKeySecret").GetString());
-            Assert.Equal(1, await db.MainDb.Queryable<GameUserEntity>().CountAsync());
-            Assert.Equal(1, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
-            Assert.Equal(2, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
-        }
-    }
-
-    [Theory]
-    [InlineData(GameUserStatus.Deleted, AccountErrorCode.AccountDeleting, "账号处于注销状态")]
-    [InlineData(GameUserStatus.Banned, AccountErrorCode.AccountDisabled, "账号已被禁用")]
-    public async Task GameUser_DeviceLogin_RejectsDeletedAndDisabledAccount(GameUserStatus status, AccountErrorCode code, string message)
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            var controller = CreateController(db);
-            var user = db.SeedUser(3001, "existing", status: status, deviceId: "known-device");
-            var token = await IssueActiveSourceAsync(db, user);
-            controller.Request.Headers.Authorization = "Bearer " + token.Token;
-            var before = await Snapshot(db);
-            var root = ClientApiResultReader.Read(await controller.DeviceLogin(new LoginDeviceRequest { PackageId = CommerceTestContext.PackageId, DeviceId = "known-device" }));
-            Assert.Equal((int)code, ClientApiResultReader.Code(root));
-            Assert.Equal(message, ClientApiResultReader.Message(root));
-            Assert.Equal(before, await Snapshot(db));
+            CreateController(database);
+            var user = database.SeedUser(3001, "existing", status: status, deviceId: "known-device");
+            var token = await IssueActiveSourceAsync(database, user);
+            var before = await Snapshot(database);
+            var provider = new BindingLoginProvider(database.MainDb, CreateTokenIssuer());
+            var result = await provider.VerifyAsync(database.TestApplication.Id, CommerceTestContext.PackageId,
+                JsonSerializer.SerializeToElement(new { Kind = "device", Identifier = identifier, AccessToken = token.Token }), default);
+            Assert.Equal(valid, result != null);
+            Assert.Equal(before, await Snapshot(database));
         }
     }
 
@@ -83,10 +42,10 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         Sessions = await db.MainDb.Queryable<SessionKeyEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync()
     });
 
-    private static GameUserController CreateController(ClientApiTestDb db)
+    private static GameAccountController CreateController(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserEntity), typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
-        var controller = new GameUserController(db.Repository<GameUserEntity>(), CreateTokenIssuer(),
+        var controller = new GameAccountController(db.Repository<GameUserEntity>(), CreateTokenIssuer(),
             new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), db.Repository<GameUserEmailEntity>(), new GameUserPasswordService());
         ClientIdentityTestContext.Attach(db, controller);
         return controller;

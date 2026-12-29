@@ -17,9 +17,10 @@ public sealed class PurchaseOrderException : Exception
     /// Creates the rejection with a business error code.
     /// </remarks>
     /// <param name="code">业务错误码 / Business error code</param>
-    public PurchaseOrderException(PurchaseOrderErrorCode code) : base(code.ToString())
+    public PurchaseOrderException(PurchaseOrderErrorCode code, string? reason = null) : base(reason ?? code.ToString())
     {
         Code = code;
+        Reason = reason;
     }
 
     /// <summary>

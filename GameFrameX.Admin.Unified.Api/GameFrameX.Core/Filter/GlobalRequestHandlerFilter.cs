@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Core.Service;
 using GameFrameX.Foundation.Json;
 using GameFrameX.Foundation.Logger;
@@ -28,6 +29,11 @@ public class GlobalRequestHandlerFilter : IActionFilter
     /// <param name="context"></param>
     public void OnActionExecuting(ActionExecutingContext context)
     {
+        if (context.ActionDescriptor.EndpointMetadata.OfType<SuppressMonitorAttribute>().Any())
+        {
+            return;
+        }
+
         if (context.Controller is BaseController baseController)
         {
             var controllerActionDescriptor = (ControllerActionDescriptor)context.ActionDescriptor;

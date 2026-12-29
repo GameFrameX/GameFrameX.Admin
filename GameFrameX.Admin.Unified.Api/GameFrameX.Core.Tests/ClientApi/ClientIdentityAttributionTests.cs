@@ -1,5 +1,5 @@
 using GameFrameX.Application.PlayerCenter.GameUser;
-using GameFrameX.Client.Api.GameUser;
+using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Middleware;
@@ -24,13 +24,13 @@ public sealed class ClientIdentityAttributionTests
     }
 
     [Fact]
-    public async Task Login_WithoutTrustedAttribution_DoesNotIssueSessionOrCreateProfile()
+    public async Task Register_WithoutTrustedAttribution_DoesNotIssueSessionOrCreateProfile()
     {
         using (var db = new ClientApiTestDb())
         {
             db.SeedUser(41, "legacy");
             var controller = Create(db);
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Login(new LoginGameUserEntityRequest { PackageId = 101, UserName = "legacy", Password = "password" }));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Register(new GameUserGuestRegisterEntityRequest { PackageId = 101, UserName = "legacy", Password = "password" }));
             Assert.Equal(0, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
             Assert.Equal(0, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
         }
@@ -116,8 +116,8 @@ public sealed class ClientIdentityAttributionTests
             var context = new DefaultHttpContext();
             context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 101L;
             var sender = new GameFrameX.Client.Api.Services.Email.EmailSender(db.MainDb, new HttpContextAccessor { HttpContext = context });
-            var controller = new GameFrameX.Client.Api.GameUserEmail.GameUserEmailController(db.Repository<GameUserEmailEntity>(), db.Repository<GameUserEntity>(), sender)
-            { ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = context } };
+            var controller = Create(db);
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = context };
             var input = new GameFrameX.Client.Api.GameUserEmail.Dto.GameUserMailVerifyEntityRequest { Email = "player@example.test", Code = "123456" };
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             Assert.True((await db.MainDb.Queryable<GameUserEmailEntity>().InSingleAsync(51)).ExpirationTime > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -125,14 +125,14 @@ public sealed class ClientIdentityAttributionTests
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             context.Items.Clear();
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.SendRegister(new GameFrameX.Client.Api.GameUserEmail.Dto.GameUserMailRegisterEntityRequest { Email = "player@example.test", Language = "zh" }));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.SendRegister(new GameFrameX.Client.Api.GameUserEmail.Dto.GameAccountEmailCodeRequest { Email = "player@example.test", Language = "zh" }, sender));
         }
     }
 
-    private static GameUserController Create(ClientApiTestDb db)
+    private static GameAccountController Create(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserEmailEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
-        var controller = new GameUserController(db.Repository<GameUserEntity>(),
+        var controller = new GameAccountController(db.Repository<GameUserEntity>(),
             new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("isolated-identity-tests", 60)),
             new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), db.Repository<GameUserEmailEntity>(),
             new GameUserPasswordService());

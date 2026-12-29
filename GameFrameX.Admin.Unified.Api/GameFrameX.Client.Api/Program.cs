@@ -91,6 +91,8 @@ internal static class Program
         // 共享 MVC 装配（请求/响应日志两件套 + PascalCase JSON， 收敛至 Core）；
         // Client 特有：登录阻断异常（处罚事实源命中）→ HttpJsonResultData<BaseOperationAckResponse>.Error（不进共享层）
         builder.Services.AddHostControllers(option => { option.Filters.Add<PenaltyLoginBlockedExceptionFilter>(); });
+        // 模型校验 400 与未处理异常 500 也走统一信封，不回 ProblemDetails / 空响应
+        builder.Services.AddClientApiEnvelopeResponses();
 
         // 主库连接统一走 DbConnection 节 / 共享 Database.json + DBTYPE/CONNECTIONSTRING 环境变量单一入口
         var mainDbConfig = HostMainDbConnectionResolver.ResolveForStartup(builder.Configuration);
@@ -137,7 +139,7 @@ internal static class Program
         builder.Services.AddScoped<GameLoginTicketIssuer>();
         // 处罚事实源登录阻断查询（BanAsync / RestrictLogin 命中即拦截登录漏斗）
         builder.Services.AddScoped<IGamePenaltyEnforcementService, GamePenaltyEnforcementService>();
-        // 玩家账号密码哈希服务（PBKDF2，change /）：供 GameUserController 写入 / 校验玩家密码
+        // 玩家账号密码哈希服务（PBKDF2，change /）：供 GameAccountController 写入 / 校验玩家密码
         builder.Services.AddScoped<GameUserPasswordService>();
 
         // 注册 Fallback 匹配器
@@ -176,6 +178,8 @@ internal static class Program
         app.UseHostCors();
         // 请求语言解析（Accept-Language → CurrentUICulture，错误码文案按请求语言返回）
         app.UseHostRequestLocalization();
+        // 未处理异常 → 500 + 统一信封；置于本地化之后，错误文案按请求语言返回
+        app.UseClientApiEnvelopeExceptionHandler();
 
         app.UseRouting();
 
@@ -184,7 +188,8 @@ internal static class Program
 
         // 传输签名验证中间件（hmac-foundation-migration）：公开回调已打标，中间件内部豁免
         // 登录前没有共享签名材料，仅此端点使用渠道凭证或 Admin 访问令牌。
-        app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() == null,
+        app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() == null ||
+            context.Request.Headers.ContainsKey(SignatureValidationMiddleware.ColaSignatureHeader),
             branch => branch.UseMiddleware<SignatureValidationMiddleware>());
 
         // 加密信封中间件（server-envelope-middleware）：挂签名之后——签名覆盖线上信封字节，验签先于解密；请求解密、响应加密

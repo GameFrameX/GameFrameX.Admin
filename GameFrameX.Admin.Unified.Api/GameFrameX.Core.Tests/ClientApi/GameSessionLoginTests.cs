@@ -145,7 +145,7 @@ public sealed class GameSessionLoginTests
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var signing = RSA.Create(2048))
         {
-            database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(GameAppPlayerProfileEntity),
+            database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
                 typeof(GamePenaltyEntity), typeof(GamePurchaseWeChatBindingEntity), typeof(GameRoleEntity));
             var fixture = Environment.GetEnvironmentVariable("GAME_SESSION_TEST_OUTPUT");
             var application = database.SeedApplication(12001, "game").Id;
@@ -183,7 +183,7 @@ public sealed class GameSessionLoginTests
             builder.Configuration["GameSessionLogin:701:wechatminigame"] = application.ToString();
             builder.Configuration["GameSessionLogin:701:device"] = application.ToString();
             builder.Configuration["GameSessionLogin:702:device"] = "12002";
-            builder.Services.AddSingleton<GameFrameX.Core.SqlSugar.SqlSugarRepository<GameUserEntity>>(database.Repository<GameUserEntity>());
+            builder.Services.AddScoped<GameFrameX.Core.SqlSugar.SqlSugarRepository<GameUserEntity>>(_ => database.Repository<GameUserEntity>());
             builder.Services.AddSingleton(new ApplicationPlayerProfileService(database.MainDb));
             builder.Services.AddSingleton(new GameUserPasswordService());
             builder.Services.AddSingleton<IGameLoginTicketKeyResolver>(new Keys(signing));
@@ -203,8 +203,16 @@ public sealed class GameSessionLoginTests
             builder.Services.AddGameLoginProviders();
             builder.Services.AddSingleton<IGameLoginProvider>(additional);
             builder.Services.AddScoped<GameSessionLogin>();
+            builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));
             await using (var host = builder.Build())
             {
+                // 仅在此隔离宿主模拟已验签的应用上下文，完整请求签名由 DeviceLoginHttpTests 覆盖。
+                VerifiedSignatureKey? verified = null;
+                host.Use(async (context, next) =>
+                {
+                    if (verified != null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = verified; }
+                    await next();
+                });
                 GameSessionLogin.Map(host);
                 await host.StartAsync();
                 using (var client = host.GetTestClient())
@@ -251,6 +259,7 @@ public sealed class GameSessionLoginTests
                             {
                                 "device" => (object)new { DeviceSecret = credential },
                                 "session" => new { AccessToken = credential },
+                                "password" => new { Identifier = credential, Password = "test-password" },
                                 _ => new { Code = credential, Region = 7 }
                             }
                         }, new JsonSerializerOptions()))
@@ -494,6 +503,20 @@ public sealed class GameSessionLoginTests
                         builder.Configuration[channels + distribution + ":Providers:device"] = "true";
                         builder.Configuration[channels + distribution + ":Providers:fixture"] = "true";
                     }
+                    builder.Configuration[channels + "store:Providers:password"] = "true";
+                    await Submit("password", "registered-player", "store", HttpStatusCode.Forbidden);
+                    var signedContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+                    ClientIdentityTestContext.ApplyCredential(database, signedContext, application);
+                    verified = (VerifiedSignatureKey)signedContext.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem]!;
+                    var passwordHash = new GameUserPasswordService().Hash("test-password");
+                    await database.MainDb.Updateable<GameUserEntity>().SetColumns(row => new GameUserEntity
+                        { UserName = "registered-player", Password = passwordHash }).Where(row => row.Id == deviceAccount).ExecuteCommandAsync();
+                    var passwordAccount = (await Submit("password", "registered-player", "store"))!;
+                    verified = null;
+                    Assert.Equal(device.AccountId, passwordAccount.AccountId);
+                    var restored = (await Submit("session", passwordAccount.AccessToken, "store"))!;
+                    Assert.Equal("502", (await Player(restored, "Register", distribution: "store")).GetProperty("PlayerId").GetString());
+                    var passwordTicket = (await Player(restored, "Login", "502", distribution: "store")).GetProperty("Token").GetString();
                     await Submit("fixture", "bad", "store", HttpStatusCode.Unauthorized);
                     var independent = (await Submit("fixture", "accepted", "store"))!;
                     var second = (await Submit("session", independent.AccessToken, "store"))!;
@@ -519,7 +542,7 @@ public sealed class GameSessionLoginTests
                         using (var output = File.Open(fixture, FileMode.CreateNew))
                         {
                             JsonSerializer.Serialize(output, new { ApplicationId = application, PublicKey = signing.ExportSubjectPublicKeyInfoPem(),
-                                Old = oldTicket, Repeat = repeatTicket, Resume = resumeTicket, Fresh = freshTicket, Device = deviceTicket });
+                                Old = oldTicket, Repeat = repeatTicket, Resume = resumeTicket, Fresh = freshTicket, Device = deviceTicket, Password = passwordTicket });
                         }
                     }
                 }

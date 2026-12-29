@@ -1,5 +1,5 @@
 using GameFrameX.Client.Api.Services.Auth;
-using GameFrameX.Client.Api.GameUser;
+using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Application.PlayerCenter.GameUser;
@@ -18,7 +18,7 @@ public sealed class ClientApiAccountEndpointTests
         using (var db = new ClientApiTestDb())
         {
             var controller = CreateController(db);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Register));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
             var result = await controller.Register(new GameUserGuestRegisterEntityRequest
             {
@@ -44,7 +44,7 @@ public sealed class ClientApiAccountEndpointTests
         {
             db.SeedUser(1001, "guest-c108");
             var controller = CreateController(db);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Register));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
             var result = await controller.Register(new GameUserGuestRegisterEntityRequest
             {
@@ -60,28 +60,6 @@ public sealed class ClientApiAccountEndpointTests
     }
 
     [Fact]
-    public async Task GameUser_Login_RejectsWrongPassword()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            db.SeedUser(1001, "guest-c108", "right-password");
-            var controller = CreateController(db);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Login));
-
-            var result = await controller.Login(new LoginGameUserEntityRequest
-            {
-                UserName = "guest-c108",
-                Password = "wrong-password",
-                PackageId = CommerceTestContext.PackageId,
-            });
-
-            var root = ClientApiResultReader.Read(result);
-            Assert.Equal((int)AccountErrorCode.AccountOrPasswordError, ClientApiResultReader.Code(root));
-            Assert.Equal("账号或密码错误", ClientApiResultReader.Message(root));
-        }
-    }
-
-    [Fact]
     public async Task GameUser_Get_RejectsAccessTokenFromAnotherUser()
     {
         using (var db = new ClientApiTestDb())
@@ -91,7 +69,7 @@ public sealed class ClientApiAccountEndpointTests
             var issuer = CreateTokenIssuer();
             var token = await issuer.IssueAsync(tokenUser, "Guest");
             var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.Get));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Get));
 
             var result = await controller.Get(new QueryByIdGameUserEntityRequest
             {
@@ -114,7 +92,7 @@ public sealed class ClientApiAccountEndpointTests
             var issuer = CreateTokenIssuer();
             var token = await issuer.IssueAsync(user, "Guest");
             var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.LogOff));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.LogOff));
 
             var result = await controller.LogOff(new GameUserLogOffRequest
             {
@@ -125,6 +103,7 @@ public sealed class ClientApiAccountEndpointTests
             var root = ClientApiResultReader.Read(result);
             var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == user.Id);
             Assert.Equal(0, ClientApiResultReader.Code(root));
+            Assert.Empty(ClientApiResultReader.Data(root).EnumerateObject());
             Assert.Equal(GameUserStatus.Deleted, saved.Status);
             Assert.NotNull(saved.DeletedTime);
         }
@@ -139,7 +118,7 @@ public sealed class ClientApiAccountEndpointTests
             var issuer = CreateTokenIssuer();
             var token = await issuer.IssueAsync(user, "Guest");
             var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.BindPhone));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.BindPhone));
 
             var result = await controller.BindPhone(new BindPhoneGameUserRequest
             {
@@ -164,7 +143,7 @@ public sealed class ClientApiAccountEndpointTests
             var issuer = CreateTokenIssuer();
             var token = await issuer.IssueAsync(user, "Guest");
             var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.BindPhone));
+            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.BindPhone));
 
             var bindResult = await controller.BindPhone(new BindPhoneGameUserRequest
             {
@@ -197,48 +176,37 @@ public sealed class ClientApiAccountEndpointTests
     }
 
     [Fact]
-    public async Task GameUser_EmailLogin_AcceptsCorrectPassword_RejectsWrongAndMissingAccount()
+    public async Task PasswordDistinguishesEmailAndUsernameAndRejectsAmbiguity()
     {
-        using (var db = new ClientApiTestDb())
+        using (var database = new ClientApiTestDb())
         {
-            // SeedUser 用 Argon2id 写入 EmailPassword，与生产 GameUserPasswordService 一致
-            db.SeedUser(2001, "player@example.test", "right-password", email: "player@example.test");
-            var controller = CreateController(db);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameUserController.EmailLogin));
-
-            // 正确密码 -> 登录成功（Argon2id 常量时间比对通过）
-            var ok = await controller.EmailLogin(new LoginGameUserEntityRequest
+            var passwords = new GameUserPasswordService();
+            var provider = new PasswordLoginProvider(database.MainDb, passwords);
+            database.SeedUser(2001, "player", "first-password", email: "player@example.test");
+            var hash = passwords.Hash("second-password");
+            await database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.EmailPassword == hash)
+                .Where(row => row.Id == 2001).ExecuteCommandAsync();
+            Task<GameLoginProof?> Verify(string identifier, string password)
             {
-                UserName = "player@example.test",
-                Password = "right-password",
-                PackageId = CommerceTestContext.PackageId,
-            });
-            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(ok)));
-
-            // 错误密码 -> 账号或密码错误
-            var bad = await controller.EmailLogin(new LoginGameUserEntityRequest
-            {
-                UserName = "player@example.test",
-                Password = "wrong-password",
-                PackageId = CommerceTestContext.PackageId,
-            });
-            Assert.Equal("账号或密码错误", ClientApiResultReader.Message(ClientApiResultReader.Read(bad)));
-
-            // 账号不存在 -> 统一返回账号或密码错误（执行假 Verify 抵御账号枚举，不泄露账号是否存在）
-            var none = await controller.EmailLogin(new LoginGameUserEntityRequest
-            {
-                UserName = "nobody@example.test",
-                Password = "anything",
-                PackageId = CommerceTestContext.PackageId,
-            });
-            Assert.Equal("账号或密码错误", ClientApiResultReader.Message(ClientApiResultReader.Read(none)));
+                return provider.VerifyAsync(1, 1, global::System.Text.Json.JsonSerializer.SerializeToElement(
+                    new { Identifier = identifier, Password = password }), default);
+            }
+            Assert.Equal(2001L, (await Verify("player", "first-password"))?.ExistingUserId);
+            Assert.Equal(2001L, (await Verify("player@example.test", "second-password"))?.ExistingUserId);
+            Assert.Null(await Verify("player", "second-password"));
+            Assert.Null(await Verify("player@example.test", "first-password"));
+            Assert.Null(await Verify("absent", "first-password"));
+            database.SeedUser(2002, "player@example.test", "first-password");
+            Assert.Null(await Verify("player@example.test", "first-password"));
+            Assert.Null(await Verify("player@example.test", "second-password"));
+            Assert.Equal(2, await database.MainDb.Queryable<GameUserEntity>().CountAsync());
         }
     }
 
-    private static GameUserController CreateController(ClientApiTestDb db, ClientApiTokenIssuer? issuer = null)
+    private static GameAccountController CreateController(ClientApiTestDb db, ClientApiTokenIssuer? issuer = null)
     {
         db.InitBusinessTables(typeof(GameUserEntity), typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
-        return new GameUserController(
+        return new GameAccountController(
             db.Repository<GameUserEntity>(),
             issuer ?? CreateTokenIssuer(),
             new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()),

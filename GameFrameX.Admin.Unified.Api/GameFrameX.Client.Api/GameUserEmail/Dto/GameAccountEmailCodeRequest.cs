@@ -1,19 +1,24 @@
+using System.ComponentModel.DataAnnotations;
 using GameFrameX.Core.BaseInputOutput;
 
 namespace GameFrameX.Client.Api.GameUserEmail.Dto;
 
 /// <summary>
-/// 游戏用户邮件注册输入参数
+/// 注册或重置密码的验证码发送请求
 /// </summary>
-public class GameUserMailRegisterEntityRequest : BaseAddRequest
+public class GameAccountEmailCodeRequest : BaseAddRequest
 {
+    public long? PackageId { get; set; }
+
     /// <summary>
     /// 邮件地址
     /// </summary>
+    [Required, EmailAddress]
     public string Email { get; set; } = null!;
 
     /// <summary>
     /// 语言
     /// </summary>
+    [Required]
     public string Language { get; set; } = null!;
 }

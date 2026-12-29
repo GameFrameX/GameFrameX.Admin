@@ -1,3 +1,6 @@
+using GameFrameX.Foundation.Http.Normalization;
+using Microsoft.AspNetCore.Mvc;
+using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Mvc.Routing;
 using System.Text.Json;
@@ -38,6 +41,12 @@ public sealed class ClientApiEndpointCoverageTests
             var endpoints = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
             {
+                if (endpoint.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() != null)
+                {
+                    var method = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
+                    endpoints.Add(method + " GameAccount.Login", endpoint.RoutePattern.RawText!.TrimStart('/'));
+                    continue;
+                }
                 var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
                 if (action?.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly)
                 {
@@ -47,6 +56,17 @@ public sealed class ClientApiEndpointCoverageTests
                 var key = $"{action.ControllerName}.{action.MethodInfo.Name}";
                 var httpMethod = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
                 var route = endpoint.RoutePattern.RawText!.TrimStart('/');
+                if (action.ControllerName == "GameAccount")
+                {
+                    var input = Assert.Single(action.MethodInfo.GetParameters(),
+                        parameter => !parameter.IsDefined(typeof(FromServicesAttribute), false));
+                    Assert.True(input.IsDefined(typeof(FromBodyAttribute), false));
+                    Assert.True(input.ParameterType.IsClass && input.ParameterType != typeof(string));
+                    var envelope = Assert.Single(action.MethodInfo.ReturnType.GetGenericArguments());
+                    Assert.Equal(typeof(HttpJsonResultData<>), envelope.GetGenericTypeDefinition());
+                    var response = Assert.Single(envelope.GetGenericArguments());
+                    Assert.True(response.IsClass && response != typeof(string));
+                }
                 if (action.ControllerName == "GamePlayerOrder")
                 {
                     var verb = Assert.Single(action.MethodInfo.GetCustomAttributes(false).OfType<IRouteTemplateProvider>());
@@ -96,6 +116,13 @@ public sealed class ClientApiEndpointCoverageTests
     }
 
     [Theory]
+    [InlineData("GameUser/Register")]
+    [InlineData("GameUser/Get")]
+    [InlineData("GameUser/Login")]
+    [InlineData("GameUser/EmailLogin")]
+    [InlineData("GameUserEmail/VerifyCode")]
+    [InlineData("GameAccount/EmailLogin")]
+    [InlineData("GameAccount/DeviceLogin")]
     [InlineData("GameOrder/Create")]
     [InlineData("GameOrder/QueryOrder")]
     [InlineData("GameOrder/ListPendingOrders")]
@@ -206,6 +233,7 @@ public sealed class ClientApiEndpointCoverageTests
             {
                 var controllers = services.AddHostControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
                 services.AddHostSwaggerGen();
+                services.AddScoped<GameSessionLogin>();
                 if (database != null)
                 {
                     controllers.AddControllersAsServices();
@@ -222,7 +250,11 @@ public sealed class ClientApiEndpointCoverageTests
                     app.UseMiddleware<PublicCallbackResolutionMiddleware>();
                 }
 
-                app.UseEndpoints(endpoints => endpoints.MapControllers());
+                app.UseEndpoints(endpoints =>
+                {
+                    endpoints.MapControllers();
+                    GameSessionLogin.MapLogin(endpoints);
+                });
             });
         }).StartAsync();
 }
