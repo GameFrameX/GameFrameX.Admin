@@ -1,5 +1,3 @@
-using GameFrameX.Entity.Business.Game;
-
 namespace GameFrameX.Core.Service.Application;
 
 /// <summary>
@@ -24,8 +22,7 @@ public sealed class ApplicationMutationAuthorizationService : IApplicationMutati
     public async Task<long> RequireAreaAsync(string route, long areaId)
     {
         var authorizedApplicationId = await ApplicationMutationGuard.RequireAsync(_database, route);
-        if (!await _database.Queryable<GameAreaEntity>().AnyAsync(u => u.Id == areaId
-            && u.ApplicationId == authorizedApplicationId && u.IsDeleted == false))
+        if (!await ApplicationResourceQuery.ContainsAreaAsync(_database, authorizedApplicationId, areaId))
         {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }

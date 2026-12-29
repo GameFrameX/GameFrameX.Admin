@@ -107,8 +107,7 @@ internal static class OperationsApplicationReferences
 
     internal static async Task AreaAsync(ISqlSugarClient database, long areaId, long applicationId)
     {
-        if (!await database.Queryable<GameAreaEntity>().AnyAsync(u => u.Id == areaId
-            && u.ApplicationId == applicationId && u.IsDeleted == false)) { NotFound(); }
+        if (!await ApplicationResourceQuery.ContainsAreaAsync(database, applicationId, areaId)) { NotFound(); }
     }
 
     private static Task OptionalAreaAsync(ISqlSugarClient database, long? areaId, long applicationId)
@@ -183,8 +182,7 @@ internal static class OperationsApplicationReferences
         input.Adapt(entity);
         await ValidateAsync(database, entity, applicationId);
         RequireSingleRow(await database.Updateable(entity).AS().Where(target)
-            .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName })
-            .IgnoreColumns(true).EnableDiffLogEvent().ExecuteCommandWithOptLockAsync(true));
+            .ExecuteAuditedUpdateAsync());
     }
 
     /// <summary>经父记录归属的删除固定已校验的旧父记录，沿用仓储假删除审计与乐观锁规则。</summary>
@@ -192,10 +190,7 @@ internal static class OperationsApplicationReferences
         BaseDeleteRequest input, Expression<Func<TEntity, bool>> target) where TEntity : EntityBase, new()
     {
         entity.RowVersion = input.RowVersion ?? entity.RowVersion;
-        RequireSingleRow(await database.Updateable(entity).AS().Where(target).ReSetValue(u => { u.IsDeleted = true; })
-            .IgnoreColumns(true).EnableDiffLogEvent()
-            .UpdateColumns(u => new { u.IsDeleted, u.UpdateTime, u.UpdatedId })
-            .ExecuteCommandWithOptLockAsync(true));
+        RequireSingleRow(await database.FakeDeleteAsync(entity, target));
     }
 
     /// <summary>应用条件更新必须实际命中单条目标，记录消失或归属改变不能被当作成功。</summary>

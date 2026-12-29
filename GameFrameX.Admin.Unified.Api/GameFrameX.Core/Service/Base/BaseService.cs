@@ -192,15 +192,13 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
             if (HasParentApplicationOwnership && applicationId.HasValue)
                 { await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value); }
             ApplyUpdateAudit(entity);
-            var update = Repository.Context.Updateable(entity)
-                .IgnoreColumns(m => new { m.CreatedTime, m.CreatedId, m.CreatedName, })
-                .IgnoreColumns(true).EnableDiffLogEvent();
+            var update = Repository.Context.Updateable(entity);
             if (applicationId.HasValue)
             {
                 update = update.Where(row => row.Id == entity.Id && row.IsDeleted == false);
                 if (HasDirectApplicationOwnership) { update = update.Where(ApplicationCondition(applicationId.Value)); }
             }
-            var rows = await update.ExecuteCommandWithOptLockAsync(true);
+            var rows = await update.ExecuteAuditedUpdateAsync();
             if (applicationId.HasValue && rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
             return entity;
         });

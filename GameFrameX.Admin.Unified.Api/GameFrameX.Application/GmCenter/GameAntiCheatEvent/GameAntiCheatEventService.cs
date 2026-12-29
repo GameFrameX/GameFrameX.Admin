@@ -160,7 +160,7 @@ public sealed class GameAntiCheatEventService
         OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
                         .Where(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false
                             && u.ManualReviewState == ManualReviewStateEnum.Pending)
-                        .UpdateColumns(u => new
+                        .IncludeVersionedColumns(u => new
                         {
                             u.ManualReviewState,
                             u.ReviewDecision,

@@ -109,7 +109,7 @@ public class SystemConfigService : IAdminApiController
         }
 
         var config = input.Adapt<SystemConfigEntity>();
-        await _systemConfigRepository.AsUpdateable(config).IgnoreColumns(true).ExecuteCommandWithOptLockAsync(true);
+        await _systemConfigRepository.UpdateWithOptimisticLockAsync(config);
 
         _systemCacheService.Remove(config.Code ?? string.Empty);
     }

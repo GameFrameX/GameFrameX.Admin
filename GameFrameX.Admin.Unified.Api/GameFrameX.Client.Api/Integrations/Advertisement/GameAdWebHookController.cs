@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Advertisement.Abstract;
 using GameFrameX.Advertisement.AdMob;
@@ -137,7 +138,7 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
             var gameRoleEntity = await _roleRepository.GetByIdAsync(playerId);
             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
             if (gameRoleEntity == null || package == null || gameRoleEntity.UserId != userId
-                || !await PRepository.AsSugarClient().Queryable<GameAreaEntity>().AnyAsync(x => x.Id == gameRoleEntity.AreaId && x.ApplicationId == package.ApplicationId && x.IsDeleted == false))
+                || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gameRoleEntity.AreaId))
             {
                 return;
             }

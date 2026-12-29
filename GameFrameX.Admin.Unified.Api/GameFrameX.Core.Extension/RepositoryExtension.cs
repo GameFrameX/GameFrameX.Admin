@@ -10,6 +10,34 @@ namespace GameFrameX.Core.Extension;
 
 public static class RepositoryExtension
 {
+    /// <summary>限列更新时自动写入行版本，保留调用方附加的归属条件和差异日志。</summary>
+    public static IUpdateable<T> IncludeVersionedColumns<T>(this IUpdateable<T> update, Expression<Func<T, object>> columns)
+        where T : EntityBase, new()
+    {
+        // SqlSugar 限列更新必须显式包含版本列，否则旧快照可能重复通过版本条件。
+        if (columns.Body is not NewExpression selection || selection.Arguments.Count == 0)
+        {
+            throw new ArgumentException("请用匿名对象选择实体字段", nameof(columns));
+        }
+
+        var names = selection.Arguments.Select(argument =>
+        {
+            if (argument is not MemberExpression member || member.Expression != columns.Parameters[0])
+            {
+                throw new ArgumentException("仅允许直接选择实体字段", nameof(columns));
+            }
+            return member.Member.Name;
+        }).Append(nameof(EntityBase.RowVersion)).Distinct().ToArray();
+        return update.UpdateColumns(names);
+    }
+
+    /// <summary>在已限定写入范围的更新上保留创建信息、记录变更并检查行版本。</summary>
+    public static Task<int> ExecuteAuditedUpdateAsync<T>(this IUpdateable<T> update) where T : EntityBase, new()
+    {
+        return update.IgnoreColumns(row => new { row.CreatedTime, row.CreatedId, row.CreatedName })
+            .IgnoreColumns(true).EnableDiffLogEvent().ExecuteCommandWithOptLockAsync(true);
+    }
+
     /*/// <summary>
     /// 实体假删除 _repository.FakeDelete(entity)
     /// </summary>
@@ -87,7 +115,7 @@ public static class RepositoryExtension
         var update = db.Updateable(entity).AS().ReSetValue(row => { row.IsDeleted = true; })
             .Where(row => row.Id == entity.Id && row.IsDeleted == false)
             .IgnoreColumns(true).EnableDiffLogEvent()
-            .UpdateColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId, row.RowVersion });
+            .IncludeVersionedColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId });
         if (ownership != null)
         {
             update = update.Where(ownership);
@@ -120,7 +148,7 @@ public static class RepositoryExtension
         return db.Updateable(entity).AS().ReSetValue(x => { x.IsDeleted = true; })
                  .IgnoreColumns(true)
                  .EnableDiffLogEvent() // 记录差异日志
-                 .UpdateColumns(x => new { x.IsDeleted, x.UpdateTime, x.UpdatedId, }) // 允许更新的字段-AOP拦截自动设置UpdateTime、UpdatedId
+                 .IncludeVersionedColumns(x => new { x.IsDeleted, x.UpdateTime, x.UpdatedId, }) // 允许更新的字段-AOP拦截自动设置UpdateTime、UpdatedId
                  .ExecuteCommandWithOptLockAsync(true);
     }
 

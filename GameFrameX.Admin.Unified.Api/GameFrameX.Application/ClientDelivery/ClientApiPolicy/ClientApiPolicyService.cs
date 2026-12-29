@@ -129,7 +129,7 @@ public class ClientApiPolicyService
         entity.RowVersion = input.RowVersion;
 
         await Repository.AsUpdateable(entity)
-                        .UpdateColumns(e => new
+                        .IncludeVersionedColumns(e => new
                         {
                             e.SigningKey,
                             e.LifetimeMinutes,

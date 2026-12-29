@@ -141,8 +141,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
             apply(role);
             GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(role)
                 .Where(row => row.Id == original.Id && row.AreaId == original.AreaId && row.IsDeleted == false)
-                .IgnoreColumns(row => new { row.CreatedTime, row.CreatedId, row.CreatedName })
-                .IgnoreColumns(true).EnableDiffLogEvent().ExecuteCommandWithOptLockAsync(true));
+                .ExecuteAuditedUpdateAsync());
             await GameFrameX.Application.GmCenter.OperationsParentMutation.CompleteAsync(Repository.Context, operation);
             return true;
         });

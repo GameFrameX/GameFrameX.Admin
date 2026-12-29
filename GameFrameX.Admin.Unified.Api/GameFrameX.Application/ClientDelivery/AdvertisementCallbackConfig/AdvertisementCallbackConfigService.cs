@@ -113,7 +113,7 @@ public class AdvertisementCallbackConfigService
         entity.RowVersion = input.RowVersion;
 
         var rows = await Repository.AsUpdateable(entity)
-                        .UpdateColumns(e => new
+                        .IncludeVersionedColumns(e => new
                         {
                             e.Provider,
                             e.PackageId,

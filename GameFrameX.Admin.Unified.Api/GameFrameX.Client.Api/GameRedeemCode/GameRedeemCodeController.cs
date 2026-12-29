@@ -159,7 +159,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
             var isSuccess = await _recordService.InsertAsync(gameRedeemCodeUseRecord);
             if (isSuccess)
             {
-                await PRepository.AsUpdateable(gameRedeemCodeEntity).IgnoreColumns(true).ExecuteCommandWithOptLockAsync(true);
+                await PRepository.UpdateWithOptimisticLockAsync(gameRedeemCodeEntity);
 
                 // 组级角色次数累计：发奖成功后递增渠道角色使用累计，与使用记录/兑换码 UsedCount 同一成功路径写入。
                 await AccumulateChannelRoleUsageAsync(channelContext, gameRedeemCodeEntity, input.RoleId);

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Text;
 using System.Text.Json;
@@ -68,7 +69,7 @@ public partial class GamePlayerOrderController
                             var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == userId);
                             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
                             if (gameRoleEntity == null || package == null
-                                || !await PRepository.AsSugarClient().Queryable<GameAreaEntity>().AnyAsync(x => x.Id == gameRoleEntity.AreaId && x.ApplicationId == package.ApplicationId && x.IsDeleted == false))
+                                || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gameRoleEntity.AreaId))
                             {
                                 // 用户角色ID不存在
                                 Response.StatusCode = 400;

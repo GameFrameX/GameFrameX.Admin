@@ -105,7 +105,7 @@ public class SystemEmailProviderService
         EncryptProviderSecrets(entity);
 
         await Repository.AsUpdateable(entity)
-                        .UpdateColumns(e => new
+                        .IncludeVersionedColumns(e => new
                         {
                             e.Purpose,
                             e.Provider,

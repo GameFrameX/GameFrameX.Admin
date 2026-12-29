@@ -136,7 +136,7 @@ public class ObjectStorageConfigService
                 }
 
                 await Repository.AsUpdateable(entity)
-                                .UpdateColumns(e => new
+                                .IncludeVersionedColumns(e => new
                                 {
                                     e.PathTemplate,
                                     e.MaxFileSizeBytes,

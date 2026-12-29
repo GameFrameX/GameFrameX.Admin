@@ -102,7 +102,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
             entity.OrderStatus = true;
             OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
                 .Where(row => row.Id == entity.Id && row.IsDeleted == false && row.OrderStatus == false)
-                .UpdateColumns(row => new { row.OrderStatus }).ExecuteCommandWithOptLockAsync(true));
+                .IncludeVersionedColumns(row => new { row.OrderStatus }).ExecuteCommandWithOptLockAsync(true));
             return true;
         });
     }
