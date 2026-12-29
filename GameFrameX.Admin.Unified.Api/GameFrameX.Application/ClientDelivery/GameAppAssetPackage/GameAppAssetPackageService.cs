@@ -48,29 +48,21 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
     /// <summary>
     /// 新增前校验当前应用未软删资源包的名称唯一。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppAssetPackageRequest input)
+    protected override async Task OnAddingAsync(AddGameAppAssetPackageRequest input, MutationContext context)
     {
-        await CheckPackageNameUniqueAsync(input.Name);
+        await CheckPackageNameUniqueAsync(context.RequiredApplicationId, input.Name);
     }
 
     /// <summary>
     /// 更新前校验记录归属，并验证本应用未软删资源包的名称唯一。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppAssetPackageRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppAssetPackageRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        await CheckPackageNameUniqueAsync(input.Name, input.Id);
+        await CheckPackageNameUniqueAsync(context.RequiredApplicationId, input.Name, input.Id);
     }
 
-    private async Task CheckPackageNameUniqueAsync(string name, long? excludeId = null)
+    private async Task CheckPackageNameUniqueAsync(long applicationId, string name, long? excludeId = null)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/gameAppAssetPackage/update" : "api/gameAppAssetPackage/add");
         var normalized = name?.Trim() ?? string.Empty;
         var query = Repository.AsQueryable().ClearFilter().Where(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Name == normalized);
         if (excludeId.HasValue)

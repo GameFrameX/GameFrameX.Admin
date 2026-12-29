@@ -57,23 +57,18 @@ public class GameMailTemplateService
     }
 
     /// <summary>
-    /// 更新前校验记录存在。
+    /// 更新前校验业务约束。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameMailTemplateEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameMailTemplateEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), "api/gameMailTemplate/add");
+            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), context.RequiredApplicationId);
     }
 
-    protected override async Task OnUpdatingAsync(UpdateGameMailTemplateEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameMailTemplateEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), "api/gameMailTemplate/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), context.RequiredApplicationId);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

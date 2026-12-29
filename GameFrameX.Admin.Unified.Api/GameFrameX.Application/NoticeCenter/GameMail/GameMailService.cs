@@ -72,9 +72,9 @@ public class GameMailService
     /// <summary>
     /// 新增前校验角色并解析附件道具。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameMailEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameMailEntityRequest input, MutationContext context)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/add");
+        var applicationId = context.RequiredApplicationId;
         await ValidateTargetsAsync(input, applicationId);
     }
 
@@ -137,17 +137,12 @@ public class GameMailService
     }
 
     /// <summary>
-    /// 更新前校验记录存在。
+    /// 更新前校验业务约束。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameMailEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameMailEntityRequest input, MutationContext context)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
+        var applicationId = context.RequiredApplicationId;
+        var existing = context.OriginalEntity!;
         if (existing.Status != GameMailStatus.Draft)
             { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
         await ValidateTargetsAsync(input, applicationId);

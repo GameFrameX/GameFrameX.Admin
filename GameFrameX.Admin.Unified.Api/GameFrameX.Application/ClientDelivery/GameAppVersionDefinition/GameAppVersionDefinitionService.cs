@@ -28,20 +28,14 @@ public class GameAppVersionDefinitionService
                          .Select<GameAppVersionDefinitionPageResponse>();
     }
 
-    protected override async Task OnAddingAsync(AddGameAppVersionDefinitionRequest input)
+    protected override async Task OnAddingAsync(AddGameAppVersionDefinitionRequest input, MutationContext context)
     {
-        await CheckNameUniqueAsync(input.Name ?? string.Empty);
+        await CheckNameUniqueAsync(context.RequiredApplicationId, input.Name ?? string.Empty);
     }
 
-    protected override async Task OnUpdatingAsync(UpdateGameAppVersionDefinitionRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppVersionDefinitionRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        await CheckNameUniqueAsync(input.Name ?? string.Empty, input.Id);
+        await CheckNameUniqueAsync(context.RequiredApplicationId, input.Name ?? string.Empty, input.Id);
     }
 
     /// <summary>
@@ -66,10 +60,8 @@ public class GameAppVersionDefinitionService
         return list;
     }
 
-    private async Task CheckNameUniqueAsync(string name, long? excludeId = null)
+    private async Task CheckNameUniqueAsync(long applicationId, string name, long? excludeId = null)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/gameAppVersionDefinition/update" : "api/gameAppVersionDefinition/add");
         var exists = excludeId.HasValue
                          ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name && x.Id != excludeId.Value)
                          : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name);

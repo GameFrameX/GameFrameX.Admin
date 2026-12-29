@@ -33,36 +33,28 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
     /// <summary>
     /// 新增前：同键查重、内容归一化与版本号重算。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppServerConfigRequest input)
+    protected override async Task OnAddingAsync(AddGameAppServerConfigRequest input, MutationContext context)
     {
         input.Key = (input.Key ?? string.Empty).Trim();
-        await EnsureKeyUniqueAsync(input.Key, null);
+        await EnsureKeyUniqueAsync(context.RequiredApplicationId, input.Key, null);
         NormalizeAndStamp(input);
     }
 
     /// <summary>
     /// 更新前：校验记录存在、同键查重（排除自身）、内容归一化与版本号重算。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppServerConfigRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppServerConfigRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
         input.Key = (input.Key ?? string.Empty).Trim();
-        await EnsureKeyUniqueAsync(input.Key, input.Id);
+        await EnsureKeyUniqueAsync(context.RequiredApplicationId, input.Key, input.Id);
         NormalizeAndStamp(input);
     }
 
     /// <summary>
     /// 当前应用未软删配置键唯一性校验，停用不释放配置键，更新时排除自身。
     /// </summary>
-    private async Task EnsureKeyUniqueAsync(string key, long? excludeId)
+    private async Task EnsureKeyUniqueAsync(long applicationId, string key, long? excludeId)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/gameAppServerConfig/update" : "api/gameAppServerConfig/add");
         var duplicated = excludeId == null
             ? await Repository.AsQueryable().ClearFilter().FirstAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Key == key)
             : await Repository.AsQueryable().ClearFilter().FirstAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Key == key && u.Id != excludeId);

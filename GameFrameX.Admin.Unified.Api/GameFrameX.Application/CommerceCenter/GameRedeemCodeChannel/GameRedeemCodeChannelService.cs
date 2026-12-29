@@ -20,7 +20,7 @@ public class GameRedeemCodeChannelService
     /// <summary>
     /// 新增前校验每角色可用次数。
     /// </summary>
-    protected override Task OnAddingAsync(AddGameRedeemCodeChannelEntityRequest input)
+    protected override Task OnAddingAsync(AddGameRedeemCodeChannelEntityRequest input, MutationContext context)
     {
         EnsureValidRoleUsageLimit(input.RoleUsageLimit);
         return Task.CompletedTask;
@@ -29,15 +29,10 @@ public class GameRedeemCodeChannelService
     /// <summary>
     /// 更新前验证记录存在。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameRedeemCodeChannelEntityRequest input)
+    protected override Task OnUpdatingAsync(UpdateGameRedeemCodeChannelEntityRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
         EnsureValidRoleUsageLimit(input.RoleUsageLimit);
+        return Task.CompletedTask;
     }
 
     /// <summary>

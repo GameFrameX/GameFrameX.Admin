@@ -78,14 +78,4 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     [DisplayName("续期应用签名密钥")]
     public Task RenewAsync(AppSignatureKeyRenewRequest input)
         => RenewKeyAsync(input.Id, input.ExpireTime);
-
-    /// <summary>
-    /// 禁止删除签名密钥：历史 key 是在途请求与未升级客户端的验签依据，删除会直接 60102 打断存量流量；
-    /// 请改用禁用（立即拒签）或到期退场（租约自然排除）。
-    /// </summary>
-    [DisplayName("删除应用签名密钥")]
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
-    public Task DeleteAsync(BaseDeleteRequest input)
-        => RejectDeletionAsync();
 }

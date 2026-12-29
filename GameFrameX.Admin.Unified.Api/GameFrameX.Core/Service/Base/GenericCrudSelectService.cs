@@ -74,9 +74,9 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     /// <summary>
     /// 名称唯一性校验
     /// </summary>
-    protected async Task CheckNameUniqueAsync(string name, long? excludeId = null)
+    protected async Task CheckNameUniqueAsync(MutationContext context, string name, long? excludeId = null)
     {
-        var applicationId = await RequireMutationApplicationAsync(excludeId.HasValue ? CrudActionRoutes.Update : CrudActionRoutes.Add);
+        var applicationId = context.ApplicationId;
         var query = Repository.AsQueryable();
         if (HasDirectApplicationOwnership && applicationId.HasValue) { query = query.Where(ApplicationCondition(applicationId.Value)); }
         var exists = excludeId.HasValue

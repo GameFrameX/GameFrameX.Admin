@@ -48,126 +48,56 @@ public class AdvertisementCallbackConfigService
                          .Select<AdvertisementCallbackConfigResponse>();
     }
 
-    /// <summary>
-    /// 新增广告回调配置（同一分组的 (PackageId, Provider) 唯一）。
-    /// </summary>
-    [DisplayName("新增广告回调配置")]
-    public override async Task<AdvertisementCallbackConfigResponse> AddAsync(AddAdvertisementCallbackConfigRequest input)
-    {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/add");
-        return await InMutationTransactionAsync(async () =>
-        {
-        var provider = NormalizeProvider(input.Provider, true);
-        var packageId = await ValidatePackageAsync(input.PackageId, applicationId);
-        var configJson = NormalizeConfigJson(provider, input.ConfigJson, null);
+    protected override Task InsertEntityAsync(Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity entity) => Repository.InsertAsync(entity);
 
-        var entity = input.Adapt<Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity>();
+    protected override Task<int> UpdateEntityAsync(IUpdateable<Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity> update)
+    {
+        return update.IncludeVersionedColumns(e => new
+        {
+            e.Provider,
+            e.PackageId,
+            e.CallbackUrl,
+            e.SigningSecret,
+            e.VerificationKeys,
+            e.ConfigJson,
+            e.ParameterPurposeJson,
+            e.IsEnabled,
+            e.Remark,
+            e.RowVersion,
+        })
+            .ExecuteCommandWithOptLockAsync(true);
+    }
+
+    protected override void PrepareAddResponse(AdvertisementCallbackConfigResponse response) => MaskSecrets(response, false);
+
+    protected override Task PrepareAddEntityAsync(AddAdvertisementCallbackConfigRequest input, MutationContext context)
+        => PrepareConfigurationAsync(input.Provider, input.PackageId, input.ConfigJson, context);
+
+    protected override Task PrepareUpdateEntityAsync(UpdateAdvertisementCallbackConfigRequest input, MutationContext context)
+        => PrepareConfigurationAsync(input.Provider, input.PackageId, input.ConfigJson, context);
+
+    private async Task PrepareConfigurationAsync(string providerName, long? packageIdentifier, string configuration, MutationContext context)
+    {
+        var entity = context.CurrentEntity;
+        var provider = NormalizeProvider(providerName, true);
+        var packageId = await ValidatePackageAsync(packageIdentifier, context.RequiredApplicationId);
+        var configJson = NormalizeConfigJson(provider, configuration, context.OriginalEntity?.ConfigJson);
+        await CheckUniqueScopeAsync(packageId, provider, context.OriginalEntity?.Id);
         entity.Provider = provider;
         entity.PackageId = packageId;
-        entity.ConfigJson = configJson;
-        await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
-        // 分包主行的版本确认同时串行化同包配置的唯一性检查：并发新增在提交时冲突重试，重试后复查到重复即拒绝。
-        await CheckUniqueScopeAsync(packageId, provider, null);
-        // 先加密 JSON，再复用其密文。汇总列仍独立校验加密，兼容未标为敏感的字段。
         entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
         ApplyConfigSummary(entity, entity.ConfigJson);
         entity.SigningSecret = SecretCrypto.Encrypt(entity.SigningSecret) ?? string.Empty;
         entity.VerificationKeys = SecretCrypto.Encrypt(entity.VerificationKeys) ?? string.Empty;
         entity.ParameterPurposeJson = BuildParameterPurposeJson(provider);
-        entity.IsEnabled = input.IsEnabled;
-        entity.RowVersion ??= 0;
-        await Repository.InsertAsync(entity);
-        var output = entity.Adapt<AdvertisementCallbackConfigResponse>();
-        MaskSecrets(output, false);
-        return output;
-        });
     }
 
-    /// <summary>
-    /// 更新广告回调配置。敏感字段回传 <c>******</c> 时保留原值。
-    /// </summary>
-    [DisplayName("更新广告回调配置")]
-    public override async Task UpdateAsync(UpdateAdvertisementCallbackConfigRequest input)
+    protected override void PreparePageResponse(AdvertisementCallbackConfigResponse response) => MaskSecrets(response, true);
+
+    protected override Task PrepareDetailResponseAsync(Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity entity, AdvertisementCallbackConfigResponse response)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/advertisementCallbackConfig/update");
-        await InMutationTransactionAsync(async () =>
-        {
-        var entity = await RequireMutationEntityAsync(input.Id, applicationId);
-
-        var provider = NormalizeProvider(input.Provider, true);
-        var packageId = await ValidatePackageAsync(input.PackageId, applicationId);
-        var configJson = NormalizeConfigJson(provider, input.ConfigJson, entity.ConfigJson);
-        await CheckUniqueScopeAsync(packageId, provider, input.Id);
-        entity.Provider = provider;
-        entity.PackageId = packageId;
-        entity.ConfigJson = configJson;
-        await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
-        // 先加密 JSON，再复用其密文。汇总列仍独立校验加密，兼容未标为敏感的字段。
-        entity.ConfigJson = AdvertisementCallbackConfigCrypto.EncryptConfigJson(provider, configJson);
-        ApplyConfigSummary(entity, entity.ConfigJson);
-        entity.SigningSecret = SecretCrypto.Encrypt(entity.SigningSecret) ?? string.Empty;
-        entity.VerificationKeys = SecretCrypto.Encrypt(entity.VerificationKeys) ?? string.Empty;
-        entity.ParameterPurposeJson = BuildParameterPurposeJson(provider);
-        entity.IsEnabled = input.IsEnabled;
-        entity.Remark = input.Remark;
-        entity.RowVersion = input.RowVersion;
-
-        var rows = await Repository.AsUpdateable(entity)
-                        .IncludeVersionedColumns(e => new
-                        {
-                            e.Provider,
-                            e.PackageId,
-                            e.CallbackUrl,
-                            e.SigningSecret,
-                            e.VerificationKeys,
-                            e.ConfigJson,
-                            e.ParameterPurposeJson,
-                            e.IsEnabled,
-                            e.Remark,
-                            e.RowVersion,
-                        })
-                        .Where(e => e.Id == input.Id && e.IsDeleted == false)
-                        .ExecuteCommandWithOptLockAsync(true);
-        if (rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
-        return true;
-        });
-    }
-
-
-    /// <summary>
-    /// 分页查询（敏感字段脱敏）。
-    /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询广告回调配置")]
-    public override async Task<SqlSugarPagedList<AdvertisementCallbackConfigResponse>> PageAsync(PageAdvertisementCallbackConfigRequest input)
-    {
-        var result = await base.PageAsync(input);
-        foreach (var item in result.Items)
-        {
-            MaskSecrets(item, true);
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// 详情（敏感字段脱敏）。
-    /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("查看广告回调配置详情")]
-    public override async Task<AdvertisementCallbackConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
-    {
-        var entity = await InnerGetAsync(input);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
-
-        var output = entity.Adapt<AdvertisementCallbackConfigResponse>();
-        MaskSecrets(output, false);
-        return output;
+        PrepareAddResponse(response);
+        return Task.CompletedTask;
     }
 
     /// <summary>

@@ -125,27 +125,21 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// <summary>
     /// 新增前归一化区服接口前缀。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAreaEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameAreaEntityRequest input, MutationContext context)
     {
         NormalizeAreaInput(input);
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/add");
+        var applicationId = context.RequiredApplicationId;
         await RequireAreaReferencesAsync(applicationId, input);
     }
 
     /// <summary>
     /// 更新前归一化接口前缀并验证区服存在。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAreaEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAreaEntityRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/update");
+        var applicationId = context.RequiredApplicationId;
         await RequireAreaReferencesAsync(applicationId, input);
         NormalizeAreaInput(input);
-        var existing = await GetAreaForManagementAsync(input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
     }
 
     private async Task RequireAreaReferencesAsync(long applicationId, GameAreaBaseRequest input)

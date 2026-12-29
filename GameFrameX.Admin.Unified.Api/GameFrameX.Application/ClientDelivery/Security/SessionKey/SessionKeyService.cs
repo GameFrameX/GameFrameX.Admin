@@ -103,14 +103,4 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     [DisplayName("续期会话密钥")]
     public Task RenewAsync(SessionKeyRenewRequest input)
         => RenewKeyAsync(input.Id, input.ExpireTime);
-
-    /// <summary>
-    /// 禁止删除会话密钥：历史 key 是在途加密信封与未升级客户端的解密依据，删除会直接打断存量流量；
-    /// 请改用禁用（立即拒用）或到期退场（租约自然排除）。
-    /// </summary>
-    [DisplayName("删除会话密钥")]
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
-    public Task DeleteAsync(BaseDeleteRequest input)
-        => RejectDeletionAsync();
 }

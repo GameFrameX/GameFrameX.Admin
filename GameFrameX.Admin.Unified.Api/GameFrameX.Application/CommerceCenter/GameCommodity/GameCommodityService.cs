@@ -18,24 +18,19 @@ public class GameCommodityService
     }
 
     /// <summary>商品分类必须属于当前已授权应用。</summary>
-    protected override async Task OnAddingAsync(AddGameCommodityEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameCommodityEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), "api/gameCommodity/add");
+            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>
-    /// 更新前校验记录存在。
+    /// 更新前校验业务约束。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameCommodityEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameCommodityEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), "api/gameCommodity/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), context.RequiredApplicationId);
     }
 
     protected override ISugarQueryable<GameCommodityResponse> BuildPageQuery(PageGameCommodityEntityRequest input)

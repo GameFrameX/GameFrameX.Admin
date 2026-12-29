@@ -17,20 +17,14 @@ public class GameGoodsCatalogueService
     {
     }
 
-    protected override async Task OnAddingAsync(AddGameGoodsCatalogueEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameGoodsCatalogueEntityRequest input, MutationContext context)
     {
-        await CheckNameUniqueAsync(input.Name);
+        await CheckNameUniqueAsync(context, input.Name);
     }
 
-    protected override async Task OnUpdatingAsync(UpdateGameGoodsCatalogueEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameGoodsCatalogueEntityRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        await CheckNameUniqueAsync(input.Name, input.Id);
+        await CheckNameUniqueAsync(context, input.Name, input.Id);
     }
 
     protected override ISugarQueryable<GameGoodsCatalogueResponse> BuildPageQuery(PageGameGoodsCatalogueEntityRequest input)

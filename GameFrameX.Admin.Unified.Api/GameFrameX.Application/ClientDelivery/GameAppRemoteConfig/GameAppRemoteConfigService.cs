@@ -76,9 +76,9 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     /// <summary>
     /// 新增前：校验包名作用域 + 从 ModeContents 解析 Content
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppRemoteConfigRequest input)
+    protected override async Task OnAddingAsync(AddGameAppRemoteConfigRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfig/add");
+        var applicationId = context.RequiredApplicationId;
         await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         ValidateDeliveryFields(input);
         ResolveContentFromMode(input);
@@ -92,15 +92,9 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     /// <summary>
     /// 更新前：校验包名作用域 + 从 ModeContents 解析 Content
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfig/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
+        var applicationId = context.RequiredApplicationId;
         await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         ValidateDeliveryFields(input);
         ResolveContentFromMode(input);

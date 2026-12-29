@@ -91,25 +91,20 @@ public class GameMailCampaignService
     /// <summary>
     /// 新增前校验内容（多语言标题至少 1 项、附件数量&gt;0）。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameMailCampaignEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameMailCampaignEntityRequest input, MutationContext context)
     {
         ValidateDraftContent(input.TitlesJson, input.AttachmentsJson);
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/add");
+        var applicationId = context.RequiredApplicationId;
         await ValidateReferencesAsync(input.Adapt<GameMailCampaignEntity>(), applicationId);
     }
 
     /// <summary>
     /// 更新前：仅 Draft 可编辑（Published/Revoked 主体不可变）；AreaId 从既有实体回填不可变。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameMailCampaignEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameMailCampaignEntityRequest input, MutationContext context)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
+        var applicationId = context.RequiredApplicationId;
+        var existing = context.OriginalEntity!;
 
         if (!IsEditableDraft(existing))
         {

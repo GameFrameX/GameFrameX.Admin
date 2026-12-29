@@ -17,10 +17,11 @@ public class GameGoodsService
     {
     }
 
-    protected override async Task OnAddingAsync(AddGameGoodsEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameGoodsEntityRequest input, MutationContext context)
     {
-        var applicationId = await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameGoodsEntity>(), "api/gameGoods/add");
+        var applicationId = context.RequiredApplicationId;
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameGoodsEntity>(), context.RequiredApplicationId);
         var exists = await Repository.IsAnyAsync(u => u.ConfigId == input.ConfigId && u.ApplicationId == applicationId);
         if (exists)
         {
@@ -29,17 +30,12 @@ public class GameGoodsService
     }
 
     /// <summary>
-    /// 更新前校验记录存在。
+    /// 更新前校验业务约束。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameGoodsEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameGoodsEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameGoodsEntity>(), "api/gameGoods/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+            input.Adapt<Entity.Business.Game.GameGoodsEntity>(), context.RequiredApplicationId);
     }
 
     protected override ISugarQueryable<GameGoodsResponse> BuildPageQuery(PageGameGoodsEntityRequest input)

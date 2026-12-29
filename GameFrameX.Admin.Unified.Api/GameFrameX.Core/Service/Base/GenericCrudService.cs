@@ -22,19 +22,20 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
     public virtual async Task<TResponse> AddAsync(TAddRequest input)
     {
         EnsureInputNotNull(input);
-        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add);
-        return await InMutationTransactionAsync(async () =>
-        {
-            if (HasParentApplicationOwnership && applicationId.HasValue)
-                { await ParentApplicationMutation.ValidateAsync(Repository.Context, input.Adapt<TEntity>(), applicationId.Value); }
-            await OnAddingAsync(input);
-            var entity = await InnerAddAsync(input);
-            await OnAddedAsync(input, entity);
-            return entity.Adapt<TResponse>();
-        });
+        var entity = await InnerAddAsync(input,
+            beforeMapping: context => OnAddingAsync(input, context),
+            prepare: context => PrepareAddEntityAsync(input, context),
+            after: context => OnAddedAsync(input, context.CurrentEntity));
+        var response = entity.Adapt<TResponse>();
+        PrepareAddResponse(response);
+        return response;
     }
 
-    protected virtual Task OnAddingAsync(TAddRequest input)
+    protected virtual void PrepareAddResponse(TResponse response) => PreparePageResponse(response);
+
+    protected virtual Task PrepareAddEntityAsync(TAddRequest input, MutationContext context) => Task.CompletedTask;
+
+    protected virtual Task OnAddingAsync(TAddRequest input, MutationContext context)
     {
         return Task.CompletedTask;
     }

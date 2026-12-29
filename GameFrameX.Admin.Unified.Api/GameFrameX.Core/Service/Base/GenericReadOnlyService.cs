@@ -38,7 +38,9 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         EnsureInputNotNull(input);
         var query = await BuildScopedPageQueryAsync(input, CrudActionRoutes.Page);
         query = ApplyOrdering(query, input);
-        return await query.ToPagedListAsync(input.Page, input.PageSize);
+        var result = await query.ToPagedListAsync(input.Page, input.PageSize);
+        foreach (var item in result.Items) { PreparePageResponse(item); }
+        return result;
     }
 
     /// <summary>
@@ -125,6 +127,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
             rows = await exportQuery.Take(DataExportHelper.MaxExportRows).ToListAsync();
         }
 
+        foreach (var item in rows) { PrepareExportResponse(item); }
         var payload = await DataExportHelper.BuildExcelPayloadAsync(rows, columns ?? new List<ExportColumnRequest>(), fileSuffix);
         await ExportFilePersistence.TryPersistAsync(Repository.Context, AdminApiRouteNaming.ControllerRouteSegment(GetType()), payload);
         return DataExportHelper.BuildFileStreamResult(payload);
@@ -138,7 +141,22 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     public virtual async Task<TResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);
-        return entity == null ? default : entity.Adapt<TResponse>();
+        if (entity == null) { return MissingDetail(); }
+        var response = entity.Adapt<TResponse>();
+        await PrepareDetailResponseAsync(entity, response);
+        return response;
+    }
+
+    protected virtual TResponse MissingDetail() => default!;
+
+    protected virtual void PreparePageResponse(TResponse response) { }
+
+    protected virtual void PrepareExportResponse(TResponse response) => PreparePageResponse(response);
+
+    protected virtual Task PrepareDetailResponseAsync(TEntity entity, TResponse response)
+    {
+        PreparePageResponse(response);
+        return Task.CompletedTask;
     }
 
     /// <summary>

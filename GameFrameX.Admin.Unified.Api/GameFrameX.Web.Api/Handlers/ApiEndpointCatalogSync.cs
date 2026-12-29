@@ -532,7 +532,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     private static readonly HashSet<string> FixedDenialRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
         "api/gameWebShopOrder/add", "api/gameUser/update",
-        "api/sessionKey/delete", "api/appSignatureKey/delete", "api/gameLoginTicketKey/delete",
+        "api/gameLoginTicketKey/delete",
     };
 
     private static string? TryGetApiDescriptionSettingsName(MethodInfo method)

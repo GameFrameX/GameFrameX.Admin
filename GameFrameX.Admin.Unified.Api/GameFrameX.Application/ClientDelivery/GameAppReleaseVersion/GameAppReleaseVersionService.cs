@@ -48,35 +48,27 @@ public class GameAppReleaseVersionService : GenericCrudService<Entity.Business.G
     /// <summary>
     /// 新增前：校验包名属于主库中启用分包或为 default
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppReleaseVersionRequest input)
+    protected override async Task OnAddingAsync(AddGameAppReleaseVersionRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppReleaseVersion/add");
+        var applicationId = context.RequiredApplicationId;
         await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
-        await CheckReleaseVersionUniqueAsync(input.Channel, input.Platform, input.OldVersion, input.AppVersion, input.Package, input.Language);
+        await CheckReleaseVersionUniqueAsync(context.RequiredApplicationId, input.Channel, input.Platform, input.OldVersion, input.AppVersion, input.Package, input.Language);
     }
 
     /// <summary>
     /// 更新前：确认记录存在并校验启用分包
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppReleaseVersionRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppReleaseVersionRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppReleaseVersion/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
+        var applicationId = context.RequiredApplicationId;
         await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
-        await CheckReleaseVersionUniqueAsync(input.Channel, input.Platform, input.OldVersion, input.AppVersion, input.Package, input.Language, input.Id);
+        await CheckReleaseVersionUniqueAsync(context.RequiredApplicationId, input.Channel, input.Platform, input.OldVersion, input.AppVersion, input.Package, input.Language, input.Id);
     }
 
 
 
-    private async Task CheckReleaseVersionUniqueAsync(string? channel, string? platform, string? oldVersion, string? appVersion, string? package, string? language, long? excludeId = null)
+    private async Task CheckReleaseVersionUniqueAsync(long applicationId, string? channel, string? platform, string? oldVersion, string? appVersion, string? package, string? language, long? excludeId = null)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/gameAppReleaseVersion/update" : "api/gameAppReleaseVersion/add");
         var normalizedChannel = channel?.Trim() ?? string.Empty;
         var normalizedPlatform = platform?.Trim() ?? string.Empty;
         var normalizedOldVersion = oldVersion?.Trim() ?? string.Empty;

@@ -59,7 +59,7 @@ public class GameOnlinePlayerSegmentService
     /// <summary>
     /// 新增前：条件白名单校验（初始 NotSynced，须 syncOnline 后才可被灰度引用）。
     /// </summary>
-    protected override Task OnAddingAsync(AddGameOnlinePlayerSegmentRequest input)
+    protected override Task OnAddingAsync(AddGameOnlinePlayerSegmentRequest input, MutationContext context)
     {
         ValidateConditions(input.ConditionsJson);
         return Task.CompletedTask;
@@ -68,13 +68,9 @@ public class GameOnlinePlayerSegmentService
     /// <summary>
     /// 更新前：同步状态机字段从既有实体回填（同步回执不可经编辑清除）。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameOnlinePlayerSegmentRequest input)
+    protected override Task OnUpdatingAsync(UpdateGameOnlinePlayerSegmentRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        var existing = context.OriginalEntity!;
 
         // 状态机字段回填：编辑只改定义，同步状态/回执保持原值（编辑后须重新 syncOnline 生效）
         input.SyncStatus = existing.SyncStatus;
@@ -84,6 +80,7 @@ public class GameOnlinePlayerSegmentService
         input.LastServerCode = existing.LastServerCode;
         input.LastServerMessage = existing.LastServerMessage;
         ValidateConditions(input.ConditionsJson);
+        return Task.CompletedTask;
     }
 
     /// <summary>

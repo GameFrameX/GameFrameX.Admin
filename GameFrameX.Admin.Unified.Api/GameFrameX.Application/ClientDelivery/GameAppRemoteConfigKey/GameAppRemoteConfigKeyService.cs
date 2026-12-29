@@ -36,9 +36,9 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
     /// <summary>
     /// 新增前的名称唯一性校验
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppRemoteConfigKeyRequest input)
+    protected override async Task OnAddingAsync(AddGameAppRemoteConfigKeyRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigKey/add");
+        var applicationId = context.RequiredApplicationId;
         var keyName = input.KeyName?.Trim() ?? string.Empty;
         input.KeyName = keyName;
         input.ValueType = NormalizeValueType(input.ValueType);
@@ -56,20 +56,14 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
     /// <summary>
     /// 更新前的名称唯一性校验
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigKeyRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigKeyRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigKey/update");
+        var applicationId = context.RequiredApplicationId;
         var keyName = input.KeyName?.Trim() ?? string.Empty;
         input.KeyName = keyName;
         input.ValueType = NormalizeValueType(input.ValueType);
 
-        var current = await Repository.AsQueryable()
-                                      .Where(x => x.Id == input.Id)
-                                      .FirstAsync();
-        if (current == null)
-        {
-            throw BusinessError.Oh("内容元数据不存在");
-        }
+        var current = context.OriginalEntity!;
 
         if (!string.Equals(current.KeyName, input.KeyName, StringComparison.Ordinal))
         {

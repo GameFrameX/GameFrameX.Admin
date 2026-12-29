@@ -58,21 +58,19 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// <summary>
     /// 更新前：校验记录存在及分组设备存在。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateDeviceGroupRequest input)
+    protected override async Task OnUpdatingAsync(UpdateDeviceGroupRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/deviceGroup/update");
-        var existing = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceGroupEntity>(Repository.Context, input.Id);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
-
+        var applicationId = context.RequiredApplicationId;
         await EnsureDevicesExistAsync(input.DeviceIds, applicationId);
     }
 
     /// <summary>
     /// 更新后（主表已走统一 <c>InnerUpdateAsync</c> 乐观锁）：重建分组关系，只绑定有效设备。
     /// </summary>
-    protected override async Task OnUpdatedAsync(UpdateDeviceGroupRequest input, GameAppDeviceGroupEntity before, GameAppDeviceGroupEntity after)
+    protected override async Task OnUpdatedAsync(UpdateDeviceGroupRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/deviceGroup/update");
+        var after = context.CurrentEntity;
+        var applicationId = context.RequiredApplicationId;
         // 主行已经乐观锁更新，重新读取其最新快照并核验归属；关系行的父链经父归属校验后登记到当前事务，提交前统一确认。
         var existing = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceGroupEntity>(Repository.Context, after.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);

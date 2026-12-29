@@ -9,13 +9,11 @@ namespace GameFrameX.Application.Platform.Dictionary;
 /// </summary>
 [PlatformScoped]
 [ApiDescriptionSettings(Order = 420)]
-public class GlobalDictionaryDataService : IAdminApiController
+public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntity>
 {
-    private readonly SqlSugarRepository<GlobalDictionaryDataEntity> _globalDictionaryDataRepository;
-
     public GlobalDictionaryDataService(SqlSugarRepository<GlobalDictionaryDataEntity> globalDictionaryDataRepository)
+        : base(globalDictionaryDataRepository)
     {
-        _globalDictionaryDataRepository = globalDictionaryDataRepository;
     }
 
     /// <summary>
@@ -34,7 +32,7 @@ public class GlobalDictionaryDataService : IAdminApiController
 
         var code = input.Code?.Trim() ?? string.Empty;
         var value = input.Value?.Trim() ?? string.Empty;
-        return await _globalDictionaryDataRepository.AsQueryable()
+        return await Repository.AsQueryable()
                                        .Where(u => u.DictionaryTypeId == input.DictionaryTypeId)
                                        .WhereIF(!string.IsNullOrEmpty(code), u => u.Code.Contains(code))
                                        .WhereIF(!string.IsNullOrEmpty(value), u => u.Value.Contains(value))
@@ -64,14 +62,8 @@ public class GlobalDictionaryDataService : IAdminApiController
     [DisplayName("增加字典值")]
     public async Task AddDictionaryDataAsync(AddDictionaryDataRequest input)
     {
-        await EnsureDictionaryTypeExistsAsync(input.DictionaryTypeId);
-        var isExist = await _globalDictionaryDataRepository.IsAnyAsync(u => u.Code == input.Code && u.DictionaryTypeId == input.DictionaryTypeId);
-        if (isExist)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataAlreadyExists);
-        }
-
-        await _globalDictionaryDataRepository.InsertAsync(input.Adapt<GlobalDictionaryDataEntity>());
+        await ValidateDictionaryDataAsync(input, null);
+        await Repository.InsertAsync(input.Adapt<GlobalDictionaryDataEntity>());
     }
 
     /// <summary>
@@ -84,25 +76,37 @@ public class GlobalDictionaryDataService : IAdminApiController
     [DisplayName("更新字典值")]
     public async Task UpdateDictionaryDataAsync(UpdateDictionaryDataRequest input)
     {
-        var isExist = await _globalDictionaryDataRepository.IsAnyAsync(u => u.Id == input.Id);
-        if (!isExist)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataNotFound);
-        }
+        var entity = await RequireDictionaryDataAsync(input.Id);
+        await ValidateDictionaryDataAsync(input, input.Id);
+        input.Adapt(entity);
+        await Repository.Context.UpdateWithOptimisticLockAsync(entity);
+    }
 
+    private async Task<GlobalDictionaryDataEntity> RequireDictionaryDataAsync(long identifier)
+    {
+        return await Repository.GetFirstAsync(row => row.Id == identifier)
+            ?? throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataNotFound);
+    }
+
+    private async Task ValidateDictionaryDataAsync(AddDictionaryDataRequest input, long? excludedIdentifier)
+    {
         await EnsureDictionaryTypeExistsAsync(input.DictionaryTypeId);
-        isExist = await _globalDictionaryDataRepository.IsAnyAsync(u => u.Code == input.Code && u.DictionaryTypeId == input.DictionaryTypeId && u.Id != input.Id);
-        if (isExist)
+        var query = Repository.AsQueryable()
+            .Where(row => row.Code == input.Code && row.DictionaryTypeId == input.DictionaryTypeId);
+        if (excludedIdentifier.HasValue)
+        {
+            var identifier = excludedIdentifier.Value;
+            query = query.Where(row => row.Id != identifier);
+        }
+        if (await query.AnyAsync())
         {
             throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataAlreadyExists);
         }
-
-        await _globalDictionaryDataRepository.Context.UpdateWithOptimisticLockAsync(input.Adapt<GlobalDictionaryDataEntity>());
     }
 
     private async Task EnsureDictionaryTypeExistsAsync(long dictionaryTypeId)
     {
-        if (dictionaryTypeId <= 0 || !await _globalDictionaryDataRepository.Context.Queryable<GlobalDictionaryTypeEntity>()
+        if (dictionaryTypeId <= 0 || !await Repository.Context.Queryable<GlobalDictionaryTypeEntity>()
                 .AnyAsync(u => u.Id == dictionaryTypeId))
         {
             throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
@@ -119,13 +123,9 @@ public class GlobalDictionaryDataService : IAdminApiController
     [DisplayName("删除字典值")]
     public async Task DeleteDictionaryDataAsync(DeleteDictionaryDataRequest input)
     {
-        var dictionaryData = await _globalDictionaryDataRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (dictionaryData == null)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataNotFound);
-        }
+        var dictionaryData = await RequireDictionaryDataAsync(input.Id);
 
-        await _globalDictionaryDataRepository.DeleteAsync(dictionaryData);
+        await Repository.DeleteAsync(dictionaryData);
     }
 
     /// <summary>
@@ -137,7 +137,7 @@ public class GlobalDictionaryDataService : IAdminApiController
     [ApiDescriptionSettings(Name = "GetDetail")]
     public async Task<GlobalDictionaryDataResponse> GetDetailAsync([FromQuery] DictionaryDataRequest input)
     {
-        return (await _globalDictionaryDataRepository.GetFirstAsync(u => u.Id == input.Id))?.Adapt<GlobalDictionaryDataResponse>();
+        return (await InnerGetAsync(input))?.Adapt<GlobalDictionaryDataResponse>();
     }
 
     /// <summary>
@@ -149,14 +149,10 @@ public class GlobalDictionaryDataService : IAdminApiController
     [ApiDescriptionSettings(Name = "SetStatus")]
     public async Task SetStatusAsync(DictionaryDataRequest input)
     {
-        var dictionaryData = await _globalDictionaryDataRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (dictionaryData == null)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataNotFound);
-        }
+        var dictionaryData = await RequireDictionaryDataAsync(input.Id);
 
         dictionaryData.IsEnabled = input.IsEnabled;
-        await _globalDictionaryDataRepository.Context.UpdateWithOptimisticLockAsync(dictionaryData);
+        await Repository.Context.UpdateWithOptimisticLockAsync(dictionaryData);
     }
 
     /// <summary>
@@ -167,7 +163,7 @@ public class GlobalDictionaryDataService : IAdminApiController
     [NonAction]
     public async Task<List<GlobalDictionaryDataResponse>> GetDictionaryDataListByDictionaryTypeIdAsync(long dictionaryTypeId)
     {
-        return await _globalDictionaryDataRepository.AsQueryable()
+        return await Repository.AsQueryable()
                                        .Where(u => u.DictionaryTypeId == dictionaryTypeId)
                                        .OrderBy(u => new { u.OrderNo, u.Code, })
                                        .Select<GlobalDictionaryDataResponse>()
@@ -184,12 +180,7 @@ public class GlobalDictionaryDataService : IAdminApiController
     [ApiDescriptionSettings(Name = "GetDataList")]
     public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync(string code)
     {
-        var list = await _globalDictionaryDataRepository.Context.Queryable<GlobalDictionaryTypeEntity>()
-                                           .LeftJoin<GlobalDictionaryDataEntity>((u, a) => u.Id == a.DictionaryTypeId)
-                                           .Where((u, a) => u.Code == code && u.IsEnabled == true && a.IsEnabled == true)
-                                           .OrderBy((u, a) => new { a.OrderNo, a.Code, })
-                                           .Select((u, a) => a).ToListAsync();
-        return list.Adapt<List<GlobalDictionaryDataResponse>>();
+        return await QueryByCodeAsync(code, true, true);
     }
 
     /// <summary>
@@ -202,13 +193,22 @@ public class GlobalDictionaryDataService : IAdminApiController
     [ApiDescriptionSettings(Name = "GetDataList")]
     public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync([FromQuery] QueryDictionaryDataRequest input)
     {
-        var status = input.IsEnabled;
-        var list = await _globalDictionaryDataRepository.Context.Queryable<GlobalDictionaryTypeEntity>()
-                                           .LeftJoin<GlobalDictionaryDataEntity>((u, a) => u.Id == a.DictionaryTypeId)
-                                           .Where((u, a) => u.Code == input.Code)
-                                           .WhereIF(status.HasValue, (u, a) => a.IsEnabled == (status ?? false))
-                                           .OrderBy((u, a) => new { a.OrderNo, a.Code, })
-                                           .Select((u, a) => a).ToListAsync();
+        return await QueryByCodeAsync(input.Code, input.IsEnabled, false);
+    }
+
+    private async Task<List<GlobalDictionaryDataResponse>> QueryByCodeAsync(string code, bool? enabled, bool requireEnabledType)
+    {
+        var query = Repository.Context.Queryable<GlobalDictionaryTypeEntity>()
+            .LeftJoin<GlobalDictionaryDataEntity>((type, data) => type.Id == data.DictionaryTypeId)
+            .Where((type, data) => type.Code == code)
+            .WhereIF(requireEnabledType, (type, data) => type.IsEnabled == true);
+        if (enabled.HasValue)
+        {
+            var status = enabled.Value;
+            query = query.Where((type, data) => data.IsEnabled == status);
+        }
+        var list = await query.OrderBy((type, data) => new { data.OrderNo, data.Code })
+            .Select((type, data) => data).ToListAsync();
         return list.Adapt<List<GlobalDictionaryDataResponse>>();
     }
 
@@ -221,6 +221,6 @@ public class GlobalDictionaryDataService : IAdminApiController
     [ApiDescriptionSettings(Name = "DeleteDictionaryData")]
     public async Task DeleteDictionaryDataAsync(long dictionaryTypeId)
     {
-        await _globalDictionaryDataRepository.DeleteAsync(u => u.DictionaryTypeId == dictionaryTypeId);
+        await Repository.DeleteAsync(u => u.DictionaryTypeId == dictionaryTypeId);
     }
 }

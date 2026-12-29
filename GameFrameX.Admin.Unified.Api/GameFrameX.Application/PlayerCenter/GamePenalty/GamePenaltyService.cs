@@ -66,10 +66,10 @@ public class GamePenaltyService
     }
 
     /// <summary>编辑处罚前校验对象、区服和来源举报均属于本应用。</summary>
-    protected override async Task OnUpdatingAsync(UpdateGamePenaltyEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGamePenaltyEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GamePenaltyEntity>(), "api/gamePenalty/update");
+            input.Adapt<Entity.Business.Game.GamePenaltyEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>

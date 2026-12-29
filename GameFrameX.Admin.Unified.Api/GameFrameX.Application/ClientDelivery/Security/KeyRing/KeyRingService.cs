@@ -120,12 +120,6 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
         await Repository.AsUpdateable(entity).UpdateColumns(e => new { e.ExpireTime, }).ExecuteCommandAsync();
     }
 
-    protected async Task RejectDeletionAsync()
-    {
-        await ApplicationMutationGuard.RequireAsync(Repository.Context, $"{_route}/delete");
-        throw BusinessError.Oh($"{_keyName}不允许删除，请改用禁用或轮换");
-    }
-
     /// <summary>
     /// 双活收尾：给当前最新生效 key 打轮换标记；可选同时改其到期时间收窄双活窗口。
     /// <para>只挑「启用 + 未被轮换过」的最新一把（排除本轮刚插入的新 key —— CreatedTime 为秒级，

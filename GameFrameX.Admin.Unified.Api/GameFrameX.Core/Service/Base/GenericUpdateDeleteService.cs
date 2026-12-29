@@ -21,30 +21,20 @@ public abstract class GenericUpdateDeleteService<TEntity, TUpdateRequest, TRespo
     public virtual async Task UpdateAsync(TUpdateRequest input)
     {
         EnsureInputNotNull(input);
-        var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Update);
-        await InMutationTransactionAsync(async () =>
-        {
-            var before = await RequireMutationEntityAsync(input.Id, applicationId);
-            if (HasParentApplicationOwnership && applicationId.HasValue)
-            {
-                var candidate = before.Adapt<TEntity>();
-                input.Adapt(candidate);
-                await ParentApplicationMutation.ValidateAsync(Repository.Context, candidate, applicationId.Value);
-            }
-            await OnUpdatingAsync(input);
-            input.RowVersion ??= before.RowVersion;
-            var updated = await InnerUpdateAsync(input);
-            await OnUpdatedAsync(input, before, updated);
-            return true;
-        });
+        await InnerUpdateAsync(input,
+            beforeMapping: context => OnUpdatingAsync(input, context),
+            prepare: context => PrepareUpdateEntityAsync(input, context),
+            after: context => OnUpdatedAsync(input, context));
     }
 
-    protected virtual Task OnUpdatingAsync(TUpdateRequest input)
+    protected virtual Task PrepareUpdateEntityAsync(TUpdateRequest input, MutationContext context) => Task.CompletedTask;
+
+    protected virtual Task OnUpdatingAsync(TUpdateRequest input, MutationContext context)
     {
         return Task.CompletedTask;
     }
 
-    protected virtual Task OnUpdatedAsync(TUpdateRequest input, TEntity before, TEntity after)
+    protected virtual Task OnUpdatedAsync(TUpdateRequest input, MutationContext context)
     {
         return Task.CompletedTask;
     }

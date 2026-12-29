@@ -75,13 +75,13 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                          .Select<ChannelDefinitionResponse>();
     }
 
-    protected override async Task OnAddingAsync(AddChannelDefinitionRequest input)
+    protected override async Task OnAddingAsync(AddChannelDefinitionRequest input, MutationContext context)
     {
         input.Description ??= string.Empty;
         input.Scope = ManagedScope;
         Normalize(input);
         EnsureScopePermission();
-        await CheckCodeUniqueAsync(input.Code, input.Scope);
+        await CheckCodeUniqueAsync(context, input.Code, input.Scope);
     }
 
     protected override async Task OnAddedAsync(AddChannelDefinitionRequest input, TEntity entity)
@@ -99,20 +99,12 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                         .ExecuteCommandAsync();
     }
 
-    protected override async Task OnUpdatingAsync(UpdateChannelDefinitionRequest input)
+    protected override async Task OnUpdatingAsync(UpdateChannelDefinitionRequest input, MutationContext context)
     {
         input.Scope = ManagedScope;
         Normalize(input);
 
-        var existing = await Repository.AsQueryable()
-                                       .Filter(null, true)
-                                       .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh("渠道不存在");
-
-        if (ManagedScope == ChannelScopeEnum.Business)
-        {
-            var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/channelDefinition/update");
-            ApplicationMutationGuard.RequireSameApplication(applicationId, (existing as GameFrameX.Entity.Business.ChannelDefinitionEntity)?.ApplicationId);
-        }
+        var existing = context.OriginalEntity!;
         if (existing.Scope != ManagedScope)
         {
             throw BusinessError.Oh("渠道不属于当前管理入口");
@@ -124,7 +116,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         }
 
         EnsureScopePermission();
-        await CheckCodeUniqueAsync(input.Code, input.Scope, input.Id);
+        await CheckCodeUniqueAsync(context, input.Code, input.Scope, input.Id);
 
         var referenced = await IsPackageReferencedAsync(input.Id);
         if (referenced && !string.Equals(existing.Code, input.Code, StringComparison.OrdinalIgnoreCase))
@@ -138,8 +130,9 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         }
     }
 
-    protected override Task OnUpdatedAsync(UpdateChannelDefinitionRequest input, TEntity before, TEntity after)
+    protected override Task OnUpdatedAsync(UpdateChannelDefinitionRequest input, MutationContext context)
     {
+        var after = context.CurrentEntity;
         ApplyScope(after, input.Scope);
         return Repository.AsUpdateable(after)
                          .UpdateColumns(u => new
@@ -236,7 +229,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         await Repository.FakeDeleteAsync(entity);
     }
 
-    private async Task CheckCodeUniqueAsync(string code, ChannelScopeEnum scope, long? excludeId = null)
+    private async Task CheckCodeUniqueAsync(MutationContext context, string code, ChannelScopeEnum scope, long? excludeId = null)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
@@ -280,8 +273,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
             throw BusinessError.Oh("业务渠道编码不能与系统渠道重复");
         }
 
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/channelDefinition/update" : "api/channelDefinition/add");
+        var applicationId = context.RequiredApplicationId;
         var existsCode = await Repository.Context.Queryable<GameFrameX.Entity.Business.ChannelDefinitionEntity>()
             .ClearFilter().Where(u => u.ApplicationId == applicationId && u.Scope == ChannelScopeEnum.Business && u.Code == code)
             .WhereIF(excludeId.HasValue, u => u.Id != excludeId!.Value).AnyAsync();

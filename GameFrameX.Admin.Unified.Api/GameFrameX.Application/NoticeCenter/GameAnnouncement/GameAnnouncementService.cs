@@ -47,25 +47,21 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
     /// <summary>
     /// 新增前标准化多语言字段。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAnnouncementEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameAnnouncementEntityRequest input, MutationContext context)
     {
         NormalizeInput(input);
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), "api/gameAnnouncement/add");
+            input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>
     /// 更新前校验记录存在并标准化多语言字段。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAnnouncementEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAnnouncementEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), "api/gameAnnouncement/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+            input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), context.RequiredApplicationId);
+
 
         NormalizeInput(input);
     }

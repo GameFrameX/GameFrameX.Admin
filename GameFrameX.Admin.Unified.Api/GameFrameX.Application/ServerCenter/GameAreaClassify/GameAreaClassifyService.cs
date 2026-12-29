@@ -30,19 +30,15 @@ public class GameAreaClassifyService
     /// 更新前验证记录存在。
     /// <para>DockerPassword 已不在 Output 回显（敏感字段剔除），编辑弹窗回传空值时保留 DB 原值，避免误清空。</para>
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAreaClassifyEntityRequest input)
+    protected override Task OnUpdatingAsync(UpdateGameAreaClassifyEntityRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        var existing = context.OriginalEntity!;
 
         if (string.IsNullOrWhiteSpace(input.DockerPassword))
         {
             input.DockerPassword = existing.DockerPassword;
         }
-
+        return Task.CompletedTask;
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

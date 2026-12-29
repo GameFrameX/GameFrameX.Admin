@@ -12,7 +12,6 @@
 import {
   AppSignatureKeyAddPostData,
   AppSignatureKeyAddRequest,
-  AppSignatureKeyDeletePostData,
   AppSignatureKeyDisablePostData,
   AppSignatureKeyEnablePostData,
   AppSignatureKeyPagePostData,
@@ -23,7 +22,6 @@ import {
   PageAppSignatureKeyRequest,
 } from "./types";
 import {
-  BaseDeleteRequest,
   BaseIdRequest,
 } from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
@@ -54,25 +52,6 @@ export class AppSignatureKey<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags appSignatureKey
-   * @name AppSignatureKeyDeletePost
-   * @summary 禁止删除签名密钥：历史 key 是在途请求与未升级客户端的验签依据，删除会直接 60102 打断存量流量； 请改用禁用（立即拒签）或到期退场（租约自然排除）。
-   * @request POST:/api/appSignatureKey/delete
-   */
-  appSignatureKeyDeletePost = (
-    data: BaseDeleteRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<AppSignatureKeyDeletePostData, any>({
-      path: `/api/appSignatureKey/delete`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
       ...params,
     });
   /**
@@ -175,7 +154,6 @@ export class AppSignatureKey<SecurityDataType = unknown> {
 }
 
 export const appSignatureKeyAddPost = (...args: Parameters<InstanceType<typeof AppSignatureKey>['appSignatureKeyAddPost']>) => getAPI(AppSignatureKey).appSignatureKeyAddPost(...args);
-export const appSignatureKeyDeletePost = (...args: Parameters<InstanceType<typeof AppSignatureKey>['appSignatureKeyDeletePost']>) => getAPI(AppSignatureKey).appSignatureKeyDeletePost(...args);
 export const appSignatureKeyDisablePost = (...args: Parameters<InstanceType<typeof AppSignatureKey>['appSignatureKeyDisablePost']>) => getAPI(AppSignatureKey).appSignatureKeyDisablePost(...args);
 export const appSignatureKeyEnablePost = (...args: Parameters<InstanceType<typeof AppSignatureKey>['appSignatureKeyEnablePost']>) => getAPI(AppSignatureKey).appSignatureKeyEnablePost(...args);
 export const appSignatureKeyPagePost = (...args: Parameters<InstanceType<typeof AppSignatureKey>['appSignatureKeyPagePost']>) => getAPI(AppSignatureKey).appSignatureKeyPagePost(...args);

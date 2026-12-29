@@ -17,20 +17,6 @@ public class GameDockerTagService
         : base(repository)
     {
     }
-
-    /// <summary>
-    /// 更新前验证记录存在。
-    /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameDockerTagEntityRequest input)
-    {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-    }
-
     protected override ISugarQueryable<GameDockerTagResponse> BuildPageQuery(PageGameDockerTagEntityRequest input)
     {
         return Repository.AsQueryable()

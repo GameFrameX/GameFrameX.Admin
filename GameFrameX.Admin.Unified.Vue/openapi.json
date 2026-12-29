@@ -1210,39 +1210,6 @@
         }
       }
     },
-    "/api/appSignatureKey/delete": {
-      "post": {
-        "tags": [
-          "appSignatureKey"
-        ],
-        "summary": "禁止删除签名密钥：历史 key 是在途请求与未升级客户端的验签依据，删除会直接 60102 打断存量流量；\n请改用禁用（立即拒签）或到期退场（租约自然排除）。",
-        "operationId": "AppSignatureKeyDeletePost",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/appSignatureKey/disable": {
       "post": {
         "tags": [
@@ -62663,39 +62630,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/sessionKey/delete": {
-      "post": {
-        "tags": [
-          "sessionKey"
-        ],
-        "summary": "禁止删除会话密钥：历史 key 是在途加密信封与未升级客户端的解密依据，删除会直接打断存量流量；\n请改用禁用（立即拒用）或到期退场（租约自然排除）。",
-        "operationId": "SessionKeyDeletePost",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
           }
         }
       }

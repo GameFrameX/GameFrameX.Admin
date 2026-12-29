@@ -46,125 +46,62 @@ public class SystemEmailProviderService
                          .Select<SystemEmailProviderResponse>();
     }
 
-    /// <summary>
-    /// 新增平台系统邮件 Provider 配置。
-    /// <para>缺 Provider / 发件人邮箱 / Provider 必填凭据会直接拒绝；同一 Purpose 可保留多条配置并交给 Priority 决定选择顺序。</para>
-    /// </summary>
-    [DisplayName("新增系统邮件提供方")]
-    public override async Task<SystemEmailProviderResponse> AddAsync(AddSystemEmailProviderRequest input)
-    {
-        ValidateProviderRequiredFields(input.Provider, input.DefaultFromEmail, input.Host, input.Port, input.SecretId, input.SecretKey, input.TemplateId);
+    protected override Task InsertEntityAsync(GameFrameX.Entity.System.SystemEmailProviderEntity entity) => Repository.InsertAsync(entity);
 
-        var entity = input.Adapt<GameFrameX.Entity.System.SystemEmailProviderEntity>();
-        entity.IsEnabled = input.IsEnabled;
-        EncryptProviderSecrets(entity);
-        await Repository.InsertAsync(entity);
-        var added = entity.Adapt<SystemEmailProviderResponse>();
-        // 凭证已密文化，Add 响应与 Page/Detail 统一走脱敏，不回显任何形态的凭证值
-        MaskSensitiveFields(added);
-        return added;
+    protected override Task<int> UpdateEntityAsync(IUpdateable<GameFrameX.Entity.System.SystemEmailProviderEntity> update)
+    {
+        return update.IncludeVersionedColumns(e => new
+        {
+            e.Purpose,
+            e.Provider,
+            e.Host,
+            e.Port,
+            e.EnableSsl,
+            e.UseDefaultCredentials,
+            e.UserName,
+            e.Password,
+            e.Region,
+            e.SecretId,
+            e.SecretKey,
+            e.DefaultFromEmail,
+            e.DefaultFromName,
+            e.DefaultToEmail,
+            e.TemplateId,
+            e.TemplateDataJson,
+            e.Priority,
+            e.IsEnabled,
+            e.Remark,
+        })
+            .ExecuteCommandWithOptLockAsync(true);
     }
 
-    /// <summary>
-    /// 更新平台系统邮件 Provider 配置。
-    /// <para>敏感字段回传 <c>******</c> 时保留数据库原值。</para>
-    /// </summary>
-    [DisplayName("更新系统邮件提供方")]
-    public override async Task UpdateAsync(UpdateSystemEmailProviderRequest input)
+    protected override Task PrepareAddEntityAsync(AddSystemEmailProviderRequest input, MutationContext context)
     {
-        var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
-        if (entity == null)
-        {
-            throw BusinessError.Oh("平台系统邮件配置不存在");
-        }
+        PrepareProvider(context.CurrentEntity);
+        return Task.CompletedTask;
+    }
 
-        entity.Purpose = input.Purpose;
-        entity.Provider = input.Provider;
-        entity.Host = input.Host;
-        entity.Port = input.Port;
-        entity.EnableSsl = input.EnableSsl;
-        entity.UseDefaultCredentials = input.UseDefaultCredentials;
-        entity.UserName = SensitiveFieldMask.PreserveIfMasked(input.UserName, entity.UserName);
-        entity.Password = SensitiveFieldMask.PreserveIfMasked(input.Password, entity.Password);
-        entity.Region = input.Region;
-        entity.SecretId = SensitiveFieldMask.PreserveIfMasked(input.SecretId, entity.SecretId);
-        entity.SecretKey = SensitiveFieldMask.PreserveIfMasked(input.SecretKey, entity.SecretKey);
-        entity.DefaultFromEmail = input.DefaultFromEmail;
-        entity.DefaultFromName = input.DefaultFromName;
-        entity.DefaultToEmail = input.DefaultToEmail;
-        entity.TemplateId = input.TemplateId;
-        entity.TemplateDataJson = input.TemplateDataJson;
-        entity.Priority = input.Priority;
-        entity.IsEnabled = input.IsEnabled;
-        entity.Remark = input.Remark;
-        entity.RowVersion = input.RowVersion;
+    protected override Task PrepareUpdateEntityAsync(UpdateSystemEmailProviderRequest input, MutationContext context)
+    {
+        var entity = context.CurrentEntity;
+        var original = context.OriginalEntity!;
+        entity.UserName = SensitiveFieldMask.PreserveIfMasked(input.UserName, original.UserName);
+        entity.Password = SensitiveFieldMask.PreserveIfMasked(input.Password, original.Password);
+        entity.SecretId = SensitiveFieldMask.PreserveIfMasked(input.SecretId, original.SecretId);
+        entity.SecretKey = SensitiveFieldMask.PreserveIfMasked(input.SecretKey, original.SecretKey);
+        PrepareProvider(entity);
+        return Task.CompletedTask;
+    }
 
+    private static void PrepareProvider(GameFrameX.Entity.System.SystemEmailProviderEntity entity)
+    {
         ValidateProviderRequiredFields(entity.Provider, entity.DefaultFromEmail, entity.Host, entity.Port, entity.SecretId, entity.SecretKey, entity.TemplateId);
-
-        // SensitiveFieldMask.PreserveIfMasked 已把 ****** 换回库中原值（密文形态），Encrypt 幂等跳过；新明文在此加密后落库
         EncryptProviderSecrets(entity);
-
-        await Repository.AsUpdateable(entity)
-                        .IncludeVersionedColumns(e => new
-                        {
-                            e.Purpose,
-                            e.Provider,
-                            e.Host,
-                            e.Port,
-                            e.EnableSsl,
-                            e.UseDefaultCredentials,
-                            e.UserName,
-                            e.Password,
-                            e.Region,
-                            e.SecretId,
-                            e.SecretKey,
-                            e.DefaultFromEmail,
-                            e.DefaultFromName,
-                            e.DefaultToEmail,
-                            e.TemplateId,
-                            e.TemplateDataJson,
-                            e.Priority,
-                            e.IsEnabled,
-                            e.Remark,
-                        })
-                        .ExecuteCommandWithOptLockAsync(true);
     }
 
-    /// <summary>
-    /// 分页查询（敏感字段脱敏）。
-    /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询系统邮件提供方")]
-    public override async Task<SqlSugarPagedList<SystemEmailProviderResponse>> PageAsync(PageSystemEmailProviderRequest input)
-    {
-        var result = await base.PageAsync(input);
-        foreach (var item in result.Items)
-        {
-            MaskSensitiveFields(item);
-        }
+    protected override void PreparePageResponse(SystemEmailProviderResponse response) => MaskSensitiveFields(response);
 
-        return result;
-    }
-
-    /// <summary>
-    /// 详情（敏感字段脱敏）。
-    /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("查看系统邮件提供方详情")]
-    public override async Task<SystemEmailProviderResponse> GetAsync([FromQuery] BaseIdRequest input)
-    {
-        var entity = await InnerGetAsync(input);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        var output = entity.Adapt<SystemEmailProviderResponse>();
-        MaskSensitiveFields(output);
-        return output;
-    }
+    protected override SystemEmailProviderResponse MissingDetail() => throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
     /// <summary>
     /// 受权限控制的测试发送接口。

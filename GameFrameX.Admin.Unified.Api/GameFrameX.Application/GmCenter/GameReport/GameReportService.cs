@@ -55,10 +55,10 @@ public class GameReportService
     }
 
     /// <summary>编辑举报前校验举报人、目标对象和处罚关联均在同一应用。</summary>
-    protected override async Task OnUpdatingAsync(UpdateGameReportEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameReportEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameReportEntity>(), "api/gameReport/update");
+            input.Adapt<Entity.Business.Game.GameReportEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>

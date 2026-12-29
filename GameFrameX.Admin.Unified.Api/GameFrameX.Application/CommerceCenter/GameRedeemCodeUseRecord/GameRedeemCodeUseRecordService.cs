@@ -25,7 +25,7 @@ public class GameRedeemCodeUseRecordService
     /// 新增前解析并校验附件道具。
     /// 新增前解析并校验附件道具。
     /// </summary>
-    protected override Task OnAddingAsync(AddGameRedeemCodeUseRecordEntityRequest input)
+    protected override Task OnAddingAsync(AddGameRedeemCodeUseRecordEntityRequest input, MutationContext context)
     {
         throw new Exception("兑换码使用记录由客户端兑换链路产生，不支持通过管理后台直接创建");
     }

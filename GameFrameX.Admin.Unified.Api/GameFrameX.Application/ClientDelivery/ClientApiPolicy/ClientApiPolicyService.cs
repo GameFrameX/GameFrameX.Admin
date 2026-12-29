@@ -76,109 +76,42 @@ public class ClientApiPolicyService
                          .Select<ClientApiPolicyResponse>();
     }
 
-    /// <summary>
-    /// 新增当前授权应用的唯一运行策略。SigningKey 空白时服务端生成 64 位十六进制密钥。
-    /// </summary>
-    [DisplayName("新增 Client API 运行策略")]
-    public override async Task<ClientApiPolicyResponse> AddAsync(AddClientApiPolicyRequest input)
+    protected override Task InsertEntityAsync(GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity entity) => Repository.InsertAsync(entity);
+
+    protected override Task<int> UpdateEntityAsync(IUpdateable<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity> update)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/add");
-        await CheckUniqueScopeAsync(null);
+        return update.IncludeVersionedColumns(e => new
+        {
+            e.SigningKey,
+            e.LifetimeMinutes,
+            e.TicketExpireTime,
+            e.EnableKeyAutoCreate,
+            e.EnableReturnHttpManager,
+            e.EnableSandBoxRecharge,
+            e.SignatureRequired,
+            e.DeviceProofRequired,
+            e.RiskPolicy,
+            e.Remark,
+        })
+            .ExecuteCommandWithOptLockAsync(true);
+    }
+
+    protected override async Task PrepareAddEntityAsync(AddClientApiPolicyRequest input, MutationContext context)
+    {
+        await CheckUniqueScopeAsync(context.RequiredApplicationId, null);
         ValidateTicketExpireTime(input.TicketExpireTime);
-
-        var entity = input.Adapt<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity>();
-        entity.SigningKey = ResolveSigningKeyForStorage(input.SigningKey, null);
-        entity.ApplicationId = applicationId;
-        entity.IsEnabled = true;
-        await Repository.InsertAsync(entity);
-        var response = entity.Adapt<ClientApiPolicyResponse>();
-        // 与 Page/Detail 同口径：SigningKey 不出 wire（库内密文形态也不回显，掩码替代）
-        response.SigningKey = SensitiveFieldMask.MaskValue;
-        return response;
+        context.CurrentEntity.SigningKey = ResolveSigningKeyForStorage(input.SigningKey, null);
+        context.CurrentEntity.IsEnabled = true;
     }
 
-    /// <summary>
-    /// 更新运行策略。SigningKey 回传 <c>******</c> 或留空均保留原值（空白与掩码同义），新明文加密落库。
-    /// </summary>
-    [DisplayName("更新 Client API 运行策略")]
-    public override async Task UpdateAsync(UpdateClientApiPolicyRequest input)
+    protected override async Task PrepareUpdateEntityAsync(UpdateClientApiPolicyRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/update");
-        var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null)
-        {
-            {
-                throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-            }
-        }
-
-        await CheckUniqueScopeAsync(input.Id);
+        await CheckUniqueScopeAsync(context.RequiredApplicationId, input.Id);
         ValidateTicketExpireTime(input.TicketExpireTime);
-
-        entity.SigningKey = ResolveSigningKeyForStorage(input.SigningKey, entity.SigningKey);
-        entity.LifetimeMinutes = input.LifetimeMinutes;
-        entity.TicketExpireTime = input.TicketExpireTime;
-        entity.EnableKeyAutoCreate = input.EnableKeyAutoCreate;
-        entity.EnableReturnHttpManager = input.EnableReturnHttpManager;
-        entity.EnableSandBoxRecharge = input.EnableSandBoxRecharge;
-        entity.SignatureRequired = input.SignatureRequired;
-        entity.DeviceProofRequired = input.DeviceProofRequired;
-        entity.RiskPolicy = input.RiskPolicy;
-        entity.Remark = input.Remark;
-        entity.RowVersion = input.RowVersion;
-
-        await Repository.AsUpdateable(entity)
-                        .IncludeVersionedColumns(e => new
-                        {
-                            e.SigningKey,
-                            e.LifetimeMinutes,
-                            e.TicketExpireTime,
-                            e.EnableKeyAutoCreate,
-                            e.EnableReturnHttpManager,
-                            e.EnableSandBoxRecharge,
-                            e.SignatureRequired,
-                            e.DeviceProofRequired,
-                            e.RiskPolicy,
-                            e.Remark,
-                        })
-                        .ExecuteCommandWithOptLockAsync(true);
+        context.CurrentEntity.SigningKey = ResolveSigningKeyForStorage(input.SigningKey, context.OriginalEntity!.SigningKey);
     }
 
-    /// <summary>
-    /// 分页查询（敏感字段脱敏）。
-    /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询 Client API 运行策略")]
-    public override async Task<SqlSugarPagedList<ClientApiPolicyResponse>> PageAsync(PageClientApiPolicyRequest input)
-    {
-        var result = await base.PageAsync(input);
-        foreach (var item in result.Items)
-        {
-            item.SigningKey = SensitiveFieldMask.MaskValue;
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// 详情（敏感字段脱敏）。
-    /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("Client API 运行策略详情")]
-    public override async Task<ClientApiPolicyResponse> GetAsync([FromQuery] BaseIdRequest input)
-    {
-        var entity = await InnerGetAsync(input);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
-
-        entity.SigningKey = SensitiveFieldMask.MaskValue;
-        return entity.Adapt<ClientApiPolicyResponse>();
-    }
+    protected override void PreparePageResponse(ClientApiPolicyResponse response) => response.SigningKey = SensitiveFieldMask.MaskValue;
 
     /// <summary>
     /// 解析签名密钥最终落库值（+ 组合语义）。
@@ -213,10 +146,8 @@ public class ClientApiPolicyService
     /// <summary>
     /// 校验当前应用未软删运行策略唯一性，停用策略仍占有本应用的配置范围。
     /// </summary>
-    private async Task CheckUniqueScopeAsync(long? excludeId)
+    private async Task CheckUniqueScopeAsync(long applicationId, long? excludeId)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/clientApiPolicy/update" : "api/clientApiPolicy/add");
         var exists = excludeId.HasValue
                          ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Id != excludeId.Value)
                          : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false);

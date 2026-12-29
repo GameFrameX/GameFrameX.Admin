@@ -108,14 +108,33 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
             Assert.True(created.SigningKey == SensitiveFieldMask.MaskValue);
             var original = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single().SigningKey;
 
-            await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
+            var reads = 0;
+            var table = _db.MainDb.EntityMaintenance.GetTableName<ClientApiPolicyEntity>();
+            _db.MainDb.Aop.OnLogExecuting = (statement, _) =>
             {
-                Id = created.Id,
-                SigningKey = SensitiveFieldMask.MaskValue,
-                LifetimeMinutes = 90,
-                TicketExpireTime = 0,
-                RowVersion = 0,
-            });
+                if (statement.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
+                    && statement.Contains(table, StringComparison.OrdinalIgnoreCase))
+                {
+                    reads++;
+                }
+            };
+            try
+            {
+                await authorization.For("api/clientApiPolicy/update", service).UpdateAsync(new UpdateClientApiPolicyRequest
+                {
+                    Id = created.Id,
+                    SigningKey = SensitiveFieldMask.MaskValue,
+                    LifetimeMinutes = 90,
+                    TicketExpireTime = 0,
+                    RowVersion = 0,
+                });
+            }
+            finally
+            {
+                _db.MainDb.Aop.OnLogExecuting = null;
+            }
+            // 原行读取一次，作用域唯一性检查一次。
+            Assert.Equal(2, reads);
 
             var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
             await AssertPreservedAsync(authorization, service, row, original);

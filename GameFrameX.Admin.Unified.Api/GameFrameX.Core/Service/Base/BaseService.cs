@@ -22,6 +22,22 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     private static readonly Func<T, long>? ReadApplicationId = HasDirectApplicationOwnership ? BuildApplicationReader() : null;
     private static readonly Action<T, long>? WriteApplicationId = HasDirectApplicationOwnership ? BuildApplicationWriter() : null;
 
+    /// <summary>每次事务尝试独立创建，原始快照与待写实体分离。</summary>
+    protected sealed record MutationContext(long? ApplicationId, long? UserId, string Action, T? OriginalEntity, T CurrentEntity)
+    {
+        public long RequiredApplicationId => ApplicationId ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+    }
+
+    protected virtual Task InsertEntityAsync(T entity) => Repository.InsertWithDiffLogAsync(entity);
+
+    protected virtual Task<int> UpdateEntityAsync(IUpdateable<T> update) => update.ExecuteAuditedUpdateAsync();
+
+    private static long? CurrentUserId()
+    {
+        var claim = new HttpContextAccessor().HttpContext?.User?.FindFirst(ClaimConst.UserId)?.Value;
+        return long.TryParse(claim, out var identifier) ? identifier : null;
+    }
+
     private static Func<T, long> BuildApplicationReader()
     {
         var entity = Expression.Parameter(typeof(T), "entity");
@@ -126,19 +142,37 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// <param name="applicationId">后台持久化应用标识；普通 HTTP 调用须与请求目标一致。</param>
     /// <param name="userId">后台持久化发起账号；普通 HTTP 调用始终采用已认证当前账号。</param>
     /// <param name="route">实际动作路由；为空时按控制器约定生成。</param>
+    /// <param name="beforeMapping">映射前校验和规范化请求。</param>
+    /// <param name="prepare">持久化前处理实体。</param>
+    /// <param name="after">同一事务内的后续操作。</param>
     /// <returns>新增后的实体。</returns>
-    protected async Task<T> InnerAddAsync(BaseAddRequest input, long? applicationId = null, long? userId = null, string? route = null)
+    protected async Task<T> InnerAddAsync(BaseAddRequest input, long? applicationId = null, long? userId = null, string? route = null,
+        Func<MutationContext, Task>? beforeMapping = null, Func<MutationContext, Task>? prepare = null, Func<MutationContext, Task>? after = null)
     {
         applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add, applicationId, userId, route);
         return await InMutationTransactionAsync(async () =>
         {
+            var actor = userId ?? CurrentUserId();
+            if (beforeMapping != null)
+            {
+                var candidate = input.Adapt<T>();
+                if (HasParentApplicationOwnership && applicationId.HasValue)
+                {
+                    await ParentApplicationMutation.ValidateAsync(Repository.Context, candidate, applicationId.Value);
+                }
+                await beforeMapping(new MutationContext(applicationId, actor, CrudActionRoutes.Add, null, candidate));
+            }
+            // 请求的声明类型是 BaseAddRequest，按运行时类型映射才能保留派生请求字段。
             var entity = input.Adapt<T>();
+            var context = new MutationContext(applicationId, actor, CrudActionRoutes.Add, null, entity);
+            if (prepare != null) { await prepare(context); }
             if (HasDirectApplicationOwnership && applicationId.HasValue) { WriteApplicationId!(entity, applicationId.Value); }
             if (HasParentApplicationOwnership && applicationId.HasValue)
                 { await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value); }
             // DTO 的空版本不能覆盖实体插入版本，否则首次乐观锁更新无法匹配。
             entity.RowVersion ??= 0;
-            await Repository.InsertWithDiffLogAsync(entity);
+            await InsertEntityAsync(entity);
+            if (after != null) { await after(context); }
             return entity;
         });
     }
@@ -179,38 +213,52 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// <param name="applicationId">后台持久化应用标识；普通 HTTP 调用须与请求目标一致。</param>
     /// <param name="userId">后台持久化发起账号；普通 HTTP 调用始终采用已认证当前账号。</param>
     /// <param name="route">实际动作路由；为空时按控制器约定生成。</param>
+    /// <param name="beforeMapping">映射前校验和规范化请求。</param>
+    /// <param name="prepare">持久化前处理实体。</param>
+    /// <param name="after">同一事务内的后续操作。</param>
     /// <returns>更新后的实体。</returns>
-    protected async Task<T> InnerUpdateAsync<TInput>(TInput input, long? applicationId = null, long? userId = null, string? route = null) where TInput : ICrudUpdateRequest
+    protected async Task<T> InnerUpdateAsync<TInput>(TInput input, long? applicationId = null, long? userId = null, string? route = null,
+        Func<MutationContext, Task>? beforeMapping = null, Func<MutationContext, Task>? prepare = null, Func<MutationContext, Task>? after = null) where TInput : ICrudUpdateRequest
     {
         applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Update, applicationId, userId, route);
         return await InMutationTransactionAsync(async () =>
         {
-            var entity = await RequireMutationEntityAsync(input.Id, applicationId);
+            var original = await RequireMutationEntityAsync(input.Id, applicationId);
+            var entity = original.Adapt<T>();
+            var context = new MutationContext(applicationId, userId ?? CurrentUserId(), CrudActionRoutes.Update, original, entity);
+            if (beforeMapping != null)
+            {
+                if (HasParentApplicationOwnership && applicationId.HasValue)
+                {
+                    input.Adapt(entity);
+                    await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value);
+                }
+                await beforeMapping(context);
+            }
             input.Adapt(entity);
-            entity.Id = input.Id;
+            if (prepare != null) { await prepare(context); }
+            entity.Id = original.Id;
+            entity.RowVersion = input.RowVersion ?? original.RowVersion;
             if (HasDirectApplicationOwnership && applicationId.HasValue) { WriteApplicationId!(entity, applicationId.Value); }
             if (HasParentApplicationOwnership && applicationId.HasValue)
                 { await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId.Value); }
-            ApplyUpdateAudit(entity);
+            ApplyUpdateAudit(entity, context.UserId);
             var update = Repository.Context.Updateable(entity);
             if (applicationId.HasValue)
             {
                 update = update.Where(row => row.Id == entity.Id && row.IsDeleted == false);
                 if (HasDirectApplicationOwnership) { update = update.Where(ApplicationCondition(applicationId.Value)); }
             }
-            var rows = await update.ExecuteAuditedUpdateAsync();
+            var rows = await UpdateEntityAsync(update);
             if (applicationId.HasValue && rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+            if (after != null) { await after(context); }
             return entity;
         });
     }
 
-    private static void ApplyUpdateAudit(T entity)
+    private static void ApplyUpdateAudit(T entity, long? userId)
     {
-        var userId = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext?.User?.FindFirst(ClaimConst.UserId)?.Value;
-        if (long.TryParse(userId, out var parsedUserId))
-        {
-            entity.UpdatedId = parsedUserId;
-        }
+        if (userId.HasValue) { entity.UpdatedId = userId.Value; }
 
         entity.UpdatedName = GetCurrentUserDisplayName();
         entity.UpdateTime = TimerHelper.UnixTimeSeconds();

@@ -23,10 +23,10 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
     }
 
     /// <summary>新增货架时完整校验奖励道具均属于目标应用。</summary>
-    protected override async Task OnAddingAsync(AddGameWebShopEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameWebShopEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), "api/gameWebShop/add");
+            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>
@@ -45,15 +45,10 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
     /// <summary>
     /// 更新前验证记录存在。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameWebShopEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameWebShopEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), "api/gameWebShop/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), context.RequiredApplicationId);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

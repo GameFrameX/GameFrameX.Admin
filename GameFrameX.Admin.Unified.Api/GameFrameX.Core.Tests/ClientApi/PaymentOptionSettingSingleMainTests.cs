@@ -19,6 +19,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
     [Fact]
     public void NoHttpContext_DoesNotExposePaymentConfiguration()
     {
+        _database.SeedPackage(20, "payment.no.context");
         Seed(1, false, 20, "production");
         Seed(2, true, 20, "sandbox");
         var settings = Provider(null).GetOptionSettings<ApplePaymentOptionSetting>("apple").ToList();
@@ -30,10 +31,10 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
     [InlineData("production", false)]
     public void Environment_UsesServerValueAndIgnoresContradictoryHeader(string environment, bool sandbox)
     {
+        _database.SeedPackage(20, "payment.environment");
         Seed(1, false, 20, "production");
         Seed(2, true, 20, "sandbox");
         var context = new DefaultHttpContext();
-        _database.SeedPackage(20, "payment.environment");
         context.Items[PaymentOptionSettingProvider.PackageIdKey] = 20L;
         context.Request.Headers["GameFrameX-Payment-Env"] = environment;
         context.Items[PaymentOptionSettingProvider.PaymentIsSandboxKey] = !sandbox;

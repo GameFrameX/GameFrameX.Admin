@@ -39,7 +39,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     /// <summary>
     /// 商城订单由可信客户端下单和支付回调链路产生，禁止管理后台直接创建。
     /// </summary>
-    protected override Task OnAddingAsync(AddGameWebShopOrderEntityRequest input)
+    protected override Task OnAddingAsync(AddGameWebShopOrderEntityRequest input, MutationContext context)
     {
         throw new Exception("商城订单由客户端商城下单链路产生，不支持通过管理后台直接创建");
     }

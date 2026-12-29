@@ -48,12 +48,11 @@ public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.
     }
 
     /// <summary>订单编辑保留持久化应用，并校验更改后的区服与角色关联。</summary>
-    protected override async Task OnUpdatingAsync(UpdateGameOrderEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameOrderEntityRequest input, MutationContext context)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOrder/update");
-        var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false)
-                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (entity.IsDirectPurchase)
+        var applicationId = context.RequiredApplicationId;
+        var entity = context.CurrentEntity;
+        if (context.OriginalEntity!.IsDirectPurchase)
         {
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "直连订单不可手工修改");
         }

@@ -45,9 +45,9 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
     /// <summary>
     /// 新增前的编码唯一性校验
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppRemoteConfigModeRequest input)
+    protected override async Task OnAddingAsync(AddGameAppRemoteConfigModeRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigMode/add");
+        var applicationId = context.RequiredApplicationId;
         var modeCode = input.ModeCode?.Trim() ?? string.Empty;
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
                                      .Where(x => x.ApplicationId == applicationId)
@@ -62,9 +62,9 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
     /// <summary>
     /// 更新前的编码唯一性校验
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigModeRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppRemoteConfigModeRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfigMode/update");
+        var applicationId = context.RequiredApplicationId;
         var modeCode = input.ModeCode?.Trim() ?? string.Empty;
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
                                      .Where(x => x.ApplicationId == applicationId)

@@ -93,7 +93,9 @@ public class ObjectStorageConfigService
             ActiveConfigTransitionLock.Release();
         }
 
-        return entity.Adapt<ObjectStorageConfigResponse>();
+        var response = entity.Adapt<ObjectStorageConfigResponse>();
+        PrepareAddResponse(response);
+        return response;
     }
 
     /// <summary>
@@ -160,39 +162,14 @@ public class ObjectStorageConfigService
         }
     }
 
-    /// <summary>
-    /// 分页查询，ConfigJson 整体脱敏。
-    /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询对象存储配置")]
-    public override async Task<SqlSugarPagedList<ObjectStorageConfigResponse>> PageAsync(PageObjectStorageConfigRequest input)
+    protected override void PreparePageResponse(ObjectStorageConfigResponse response) => response.ConfigJson = SensitiveFieldMask.MaskValue;
+
+    protected override ObjectStorageConfigResponse MissingDetail() => throw BusinessError.Oh("对象存储配置不存在");
+
+    protected override Task PrepareDetailResponseAsync(ObjectStorageConfigEntity entity, ObjectStorageConfigResponse response)
     {
-        var result = await base.PageAsync(input);
-        foreach (var item in result.Items)
-        {
-            item.ConfigJson = SensitiveFieldMask.MaskValue;
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// 详情，ConfigJson 字段级脱敏（仅敏感字段替换为 ******）。
-    /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("查看对象存储配置详情")]
-    public override async Task<ObjectStorageConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
-    {
-        var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
-        if (entity == null)
-        {
-            throw BusinessError.Oh("对象存储配置不存在");
-        }
-
-        entity.ConfigJson = ObjectStorageConfigNormalizer.MaskFields(_schemaProvider, entity.Provider, entity.ConfigJson);
-        return entity.Adapt<ObjectStorageConfigResponse>();
+        response.ConfigJson = ObjectStorageConfigNormalizer.MaskFields(_schemaProvider, entity.Provider, entity.ConfigJson);
+        return Task.CompletedTask;
     }
 
     /// <summary>

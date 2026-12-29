@@ -27,10 +27,6 @@ public class GameRewardTemplateGroupService
                          .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
                          .Select<GameRewardTemplateGroupResponse>();
     }
-
-    /// <summary>
-    /// 获取主库中启用的奖励模板分组。
-    /// </summary>
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
     [DisplayName("查询奖励模板分组选项")]
@@ -52,14 +48,6 @@ public class GameRewardTemplateGroupService
         return rows.Select(u => new BaseSelectPageResponse { Id = u.Id, Value = u.Name, Label = u.Name, }).ToList();
     }
 
-    protected override async Task OnUpdatingAsync(UpdateGameRewardTemplateGroupEntityRequest input)
-    {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
 
-    }
 }
 #pragma warning restore CS8602, CS8604, CS8629

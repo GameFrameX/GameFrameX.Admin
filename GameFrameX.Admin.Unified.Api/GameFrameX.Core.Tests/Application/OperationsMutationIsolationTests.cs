@@ -72,6 +72,8 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     }
 
     [SkippableTheory]
+    [InlineData("api/sessionKey/delete")]
+    [InlineData("api/appSignatureKey/delete")]
     [InlineData("api/gameOrder/add")]
     [InlineData("api/gameAntiCheatEvent/delete")]
     [InlineData("api/gameOrderFulfillment/add")]

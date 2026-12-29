@@ -37,10 +37,11 @@ public class GameRedeemCodeService : GenericCrudService<Entity.Business.Game.Gam
     /// <summary>
     /// 新增前解析并校验附件道具。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameRedeemCodeEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameRedeemCodeEntityRequest input, MutationContext context)
     {
-        var applicationId = await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameRedeemCodeEntity>(), "api/gameRedeemCode/add");
+        var applicationId = context.RequiredApplicationId;
+        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<Entity.Business.Game.GameRedeemCodeEntity>(), context.RequiredApplicationId);
 
         var gamePropItemEntities = JsonHelper.Deserialize<List<GamePropItem>>(input.Contents);
         input.Contents = string.Empty;
@@ -69,15 +70,10 @@ public class GameRedeemCodeService : GenericCrudService<Entity.Business.Game.Gam
     /// <summary>
     /// 更新前验证记录存在。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameRedeemCodeEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameRedeemCodeEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameRedeemCodeEntity>(), "api/gameRedeemCode/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+            input.Adapt<Entity.Business.Game.GameRedeemCodeEntity>(), context.RequiredApplicationId);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

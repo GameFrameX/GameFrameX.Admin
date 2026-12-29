@@ -1,3 +1,8 @@
+using GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig;
+using GameFrameX.Application.ClientDelivery.ClientApiPolicy;
+using GameFrameX.Application.Platform.Email;
+using GameFrameX.Application.ClientDelivery.GamePaymentConfig;
+using GameFrameX.Application.ClientDelivery.ObjectStorageConfig;
 using GameFrameX.Core.Service.Base;
 using Microsoft.AspNetCore.Mvc.Routing;
 
@@ -24,5 +29,29 @@ public sealed class CrudActionRouteContractTests
 
         Assert.Equal(routeTemplate, attribute.Template);
         Assert.Contains(httpMethod, attribute.HttpMethods);
+    }
+
+    [Theory]
+    [InlineData(typeof(AdvertisementCallbackConfigService), true)]
+    [InlineData(typeof(ClientApiPolicyService), true)]
+    [InlineData(typeof(SystemEmailProviderService), true)]
+    [InlineData(typeof(GamePaymentConfigService), false)]
+    [InlineData(typeof(ObjectStorageConfigService), false)]
+    public void SensitiveConfigurations_UseSharedResponseAndMutationPipelines(Type serviceType, bool sharedWrites)
+    {
+        void AssertInherited(string methodName, Type expected)
+        {
+            var method = serviceType.GetMethod(methodName);
+            Assert.NotNull(method);
+            Assert.Equal(expected, method.DeclaringType!.GetGenericTypeDefinition());
+        }
+
+        AssertInherited(nameof(ClientApiPolicyService.PageAsync), typeof(GenericReadOnlyService<,,>));
+        AssertInherited(nameof(ClientApiPolicyService.GetAsync), typeof(GenericReadOnlyService<,,>));
+        if (sharedWrites)
+        {
+            AssertInherited(nameof(ClientApiPolicyService.AddAsync), typeof(GenericCrudService<,,,,>));
+            AssertInherited(nameof(ClientApiPolicyService.UpdateAsync), typeof(GenericUpdateDeleteService<,,,>));
+        }
     }
 }

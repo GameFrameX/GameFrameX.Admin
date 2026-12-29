@@ -26,17 +26,5 @@ public class GameMailTemplateCategoryService
                          .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
                          .Select<GameMailTemplateCategoryResponse>();
     }
-
-    /// <summary>
-    /// 更新前校验记录存在。
-    /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameMailTemplateCategoryEntityRequest input)
-    {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-    }
 }
 #pragma warning restore CS8602, CS8604, CS8629

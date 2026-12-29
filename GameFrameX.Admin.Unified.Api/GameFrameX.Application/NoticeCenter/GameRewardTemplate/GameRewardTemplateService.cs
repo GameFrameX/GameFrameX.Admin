@@ -106,24 +106,20 @@ public class GameRewardTemplateService
         };
     }
 
-    protected override async Task OnAddingAsync(AddGameRewardTemplateEntityRequest input)
+    protected override async Task OnAddingAsync(AddGameRewardTemplateEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameRewardTemplateEntity>(), "api/gameRewardTemplate/add");
+            input.Adapt<Entity.Business.Game.GameRewardTemplateEntity>(), context.RequiredApplicationId);
         await ValidateGroupAsync(input.GroupId);
         ValidateRewardItemsJson(input.RewardItemsJson);
         input.SnapshotSchemaVersion = 1;
     }
 
-    protected override async Task OnUpdatingAsync(UpdateGameRewardTemplateEntityRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameRewardTemplateEntityRequest input, MutationContext context)
     {
         await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameRewardTemplateEntity>(), "api/gameRewardTemplate/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+            input.Adapt<Entity.Business.Game.GameRewardTemplateEntity>(), context.RequiredApplicationId);
+
 
         await ValidateGroupAsync(input.GroupId);
         ValidateRewardItemsJson(input.RewardItemsJson);

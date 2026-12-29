@@ -83,18 +83,17 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
     }
 
     /// <summary>父链已锁定后仍校验角色编辑所引用的可信应用玩家档案，保留原业务约束。</summary>
-    protected override async Task OnUpdatingAsync(UpdateGameRoleEntityRequest input)
+    protected override Task PrepareUpdateEntityAsync(UpdateGameRoleEntityRequest input, MutationContext context)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameRole/update");
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameRoleEntity>(), applicationId);
+        return GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            context.CurrentEntity, context.RequiredApplicationId);
     }
 
     /// <summary>新增角色必须引用本应用区服与可信玩家档案。</summary>
-    protected override async Task OnAddingAsync(AddGameRoleEntityRequest input)
+    protected override Task PrepareAddEntityAsync(AddGameRoleEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameRoleEntity>(), "api/gameRole/add");
+        return GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            context.CurrentEntity, context.RequiredApplicationId);
     }
 
 

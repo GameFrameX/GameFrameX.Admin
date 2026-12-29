@@ -171,8 +171,6 @@ export interface AppSignatureKeyAddPostData {
   extras: object | null;
 }
 
-export type AppSignatureKeyDeletePostData = any;
-
 export type AppSignatureKeyDisablePostData = any;
 
 export type AppSignatureKeyEnablePostData = any;

@@ -24,23 +24,17 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
     /// <summary>
     /// 新增前校验：机器码在当前应用的未软删记录内唯一。
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppDeviceRequest input)
+    protected override async Task OnAddingAsync(AddGameAppDeviceRequest input, MutationContext context)
     {
-        await EnsureDeviceUniqueIdentifierUniqueAsync(input.DeviceUniqueIdentifier, null);
+        await EnsureDeviceUniqueIdentifierUniqueAsync(context.RequiredApplicationId, input.DeviceUniqueIdentifier, null);
     }
 
     /// <summary>
     /// 更新前：校验记录存在；机器码唯一性排除自身。
     /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppDeviceRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppDeviceRequest input, MutationContext context)
     {
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
-        await EnsureDeviceUniqueIdentifierUniqueAsync(input.DeviceUniqueIdentifier, input.Id);
+        await EnsureDeviceUniqueIdentifierUniqueAsync(context.RequiredApplicationId, input.DeviceUniqueIdentifier, input.Id);
     }
 
     /// <summary>
@@ -87,10 +81,8 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
     /// <summary>
     /// 校验机器码在当前应用内唯一，停用不释放机器码。
     /// </summary>
-    private async Task EnsureDeviceUniqueIdentifierUniqueAsync(string? deviceUniqueIdentifier, long? excludeId)
+    private async Task EnsureDeviceUniqueIdentifierUniqueAsync(long applicationId, string? deviceUniqueIdentifier, long? excludeId)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/gameAppDevice/update" : "api/gameAppDevice/add");
         if (string.IsNullOrWhiteSpace(deviceUniqueIdentifier))
         {
             return;

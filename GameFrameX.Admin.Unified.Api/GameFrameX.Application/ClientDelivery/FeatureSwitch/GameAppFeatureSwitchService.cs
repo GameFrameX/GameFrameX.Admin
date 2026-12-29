@@ -49,12 +49,12 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// </summary>
     /// <param name="input">新增输入。</param>
     /// <returns>异步任务。</returns>
-    protected override async Task OnAddingAsync(AddGameAppFeatureSwitchRequest input)
+    protected override async Task OnAddingAsync(AddGameAppFeatureSwitchRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppFeatureSwitch/add");
+        var applicationId = context.RequiredApplicationId;
         NormalizeAndValidate(input);
         await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
-        await EnsureScopeUniqueAsync(input, null);
+        await EnsureScopeUniqueAsync(context.RequiredApplicationId, input, null);
     }
 
     /// <summary>
@@ -62,18 +62,12 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// </summary>
     /// <param name="input">更新输入。</param>
     /// <returns>异步任务。</returns>
-    protected override async Task OnUpdatingAsync(UpdateGameAppFeatureSwitchRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppFeatureSwitchRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppFeatureSwitch/update");
-        var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
-
+        var applicationId = context.RequiredApplicationId;
         NormalizeAndValidate(input);
         await PackageScopeValidator.ValidateAsync(input.Package, _packageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
-        await EnsureScopeUniqueAsync(input, input.Id);
+        await EnsureScopeUniqueAsync(context.RequiredApplicationId, input, input.Id);
     }
 
     /// <summary>
@@ -193,10 +187,8 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// <param name="input">新增或更新输入，作用域维度须已归一化。</param>
     /// <param name="excludeId">更新时排除自身；新增传 null。</param>
     /// <returns>异步任务。</returns>
-    private async Task EnsureScopeUniqueAsync(GameAppFeatureSwitchBaseRequest input, long? excludeId)
+    private async Task EnsureScopeUniqueAsync(long applicationId, GameAppFeatureSwitchBaseRequest input, long? excludeId)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
-            excludeId.HasValue ? "api/gameAppFeatureSwitch/update" : "api/gameAppFeatureSwitch/add");
         var duplicated = await Repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false)
                                          .Where(u => u.ApplicationId == applicationId)
 

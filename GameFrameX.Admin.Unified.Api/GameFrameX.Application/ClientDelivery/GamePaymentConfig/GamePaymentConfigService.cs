@@ -122,8 +122,9 @@ public class GamePaymentConfigService
             }
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
         }, "支付配置发布失败，请核对商户身份及分包");
-        entity.ConfigJson = SensitiveFieldMask.MaskValue;
-        return entity.Adapt<GamePaymentConfigResponse>();
+        var response = entity.Adapt<GamePaymentConfigResponse>();
+        PrepareAddResponse(response);
+        return response;
     }
 
     /// <summary>
@@ -177,39 +178,14 @@ public class GamePaymentConfigService
         }, "版本发布失败，请刷新并核对配置维度");
     }
 
-    /// <summary>
-    /// 分页查询（配置脱敏）
-    /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询支付配置")]
-    public override async Task<SqlSugarPagedList<GamePaymentConfigResponse>> PageAsync(PageGamePaymentConfigRequest input)
-    {
-        var result = await base.PageAsync(input);
-        foreach (var item in result.Items)
-        {
-            item.ConfigJson = SensitiveFieldMask.MaskValue;
-        }
+    protected override void PreparePageResponse(GamePaymentConfigResponse response) => response.ConfigJson = SensitiveFieldMask.MaskValue;
 
-        return result;
-    }
-
-    /// <summary>
-    /// 详情（配置脱敏）
-    /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("查看支付配置详情")]
-    public override async Task<GamePaymentConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
+    protected override async Task PrepareDetailResponseAsync(Entity.Business.Game.GamePaymentConfigEntity entity, GamePaymentConfigResponse response)
     {
-        var entity = await InnerGetAsync(input);
-        if (entity == null) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
-        var response = entity.Adapt<GamePaymentConfigResponse>();
-        response.ConfigJson = SensitiveFieldMask.MaskValue;
+        PreparePageResponse(response);
         response.Versions = await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigVersionEntity>()
             .Where(v => v.ApplicationId == entity.ApplicationId && v.PackageId == entity.PackageId && v.ConfigId == entity.Id)
             .OrderByDescending(v => v.VersionNumber).Select<PaymentVersionSummaryResponse>().ToListAsync();
-        return response;
     }
 
     /// <summary>

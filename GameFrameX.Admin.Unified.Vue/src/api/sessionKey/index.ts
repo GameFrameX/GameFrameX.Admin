@@ -13,7 +13,6 @@ import {
   PageSessionKeyRequest,
   SessionKeyAddPostData,
   SessionKeyAddRequest,
-  SessionKeyDeletePostData,
   SessionKeyDetailGetData,
   SessionKeyDisablePostData,
   SessionKeyEnablePostData,
@@ -24,7 +23,6 @@ import {
   SessionKeyRotateRequest,
 } from "./types";
 import {
-  BaseDeleteRequest,
   BaseIdRequest,
 } from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
@@ -55,25 +53,6 @@ export class SessionKey<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags sessionKey
-   * @name SessionKeyDeletePost
-   * @summary 禁止删除会话密钥：历史 key 是在途加密信封与未升级客户端的解密依据，删除会直接打断存量流量； 请改用禁用（立即拒用）或到期退场（租约自然排除）。
-   * @request POST:/api/sessionKey/delete
-   */
-  sessionKeyDeletePost = (
-    data: BaseDeleteRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<SessionKeyDeletePostData, any>({
-      path: `/api/sessionKey/delete`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
       ...params,
     });
   /**
@@ -196,7 +175,6 @@ export class SessionKey<SecurityDataType = unknown> {
 }
 
 export const sessionKeyAddPost = (...args: Parameters<InstanceType<typeof SessionKey>['sessionKeyAddPost']>) => getAPI(SessionKey).sessionKeyAddPost(...args);
-export const sessionKeyDeletePost = (...args: Parameters<InstanceType<typeof SessionKey>['sessionKeyDeletePost']>) => getAPI(SessionKey).sessionKeyDeletePost(...args);
 export const sessionKeyDetailGet = (...args: Parameters<InstanceType<typeof SessionKey>['sessionKeyDetailGet']>) => getAPI(SessionKey).sessionKeyDetailGet(...args);
 export const sessionKeyDisablePost = (...args: Parameters<InstanceType<typeof SessionKey>['sessionKeyDisablePost']>) => getAPI(SessionKey).sessionKeyDisablePost(...args);
 export const sessionKeyEnablePost = (...args: Parameters<InstanceType<typeof SessionKey>['sessionKeyEnablePost']>) => getAPI(SessionKey).sessionKeyEnablePost(...args);

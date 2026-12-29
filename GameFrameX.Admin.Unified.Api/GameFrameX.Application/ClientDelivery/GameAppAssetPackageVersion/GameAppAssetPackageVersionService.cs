@@ -54,20 +54,18 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     /// <summary>
     /// 新增前：校验包名属于主库中启用分包或为 default
     /// </summary>
-    protected override async Task OnAddingAsync(AddGameAppAssetPackageVersionRequest input)
+    protected override async Task OnAddingAsync(AddGameAppAssetPackageVersionRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/add");
+        var applicationId = context.RequiredApplicationId;
         await ValidateReferencesAsync(applicationId, input.Package, input.AssetPackageName, input.DeviceGroupId);
-        await CheckAssetPackageVersionUniqueAsync(input.Channel, input.Platform, input.AppVersion, input.Package, input.Language, input.AssetPackageName);
+        await CheckAssetPackageVersionUniqueAsync(context.RequiredApplicationId, input.Channel, input.Platform, input.AppVersion, input.Package, input.Language, input.AssetPackageName);
     }
 
     /// <summary>更新只接受本应用的分包、资源定义和设备分组，写入前完成全部关联校验。</summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAppAssetPackageVersionRequest input)
+    protected override async Task OnUpdatingAsync(UpdateGameAppAssetPackageVersionRequest input, MutationContext context)
     {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/update");
-        var existing = await Repository.AsQueryable().ClearFilter()
-            .FirstAsync(item => item.Id == input.Id && item.IsDeleted == false);
-        ApplicationMutationGuard.RequireSameApplication(applicationId, existing?.ApplicationId);
+        var applicationId = context.RequiredApplicationId;
+        var existing = context.OriginalEntity!;
         await ValidateReferencesAsync(applicationId, existing!.Package, existing.AssetPackageName, input.DeviceGroupId);
     }
 
@@ -147,10 +145,9 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
         return list;
     }
 
-    private async Task CheckAssetPackageVersionUniqueAsync(string? channel, string? platform, string? appVersion, string? package, string? language, string? assetPackageName)
+    private async Task CheckAssetPackageVersionUniqueAsync(long applicationId, string? channel, string? platform, string? appVersion, string? package, string? language, string? assetPackageName)
     {
         var normalizedChannel = channel?.Trim() ?? string.Empty;
-        var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/add");
         var normalizedPlatform = platform?.Trim() ?? string.Empty;
         var normalizedAppVersion = appVersion?.Trim() ?? string.Empty;
         var normalizedPackage = package?.Trim() ?? string.Empty;
@@ -183,8 +180,10 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     /// <summary>
     /// 更新后自动插入版本历史记录（仅当版本号变化时）
     /// </summary>
-    protected override async Task OnUpdatedAsync(UpdateGameAppAssetPackageVersionRequest input, Entity.Business.Game.Release.GameAppAssetPackageVersionEntity before, Entity.Business.Game.Release.GameAppAssetPackageVersionEntity after)
+    protected override async Task OnUpdatedAsync(UpdateGameAppAssetPackageVersionRequest input, MutationContext context)
     {
+        var after = context.CurrentEntity;
+        var before = context.OriginalEntity!;
         if (input.ResourceVersion == before.ResourceVersion)
         {
             return;

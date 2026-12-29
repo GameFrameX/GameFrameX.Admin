@@ -5,6 +5,7 @@ using GameFrameX.Application.ClientDelivery.Device.GameAppDevice.Dto;
 using GameFrameX.Application.ClientDelivery.Device.DeviceGroup;
 using GameFrameX.Application.ClientDelivery.Device.DeviceGroup.Dto;
 using GameFrameX.Entity.Business.Device;
+using GameFrameX.Core.Service.Base;
 using Mapster;
 
 namespace GameFrameX.Core.Tests.GameAppDevice;
@@ -93,7 +94,7 @@ public sealed class GameAppDeviceContractTests
 
         Assert.NotNull(updateMethod);
         Assert.NotEqual(typeof(GameAppDeviceService), updateMethod!.DeclaringType);
-        Assert.Contains("GenericCrudService", updateMethod.DeclaringType!.Name);
+        Assert.Equal(typeof(GenericUpdateDeleteService<,,,>), updateMethod.DeclaringType!.GetGenericTypeDefinition());
     }
 
     [Fact]
@@ -105,7 +106,7 @@ public sealed class GameAppDeviceContractTests
 
         Assert.NotNull(updateMethod);
         Assert.NotEqual(typeof(DeviceGroupService), updateMethod!.DeclaringType);
-        Assert.Contains("GenericCrudService", updateMethod.DeclaringType!.Name);
+        Assert.Equal(typeof(GenericUpdateDeleteService<,,,>), updateMethod.DeclaringType!.GetGenericTypeDefinition());
     }
 
     private static bool Validate(object input, out List<ValidationResult> results)
