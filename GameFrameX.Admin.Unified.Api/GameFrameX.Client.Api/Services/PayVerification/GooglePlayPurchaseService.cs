@@ -25,9 +25,8 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
                     var purchase = await publisher.VerifyPurchaseAsync(resolvedPackageName, productId, purchaseToken);
                     if (purchase?.PurchaseState == 0 && !string.IsNullOrWhiteSpace(purchase.OrderId))
                     {
-                        var order = await publisher.GetOrderAsync(resolvedPackageName, purchase.OrderId);
-                        if (order?.State != "PROCESSED" || order.OrderId != purchase.OrderId || order.PurchaseToken != purchaseToken ||
-                            order.Total == null || string.IsNullOrWhiteSpace(order.Total.CurrencyCode))
+                        var total = await publisher.GetPaidTotalAsync(resolvedPackageName, purchase.OrderId, purchaseToken);
+                        if (total == null)
                         {
                             LogHelper.Warning("Google 支付拒绝，订单或实付事实不完整，reason=fact-invalid");
                             continue;
@@ -36,8 +35,8 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
                         return new GooglePlayPurchaseVerificationResponse
                         {
                             Purchase = purchase,
-                            PaidAmount = (order.Total.Units ?? 0L) + (order.Total.Nanos ?? 0) / 1000000000m,
-                            Currency = order.Total.CurrencyCode,
+                            PaidAmount = total.Value.Amount,
+                            Currency = total.Value.Currency,
                             Setting = setting,
                         };
                     }

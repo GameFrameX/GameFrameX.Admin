@@ -803,8 +803,10 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [InlineData("alipay", 200)]
     [InlineData("google", 200)]
     [InlineData("xsolla", 200)]
-    [InlineData("apple", 409)]
-    public async Task PaidCrash_Postgres_LosingCallbackNeedsNoFurtherNotification(string channel, int expectedStatus)
+    [InlineData("apple", 409, true)]
+    [InlineData("apple", 409, true, true)]
+    [InlineData("apple", 409, false)]
+    public async Task PaidCrash_Postgres_LosingCallbackNeedsNoFurtherNotification(string channel, int expectedStatus, bool interrupt = true, bool peerFirst = false)
     {
         Skip.IfNot(SqlSugar.PostgresTestDatabase.TryCreate(out var pg, out var reason), reason);
         using (var database = pg!)
@@ -919,32 +921,73 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         Assert.Equal(1, await holding.ExecuteNonQueryAsync());
                                     }
 
-                                    var interrupted = false;
-                                    var hooks = db.MainDb.Aop;
-                                    var claimed = false;
-                                    hooks.OnLogExecuting = (sql, _) =>
+                                    // 谁插入唯一采购意图谁才是认领方。两条连接均在提交后的首个 SQL 处注入中断。
+                                    var interrupted = new bool[2];
+                                    void InterruptAfterCommit(ClientApiTestDb connection, int index)
                                     {
-                                        if (sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) &&
-                                            sql.Contains("provider_transaction_id", StringComparison.OrdinalIgnoreCase))
+                                        var inserted = false;
+                                        connection.MainDb.Aop.OnLogExecuting = (sql, _) =>
                                         {
-                                            claimed = true;
+                                            if (sql.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase) &&
+                                                sql.Contains("game_order_fulfillment_entity", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                inserted = true;
+                                            }
+                                            if (!interrupt || !inserted || connection.MainDb.Ado.Transaction != null || interrupted[index]) { return; }
+                                            interrupted[index] = true;
+                                            throw new InvalidOperationException("模拟付款后中断");
+                                        };
+                                    }
+
+                                    var replies = new object?[2];
+                                    async Task<Exception?> Invoke(GamePlayerOrderController controller, int index)
+                                    {
+                                        // SqlSugarScope 的 AOP 绑定到当前异步上下文，必须在 SuppressFlow 后的实际请求内注册。
+                                        var connection = index == 0 ? db : peer;
+                                        InterruptAfterCommit(connection, index);
+                                        try
+                                        {
+                                            return await Record.ExceptionAsync(async () => { replies[index] = await Notify(controller); });
                                         }
-                                        if (!claimed || db.MainDb.Ado.Transaction != null || interrupted) { return; }
-                                        interrupted = true;
-                                        throw new InvalidOperationException("模拟付款后中断");
-                                    };
-                                    var winner = Record.ExceptionAsync(() => Notify(first));
+                                        finally
+                                        {
+                                            connection.MainDb.Aop.OnLogExecuting = null;
+                                        }
+                                    }
+                                    Task<Exception?> InvokePeer()
+                                    {
+                                        using (ExecutionContext.SuppressFlow())
+                                        {
+                                            return Task.Run(() => Invoke(second, 1));
+                                        }
+                                    }
+                                    var leading = peerFirst ? InvokePeer() : Invoke(first, 0);
                                     await WaitForUpdates(1);
-                                    // SqlSugar 按执行上下文绑定 main 连接，乙不能继承甲的会话。
-                                    Task<object> loser;
-                                    using (ExecutionContext.SuppressFlow())
-                                        { loser = Task.Run(() => Notify(second)); }
+                                    var trailing = peerFirst ? Invoke(first, 0) : InvokePeer();
+                                    var firstCall = peerFirst ? trailing : leading;
+                                    var secondCall = peerFirst ? leading : trailing;
                                     await WaitForUpdates(2);
                                     await transaction.CommitAsync();
-                                    await winner;
-                                    hooks.OnLogExecuting = null;
-                                    response = await loser;
-                                    Assert.True(interrupted, "甲请求未在验付条件更新提交后中断");
+                                    var errors = await Task.WhenAll(firstCall, secondCall);
+                                    int losingIndex;
+                                    if (interrupt)
+                                    {
+                                        Assert.NotEqual(interrupted[0], interrupted[1]);
+                                        losingIndex = interrupted[0] ? 1 : 0;
+                                    }
+                                    else
+                                    {
+                                        Assert.All(errors, error => Assert.Null(error));
+                                        losingIndex = first.Response.StatusCode == 409 ? 0 : 1;
+                                        var successful = losingIndex == 0 ? second : first;
+                                        Assert.Equal(200, successful.Response.StatusCode);
+                                        Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(replies[1 - losingIndex]!)));
+                                    }
+                                    Assert.Null(errors[losingIndex]);
+                                    response = Assert.IsAssignableFrom<object>(replies[losingIndex]);
+                                    var losingController = losingIndex == 0 ? first : second;
+                                    Assert.Equal(expectedStatus, losingController.Response.StatusCode);
+                                    Assert.Single(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
 
                                     async Task WaitForUpdates(int count)
                                     {
@@ -969,9 +1012,9 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     }
                                 }
                             }
-                                        Assert.Equal(expectedStatus, second.Response.StatusCode);
+
                                         Assert.Equal(expectedStatus == 200, ClientApiResultReader.Code(ClientApiResultReader.Read(response)) == 0);
-                                        var shippedInline = expectedStatus == 200;
+                                        var shippedInline = !interrupt || expectedStatus == 200;
                                         // 胜出的回调在验付提交后中断：落败回调重放时订单已付款，直接内联投递并结算，无需渠道再次通知。
                                         if (shippedInline)
                                         {
@@ -989,7 +1032,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 
                                         var status = db.MainDb.Queryable<GameOrderEntity>().Single().Status;
                                         Assert.True(status == OrderStatusEnum.Shipped,
-                                            $"{channel} HTTP {second.Response.StatusCode}, shippedInline={shippedInline}, after delivery {status}, grants={handler.Count("/game/api/req_player_send_item")}");
+                                            $"{channel} HTTP {expectedStatus}, shippedInline={shippedInline}, after delivery {status}, grants={handler.Count("/game/api/req_player_send_item")}");
                                         var ledger = Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
                                         Assert.Equal(FulfillmentTypeEnum.Purchase, ledger.Type);
                                         Assert.Equal($"purchase:{db.TestApplication.Id}:7001", ledger.IdempotencyKey);

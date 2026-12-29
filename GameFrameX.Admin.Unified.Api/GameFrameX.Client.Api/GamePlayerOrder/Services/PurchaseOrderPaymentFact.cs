@@ -11,6 +11,18 @@ namespace GameFrameX.Client.Api.GamePlayerOrder.Services;
 /// </remarks>
 public sealed record PurchaseOrderPaymentFact
 {
+    /// <summary>仅允许核对既有已确认流水，不允许上报触发认领。</summary>
+    internal Dto.OrderPaymentReportRequest? Report { get; init; }
+
+    /// <summary>历史收据恢复仅可复核已确认流水。</summary>
+    internal bool ReceiptReplay { get; init; }
+
+    /// <summary>收据绑定的玩家账号。</summary>
+    internal string? ReceiptAccount { get; init; }
+
+    /// <summary>到期查单使用的原始配置版本。</summary>
+    internal long? RequiredConfigVersion { get; init; }
+
     /// <summary>验真回调携带的商品号。</summary>
     public string? ProductId { get; init; }
 

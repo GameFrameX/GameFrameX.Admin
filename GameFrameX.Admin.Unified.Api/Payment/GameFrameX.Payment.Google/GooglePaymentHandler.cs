@@ -202,7 +202,12 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
                 }
 
                 // 创建验证成功的结果
-                // 订单金额以最小货币单位保存，回执里换算为货币单位。
+                var total = await publisher.GetPaidTotalAsync(packageName, purchase.OrderId ?? string.Empty, googleTransactionData.PurchaseToken);
+                if (total == null)
+                {
+                    return PaymentChannelVerifyReceiptResponse.Fail("Google 实付金额或币种缺失");
+                }
+
                 var verificationResult = new GoogleVerifyReceiptResponse
                 {
                     IsSuccess = true,
@@ -212,8 +217,8 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
                     ChannelTransactionId = purchase.OrderId ?? string.Empty,
                     MerchantOrderId = entity.OrderId,
                     AccountId = entity.AccountId,
-                    Amount = entity.Amount / 100m,
-                    Currency = entity.Country,
+                    Amount = total.Value.Amount,
+                    Currency = total.Value.Currency,
                     OrderStatus = purchase.PurchaseState?.ToString() ?? string.Empty,
                     IdempotencyKey = purchase.OrderId ?? googleTransactionData.PurchaseToken,
                     PurchaseToken = googleTransactionData.PurchaseToken,

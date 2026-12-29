@@ -110,7 +110,7 @@ public sealed class CommerceApplicationIsolationTests
             Assert.Equal(7, (await controller.Verify(request, verifier)).Data!.Rcode);
             Assert.Equal(1, verifier.Calls);
             Assert.Equal(OrderStatusEnum.NotShipped, database.MainDb.Queryable<GameOrderEntity>().Single().Status);
-            Assert.Empty(database.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+            Assert.Equal(FulfillmentStatusEnum.Review, database.MainDb.Queryable<GameOrderFulfillmentEntity>().Single().Status);
         }
     }
 
@@ -278,7 +278,7 @@ public sealed class CommerceApplicationIsolationTests
                     var report = await Send("Report", new { UserId = User, PackageId = OwnPackage, OrderId = orderId, PayChannel = 7, RealMoney = 650, ProductId = "gold", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
                     Assert.Equal(0, ClientApiResultReader.Code(report.Root));
                     Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GameOrderEntity>().Single().ApplicationId);
-                    Assert.Equal(650, db.MainDb.Queryable<GameOrderEntity>().Single().RealMoney);
+                    Assert.Null(db.MainDb.Queryable<GameOrderEntity>().Single().RealMoney);
                 }
             }
         }
@@ -576,9 +576,9 @@ public sealed class CommerceApplicationIsolationTests
     /// 直连订单控制器：与 <see cref="PurchaseOrderTestContext.CreateController"/> 同构（账本、投递器、分包与假支付载荷），
     /// 仅把游戏服换成能按发货线协议出终局回执的 <see cref="CallbackGameServerHandler"/>，使上报付款后的内联投递可结算。
     /// </summary>
-    private static GamePlayerOrderController CreatePayController(ClientApiTestDb db)
+    private static GamePlayerOrderController CreatePayController(ClientApiTestDb db, CallbackGameServerHandler? handler = null)
     {
-        var handler = CallbackGameServerHandler.Create();
+        handler ??= CallbackGameServerHandler.Create();
         db.SeedPackage(CommerceTestContext.PackageId, "purchase.fixture");
         if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
             !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
@@ -650,14 +650,166 @@ public sealed class CommerceApplicationIsolationTests
 
     private sealed class ReceiptVerifier : IPayReceiptVerifier
     {
+        public Func<Task>? BeforeReturn { get; init; }
         public GamePayVerifyResponse? Result { get; init; }
         public int Calls { get; private set; }
-        public Task<GamePayVerifyResponse> VerifyAsync(GameOrderEntity order, OrderReceiptVerificationRequest request)
+        public async Task<GamePayVerifyResponse> VerifyAsync(GameOrderEntity order, OrderReceiptVerificationRequest request)
         {
             Calls++;
-            return Task.FromResult(Result ?? GamePayVerifyResponse.Succeeded("provider-" + order.OrderId, "gold", "{}"));
+            if (BeforeReturn != null) { await BeforeReturn(); }
+            if (Result != null) { return Result; }
+            var receipt = GamePayVerifyResponse.Succeeded("provider-" + order.OrderId, "gold", "{}");
+            receipt.PaidAmount = 6.50m;
+            receipt.Currency = "CNY";
+            return receipt;
         }
     }
     /// <summary>重放同一时间戳与消息编号的签名请求，验证防重放拒绝。</summary>
     private sealed record Replay(long Timestamp, long MessageIdentifier);
+    [Theory]
+    [InlineData(1, "USD")]
+    [InlineData(2, "EUR")]
+    [InlineData(650, "USD")]
+    public async Task RoundFour_ReportWithoutConfirmedPaymentCannotChangeOrder(long amount, string currency)
+    {
+        using var db = Graph();
+        var controller = Pay(db, db.TestApplication.Id, OwnPackage);
+        var id = SeedReceiptOrder(db, OwnPackage);
+        db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Currency == "USD").Where(row => row.OrderId == id).ExecuteCommand();
+        Assert.NotEqual(0, Code(await controller.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id,
+            PayChannel = 7, ProductId = "gold", RealMoney = amount, Currency = currency })));
+        Assert.Equal("USD", db.MainDb.Queryable<GameOrderEntity>().Single().Currency);
+        Assert.Empty(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
+        Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+    }
+
+    [Fact]
+    public async Task RoundFour_ReceiptReplayRequiresConfirmedTransaction()
+    {
+        using var database = Graph();
+        var controller = Pay(database, database.TestApplication.Id, OwnPackage);
+        var orderId = SeedReceiptOrder(database, OwnPackage);
+        database.MainDb.Updateable<GameOrderEntity>()
+            .SetColumns(row => new GameOrderEntity { Status = OrderStatusEnum.NotShipped, ReceiptJson = "{}", ProviderTransactionId = "receipt" })
+            .Where(row => row.OrderId == orderId).ExecuteCommand();
+        await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = orderId }, new ReceiptVerifier());
+        Assert.Empty(database.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
+        Assert.Empty(database.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+    }
+
+    [Fact]
+    public async Task RoundFour_VerifyWithoutPriceCannotClaim()
+    {
+        using var db = Graph();
+        var controller = Pay(db, db.TestApplication.Id, OwnPackage);
+        var id = SeedReceiptOrder(db, OwnPackage);
+        var verifier = new ReceiptVerifier { Result = GamePayVerifyResponse.Succeeded("receipt", "gold", "{}") };
+        await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier);
+        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Empty(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
+        Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+    }
+
+
+    [Theory]
+    [InlineData(1, "USD")]
+    [InlineData(2, "EUR")]
+    public async Task RoundFour_VerifyMismatchedPriceCannotClaim(int minor, string currency)
+    {
+        using var db = Graph();
+        var controller = Pay(db, db.TestApplication.Id, OwnPackage);
+        var id = SeedReceiptOrder(db, OwnPackage);
+        db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Currency == "USD").Where(row => row.OrderId == id).ExecuteCommand();
+        var receipt = GamePayVerifyResponse.Succeeded("receipt", "gold", "{}");
+        receipt.PaidAmount = minor / 100m;
+        receipt.Currency = currency;
+        await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt });
+        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Empty(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
+        Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+    }
+
+    [Theory]
+    [InlineData("game_order_fulfillment_entity")]
+    [InlineData("game_order_channel_transaction_entity")]
+    public async Task RoundFour_ReceiptInterruptionRollsBackBeforeRecovery(string table)
+    {
+        using var db = Graph();
+        using var handler = CallbackGameServerHandler.Create();
+        var controller = PlayerBusinessTestContext.Attach(CreatePayController(db, handler), db, User, db.TestApplication.Id, OwnPackage);
+        var id = SeedReceiptOrder(db, OwnPackage);
+        var request = new OrderReceiptVerificationRequest { UserId = User, PackageId = OwnPackage, OrderId = id };
+        var hooks = db.MainDb.Aop;
+        hooks.OnLogExecuting = (sql, _) =>
+        {
+            if (sql.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase) && sql.Contains(table, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("before-commit");
+            }
+        };
+        var error = await Record.ExceptionAsync(() => controller.Verify(request, new ReceiptVerifier()));
+        hooks.OnLogExecuting = null;
+        Assert.Contains("before-commit", error?.ToString());
+        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+        Assert.Empty(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
+        Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+        Assert.Equal(0, handler.GameServer.GrantCalls);
+        Assert.Equal(0, (await controller.Verify(request, new ReceiptVerifier())).Data!.Rcode);
+        Assert.Equal(1, handler.GameServer.GrantCalls);
+        Assert.Equal(ChannelTransactionResult.Confirmed, db.MainDb.Queryable<GameOrderChannelTransactionEntity>().Single().Result);
+        Assert.Equal(FulfillmentStatusEnum.Success, db.MainDb.Queryable<GameOrderFulfillmentEntity>().Single().Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RoundFour_ReceiptAndCallbackShareOneConfirmation(bool callbackFirst)
+    {
+        using var db = Graph();
+        using var handler = CallbackGameServerHandler.Create();
+        var controller = PlayerBusinessTestContext.Attach(CreatePayController(db, handler), db, User, db.TestApplication.Id, OwnPackage);
+        var id = SeedReceiptOrder(db, OwnPackage);
+        db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.PayChannel == "google").Where(row => row.OrderId == id).ExecuteCommand();
+        var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+        async Task Callback()
+        {
+            using var peer = db.MainDb.CopyNew();
+            var service = new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentService(peer, TimeProvider.System);
+            var fact = new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentFact
+            {
+                Channel = "google", ProviderTransactionId = "provider-" + id, OutTradeNo = id,
+                SourcePackageId = OwnPackage, Currency = "CNY", AmountMinor = 650,
+            };
+            var outcome = await service.ConfirmPaidAsync(order.ApplicationId, order.Environment, fact);
+            Assert.Equal(callbackFirst ? ChannelTransactionResult.Confirmed : ChannelTransactionResult.Duplicate, outcome.Result);
+        }
+        var verifier = new ReceiptVerifier { BeforeReturn = callbackFirst ? Callback : null };
+        var verified = await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier);
+        Assert.Equal(0, verified.Data!.Rcode);
+        if (!callbackFirst) { await Callback(); }
+        await CallbackGameServerHandler.CreateDispatcher(db, handler).DeliverAsync(order.Id);
+        Assert.Equal(1, handler.GameServer.GrantCalls);
+        Assert.Equal(ChannelTransactionResult.Confirmed, db.MainDb.Queryable<GameOrderChannelTransactionEntity>().Single().Result);
+        Assert.Equal(FulfillmentStatusEnum.Success, db.MainDb.Queryable<GameOrderFulfillmentEntity>().Single().Status);
+    }
+
+    [Fact]
+    public async Task RoundFour_ReportAfterVerifyPreservesAuthoritativeMoney()
+    {
+        using var db = Graph();
+        var controller = Pay(db, db.TestApplication.Id, OwnPackage);
+        var id = SeedReceiptOrder(db, OwnPackage);
+        db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Currency == "USD").Where(row => row.OrderId == id).ExecuteCommand();
+        var receipt = GamePayVerifyResponse.Succeeded("trade", "gold", "{}");
+        receipt.PaidAmount = 6.50m;
+        receipt.Currency = "USD";
+        Assert.Equal(0, (await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt })).Data!.Rcode);
+        Assert.NotEqual(0, Code(await controller.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id,
+            PayChannel = 7, ProductId = "gold", RealMoney = 2, Currency = "EUR" })));
+        var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+        Assert.Equal("USD", order.Currency);
+        Assert.Equal(650u, order.Amount);
+        Assert.Null(order.RealMoney);
+        Assert.Equal(650, db.MainDb.Queryable<GameOrderChannelTransactionEntity>().Single().AmountMinor);
+    }
 }

@@ -86,6 +86,11 @@ public sealed class PurchaseOrderPaymentService
             var repeated = await _database.Queryable<GameOrderChannelTransactionEntity>()
                 .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.Channel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
                 .FirstAsync();
+            if ((fact.Report != null || fact.ReceiptReplay) && repeated?.Result != ChannelTransactionResult.Confirmed)
+            {
+                await _database.Ado.RollbackTranAsync();
+                return Reject(PaymentRejectionReasons.FactInvalid, null, fact);
+            }
             if (repeated != null && (repeated.Environment != environment || repeated.OutTradeNo != fact.OutTradeNo
                 || repeated.AmountMinor != fact.AmountMinor || repeated.Currency != fact.Currency))
             {
@@ -99,6 +104,23 @@ public sealed class PurchaseOrderPaymentService
                     ? null
                     : await _database.Queryable<GameOrderEntity>().Where(row => row.Id == repeated.OrderId && row.ApplicationId == applicationId).FirstAsync();
                 var matches = repeatedOrder != null && Matches(repeatedOrder, environment, fact);
+                if (matches && fact.ReceiptReplay)
+                {
+                    matches = repeatedOrder!.Status.IsPaid() && repeatedOrder.ProviderTransactionId == fact.ProviderTransactionId;
+                }
+                if (matches && fact.Report is { } report)
+                {
+                    var existing = repeatedOrder!;
+                    matches = existing.Status.IsPaid() && existing.ProviderTransactionId == fact.ProviderTransactionId &&
+                        await _database.Updateable<GameOrderEntity>()
+                            .SetColumns(row => new GameOrderEntity { Level = report.Level, StrScene = report.StrScene, ReportKey = report.OrderId })
+                            .Where(row => row.Id == existing.Id && row.ApplicationId == applicationId && !row.IsDirectPurchase &&
+                                row.IsDeleted == false && row.AccountId == existing.AccountId && row.SourcePackageId == report.PackageId &&
+                                row.Status == existing.Status && row.PayChannel == fact.Channel && row.ProviderTransactionId == fact.ProviderTransactionId &&
+                                row.Amount == existing.Amount && row.Currency == fact.Currency &&
+                                (row.ReportKey == report.OrderId || (row.ReportKey == null && row.OrderId == report.OrderId)))
+                            .ExecuteCommandAsync() == 1;
+                }
                 await _database.Ado.CommitTranAsync();
                 if (!matches)
                 {
@@ -153,7 +175,16 @@ public sealed class PurchaseOrderPaymentService
             if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0)
                 { fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value }; }
 
-            var affected = await _database.Updateable<GameOrderEntity>()
+            var claim = _database.Updateable<GameOrderEntity>();
+            if (fact.ReceiptAccount != null)
+            {
+                claim = claim.Where(row => row.IsDirectPurchase == false && row.AccountId == fact.ReceiptAccount && row.Status == OrderStatusEnum.Unpaid);
+            }
+            if (fact.RequiredConfigVersion != null)
+            {
+                claim = claim.Where(row => row.PaymentConfigVersionId == fact.RequiredConfigVersion && row.Status == OrderStatusEnum.Unpaid);
+            }
+            var affected = await claim
                 .SetColumns(row => new GameOrderEntity
                 {
                     Status = OrderStatusEnum.NotShipped,
@@ -221,6 +252,9 @@ public sealed class PurchaseOrderPaymentService
     /// <summary>认领前的公共核对；返回稳定拒绝码，null 表示可以认领。</summary>
     private static string? RejectionOf(GameOrderEntity order, string environment, PurchaseOrderPaymentFact fact)
     {
+        if ((fact.ReceiptAccount != null && (order.IsDirectPurchase || order.AccountId != fact.ReceiptAccount)) ||
+            (fact.RequiredConfigVersion != null && order.PaymentConfigVersionId != fact.RequiredConfigVersion))
+            { return PaymentRejectionReasons.PackageMismatch; }
         if (order.IsDeleted == true || order.Environment != environment || !string.Equals(order.PayChannel, fact.Channel, StringComparison.Ordinal))
             { return PaymentRejectionReasons.ChannelMismatch; }
         if ((fact.SourcePackageId is { } packageId && order.SourcePackageId != packageId) ||

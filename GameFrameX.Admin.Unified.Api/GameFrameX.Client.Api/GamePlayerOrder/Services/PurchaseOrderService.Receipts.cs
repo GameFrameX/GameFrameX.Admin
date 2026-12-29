@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using System.Globalization;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.Integrations.Payment;
@@ -35,52 +36,44 @@ public sealed partial class PurchaseOrderService
         {
             return false;
         }
-        return await _database.Updateable<GameOrderEntity>()
-            .SetColumns(row => new GameOrderEntity { RealMoney = request.RealMoney, Currency = request.Currency,
-                Level = request.Level, StrScene = request.StrScene, ReportKey = request.OrderId })
-            .Where(row => row.Id == order.Id && !row.IsDirectPurchase && row.IsDeleted == false && row.ApplicationId == applicationId &&
-                row.SourcePackageId == request.PackageId && row.AccountId == order.AccountId && row.PayChannel == channel &&
-                (row.ReportKey == request.OrderId || (row.ReportKey == null && row.OrderId == request.OrderId)))
-            .ExecuteCommandAsync() == 1;
+        var outcome = await new PurchaseOrderPaymentService(_database, _clock).ConfirmPaidAsync(applicationId, order.Environment,
+            ReceiptFact(order, order.ProviderTransactionId ?? string.Empty) with
+            {
+                AmountMinor = request.RealMoney, Currency = request.Currency, Report = request,
+            });
+        return outcome.Result == ChannelTransactionResult.Duplicate && outcome.Order?.Id == order.Id;
+    }
+
+    internal async Task<bool> RecheckReceiptAsync(GameOrderEntity order)
+    {
+        var outcome = await new PurchaseOrderPaymentService(_database, _clock).ConfirmPaidAsync(order.ApplicationId, order.Environment,
+            ReceiptFact(order, order.ProviderTransactionId ?? string.Empty) with
+            {
+                ReceiptReplay = true, AmountMinor = order.Amount, Currency = order.Currency ?? string.Empty,
+            });
+        return outcome.Result == ChannelTransactionResult.Duplicate && outcome.Order?.Id == order.Id;
     }
 
     internal async Task<bool> RecordReceiptAsync(GameOrderEntity order, GamePayVerifyResponse verification)
     {
-        var transaction = verification.ProviderTransactionId;
-        if (verification.State != GamePayVerifyState.Succeeded || string.IsNullOrWhiteSpace(transaction))
+        if (verification.State != GamePayVerifyState.Succeeded || string.IsNullOrWhiteSpace(verification.ProductId))
         {
             return false;
         }
 
-        // 先以状态条件更新原子认领订单，再复核串单；同一渠道交易被另一订单并发认领时由 ux_game_order_provider_transaction 唯一索引仲裁。
-        await _database.Ado.BeginTranAsync();
-        try
-        {
-            var changed = await _database.Updateable<GameOrderEntity>()
-                .SetColumns(row => new GameOrderEntity { Status = OrderStatusEnum.NotShipped, ProviderTransactionId = transaction, ReceiptJson = verification.ReceiptJson })
-                .Where(row => row.Id == order.Id && !row.IsDirectPurchase && row.IsDeleted == false && row.Status == OrderStatusEnum.Unpaid &&
-                    row.ApplicationId == order.ApplicationId && row.SourcePackageId == order.SourcePackageId &&
-                    row.AccountId == order.AccountId && row.OrderId == order.OrderId)
-                .ExecuteCommandAsync() == 1;
-            // 任何其他订单已登记同一渠道交易即视为串单，回滚本次认领。
-            if (changed && await _database.Queryable<GameOrderEntity>().AnyAsync(row => row.ProviderTransactionId == transaction && row.Id != order.Id))
+        var outcome = await new PurchaseOrderPaymentService(_database, _clock).ConfirmPaidAsync(order.ApplicationId, order.Environment,
+            ReceiptFact(order, verification.ProviderTransactionId) with
             {
-                await _database.Ado.RollbackTranAsync();
-                return false;
-            }
-
-            await _database.Ado.CommitTranAsync();
-            return changed;
-        }
-        catch (Exception exception) when (IsUniqueViolation(exception))
-        {
-            await _database.Ado.RollbackTranAsync();
-            return false;
-        }
-        catch
-        {
-            await _database.Ado.RollbackTranAsync();
-            throw;
-        }
+                ProductId = verification.ProductId, AmountYuan = verification.PaidAmount,
+                Currency = verification.Currency ?? string.Empty, ReceiptJson = verification.ReceiptJson,
+            });
+        return outcome.Order?.Id == order.Id && outcome.Result is ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate;
     }
+
+    private static PurchaseOrderPaymentFact ReceiptFact(GameOrderEntity order, string transaction) => new()
+    {
+        Channel = order.PayChannel, MerchantScope = order.MerchantScope ?? string.Empty, SourcePackageId = order.SourcePackageId,
+        EffectivePackageId = order.EffectivePackageId, OutTradeNo = order.OrderId, ProviderTransactionId = transaction,
+        ReceiptAccount = order.AccountId,
+    };
 }

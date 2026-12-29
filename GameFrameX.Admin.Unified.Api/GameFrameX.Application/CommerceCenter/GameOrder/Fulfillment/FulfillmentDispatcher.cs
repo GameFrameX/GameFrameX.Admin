@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Logger;
@@ -324,11 +325,15 @@ public sealed class FulfillmentDispatcher
         }
 
         var itemsJson = FulfillmentItems.ToJson(preparation.Items);
+        now = Now();
+        var attemptLease = Guid.NewGuid().ToString("N");
         var claimed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity
             {
                 ItemsJson = itemsJson,
                 AttemptCount = row.AttemptCount + 1,
+                LastAttemptAt = now,
+                LastAttemptLease = attemptLease,
                 FirstAttemptAt = row.FirstAttemptAt == 0 ? now : row.FirstAttemptAt,
                 Status = FulfillmentStatusEnum.InFlight,
             })
@@ -341,6 +346,9 @@ public sealed class FulfillmentDispatcher
 
         ledger.ItemsJson = itemsJson;
         ledger.AttemptCount++;
+        ledger.Status = FulfillmentStatusEnum.InFlight;
+        ledger.LastAttemptAt = now;
+        ledger.LastAttemptLease = attemptLease;
         ledger.FirstAttemptAt = ledger.FirstAttemptAt == 0 ? now : ledger.FirstAttemptAt;
         var response = ledger.Type == FulfillmentTypeEnum.Refund
             ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.RoleId, preparation.Items), cancellationToken)
@@ -414,23 +422,65 @@ public sealed class FulfillmentDispatcher
     {
         var query = new PlayerSendItemQueryRequest { IdempotencyKey = ledger.IdempotencyKey, OrderId = order.OrderId ?? string.Empty, PlayerId = roleId, GrantDigest = IntentDigest(ledger) };
         var response = await _client.QueryAsync(area, query, cancellationToken);
+        var verdict = FulfillmentVerdictRules.Classify(response, ledger, order, FulfillmentOperation.Query, IntentDigest(ledger));
+        if (verdict == FulfillmentVerdict.Rejected)
+        {
+            return await ConsumeNegativeAsync(ledger, workerId, now, response, restore != null);
+        }
         if (restore == null)
         {
             return await ApplyVerdictAsync(ledger, order, response, workerId, now, FulfillmentOperation.Query);
         }
 
-        switch (FulfillmentVerdictRules.Classify(response, ledger, order, FulfillmentOperation.Query, IntentDigest(ledger)))
+        switch (verdict)
         {
             case FulfillmentVerdict.Settle:
                 return await SettleAsync(ledger, order, response.Receipt!, response.RawBody ?? string.Empty, workerId);
             case FulfillmentVerdict.Review:
                 return await ReviewAsync(ledger, workerId, FulfillmentReasons.ReceiptMismatch, response.RawBody);
-            case FulfillmentVerdict.Rejected:
-                LogHelper.Warning($"核对：游戏服明确未发放，账本行转为可重发：ledger={ledger.Id}, reason={RejectionMessage(response)}");
-                return await ReviewAsync(ledger, workerId, FulfillmentReasons.RetryExhausted, response.RawBody, "核对完成：游戏服明确未发放，该行可重发");
             default:
                 return await RestoreAsync(ledger.Id, workerId, restore, response.RawBody);
         }
+    }
+
+    /// <summary>消费和解锁由同一条条件更新提交。历史满时不淘汰旧凭据，避免重放。</summary>
+    private async Task<FulfillmentResult> ConsumeNegativeAsync(GameOrderFulfillmentEntity ledger, string workerId, long now,
+        FulfillmentResponse response, bool manual)
+    {
+        var receipt = response.Receipt!;
+        var history = ledger.ConsumedNegativeReceipts == null
+            ? new Dictionary<string, string>()
+            : JsonHelper.Deserialize<Dictionary<string, string>>(ledger.ConsumedNegativeReceipts);
+        var attempt = $"{ledger.AttemptCount}:{ledger.LastAttemptLease}:";
+        var valid = ledger.LastAttemptAt > 0 && ledger.AttemptCount > 0 && !string.IsNullOrWhiteSpace(ledger.LastAttemptLease)
+            && receipt.CommittedAt >= ledger.LastAttemptAt && receipt.ReceiptId.Length <= 256
+            && history != null && history.Count < 64 && !history.ContainsKey(receipt.ReceiptId)
+            && !history.Values.Any(value => value.StartsWith(attempt, StringComparison.Ordinal));
+        if (!valid)
+        {
+            LogHelper.Warning($"否定回执过期、已消费或无法核实，保持只核对 ledger={ledger.Id}, attempt={ledger.AttemptCount}");
+            return await ReviewAsync(ledger, workerId, FulfillmentReasons.OutcomeUnknown, response.RawBody);
+        }
+
+        history!.Add(receipt.ReceiptId, attempt + receipt.CommittedAt);
+        var serialized = JsonHelper.Serialize(history);
+        var review = manual || ledger.AttemptCount >= MaxAttemptsFor(ledger.Type);
+        var status = review ? FulfillmentStatusEnum.Review : FulfillmentStatusEnum.Pending;
+        var reason = review ? FulfillmentReasons.RetryExhausted : FulfillmentReasons.Rejected;
+        long? retryAt = review ? null : now + _options.BackoffFor(ledger.AttemptCount);
+        var currentTime = Now();
+        var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
+            .SetColumns(row => new GameOrderFulfillmentEntity
+            {
+                Status = status, FailureReason = reason, NextRetryAt = retryAt, ConsumedNegativeReceipts = serialized,
+                ReceiverReceipt = response.RawBody, LeaseOwner = null, LeaseUntil = 0,
+            })
+            .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId && row.LeaseUntil > currentTime
+                && row.Status == ledger.Status && row.AttemptCount == ledger.AttemptCount && row.LastAttemptLease == ledger.LastAttemptLease
+                && row.ConsumedNegativeReceipts == ledger.ConsumedNegativeReceipts)
+            .ExecuteCommandAsync();
+        if (changed != 1) { return new FulfillmentResult(FulfillmentOutcome.Busy, "核对期间账本已变化"); }
+        return new FulfillmentResult(review ? FulfillmentOutcome.Review : FulfillmentOutcome.Rejected, "已核实本次未发放，允许一次重投");
     }
 
     /// <summary>人工核对未落定：还原查询前的状态、原因与重试时刻并释放租约，账本行的可操作性不变。</summary>
@@ -536,6 +586,8 @@ public sealed class FulfillmentDispatcher
         {
             case FulfillmentVerdict.Settle:
                 return await SettleAsync(ledger, order, response.Receipt!, response.RawBody ?? string.Empty, workerId);
+            case FulfillmentVerdict.Rejected when response.Receipt != null:
+                return await ConsumeNegativeAsync(ledger, workerId, now, response, false);
             case FulfillmentVerdict.Rejected:
                 return await RejectAsync(ledger, workerId, response, now);
             case FulfillmentVerdict.Review:

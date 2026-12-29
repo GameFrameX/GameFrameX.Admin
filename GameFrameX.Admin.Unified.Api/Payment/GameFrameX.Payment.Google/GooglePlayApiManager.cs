@@ -41,9 +41,19 @@ public sealed partial class GooglePlayApiManager : IDisposable
         });
     }
 
-    public Task<Order> GetOrderAsync(string packageName, string orderId)
+    /// <summary>仅返回已处理且同时匹配渠道订单号和购买令牌的实付总额。</summary>
+    public async Task<(decimal Amount, string Currency)?> GetPaidTotalAsync(string packageName, string orderId, string purchaseToken)
     {
-        return _androidPublisherService.Orders.Get(packageName, orderId).ExecuteAsync();
+        if (string.IsNullOrWhiteSpace(orderId) || string.IsNullOrWhiteSpace(purchaseToken)) { return null; }
+        var order = await _androidPublisherService.Orders.Get(packageName, orderId).ExecuteAsync();
+        if (order?.State != "PROCESSED" || order.OrderId != orderId || order.PurchaseToken != purchaseToken ||
+            order.Total == null || string.IsNullOrWhiteSpace(order.Total.CurrencyCode))
+        {
+            return null;
+        }
+
+        var amount = (order.Total.Units ?? 0L) + (order.Total.Nanos ?? 0) / 1000000000m;
+        return amount > 0 ? (amount, order.Total.CurrencyCode) : null;
     }
 
     public void Dispose() => _androidPublisherService.Dispose();

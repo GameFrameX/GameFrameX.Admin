@@ -53,13 +53,32 @@ public sealed class WebShopFulfillmentTests
         await dispatcher.ReconcileAsync(ledger.Id, "operator");
         await dispatcher.RetryManuallyAsync(ledger.Id);
         Assert.Equal(1, server.GrantCalls);
+        server.NegativeCommittedAt = fixture.Clock.UnixSeconds - 1;
+        server.NextNotGrantedFinal = true;
+        await dispatcher.ReconcileAsync(ledger.Id, "stale");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(1, server.GrantCalls);
+        server.NegativeCommittedAt = null;
         server.NextNotGrantedFinal = true;
         await Task.WhenAll(FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "first")),
             FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "second")));
+        server.DropNextAckAfterPersist = true;
         await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
             FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.RetryManuallyAsync(ledger.Id))));
         Assert.Equal(2, server.GrantCalls);
         Assert.Equal(1, server.GrantsDelivered);
+        // 已到账但应答丢失，重放同一否定回执不能再次解锁。
+        server.NextNotGrantedFinal = true;
+        using var fresh = fixture.Db.MainDb.CopyNew();
+        var persisted = await fresh.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == ledger.Id);
+        Assert.Single(JsonHelper.Deserialize<Dictionary<string, string>>(persisted.ConsumedNegativeReceipts!)!);
+        var restarted = new FulfillmentDispatcher(fresh, new FulfillmentClient(new ClientApiTestHttpClientFactory(server)),
+            new FulfillmentOptions(), fixture.Clock, new FulfillmentIntentService(fresh, fixture.Clock));
+        await restarted.ReconcileAsync(ledger.Id, "replay");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(2, server.GrantCalls);
+        Assert.Equal(1, server.GrantsDelivered);
+        await dispatcher.ReconcileAsync(ledger.Id, "late");
         Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
     }
 

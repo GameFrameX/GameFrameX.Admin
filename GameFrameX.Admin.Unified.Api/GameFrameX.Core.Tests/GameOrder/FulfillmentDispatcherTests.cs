@@ -513,6 +513,33 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(0, _gameServer.GrantCalls);
     }
 
+    [Theory]
+    [InlineData("EUR", false)]
+    [InlineData("CNY", true)]
+    public async Task RoundFour_XsollaExpiryChecksCurrencyAndRecordsTrade(string currency, bool confirmed)
+    {
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId, status: OrderStatusEnum.Unpaid, providerTransactionId: "901");
+        await _db.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+        {
+            PayChannel = "xsolla", PaymentConfigVersionId = 42, ExpiresAt = 100, EffectivePackageId = 6001, SourcePackageId = 6001,
+        }).Where(o => o.Id == OrderId).ExecuteCommandAsync();
+        await _db.Insertable(new GamePaymentConfigVersionEntity
+        {
+            Id = 42, ApplicationId = ReadServiceTestAuthorization.ApplicationId, PackageId = 6001, PayChannel = "xsolla",
+            ConfigJson = "{}", MerchantFingerprint = GameFrameX.Core.Service.Business.PaymentVersions.Fingerprint("xsolla", "{}"),
+        }).ExecuteCommandAsync();
+        _gameServer.TransactionQueryJson = JsonHelper.Serialize(new { transactions = new[] { new
+        {
+            transaction_id = 901, external_id = "7001", status = "done", user = new { id = "20001" },
+            amount = new { amount = 1, currency }, purchase = new { items = new[] { new { sku = "30001", quantity = 1 } } },
+        } } });
+        await new LegacyPaymentExpiry(_db, new ClientApiTestHttpClientFactory(_gameServer), _dispatcher).RunAsync(100, default);
+        Assert.Equal(confirmed ? OrderStatusEnum.Shipped : OrderStatusEnum.Unpaid, (await OrderAsync()).Status);
+        Assert.Equal(confirmed ? 1 : 0, _gameServer.GrantCalls);
+        Assert.Equal(confirmed ? 1 : 0, (await LedgersAsync()).Count);
+        Assert.Equal(confirmed ? 1 : 0, await _db.Queryable<GameOrderChannelTransactionEntity>().CountAsync());
+    }
+
     private FulfillmentDispatcher CreateDispatcher(FakeGameServerHandler gameServer)
     {
         return new FulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(gameServer)), new FulfillmentOptions(), _clock, _intents);

@@ -28,6 +28,8 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
         _clock = clock;
     }
 
+    public string? TransactionQueryJson { get; set; }
+
     public int GrantCalls { get; private set; }
 
     public int QueryCalls { get; private set; }
@@ -70,6 +72,10 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     /// <summary>
     /// 下一次核对应答「权威未发放」：final 且 granted=false 并回显意图摘要——只有这种回执才允许投递器解锁一次重发。
     /// </summary>
+    public long? NegativeCommittedAt { get; set; }
+
+    public bool DenyNextGrant { get; set; }
+
     public bool NextNotGrantedFinal { get; set; }
 
     /// <summary>将否定回执中的指定字段替换为空白编号或零时间。</summary>
@@ -111,6 +117,10 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
+        if (TransactionQueryJson != null && path.EndsWith("/transactions", StringComparison.Ordinal))
+        {
+            return new HttpResponseMessage(global::System.Net.HttpStatusCode.OK) { Content = new StringContent(TransactionQueryJson) };
+        }
         using (var document = JsonDocument.Parse(request.Content == null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken)))
         {
             var root = document.RootElement;
@@ -136,7 +146,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                         ["granted"] = false,
                         ["final"] = true,
                         ["receiptId"] = InvalidNegativeReceiptField == "receiptId" ? " " : $"denied-{key}",
-                        ["committedAt"] = InvalidNegativeReceiptField == "committedAt" ? 0 : _clock.GetUtcNow().ToUnixTimeSeconds(),
+                        ["committedAt"] = InvalidNegativeReceiptField == "committedAt" ? 0 : NegativeCommittedAt ?? _clock.GetUtcNow().ToUnixTimeSeconds(),
                         ["orderId"] = orderId,
                         ["idempotencyKey"] = key,
                         ["grantDigest"] = TamperNextAckGrantDigest ?? requestedDigest,
@@ -181,6 +191,16 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
 
             SeenItems.Add(ReadItems(root));
             var grantDigest = ReadString(root, "grantDigest");
+            if (DenyNextGrant)
+            {
+                DenyNextGrant = false;
+                return Envelope(new Dictionary<string, object?>
+                {
+                    ["granted"] = false, ["final"] = true, ["receiptId"] = $"denied-{key}",
+                    ["committedAt"] = _clock.GetUtcNow().ToUnixTimeSeconds(),
+                    ["orderId"] = orderId, ["idempotencyKey"] = key, ["grantDigest"] = grantDigest,
+                });
+            }
             if (NextBusinessCode is { } forced)
             {
                 NextBusinessCode = null;

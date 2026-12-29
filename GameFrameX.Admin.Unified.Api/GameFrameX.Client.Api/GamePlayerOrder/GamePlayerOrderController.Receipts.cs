@@ -46,6 +46,10 @@ public partial class GamePlayerOrderController
         }
         if (order.Status == OrderStatusEnum.NotShipped && !string.IsNullOrWhiteSpace(order.ReceiptJson))
         {
+            if (!await service.RecheckReceiptAsync(order))
+            {
+                return GameApiResult.Error<OrderReceiptVerificationResponse>(PaymentErrorCode.PayChannelNotSupported, "收据缺少匹配的已确认流水");
+            }
             return await DeliverReceiptOrderAsync(order);
         }
         if (order.Status != OrderStatusEnum.Unpaid ||
@@ -96,7 +100,7 @@ public partial class GamePlayerOrderController
     private async Task<HttpJsonResultData<OrderReceiptVerificationResponse>> DeliverReceiptOrderAsync(GameOrderEntity order)
     {
         // 无服务端奖励快照的历史流水只能待核对，禁止伪造已发货状态或从上报字段推断奖励。
-        if (!string.IsNullOrWhiteSpace(order.Content) && order.Sku > 0)
+        if (order.Sku > 0)
         {
             await SendOutGoods(order);
         }

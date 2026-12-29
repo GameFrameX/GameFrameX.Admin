@@ -78,24 +78,9 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         Payment.Abstract.Interface.ITransactionData transactionData; // ponytail: 完全限定——本 host 引 Sentry，其同名 ITransactionData 与 Pay.Abstract 歧义
         if (channelName == "apple")
         {
-            //  双形态路由：StoreKit 1（receiptData）走 verifyReceipt 旧路径；StoreKit 2（仅 transactionId）走 Server API v2 新路径
             if (!string.IsNullOrEmpty(request.ReceiptData))
             {
-                if (string.IsNullOrEmpty(request.TransactionId))
-                {
-                    return GamePayVerifyResponse.Rejected("Apple 交易ID不能为空");
-                }
-
-                transactionData = new AppleTransactionData
-                {
-                    UserId = order.PlayerId,
-                    Sku = productId,
-                    OrderId = order.OrderId,
-                    ReceiptData = request.ReceiptData,
-                    TransactionId = request.TransactionId,
-                    ExpectedProductId = string.IsNullOrWhiteSpace(request.ProductId) ? null : request.ProductId,
-                    IsSandbox = order.IsSandbox == true,
-                };
+                return GamePayVerifyResponse.Rejected("StoreKit 1 缺少可信实付金额与币种");
             }
             else { if (!string.IsNullOrEmpty(request.TransactionId))
             {
@@ -165,8 +150,15 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             var result = await handler.VerifyReceiptAsync(entityBase, transactionData, httpClient, optionSetting);
             if (result.IsSuccess && result.Output != null)
             {
-                var providerTransactionId = FirstNonEmpty(result.Output.ChannelTransactionId, result.Output.IdempotencyKey, result.Output.OrderId);
-                return GamePayVerifyResponse.Succeeded(providerTransactionId, result.Output.Sku, JsonSerializer.Serialize(result.Output));
+                var providerTransactionId = result.Output.ChannelTransactionId;
+                if (string.IsNullOrWhiteSpace(providerTransactionId) || result.Output.Amount <= 0 || string.IsNullOrWhiteSpace(result.Output.Currency))
+                {
+                    return GamePayVerifyResponse.Rejected("缺少渠道交易号、实付金额或币种");
+                }
+                var verified = GamePayVerifyResponse.Succeeded(providerTransactionId, result.Output.Sku, JsonSerializer.Serialize(result.Output));
+                verified.PaidAmount = result.Output.Amount;
+                verified.Currency = result.Output.Currency;
+                return verified;
             }
 
             return GamePayVerifyResponse.Pending(result.ErrorMessage);
@@ -227,20 +219,6 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         };
     }
 
-    private static string FirstNonEmpty(string first, string second, string third)
-    {
-        if (!string.IsNullOrEmpty(first))
-        {
-            return first;
-        }
-
-        if (!string.IsNullOrEmpty(second))
-        {
-            return second;
-        }
-
-        return third ?? string.Empty;
-    }
 
     internal static string GetProductId(GameOrderEntity order)
     {

@@ -126,6 +126,18 @@ public class GameOrderFulfillmentEntity : EntityBasic
     [SugarColumn(ColumnDescription = "首次投递时刻", DefaultValue = "0")]
     public long FirstAttemptAt { get; set; }
 
+    /// <summary>最近一次实际投递开始时刻（Unix 秒），核对不改写。</summary>
+    [SugarColumn(ColumnDescription = "最近投递开始时刻", DefaultValue = "0")]
+    public long LastAttemptAt { get; set; }
+
+    /// <summary>最近一次投递租约的唯一标识，区别于可复用的工作进程名称。</summary>
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "最近投递租约标识")]
+    public string? LastAttemptLease { get; set; }
+
+    /// <summary>终局未发放回执的消费记录，最多 64 条且不淘汰。</summary>
+    [SugarColumn(IsNullable = true, ColumnDataType = StaticConfig.CodeFirst_BigString, ColumnDescription = "已消费否定回执")]
+    public string? ConsumedNegativeReceipts { get; set; }
+
     /// <summary>当前租约持有者；为空表示空闲。同一意图同一时刻只有一个持有者。</summary>
     [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "租约持有者")]
     public string? LeaseOwner { get; set; }

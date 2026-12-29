@@ -5,6 +5,12 @@ namespace GameFrameX.Client.Api.Services.PayVerification;
 /// </summary>
 public sealed class GamePayVerifyResponse
 {
+    /// <summary>渠道已验真的实付主单位金额，缺失时禁止确认。</summary>
+    public decimal? PaidAmount { get; set; }
+
+    /// <summary>渠道已验真的实付币种。</summary>
+    public string? Currency { get; set; }
+
     /// <summary>
     /// 结果三态
     /// </summary>

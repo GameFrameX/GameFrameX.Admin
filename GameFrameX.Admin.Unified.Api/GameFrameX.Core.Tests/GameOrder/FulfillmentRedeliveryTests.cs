@@ -43,6 +43,25 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
             new FulfillmentOptions { RetrySeconds = new[] { 5, 30, 120 }, ReviewAfterSeconds = 600, LeaseSeconds = 60 }, _clock, _intents);
     }
 
+    [Fact]
+    public async Task RoundFour_GrantAndQueryCannotReuseTheSameNegative()
+    {
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        _gameServer.DenyNextGrant = true;
+        await _dispatcher.DeliverAsync(OrderId);
+        var ledger = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Pending, ledger.Status);
+        Assert.NotNull(ledger.ConsumedNegativeReceipts);
+        _clock.AdvanceSeconds(6);
+        _gameServer.DropNextAckAfterPersist = true;
+        await _dispatcher.DeliverAsync(OrderId);
+        _gameServer.NextNotGrantedFinal = true;
+        await _dispatcher.ReconcileAsync(ledger.Id, "repeat");
+        await _dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(2, _gameServer.GrantCalls);
+        Assert.Equal(1, _gameServer.GrantsDelivered);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -81,13 +100,32 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         await dispatcher.ReconcileAsync(ledger.Id, "operator");
         await dispatcher.RetryManuallyAsync(ledger.Id);
         Assert.Equal(1, server.GrantCalls);
+        server.NegativeCommittedAt = _clock.UnixSeconds - 1;
+        server.NextNotGrantedFinal = true;
+        await dispatcher.ReconcileAsync(ledger.Id, "stale");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(1, server.GrantCalls);
+        server.NegativeCommittedAt = null;
         server.NextNotGrantedFinal = true;
         await Task.WhenAll(FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "first")),
             FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "second")));
+        server.DropNextAckAfterPersist = true;
         await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
             FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.RetryManuallyAsync(ledger.Id))));
         Assert.Equal(2, server.GrantCalls);
         Assert.Equal(1, server.GrantsDelivered);
+        // 已到账但应答丢失，重放同一否定回执不能再次解锁。
+        server.NextNotGrantedFinal = true;
+        using var fresh = _db.CopyNew();
+        var persisted = await fresh.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == ledger.Id);
+        Assert.Single(JsonHelper.Deserialize<Dictionary<string, string>>(persisted.ConsumedNegativeReceipts!)!);
+        var restarted = new FulfillmentDispatcher(fresh, new FulfillmentClient(new ClientApiTestHttpClientFactory(server)),
+            new FulfillmentOptions(), _clock, new FulfillmentIntentService(fresh, _clock));
+        await restarted.ReconcileAsync(ledger.Id, "replay");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(2, server.GrantCalls);
+        Assert.Equal(1, server.GrantsDelivered);
+        await dispatcher.ReconcileAsync(ledger.Id, "late");
         Assert.Equal(FulfillmentStatusEnum.Success, (await PurchaseAsync()).Status);
     }
 
