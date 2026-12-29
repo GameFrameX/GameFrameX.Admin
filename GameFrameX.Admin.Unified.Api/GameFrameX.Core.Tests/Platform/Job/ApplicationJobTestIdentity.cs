@@ -25,12 +25,7 @@ internal static class ApplicationJobTestIdentity
     internal static void RegisterDatabase(IServiceCollection services, ClientApiTestDb database)
     {
         var source = database.MainDb.CurrentConnectionConfig;
-        services.AddScoped<ISqlSugarClient>(_ => SqlSugarClientConfig.AddSqlSugarClientService(new ConnectionConfig
-        {
-            ConfigId = source.ConfigId,
-            DbType = source.DbType,
-            ConnectionString = source.ConnectionString,
-        }));
+        services.AddScoped<ISqlSugarClient>(_ => SqlSugarClientConfig.CreateScopeForInitializedDatabase(source));
         services.AddScoped(typeof(SqlSugarRepository<>));
     }
     internal static void Seed(ClientApiTestDb database)

@@ -24,7 +24,12 @@ public static class SqlSugarClientConfig
     public static SqlSugarScope AddSqlSugarClientService(ConnectionConfig mainConfig, Action<DataFilterModel>? userAuditHandler = null)
     {
         MainDatabaseInitializer.EnsureReady(mainConfig);
-        //Scoped用SqlSugarClient
+        return CreateScopeForInitializedDatabase(mainConfig, userAuditHandler);
+    }
+
+    /// <summary>为已完成初始化的主库创建独立连接作用域，避免并发任务重复执行建表。</summary>
+    public static SqlSugarScope CreateScopeForInitializedDatabase(ConnectionConfig mainConfig, Action<DataFilterModel>? userAuditHandler = null)
+    {
         var dbConfig = new ConnectionConfig
         {
             ConfigId = mainConfig.ConfigId,
