@@ -103,8 +103,10 @@ export interface GameOrderResponse {
   areaId?: string;
   orderId?: string | null;
   reportKey?: string | null;
-  /** @format int64 */
-  sku?: number;
+  /**
+   * 商品编号：业务唯一编号，与目录 productId 一致，写作十进制字符串。
+   * 无商品号的订单写空串；列保持可空以兼容存量库。
+   */
   productId?: string | null;
   payChannel?: string | null;
   channel?: string | null;
@@ -220,11 +222,8 @@ export interface PageGameOrderEntityRequest {
   content?: string | null;
   /** 第三方订单id */
   orderId?: string | null;
-  /**
-   * 商品
-   * @format int64
-   */
-  sku?: number | null;
+  /** 商品编号（业务唯一编号，等值匹配） */
+  productId?: string | null;
   /** 支付渠道 */
   payChannel?: string | null;
   /** 客户端所属渠道 */

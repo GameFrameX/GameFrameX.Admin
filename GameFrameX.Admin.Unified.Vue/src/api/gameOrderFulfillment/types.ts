@@ -53,7 +53,7 @@ export interface FulfillmentActionResponse {
 
 /**
  * 权益发货账本输出参数。投影字段与实体同名：
- * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
+ * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/ProductId/PlayerId/AreaId/AccountId/Amount）与审计列。
  */
 export interface GameOrderFulfillmentResponse {
   /** Id */
@@ -64,11 +64,8 @@ export interface GameOrderFulfillmentResponse {
   payChannel?: string | null;
   /** 第三方支付交易号，来自订单。 */
   providerTransactionId?: string | null;
-  /**
-   * 商品 Id，来自订单 Sku。
-   * @format int64
-   */
-  sku?: number;
+  /** 商品编号，来自订单 ProductId（业务唯一编号，十进制字符串）。 */
+  productId?: string | null;
   /** 角色 Id，来自订单。 */
   playerId?: string | null;
   /** 区服 Id，来自订单。 */
@@ -174,11 +171,8 @@ export interface PageGameOrderFulfillmentEntityRequest {
   providerTransactionId?: string | null;
   type?: FulfillmentTypeEnum;
   status?: FulfillmentStatusEnum;
-  /**
-   * 商品 Id。
-   * @format int64
-   */
-  sku?: number | null;
+  /** 商品编号（等值匹配）。 */
+  productId?: string | null;
   /** 账号。 */
   accountId?: string | null;
   /** 操作人（>0 人工 / =0 系统自动）。 */
@@ -224,7 +218,7 @@ export interface GameOrderFulfillmentDetailGetData {
   message: string;
   /**
    * 权益发货账本输出参数。投影字段与实体同名：
-   * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
+   * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/ProductId/PlayerId/AreaId/AccountId/Amount）与审计列。
    */
   data: GameOrderFulfillmentResponse;
   /** 链路追踪标识，未启用追踪时为 null */
