@@ -26,7 +26,7 @@ public sealed class ClientApiOrderCreateTests
     [InlineData("valid")]
     public async Task Create_RequiresApplicationProofAndOwnershipEvenWhenEnforcementIsDisabled(string scenario)
     {
-        using (var database = new ClientApiTestDb())
+        using (var database = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(database);
             var controller = PurchaseOrderTestContext.CreateController(database);

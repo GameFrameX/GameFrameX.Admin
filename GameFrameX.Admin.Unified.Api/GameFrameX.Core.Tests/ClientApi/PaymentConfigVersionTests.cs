@@ -16,7 +16,7 @@ public sealed class PaymentConfigVersionTests
         var oldKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
         try
         {
-            using (var db = new ClientApiTestDb())
+            using (var db = ClientApiTestDb.CreatePostgres())
             {
                 db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
                 var package = db.SeedPackage(7001, "mini.game");

@@ -20,7 +20,7 @@ public sealed class GamePlayerOrderRegistrationTests
     [Fact]
     public void GamePlayerOrderRegistration_ResolvesControllerAndRegistersEachWorkerOnce()
     {
-        using (var database = new ClientApiTestDb())
+        using (var database = ClientApiTestDb.CreatePostgres())
         {
             var services = new ServiceCollection();
             services.AddLogging();

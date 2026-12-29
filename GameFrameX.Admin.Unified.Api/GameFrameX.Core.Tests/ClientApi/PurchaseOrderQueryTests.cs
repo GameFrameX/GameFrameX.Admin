@@ -14,7 +14,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task QueryOrder_ReturnsStatusSnapshot_WithoutPayPayload()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -38,7 +38,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task QueryOrder_IsReadOnly()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var clock = new MutableTimeProvider(1_800_000_000);
@@ -65,7 +65,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task QueryOrder_SameSkuTwoOrders_ReturnsExactOrderOnly()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -84,7 +84,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task QueryOrder_WrongRole_UnknownOrder_AndForeignAccount_ReturnIdenticalInvisibleResponse()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -109,7 +109,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task QueryOrder_PolicyEnvironmentChange_PreservesOrder()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -132,7 +132,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task PaymentDecision_SecondPackageCannotReadOriginalListOrDetail()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -159,7 +159,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task QueryOrder_ShippedOrder_ExposesStatusOnly_NoReceiptColumns()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -178,7 +178,7 @@ public sealed class PurchaseOrderQueryTests
     [Fact]
     public async Task QueryOrder_MalformedOrderId_ReturnsOrderNotFound()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);

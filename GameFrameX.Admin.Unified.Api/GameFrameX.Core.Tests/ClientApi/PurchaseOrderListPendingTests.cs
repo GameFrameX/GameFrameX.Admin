@@ -17,7 +17,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_FiveOrders_LimitTwo_ReturnsTwoTwoOne_ThenNoCursor()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -46,7 +46,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_NoInFlightOrders_ReturnsEmptyItems_AndNullCursor()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -61,7 +61,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_ExcludesTerminalOrders_KeepsRecoverableOnes()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -83,7 +83,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_KeysetPages_StableWhenOrdersChangeBetweenPages()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -117,7 +117,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_TamperedCursor_ReturnsInvalidCursor()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -134,7 +134,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_ExpiredCursor_ReturnsInvalidCursor()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var clock = new MutableTimeProvider(1_800_000_000);
@@ -152,7 +152,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_CursorIsAKeysetPosition_NotBoundToAScope()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -176,7 +176,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_CursorPositionOlderThanEveryOrder_ReturnsEmptyItems_AndNullCursor()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -197,7 +197,7 @@ public sealed class PurchaseOrderListPendingTests
     [InlineData(101)]
     public async Task ListPending_LimitOutOfBounds_ReturnsInvalidRequest(int limit)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -211,7 +211,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_DefaultLimitTwenty_AndMaxHundred_Accepted()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -229,7 +229,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_ScopesToOwnRoleAreaAcrossEnvironments()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());
@@ -254,7 +254,7 @@ public sealed class PurchaseOrderListPendingTests
     [Fact]
     public async Task ListPending_ForeignRoleScope_ReturnsScopeMismatch()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, options: ContractOptions());

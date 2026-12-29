@@ -155,7 +155,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task NewTablesUsePlayerIdOnly()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             db.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
@@ -173,7 +173,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task PausedPolicyRejectsCreation()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             await db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>().SetColumns(row => row.IsContractEnabled == false)
@@ -192,7 +192,7 @@ public sealed class PurchaseOrderContractTests
     [InlineData(1900000000L, false)]
     public async Task NormalSeasonUsesConfiguredOpeningAndExclusiveEnd(long instant, bool open)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, clock: new MutableTimeProvider(instant));
@@ -205,7 +205,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task Snapshot_SerializesWithPascalCaseWireNames_AndStringIdentifiers()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -233,7 +233,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task Request_BindsFromCamelCaseJson()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -253,7 +253,7 @@ public sealed class PurchaseOrderContractTests
     [InlineData(1L)]
     public async Task ReportedAmountCannotOverrideCatalogPrice(long amountMinor)
     {
-        using (var database = new ClientApiTestDb())
+        using (var database = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(database);
             var controller = PurchaseOrderTestContext.CreateController(database);
@@ -294,7 +294,7 @@ public sealed class PurchaseOrderContractTests
     [InlineData("unknown")]
     public async Task UnsupportedPurchaseKindNeverCreatesAnOrder(string kind)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var content = PurchaseOrderTestContext.CatalogContent.Replace("\"productType\":", $"\"purchaseKind\": \"{kind}\", \"productType\":");
@@ -311,7 +311,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task Publish_ComputesDigest_AndIsIdempotentForSameContent()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
 
@@ -331,7 +331,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task Publish_RejectsChangedContent_ForExistingVersion()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
             await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
@@ -362,7 +362,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task Publish_RejectsMalformedDocuments()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
 
@@ -390,7 +390,7 @@ public sealed class PurchaseOrderContractTests
     [Fact]
     public async Task Publish_FrozenApplicationCatalogs_DoNotCrossApplications()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
             await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
