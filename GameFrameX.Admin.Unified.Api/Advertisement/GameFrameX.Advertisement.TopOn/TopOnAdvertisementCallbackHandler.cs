@@ -17,7 +17,7 @@ public sealed class TopOnAdvertisementCallbackHandler : AdvertisementCallbackHan
         get { return "TopOn"; }
     }
 
-    public TopOnAdvertisementCallbackHandler(Repository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public TopOnAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
     {
     }
 

@@ -47,7 +47,7 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
         using (var authorization = _db.AuthorizeAdmin("api/appSignatureKey/add", "api/appSignatureKey/rotate"))
         {
             var service = new AppSignatureKeyService(
-                new Repository<AppSignatureKeyEntity>(_db.MainDb));
+                new SqlSugarRepository<AppSignatureKeyEntity>(_db.MainDb));
 
             var added = await authorization.For("api/appSignatureKey/add", service).AddAsync(new AppSignatureKeyAddRequest { Remark = "unit-add", });
             var storedAdded = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == added.Id);
@@ -69,9 +69,9 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
         using (var authorization = _db.AuthorizeAdmin("api/advertisementCallbackConfig/add", "api/advertisementCallbackConfig/update"))
         {
             var service = new AdvertisementCallbackConfigService(
-                new Repository<AdvertisementCallbackConfigEntity>(_db.MainDb),
+                new SqlSugarRepository<AdvertisementCallbackConfigEntity>(_db.MainDb),
                 new AdvertisementCallbackConfigSchemaProvider(),
-                new Repository<GameAppPackageEntity>(_db.MainDb));
+                new SqlSugarRepository<GameAppPackageEntity>(_db.MainDb));
             var configJson = "{\"callbackUrl\":\"https://cb.example.com/hook\",\"signingSecret\":\"ad-plain-secret\"}";
 
             var added = await authorization.For("api/advertisementCallbackConfig/add", service).AddAsync(new AddAdvertisementCallbackConfigRequest

@@ -40,14 +40,14 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     private GameLoginTicketKeyService CreateTicketKeyService()
     {
         return new GameLoginTicketKeyService(
-            new Repository<GameLoginTicketKeyEntity>(_db.MainDb),
+            new SqlSugarRepository<GameLoginTicketKeyEntity>(_db.MainDb),
             new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
     }
 
     private ClientApiPolicyService CreatePolicyService()
     {
         return new ClientApiPolicyService(
-            new Repository<ClientApiPolicyEntity>(_db.MainDb),
+            new SqlSugarRepository<ClientApiPolicyEntity>(_db.MainDb),
             new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
     }
 

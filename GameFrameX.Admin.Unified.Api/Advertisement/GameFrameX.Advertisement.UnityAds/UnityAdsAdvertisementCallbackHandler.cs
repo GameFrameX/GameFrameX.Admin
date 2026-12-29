@@ -17,7 +17,7 @@ public sealed class UnityAdsAdvertisementCallbackHandler : AdvertisementCallback
         get { return "UnityAds"; }
     }
 
-    public UnityAdsAdvertisementCallbackHandler(Repository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public UnityAdsAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
     {
     }
 

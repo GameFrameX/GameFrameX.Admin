@@ -98,11 +98,7 @@ internal static class Program
         var mainDbConfig = HostMainDbConnectionResolver.ResolveForStartup(builder.Configuration);
         var sqlSugar = SqlSugarClientConfig.AddSqlSugarClientService(mainDbConfig);
 
-        builder.Services.AddSingleton<ISqlSugarClient>(sqlSugar); // 单例注册
-        builder.Services.AddScoped(typeof(Repository<>)); // 仓储注册
-        // 基类服务面：FeatureSwitchDeliveryResolver 等共享实现以 SqlSugarRepository<T> 为构造参数（冻结契约），
-        // DI 不做基类向上匹配，须显式注册开放泛型基类 -> Repository<T> 实现（与上行为不同 descriptor，仓储无状态可各自实例化）
-        builder.Services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
+        builder.Services.AddMainDatabase(sqlSugar);
         builder.Services.AddScoped<ApplicationRuntimeResolver>();
         builder.Services.AddScoped<ApplicationPlayerProfileService>();
         builder.Services.AddCache(); // 注册 ICache（MemoryCacheService 实现）
@@ -121,7 +117,7 @@ internal static class Program
         builder.Services.AddSingleton<PublicCallbackRouteResolver>(); // 公开 provider 回调 URL -> 分包上下文解析
         // Client API 请求期配置 Provider：依赖 IHttpContextAccessor + ISqlSugarClient，按请求读取主库配置
         builder.Services.AddScoped<IClientApiOptionsProvider, ClientApiOptionsProvider>();
-        // 广告奖励发放账本服务：依赖 Repository<T> + IClientApiOptionsProvider + HttpClient + IHttpContextAccessor
+        // 广告奖励发放账本服务：依赖 SqlSugarRepository<T> + IClientApiOptionsProvider + HttpClient + IHttpContextAccessor
         builder.Services.AddAdvertisementCallbacks();
         builder.Services.AddScoped<GameAdvertisementRewardService>();
         builder.Services.AddScoped<RemoteConfigDeliveryService>();

@@ -13,11 +13,11 @@ namespace GameFrameX.Client.Api.GameRedeemCode;
 /// </summary>
 public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
 {
-    private readonly Repository<GameRedeemCodeUseRecordEntity> _recordService;
-    private readonly Repository<GameRedeemCodeChannelEntity> _channelRepository;
-    private readonly Repository<GameRedeemCodeChannelRoleUsageEntity> _channelRoleUsageRepository;
+    private readonly SqlSugarRepository<GameRedeemCodeUseRecordEntity> _recordService;
+    private readonly SqlSugarRepository<GameRedeemCodeChannelEntity> _channelRepository;
+    private readonly SqlSugarRepository<GameRedeemCodeChannelRoleUsageEntity> _channelRoleUsageRepository;
     private readonly HttpClient _httpClientFactory;
-    private readonly Repository<GameAreaEntity> _areaRepository;
+    private readonly SqlSugarRepository<GameAreaEntity> _areaRepository;
 
     /// <summary>
     /// </summary>
@@ -29,10 +29,10 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
     /// <param name="httpClientFactory"></param>
     public GameRedeemCodeController(
         SqlSugarRepository<GameRedeemCodeEntity> service,
-        Repository<GameRedeemCodeUseRecordEntity> recordService,
-        Repository<GameRedeemCodeChannelEntity> channelRepository,
-        Repository<GameRedeemCodeChannelRoleUsageEntity> channelRoleUsageRepository,
-        Repository<GameAreaEntity> areaService,
+        SqlSugarRepository<GameRedeemCodeUseRecordEntity> recordService,
+        SqlSugarRepository<GameRedeemCodeChannelEntity> channelRepository,
+        SqlSugarRepository<GameRedeemCodeChannelRoleUsageEntity> channelRoleUsageRepository,
+        SqlSugarRepository<GameAreaEntity> areaService,
         HttpClient httpClientFactory) : base(service)
     {
         _recordService = recordService;

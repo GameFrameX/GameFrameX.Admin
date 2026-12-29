@@ -75,15 +75,15 @@ public sealed class GameUserMiscTests
         db.InitBusinessTables(typeof(GameUserLogoutRecordEntity));
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
         var dbProvider = db.MainDb;
-        var logoutRepository = new Repository<GameUserLogoutRecordEntity>(db.MainDb);
-        var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
+        var logoutRepository = new SqlSugarRepository<GameUserLogoutRecordEntity>(db.MainDb);
+        var archiveRepository = new SqlSugarRepository<GameUserArchiveEntity>(db.MainDb);
         return PlayerBusinessTestContext.Attach(new GameUserMiscController(logoutRepository, archiveRepository), db, userId);
     }
 
     private static GameUserArchiveController CreateArchiveController(ClientApiTestDb db, long userId)
     {
         var dbProvider = db.MainDb;
-        var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
+        var archiveRepository = new SqlSugarRepository<GameUserArchiveEntity>(db.MainDb);
         return PlayerBusinessTestContext.Attach(new GameUserArchiveController(archiveRepository), db, userId);
     }
 

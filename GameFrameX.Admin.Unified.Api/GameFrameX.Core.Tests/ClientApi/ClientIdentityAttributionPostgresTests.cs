@@ -543,7 +543,7 @@ public sealed class ClientIdentityAttributionPostgresTests
         var host = new HostBuilder().ConfigureWebHost(web => web.UseTestServer().ConfigureServices(services =>
         {
             services.AddLogging();
-            services.AddSingleton(database);
+            services.AddMainDatabase(database);
             var configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();
             foreach (var package in database.Queryable<GameAppPackageEntity>().ToList())
             {
@@ -559,8 +559,6 @@ public sealed class ClientIdentityAttributionPostgresTests
             services.AddScoped<IGameLoginProvider, PasswordLoginProvider>();
             services.AddScoped<IGameLoginProvider, BindingLoginProvider>();
             services.AddScoped<IGameLoginProvider, SessionLoginProvider>();
-            services.AddScoped(typeof(Repository<>));
-            services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
             services.AddHttpContextAccessor();
             services.AddScoped<ApplicationRuntimeResolver>();
             services.AddScoped<ApplicationPlayerProfileService>();

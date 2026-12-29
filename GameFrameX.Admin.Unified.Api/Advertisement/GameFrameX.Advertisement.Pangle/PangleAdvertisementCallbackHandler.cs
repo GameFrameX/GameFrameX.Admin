@@ -17,7 +17,7 @@ public sealed class PangleAdvertisementCallbackHandler : AdvertisementCallbackHa
         get { return "Pangle"; }
     }
 
-    public PangleAdvertisementCallbackHandler(Repository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public PangleAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
     {
     }
 

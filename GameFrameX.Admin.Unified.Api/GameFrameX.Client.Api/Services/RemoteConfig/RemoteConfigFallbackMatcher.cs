@@ -19,7 +19,7 @@ public class RemoteConfigFallbackMatcher : GameAppPackageFallbackMatcher<RemoteC
     /// 初始化匹配器
     /// </summary>
     public RemoteConfigFallbackMatcher(
-        Repository<GameAppRemoteConfigEntity> repository,
+        SqlSugarRepository<GameAppRemoteConfigEntity> repository,
         GameAppPackageResolver resolver)
         : base(repository, resolver)
     {

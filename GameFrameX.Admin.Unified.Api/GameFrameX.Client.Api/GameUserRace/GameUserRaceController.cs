@@ -12,13 +12,13 @@ namespace GameFrameX.Client.Api.GameUserRace;
 /// <remarks>比赛对手只从当前可信应用的存档池抽样；不足时合成，不读取其他应用档案。</remarks>
 public class GameUserRaceController : BaseController
 {
-    private readonly Repository<GameUserArchiveEntity> _archiveRepository;
+    private readonly SqlSugarRepository<GameUserArchiveEntity> _archiveRepository;
 
     /// <summary>
     ///
     /// </summary>
     /// <param name="archiveRepository">存档仓储（机器人从真实玩家档抽样）</param>
-    public GameUserRaceController(Repository<GameUserArchiveEntity> archiveRepository)
+    public GameUserRaceController(SqlSugarRepository<GameUserArchiveEntity> archiveRepository)
     {
         _archiveRepository = archiveRepository;
     }

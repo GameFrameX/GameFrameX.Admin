@@ -22,6 +22,36 @@ public sealed class SqlSugarTransactionRunner
         _sqlSugarClient = sqlSugarClient;
     }
 
+    /// <summary>在当前主库连接执行一次完整写入。嵌套调用沿用外层事务，只有事务所有者负责提交和重试。</summary>
+    public static Task<TResult> ExecuteMainAsync<TResult>(ISqlSugarClient database, Func<Task<TResult>> action,
+        Func<Exception, bool> retryable)
+    {
+        if (database.Ado.Transaction != null)
+        {
+            return action();
+        }
+
+        return OptimisticRetry.ExecuteAsync(async () =>
+        {
+            using (ParentSnapshots.BeginScope())
+            {
+                await database.Ado.BeginTranAsync();
+                try
+                {
+                    var result = await action();
+                    await ParentSnapshots.ConfirmPendingAsync(database);
+                    await database.Ado.CommitTranAsync();
+                    return result;
+                }
+                catch
+                {
+                    await database.Ado.RollbackTranAsync();
+                    throw;
+                }
+            }
+        }, retryable);
+    }
+
     /// <summary>
     /// 在事务中执行异步操作，操作完成即提交，异常时回滚。
     /// </summary>
@@ -50,32 +80,34 @@ public sealed class SqlSugarTransactionRunner
 
         await OptimisticRetry.ExecuteAsync(async () =>
         {
-            using var scope = ParentSnapshots.BeginScope();
-            var multiDatabaseClient = _sqlSugarClient.GetMultiDatabaseClient(); // SqlSugar 多库事务客户端：事务操作同步纳入全部已注册连接
-            multiDatabaseClient.BeginTran();
-            CurrentDepth.Value++;
-            try
+            using (ParentSnapshots.BeginScope())
             {
-                var shouldCommit = await action();
-                // 提交前以版本条件确认本次写入依赖的父行快照未被并发修改。
-                await ParentSnapshots.ConfirmPendingAsync(_sqlSugarClient);
-                if (shouldCommit)
+                var multiDatabaseClient = _sqlSugarClient.GetMultiDatabaseClient(); // SqlSugar 多库事务客户端：事务操作同步纳入全部已注册连接
+                multiDatabaseClient.BeginTran();
+                CurrentDepth.Value++;
+                try
                 {
-                    multiDatabaseClient.CommitTran();
+                    var shouldCommit = await action();
+                    // 提交前以版本条件确认本次写入依赖的父行快照未被并发修改。
+                    await ParentSnapshots.ConfirmPendingAsync(_sqlSugarClient);
+                    if (shouldCommit)
+                    {
+                        multiDatabaseClient.CommitTran();
+                    }
+                    else
+                    {
+                        multiDatabaseClient.RollbackTran();
+                    }
                 }
-                else
+                catch
                 {
                     multiDatabaseClient.RollbackTran();
+                    throw;
                 }
-            }
-            catch
-            {
-                multiDatabaseClient.RollbackTran();
-                throw;
-            }
-            finally
-            {
-                CurrentDepth.Value--;
+                finally
+                {
+                    CurrentDepth.Value--;
+                }
             }
 
             return true;

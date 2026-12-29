@@ -30,15 +30,25 @@ public sealed class PaymentPackageScopeTests
             source.PackageKind = PackageKindEnum.Derived;
             source.ParentPackageId = parent.Id;
             source.PlatformInheritanceMode = InheritanceModeEnum.Inherit;
-            if (scenario == "foreign") { parent.ApplicationId++; }
-            if (scenario == "multi-level") { parent.ParentPackageId = 102; }
+            if (scenario == "foreign")
+            {
+                parent.ApplicationId = fixture.SeedApplication(220, "other-application").Id;
+            }
+            if (scenario == "multi-level")
+            {
+                parent.ParentPackageId = fixture.SeedPackage(102, "ancestor").Id;
+            }
             if (scenario == "parent-off") { parent.PlatformInheritanceMode = InheritanceModeEnum.Disable; }
             if (scenario == "parent-deleted") { parent.IsDeleted = true; }
             if (scenario == "parent-disabled") { parent.IsEnabled = false; }
             if (scenario == "disabled") { source.PlatformInheritanceMode = InheritanceModeEnum.Disable; }
             if (scenario is "own-off" or "own-missing") { source.PlatformInheritanceMode = InheritanceModeEnum.Override; }
             db.Updateable(parent).ExecuteCommand();
-            db.Updateable(source).ExecuteCommand();
+            // 跨应用父链无法落库，直接把尚未持久化的候选对象交给解析器检查。
+            if (scenario != "foreign")
+            {
+                db.Updateable(source).ExecuteCommand();
+            }
             if (scenario is "other-channel" or "disabled" or "own-off")
                 { db.Insertable(new GamePaymentConfigEntity
                 {

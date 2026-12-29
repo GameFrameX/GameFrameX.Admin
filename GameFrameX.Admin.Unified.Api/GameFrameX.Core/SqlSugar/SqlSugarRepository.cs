@@ -28,20 +28,24 @@ public class SqlSugarRepository<T> : SimpleClient<T> where T : EntityBase, new()
         return await AsQueryable().Where(m => m.IsDeleted == false).FirstAsync(filter);
     }
 
-    /// <summary>
-    /// 内部更新方法，忽略空值列进行更新
-    /// </summary>
-    /// <param name="entity">基础更新输入对象</param>
-    /// <param name="cancellationToken"></param>
-    /// <returns>更新后的实体对象</returns>
-    public async Task<T> InnerUpdateAsync(T entity, CancellationToken cancellationToken = default)
+    /// <summary>仅写入指定列，保留显式清空字段的语义，并校验读取时的行版本。</summary>
+    public Task<int> UpdateColumnsWithOptimisticLockAsync(T entity, Expression<Func<T, object>> columns)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        await Context.Updateable(entity)
-                     .IgnoreColumns(m => new { m.CreatedTime, m.CreatedId, m.CreatedName, m.IsDeleted, })
-                     .IgnoreColumns(true)
-                     .ExecuteCommandWithOptLockAsync(true);
-        return entity;
+        // SqlSugar 限列更新必须显式包含版本列，否则旧快照可能重复通过版本条件。
+        if (columns.Body is not NewExpression selection || selection.Arguments.Count == 0)
+        {
+            throw new ArgumentException("请用匿名对象选择实体字段", nameof(columns));
+        }
+
+        var names = selection.Arguments.Select(argument =>
+        {
+            if (argument is not MemberExpression member || member.Expression != columns.Parameters[0])
+            {
+                throw new ArgumentException("仅允许直接选择实体字段", nameof(columns));
+            }
+            return member.Member.Name;
+        }).Append(nameof(EntityBase.RowVersion)).Distinct().ToArray();
+        return AsUpdateable(entity).UpdateColumns(names).ExecuteCommandWithOptLockAsync(true);
     }
 
     /// <summary>

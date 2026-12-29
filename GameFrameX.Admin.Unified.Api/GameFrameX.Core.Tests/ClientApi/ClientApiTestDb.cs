@@ -104,9 +104,9 @@ internal sealed class ClientApiTestDb : IDisposable
     }
 
 
-    public Repository<T> Repository<T>() where T : EntityBase, new()
+    public SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new Repository<T>(MainDb);
+        return new SqlSugarRepository<T>(MainDb);
     }
 
     public ClientApiTestDb InitBusinessTables(params Type[] tableTypes)

@@ -1,3 +1,4 @@
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Payment.Abstract;
 using System.Net;
@@ -183,7 +184,6 @@ public sealed class GameSessionLoginTests
             builder.Configuration["GameSessionLogin:701:wechatminigame"] = application.ToString();
             builder.Configuration["GameSessionLogin:701:device"] = application.ToString();
             builder.Configuration["GameSessionLogin:702:device"] = "12002";
-            builder.Services.AddScoped<GameFrameX.Core.SqlSugar.SqlSugarRepository<GameUserEntity>>(_ => database.Repository<GameUserEntity>());
             builder.Services.AddSingleton(new ApplicationPlayerProfileService(database.MainDb));
             builder.Services.AddSingleton(new GameUserPasswordService());
             builder.Services.AddSingleton<IGameLoginTicketKeyResolver>(new Keys(signing));
@@ -197,7 +197,7 @@ public sealed class GameSessionLoginTests
             builder.Configuration["GameSessionLogin:701:AreaId"] = "901";
             var transport = new RegistrationTransport();
             builder.Services.AddHttpClient(nameof(GamePlayerService)).ConfigurePrimaryHttpMessageHandler(() => transport);
-            builder.Services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
+            builder.Services.AddMainDatabase(database.MainDb);
             builder.Services.AddScoped<GamePlayerService>();
             var additional = new FixtureLoginProvider();
             builder.Services.AddGameLoginProviders();

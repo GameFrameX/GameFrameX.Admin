@@ -19,14 +19,14 @@ namespace GameFrameX.Client.Api.Integrations.Advertisement;
 public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntity>
 {
     private readonly IClientApiOptionsProvider _optionsProvider;
-    private readonly Repository<GameRoleEntity> _roleRepository;
+    private readonly SqlSugarRepository<GameRoleEntity> _roleRepository;
     private readonly GameAdvertisementRewardService _advertisementRewardService;
     private readonly IAdvertisementCallbackFactory _advertisementCallbackFactory;
 
     /// <summary>
     /// </summary>
     public GameAdWebHookController(SqlSugarRepository<GameRoleAdvertisementEntity> service,
-        Repository<GameRoleEntity> roleRepository,
+        SqlSugarRepository<GameRoleEntity> roleRepository,
         IClientApiOptionsProvider optionsProvider,
         GameAdvertisementRewardService advertisementRewardService,
         IAdvertisementCallbackFactory advertisementCallbackFactory) : base(service)

@@ -1,4 +1,4 @@
-namespace GameFrameX.Hub.Api.Dto.PackageBuildReport;
+namespace GameFrameX.Core.Service.Business;
 
 /// <summary>
 /// 打包上报输入（机器凭证驱动，分包 Id 解析应用 / 包名 / 平台 / 渠道）。

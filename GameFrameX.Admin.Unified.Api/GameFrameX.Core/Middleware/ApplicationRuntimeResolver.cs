@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.App;
 using Microsoft.AspNetCore.Http;
@@ -59,11 +60,9 @@ public sealed class ApplicationRuntimeResolver
             { throw new BadHttpRequestException("应用归属不可判定", StatusCodes.Status403Forbidden); }
         if (!await database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().AnyAsync(x => x.Id == applicationId && x.IsEnabled == true && x.IsDeleted == false))
             { throw new BadHttpRequestException("应用归属不可判定", StatusCodes.Status404NotFound); }
-        if (packageId.HasValue && !await database.Queryable<GameAppPackageEntity>().AnyAsync(x => x.Id == packageId.Value
-            && x.ApplicationId == applicationId && x.IsEnabled == true && x.IsDeleted == false))
+        if (packageId.HasValue && !await ApplicationResourceQuery.EnabledPackages(database, applicationId).AnyAsync(x => x.Id == packageId.Value))
             { throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound); }
-        if (areaId.HasValue && !await database.Queryable<GameAreaEntity>().AnyAsync(x => x.Id == areaId.Value
-            && x.ApplicationId == applicationId && x.IsEnabled == true && x.IsDeleted == false))
+        if (areaId.HasValue && !await ApplicationResourceQuery.EnabledAreas(database, applicationId).AnyAsync(x => x.Id == areaId.Value))
             { throw new BadHttpRequestException("区服归属不一致", StatusCodes.Status404NotFound); }
         return applicationId;
     }

@@ -19,7 +19,7 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
         get { return "GoogleAdMob"; }
     }
 
-    public AdMobAdvertisementCallbackHandler(Repository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public AdMobAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
     {
     }
 

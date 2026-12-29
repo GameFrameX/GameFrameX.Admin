@@ -129,7 +129,7 @@ public partial class GameAccountController
             // 更新用户的邮箱账号信息
             entity.Email = input.Email;
             entity.EmailPassword = _gameUserPasswordService.Hash(input.Password);
-            var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.Email, u.EmailPassword, }).ExecuteCommandWithOptLockAsync(true);
+            var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.Email, u.EmailPassword, });
 
             if (executeCommandAsync > 0)
             {

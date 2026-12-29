@@ -9,7 +9,7 @@ namespace GameFrameX.Client.Api.Services.RemoteConfig;
 /// </summary>
 public sealed class RemoteConfigDeliveryService
 {
-    private readonly Repository<GameAppRemoteConfigEntity> _repository;
+    private readonly SqlSugarRepository<GameAppRemoteConfigEntity> _repository;
     private readonly GameAppPackageResolver _resolver;
 
     /// <summary>
@@ -18,7 +18,7 @@ public sealed class RemoteConfigDeliveryService
     /// <param name="repository">远程配置仓储。</param>
     /// <param name="resolver">母包解析器。</param>
     public RemoteConfigDeliveryService(
-        Repository<GameAppRemoteConfigEntity> repository,
+        SqlSugarRepository<GameAppRemoteConfigEntity> repository,
         GameAppPackageResolver resolver)
     {
         _repository = repository;

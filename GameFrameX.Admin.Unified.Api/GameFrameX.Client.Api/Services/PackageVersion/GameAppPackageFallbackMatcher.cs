@@ -30,7 +30,7 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     /// <summary>
     /// 数据仓储
     /// </summary>
-    protected Repository<TEntity> Repository { get; }
+    protected SqlSugarRepository<TEntity> Repository { get; }
 
     /// <summary>
     /// 客户端包解析器
@@ -42,7 +42,7 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     /// </summary>
     /// <param name="repository">数据仓储</param>
     /// <param name="resolver">客户端包解析器</param>
-    protected GameAppPackageFallbackMatcher(Repository<TEntity> repository, GameAppPackageResolver resolver)
+    protected GameAppPackageFallbackMatcher(SqlSugarRepository<TEntity> repository, GameAppPackageResolver resolver)
     {
         Repository = repository;
         Resolver = resolver;

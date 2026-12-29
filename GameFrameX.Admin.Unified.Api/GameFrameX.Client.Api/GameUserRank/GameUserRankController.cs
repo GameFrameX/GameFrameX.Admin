@@ -29,16 +29,16 @@ public class GameUserRankController : BaseController
     /// </summary>
     private static long _groupSeq;
 
-    private readonly Repository<GameRankEntryEntity> _rankRepository;
-    private readonly Repository<GameUserArchiveEntity> _archiveRepository;
+    private readonly SqlSugarRepository<GameRankEntryEntity> _rankRepository;
+    private readonly SqlSugarRepository<GameUserArchiveEntity> _archiveRepository;
 
     /// <summary>
     ///
     /// </summary>
     /// <param name="rankRepository">排行榜条目仓储</param>
     /// <param name="archiveRepository">存档仓储（机器人从真实玩家档抽样）</param>
-    public GameUserRankController(Repository<GameRankEntryEntity> rankRepository,
-        Repository<GameUserArchiveEntity> archiveRepository)
+    public GameUserRankController(SqlSugarRepository<GameRankEntryEntity> rankRepository,
+        SqlSugarRepository<GameUserArchiveEntity> archiveRepository)
     {
         _rankRepository = rankRepository;
         _archiveRepository = archiveRepository;

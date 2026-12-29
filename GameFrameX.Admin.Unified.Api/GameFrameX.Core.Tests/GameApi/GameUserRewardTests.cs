@@ -96,7 +96,7 @@ public sealed class GameUserRewardTests
     {
         db.InitBusinessTables(typeof(GameUserRewardEntity));
         var dbProvider = db.MainDb;
-        var repository = new Repository<GameUserRewardEntity>(db.MainDb);
+        var repository = new SqlSugarRepository<GameUserRewardEntity>(db.MainDb);
         return PlayerBusinessTestContext.Attach(new GameUserRewardController(repository), db, userId);
     }
 }

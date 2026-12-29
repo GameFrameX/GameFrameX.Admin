@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game.App;
 using System.Collections.Concurrent;
 using GameFrameX.Entity.Enum;
@@ -69,8 +70,8 @@ public class GameAppPackageResolver
     public async Task<long> RequireApplicationAsync(HttpContext context, string? packageName = null, long? areaId = null)
     {
         var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context, areaId: areaId);
-        if (!string.IsNullOrWhiteSpace(packageName) && !await _database.Queryable<GameAppPackageEntity>()
-            .AnyAsync(p => p.ApplicationId == applicationId && p.PackageName == packageName && p.IsEnabled == true && p.IsDeleted == false))
+        if (!string.IsNullOrWhiteSpace(packageName) && !await ApplicationResourceQuery.EnabledPackages(_database, applicationId)
+            .AnyAsync(p => p.PackageName == packageName))
             { throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound); }
         return applicationId;
     }

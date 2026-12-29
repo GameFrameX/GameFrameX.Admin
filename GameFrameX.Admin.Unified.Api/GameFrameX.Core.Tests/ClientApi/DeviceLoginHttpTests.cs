@@ -1,3 +1,4 @@
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Client.Api.GameUser.Dto;
 using GameFrameX.Client.Api.GameUserEmail.Dto;
 using GameFrameX.Core.Bootstrap;
@@ -23,7 +24,7 @@ using Microsoft.Extensions.Options;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
-/// <summary>通过真实 HMAC、MVC 过滤器及 SQLite 验证公开标识不能替代本人会话。</summary>
+/// <summary>通过真实 HMAC、MVC 过滤器及 PostgreSQL 验证公开标识不能替代本人会话。</summary>
 public sealed class DeviceLoginHttpTests
 {
     private static long _nonce;
@@ -333,7 +334,7 @@ public sealed class DeviceLoginHttpTests
             services.AddLogging();
             services.AddSingleton<IGameAppRiskEnforcementModeResolver, EnforceSignatures>();
             services.AddSingleton<GameFrameX.Client.Api.Services.Email.IEmailSender>(new ClientApiUserEmailEndpointTests.RecordingEmailSender());
-            services.AddSingleton<global::SqlSugar.ISqlSugarClient>(db.MainDb);
+            services.AddMainDatabase(db.MainDb);
             services.AddSingleton(new ApplicationPlayerProfileService(db.MainDb));
             services.AddScoped<IGameLoginProvider, BindingLoginProvider>();
             services.AddScoped<IGameLoginProvider, PasswordLoginProvider>();
@@ -352,7 +353,6 @@ public sealed class DeviceLoginHttpTests
                 options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
                 options.Filters.Add<ApplicationRuntimeRejectionFilter>();
             }).AddApplicationPart(typeof(GameAccountController).Assembly);
-            services.AddScoped<GameFrameX.Core.SqlSugar.SqlSugarRepository<GameUserEntity>>(_ => db.Repository<GameUserEntity>());
             services.AddSingleton(db.Repository<GameUserEmailEntity>());
             services.AddSingleton(new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)));
             services.AddScoped(_ => new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()));

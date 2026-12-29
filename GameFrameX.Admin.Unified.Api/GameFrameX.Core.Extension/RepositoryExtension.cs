@@ -80,20 +80,20 @@ public static class RepositoryExtension
         return repository.Context.FakeDeleteAsync(entity);
     }
 
-    /// <summary>
-    /// 实体假删除 db.FakeDelete(entity)
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="db"></param>
-    /// <param name="entity"></param>
-    /// <returns></returns>
-    public static Task<int> FakeDeleteAsync<T>(this ISqlSugarClient db, T entity) where T : EntityBase, new()
+    /// <summary>软删除单行并推进版本。应用业务可附加写入时的归属条件。</summary>
+    public static Task<int> FakeDeleteAsync<T>(this ISqlSugarClient db, T entity,
+        Expression<Func<T, bool>>? ownership = null) where T : EntityBase, new()
     {
-        return db.Updateable(entity).AS().ReSetValue(x => { x.IsDeleted = true; })
-                 .IgnoreColumns(true)
-                 .EnableDiffLogEvent() // 记录差异日志
-                 .UpdateColumns(x => new { x.IsDeleted, x.UpdateTime, x.UpdatedId, }) // 允许更新的字段-AOP拦截自动设置UpdateTime、UpdatedId
-                 .ExecuteCommandWithOptLockAsync(true);
+        var update = db.Updateable(entity).AS().ReSetValue(row => { row.IsDeleted = true; })
+            .Where(row => row.Id == entity.Id && row.IsDeleted == false)
+            .IgnoreColumns(true).EnableDiffLogEvent()
+            .UpdateColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId, row.RowVersion });
+        if (ownership != null)
+        {
+            update = update.Where(ownership);
+        }
+
+        return update.ExecuteCommandWithOptLockAsync(true);
     }
 
     /// <summary>

@@ -81,29 +81,11 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     }
 
     /// <summary>应用归属写入及其 hooks 共用事务；外层事务由调用者负责提交或回滚。自持事务遇版本冲突时回滚后重试。</summary>
-    protected async Task<TResult> InMutationTransactionAsync<TResult>(Func<Task<TResult>> mutation)
+    protected Task<TResult> InMutationTransactionAsync<TResult>(Func<Task<TResult>> mutation)
     {
-        var ownsTransaction = (HasDirectApplicationOwnership || HasParentApplicationOwnership) && Repository.Context.Ado.Transaction == null;
-        if (!ownsTransaction) { return await mutation(); }
-
-        return await OptimisticRetry.ExecuteAsync(async () =>
-        {
-            using var scope = ParentSnapshots.BeginScope();
-            await Repository.Context.Ado.BeginTranAsync();
-            try
-            {
-                var result = await mutation();
-                // 提交前以版本条件确认本次写入依赖的父行快照未被并发修改。
-                await ParentSnapshots.ConfirmPendingAsync(Repository.Context);
-                await Repository.Context.Ado.CommitTranAsync();
-                return result;
-            }
-            catch
-            {
-                await Repository.Context.Ado.RollbackTranAsync();
-                throw;
-            }
-        }, OptimisticRetry.IsVersionConflict);
+        return HasDirectApplicationOwnership || HasParentApplicationOwnership
+            ? SqlSugarTransactionRunner.ExecuteMainAsync(Repository.Context, mutation, OptimisticRetry.IsVersionConflict)
+            : mutation();
     }
 
     protected BaseService(SqlSugarRepository<T> repository)
@@ -175,18 +157,14 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         {
             var entity = await RequireMutationEntityAsync(input.Id, applicationId);
             entity.RowVersion = input.RowVersion ?? entity.RowVersion;
-            if (!applicationId.HasValue)
+            var ownership = HasDirectApplicationOwnership && applicationId.HasValue
+                ? ApplicationCondition(applicationId.Value)
+                : null;
+            var rows = await Repository.Context.FakeDeleteAsync(entity, ownership);
+            if (applicationId.HasValue && rows != 1)
             {
-                await Repository.FakeDeleteAsync(entity);
-                return true;
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             }
-            var update = Repository.Context.Updateable(entity).AS().ReSetValue(row => { row.IsDeleted = true; })
-                .Where(row => row.Id == entity.Id && row.IsDeleted == false)
-                .IgnoreColumns(true).EnableDiffLogEvent()
-                .UpdateColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId, });
-            if (HasDirectApplicationOwnership) { update = update.Where(ApplicationCondition(applicationId.Value)); }
-            var rows = await update.ExecuteCommandWithOptLockAsync(true);
-            if (rows != 1) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
             return true;
         });
     }

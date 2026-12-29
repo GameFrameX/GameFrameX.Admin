@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.AppScope;
 using GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.Dto;
@@ -155,15 +156,9 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
         var normalizedPackage = package?.Trim() ?? string.Empty;
         var normalizedLanguage = language?.Trim() ?? string.Empty;
         var normalizedAssetPackageName = assetPackageName?.Trim() ?? string.Empty;
-        var exists = await Repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false)
-                                     .Where(u => u.ApplicationId == applicationId)
-                                     .Where(u => u.Channel == normalizedChannel
-                                                 && u.Platform == normalizedPlatform
-                                                 && u.AppVersion == normalizedAppVersion
-                                                 && u.Package == normalizedPackage
-                                                 && u.Language == normalizedLanguage
-                                                 && u.AssetPackageName == normalizedAssetPackageName)
-                                     .AnyAsync();
+        var exists = await PackageVersionQuery.Assets(Repository.AsQueryable().ClearFilter(), applicationId,
+                normalizedPackage, normalizedAppVersion, normalizedLanguage, normalizedAssetPackageName)
+            .AnyAsync(u => u.Channel == normalizedChannel && u.Platform == normalizedPlatform);
         if (exists)
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);

@@ -146,7 +146,7 @@ public sealed class GameUserRaceTests
         {
             db.InitBusinessTables(typeof(GameUserArchiveEntity));
             var dbProvider = db.MainDb;
-            var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
+            var archiveRepository = new SqlSugarRepository<GameUserArchiveEntity>(db.MainDb);
             var archiveController = new GameUserArchiveController(archiveRepository);
             PlayerBusinessTestContext.Attach(archiveController, db, 9101);
             await archiveController.Upload(MakeUpload(9101, "real_a", "icon_a"));
@@ -187,7 +187,7 @@ public sealed class GameUserRaceTests
     {
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
         var dbProvider = db.MainDb;
-        var archiveRepository = new Repository<GameUserArchiveEntity>(db.MainDb);
+        var archiveRepository = new SqlSugarRepository<GameUserArchiveEntity>(db.MainDb);
         return PlayerBusinessTestContext.Attach(new GameUserRaceController(archiveRepository), db, 6001);
     }
 

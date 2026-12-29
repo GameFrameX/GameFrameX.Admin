@@ -176,9 +176,9 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
     private static AdvertisementCallbackConfigService CreateConfigService(ClientApiTestDb db)
     {
         return new AdvertisementCallbackConfigService(
-            new Repository<AdvertisementCallbackConfigEntity>(db.MainDb),
+            new SqlSugarRepository<AdvertisementCallbackConfigEntity>(db.MainDb),
             new AdvertisementCallbackConfigSchemaProvider(),
-            new Repository<Entity.Business.Game.App.GameAppPackageEntity>(db.MainDb));
+            new SqlSugarRepository<Entity.Business.Game.App.GameAppPackageEntity>(db.MainDb));
     }
 
     private static void InsertConfig(ClientApiTestDb db, long id, long packageId, string signingSecret)

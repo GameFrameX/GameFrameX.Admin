@@ -1,9 +1,8 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Middleware;
-using GameFrameX.Entity.Business.Game;
-using GameFrameX.Entity.Business.Game.App;
 using Microsoft.AspNetCore.Mvc;
 using SqlSugar;
 
@@ -51,15 +50,13 @@ internal static class PaymentPackageScope
         // 应用可信：缺可信上下文或应用不可用按归属不可判定拒绝（403/404）。
         var applicationId = await new ApplicationRuntimeResolver(database).RequireAsync(context);
         // 分包归属：存在、启用、未删除且属于该应用；不成立即包身份不可信。
-        if (!await database.Queryable<GameAppPackageEntity>()
-                .AnyAsync(x => x.Id == packageId && x.ApplicationId == applicationId && x.IsEnabled == true && x.IsDeleted == false))
+        if (!await ApplicationResourceQuery.EnabledPackages(database, applicationId).AnyAsync(x => x.Id == packageId))
         {
             return null;
         }
 
         // 区服归属：区服必须属于该应用。
-        if (areaId.HasValue && !await database.Queryable<GameAreaEntity>()
-                .AnyAsync(x => x.Id == areaId.Value && x.ApplicationId == applicationId && x.IsEnabled == true && x.IsDeleted == false))
+        if (areaId.HasValue && !await ApplicationResourceQuery.EnabledAreas(database, applicationId).AnyAsync(x => x.Id == areaId.Value))
         {
             throw new BadHttpRequestException("区服归属不一致", StatusCodes.Status404NotFound);
         }

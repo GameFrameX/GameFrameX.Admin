@@ -52,7 +52,7 @@ internal sealed class LegacyAdminTestDatabase : IDisposable
     }
 
     public void InitBusinessTables(params Type[] types) => MainDb.CodeFirst.InitTables(types);
-    public Repository<T> Repository<T>() where T : EntityBase, new() => new(MainDb);
+    public SqlSugarRepository<T> Repository<T>() where T : EntityBase, new() => new(MainDb);
 
     private void Grant(string route)
     {

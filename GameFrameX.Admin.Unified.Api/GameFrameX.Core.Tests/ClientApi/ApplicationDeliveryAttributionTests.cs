@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.SqlSugar;
 using System.Net;
 using System.Net.Http.Json;
@@ -33,7 +34,6 @@ using GameFrameX.Entity.Business.Game.FeatureSwitch;
 using GameFrameX.Entity.Business.Game.Release;
 using GameFrameX.Entity.Business.Game.RemoteConfig;
 using GameFrameX.Hub.Api.Controllers;
-using GameFrameX.Hub.Api.Dto.PackageBuildReport;
 using GameFrameX.Hub.Api.Middleware;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -113,7 +113,9 @@ public sealed class ApplicationDeliveryAttributionTests
             var child = db.MainDb.Queryable<GameAppPackageEntity>().Single(p => p.Id == 11);
             child.ParentPackageId = master.Id;
             child.PlatformInheritanceMode = GameFrameX.Entity.Enum.InheritanceModeEnum.Inherit;
-            db.MainDb.Updateable(child).ExecuteCommand();
+            var violation = Assert.Throws<Npgsql.PostgresException>(() => db.MainDb.Updateable(child).ExecuteCommand());
+            Assert.Equal(Npgsql.PostgresErrorCodes.ForeignKeyViolation, violation.SqlState);
+            Assert.Equal("fk_business_parent_package_id", violation.ConstraintName);
             var resolver = new GameAppPackageResolver(db.MainDb);
             Assert.Equal("pkg-a", resolver.Resolve("pkg-a"));
             db.SeedPackage(33, "pkg-a", 220);
@@ -179,7 +181,7 @@ public sealed class ApplicationDeliveryAttributionTests
     [Theory]
     [InlineData("asset")]
     [InlineData("release")]
-    public async Task Hub_HttpHmac_ReportRetryIsOwned_CrossPackageUnknownOwnerAndReplayFail(string reportType)
+    public async Task Hub_HttpHmac_ReportRetryIsOwned_CrossPackageRetiredOwnerAndReplayFail(string reportType)
     {
         using (var db = Fixture())
         {
@@ -254,6 +256,10 @@ public sealed class ApplicationDeliveryAttributionTests
             db.MainDb.Insertable(new ApplicationEntity { Id = owner, Code = package, Name = package, IsEnabled = true, IsDeleted = false }).ExecuteCommand();
             db.SeedPackage(id, package, owner);
         }
+        // 外键禁止悬空凭证。保留关联行，模拟凭证签发后应用退场。
+        var retired = db.SeedApplication(999, "retired-owner");
+        retired.IsDeleted = true;
+        db.MainDb.Updateable(retired).ExecuteCommand();
         return db;
     }
 
@@ -270,9 +276,7 @@ public sealed class ApplicationDeliveryAttributionTests
 
     private static TestServer Client(ClientApiTestDb db) => new(new WebHostBuilder().ConfigureServices(services =>
     {
-        services.AddSingleton<ISqlSugarClient>(db.MainDb);
-        services.AddScoped(typeof(Repository<>));
-        services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
+        services.AddMainDatabase(db.MainDb);
         services.AddSingleton<GameAppPackageResolver>();
         services.AddScoped<IFallbackMatcher<GameAppVersionRequest, GameAppReleaseVersionEntity>, AppVersionFallbackMatcher>();
         services.AddScoped<IFallbackMatcher<AssetPackageVersionRequest, GameAppAssetPackageVersionEntity>, AssetPackageVersionFallbackMatcher>();
@@ -288,7 +292,9 @@ public sealed class ApplicationDeliveryAttributionTests
 
     private static TestServer Hub(ClientApiTestDb db) => new(new WebHostBuilder().ConfigureServices(services =>
     {
-        services.AddSingleton<ISqlSugarClient>(db.MainDb); services.AddScoped(typeof(Repository<>)); services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
+        services.AddMainDatabase(db.MainDb);
+        services.AddScoped<ApplicationRuntimeResolver>();
+        services.AddScoped<PackageBuildReportService>();
         services.AddScoped<FeatureSwitchDeliveryResolver>(); services.AddSingleton(new SystemCacheService(new MemoryCacheService(), Options.Create(new CacheOptions())));
         services.AddControllers(options =>
         {

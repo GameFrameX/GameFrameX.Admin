@@ -208,18 +208,18 @@ public sealed class GameUserRankTests
         return PlayerBusinessTestContext.Attach(new GameUserRankController(CreateRankRepository(db), CreateArchiveRepository(db)), db, userId);
     }
 
-    private static Repository<GameRankEntryEntity> CreateRankRepository(ClientApiTestDb db)
+    private static SqlSugarRepository<GameRankEntryEntity> CreateRankRepository(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameRankEntryEntity));
         var dbProvider = db.MainDb;
-        return new Repository<GameRankEntryEntity>(db.MainDb);
+        return new SqlSugarRepository<GameRankEntryEntity>(db.MainDb);
     }
 
-    private static Repository<GameUserArchiveEntity> CreateArchiveRepository(ClientApiTestDb db)
+    private static SqlSugarRepository<GameUserArchiveEntity> CreateArchiveRepository(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
         var dbProvider = db.MainDb;
-        return new Repository<GameUserArchiveEntity>(db.MainDb);
+        return new SqlSugarRepository<GameUserArchiveEntity>(db.MainDb);
     }
 
     private static GameUserRankJoinRequest MakeJoin(long userId, long token, int rankType = 1, string configKey = "bakeout", long configId = 101)

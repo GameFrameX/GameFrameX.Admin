@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Hub.Api.Middleware;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Middleware;
@@ -52,12 +53,9 @@ internal static class Program
         var mainDbConfig = HostMainDbConnectionResolver.ResolveForStartup(builder.Configuration);
         var sqlSugar = SqlSugarClientConfig.AddSqlSugarClientService(mainDbConfig, HubUserAuditHandler.Handle(httpContextAccessor));
 
-        builder.Services.AddSingleton<ISqlSugarClient>(sqlSugar); // 主库
-        builder.Services.AddScoped(typeof(Repository<>)); // 仓储（主库）
-        // 基类服务面：FeatureSwitchDeliveryResolver 等共享实现以 SqlSugarRepository<T> 为构造参数（冻结契约），
-        // DI 不做基类向上匹配，须显式注册开放泛型基类 -> Repository<T> 实现（与上行为不同 descriptor，仓储无状态可各自实例化）
-        builder.Services.AddScoped(typeof(SqlSugarRepository<>), typeof(Repository<>));
+        builder.Services.AddMainDatabase(sqlSugar);
         builder.Services.AddScoped<ApplicationRuntimeResolver>();
+        builder.Services.AddScoped<PackageBuildReportService>();
         builder.Services.AddScoped<ApplicationPlayerProfileService>();
         // 活动/功能开关投放解析器（共享实现，依赖 Scoped 仓储，FeatureSwitchSync 端点消费）
         builder.Services.AddScoped<GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResolver>();

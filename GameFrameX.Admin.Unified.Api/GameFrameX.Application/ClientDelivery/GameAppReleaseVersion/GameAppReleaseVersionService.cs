@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.AppScope;
 using GameFrameX.Application.ClientDelivery.GameAppReleaseVersion.Dto;
@@ -82,14 +83,9 @@ public class GameAppReleaseVersionService : GenericCrudService<Entity.Business.G
         var normalizedAppVersion = appVersion?.Trim() ?? string.Empty;
         var normalizedPackage = package?.Trim() ?? string.Empty;
         var normalizedLanguage = language?.Trim() ?? string.Empty;
-        var query = Repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false)
-                              .Where(u => u.ApplicationId == applicationId)
-                              .Where(u => u.Channel == normalizedChannel
-                                          && u.Platform == normalizedPlatform
-                                          && u.OldVersion == normalizedOldVersion
-                                          && u.AppVersion == normalizedAppVersion
-                                          && u.Package == normalizedPackage
-                                          && u.Language == normalizedLanguage);
+        var query = PackageVersionQuery.Releases(Repository.AsQueryable().ClearFilter(), applicationId,
+                normalizedPackage, normalizedAppVersion, normalizedLanguage)
+            .Where(u => u.Channel == normalizedChannel && u.Platform == normalizedPlatform && u.OldVersion == normalizedOldVersion);
         if (excludeId.HasValue)
         {
             var id = excludeId.Value;

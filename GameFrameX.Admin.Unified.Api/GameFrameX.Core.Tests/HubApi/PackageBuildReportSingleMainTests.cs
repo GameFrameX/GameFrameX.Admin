@@ -1,8 +1,9 @@
+using GameFrameX.Core.Middleware;
+using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Entity.Business.Game.Release;
 using GameFrameX.Hub.Api.Controllers;
-using GameFrameX.Hub.Api.Dto.PackageBuildReport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -73,8 +74,9 @@ public sealed class PackageBuildReportSingleMainTests
 
     private static PackageBuildReportController CreateController(ClientApiTestDb database)
     {
-        var controller = new PackageBuildReportController(database.Repository<GameAppPackageEntity>(),
-            database.Repository<GameAppAssetPackageVersionEntity>(), database.Repository<GameAppReleaseVersionEntity>())
+        var controller = new PackageBuildReportController(new ApplicationRuntimeResolver(database.MainDb),
+            new PackageBuildReportService(database.Repository<GameAppPackageEntity>(),
+                database.Repository<GameAppAssetPackageVersionEntity>(), database.Repository<GameAppReleaseVersionEntity>()))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

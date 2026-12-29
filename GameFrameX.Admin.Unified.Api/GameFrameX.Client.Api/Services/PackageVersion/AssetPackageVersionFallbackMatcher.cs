@@ -17,7 +17,7 @@ public class AssetPackageVersionFallbackMatcher : GameAppPackageFallbackMatcher<
     /// 初始化匹配器
     /// </summary>
     public AssetPackageVersionFallbackMatcher(
-        Repository<GameAppAssetPackageVersionEntity> repository,
+        SqlSugarRepository<GameAppAssetPackageVersionEntity> repository,
         GameAppPackageResolver resolver)
         : base(repository, resolver)
     {

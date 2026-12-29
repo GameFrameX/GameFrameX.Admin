@@ -19,12 +19,18 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 public sealed class SqlSugarRepositoryDiResolutionTests : IDisposable
 {
     private readonly SqlSugarScope _client;
-    private readonly List<string> _dbPaths = new();
+    private readonly PostgresTestDatabase _database;
 
     public SqlSugarRepositoryDiResolutionTests()
     {
         SqlSugarCache.Configure(new FakeCache());
-        var mainConfig = CreateConfig();
+        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "repository_resolution"))
+        {
+            throw new InvalidOperationException(reason);
+        }
+        _database = database!;
+        var mainConfig = _database.BuildDbConfig(SqlSugarConst.MainConfigId, false);
+        SqlSugarSetup.SetDbConfig(mainConfig);
         _client = new SqlSugarScope(new List<ConnectionConfig> { mainConfig, });
         SqlSugarSetup.InitDatabase(_client, mainConfig, new[]
         {
@@ -45,6 +51,7 @@ public sealed class SqlSugarRepositoryDiResolutionTests : IDisposable
         {
             var systemUserRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemUserEntity>>();
 
+            Assert.Same(systemUserRepository, Assert.Single(scope.ServiceProvider.GetServices<SqlSugarRepository<SystemUserEntity>>()));
             Assert.NotNull(systemUserRepository.Context);
             Assert.Equal(SqlSugarConst.MainConfigId, systemUserRepository.Context.CurrentConnectionConfig.ConfigId.ToString());
             // 建表后查询可用（空表 Count == 0），证明连接落在主库的 system_user 物理表。
@@ -54,9 +61,9 @@ public sealed class SqlSugarRepositoryDiResolutionTests : IDisposable
 
     private IServiceCollection BuildServices()
     {
-        return new ServiceCollection()
-               .AddSingleton<ISqlSugarClient>(_client)
-               .AddScoped(typeof(SqlSugarRepository<>))
+        var services = new ServiceCollection();
+        services.AddMainDatabase(_client);
+        return services
                .AddSingleton<IHttpContextAccessor>(new HttpContextAccessor())
                .AddSingleton<ICache>(new FakeCache())
                .AddSingleton<IOptions<CacheOptions>>(Options.Create(new CacheOptions()))
@@ -64,37 +71,9 @@ public sealed class SqlSugarRepositoryDiResolutionTests : IDisposable
                ;
     }
 
-    private DbConnectionConfig CreateConfig()
-    {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_c276_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
-        var config = new DbConnectionConfig
-        {
-            ConfigId = SqlSugarConst.MainConfigId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            IsAutoCloseConnection = true,
-            DbSettings = new DbSettings { EnableInitDb = true, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false, },
-        };
-        SqlSugarSetup.SetDbConfig(config);
-        return config;
-    }
-
     public void Dispose()
     {
         _client.Dispose();
-        foreach (var dbPath in _dbPaths)
-        {
-            try
-            {
-                File.Delete(dbPath);
-            }
-            catch (IOException)
-            {
-                // 临时文件清理失败不影响测试结果
-            }
-        }
+        _database.Dispose();
     }
 }

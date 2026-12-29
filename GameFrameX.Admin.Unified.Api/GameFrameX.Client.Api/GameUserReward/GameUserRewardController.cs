@@ -12,13 +12,13 @@ namespace GameFrameX.Client.Api.GameUserReward;
 /// <remarks>奖励键及领取 token 仅在当前应用和本人范围内判定，跨应用同名奖励互不影响。</remarks>
 public class GameUserRewardController : BaseController
 {
-    private readonly Repository<GameUserRewardEntity> _rewardRepository;
+    private readonly SqlSugarRepository<GameUserRewardEntity> _rewardRepository;
 
     /// <summary>
     ///
     /// </summary>
     /// <param name="rewardRepository">奖励记录仓储</param>
-    public GameUserRewardController(Repository<GameUserRewardEntity> rewardRepository)
+    public GameUserRewardController(SqlSugarRepository<GameUserRewardEntity> rewardRepository)
     {
         _rewardRepository = rewardRepository;
     }

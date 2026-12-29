@@ -50,7 +50,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
     private FeatureSwitchSyncController CreateController(out ISqlSugarClient mainDb, bool includeContext = true)
     {
         var provider = _mainDb;
-        var repository = new Repository<GameAppFeatureSwitchEntity>(_mainDb);
+        var repository = new SqlSugarRepository<GameAppFeatureSwitchEntity>(_mainDb);
         mainDb = provider;
         var controller = new FeatureSwitchSyncController(new FeatureSwitchDeliveryResolver(repository));
         var context = new DefaultHttpContext();

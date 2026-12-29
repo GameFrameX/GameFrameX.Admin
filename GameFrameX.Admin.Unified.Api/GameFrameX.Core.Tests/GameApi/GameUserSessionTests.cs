@@ -98,6 +98,9 @@ public sealed class GameUserSessionTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreateRepository<GameOrderEntity>(db);
+            db.SeedPackage(6001, "session-package", FixtureApplicationId);
+            db.SeedAreaClassify(6010, FixtureApplicationId);
+            db.SeedArea(6011, 6010);
             await repository.InsertAsync(MakeOrder(8004, "pay_t1", (int)OrderStatusEnum.Shipped, 660));
             await repository.InsertAsync(MakeOrder(8004, "pay_t2", (int)OrderStatusEnum.Unpaid, 990));
             await repository.InsertAsync(MakeOrder(8005, "pay_t3", (int)OrderStatusEnum.Shipped, 500));
@@ -275,14 +278,13 @@ public sealed class GameUserSessionTests
         return controller;
     }
 
-    private static Repository<T> CreateRepository<T>(ClientApiTestDb db) where T : GameFrameX.Foundation.Orm.Entity.EntityBase, new()
+    private static SqlSugarRepository<T> CreateRepository<T>(ClientApiTestDb db) where T : GameFrameX.Foundation.Orm.Entity.EntityBase, new()
     {
         db.InitBusinessTables(typeof(T));
         db.InitBusinessTables(typeof(ApplicationEntity));
         if (!db.MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == FixtureApplicationId))
             { db.SeedApplication(FixtureApplicationId, "session-fixture"); }
-        var dbProvider = db.MainDb;
-        return new Repository<T>(db.MainDb);
+        return new SqlSugarRepository<T>(db.MainDb);
     }
 
     private static GameUserSessionLoginRequest MakeLogin(long userId, string deviceModel = "SM-G991B")
@@ -365,7 +367,9 @@ public sealed class GameUserSessionTests
             ApplicationId = FixtureApplicationId,
             AccountId = userId.ToString(),
             PlayerId = userId.ToString(),
-            AreaId = 0,
+            AreaId = 6011,
+            SourcePackageId = 6001,
+            EffectivePackageId = 6001,
             OrderId = orderId,
             Sku = 0,
             ProductId = "sku.gold",

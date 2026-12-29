@@ -7,24 +7,22 @@ using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
 using SqlSugar;
-using ClientRepository = GameFrameX.Core.SqlSugar.Repository<GameFrameX.Core.Tests.SqlSugar.OptimisticTestEntity>;
-using HubRepository = GameFrameX.Core.SqlSugar.Repository<GameFrameX.Core.Tests.SqlSugar.OptimisticTestEntity>;
 
 namespace GameFrameX.Core.Tests.SqlSugar;
 
 public sealed class OptimisticConcurrencyTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"optimistic_concurrency_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _database;
     private readonly SqlSugarScope _db;
 
     public OptimisticConcurrencyTests()
     {
-        var config = new ConnectionConfig
+        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "optimistic_concurrency"))
         {
-            ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
+            throw new InvalidOperationException(reason);
+        }
+        _database = database!;
+        var config = _database.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
         _db.CodeFirst.InitTables(typeof(GameGoodsEntity), typeof(OptimisticTestEntity));
@@ -104,26 +102,50 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     }
 
     [Fact]
-    public async Task ClientApiRepository_WhenSnapshotsConflict_RejectsSecondWrite()
+    public async Task SelectedColumns_WhenSnapshotsConflict_RejectsSecondWrite()
     {
         await SeedTestEntityAsync(2);
-        var repository = new ClientRepository(_db);
+        var repository = new SqlSugarRepository<OptimisticTestEntity>(_db);
         var firstSnapshot = await _db.Queryable<OptimisticTestEntity>().InSingleAsync(2);
         var secondSnapshot = await _db.Queryable<OptimisticTestEntity>().InSingleAsync(2);
         firstSnapshot.Value = "client-first";
         secondSnapshot.Value = "client-second";
 
-        await repository.InnerUpdateAsync(firstSnapshot);
-        await Assert.ThrowsAsync<VersionExceptions>(() => repository.InnerUpdateAsync(secondSnapshot));
+        await repository.UpdateColumnsWithOptimisticLockAsync(firstSnapshot, row => new { row.Value });
+        await Assert.ThrowsAsync<VersionExceptions>(() => repository.UpdateColumnsWithOptimisticLockAsync(secondSnapshot, row => new { row.Value }));
 
         Assert.Equal("client-first", (await _db.Queryable<OptimisticTestEntity>().InSingleAsync(2)).Value);
     }
 
     [Fact]
-    public async Task HubApiRepository_WhenSnapshotsConflict_RejectsSecondWrite()
+    public async Task AccountBinding_UpdatesOnlySelectedFieldsAndRejectsStaleClears()
+    {
+        using (var fixture = new GameFrameX.Core.Tests.ClientApi.ClientApiTestDb())
+        {
+            var user = fixture.SeedUser(310, "binding-test", email: "before@example.test");
+            var repository = fixture.Repository<GameUserEntity>();
+            var current = await repository.GetAsync(row => row.Id == user.Id);
+            var stale = await repository.GetAsync(row => row.Id == user.Id);
+            current.Email = "after@example.test";
+            current.EmailPassword = "new-value";
+            current.UserName = "unselected";
+            await repository.UpdateColumnsWithOptimisticLockAsync(current, row => new { row.Email, row.EmailPassword });
+            stale.Email = string.Empty;
+            await Assert.ThrowsAsync<VersionExceptions>(() =>
+                repository.UpdateColumnsWithOptimisticLockAsync(stale, row => new { row.Email }));
+
+            var persisted = await repository.GetAsync(row => row.Id == user.Id);
+            Assert.Equal(current.Email, persisted.Email);
+            Assert.Equal(current.EmailPassword, persisted.EmailPassword);
+            Assert.Equal(user.UserName, persisted.UserName);
+        }
+    }
+
+    [Fact]
+    public async Task FullUpdate_WhenSnapshotsConflict_RejectsSecondWrite()
     {
         await SeedTestEntityAsync(3);
-        var repository = new HubRepository(_db);
+        var repository = new SqlSugarRepository<OptimisticTestEntity>(_db);
         var firstSnapshot = await _db.Queryable<OptimisticTestEntity>().InSingleAsync(3);
         var secondSnapshot = await _db.Queryable<OptimisticTestEntity>().InSingleAsync(3);
         firstSnapshot.Value = "hub-first";
@@ -136,6 +158,21 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     }
 
     [Fact]
+    public async Task MainTransaction_NestedWriteRollsBackWithOuterOperation()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => SqlSugarTransactionRunner.ExecuteMainAsync<int>(_db, async () =>
+        {
+            await SqlSugarTransactionRunner.ExecuteMainAsync(_db, async () =>
+            {
+                await SeedTestEntityAsync(7);
+                return true;
+            }, OptimisticRetry.IsVersionConflict);
+            throw new InvalidOperationException("abort");
+        }, OptimisticRetry.IsVersionConflict));
+        Assert.False(await _db.Queryable<OptimisticTestEntity>().AnyAsync(row => row.Id == 7));
+    }
+
+    [Fact]
     public async Task DeleteAsync_WithoutRowVersion_SoftDeletesUsingCurrentVersion()
     {
         await SeedTestEntityAsync(4);
@@ -145,6 +182,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
 
         var persisted = await _db.Queryable<OptimisticTestEntity>().InSingleAsync(4);
         Assert.True(persisted.IsDeleted);
+        Assert.NotEqual(0, persisted.RowVersion);
     }
 
     [Fact]
@@ -191,10 +229,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _database.Dispose();
     }
 
     private sealed class DeleteTestService : BaseService<OptimisticTestEntity>

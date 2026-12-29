@@ -28,10 +28,10 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 {
     private readonly HttpClient _httpClientFactory;
 
-    private readonly Repository<GameRoleEntity> _roleService;
-    private readonly Repository<GameAreaEntity> _areaService;
-    private readonly Repository<GameOrderEntity> _gameOrderEntity;
-    private readonly Repository<SystemConfigEntity> _systemConfigService;
+    private readonly SqlSugarRepository<GameRoleEntity> _roleService;
+    private readonly SqlSugarRepository<GameAreaEntity> _areaService;
+    private readonly SqlSugarRepository<GameOrderEntity> _gameOrderEntity;
+    private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigService;
     private readonly FulfillmentIntentService _fulfillmentIntents;
     private readonly FulfillmentDispatcher _fulfillmentDispatcher;
     private readonly PurchaseOrderPaymentService _paymentService;
@@ -59,10 +59,10 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     public GameWebShopController(
         HttpClient httpClientFactory,
         SqlSugarRepository<GameWebShopEntity> service,
-        Repository<GameRoleEntity> roleService,
-        Repository<GameAreaEntity> areaService,
-        Repository<GameOrderEntity> gameOrderEntity,
-        Repository<SystemConfigEntity> systemConfigService,
+        SqlSugarRepository<GameRoleEntity> roleService,
+        SqlSugarRepository<GameAreaEntity> areaService,
+        SqlSugarRepository<GameOrderEntity> gameOrderEntity,
+        SqlSugarRepository<SystemConfigEntity> systemConfigService,
         FulfillmentIntentService fulfillmentIntents,
         FulfillmentDispatcher fulfillmentDispatcher,
         PurchaseOrderPaymentService paymentService,

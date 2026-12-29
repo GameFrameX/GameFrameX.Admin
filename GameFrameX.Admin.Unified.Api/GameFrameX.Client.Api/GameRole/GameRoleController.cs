@@ -23,7 +23,7 @@ public class GameRoleController : BaseController<GameRoleEntity>
     private readonly HttpClient _httpClientFactory;
     private readonly ClientApiTokenIssuer _clientApiTokenIssuer;
     private readonly GameLoginTicketIssuer _gameLoginTicketIssuer;
-    private readonly Repository<GameAreaEntity> _areaService;
+    private readonly SqlSugarRepository<GameAreaEntity> _areaService;
 
     /// <summary>
     /// </summary>
@@ -34,7 +34,7 @@ public class GameRoleController : BaseController<GameRoleEntity>
     /// <param name="areaService"></param>
     public GameRoleController(HttpClient httpClientFactory,
         SqlSugarRepository<GameRoleEntity> service,
-        Repository<GameAreaEntity> areaService,
+        SqlSugarRepository<GameAreaEntity> areaService,
         ClientApiTokenIssuer clientApiTokenIssuer,
         GameLoginTicketIssuer gameLoginTicketIssuer) : base(service)
     {

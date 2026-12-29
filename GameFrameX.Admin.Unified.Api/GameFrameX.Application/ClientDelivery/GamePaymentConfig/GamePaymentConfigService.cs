@@ -287,7 +287,8 @@ public class GamePaymentConfigService
 
     private async Task ValidateScopeAsync(long? packageId, long applicationId)
     {
-        if (packageId.HasValue && !await _packageRepository.IsAnyAsync(u => u.Id == packageId.Value && u.ApplicationId == applicationId && u.IsEnabled == true && u.PlatformInheritanceMode == GameFrameX.Entity.Enum.InheritanceModeEnum.Override))
+        if (packageId.HasValue && !await ApplicationResourceQuery.EnabledPackages(_packageRepository.Context, applicationId)
+                .AnyAsync(u => u.Id == packageId.Value && u.PlatformInheritanceMode == GameFrameX.Entity.Enum.InheritanceModeEnum.Override))
         {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }

@@ -31,7 +31,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 {
     private readonly ClientApiTokenIssuer _clientApiTokenIssuer;
     private readonly ClientApiSessionKeyIssuer _clientApiSessionKeyIssuer;
-    private readonly Repository<GameUserEmailEntity> _gameUserEmailService;
+    private readonly SqlSugarRepository<GameUserEmailEntity> _gameUserEmailService;
     private readonly GameUserPasswordService _gameUserPasswordService;
 
 
@@ -40,7 +40,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
     public GameAccountController(SqlSugarRepository<GameUserEntity> service, ClientApiTokenIssuer clientApiTokenIssuer,
         ClientApiSessionKeyIssuer clientApiSessionKeyIssuer,
-        Repository<GameUserEmailEntity> gameUserEmailService,
+        SqlSugarRepository<GameUserEmailEntity> gameUserEmailService,
         GameUserPasswordService gameUserPasswordService) : base(service)
     {
         _clientApiTokenIssuer = clientApiTokenIssuer;
@@ -133,7 +133,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
         // 更新用户的账号信息
         entity.WeChatId = input.WeChatId;
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.WeChatId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.WeChatId, });
 
         if (executeCommandAsync > 0)
         {
@@ -180,7 +180,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
         // 清除账号信息
         entity.WeChatId = null;
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.WeChatId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.WeChatId, });
 
         if (executeCommandAsync > 0)
         {
@@ -224,7 +224,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
         // 更新用户的账号信息
         entity.QqId = input.QQId;
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { QQId = u.QqId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { QQId = u.QqId, });
 
         if (executeCommandAsync > 0)
         {
@@ -272,7 +272,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
         // 清除账号信息
         entity.QqId = null;
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { QQId = u.QqId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { QQId = u.QqId, });
 
         if (executeCommandAsync > 0)
         {
@@ -316,7 +316,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
         // 更新用户的账号信息
         entity.FacebookId = input.FacebookId;
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.FacebookId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.FacebookId, });
 
         if (executeCommandAsync > 0)
         {
@@ -364,7 +364,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
         // 清除Facebook账号信息
         entity.FacebookId = null;
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.FacebookId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.FacebookId, });
 
         if (executeCommandAsync > 0)
         {
@@ -412,7 +412,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
 
         // 更新用户的手机号
         entity.Phone = input.Phone;
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { Phone = u.Phone, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { Phone = u.Phone, });
 
         if (executeCommandAsync > 0)
         {
@@ -540,7 +540,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         // 更新用户的谷歌账号信息
         entity.AppleId = input.AppleId;
 
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.AppleId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.AppleId, });
 
         if (executeCommandAsync > 0)
         {
@@ -589,7 +589,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         // 清除谷歌账号信息
         entity.AppleId = null;
 
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.AppleId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.AppleId, });
 
         if (executeCommandAsync > 0)
         {
@@ -633,7 +633,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         // 更新用户的谷歌账号信息
         entity.GoogleId = input.GoogleId;
 
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.GoogleId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.GoogleId, });
 
         if (executeCommandAsync > 0)
         {
@@ -681,7 +681,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         // 清除谷歌账号信息
         entity.GoogleId = null;
 
-        var executeCommandAsync = await PRepository.AsUpdateable(entity).UpdateColumns(u => new { u.GoogleId, }).ExecuteCommandWithOptLockAsync(true);
+        var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.GoogleId, });
 
         if (executeCommandAsync > 0)
         {

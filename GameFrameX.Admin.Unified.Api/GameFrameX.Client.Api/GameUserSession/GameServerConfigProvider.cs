@@ -13,7 +13,7 @@ public static class GameServerConfigProvider
     /// <summary>
     /// 加载生效配置行（键 → 内容版本号与配置 JSON 原文）。
     /// </summary>
-    public static async Task<Dictionary<string, EffectiveConfig>> LoadEffectiveAsync(Repository<GameAppServerConfigEntity> repository, long applicationId)
+    public static async Task<Dictionary<string, EffectiveConfig>> LoadEffectiveAsync(SqlSugarRepository<GameAppServerConfigEntity> repository, long applicationId)
     {
         if (applicationId <= 0) { throw new InvalidOperationException("登录配置缺少可信应用归属"); }
         var rows = await repository.GetListAsync(u => u.ApplicationId == applicationId && u.Enabled);

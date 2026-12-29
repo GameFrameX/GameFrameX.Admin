@@ -12,16 +12,16 @@ namespace GameFrameX.Client.Api.GameUserMisc;
 /// <remarks>登出统计及机器人候选池均限定已验证的当前应用，不能按共享账号跨应用抽样。</remarks>
 public class GameUserMiscController : BaseController
 {
-    private readonly Repository<GameUserLogoutRecordEntity> _logoutRepository;
-    private readonly Repository<GameUserArchiveEntity> _archiveRepository;
+    private readonly SqlSugarRepository<GameUserLogoutRecordEntity> _logoutRepository;
+    private readonly SqlSugarRepository<GameUserArchiveEntity> _archiveRepository;
 
     /// <summary>
     ///
     /// </summary>
     /// <param name="logoutRepository">登出记录仓储</param>
     /// <param name="archiveRepository">存档仓储（机器人从真实玩家档抽样）</param>
-    public GameUserMiscController(Repository<GameUserLogoutRecordEntity> logoutRepository,
-        Repository<GameUserArchiveEntity> archiveRepository)
+    public GameUserMiscController(SqlSugarRepository<GameUserLogoutRecordEntity> logoutRepository,
+        SqlSugarRepository<GameUserArchiveEntity> archiveRepository)
     {
         _logoutRepository = logoutRepository;
         _archiveRepository = archiveRepository;

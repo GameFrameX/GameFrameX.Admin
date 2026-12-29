@@ -190,9 +190,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
     private IServiceProvider CreateRequestServices()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<ISqlSugarClient>(_db.MainDb);
-        services.AddSingleton<ISqlSugarClient>(_db.MainDb);
-        services.AddScoped(typeof(Repository<>));
+        services.AddMainDatabase(_db.MainDb);
         return services.BuildServiceProvider();
     }
 

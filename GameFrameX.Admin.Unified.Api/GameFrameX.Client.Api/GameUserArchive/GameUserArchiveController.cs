@@ -16,13 +16,13 @@ namespace GameFrameX.Client.Api.GameUserArchive;
 /// <remarks>读写均限定验签凭证所属应用；共享账号在不同应用拥有独立存档及版本戳。</remarks>
 public class GameUserArchiveController : BaseController
 {
-    private readonly Repository<GameUserArchiveEntity> _archiveRepository;
+    private readonly SqlSugarRepository<GameUserArchiveEntity> _archiveRepository;
 
     /// <summary>
     ///
     /// </summary>
     /// <param name="archiveRepository">存档仓储</param>
-    public GameUserArchiveController(Repository<GameUserArchiveEntity> archiveRepository)
+    public GameUserArchiveController(SqlSugarRepository<GameUserArchiveEntity> archiveRepository)
     {
         _archiveRepository = archiveRepository;
     }

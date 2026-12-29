@@ -34,7 +34,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
     private ClientApiPolicyService CreateService()
     {
         return new ClientApiPolicyService(
-            new Repository<ClientApiPolicyEntity>(_db.MainDb),
+            new SqlSugarRepository<ClientApiPolicyEntity>(_db.MainDb),
             new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
     }
 

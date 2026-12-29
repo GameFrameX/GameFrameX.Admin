@@ -14,7 +14,7 @@ namespace GameFrameX.Client.Api.GameAssetPackageVersion;
 /// </summary>
 public class GameAssetPackageVersionController : BaseController<GameAppAssetPackageVersionEntity>
 {
-    private readonly Repository<GameAppDeviceEntity> _deviceUniqueIdentifier;
+    private readonly SqlSugarRepository<GameAppDeviceEntity> _deviceUniqueIdentifier;
     private readonly IFallbackMatcher<AssetPackageVersionRequest, GameAppAssetPackageVersionEntity> _matcher;
 
     /// <summary>
@@ -23,7 +23,7 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
     /// <param name="service"></param>
     /// <param name="deviceUniqueIdentifier"></param>
     /// <param name="matcher"></param>
-    public GameAssetPackageVersionController(SqlSugarRepository<GameAppAssetPackageVersionEntity> service, Repository<GameAppDeviceEntity> deviceUniqueIdentifier, IFallbackMatcher<AssetPackageVersionRequest, GameAppAssetPackageVersionEntity> matcher) : base(service)
+    public GameAssetPackageVersionController(SqlSugarRepository<GameAppAssetPackageVersionEntity> service, SqlSugarRepository<GameAppDeviceEntity> deviceUniqueIdentifier, IFallbackMatcher<AssetPackageVersionRequest, GameAppAssetPackageVersionEntity> matcher) : base(service)
     {
         _deviceUniqueIdentifier = deviceUniqueIdentifier;
         _matcher = matcher;

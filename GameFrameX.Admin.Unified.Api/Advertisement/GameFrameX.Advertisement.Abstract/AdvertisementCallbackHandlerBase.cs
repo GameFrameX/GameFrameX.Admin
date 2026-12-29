@@ -11,9 +11,9 @@ namespace GameFrameX.Advertisement.Abstract;
 /// </summary>
 public abstract class AdvertisementCallbackHandlerBase
 {
-    protected readonly Repository<GameRoleEntity> RoleRepository;
+    protected readonly SqlSugarRepository<GameRoleEntity> RoleRepository;
 
-    protected AdvertisementCallbackHandlerBase(Repository<GameRoleEntity> roleRepository)
+    protected AdvertisementCallbackHandlerBase(SqlSugarRepository<GameRoleEntity> roleRepository)
     {
         RoleRepository = roleRepository;
     }

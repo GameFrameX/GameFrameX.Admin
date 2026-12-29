@@ -75,7 +75,7 @@ public sealed class GameUserArchiveOtherProgressTests
     {
         db.InitBusinessTables(typeof(GameUserArchiveEntity));
         var dbProvider = db.MainDb;
-        var repository = new Repository<GameUserArchiveEntity>(db.MainDb);
+        var repository = new SqlSugarRepository<GameUserArchiveEntity>(db.MainDb);
         return PlayerBusinessTestContext.Attach(new GameUserArchiveController(repository), db, 5001);
     }
 }

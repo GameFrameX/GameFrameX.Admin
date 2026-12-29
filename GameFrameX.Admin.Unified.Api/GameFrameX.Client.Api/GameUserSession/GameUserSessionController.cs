@@ -30,10 +30,10 @@ public class GameUserSessionController : BaseController
     /// </summary>
     private static long _sessionSeq;
 
-    private readonly Repository<GameUserArchiveEntity> _archiveRepository;
-    private readonly Repository<GameUserEntity> _userRepository;
-    private readonly Repository<GameOrderEntity> _orderRepository;
-    private readonly Repository<GameAppServerConfigEntity> _serverConfigRepository;
+    private readonly SqlSugarRepository<GameUserArchiveEntity> _archiveRepository;
+    private readonly SqlSugarRepository<GameUserEntity> _userRepository;
+    private readonly SqlSugarRepository<GameOrderEntity> _orderRepository;
+    private readonly SqlSugarRepository<GameAppServerConfigEntity> _serverConfigRepository;
 
     /// <summary>
     ///
@@ -42,10 +42,10 @@ public class GameUserSessionController : BaseController
     /// <param name="userRepository">玩家账号仓储（注销判定）</param>
     /// <param name="orderRepository">支付订单仓储（累计充值汇总）</param>
     /// <param name="serverConfigRepository">游戏运营配置主库仓储</param>
-    public GameUserSessionController(Repository<GameUserArchiveEntity> archiveRepository,
-        Repository<GameUserEntity> userRepository,
-        Repository<GameOrderEntity> orderRepository,
-        Repository<GameAppServerConfigEntity> serverConfigRepository)
+    public GameUserSessionController(SqlSugarRepository<GameUserArchiveEntity> archiveRepository,
+        SqlSugarRepository<GameUserEntity> userRepository,
+        SqlSugarRepository<GameOrderEntity> orderRepository,
+        SqlSugarRepository<GameAppServerConfigEntity> serverConfigRepository)
     {
         _archiveRepository = archiveRepository;
         _userRepository = userRepository;
@@ -83,11 +83,8 @@ public class GameUserSessionController : BaseController
             });
         }
         // 档案建联与存档会话标记一起提交；配置读取等后续失败时不留下半完成登录。同一账号并发首次建档由档案唯一索引仲裁，冲突时回滚重试。
-        return await OptimisticRetry.ExecuteAsync(async () =>
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(_userRepository.Context, async () =>
         {
-            await _userRepository.Context.Ado.BeginTranAsync();
-            try
-            {
             await new GameFrameX.Core.Middleware.ApplicationPlayerProfileService(_userRepository.Context).EnsureAsync(applicationId, request.UserId);
 
             // 版本过低：保留客户端拒绝码，不建立存档会话。
@@ -98,7 +95,6 @@ public class GameUserSessionController : BaseController
                     Rcode = 1,
                     RequestId = request.RequestId,
                 });
-                await _userRepository.Context.Ado.CommitTranAsync();
                 return rejected;
             }
 
@@ -137,14 +133,7 @@ public class GameUserSessionController : BaseController
                 HeartBeatInterval = HeartBeatIntervalDefault,
                 HeartBeatIntervalIdle = HeartBeatIntervalIdleDefault,
             });
-            await _userRepository.Context.Ado.CommitTranAsync();
             return result;
-            }
-            catch
-            {
-                await _userRepository.Context.Ado.RollbackTranAsync();
-                throw;
-            }
         }, failure => GamePlayerOrder.Services.PurchaseOrderService.IsUniqueViolation(failure)
                        || failure.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" });
     }

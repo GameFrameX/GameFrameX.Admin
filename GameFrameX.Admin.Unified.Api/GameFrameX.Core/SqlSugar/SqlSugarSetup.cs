@@ -23,6 +23,13 @@ namespace GameFrameX.Core.SqlSugar;
 
 public static class SqlSugarSetup
 {
+    /// <summary>三个宿主共用主库客户端和请求作用域的实体仓储。连接配置及审计回调由宿主提供。</summary>
+    public static void AddMainDatabase(this IServiceCollection services, ISqlSugarClient database)
+    {
+        services.AddSingleton(database);
+        services.AddScoped(typeof(SqlSugarRepository<>));
+    }
+
     /// <summary>
     /// SqlSugar 上下文初始化
     /// </summary>
@@ -62,8 +69,7 @@ public static class SqlSugarSetup
             SetDbAop(dbProvider, enableConsoleSql, httpContextAccessor);
             SetDbDiffLog(dbProvider, connectionConfig);
         });
-        services.AddSingleton<ISqlSugarClient>(sqlSugar); // 单例注册
-        services.AddScoped(typeof(SqlSugarRepository<>)); // 仓储注册
+        services.AddMainDatabase(sqlSugar);
         // 初始化数据库表结构及种子数据
         InitDatabase(sqlSugar, connectionConfig, effectiveTypes);
     }

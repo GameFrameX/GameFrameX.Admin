@@ -29,8 +29,8 @@ public sealed class GameAdvertisementRewardService
     private const int CodeGeneral = 0;
 
     private readonly IClientApiOptionsProvider _optionsProvider;
-    private readonly Repository<GameAdvertisementRewardEntity> _rewardRepository;
-    private readonly Repository<GameAreaEntity> _areaRepository;
+    private readonly SqlSugarRepository<GameAdvertisementRewardEntity> _rewardRepository;
+    private readonly SqlSugarRepository<GameAreaEntity> _areaRepository;
     private readonly HttpClient _httpClient;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IAdvertisementCallbackFactory _advertisementCallbackFactory;
@@ -38,8 +38,8 @@ public sealed class GameAdvertisementRewardService
     /// <summary>
     /// </summary>
     public GameAdvertisementRewardService(IClientApiOptionsProvider optionsProvider,
-        Repository<GameAdvertisementRewardEntity> rewardRepository,
-        Repository<GameAreaEntity> areaRepository,
+        SqlSugarRepository<GameAdvertisementRewardEntity> rewardRepository,
+        SqlSugarRepository<GameAreaEntity> areaRepository,
         HttpClient httpClient,
         IHttpContextAccessor httpContextAccessor,
         IAdvertisementCallbackFactory advertisementCallbackFactory)

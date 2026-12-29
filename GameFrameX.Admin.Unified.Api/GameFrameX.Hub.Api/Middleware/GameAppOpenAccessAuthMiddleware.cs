@@ -41,8 +41,8 @@ public class GameAppOpenAccessAuthMiddleware
     /// <param name="cacheService">缓存服务（nonce 去重）。</param>
     public async Task InvokeAsync(HttpContext context, SystemCacheService cacheService)
     {
-        var credentialRepo = context.RequestServices.GetRequiredService<Repository<GameAppOpenAccessEntity>>();
-        var userRepo = context.RequestServices.GetRequiredService<Repository<UserEntity>>();
+        var credentialRepo = context.RequestServices.GetRequiredService<SqlSugarRepository<GameAppOpenAccessEntity>>();
+        var userRepo = context.RequestServices.GetRequiredService<SqlSugarRepository<UserEntity>>();
 
         // 2. 鉴权头（起单头 Signature: v2;{accessKey};{ts};{nonce};{base64sig}，与传输签名规范统一）
         var signatureHeader = context.Request.Headers[SignatureSpec.SignatureHeader].FirstOrDefault();
