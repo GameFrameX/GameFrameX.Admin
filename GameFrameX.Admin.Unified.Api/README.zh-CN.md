@@ -61,7 +61,7 @@
 - **Client API**（`GameFrameX.Client.Api`，端口 `20808`）—— 给游戏客户端用的接口（登录、支付、拿配置）
 - **Hub API**（`GameFrameX.Hub.Api`，端口 `20806`）—— 给外部系统 / 游戏端 / CI 打包 / 第三方 WebHook 用的聚合接口
 
-Client API 和 Hub API 都更"瘦"：Client API 只引用 Entity + Payment，不碰旧框架；Hub API 走传统 Controller 路由、直接用仓储，不走动态 API 那套（后面细讲）。
+三个宿主通过 `AddMainDatabase` 注册主库客户端和请求作用域的 `SqlSugarRepository<T>`。
 
 **最值得知道的三件事**：
 
@@ -107,16 +107,16 @@ Admin API（20802） Client API（20808） Hub API（20806）
 依赖关系长这样（左到右是引用方向）：
 
 ```
-Web.Api → Web.Core → Application.{System, Game, Client, Business} → Core → Entity → Core.Enum
-Client.Api（独立，仅引用 Entity + Payment）
-Hub.Api（独立，引用 Application.Game + Core + Entity，但 Controller 不调 Application Service）
+Web.Api → Application → Core → Entity
+Client.Api → Application + Core + Entity + Payment
+Hub.Api → Application + Core + Entity
 ```
 
 记住一条：**业务层不反向引用宿主**。`Application.*` 和 `Core.*` 永远不知道 `Web.Api` 的存在，依赖只能往下走。这样 Client API / Hub API 才能干净地把 Entity 单独拎出去用。
 
 ### Hub API 为什么和 Admin API 长得不一样
 
-Admin API 是"动态 API"——写 Service 自动出接口；Hub API 是"传统 Controller"——`[Route("api/[controller]/[action]")]` 手写路由，Controller 里直接注入 `Repository<T>` 操作实体，**不调 Application Service**。这是 Hub.Api 刻意的约定：它面向外部系统，逻辑简单、要轻、要快，所以 Controller 自己查重、自己校验归属，不走 Admin 那套分层。
+Admin 通过服务生成动态路由，Client 和 Hub 使用 `[Route("api/[controller]/[action]")]`，各宿主独立鉴权。
 
 详细的差异见 [它是怎么跑起来的](#它是怎么跑起来的) 里的 [Hub API：第三张门](#hub-api第三张门)。
 
@@ -477,10 +477,8 @@ Hub API（`GameFrameX.Hub.Api`，端口 `20806`）是给**外部系统**用的�
 **1. 传统 Controller 路由，不走动态 API。**
 基类 `BaseController` 标了 `[Route("api/[controller]/[action]")]`，路由是手写的，不靠类名自动生成。所以这里的 URL **不会**自动去掉 `Service` 后缀——直接按 `Controller` 名 + `Action` 名拼。
 
-**2. Controller 直接用 `Repository<T>`，不调 Application Service。**
-这是 Hub.Api 的铁律。Controller 构造函数注入仓储，自己查、自己写、自己查重、自己校验归属。PackageBuildReportController 的注释里写得很直白："遵循 Hub.Api Controller 惯例（Repository 直接操作 Entity，不调 Application Service），故未提层 ScopeValidator / 未复用 Application.Client 的 CheckXxxUnique——Controller 自写归属与查重。"
-
-> 含义：你给 Admin API 提的那些 Validator、Application 层的查重方法，**对 Hub.Api 是死代码**，别指望 Hub 能复用到。Hub 要校验就自己在 Controller 里写。
+**2. 共用业务服务**
+Hub 验签后将打包上报交给 `PackageBuildReportService`。它与后台通过 `PackageVersionQuery` 共享版本匹配条件，渠道、平台与来源版本按各自协议处理。
 
 **3. 三种鉴权场景，各有各的走法。**
 
@@ -599,7 +597,7 @@ Admin API 的独立 JSON 配置都在 `GameFrameX.Application/Configuration/`，
 
 ### Hub API 的接口（独立一套）
 
-这些是传统 Controller，跑在 Hub API（20806）上，**不走动态 API、不调 Application Service**：
+**Hub 接口**
 
 | 接口 | Controller | 鉴权 | 干啥 |
 |------|-----------|------|------|
@@ -624,7 +622,7 @@ Admin API 的独立 JSON 配置都在 `GameFrameX.Application/Configuration/`，
 
 ## 加一个新 CRUD 服务
 
-> 这一节针对 **Admin API** 的动态 API 服务。Hub API 是传统 Controller，不套这套——加 Hub 接口直接建 Controller + 注入仓储就行，参考 `GameFrameX.Hub.Api/Controllers/` 里现有的。
+> Admin 通过服务生成动态路由，Client 和 Hub 使用 `[Route("api/[controller]/[action]")]`，各宿主独立鉴权。
 
 跟着做一遍，你就掌握了 80% 的日常后端活儿。假设要加一个"游戏道具"。
 
@@ -738,16 +736,16 @@ public class UpdateGameItemInput : BaseUpdateInput
 | 维度 | Admin API | Hub API |
 |------|-----------|---------|
 | 路由 | 动态 API（`IDynamicApiController`） | 传统 Controller（`[Route("api/[controller]/[action]")]`） |
-| 数据访问 | 经 Application Service → 仓储 | Controller 直接注入 `Repository<T>` |
+| 数据访问 | 经 Application Service → 仓储 | `PackageBuildReportService` → `SqlSugarRepository<T>` |
 | 响应包装 | `AdminResultProvider` 自动套壳 | 手动返回 `HttpJsonResultData<T>` |
 | 复用 Application 层 | 是 | 否（Validator / CheckXxxUnique 对 Hub 是死代码） |
-| 加新接口 | 写 Service | 建 Controller + 注入仓储 |
+| 加新接口 | 写 Service | Controller + 共用业务服务 |
 
 给 Hub 加接口时，**别**想着复用 Admin 那边提层的校验——Hub 自己写。
 
 ### 仓储扩展方法：先找轮子再造轮子
 
-`GameFrameX.Core.Extension/RepositoryExtension.cs` 里已经备好常用的了（Hub API 的 `Repository<T>` 也能用其中一部分，比如带乐观锁的更新）：
+`GameFrameX.Core.Extension/RepositoryExtension.cs`
 
 | 方法 | 干啥的 |
 |------|--------|
@@ -835,7 +833,7 @@ Hub 复用 Admin 的 JWT 密钥，但读的是自己 `appsettings.json` 里的 `
 仓储固定使用 `ConfigId=main`；数据缺失时检查主库配置与宿主注册。
 
 **审计字段是空的**
-审计靠 SqlSugar AOP 自动填充。如果你绕过仓储直接操作 `SqlSugarClient`，AOP 可能不走，字段就空了。老老实实用 `SqlSugarRepository<T>`。（Hub API 直接用仓储，是 OK 的。）
+审计由 SqlSugar AOP 填充。
 
 **JWT 一直过期 / 续签不生效**
 看响应头有没有 `X-Authorization`。没有的话检查 `JwtHandler` 的续签逻辑和 token 有效期配置。平台 JWT 配置已经搬进主库 `SystemConfig` 的 `platform_jwt_settings`，别再去 `JWT.json` 里改。
@@ -972,7 +970,7 @@ ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json # 大概 3 MB 才对
 
 - `GameFrameX.Web.Core/Startup.cs` —— Admin 启动配置、DI 注册、中间件管道
 - `GameFrameX.Hub.Api/Program.cs` —— Hub 启动配置、中间件管道、JWT 复用
-- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` —— Hub "仓储直接操作、不调 Application Service" 的范例
+- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` → `GameFrameX.Core/Service/Business/PackageBuildReportService.cs`
 - `GameFrameX.Core.SqlSugar/` —— SqlSugar 配置、AOP、单主库访问
 - `GameFrameX.Core/` —— 仓储基类、`GenericCrudService`、认证、SignalR
 - `GameFrameX.Core.Extension/RepositoryExtension.cs` —— 仓储扩展方法（常用轮子）

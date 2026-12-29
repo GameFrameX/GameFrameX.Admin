@@ -61,7 +61,7 @@
 - **Client API**(`GameFrameX.Client.Api`, 포트 `20808`)—— 게임 클라이언트용 API(로그인, 결제, 설정 조회)
 - **Hub API**(`GameFrameX.Hub.Api`, 포트 `20806`)—— 외부 시스템 / 게임 클라이언트 / CI 빌드 / 서드파티 WebHook용 통합 API
 
-Client API와 Hub API는 더 "가볍습니다": Client API는 Entity + Payment만 참조하고 기존 프레임워크를 건드리지 않습니다; Hub API는 전통적인 Controller 라우팅을 사용하고 리포지토리를 직접 사용하며, 동적 API 방식을 따르지 않습니다(자세한 내용은 아래에서).
+세 호스트는 `AddMainDatabase`로 기본 데이터베이스 클라이언트와 요청 범위의 `SqlSugarRepository<T>`를 등록합니다.
 
 **꼭 알아야 할 세 가지**:
 
@@ -107,16 +107,16 @@ Admin API（20802）              Client API（20808）            Hub API（208
 의존 관계는 다음과 같습니다(왼쪽에서 오른쪽이 참조 방향):
 
 ```
-Web.Api → Web.Core → Application.{System, Game, Client, Business} → Core → Entity → Core.Enum
-Client.Api（독립, Entity + Payment만 참조）
-Hub.Api（독립, Application.Game + Core + Entity 참조, 단 Controller는 Application Service를 호출하지 않음）
+Web.Api → Application → Core → Entity
+Client.Api → Application + Core + Entity + Payment
+Hub.Api → Application + Core + Entity
 ```
 
 한 가지만 기억하세요: **비즈니스 계층은 호스트를 역참조하지 않습니다**. `Application.*`과 `Core.*`는 `Web.Api`의 존재를 절대 알지 못하며, 의존성은 아래 방향으로만 흐릅니다. 그래야 Client API / Hub API가 Entity를 깔끔하게 분리해서 사용할 수 있습니다.
 
 ### Hub API는 왜 Admin API와 모양이 다른가
 
-Admin API는 "동적 API"——Service를 작성하면 API가 자동 생성; Hub API는 "전통적 Controller"——`[Route("api/[controller]/[action]")]`로 라우팅을 직접 작성하고, Controller에 `Repository<T>`를 직접 주입하여 엔티티를 조작하며, **Application Service를 호출하지 않습니다**. 이것은 Hub.Api의 의도적인 규칙입니다: 외부 시스템을 대상으로 하므로 로직이 단순하고 가볍고 빨라야 하기에, Controller가 직접 중복 검사와 소유권 검증을 수행하고 Admin의 계층 구조를 따르지 않습니다.
+Admin은 서비스에서 경로를 생성하고 Client와 Hub는 `[Route("api/[controller]/[action]")]`를 사용합니다. 각 호스트는 자체 인증을 담당합니다.
 
 자세한 차이는 [어떻게 실행되는가](#어떻게-실행되는가)의 [Hub API: 세 번째 문](#hub-api-세-번째-문)을 참조하세요.
 
@@ -422,10 +422,8 @@ Hub API(`GameFrameX.Hub.Api`, 포트 `20806`)는 **외부 시스템**을 위한 
 **1. 전통적 Controller 라우팅, 동적 API 미사용.**
 기본 클래스 `BaseController`에 `[Route("api/[controller]/[action]")]`가 표시되어, 라우팅을 직접 작성하며 클래스명 자동 생성에 의존하지 않습니다. 따라서 여기의 URL은 `Service` 접미사가 자동으로 제거되지 **않습니다**——`Controller`명 + `Action`명으로 그대로 조합됩니다.
 
-**2. Controller가 `Repository<T>`를 직접 사용, Application Service 호출 안 함.**
-이것은 Hub.Api의 철칙입니다. Controller 생성자에 리포지토리를 주입하고, 직접 조회하고, 직접 작성하고, 직접 중복 검사하고, 직접 소유권을 검증합니다. PackageBuildReportController의 주석에 명확히 나와 있습니다: "Hub.Api Controller 규칙 준수(Repository가 Entity를 직접 조작, Application Service 호출 안 함)로 인해 계층화된 ScopeValidator를 올리지 않았고 Application.Client의 CheckXxxUnique를 재사용하지 않음——Controller가 직접 소유권 검증과 중복 검사를 작성함."
-
-> 의미: Admin API에 제출한 Validator, Application 계층의 중복 검사 메서드는 **Hub.Api에는 죽은 코드**이며, Hub에서 재사용될 것으로 기대하지 마세요. Hub에서 검증이 필요하면 Controller에 직접 작성하세요.
+**2. 공통 비즈니스 서비스**
+Hub는 서명을 확인한 후 빌드 보고를 `PackageBuildReportService`에 전달합니다. Admin과 Hub는 `PackageVersionQuery`로 버전을 조회하며 채널, 플랫폼, 이전 버전 조건은 각 프로토콜에 따릅니다.
 
 **3. 세 가지 인증 시나리오, 각각 다른 방식.**
 
@@ -544,7 +542,7 @@ Admin API의 독립 JSON 구성은 모두 `GameFrameX.Application/Configuration/
 
 ### Hub API의 인터페이스(별도 세트)
 
-전통적 Controller로, Hub API(20806)에서 실행되며, **동적 API를 사용하지 않고 Application Service를 호출하지 않습니다**:
+**Hub 엔드포인트**
 
 | 인터페이스 | Controller | 인증 | 설명 |
 |------|-----------|------|------|
@@ -569,7 +567,7 @@ Client API 전용입니다. 추상 계층 + 다중 채널 구현이며, 새 채�
 
 ## 새 CRUD 서비스 추가하기
 
-> 이 절은 **Admin API**의 동적 API 서비스를 다룹니다. Hub API는 전통적 Controller로 이 방식을 따르지 않습니다——Hub 인터페이스 추가는 Controller 생성 + 리포지토리 주입이면 충분하며, `GameFrameX.Hub.Api/Controllers/`의 기존 코드를 참조하세요.
+> Admin은 서비스에서 경로를 생성하고 Client와 Hub는 `[Route("api/[controller]/[action]")]`를 사용합니다. 각 호스트는 자체 인증을 담당합니다.
 
 한 번 따라 해보면 일상 백엔드 작업의 80%를 익힐 수 있습니다. "게임 아이템"을 추가한다고 가정합니다.
 
@@ -683,16 +681,16 @@ public class UpdateGameItemInput : BaseUpdateInput
 | 차원 | Admin API | Hub API |
 |------|-----------|---------|
 | 라우팅 | 동적 API(`IDynamicApiController`) | 전통적 Controller(`[Route("api/[controller]/[action]")]`) |
-| 데이터 접근 | Application Service 경유 → 리포지토리 | Controller에 `Repository<T>` 직접 주입 |
+| 데이터 접근 | Application Service 경유 → 리포지토리 | `PackageBuildReportService` → `SqlSugarRepository<T>` |
 | 응답 래핑 | `AdminResultProvider`가 자동으로 감쌈 | `HttpJsonResultData<T>` 수동 반환 |
 | Application 계층 재사용 | 예 | 아니오(Validator / CheckXxxUnique는 Hub에 죽은 코드) |
-| 새 인터페이스 추가 | Service 작성 | Controller 생성 + 리포지토리 주입 |
+| 새 인터페이스 추가 | Service 작성 | Controller + 공통 비즈니스 서비스 |
 
 Hub에 인터페이스를 추가할 때 Admin 쪽의 계층화된 검증을 재사용하려고 하지 **마세요**——Hub에 직접 작성합니다.
 
 ### 리포지토리 확장 메서드: 바퀴부터 찾고 만들기
 
-`GameFrameX.Core.Extension/RepositoryExtension.cs`에 자주 쓰는 것들이 이미 준비되어 있습니다(Hub API의 `Repository<T>`도 일부 사용 가능, 예: 낙관적 잠금 업데이트):
+`GameFrameX.Core.Extension/RepositoryExtension.cs`
 
 | 메서드 | 설명 |
 |------|--------|
@@ -780,7 +778,7 @@ Hub는 Admin의 JWT 키를 재사용하지만, 자체 `appsettings.json`의 `JWT
 리포지토리는 `ConfigId=main`을 사용합니다. 데이터가 없으면 메인 연결 설정과 호스트 등록을 확인하세요.
 
 **감사 필드가 비어 있음**
-감사는 SqlSugar AOP로 자동 채워집니다. 리포지토리를 우회해 `SqlSugarClient`를 직접 조작하면 AOP가 실행되지 않아 필드가 비게 됩니다. 성실하게 `SqlSugarRepository<T>`를 사용하세요.(Hub API는 리포지토리를 직접 사용하므로 문제없습니다.)
+SqlSugar AOP가 감사 필드를 채웁니다.
 
 **JWT가 계속 만료됨 / 자동 갱신이 동작하지 않음**
 응답 헤더에 `X-Authorization`이 있는지 확인하세요. 없다면 `JwtHandler`의 갱신 로직과 token 유효 기간 구성을 점검하세요. 플랫폼 JWT 구성은 메인 DB `SystemConfig`의 `platform_jwt_settings`로 이동되었으니, 더 이상 `JWT.json`을 수정하지 마세요.
@@ -917,7 +915,7 @@ ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json   # 약 3 MB여야 정상
 
 - `GameFrameX.Web.Core/Startup.cs` —— Admin 시작 구성, DI 등록, 미들웨어 파이프라인
 - `GameFrameX.Hub.Api/Program.cs` —— Hub 시작 구성, 미들웨어 파이프라인, JWT 재사용
-- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` —— Hub의 "리포지토리 직접 조작, Application Service 호출 안 함" 예제
+- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` → `GameFrameX.Core/Service/Business/PackageBuildReportService.cs`
 - `GameFrameX.Core.SqlSugar/` —— SqlSugar 구성, AOP, 단일 메인 DB 접근
 - `GameFrameX.Core/` —— 리포지토리 기본 클래스, `GenericCrudService`, 인증, SignalR
 - `GameFrameX.Core.Extension/RepositoryExtension.cs` —— 리포지토리 확장 메서드(자주 쓰는 유틸리티)

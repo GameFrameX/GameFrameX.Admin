@@ -61,7 +61,7 @@
 - **Client API**（`GameFrameX.Client.Api`、ポート `20808`）—— ゲームクライアント用の API（ログイン、決済、設定取得）
 - **Hub API**（`GameFrameX.Hub.Api`、ポート `20806`）—— 外部システム / ゲーム側 / CI ビルド / サードパーティ WebHook 用の集約 API
 
-Client API と Hub API はどちらもより「スリム」です：Client API は Entity + Payment だけを参照し、旧フレームワークには触れません。Hub API は従来型の Controller ルーティングで、リポジトリを直接使います。動的 API の方式は採用していません（後で詳しく説明します）。
+3 つのホストは `AddMainDatabase` でメイン DB クライアントとリクエスト単位の `SqlSugarRepository<T>` を登録します。
 
 **知っておくべき 3 つのこと**：
 
@@ -107,16 +107,16 @@ Admin API（20802） Client API（20808） Hub API（20806）
 依存関係はこんな形です（左から右が参照方向）：
 
 ```
-Web.Api → Web.Core → Application.{System, Game, Client, Business} → Core → Entity → Core.Enum
-Client.Api（独立、Entity + Payment のみ参照）
-Hub.Api（独立、Application.Game + Core + Entity を参照するが、Controller は Application Service を呼ばない）
+Web.Api → Application → Core → Entity
+Client.Api → Application + Core + Entity + Payment
+Hub.Api → Application + Core + Entity
 ```
 
 肝心なのはこれ：**ビジネス層はホストを逆参照しない**。`Application.*` と `Core.*` は `Web.Api` の存在を一切知らず、依存は下向きにしか流れません。だから Client API / Hub API は Entity だけをきれいに切り出して使えるのです。
 
 ### なぜ Hub API は Admin API と違う作りなのか
 
-Admin API は「動的 API」——Service を書けば自動的に API が生えます。Hub API は「従来型 Controller」——`[Route("api/[controller]/[action]")]` のルーティングを手書きし、Controller に `Repository<T>` を直接注入してエンティティを操作し、**Application Service は呼びません**。これは Hub.Api の意図的な規約です：外部システム向けで、ロジックは単純・軽量・高速であるべきなので、Controller が自ら重複チェックと所属検証を行い、Admin のレイヤー分けを経由しないのです。
+Admin はサービスからルートを生成し、Client と Hub は `[Route("api/[controller]/[action]")]` を使います。認証は各ホストが担当します。
 
 詳しい違いは [どうやって動いているのか](#どうやって動いているのか) の [Hub API：第三の扉](#hub-api第三の扉) を参照してください。
 
@@ -422,10 +422,8 @@ Hub API（`GameFrameX.Hub.Api`、ポート `20806`）は**外部システム**�
 **1. 従来型 Controller ルーティングで、動的 API は使わない。**
 基底クラス `BaseController` には `[Route("api/[controller]/[action]")]` が付いており、ルートは手書きで、クラス名からの自動生成には頼りません。だからここの URL は `Service` 接尾辞を自動で取り除き**ません**——`Controller` 名 + `Action` 名でそのまま組み立てます。
 
-**2. Controller は `Repository<T>` を直接使い、Application Service は呼ばない。**
-これは Hub.Api の鉄則です。Controller のコンストラクタにリポジトリを注入し、自分で検索・書き込み・重複チェック・所属検証をします。PackageBuildReportController のコメントにはこう直球に書かれています：「Hub.Api Controller の慣例に従う（Repository が Entity を直接操作し、Application Service は呼ばない）。そのため上位層の ScopeValidator も Application.Client の CheckXxxUnique も使わず——Controller が所属と重複チェックを自前で書く」
-
-> つまり：Admin API 向けに作った Validator や Application 層の重複チェックメソッドは、**Hub.Api から見ればデッドコード**です。Hub での再利用は期待しないでください。Hub で検証したければ Controller 内に自分で書きます。
+**2. 共通の業務サービス**
+Hub は署名を検証し、ビルド報告を `PackageBuildReportService` に渡します。Admin と Hub は `PackageVersionQuery` でバージョンを照合し、チャネル、プラットフォーム、更新元バージョンの条件は各プロトコルに従います。
 
 **3. 3 つの認証シーンがあり、それぞれ流れが異なる。**
 
@@ -544,7 +542,7 @@ Admin API の独立した JSON 設定はすべて `GameFrameX.Application/Config
 
 ### Hub API の API 群（独立した一式）
 
-これらは従来型 Controller で、Hub API（20806）上で動き、**動的 API も Application Service も使いません**：
+**Hub のエンドポイント**
 
 | API | Controller | 認証 | 説明 |
 |------|-----------|------|------|
@@ -569,7 +567,7 @@ Client API 専用です。抽象層 + マルチチャネル実装で、新しい
 
 ## 新しい CRUD サービスを追加する
 
-> この節は **Admin API** の動的 API サービス向けです。Hub API は従来型 Controller なのでこの流れには乗りません——Hub の API を足すときは Controller を作ってリポジトリを注入するだけで OK。`GameFrameX.Hub.Api/Controllers/` の既存実装を参考にしてください。
+> Admin はサービスからルートを生成し、Client と Hub は `[Route("api/[controller]/[action]")]` を使います。認証は各ホストが担当します。
 
 一度なぞってやれば、日常のバックエンド業務の 8 割は把握できます。「ゲームアイテム」を追加すると仮定して進めます。
 
@@ -683,16 +681,16 @@ public class UpdateGameItemInput : BaseUpdateInput
 | 観点 | Admin API | Hub API |
 |------|-----------|---------|
 | ルーティング | 動的 API（`IDynamicApiController`） | 従来型 Controller（`[Route("api/[controller]/[action]")]`） |
-| データアクセス | Application Service → リポジトリ経由 | Controller が `Repository<T>` を直接注入 |
+| データアクセス | Application Service → リポジトリ経由 | `PackageBuildReportService` → `SqlSugarRepository<T>` |
 | レスポンスラッピング | `AdminResultProvider` が自動でラップ | `HttpJsonResultData<T>` を手動で返す |
 | Application 層の再利用 | する | しない（Validator / CheckXxxUnique は Hub ではデッドコード） |
-| 新規 API 追加 | Service を書く | Controller 作成 + リポジトリ注入 |
+| 新規 API 追加 | Service を書く | Controller + 共通の業務サービス |
 
 Hub に API を足すとき、Admin 側の層に用意したバリデーションの再利用は**考えないで**ください——Hub は自分で書きます。
 
 ### リポジトリ拡張メソッド：作る前にまず探す
 
-`GameFrameX.Core.Extension/RepositoryExtension.cs` に常用のものが揃っています（Hub API の `Repository<T>` でも一部は使えます。たとえば楽観ロック付きの更新）：
+`GameFrameX.Core.Extension/RepositoryExtension.cs`
 
 | メソッド | 説明 |
 |------|--------|
@@ -780,7 +778,7 @@ Hub は Admin の JWT 鍵を再利用しますが、読むのは自分の `appse
 リポジトリは `ConfigId=main` を使用します。データがない場合はメイン接続設定とホスト登録を確認してください。
 
 **監査フィールドが空になる**
-監査は SqlSugar AOP が自動挿入します。リポジトリを迂回して `SqlSugarClient` を直接操作すると AOP が走らず、フィールドが空になります。素直に `SqlSugarRepository<T>` を使ってください。（Hub API がリポジトリを直接使うのは OK です。）
+監査項目は SqlSugar AOP が設定します。
 
 **JWT がすぐ切れる / 自動更新が効かない**
 レスポンスヘッダに `X-Authorization` があるか確認。なければ `JwtHandler` の更新ロジックと token 有効期限の設定をチェック。プラットフォームの JWT 設定はメイン DB `SystemConfig` の `platform_jwt_settings` に移動済みなので、`JWT.json` はもう触らないでください。
@@ -917,7 +915,7 @@ ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json # だいたい 3 MB ある�
 
 - `GameFrameX.Web.Core/Startup.cs` —— Admin の起動設定、DI 登録、ミドルウェアパイプライン
 - `GameFrameX.Hub.Api/Program.cs` —— Hub の起動設定、ミドルウェアパイプライン、JWT 再利用
-- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` —— Hub の「リポジトリ直接操作、Application Service は呼ばない」のお手本
+- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` → `GameFrameX.Core/Service/Business/PackageBuildReportService.cs`
 - `GameFrameX.Core.SqlSugar/` —— SqlSugar 設定、AOP、単一メイン DB へのアクセス
 - `GameFrameX.Core/` —— リポジトリ基底クラス、`GenericCrudService`、認証、SignalR
 - `GameFrameX.Core.Extension/RepositoryExtension.cs` —— リポジトリ拡張メソッド（常用の車輪）

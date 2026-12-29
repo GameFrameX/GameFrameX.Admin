@@ -61,7 +61,7 @@ The backend hosts **three independent hosts**, each running its own process on i
 - **Client API** (`GameFrameX.Client.Api`, port `20808`) — APIs for game clients (login, payment, fetching config)
 - **Hub API** (`GameFrameX.Hub.Api`, port `20806`) — aggregate APIs for external systems / game servers / CI builds / third-party WebHooks
 
-Client API and Hub API are both "leaner": Client API only references Entity + Payment and never touches the old framework; Hub API uses traditional Controller routing and works directly with repositories, skipping the dynamic API machinery (more on that later).
+All three hosts use `AddMainDatabase` to register the main database client and a scoped `SqlSugarRepository<T>`.
 
 **The three things most worth knowing**:
 
@@ -107,16 +107,16 @@ Admin API (20802)                Client API (20808)              Hub API (20806)
 The dependency graph looks like this (arrows point left to right, i.e. reference direction):
 
 ```
-Web.Api → Web.Core → Application.{System, Game, Client, Business} → Core → Entity → Core.Enum
-Client.Api (independent, only references Entity + Payment)
-Hub.Api (independent, references Application.Game + Core + Entity, but its Controllers do not call Application Services)
+Web.Api → Application → Core → Entity
+Client.Api → Application + Core + Entity + Payment
+Hub.Api → Application + Core + Entity
 ```
 
 Remember one rule: **the business layer never references back up to the hosts**. `Application.*` and `Core.*` never know `Web.Api` exists; dependencies only point downward. That is what lets Client API / Hub API cleanly pull Entity out and use it alone.
 
 ### Why Hub API Looks Different from Admin API
 
-Admin API is a "dynamic API" — write a Service and the API appears; Hub API is a "traditional Controller" — hand-written `[Route("api/[controller]/[action]")]` routing, Controllers directly inject `Repository<T>` to operate on entities, and **do not call Application Services**. This is a deliberate convention in Hub.Api: it faces external systems, the logic is simple, and it must be light and fast, so the Controller does its own duplicate checks and ownership validation instead of going through Admin's layered stack.
+Admin derives routes from services. Client and Hub use `[Route("api/[controller]/[action]")]`. Each host authenticates its own requests.
 
 For details, see [Hub API: The Third Door](#hub-api-the-third-door) under [How It All Runs](#how-it-all-runs).
 
@@ -422,10 +422,8 @@ It has a few things that differ from the others — know these before writing co
 **1. Traditional Controller routing, not the dynamic API.**
 The base class `BaseController` is tagged `[Route("api/[controller]/[action]")]`; routes are hand-written, not generated from class names. So URLs here do **not** strip the `Service` suffix automatically — they are built directly from the `Controller` name + `Action` name.
 
-**2. Controllers use `Repository<T>` directly and do not call Application Services.**
-This is the iron law of Hub.Api. Controllers inject repositories in their constructors and do their own queries, writes, duplicate checks, and ownership validation. The comment in PackageBuildReportController says it plainly: "Follows the Hub.Api Controller convention (Repository operates on Entity directly, no Application Service calls), so the layer's ScopeValidator is not involved and Application.Client's CheckXxxUnique is not reused — the Controller does its own ownership and duplicate checks."
-
-> Implication: the Validators and Application-layer uniqueness checks you contribute for Admin API are **dead code for Hub.Api** — don't expect Hub to reuse them. If Hub needs validation, write it in the Controller yourself.
+**2. Shared business services**
+Hub verifies the signature and delegates build reports to `PackageBuildReportService`. Admin and Hub use `PackageVersionQuery` for version matching. Each protocol supplies its own channel, platform and source version criteria.
 
 **3. Three authentication scenarios, each with its own path.**
 
@@ -544,7 +542,7 @@ Configuration management modules for client apps.
 
 ### Hub API Endpoints (A Separate Set)
 
-These are traditional Controllers running on Hub API (20806); they **do not use the dynamic API and do not call Application Services**:
+**Hub endpoints**
 
 | Endpoint | Controller | Auth | What It Does |
 |------|-----------|------|------|
@@ -569,7 +567,7 @@ Used only by Client API. An abstraction layer plus multiple channel implementati
 
 ## Adding a New CRUD Service
 
-> This section targets **Admin API** dynamic API services. Hub API uses traditional Controllers and does not follow this recipe — to add a Hub endpoint just create a Controller + inject a repository, following the existing ones in `GameFrameX.Hub.Api/Controllers/`.
+> Admin derives routes from services. Client and Hub use `[Route("api/[controller]/[action]")]`. Each host authenticates its own requests.
 
 Follow along once and you'll have mastered 80% of the daily backend work. Suppose we're adding a "game item".
 
@@ -683,16 +681,16 @@ Once the backend OpenAPI changes, the frontend must re-export `openapi.json` and
 | Dimension | Admin API | Hub API |
 |------|-----------|---------|
 | Routing | Dynamic API (`IDynamicApiController`) | Traditional Controllers (`[Route("api/[controller]/[action]")]`) |
-| Data access | Via Application Service → repository | Controller directly injects `Repository<T>` |
+| Data access | Via Application Service → repository | `PackageBuildReportService` → `SqlSugarRepository<T>` |
 | Response wrapping | `AdminResultProvider` auto-wraps | Manually return `HttpJsonResultData<T>` |
 | Reuses Application layer | Yes | No (Validators / CheckXxxUnique are dead code for Hub) |
-| Adding an endpoint | Write a Service | Create a Controller + inject a repository |
+| Adding an endpoint | Write a Service | Controller + Shared business services |
 
 When adding Hub endpoints, **don't** try to reuse the lifted-up validation from the Admin side — Hub writes its own.
 
 ### Repository Extension Methods: Look for the Wheel Before Building One
 
-`GameFrameX.Core.Extension/RepositoryExtension.cs` already ships the common ones (Hub API's `Repository<T>` can use some of them too, like the optimistic-lock update):
+`GameFrameX.Core.Extension/RepositoryExtension.cs`
 
 | Method | What It Does |
 |------|--------|
@@ -780,7 +778,7 @@ Machine channels use AccessKey, HMAC signature, scope and the bound user through
 Repositories use `ConfigId=main`. Check the main connection configuration and host registration when data appears missing.
 
 **Audit fields are empty**
-Auditing relies on SqlSugar AOP auto-fill. If you bypass the repository and operate `SqlSugarClient` directly, the AOP may not run and the fields stay empty. Use `SqlSugarRepository<T>` properly. (Hub API uses repositories directly — that's fine.)
+SqlSugar AOP populates audit fields.
 
 **JWT keeps expiring / renewal not working**
 Check whether the response carries the `X-Authorization` header. If not, inspect `JwtHandler`'s renewal logic and the token lifetime configuration. The platform JWT config has moved into `platform_jwt_settings` in main-database `SystemConfig` — stop editing `JWT.json`.
@@ -917,7 +915,7 @@ To read concrete code, jump to these places:
 
 - `GameFrameX.Web.Core/Startup.cs` —— Admin startup configuration, DI registration, middleware pipeline
 - `GameFrameX.Hub.Api/Program.cs` —— Hub startup configuration, middleware pipeline, JWT reuse
-- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` —— the canonical example of Hub's "repository directly, no Application Service" style
+- `GameFrameX.Hub.Api/Controllers/PackageBuildReportController.cs` → `GameFrameX.Core/Service/Business/PackageBuildReportService.cs`
 - `GameFrameX.Core.SqlSugar/` —— SqlSugar configuration, AOP, single-main-database access
 - `GameFrameX.Core/` —— repository base classes, `GenericCrudService`, auth, SignalR
 - `GameFrameX.Core.Extension/RepositoryExtension.cs` —— repository extension methods (common wheels)
