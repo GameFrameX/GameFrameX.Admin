@@ -72,6 +72,9 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     /// </summary>
     public bool NextNotGrantedFinal { get; set; }
 
+    /// <summary>将否定回执中的指定字段替换为空白编号或零时间。</summary>
+    public string? InvalidNegativeReceiptField { get; set; }
+
     /// <summary>下一次核对应答带业务失败码（HTTP 200 + 非零业务码、无回执）：业务码不证明是否发放，投递器必须只核对不重发。</summary>
     public bool NextQueryBusinessCode { get; set; }
 
@@ -132,12 +135,13 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                     {
                         ["granted"] = false,
                         ["final"] = true,
-                        ["receiptId"] = string.Empty,
-                        ["committedAt"] = 0,
+                        ["receiptId"] = InvalidNegativeReceiptField == "receiptId" ? " " : $"denied-{key}",
+                        ["committedAt"] = InvalidNegativeReceiptField == "committedAt" ? 0 : _clock.GetUtcNow().ToUnixTimeSeconds(),
                         ["orderId"] = orderId,
                         ["idempotencyKey"] = key,
                         ["grantDigest"] = TamperNextAckGrantDigest ?? requestedDigest,
                     };
+                    InvalidNegativeReceiptField = null;
                     TamperNextAckGrantDigest = null;
                     if (OmitAckField != null)
                     {

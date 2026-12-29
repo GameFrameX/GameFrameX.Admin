@@ -59,12 +59,12 @@ public static class FulfillmentVerdictRules
             return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
         }
 
-        if (receipt.Granted)
+        // 终局未发放也必须是持久化的决定，不能用默认编号或零时间解锁重投。
+        if (receipt.CommittedAt <= 0 || string.IsNullOrWhiteSpace(receipt.ReceiptId))
         {
-            return receipt.CommittedAt > 0 && !string.IsNullOrEmpty(receipt.ReceiptId) ? FulfillmentVerdict.Settle : operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
+            return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
         }
 
-        // 字段完整、摘要匹配、明确 final 且未发放：游戏服权威答复「未发放」，允许一次重发。
-        return FulfillmentVerdict.Rejected;
+        return receipt.Granted ? FulfillmentVerdict.Settle : FulfillmentVerdict.Rejected;
     }
 }

@@ -40,6 +40,14 @@ public sealed class WebShopFulfillmentTests
             await dispatcher.RetryManuallyAsync(ledger.Id);
             Assert.Equal(1, server.GrantCalls);
         }
+        foreach (var field in new[] { "receiptId", "committedAt" })
+        {
+            server.NextNotGrantedFinal = true;
+            server.InvalidNegativeReceiptField = field;
+            await dispatcher.ReconcileAsync(ledger.Id, "operator");
+            await dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal(1, server.GrantCalls);
+        }
         server.NextNotGrantedFinal = true;
         server.TamperNextAckGrantDigest = "different";
         await dispatcher.ReconcileAsync(ledger.Id, "operator");
