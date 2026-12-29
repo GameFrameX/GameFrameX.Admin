@@ -76,19 +76,19 @@ public class OnlineAuditSearchService : IAdminApiController
         candidates.AddRange(await QueryDomainCommandSourceAsync(input, cursorSeconds, applicationId));
         candidates.AddRange(await QueryOnlineAuditEventSourceAsync(input, cursorSeconds, candidates));
 
-        var ordered = candidates
+        var (page, nextCursor) = candidates
             // 统一 keyset 兜底：A/C 来源的 SQL 预筛与 B 来源的线缆 EndTime 下推都是优化，
             // 归并处按时间、来源和稳定行键续读，同一秒内可连续翻页。
             .Where(entry => IsAfter(entry, cursor) && MatchesFilters(entry, input))
             .OrderByDescending(entry => entry.OccurredAt).ThenBy(entry => entry.SortKey, StringComparer.Ordinal)
-            .ToList();
-        var hasMore = ordered.Count > input.PageSize;
-        var page = hasMore ? ordered.Take(input.PageSize).ToList() : ordered;
+            .ToCursorPage(input.PageSize, (last, next) => last.OccurredAt != next.OccurredAt
+                ? last.OccurredAt.ToString()
+                : $"{last.OccurredAt}:{last.SortKey}");
         return new PageOnlineAuditSearchResponse
         {
             Items = page,
-            NextCursor = hasMore && page.Count > 0 ? (page[^1].OccurredAt != ordered[page.Count].OccurredAt ? page[^1].OccurredAt.ToString() : $"{page[^1].OccurredAt}:{page[^1].SortKey}") : null,
-            HasMore = hasMore,
+            NextCursor = nextCursor,
+            HasMore = nextCursor != null,
         };
     }
 

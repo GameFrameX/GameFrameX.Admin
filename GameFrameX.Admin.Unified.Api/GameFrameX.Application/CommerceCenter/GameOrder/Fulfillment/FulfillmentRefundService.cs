@@ -46,36 +46,26 @@ public sealed class FulfillmentRefundService
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         // 版本冲突时回滚后重试，由重新读取到的订单状态决定结果。
-        return await OptimisticRetry.ExecuteAsync(async () =>
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(_db, async () =>
         {
-            await _db.Ado.BeginTranAsync();
-            try
+            var current = await ReadOrderAsync(order.Id);
+            await RowVersionGuard.ConfirmUnchangedAsync(_db, current);
+            var refund = await _intents.EnsureRefundIntentAsync(current, reason, operatorId);
+            await _intents.FreezeForRefundAsync(current.ApplicationId, current.Id, now);
+            // 只登记发起：退款行在渠道确认前不进入投递循环，确认时再按是否需要扣回决定是否调度。
+            await _db.Updateable<GameOrderFulfillmentEntity>()
+                .SetColumns(row => new GameOrderFulfillmentEntity { NextRetryAt = null })
+                .Where(row => row.Id == refund.Id && row.Status == FulfillmentStatusEnum.Pending)
+                .ExecuteCommandAsync();
+            if (current.IsDirectPurchase && current.Status is OrderStatusEnum.NotShipped or OrderStatusEnum.Shipped)
             {
-                var current = await ReadOrderAsync(order.Id);
-                await RowVersionGuard.ConfirmUnchangedAsync(_db, current);
-                var refund = await _intents.EnsureRefundIntentAsync(current, reason, operatorId);
-                await _intents.FreezeForRefundAsync(current.ApplicationId, current.Id, now);
-                // 只登记发起：退款行在渠道确认前不进入投递循环，确认时再按是否需要扣回决定是否调度。
-                await _db.Updateable<GameOrderFulfillmentEntity>()
-                    .SetColumns(row => new GameOrderFulfillmentEntity { NextRetryAt = null })
-                    .Where(row => row.Id == refund.Id && row.Status == FulfillmentStatusEnum.Pending)
+                await _db.Updateable<GameOrderEntity>()
+                    .SetColumns(row => row.Status == OrderStatusEnum.InitiateRefund)
+                    .Where(row => row.Id == current.Id && (row.Status == OrderStatusEnum.NotShipped || row.Status == OrderStatusEnum.Shipped))
                     .ExecuteCommandAsync();
-                if (current.IsDirectPurchase && current.Status is OrderStatusEnum.NotShipped or OrderStatusEnum.Shipped)
-                {
-                    await _db.Updateable<GameOrderEntity>()
-                        .SetColumns(row => row.Status == OrderStatusEnum.InitiateRefund)
-                        .Where(row => row.Id == current.Id && (row.Status == OrderStatusEnum.NotShipped || row.Status == OrderStatusEnum.Shipped))
-                        .ExecuteCommandAsync();
-                }
+            }
 
-                await _db.Ado.CommitTranAsync();
-                return refund;
-            }
-            catch
-            {
-                await _db.Ado.RollbackTranAsync();
-                throw;
-            }
+            return refund;
         }, OptimisticRetry.IsVersionConflict);
     }
 

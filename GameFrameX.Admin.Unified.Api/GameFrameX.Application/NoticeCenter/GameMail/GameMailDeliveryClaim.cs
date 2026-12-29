@@ -16,23 +16,10 @@ public static class GameMailDeliveryClaim
             { throw new InvalidOperationException("发送权必须在独立提交后才能调用游戏服。"); }
         if (validateInstruction == null) { return await ClaimDraftAsync(database, mail); }
         // 校验期间登记的指令行快照在提交前以版本条件确认；指令被并发改写时回滚重试，由重新校验的结果决定是否认领。
-        return await OptimisticRetry.ExecuteAsync(async () =>
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(database, async () =>
         {
-            using var scope = ParentSnapshots.BeginScope();
-            await database.Ado.BeginTranAsync();
-            try
-            {
-                await validateInstruction();
-                var claimed = await ClaimDraftAsync(database, mail);
-                await ParentSnapshots.ConfirmPendingAsync(database);
-                await database.Ado.CommitTranAsync();
-                return claimed;
-            }
-            catch
-            {
-                await database.Ado.RollbackTranAsync();
-                throw;
-            }
+            await validateInstruction();
+            return await ClaimDraftAsync(database, mail);
         }, OptimisticRetry.IsVersionConflict);
     }
 

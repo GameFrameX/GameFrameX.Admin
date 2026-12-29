@@ -683,62 +683,51 @@ public sealed class FulfillmentDispatcher
     private async Task<FulfillmentResult> SettleAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, PlayerSendItemReceiptResponse receipt, string rawBody, string workerId)
     {
         // 版本冲突时回滚后重试，由重新读取到的订单与账本状态决定结果。
-        return await OptimisticRetry.ExecuteAsync(async () =>
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(_db, async () =>
         {
-            await _db.Ado.BeginTranAsync();
-            try
+            var currentOrder = await ReadOrderAsync(order.Id);
+            var current = await ReadLedgerAsync(ledger.Id);
+            if (current == null || current.Status is FulfillmentStatusEnum.Success or FulfillmentStatusEnum.Voided or FulfillmentStatusEnum.Review
+                || current.LeaseOwner != workerId)
             {
-                var currentOrder = await ReadOrderAsync(order.Id);
-                var current = await ReadLedgerAsync(ledger.Id);
-                if (current == null || current.Status is FulfillmentStatusEnum.Success or FulfillmentStatusEnum.Voided or FulfillmentStatusEnum.Review
-                    || current.LeaseOwner != workerId)
-                {
-                    await _db.Ado.CommitTranAsync();
-                    return current?.Status == FulfillmentStatusEnum.Success
-                        ? new FulfillmentResult(FulfillmentOutcome.Settled, "已入账")
-                        : new FulfillmentResult(FulfillmentOutcome.Busy, "账本行已变化");
-                }
-
-                // 以快照版本认领订单行与账本行：并发结算、退款登记或订单改写在提交前冲突，回滚后按最新状态重试。
-                await RowVersionGuard.ConfirmUnchangedAsync(_db, currentOrder);
-                await RowVersionGuard.ConfirmUnchangedAsync(_db, current);
-
-                var recorded = await _db.Updateable<GameOrderFulfillmentEntity>()
-                    .SetColumns(row => new GameOrderFulfillmentEntity
-                    {
-                        Status = FulfillmentStatusEnum.Success,
-                        ReceiptId = receipt.ReceiptId,
-                        CommittedAt = receipt.CommittedAt,
-                        ReceiverReceipt = rawBody,
-                        FailureReason = null!,
-                        NextRetryAt = null,
-                        LeaseOwner = null,
-                        LeaseUntil = 0,
-                    })
-                    .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId)
-                    .ExecuteCommandAsync();
-                if (recorded != 1)
-                {
-                    throw new InvalidOperationException("账本行已变化，结算回滚");
-                }
-
-                if (ledger.Type == FulfillmentTypeEnum.Refund)
-                {
-                    await SettleRevocationAsync(currentOrder);
-                }
-                else
-                {
-                    await SettleGrantAsync(currentOrder, ledger.Type);
-                }
-
-                await _db.Ado.CommitTranAsync();
-                return new FulfillmentResult(FulfillmentOutcome.Settled, "已入账");
+                return current?.Status == FulfillmentStatusEnum.Success
+                    ? new FulfillmentResult(FulfillmentOutcome.Settled, "已入账")
+                    : new FulfillmentResult(FulfillmentOutcome.Busy, "账本行已变化");
             }
-            catch
+
+            // 以快照版本认领订单行与账本行：并发结算、退款登记或订单改写在提交前冲突，回滚后按最新状态重试。
+            await RowVersionGuard.ConfirmUnchangedAsync(_db, currentOrder);
+            await RowVersionGuard.ConfirmUnchangedAsync(_db, current);
+
+            var recorded = await _db.Updateable<GameOrderFulfillmentEntity>()
+                .SetColumns(row => new GameOrderFulfillmentEntity
+                {
+                    Status = FulfillmentStatusEnum.Success,
+                    ReceiptId = receipt.ReceiptId,
+                    CommittedAt = receipt.CommittedAt,
+                    ReceiverReceipt = rawBody,
+                    FailureReason = null!,
+                    NextRetryAt = null,
+                    LeaseOwner = null,
+                    LeaseUntil = 0,
+                })
+                .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId)
+                .ExecuteCommandAsync();
+            if (recorded != 1)
             {
-                await _db.Ado.RollbackTranAsync();
-                throw;
+                throw new InvalidOperationException("账本行已变化，结算回滚");
             }
+
+            if (ledger.Type == FulfillmentTypeEnum.Refund)
+            {
+                await SettleRevocationAsync(currentOrder);
+            }
+            else
+            {
+                await SettleGrantAsync(currentOrder, ledger.Type);
+            }
+
+            return new FulfillmentResult(FulfillmentOutcome.Settled, "已入账");
         }, OptimisticRetry.IsVersionConflict);
     }
 

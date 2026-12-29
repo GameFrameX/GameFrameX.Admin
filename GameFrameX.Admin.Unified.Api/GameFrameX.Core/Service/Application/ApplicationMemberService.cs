@@ -64,7 +64,7 @@ public class ApplicationMemberService : BaseSystemService
     public async Task GrantAsync(ApplicationMemberChangeRequest input)
     {
         var roleIds = NormalizeRoleIds(input.RoleIds);
-        await ExecuteMemberTransactionAsync(async () =>
+        await SqlSugarTransactionRunner.ExecuteMainAsync(_db, async () =>
         {
             var application = await RequireApplicationAsync(input.ApplicationId);
             // 立即以快照版本认领应用主行：并发的同应用成员变更在此等待先到者提交，随后冲突重试并按最新成员关系复查。
@@ -111,7 +111,7 @@ public class ApplicationMemberService : BaseSystemService
             {
                 await RowVersionGuard.ConfirmUnchangedAsync(_db, template);
             }
-        });
+        }, OptimisticRetry.IsVersionConflict);
     }
 
     /// <summary>
@@ -131,7 +131,7 @@ public class ApplicationMemberService : BaseSystemService
     public async Task RevokeAsync(ApplicationMemberChangeRequest input)
     {
         var roleIds = NormalizeRoleIds(input.RoleIds);
-        await ExecuteMemberTransactionAsync(async () =>
+        await SqlSugarTransactionRunner.ExecuteMainAsync(_db, async () =>
         {
             var application = await RequireApplicationAsync(input.ApplicationId);
             // 立即以快照版本认领应用主行：并发的同应用成员变更在此等待先到者提交，随后冲突重试并按最新成员关系复查。
@@ -171,7 +171,7 @@ public class ApplicationMemberService : BaseSystemService
             await _members.AsDeleteable()
                           .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId && revocableRoleIds.Contains(member.RoleId))
                           .ExecuteCommandAsync();
-        });
+        }, OptimisticRetry.IsVersionConflict);
     }
 
     /// <summary>
@@ -216,14 +216,14 @@ public class ApplicationMemberService : BaseSystemService
                                  .OrderByDescending(group => group.Min(row => row.CreatedTime))
                                  .Select(group => group.Key)
                                  .ToList();
-        var pageUserIds = orderedUserIds.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var members = orderedUserIds.ToPagedList(page, pageSize);
 
         return new ApplicationMemberPageResponse
         {
             Page = page,
             PageSize = pageSize,
-            Total = orderedUserIds.Count,
-            Items = pageUserIds.Select(userId =>
+            Total = members.Total,
+            Items = members.Items.Select(userId =>
             {
                 var account = accounts[userId];
                 return new ApplicationMemberResponse
@@ -392,33 +392,6 @@ public class ApplicationMemberService : BaseSystemService
         return businessUserIds.Concat(superAdministratorIds).ToList();
     }
 
-
-    private async Task ExecuteMemberTransactionAsync(Func<Task> action)
-    {
-        // 外层事务归调用方提交；独立调用只管理本仓储连接，快照确认和写入始终属于同一事务。
-        if (_db.Ado.Transaction != null)
-        {
-            await action();
-            return;
-        }
-
-        // 版本冲突时回滚后重试，由重新读取到的最新成员关系决定结果。
-        await OptimisticRetry.ExecuteAsync(async () =>
-        {
-            await _db.Ado.BeginTranAsync();
-            try
-            {
-                await action();
-                await _db.Ado.CommitTranAsync();
-                return true;
-            }
-            catch
-            {
-                await _db.Ado.RollbackTranAsync();
-                throw;
-            }
-        }, OptimisticRetry.IsVersionConflict);
-    }
 
     /// <summary>
     /// 加载成员账号的展示信息。已删除或已停用的账号不返回，对应成员不计入列表与总数。

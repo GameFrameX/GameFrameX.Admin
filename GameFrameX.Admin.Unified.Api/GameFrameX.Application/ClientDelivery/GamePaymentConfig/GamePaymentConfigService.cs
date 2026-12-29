@@ -44,23 +44,7 @@ public class GamePaymentConfigService
     {
         try
         {
-            await OptimisticRetry.ExecuteAsync(async () =>
-            {
-                using var scope = ParentSnapshots.BeginScope();
-                await Repository.Context.Ado.BeginTranAsync();
-                try
-                {
-                    await action();
-                    await ParentSnapshots.ConfirmPendingAsync(Repository.Context);
-                    await Repository.Context.Ado.CommitTranAsync();
-                    return true;
-                }
-                catch
-                {
-                    await Repository.Context.Ado.RollbackTranAsync();
-                    throw;
-                }
-            }, OptimisticRetry.IsVersionConflict);
+            await SqlSugarTransactionRunner.ExecuteMainAsync(Repository.Context, action, OptimisticRetry.IsVersionConflict);
         }
         catch (Exception)
         {
@@ -180,7 +164,7 @@ public class GamePaymentConfigService
             await RequireApplicationAsync(applicationId, scope.PackageId);
             await ValidateScopeAsync(scope.PackageId, applicationId);
             await Repository.AsUpdateable(entity)
-                        .UpdateColumns(e => new
+                        .IncludeVersionedColumns(e => new
                         {
                             e.PackageId,
                             e.PayChannel,

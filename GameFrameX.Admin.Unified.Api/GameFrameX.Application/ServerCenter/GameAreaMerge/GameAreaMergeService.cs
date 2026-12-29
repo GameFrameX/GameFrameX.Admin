@@ -335,23 +335,7 @@ public class GameAreaMergeService : IAdminApiController
         // 外层事务会将占位回滚并跨远端请求持有未提交写入，必须由本服务完成提交。
         if (_repository.Context.Ado.Transaction != null) { throw BusinessError.Oh(AreaMergeErrorCode.InvalidState); }
         // 版本冲突时回滚后重试，由重新读取到的计划状态决定结果；提交前确认本次依赖的父行快照未被并发修改。
-        return await OptimisticRetry.ExecuteAsync(async () =>
-        {
-            using var scope = ParentSnapshots.BeginScope();
-            await _repository.Context.Ado.BeginTranAsync();
-            try
-            {
-                var result = await mutation();
-                await ParentSnapshots.ConfirmPendingAsync(_repository.Context);
-                await _repository.Context.Ado.CommitTranAsync();
-                return result;
-            }
-            catch
-            {
-                await _repository.Context.Ado.RollbackTranAsync();
-                throw;
-            }
-        }, OptimisticRetry.IsVersionConflict);
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(_repository.Context, mutation, OptimisticRetry.IsVersionConflict);
     }
 
     private static bool IsPending(GameAreaMergePlanEntity entity) => entity.FailureMessage == PendingResult;

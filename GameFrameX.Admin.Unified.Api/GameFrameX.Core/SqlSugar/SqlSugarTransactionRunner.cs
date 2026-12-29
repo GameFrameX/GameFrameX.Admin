@@ -22,6 +22,16 @@ public sealed class SqlSugarTransactionRunner
         _sqlSugarClient = sqlSugarClient;
     }
 
+    /// <summary>没有返回值的主库写入与返回结果的写入共用相同的事务边界。</summary>
+    public static Task ExecuteMainAsync(ISqlSugarClient database, Func<Task> action, Func<Exception, bool> retryable)
+    {
+        return ExecuteMainAsync(database, async () =>
+        {
+            await action();
+            return true;
+        }, retryable);
+    }
+
     /// <summary>在当前主库连接执行一次完整写入。嵌套调用沿用外层事务，只有事务所有者负责提交和重试。</summary>
     public static Task<TResult> ExecuteMainAsync<TResult>(ISqlSugarClient database, Func<Task<TResult>> action,
         Func<Exception, bool> retryable)

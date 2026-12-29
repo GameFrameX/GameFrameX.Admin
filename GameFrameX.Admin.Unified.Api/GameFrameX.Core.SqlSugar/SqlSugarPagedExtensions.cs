@@ -24,7 +24,7 @@ public static class SqlSugarPagedExtensions
     public static SqlSugarPagedList<TResult> ToPagedList<TEntity, TResult>(this ISugarQueryable<TEntity> query, int pageIndex, int pageSize,
         Expression<Func<TEntity, TResult>> expression)
     {
-        ValidatePaging(pageIndex, pageSize);
+        GetPageOffset(pageIndex, pageSize);
         var total = 0;
         var items = query.ToPageList(pageIndex, pageSize, ref total, expression);
         return CreateSqlSugarPagedList(items, total, pageIndex, pageSize);
@@ -39,7 +39,7 @@ public static class SqlSugarPagedExtensions
     /// <returns></returns>
     public static SqlSugarPagedList<TEntity> ToPagedList<TEntity>(this ISugarQueryable<TEntity> query, int pageIndex, int pageSize)
     {
-        ValidatePaging(pageIndex, pageSize);
+        GetPageOffset(pageIndex, pageSize);
         var total = 0;
         var items = query.ToPageList(pageIndex, pageSize, ref total);
         return CreateSqlSugarPagedList(items, total, pageIndex, pageSize);
@@ -56,7 +56,7 @@ public static class SqlSugarPagedExtensions
     public static async Task<SqlSugarPagedList<TResult>> ToPagedListAsync<TEntity, TResult>(this ISugarQueryable<TEntity> query, int pageIndex, int pageSize,
         Expression<Func<TEntity, TResult>> expression)
     {
-        ValidatePaging(pageIndex, pageSize);
+        GetPageOffset(pageIndex, pageSize);
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(pageIndex, pageSize, total, expression);
         return CreateSqlSugarPagedList(items, total, pageIndex, pageSize);
@@ -71,7 +71,7 @@ public static class SqlSugarPagedExtensions
     /// <returns></returns>
     public static async Task<SqlSugarPagedList<TEntity>> ToPagedListAsync<TEntity>(this ISugarQueryable<TEntity> query, int pageIndex, int pageSize)
     {
-        ValidatePaging(pageIndex, pageSize);
+        GetPageOffset(pageIndex, pageSize);
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(pageIndex, pageSize, total);
         return CreateSqlSugarPagedList(items, total, pageIndex, pageSize);
@@ -86,13 +86,46 @@ public static class SqlSugarPagedExtensions
     /// <returns></returns>
     public static SqlSugarPagedList<TEntity> ToPagedList<TEntity>(this IEnumerable<TEntity> list, int pageIndex, int pageSize)
     {
-        ValidatePaging(pageIndex, pageSize);
-        var total = list.Count();
-        var items = list.Skip((pageIndex - 1) * pageSize).Take(pageSize).ToList();
+        var offset = GetPageOffset(pageIndex, pageSize);
+        if (!list.TryGetNonEnumeratedCount(out var total))
+        {
+            var snapshot = list.ToList();
+            total = snapshot.Count;
+            list = snapshot;
+        }
+        var items = list.Skip(offset).Take(pageSize).ToList();
         return CreateSqlSugarPagedList(items, total, pageIndex, pageSize);
     }
 
-    private static void ValidatePaging(int pageIndex, int pageSize)
+    /// <summary>从有序集合多读取一条，由业务根据页尾和下一条记录编码游标。</summary>
+    public static (List<T> Items, string? NextCursor) ToCursorPage<T>(this IEnumerable<T> ordered, int pageSize, Func<T, T, string> encodeCursor)
+    {
+        GetPageOffset(1, pageSize);
+        return BuildCursorPage(ordered.Take(pageSize + 1).ToList(), pageSize, encodeCursor);
+    }
+
+    /// <summary>在数据库端限制读取条数，无需查询总数。</summary>
+    public static async Task<(List<T> Items, string? NextCursor)> ToCursorPageAsync<T>(this ISugarQueryable<T> ordered, int pageSize, Func<T, T, string> encodeCursor)
+    {
+        GetPageOffset(1, pageSize);
+        var rows = await ordered.Take(pageSize + 1).ToListAsync();
+        return BuildCursorPage(rows, pageSize, encodeCursor);
+    }
+
+    private static (List<T> Items, string? NextCursor) BuildCursorPage<T>(List<T> rows, int pageSize, Func<T, T, string> encodeCursor)
+    {
+        if (rows.Count <= pageSize)
+        {
+            return (rows, null);
+        }
+
+        var cursor = encodeCursor(rows[pageSize - 1], rows[pageSize]);
+        rows.RemoveAt(pageSize);
+        return (rows, cursor);
+    }
+
+    /// <summary>校验分页参数并返回从零开始的偏移量。</summary>
+    public static int GetPageOffset(int pageIndex, int pageSize)
     {
         if (pageIndex < 1)
         {
@@ -108,6 +141,14 @@ public static class SqlSugarPagedExtensions
         {
             throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, $"Page size must be less than or equal to {MaxPageSize}.");
         }
+
+        var offset = (long)(pageIndex - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), pageIndex, "Page offset exceeds the supported range.");
+        }
+
+        return (int)offset;
     }
 
     /// <summary>

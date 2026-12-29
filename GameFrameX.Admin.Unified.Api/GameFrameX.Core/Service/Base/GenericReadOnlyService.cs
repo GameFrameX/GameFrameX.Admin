@@ -136,7 +136,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         {
             var page = query.Page <= 0 ? 1 : query.Page;
             var pageSize = query.PageSize <= 0 ? 20 : query.PageSize;
-            rows = await exportQuery.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+            rows = await exportQuery.Skip(SqlSugarPagedExtensions.GetPageOffset(page, pageSize)).Take(pageSize).ToListAsync();
         }
         else
         {

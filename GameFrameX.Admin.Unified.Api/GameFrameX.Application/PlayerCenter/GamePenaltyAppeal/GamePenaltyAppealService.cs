@@ -99,12 +99,8 @@ public class GamePenaltyAppealService
         var approvedStatus = input.Approve ? AppealStatusEnum.Approved : AppealStatusEnum.Rejected;
 
         // 版本冲突时回滚后重试，由重新读取到的申诉与处罚状态决定结果。
-        await OptimisticRetry.ExecuteAsync(async () =>
+        await SqlSugarTransactionRunner.ExecuteMainAsync(Repository.Context, async () =>
         {
-            using var scope = ParentSnapshots.BeginScope();
-            await Repository.Context.Ado.BeginTranAsync();
-            try
-            {
             var appeal = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GamePenaltyAppealEntity>(Repository.Context, input.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, appeal, applicationId);
             if (appeal.Status != AppealStatusEnum.Pending)
@@ -141,15 +137,6 @@ public class GamePenaltyAppealService
                         .UpdateColumns(p => new { p.Status, p.RevokeOperatorId, p.RevokeReason, p.RevokeTime, p.SourceAppealId, })
                         .ExecuteCommandAsync());
                 }
-            }
-            await ParentSnapshots.ConfirmPendingAsync(Repository.Context);
-            await Repository.Context.Ado.CommitTranAsync();
-            return true;
-            }
-            catch
-            {
-                await Repository.Context.Ado.RollbackTranAsync();
-                throw;
             }
         }, OptimisticRetry.IsVersionConflict);
     }

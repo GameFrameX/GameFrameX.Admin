@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment;
@@ -250,8 +251,7 @@ public sealed partial class PurchaseOrderService
     /// 商品不存在、不属于订单应用或未配置游戏道具（InvalidRequest）。</exception>
     public async Task<GameOrderEntity> CreateOrderAsync(GameOrderEntity draft, IReadOnlyList<PropertyItemResponse> goodsRewards)
     {
-        await _database.Ado.BeginTranAsync();
-        try
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(_database, async () =>
         {
             if (!long.TryParse(draft.PlayerId, out var playerId) || !long.TryParse(draft.AccountId, out var accountId))
             {
@@ -263,15 +263,8 @@ public sealed partial class PurchaseOrderService
 
             draft.RoleRegisterTime = role.CreatedTime;
             draft.UpdateTime = _clock.GetUtcNow().ToUnixTimeSeconds();
-            var order = await InsertOrderRowAsync(draft);
-            await _database.Ado.CommitTranAsync();
-            return order;
-        }
-        catch
-        {
-            await _database.Ado.RollbackTranAsync();
-            throw;
-        }
+            return await InsertOrderRowAsync(draft);
+        }, static _ => false);
     }
 
     private async Task<(GameAppPackageEntity Source, GameRoleEntity Role)> RequireOrderScopeAsync(
@@ -294,7 +287,7 @@ public sealed partial class PurchaseOrderService
         }
         if (role == null) { throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
         if (role.AreaId != areaId) { throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch); }
-        if (!await _database.Queryable<GameAreaEntity>().AnyAsync(area => area.Id == areaId && area.ApplicationId == applicationId && area.IsDeleted == false))
+        if (!await ApplicationResourceQuery.ContainsAreaAsync(_database, applicationId, areaId))
         {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
         }
@@ -408,20 +401,13 @@ public sealed partial class PurchaseOrderService
         }
 
         // 多取一条判断是否还有下一页；排序键与游标一致，保证翻页不重不漏。
-        var rows = await query.OrderBy(order => order.CreatedTime, OrderByType.Desc).OrderBy(order => order.Id, OrderByType.Desc)
-            .Take(limit + 1).ToListAsync();
-        var hasMore = rows.Count > limit;
-        if (hasMore)
-        {
-            rows.RemoveAt(rows.Count - 1);
-        }
-
-        var last = rows.Count == 0 ? null : rows[^1];
+        var (rows, nextCursor) = await query.OrderBy(order => order.CreatedTime, OrderByType.Desc).OrderBy(order => order.Id, OrderByType.Desc)
+            .ToCursorPageAsync(limit, (last, _) => _cursorCodec.Encode(last.CreatedTime, last.Id));
         return new PurchaseOrderPage
         {
             AsOf = _clock.GetUtcNow().ToUnixTimeSeconds(),
             Orders = rows,
-            NextCursor = hasMore && last != null ? _cursorCodec.Encode(last.CreatedTime, last.Id) : null,
+            NextCursor = nextCursor,
         };
     }
 

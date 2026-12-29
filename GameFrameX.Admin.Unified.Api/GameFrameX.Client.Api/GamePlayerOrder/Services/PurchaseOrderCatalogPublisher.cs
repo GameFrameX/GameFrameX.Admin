@@ -39,15 +39,13 @@ public sealed class PurchaseOrderCatalogPublisher
     public async Task<string> PublishAsync(long applicationId, string contentJson)
     {
         var document = PurchaseOrderCatalogDocument.Parse(contentJson);
-        await _database.Ado.BeginTranAsync();
-        try
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(_database, async () =>
         {
             var existing = await _database.Queryable<GameOrderCatalogEntity>()
                 .Where(row => row.ApplicationId == applicationId && row.CatalogVersion == document.CatalogVersion)
                 .FirstAsync();
             if (existing != null)
             {
-                await _database.Ado.CommitTranAsync();
                 if (existing.Digest != document.Digest)
                 {
                     throw new PurchaseOrderCatalogException("目录版本 " + document.CatalogVersion + " 已发布且内容不同，已发布版本不可变更");
@@ -64,13 +62,7 @@ public sealed class PurchaseOrderCatalogPublisher
                 Content = contentJson,
                 Status = PurchaseOrderCatalogStatus.Enabled,
             }).ExecuteCommandAsync();
-            await _database.Ado.CommitTranAsync();
             return document.Digest;
-        }
-        catch
-        {
-            await _database.Ado.RollbackTranAsync();
-            throw;
-        }
+        }, static _ => false);
     }
 }

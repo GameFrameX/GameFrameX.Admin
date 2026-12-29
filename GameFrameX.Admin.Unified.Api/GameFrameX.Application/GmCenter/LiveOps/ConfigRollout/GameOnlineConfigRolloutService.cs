@@ -266,13 +266,13 @@ public class GameOnlineConfigRolloutService : IAdminApiController
                 row.Status = OnlineConfigRolloutStatus.RolledBack;
                 OperationsApplicationReferences.RequireSingleRow(await _repository.Context.Updateable(row)
                     .Where(value => value.Id == row.Id && value.IsDeleted == false && value.ServerId == entity.ServerId)
-                    .UpdateColumns(value => new { value.Status }).ExecuteCommandWithOptLockAsync(true));
+                    .IncludeVersionedColumns(value => new { value.Status }).ExecuteCommandWithOptLockAsync(true));
             }
             entity.OnlineConfirmVersion = confirmVersion;
             entity.Status = OnlineConfigRolloutStatus.Published;
             OperationsApplicationReferences.RequireSingleRow(await _repository.Context.Updateable(entity)
                 .Where(row => row.Id == entity.Id && row.IsDeleted == false && row.ServerId == original.ServerId)
-                .UpdateColumns(row => new { row.OnlineConfirmVersion, row.Status }).ExecuteCommandWithOptLockAsync(true));
+                .IncludeVersionedColumns(row => new { row.OnlineConfirmVersion, row.Status }).ExecuteCommandWithOptLockAsync(true));
             await OperationsParentMutation.CompleteAsync(_repository.Context, operation);
             return true;
         });
@@ -337,23 +337,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     {
         if (_repository.Context.Ado.Transaction != null)
             { throw new InvalidOperationException("Rollout dispatch requires an independently committed operation."); }
-        return await OptimisticRetry.ExecuteAsync(async () =>
-        {
-            using var scope = ParentSnapshots.BeginScope();
-            await _repository.Context.Ado.BeginTranAsync();
-            try
-            {
-                var result = await action();
-                await ParentSnapshots.ConfirmPendingAsync(_repository.Context);
-                await _repository.Context.Ado.CommitTranAsync();
-                return result;
-            }
-            catch
-            {
-                await _repository.Context.Ado.RollbackTranAsync();
-                throw;
-            }
-        }, OptimisticRetry.IsVersionConflict);
+        return await SqlSugarTransactionRunner.ExecuteMainAsync(_repository.Context, action, OptimisticRetry.IsVersionConflict);
     }
 
     /// <summary>
