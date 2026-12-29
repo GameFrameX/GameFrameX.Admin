@@ -106,8 +106,4 @@ public enum PurchaseOrderErrorCode
     /// </remarks>
     [ErrorText("订单服务尚未对当前应用开放", "Purchase order service is not configured for this application")]
     NotConfigured = 70200013,
-
-    /// <summary>U2 候选商品暂缓新购；既有订单与权益仍可恢复。</summary>
-    [ErrorText("该商品暂缓新购；已付订单、余额和已购权益仍可查询与恢复", "New purchases are paused; existing paid orders and entitlements remain recoverable")]
-    PurchasePaused = 70200014,
 }

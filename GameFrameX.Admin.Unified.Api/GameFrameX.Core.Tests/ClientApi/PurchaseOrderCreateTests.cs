@@ -36,7 +36,7 @@ public sealed class PurchaseOrderCreateTests
     [Theory]
     [InlineData("100121")]
     [InlineData("100122")]
-    public async Task U2AffectedBattlePass_NewOrderIsRejectedBeforePersistenceOrPayload(string productId)
+    public async Task JizhanluomaSandboxSku_NewOrderIsCreatedAndGetsPayload(string productId)
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
@@ -53,54 +53,11 @@ public sealed class PurchaseOrderCreateTests
 
             var result = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: productId));
 
-            Assert.Equal((int)PurchaseOrderErrorCode.PurchasePaused, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
-            Assert.Equal(0, provider.Calls);
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task U2CandidateSku_DoesNotPauseOtherSandboxApplications()
-    {
-        using (var db = ClientApiTestDb.CreatePostgres())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            await PurchaseOrderTestContext.PublishCatalogAsync(db, "catalog-v3");
-            var policy = await db.MainDb.Queryable<GamePurchaseOrderPolicyEntity>().SingleAsync();
-            policy.CatalogVersion = "catalog-v3";
-            await db.MainDb.Updateable(policy).ExecuteCommandAsync();
-            var provider = new FakePurchasePaymentPayloadProvider();
-            var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
-
-            var result = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100122"));
-
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
             Assert.Equal(1, provider.Calls);
-            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
-        }
-    }
-
-    [Fact]
-    public async Task U2AffectedBattlePass_NewAttemptWithExistingPendingOrderDoesNotMintAnotherPayload()
-    {
-        using (var db = ClientApiTestDb.CreatePostgres())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var provider = new FakePurchasePaymentPayloadProvider();
-            var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
-            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
-            var original = await controller.Create(request);
-            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(original)));
-            Assert.Equal(1, provider.Calls);
-            await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
-                .SetColumns(application => application.Code == "jizhanluoma")
-                .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
-
-            var attempt = await controller.Create(request);
-
-            Assert.Equal((int)PurchaseOrderErrorCode.PurchasePaused, ClientApiResultReader.Code(ClientApiResultReader.Read(attempt)));
-            Assert.Equal(1, provider.Calls);
-            Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            var order = Assert.Single(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+            Assert.Equal("sandbox", order.Environment);
+            Assert.Equal(productId, order.ProductId);
         }
     }
 

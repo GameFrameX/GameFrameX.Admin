@@ -128,10 +128,6 @@ public sealed partial class PurchaseOrderService
             {
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
             }
-            if (await U2PurchaseSafetyGate.IsTargetApplicationAsync(_database, caller.ApplicationId) &&
-                U2PurchaseSafetyGate.BlocksNewPurchase(item, scope.Environment))
-                { throw new PurchaseOrderException(PurchaseOrderErrorCode.PurchasePaused); }
-
             var seasonId = item.SeasonRequired ? policy.BattlePassSeason : null;
             var now = _clock.GetUtcNow().ToUnixTimeSeconds();
             if (item.SeasonRequired && (string.IsNullOrWhiteSpace(seasonId) || seasonId.Any(char.IsControl) || seasonId.Length > 128 ||

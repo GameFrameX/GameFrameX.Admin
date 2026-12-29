@@ -88,15 +88,6 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<CreateOrderResponse>.Success(snapshot);
         }
 
-        // 再次核验暂停策略，禁止为暂停商品生成支付载荷。
-        if (await U2PurchaseSafetyGate.IsTargetApplicationAsync(database, caller.ApplicationId) &&
-            U2PurchaseSafetyGate.BlocksPendingPayload(order))
-        {
-            var paused = Error<CreateOrderResponse>(PurchaseOrderErrorCode.PurchasePaused);
-            paused.Data = snapshot;
-            return paused;
-        }
-
         var provider = providers.SingleOrDefault(candidate =>
             string.Equals(candidate.Channel, order.PayChannel, StringComparison.OrdinalIgnoreCase));
         JsonElement? payload = provider == null
