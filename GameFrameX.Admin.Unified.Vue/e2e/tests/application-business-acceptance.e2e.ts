@@ -637,6 +637,50 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
   }
 });
 
+test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => {
+  control('grant', 'reconcile');
+  try {
+    await login(page, 'B');
+    const before = snapshot();
+    const grants = (state: Snapshot) => state.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item').length;
+    control('seed-webshop-unknown', 'replay');
+    await navigateByMenu(page, '游戏订单', '商业化');
+    const listed = response(page, 'gameOrderFulfillment/page');
+    await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+    const listing = await listed;
+    await success(listing);
+    const row = page.getByRole('row').filter({ hasText: '941500414' });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('待人工');
+    await expect(row).toContainText('只能核对');
+    await expect(row.getByRole('button', { name: '核对状态', exact: true })).toBeVisible();
+    await expect(row.getByRole('button', { name: '重发', exact: true })).toHaveCount(0);
+    const dialog = page.getByRole('dialog', { name: '核对状态', exact: true });
+    const resendUrl = new URL(listing.url());
+    resendUrl.pathname = '/api/gameOrderFulfillment/resend';
+    resendUrl.search = '';
+    for (let check = 0; check < 2; check++) {
+      await row.getByRole('button', { name: '核对状态', exact: true }).click();
+      await dialog.locator('textarea').fill('核对补发后的历史否定回执');
+      const result = response(page, 'gameOrderFulfillment/resend');
+      await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
+      expect((await (await result).json()).code).toBe(70100004);
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      await requery(page);
+      await expect(row).toContainText('只能核对');
+      await expect(row.getByRole('button', { name: '重发', exact: true })).toHaveCount(0);
+      const rejected = await page.request.post(resendUrl.href, { headers: sessionHeaders(listing), data: { id: '941500913', reason: '核对重放后尝试重发' } });
+      expect((await rejected.json()).code).toBe(70100004);
+      const current = snapshot();
+      expect(current.fulfillments.find(item => item.order_id === 941500414)).toMatchObject({ status: 8, failure_reason: 'outcome-unknown', attempt_count: 2 });
+      expect(grants(current)).toBe(grants(before) + 1);
+    }
+    await shot(page, 'negative-receipt-replay-reconcile-only');
+  } finally {
+    control('revoke', 'reconcile');
+  }
+});
+
 test('结果不明禁止再投：overdue 行在账本页只能核对、重发接口被 70100004 拒绝且不改状态，核对后结算一次；明确拒绝耗尽的行重发恰一次（无去重替身）', async ({ page }) => {
   control('grant', 'reconcile');
   try {

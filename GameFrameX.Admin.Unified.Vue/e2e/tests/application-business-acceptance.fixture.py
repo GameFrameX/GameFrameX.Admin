@@ -80,7 +80,7 @@ def command():
     if action == 'seed-webshop-unknown':
         # 结果不明的网页商城行（overdue，只核对）：lost-ack 表示游戏服已发放但回执丢失（替身持有回执），no-receipt 表示尚无回执。
         with database(config) as db:
-            seeded = seed_webshop_unknown(lambda table, values: insert(db, table, values), int(config['applications']['B']), sys.argv[2] == 'lost-ack')
+            seeded = seed_webshop_unknown(lambda table, values: insert(db, table, values), int(config['applications']['B']), sys.argv[2] in ('lost-ack', 'replay'), sys.argv[2] == 'replay')
         if seeded['lostAck']:
             # 模拟丢回执的那次发放：直接向隔离游戏服替身投递，替身记录收件并保存回执，供之后的核对查到。
             body = {'idempotencyKey': seeded['idempotencyKey'], 'orderId': seeded['orderId'], 'playerId': 941500102, 'grantDigest': hashlib.sha256(b'[]').hexdigest()}
@@ -202,7 +202,11 @@ def run():
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
                     self.end_headers()
-                    self.wfile.write(json.dumps({'code': 0, 'data': json.dumps(receipts[body.get('idempotencyKey')])}).encode())
+                    receipt = receipts[body.get('idempotencyKey')]
+                    if body.get('orderId') == 'Business webshop replay':
+                        receipt = dict(granted=False, final=True, committedAt=1700000000, receiptId='stale-denial',
+                                       orderId=body['orderId'], idempotencyKey=body['idempotencyKey'], grantDigest=body['grantDigest'])
+                    self.wfile.write(json.dumps({'code': 0, 'data': json.dumps(receipt)}).encode())
                     return
                 if write_reconciliation_receipt(self, work, body):
                     return

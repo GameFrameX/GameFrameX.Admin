@@ -97,10 +97,12 @@ def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
     return dict(order=order, orderId=public_id)
 
 
-def seed_webshop_unknown(insert_row, app, lost_ack):
+def seed_webshop_unknown(insert_row, app, lost_ack, replay=False):
     """Result-unknown web-shop row (status 8, reason overdue: reconcile-only). With lost_ack=True the game server already granted the
     items but the acknowledgement was lost, so the receiver holds a receipt for the key; otherwise no receipt exists yet."""
     order, ledger, public_id, suffix = (941500408, 941500907, 'Business webshop unknown', '') if lost_ack else (941500409, 941500908, 'Business webshop unknown 2', '-2')
+    if replay:
+        order, ledger, public_id, suffix = 941500414, 941500913, 'Business webshop replay', '-replay'
     content = snapshot_content()
     key = f'purchase:{app}:{public_id}'
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
@@ -109,7 +111,10 @@ def seed_webshop_unknown(insert_row, app, lost_ack):
         provider_transaction_id='webshop-unknown-txn' + suffix, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     insert_row('game_order_fulfillment_entity', dict(id=ledger, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
         account_id='941500202', amount=100, type=1, status=8, idempotency_key=key, failure_reason='overdue',
-        next_retry_at=None, attempt_count=1, first_attempt_at=1700000000, pay_channel='网页支付', provider_transaction_id='webshop-unknown-txn' + suffix,
+        next_retry_at=None, attempt_count=2 if replay else 1, first_attempt_at=1700000000, last_attempt_at=1700000000,
+        last_attempt_lease='99999999999999999999999999999999' if replay else None,
+        consumed_negative_receipts='{"stale-denial":"1:88888888888888888888888888888888:1700000000"}' if replay else None,
+        pay_channel='网页支付', provider_transaction_id='webshop-unknown-txn' + suffix,
         items_json='[]', is_deleted=0))
     return dict(order=order, orderId=public_id, idempotencyKey=key, lostAck=lost_ack, ledger=ledger)
 
