@@ -41,7 +41,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [InlineData("alipay", false)]
     public async Task RegisteredEndpoint_UsesOriginalEffectivePackage(string channel, bool endpoint)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, channel);
             SeedInheritingChild(db, 6004);
@@ -59,7 +59,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task CallbackCandidates_OnlyCurrentAndLiveOriginalOrders_RejectAmbiguousMerchants()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "alipay");
             db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
@@ -101,7 +101,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task GamePlayerOrder_NotifyAliPay_ValidSignatureShipsOrderOnce()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "alipay");
             using (var rsa = RSA.Create(2048))
@@ -127,7 +127,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task AliPay_HttpSignedCallback_ReplaysOnce_AndForeignPackageCannotReplay()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "alipay");
             db.SeedApplication(8_000_000_002, "http-payment-other");
@@ -205,7 +205,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task GamePlayerOrder_NotifyAliPay_RejectsInvalidSignature()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "alipay");
             using (var rsa = RSA.Create(2048))
@@ -234,7 +234,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [InlineData(true)]
     public async Task GamePlayerOrder_NotifyXsolla_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "xsolla", "9007001");
             var secret = "xsolla-secret";
@@ -242,7 +242,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             {
                 notification_type = "order_paid",
                 transaction = new { external_id = "7001" },
-                order = new { id = 9007001, mode = "default", amount = "6.50", },
+                order = new { id = 9007001, mode = "default", amount = "6.50", currency = "USD", },
                 user = new { external_id = "3001", },
             });
             var handler = CallbackGameServerHandler.Create();
@@ -271,7 +271,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task GamePlayerOrder_NotifyXsolla_RejectsMissingSignature()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "xsolla", "9007001");
             var body = JsonSerializer.Serialize(new { notification_type = "order_paid", });
@@ -291,7 +291,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [InlineData(true)]
     public async Task GamePlayerOrder_NotifyGoogle_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "google");
             var body = CreateGoogleOneTimeProductPushBody();
@@ -299,6 +299,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             var purchaseService = new TestGooglePlayPurchaseService(new GooglePlayPurchaseVerificationResponse
             {
                 Setting = new GooglePaymentOptionSetting(),
+                PaidAmount = 6.50m, Currency = "CNY",
                 Purchase = new ProductPurchase
                 {
                     OrderId = "google-provider-order-1",
@@ -338,7 +339,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task GamePlayerOrder_NotifyGoogle_RejectsInvalidPushJwt()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "google");
             var controller = CreateController(
@@ -361,7 +362,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [InlineData(true)]
     public async Task GamePlayerOrder_NotifyApple_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "apple");
             using (var appleMaterial = AppleJwsTestMaterial.Create())
@@ -369,6 +370,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 var appAccountToken = LongToGuidExact(7001).ToString();
                 var transactionJws = appleMaterial.Sign(new JWSTransactionDecodedPayload
                 {
+                    Price = 6500, Currency = "CNY",
                     TransactionId = "apple-transaction-1",
                     BundleId = "com.gameframex.c108",
                     OriginalTransactionId = "apple-original-1",
@@ -415,7 +417,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task GamePlayerOrder_NotifyApple_RejectsInvalidBody()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             var controller = CreateController(db, CallbackGameServerHandler.Create(), CallbackPaymentFactory.WithApple("invalid-root"));
             AttachBody(controller, db, "{}");
@@ -434,7 +436,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [InlineData(OrderStatusEnum.Refunded)]
     public async Task AliPay_ValidSignatureForForeignPackage_CannotClaimOrReplayOrder(OrderStatusEnum status)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "alipay");
             db.SeedApplication(8_000_000_002, "payment-other");
@@ -757,7 +759,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [Fact]
     public async Task RegisteredApple_HistoricalVersionSurvivesRotationForInheritedOrderOnly()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "apple");
             SeedInheritingChild(db, 6004);
@@ -842,6 +844,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     var purchaseService = new TestGooglePlayPurchaseService(new GooglePlayPurchaseVerificationResponse
                                     {
                                         Setting = new GooglePaymentOptionSetting(),
+                                        PaidAmount = 6.50m, Currency = "CNY",
                                         Purchase = new ProductPurchase
                                         {
                                             OrderId = "google-provider-order-1",
@@ -861,6 +864,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     var appAccountToken = LongToGuidExact(7001).ToString();
                                     var transactionJws = appleMaterial.Sign(new JWSTransactionDecodedPayload
                                     {
+                                        Price = 6500, Currency = "CNY",
                                         TransactionId = "apple-transaction-1",
                                         BundleId = "com.gameframex.c108",
                                         OriginalTransactionId = "apple-original-1",
@@ -891,7 +895,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     {
                                         notification_type = "order_paid",
                                         transaction = new { external_id = "7001" },
-                                        order = new { id = 9007001, mode = "default", amount = "6.50", },
+                                        order = new { id = 9007001, mode = "default", amount = "6.50", currency = "USD", },
                                         user = new { external_id = "3001", },
                                     });
                                     controller = CreateController(connection, handler, CallbackPaymentFactory.WithXsolla(secret));
@@ -916,11 +920,16 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     }
 
                                     var interrupted = false;
-                                    var hooks = db.Repository<GameOrderEntity>().Context.Aop;
-                                    hooks.OnLogExecuted = (sql, _) =>
+                                    var hooks = db.MainDb.Aop;
+                                    var claimed = false;
+                                    hooks.OnLogExecuting = (sql, _) =>
                                     {
-                                        if (!sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) ||
-                                            !sql.Contains("transaction_id", StringComparison.OrdinalIgnoreCase)) { return; }
+                                        if (sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) &&
+                                            sql.Contains("provider_transaction_id", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            claimed = true;
+                                        }
+                                        if (!claimed || db.MainDb.Ado.Transaction != null || interrupted) { return; }
                                         interrupted = true;
                                         throw new InvalidOperationException("模拟付款后中断");
                                     };
@@ -933,7 +942,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     await WaitForUpdates(2);
                                     await transaction.CommitAsync();
                                     await winner;
-                                    hooks.OnLogExecuted = null;
+                                    hooks.OnLogExecuting = null;
                                     response = await loser;
                                     Assert.True(interrupted, "甲请求未在验付条件更新提交后中断");
 
@@ -970,10 +979,10 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         }
                                         else
                                         {
-                                            // 409 的落败回调不投递：订单停在已付款未发货，账本仍为空，由后续的投递入口补齐。
+                                            // 409 的落败回调不投递：订单停在已付款未发货，同一事务已占位，由后续的投递入口接管。
                                             Assert.Equal(OrderStatusEnum.NotShipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
                                             Assert.Empty(handler.RequestPaths);
-                                            Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+                                            Assert.Equal(FulfillmentStatusEnum.Pending, Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList()).Status);
                                             var delivered = await CallbackGameServerHandler.CreateDispatcher(db, handler).DeliverAsync(7001);
                                             Assert.Equal(FulfillmentOutcome.Settled, delivered.Outcome);
                                         }
@@ -1009,7 +1018,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     [InlineData("xsolla")]
     public async Task RegisteredEndpoint_RotationCannotAuthorizeLaterChild(string channel)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, channel);
             SeedInheritingChild(db, 6004);

@@ -201,7 +201,7 @@ public sealed class OwnerOpsParentMutationTests
                 {
                     ApplicationId = fixture.ApplicationA, SourcePackageId = (await Package(db, fixture.ApplicationA)).Id, EffectivePackageId = (await Package(db, fixture.ApplicationA)).Id,
                     AreaId = a.Area.Id, PlayerId = a.Role.Id.ToString(), AccountId = "77", OrderId = "shop-unledgred",
-                    Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.Sha256Hex(Snapshot()), PayChannel = "网页支付",
+                    Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()), PayChannel = "网页支付",
                 });
                 var unledgred = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = "shop-unledgred" });
                 using (var client = fixture.CreateClient())
@@ -312,7 +312,7 @@ public sealed class OwnerOpsParentMutationTests
         {
             ApplicationId = application, SourcePackageId = package.Id, EffectivePackageId = package.Id,
             AreaId = parents.Area.Id, PlayerId = parents.Role.Id.ToString(), AccountId = "77", OrderId = publicId,
-            Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.Sha256Hex(Snapshot()),
+            Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()),
             PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, Sku = shop.Id,
         });
         var ledger = await Insert(db, new GameOrderFulfillmentEntity
@@ -617,7 +617,7 @@ public sealed class OwnerOpsParentMutationTests
                 // 角色中心发货线协议：回显请求的意图键与公开单号，声明已持久发放（统一信封 data 为回执 JSON 字符串）。
                 object data = path.Contains("req_player_send_item", StringComparison.Ordinal)
                     ? new { granted = true, final = true, receiptId = "receipt-" + Field(body, "idempotencyKey"), committedAt = 1800000100,
-                        orderId = Field(body, "orderId"), idempotencyKey = Field(body, "idempotencyKey") }
+                        grantDigest = Field(body, "grantDigest"), orderId = Field(body, "orderId"), idempotencyKey = Field(body, "idempotencyKey") }
                     : path.Contains("online/admin", StringComparison.Ordinal)
                         ? new { Code = 0, Data = new { ConfirmVersion = remote.MissingConfirmation ? null : "confirmed" } }
                         : new { PlayerInfo = new { Level = 42, Avatar = 3, State = 1, Gender = false, AvatarFrame = 4, CurrentLevelConfigId = 5, CurrentExp = 6 } };

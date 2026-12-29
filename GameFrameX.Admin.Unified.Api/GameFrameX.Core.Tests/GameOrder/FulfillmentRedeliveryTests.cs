@@ -22,7 +22,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
     private const long OrderId = 7101;
     private const long RoleId = 20001;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"fulfillment_redelivery_{Guid.NewGuid():N}.db");
+    private readonly IDisposable _dbOwnership;
     private readonly SqlSugarScope _db;
     private readonly MutableTimeProvider _clock = new(1_800_000_000);
     private readonly FakeGameServerHandler _gameServer;
@@ -31,9 +31,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
 
     public FulfillmentRedeliveryTests()
     {
-        var config = new ConnectionConfig { ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}" };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _db = new SqlSugarScope(config);
+        (_db, _dbOwnership) = FulfillmentTestDatabase.Create();
         _db.Aop.DataExecuting = SqlSugarAopHelper.HandleBaseAudit;
         _db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity, GameOrderChannelTransactionEntity>();
         _db.CodeFirst.InitTables<GamePaymentConfigVersionEntity>();
@@ -43,6 +41,67 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         _intents = new FulfillmentIntentService(_db, _clock);
         _dispatcher = new FulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(_gameServer)),
             new FulfillmentOptions { RetrySeconds = new[] { 5, 30, 120 }, ReviewAfterSeconds = 600, LeaseSeconds = 60 }, _clock, _intents);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyFinalNegativeReceipt_AllowsOneRedelivery(bool deduplicate)
+    {
+        _gameServer.DeduplicateByKey = deduplicate;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        var server = _gameServer;
+        var dispatcher = _dispatcher;
+        server.FailNext();
+        await dispatcher.DeliverAsync(OrderId);
+        var ledger = await PurchaseAsync();
+        Assert.Equal(0, server.GrantsDelivered);
+        server.NextQueryBusinessCode = true;
+        await dispatcher.ReconcileAsync(ledger.Id, "operator");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(1, server.GrantCalls);
+        foreach (var field in new[] { "granted", "final", "orderId", "idempotencyKey", "grantDigest", "committedAt", "receiptId" })
+        {
+            server.NextNotGrantedFinal = true;
+            server.OmitAckField = field;
+            await dispatcher.ReconcileAsync(ledger.Id, "operator");
+            await dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal(1, server.GrantCalls);
+        }
+        server.NextNotGrantedFinal = true;
+        server.TamperNextAckGrantDigest = "different";
+        await dispatcher.ReconcileAsync(ledger.Id, "operator");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(1, server.GrantCalls);
+        server.NextNotGrantedFinal = true;
+        await Task.WhenAll(FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "first")),
+            FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "second")));
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.RetryManuallyAsync(ledger.Id))));
+        Assert.Equal(2, server.GrantCalls);
+        Assert.Equal(1, server.GrantsDelivered);
+        Assert.Equal(FulfillmentStatusEnum.Success, (await PurchaseAsync()).Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task QueryBusinessFailure_NeverUnlocksDelivery(bool deduplicate)
+    {
+        _gameServer.DeduplicateByKey = deduplicate;
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        _gameServer.DropNextAckAfterPersist = true;
+        await _dispatcher.DeliverAsync(OrderId);
+        var ledger = await PurchaseAsync();
+        for (var iteration = 0; iteration < 3; iteration++)
+        {
+            _gameServer.NextQueryBusinessCode = true;
+            await _dispatcher.ReconcileAsync(ledger.Id, "operator");
+            await _dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await PurchaseAsync()).Status);
+            Assert.Equal(1, _gameServer.GrantCalls);
+        }
+        Assert.Equal(3, _gameServer.QueryCalls);
     }
 
     /// <summary>a. 首投已发放但丢回执：只核对不重投，核对查到回执后结算一次；两种替身模式都恰一发放、恰一累充。</summary>
@@ -254,7 +313,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
             .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
         _gameServer.AfterGrant = () => Task.Delay(300);
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => _dispatcher.RetryManuallyAsync(ledger.Id)));
+        var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => FulfillmentTestDatabase.SeparateRequestAsync(() => _dispatcher.RetryManuallyAsync(ledger.Id))));
 
         Assert.Equal(1, _gameServer.GrantCalls);
         Assert.Equal(1, _gameServer.GrantsDelivered);
@@ -269,7 +328,8 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
     {
         var reviewSets = FulfillmentReasons.RedeliverableReviewReasons.Concat(FulfillmentReasons.ReconcileOnlyReviewReasons).Concat(FulfillmentReasons.BlockedReviewReasons).ToList();
         Assert.Equal(reviewSets.Count, reviewSets.Distinct().Count());
-        Assert.Equal(12, reviewSets.Count);
+        Assert.Equal(13, reviewSets.Count);
+        Assert.Contains(FulfillmentReasons.CurrencyMissing, FulfillmentReasons.BlockedReviewReasons);
 
         GameOrderFulfillmentEntity Row(FulfillmentStatusEnum status, string? reason) => new() { Status = status, FailureReason = reason ?? string.Empty, Type = FulfillmentTypeEnum.Purchase };
         Assert.Equal(FulfillmentReasons.Disposition.Settled, FulfillmentReasons.Classify(Row(FulfillmentStatusEnum.Success, null)));
@@ -314,7 +374,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         Assert.Equal("[]", ledger.ItemsJson);
 
         // 内容改回已验证快照（摘要同源计算）后人工补发照常结算，道具 Id 是快照里的值。
-        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, FulfillmentTestSeed.Content, FulfillmentItems.Sha256Hex(FulfillmentTestSeed.Content));
+        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, FulfillmentTestSeed.Content, FulfillmentItems.CanonicalDigest(FulfillmentTestSeed.Content));
         Assert.True(FulfillmentItems.IsVerified(await OrderAsync()));
         Assert.True((await _dispatcher.RetryManuallyAsync(ledger.Id)).IsSettled);
         Assert.Equal(1, _gameServer.GrantsDelivered);
@@ -333,9 +393,6 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _dbOwnership.Dispose();
     }
 }

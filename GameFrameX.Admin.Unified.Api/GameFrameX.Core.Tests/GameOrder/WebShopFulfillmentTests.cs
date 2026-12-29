@@ -9,12 +9,81 @@ using GameFrameX.Foundation.Json;
 namespace GameFrameX.Core.Tests.GameOrder;
 
 /// <summary>
-/// 网页商城订单在统一发货账本上的履约：回调 → 统一支付确认事务核心 → 账本行 → 投递器。以假游戏服（可切换按键去重 / 无去重）+ SQLite +
+/// 网页商城订单在统一发货账本上的履约：回调 → 统一支付确认事务核心 → 账本行 → 投递器。以假游戏服（可切换按键去重 / 无去重）+ PostgreSQL +
 /// 可控时钟观察账本行状态、订单状态、角色累充与游戏服发放次数；场景与内购一侧（<see cref="FulfillmentDispatcherTests"/> /
 /// <see cref="FulfillmentRedeliveryTests"/>）各覆盖一遍。2026-12-28 返修：结果不明的行只核对不重投。
 /// </summary>
 public sealed class WebShopFulfillmentTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyFinalNegativeReceipt_AllowsOneRedelivery(bool deduplicate)
+    {
+        using var fixture = await Fixture.CreateAsync(deduplicate);
+        var order = await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db);
+        var server = fixture.GameServer;
+        var dispatcher = fixture.Dispatcher;
+        server.FailNext();
+        await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(order.OrderId));
+        var ledger = await fixture.LedgerAsync();
+        Assert.Equal(0, server.GrantsDelivered);
+        server.NextQueryBusinessCode = true;
+        await dispatcher.ReconcileAsync(ledger.Id, "operator");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(1, server.GrantCalls);
+        foreach (var field in new[] { "granted", "final", "orderId", "idempotencyKey", "grantDigest", "committedAt", "receiptId" })
+        {
+            server.NextNotGrantedFinal = true;
+            server.OmitAckField = field;
+            await dispatcher.ReconcileAsync(ledger.Id, "operator");
+            await dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal(1, server.GrantCalls);
+        }
+        server.NextNotGrantedFinal = true;
+        server.TamperNextAckGrantDigest = "different";
+        await dispatcher.ReconcileAsync(ledger.Id, "operator");
+        await dispatcher.RetryManuallyAsync(ledger.Id);
+        Assert.Equal(1, server.GrantCalls);
+        server.NextNotGrantedFinal = true;
+        await Task.WhenAll(FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "first")),
+            FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "second")));
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.RetryManuallyAsync(ledger.Id))));
+        Assert.Equal(2, server.GrantCalls);
+        Assert.Equal(1, server.GrantsDelivered);
+        Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
+    }
+
+    [Theory]
+    [InlineData("Apple", "CNY", "1.00")]
+    [InlineData("网页支付", "CNY", "1.009")]
+    [InlineData("网页支付", "", "1.00")]
+    [InlineData("网页支付", "USD", "1.00")]
+    public async Task InvalidPayment_NoClaimOrDelivery(string channel, string currency, string amount)
+    {
+        using var fixture = await Fixture.CreateAsync(false);
+        var seed = await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, currency: currency);
+        await fixture.Db.MainDb.Updateable<GameOrderEntity>()
+            .SetColumns(row => new GameOrderEntity { PayChannel = channel, Amount = 100 })
+            .Where(row => row.OrderId == seed.OrderId).ExecuteCommandAsync();
+        var request = WebShopTestContext.SignedNotify(seed.OrderId, decimal.Parse(amount, global::System.Globalization.CultureInfo.InvariantCulture));
+        Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(request))));
+        Assert.Equal(OrderStatusEnum.Unpaid, (await fixture.OrderAsync(seed.OrderId)).Status);
+        Assert.Empty(await fixture.TransactionsAsync(seed.OrderId));
+        Assert.Equal(0, fixture.GameServer.GrantCalls);
+        if (currency.Length == 0)
+        {
+            var ledger = Assert.Single(await fixture.LedgersAsync());
+            Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+            Assert.Equal(FulfillmentReasons.CurrencyMissing, ledger.FailureReason);
+        }
+        else
+        {
+            Assert.Empty(await fixture.LedgersAsync());
+        }
+    }
+
     /// <summary>
     /// b. 重复回调与并发回调：同一屏障放行两次，不重复发货、不重复累充、只有一条账本行与一条已确认流水。
     /// 第一个回调在游戏服发放（租约持有中）后由屏障放行第二个回调；第二个只能等待持有者结果，随后按已入账回放。
@@ -33,9 +102,9 @@ public sealed class WebShopFulfillmentTests
             var controllers = Fixture.Controllers(fixture.Db, fixture.GameServer, fixture.Clock, fixture.Intents, fixture.Dispatcher, 2);
             var request = WebShopTestContext.SignedNotify(orderId);
 
-            var winner = controllers[0].NotifyWebShop(request);
+            var winner = FulfillmentTestDatabase.SeparateRequestAsync(() => controllers[0].NotifyWebShop(request));
             await firstInGrant.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            var loser = controllers[1].NotifyWebShop(request);
+            var loser = FulfillmentTestDatabase.SeparateRequestAsync(() => controllers[1].NotifyWebShop(request));
             var results = new[] { ClientApiResultReader.Read(await winner), ClientApiResultReader.Read(await loser) };
 
             Assert.All(results, root => Assert.Equal(0, ClientApiResultReader.Code(root)));
@@ -326,9 +395,11 @@ public sealed class WebShopFulfillmentTests
     /// 支付照常确认并入账，但投递器辨识不出道具标识语义，转 Review(grant-spec-unverified)，不发出任何道具标识。
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task LegacySnapshotWithoutDigest_ReviewsGrantSpecUnverified_WithoutDelivery(bool dedup)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task LegacySnapshot_ReviewsGrantSpecUnverified_WithoutDelivery(bool dedup, bool matchingDigest)
     {
         var fixture = await Fixture.CreateAsync(dedup);
         try
@@ -339,7 +410,8 @@ public sealed class WebShopFulfillmentTests
                 RewardsItem = new List<PropertyItemResponse> { new() { Id = 941500777, ItemId = 941500777, Count = 2, }, },
             });
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, verified: false)).OrderId;
-            await fixture.Db.MainDb.Updateable<GameOrderEntity>().SetColumns(order => new GameOrderEntity { Content = legacy, GrantDigest = "" })
+            var digest = matchingDigest ? FulfillmentItems.Sha256Hex(legacy) : string.Empty;
+            await fixture.Db.MainDb.Updateable<GameOrderEntity>().SetColumns(order => new GameOrderEntity { Content = legacy, GrantDigest = digest })
                 .Where(order => order.OrderId == orderId).ExecuteCommandAsync();
 
             var callback = ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)));
@@ -372,7 +444,7 @@ public sealed class WebShopFulfillmentTests
         {
         }
 
-        public ClientApiTestDb Db { get; } = new();
+        public ClientApiTestDb Db { get; } = ClientApiTestDb.CreatePostgres();
 
         public MutableTimeProvider Clock { get; } = new(1_800_000_000);
 

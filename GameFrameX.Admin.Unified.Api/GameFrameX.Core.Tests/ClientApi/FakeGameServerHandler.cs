@@ -64,6 +64,17 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     /// <summary>下一次应答把 orderId 改为错误值，模拟错回执。</summary>
     public bool TamperNextAckOrderId { get; set; }
 
+    /// <summary>下一次应答回显与意图不符的道具摘要，模拟「回执属于别的意图」。</summary>
+    public string? TamperNextAckGrantDigest { get; set; }
+
+    /// <summary>
+    /// 下一次核对应答「权威未发放」：final 且 granted=false 并回显意图摘要——只有这种回执才允许投递器解锁一次重发。
+    /// </summary>
+    public bool NextNotGrantedFinal { get; set; }
+
+    /// <summary>下一次核对应答带业务失败码（HTTP 200 + 非零业务码、无回执）：业务码不证明是否发放，投递器必须只核对不重发。</summary>
+    public bool NextQueryBusinessCode { get; set; }
+
     /// <summary>下一次应答省略该回执字段。</summary>
     public string? OmitAckField { get; set; }
 
@@ -107,13 +118,42 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             if (path.EndsWith(QueryRoute, StringComparison.Ordinal))
             {
                 QueryCalls++;
+                var requestedDigest = ReadString(root, "grantDigest");
+                if (NextQueryBusinessCode)
+                {
+                    NextQueryBusinessCode = false;
+                    return Envelope(400, "query failed", null);
+                }
+
+                if (NextNotGrantedFinal)
+                {
+                    NextNotGrantedFinal = false;
+                    var negative = new Dictionary<string, object?>
+                    {
+                        ["granted"] = false,
+                        ["final"] = true,
+                        ["receiptId"] = string.Empty,
+                        ["committedAt"] = 0,
+                        ["orderId"] = orderId,
+                        ["idempotencyKey"] = key,
+                        ["grantDigest"] = TamperNextAckGrantDigest ?? requestedDigest,
+                    };
+                    TamperNextAckGrantDigest = null;
+                    if (OmitAckField != null)
+                    {
+                        negative.Remove(OmitAckField);
+                        OmitAckField = null;
+                    }
+                    return Envelope(negative);
+                }
+
                 if (NextNotFinal || !_receipts.TryGetValue(key, out var known))
                 {
                     NextNotFinal = false;
-                    return Envelope(new Dictionary<string, object?> { ["granted"] = false, ["final"] = false, ["orderId"] = orderId, ["idempotencyKey"] = key });
+                    return Envelope(new Dictionary<string, object?> { ["granted"] = false, ["final"] = false, ["orderId"] = orderId, ["idempotencyKey"] = key, ["grantDigest"] = requestedDigest });
                 }
 
-                return Envelope(AckOf(known, orderId, key));
+                return Envelope(AckOf(known, orderId, key, requestedDigest));
             }
 
             if (path.EndsWith(GrantRoute, StringComparison.Ordinal))
@@ -136,6 +176,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             }
 
             SeenItems.Add(ReadItems(root));
+            var grantDigest = ReadString(root, "grantDigest");
             if (NextBusinessCode is { } forced)
             {
                 NextBusinessCode = null;
@@ -145,7 +186,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             if (NextNotFinal)
             {
                 NextNotFinal = false;
-                return Envelope(new Dictionary<string, object?> { ["granted"] = false, ["final"] = false, ["orderId"] = orderId, ["idempotencyKey"] = key });
+                return Envelope(new Dictionary<string, object?> { ["granted"] = false, ["final"] = false, ["orderId"] = orderId, ["idempotencyKey"] = key, ["grantDigest"] = grantDigest });
             }
 
             Receipt receipt;
@@ -159,8 +200,13 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                 _receipts[key] = receipt;
                 GrantsDelivered++;
             }
-            var ack = AckOf(receipt, TamperNextAckOrderId ? "PO261217WRONGORDER00000000000" : orderId, key);
+            var ack = AckOf(receipt, TamperNextAckOrderId ? "PO261217WRONGORDER00000000000" : orderId, key, grantDigest);
             TamperNextAckOrderId = false;
+            if (TamperNextAckGrantDigest != null)
+            {
+                ack["grantDigest"] = TamperNextAckGrantDigest;
+                TamperNextAckGrantDigest = null;
+            }
             // 回执已持久化：先执行发放后置钩子（例如此刻登记退款），再按注入丢弃应答。
             if (AfterGrant != null)
             {
@@ -183,7 +229,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
         }
     }
 
-    private static Dictionary<string, object?> AckOf(Receipt receipt, string orderId, string key)
+    private static Dictionary<string, object?> AckOf(Receipt receipt, string orderId, string key, string grantDigest)
     {
         return new Dictionary<string, object?>
         {
@@ -193,6 +239,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             ["committedAt"] = receipt.CommittedAt,
             ["orderId"] = orderId,
             ["idempotencyKey"] = key,
+            ["grantDigest"] = grantDigest,
             ["items"] = new Dictionary<int, long>(),
         };
     }

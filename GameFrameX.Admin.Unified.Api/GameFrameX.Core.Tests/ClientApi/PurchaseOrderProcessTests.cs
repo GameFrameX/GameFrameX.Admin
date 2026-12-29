@@ -1,5 +1,6 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Core.Tests.GameOrder;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 
@@ -73,7 +74,8 @@ public sealed class PurchaseOrderProcessTests
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(currency)).Status);
             var currencyLedger = await fixture.LedgerAsync(currency);
             var nodes = new[] { fixture.Dispatcher, survivor };
-            var calls = Enumerable.Range(0, 20).Select(i => nodes[i % 2].DispatchAsync(currencyLedger.Id, i % 2 == 0 ? "node-a" : "node-b")).ToArray();
+            var calls = Enumerable.Range(0, 20).Select(i => FulfillmentTestDatabase.SeparateRequestAsync(
+                () => nodes[i % 2].DispatchAsync(currencyLedger.Id, i % 2 == 0 ? "node-a" : "node-b"))).ToArray();
             var results = await Task.WhenAll(calls);
 
             // 赢家结算一次；其余并发调用要么在赢家落定后读到成功行按幂等回放已入账，要么因租约被占用而忙，绝不第二次发放。
@@ -98,8 +100,9 @@ public sealed class PurchaseOrderProcessTests
 
             // 并发重放支付通知：重复交易只返回重复，不新建账本行，也不再触发发放。
             var grants = fixture.GameServer.GrantCalls;
-            var replays = Enumerable.Range(0, 20).Select(i => fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox,
-                PurchaseOrderFulfillmentFixture.Fact(i % 2 == 0 ? paid : currency))).ToArray();
+            var replays = Enumerable.Range(0, 20).Select(i => FulfillmentTestDatabase.SeparateRequestAsync(
+                () => fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox,
+                    PurchaseOrderFulfillmentFixture.Fact(i % 2 == 0 ? paid : currency)))).ToArray();
             Assert.All(await Task.WhenAll(replays), outcome => Assert.Equal(ChannelTransactionResult.Duplicate, outcome.Result));
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("node-a"));
             Assert.Equal(0, await survivor.DispatchDueAsync("node-b"));

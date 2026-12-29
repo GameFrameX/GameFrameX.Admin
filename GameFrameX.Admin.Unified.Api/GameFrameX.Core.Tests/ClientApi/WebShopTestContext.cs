@@ -92,7 +92,7 @@ internal static class WebShopTestContext
             Status = status,
             IsSandbox = isSandbox ? true : null,
             Content = content,
-            GrantDigest = verified ? FulfillmentItems.Sha256Hex(content) : string.Empty,
+            GrantDigest = verified ? FulfillmentItems.CanonicalDigest(content) : string.Empty,
             Currency = currency,
             Channel = "聚支付平台",
             PayChannel = "网页支付",

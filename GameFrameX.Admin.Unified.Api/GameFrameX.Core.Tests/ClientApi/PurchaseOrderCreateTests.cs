@@ -18,7 +18,7 @@ public sealed class PurchaseOrderCreateTests
     [InlineData(true, "sandbox")]
     public async Task OnlyTrustedTrue_SelectsSandboxAndExistingOrderRetainsOriginalEnvironment(bool? flag, string expected)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -38,7 +38,7 @@ public sealed class PurchaseOrderCreateTests
     [InlineData("100122")]
     public async Task U2AffectedBattlePass_NewOrderIsRejectedBeforePersistenceOrPayload(string productId)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
                 .SetColumns(application => application.Code == "jizhanluoma")
@@ -62,7 +62,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task U2CandidateSku_DoesNotPauseOtherSandboxApplications()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             await PurchaseOrderTestContext.PublishCatalogAsync(db, "catalog-v3");
@@ -83,7 +83,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task U2AffectedBattlePass_NewAttemptWithExistingPendingOrderDoesNotMintAnotherPayload()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var provider = new FakePurchasePaymentPayloadProvider();
@@ -107,7 +107,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task UniqueOffer_IsFrozenWhenCallerOmitsIt()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -122,7 +122,7 @@ public sealed class PurchaseOrderCreateTests
     [InlineData(false)]
     public async Task MissingSeasonBoundary_RejectsOrder(bool missingStart)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var policy = await db.MainDb.Queryable<GamePurchaseOrderPolicyEntity>().SingleAsync();
@@ -141,7 +141,7 @@ public sealed class PurchaseOrderCreateTests
     [InlineData("closed")]
     public async Task CalendarRejectsUnavailableSeasonWithoutOpeningPayment(string season)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var policy = await db.MainDb.Queryable<GamePurchaseOrderPolicyEntity>().SingleAsync();
@@ -164,7 +164,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task AlreadyOwnedSeason_RejectsSecondPurchase()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -181,7 +181,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_UsesCatalogPrice_AndReturnsStringIdSnapshot()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var provider = new FakePurchasePaymentPayloadProvider();
@@ -216,7 +216,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_SecondTier_UsesItsOwnPrice()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -232,7 +232,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_UnknownProduct_ReturnsOfferUnavailable_WithoutOrder()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -247,7 +247,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_MultiMappedProduct_RejectsAmbiguousOffers()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -262,7 +262,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_OffSaleOffer_ReturnsOfferUnavailable()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -276,7 +276,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_UsesEffectiveCatalogVersion()
     {
-        using (var database = new ClientApiTestDb())
+        using (var database = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(database);
             var controller = PurchaseOrderTestContext.CreateController(database);
@@ -308,7 +308,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_OncePerSeasonOffer_RejectsInFlightExclusiveTier_ButAllowsAfterClose()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -330,7 +330,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task RepeatablePurchaseResubmittedAfterLostResponseCreatesIndependentOrders()
     {
-        using var db = new ClientApiTestDb();
+        using var db = ClientApiTestDb.CreatePostgres();
         await PurchaseOrderTestContext.SeedAsync(db);
         var controller = PurchaseOrderTestContext.CreateController(db);
         var request = PurchaseOrderTestContext.Create(db.TestApplication.Id, productId: "100001");
@@ -347,7 +347,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_RepeatableOffer_AllowsParallelIntents()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -372,7 +372,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_SeasonRequiredOffer_WithoutConfiguredSeason_RejectsOrder()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -389,7 +389,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_ForeignRole_RejectsUntrustedEnvironment()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -404,7 +404,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_RoleAreaMismatch_ReturnsScopeMismatch()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -418,7 +418,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_AreaOfOtherApplication_ReturnsScopeMismatch()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -434,7 +434,7 @@ public sealed class PurchaseOrderCreateTests
     [InlineData("Bearer not-a-token")]
     public async Task CreateOrder_UsesApplicationSignatureWithoutPlayerToken(string authorization)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -447,7 +447,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_ChannelNotAllowedByPolicy_ReturnsChannelUnavailable_WithoutOrder()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -462,7 +462,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_ChannelNotInCatalog_ReturnsChannelUnavailable()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, new[] { new FakePurchasePaymentPayloadProvider("sandbox") });
@@ -476,7 +476,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_NoPayloadProviderForChannel_PersistsIntent_ReturnsChannelUnavailable_WithOrderId()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db, Array.Empty<IPurchasePaymentPayloadProvider>());
@@ -497,7 +497,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_MakesNoGameServerOrChannelHttpRequests()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var http = ClientApiRecordingHttpHandler.WithGameServerDefaults();
@@ -526,7 +526,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_WritesSingleGameOrderRow_AndImmutableGrantSnapshot()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -546,7 +546,7 @@ public sealed class PurchaseOrderCreateTests
             Assert.Equal("season-2026", gameOrder.SeasonId);
             // 订单内容是建单时冻结的奖励快照（规范化 JSON）。
             Assert.Contains("\"rewardsItem\":[{\"count\":1,\"id\":9101", gameOrder.Content);
-            Assert.Equal(64, gameOrder.GrantDigest.Length);
+            Assert.Equal(GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentItems.CanonicalDigest(gameOrder.Content), gameOrder.GrantDigest);
         }
     }
 
@@ -557,7 +557,7 @@ public sealed class PurchaseOrderCreateTests
     [InlineData("3001.0", "2001")]
     public async Task CreateOrder_NonCanonicalId_ReturnsInvalidRequest(string playerId, string areaId)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var controller = PurchaseOrderTestContext.CreateController(db);
@@ -571,7 +571,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_PolicyDisabled_ReturnsNotConfigured()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             db.MainDb.Updateable<GamePurchaseOrderPolicyEntity>()
@@ -589,7 +589,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_CatalogDisabled_ReturnsOfferUnavailable()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             db.MainDb.Updateable<GameOrderCatalogEntity>()
@@ -607,7 +607,7 @@ public sealed class PurchaseOrderCreateTests
     [Fact]
     public async Task CreateOrder_AreaPolicy_OverridesApplicationDefault()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             db.MainDb.Insertable(new GamePurchaseOrderPolicyEntity

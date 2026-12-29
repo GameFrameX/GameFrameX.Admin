@@ -32,6 +32,9 @@ public sealed class PlayerRefundOrderRequest
     /// <summary>道具快照，来自订单内容。</summary>
     public List<PropertyItemResponse> Items { get; set; } = new();
 
+    /// <summary>意图的道具摘要（账本行道具明细规范 JSON 的 SHA-256）：游戏服按它把回执绑定到本次意图，回执必须回显同一摘要。</summary>
+    public string GrantDigest { get; set; } = string.Empty;
+
     /// <summary>金额（分）。</summary>
     public uint Amount { get; set; }
 

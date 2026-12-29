@@ -57,6 +57,9 @@ public static class FulfillmentReasons
     /// <summary>采购行对应的订单已由其他路径发货，账本行作废（Voided）。</summary>
     public const string OrderAlreadyShipped = "order-already-shipped";
 
+    /// <summary>支付确认时订单币种为空，无法与渠道事实币种核对；订单未被认领，由订单侧补齐币种并经原渠道重发回调或作废。不可操作。</summary>
+    public const string CurrencyMissing = "currency-missing";
+
     /// <summary>待人工（Review）且允许人工补发的原因：投递前置门失败与明确拒绝耗尽。</summary>
     public static readonly IReadOnlySet<string> RedeliverableReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -72,7 +75,7 @@ public static class FulfillmentReasons
     /// <summary>待人工（Review）且不可人工操作的原因。</summary>
     public static readonly IReadOnlySet<string> BlockedReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        RefundFreeze, OrderMissing,
+        RefundFreeze, OrderMissing, CurrencyMissing,
     };
 
     /// <summary>账本行对人工动作的分类。</summary>

@@ -379,7 +379,7 @@ public sealed class CommerceApplicationIsolationTests
     [Fact]
     public async Task SignedOrderCreationRequiresApplicationProofAndQueriesStillRequireBearer()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var purchase = PurchaseOrderTestContext.CreateController(db);
@@ -499,7 +499,7 @@ public sealed class CommerceApplicationIsolationTests
     public async Task PaymentDecision_SignedCreate(string scenario, int expected)
     {
         Assert.Equal(70400011, (int)PaymentErrorCode.PaymentMerchantMismatch);
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             await PurchaseOrderTestContext.SeedAsync(db);
             var purchase = PurchaseOrderTestContext.CreateController(db);
@@ -554,7 +554,7 @@ public sealed class CommerceApplicationIsolationTests
 
     private static ClientApiTestDb Graph()
     {
-        var db = new ClientApiTestDb();
+        var db = ClientApiTestDb.CreatePostgres();
         db.SeedApplication(OtherApplication, "commerce-other");
         db.SeedAreaClassify(10);
         db.SeedAreaClassify(20, OtherApplication);

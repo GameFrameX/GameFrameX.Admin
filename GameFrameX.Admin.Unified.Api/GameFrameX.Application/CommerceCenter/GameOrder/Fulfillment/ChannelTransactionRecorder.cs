@@ -4,7 +4,7 @@ using SqlSugar;
 namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 
 /// <summary>
-/// 支付事实的两个写入口。直连订单的流水只由支付确认事务写入；旧渠道认领路径不写流水，
+/// 支付事实的两个写入口。直连订单的流水只由支付确认事务写入；历史已付单可能缺少流水，
 /// 投递前按订单行补记一行已确认流水，使投递前置门在全系统只有一条规则。
 /// </summary>
 public static class ChannelTransactionRecorder
@@ -39,7 +39,7 @@ public static class ChannelTransactionRecorder
     }
 
     /// <summary>
-    /// 为旧渠道已认领订单补记已确认流水；已有流水时只把它收口为已确认并绑定本单。直连订单不在此时补记，
+    /// 为旧渠道已认领订单补记已确认流水；已有流水时保留原绑定，由投递前置门校验。直连订单不在此时补记，
     /// 以免掩盖支付确认事务缺失的流水。
     /// </summary>
     public static async Task EnsureConfirmedForLegacyAsync(ISqlSugarClient database, GameOrderEntity order, long paidAt)
@@ -61,13 +61,6 @@ public static class ChannelTransactionRecorder
                                 && row.MerchantScope == order.MerchantScope && row.ProviderTransactionId == transactionId);
         if (existing != null)
         {
-            if (existing.Result != ChannelTransactionResult.Confirmed || existing.OrderId != order.Id)
-            {
-                await database.Updateable<GameOrderChannelTransactionEntity>()
-                    .SetColumns(row => new GameOrderChannelTransactionEntity { Result = ChannelTransactionResult.Confirmed, OrderId = order.Id })
-                    .Where(row => row.Id == existing.Id).ExecuteCommandAsync();
-            }
-
             return;
         }
 

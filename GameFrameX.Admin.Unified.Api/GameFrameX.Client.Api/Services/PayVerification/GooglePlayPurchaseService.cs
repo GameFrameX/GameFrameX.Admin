@@ -23,11 +23,21 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
                 {
                     var resolvedPackageName = string.IsNullOrWhiteSpace(packageName) ? setting.GooglePaymentPackageName : packageName;
                     var purchase = await publisher.VerifyPurchaseAsync(resolvedPackageName, productId, purchaseToken);
-                    if (purchase != null)
+                    if (purchase?.PurchaseState == 0 && !string.IsNullOrWhiteSpace(purchase.OrderId))
                     {
+                        var order = await publisher.GetOrderAsync(resolvedPackageName, purchase.OrderId);
+                        if (order?.State != "PROCESSED" || order.OrderId != purchase.OrderId || order.PurchaseToken != purchaseToken ||
+                            order.Total == null || string.IsNullOrWhiteSpace(order.Total.CurrencyCode))
+                        {
+                            LogHelper.Warning("Google 支付拒绝，订单或实付事实不完整，reason=fact-invalid");
+                            continue;
+                        }
+
                         return new GooglePlayPurchaseVerificationResponse
                         {
                             Purchase = purchase,
+                            PaidAmount = (order.Total.Units ?? 0L) + (order.Total.Nanos ?? 0) / 1000000000m,
+                            Currency = order.Total.CurrencyCode,
                             Setting = setting,
                         };
                     }

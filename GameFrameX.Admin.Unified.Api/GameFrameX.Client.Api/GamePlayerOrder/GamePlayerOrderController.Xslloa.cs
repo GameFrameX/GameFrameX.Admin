@@ -3,7 +3,10 @@ using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.Integrations.Payment.Dto;
 using GameFrameX.Client.Api.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Xsolla.Option;
 using GameFrameX.Client.Api.Integrations.Payment;
 
@@ -103,7 +106,6 @@ public partial class GamePlayerOrderController
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == localOrderId);
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity)
                                 || gameOrderEntity.PayChannel != "xsolla"
-                                || gameOrderEntity.ProviderTransactionId != xsollaWebHookOrderPaidInput.Order.Id.ToString()
                                 || (gameOrderEntity.IsSandbox == true) != (xsollaWebHookOrderPaidInput.Order.Mode != "default")
                                 || gameOrderEntity.PlayerId != userId.ToString())
                             {
@@ -113,41 +115,50 @@ public partial class GamePlayerOrderController
                                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             }
 
-                            // 金额校验：Xsolla order.amount(元) 换算为分后必须与订单 Amount(分) 一致，防止伪造金额
-                            if (!decimal.TryParse(xsollaWebHookOrderPaidInput.Order.Amount, out var xsollaAmountYuan))
+                            // 金额（主单位）与币种交给统一支付确认核心精确核对：小数部分非零直接拒绝，不四舍五入。
+                            if (!decimal.TryParse(xsollaWebHookOrderPaidInput.Order.Amount, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var xsollaAmountYuan))
                             {
                                 Response.StatusCode = 400;
                                 LogHelper.Warning($"Xsolla回调金额格式无效 - orderId:{gameOrderEntity.Id}, amount:{xsollaWebHookOrderPaidInput.Order.Amount}");
                                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             }
 
-                            var xsollaExpectedFen = (int)Math.Round(xsollaAmountYuan * 100m);
-                            if (xsollaExpectedFen != (int)gameOrderEntity.Amount)
+                            var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+                            if (package == null)
                             {
                                 Response.StatusCode = 400;
-                                LogHelper.Warning($"Xsolla回调金额不匹配 - orderId:{gameOrderEntity.Id}, 订单:{gameOrderEntity.Amount}分, 回调:{xsollaWebHookOrderPaidInput.Order.Amount}元({xsollaExpectedFen}分)");
+                                LogHelper.Warning($"Xsolla回调分包无效 - orderId:{gameOrderEntity.Id}");
                                 return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             }
 
-                            // 先设置为未发货
-                            if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
+                            var fact = new PurchaseOrderPaymentFact
                             {
-                                gameOrderEntity.Status = OrderStatusEnum.NotShipped;
-                                gameOrderEntity.ProviderTransactionId = xsollaWebHookOrderPaidInput.Order.Id.ToString();
-                                var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
-                                                                    .UpdateColumns(u => new
-                                                                    {
-                                                                        u.OrderId,
-                                                                        u.Status,
-                                                                        u.ProviderTransactionId,
-                                                                    })
-                                                                    .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
-                                                                    .ExecuteCommandAsync();
-                                if (affectedRows <= 0)
-                                {
-                                    // P0-03 并发回调已被认领：认领方可能在投递前中断，这里按已付款订单补齐投递；账本按意图键幂等，不会重复发放。
-                                    LogHelper.InfoConsole($"Xsolla订单已被并发回调认领，补齐投递 - orderId:{xsollaWebHookOrderPaidInput.Order.Id}");
-                                }
+                                Channel = "xsolla",
+                                MerchantScope = gameOrderEntity.MerchantScope ?? string.Empty,
+                                SourcePackageId = gameOrderEntity.SourcePackageId,
+                                EffectivePackageId = package.Id,
+                                OutTradeNo = gameOrderEntity.OrderId,
+                                ProviderTransactionId = xsollaWebHookOrderPaidInput.Order.Id.ToString(),
+                                AmountYuan = xsollaAmountYuan,
+                                Currency = xsollaWebHookOrderPaidInput.Order.Currency ?? string.Empty,
+                                RawPayloadJson = JsonHelper.Serialize(new { localOrderId, xsollaWebHookOrderPaidInput.Order.Id, xsollaWebHookOrderPaidInput.Order.Amount }),
+                            };
+                            PurchaseOrderPaymentOutcome outcome;
+                            try
+                            {
+                                outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gameOrderEntity.Environment ?? string.Empty, fact);
+                            }
+                            catch (ArgumentException)
+                            {
+                                Response.StatusCode = 400;
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            }
+
+                            if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
+                            {
+                                Response.StatusCode = 400;
+                                LogHelper.Warning($"Xsolla回调支付确认未通过 - orderId:{gameOrderEntity.Id}, result={outcome.Result}, reason={outcome.Reason}");
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             }
 
                             // 检查是否是沙盒模式 
@@ -158,7 +169,7 @@ public partial class GamePlayerOrderController
                                 if (gameOrderEntity.IsSandbox is true)
                                 {
                                     // 是沙盒用户
-                                    return await SendOutGoods(gameOrderEntity);
+                                    return await SendOutGoods(outcome.Order ?? gameOrderEntity);
                                 }
 
                                 // 不是沙盒用户
@@ -168,7 +179,7 @@ public partial class GamePlayerOrderController
                             }
 
                             // 发货
-                            return await SendOutGoods(gameOrderEntity);
+                            return await SendOutGoods(outcome.Order ?? gameOrderEntity);
                         }
 
                         // 用户角色ID不存在

@@ -17,4 +17,8 @@ public sealed class GooglePlayPurchaseVerificationResponse
     /// 成功验证购买所使用的 Google 支付配置。
     /// </summary>
     public GooglePaymentOptionSetting Setting { get; init; } = null!;
+
+    public decimal? PaidAmount { get; init; }
+
+    public string Currency { get; init; } = string.Empty;
 }

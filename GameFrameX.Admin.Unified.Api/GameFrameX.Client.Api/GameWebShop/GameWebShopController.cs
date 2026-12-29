@@ -154,20 +154,21 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         {
             return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "支付方式不正确");
         }
-        // 商品和快照中的道具都必须属于当前应用，扣款前拒绝跨应用引用。快照写游戏侧道具 id（ConfigId）：
-        // 发货由统一投递器按订单快照原样发送，与直连目录的奖励快照同形，下单时即校验，无效直接拒绝下单。
-        var rewards = JsonHelper.Deserialize<List<PropertyItemResponse>>(shop.ItemJson) ?? new List<PropertyItemResponse>();
-        var rewardIds = rewards.Select(item => item.Id).Distinct().ToArray();
-        var goodsRows = rewardIds.Length == 0
-            ? new List<GameGoodsEntity>()
-            : await PRepository.AsSugarClient().Queryable<GameGoodsEntity>()
-                .Where(item => rewardIds.Contains(item.Id) && item.ApplicationId == applicationId && item.IsDeleted == false)
-                .ToListAsync();
-        if (goodsRows.Count != rewardIds.Length)
-            { return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品不存在"); }
-        if (goodsRows.Any(item => item.ConfigId <= 0))
-            { return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品未配置游戏道具"); }
-        var goodsById = goodsRows.ToDictionary(item => item.Id);
+        // 商品奖励只给商品主键与数量：游戏侧道具 Id（ConfigId）由统一建单核心在事务内按订单应用解析并写入规范快照，
+        // 跨应用商品、未配置道具或奖励为空都在核心里拒绝下单（适配层不复制业务规则）。
+        var shopItems = JsonHelper.Deserialize<List<PropertyItemResponse>>(shop.ItemJson) ?? new List<PropertyItemResponse>();
+        if (shopItems.Count == 0)
+        {
+            return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品没有奖励内容");
+        }
+
+        var rewards = shopItems.Select(item => new GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse
+        {
+            Id = item.Id,
+            Count = item.Count,
+            ItemId = item.ItemId,
+            Star = item.Star,
+        }).ToList();
 
         var param = new Dictionary<string, string>();
         param[WebShopPaymentFields.RoleIdentifier] = input.RoleId.ToString();
@@ -184,7 +185,14 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         try
         {
             var systemConfigParams = systemConfig;
-            if (!decimal.TryParse(shop.RealPrice, out var realPrice))
+            // 价格精确换算成分：小数部分非零（6.509 元）直接拒绝，不截断、不四舍五入。
+            if (!decimal.TryParse(shop.RealPrice, NumberStyles.Number, CultureInfo.InvariantCulture, out var realPrice))
+            {
+                return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品价格不正确");
+            }
+
+            var amountMinor = realPrice * 100m;
+            if (amountMinor != decimal.Truncate(amountMinor) || amountMinor <= 0 || amountMinor > uint.MaxValue)
             {
                 return GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, "商品价格不正确");
             }
@@ -210,16 +218,17 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             postParams[WebShopPaymentFields.SignatureType] = "MD5";
             postParams[WebShopPaymentFields.Signature] = CreateMd5Sign(postParams, systemConfigParams.Sign);
 
-            // 预创建 Unpaid 订单走统一建单核心：归属由核心在事务内复核，快照道具 Id 写游戏侧 ConfigId 并写内容摘要；预创建失败则不向网关提交
+            // 预创建 Unpaid 订单走统一建单核心：归属由核心在事务内复核，道具 Id 由核心解析为游戏侧 ConfigId 并写规范快照与摘要；
+            // 预创建失败则不向网关提交。
             try
             {
-                await CreatePreCreatedOrderAsync(input, role, shop, outTradeNo, realPrice, rewards, goodsById);
+                await CreatePreCreatedOrderAsync(input, role, shop, outTradeNo, (uint)amountMinor, rewards);
             }
             catch (PurchaseOrderException exception)
             {
                 return exception.PaymentCode is { } paymentCode
                     ? GameApiResult.Error<GameWebShopEntityBuyResponse>(paymentCode, PaymentPackageScope.RejectedMessage)
-                    : GameApiResult.Error<GameWebShopEntityBuyResponse>(AreaErrorCode.AreaNotFound, "区服不一致");
+                    : GameApiResult.Error<GameWebShopEntityBuyResponse>(OrderErrorCode.WebShopNotFound, exception.Reason ?? "商品不存在或未配置游戏道具");
             }
 
             // 发送POST请求
@@ -306,21 +315,16 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         }
 
         // ③ 支付确认走统一支付确认事务核心：认领 Unpaid→NotShipped、记录渠道交易号、占位采购意图与记录已确认流水在同一事务提交；
-        //    金额、币种、渠道与订单不符只隔离流水，不认领、不发货；并发重复通知由渠道流水唯一索引仲裁，只产生一次确认。
-        //    渠道、商户域、环境以订单行为准，币种为 zlpay 结算币种；回调原文（不含签名）随流水留档。
-        if (data.Money <= 0)
-        {
-            LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=金额非正数");
-            return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyAmountMismatch, "支付金额与订单不符");
-        }
-
+        //    核心在事务内核对渠道（只能是网页支付）、分包归属、币种与精确金额（1.009 元这类非整分金额直接拒绝），任何不符都零认领、零发货；
+        //    并发重复通知由渠道流水唯一索引仲裁，只产生一次确认。回调原文（不含签名）随流水留档。
         var fact = new PurchaseOrderPaymentFact
         {
-            Channel = order.PayChannel ?? string.Empty,
+            Channel = WebShopChannel,
             MerchantScope = order.MerchantScope ?? string.Empty,
+            SourcePackageId = package.Id,
             OutTradeNo = data.OutTradeNo,
             ProviderTransactionId = data.TradeNo,
-            AmountMinor = (long)(data.Money * 100),
+            AmountYuan = data.Money,
             Currency = WebShopCurrency,
             RawPayloadJson = JsonHelper.Serialize(new { data.Pid, data.TradeNo, data.OutTradeNo, data.Type, data.Name, data.Money, data.TradeStatus, data.Param }),
         };
@@ -338,6 +342,16 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 
         switch (outcome.Result)
         {
+            case ChannelTransactionResult.Rejected:
+            {
+                // 核心的硬拒绝：零认领、零流水、零意图、零投递。金额与币种类拒绝按金额不符应答，渠道与归属类拒绝按订单不存在应答。
+                var rejection = outcome.Reason ?? PaymentRejectionReasons.FactInvalid;
+                LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason={rejection}");
+                return rejection is PaymentRejectionReasons.AmountMismatch or PaymentRejectionReasons.AmountFractional
+                    or PaymentRejectionReasons.CurrencyMismatch or PaymentRejectionReasons.CurrencyMissing
+                    ? GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyAmountMismatch, "支付金额与订单不符")
+                    : GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "回调订单不存在");
+            }
             case ChannelTransactionResult.Mismatch:
                 LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=金额或币种不符");
                 return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyAmountMismatch, "支付金额与订单不符");
@@ -418,6 +432,9 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <summary>zlpay 结算币种：商城订单与回调事实都以它核对金额与币种。</summary>
     private const string WebShopCurrency = "CNY";
 
+    /// <summary>网页支付渠道标识：回调只能确认支付渠道为它的订单，同分包的其他渠道订单一律拒绝。</summary>
+    private const string WebShopChannel = "网页支付";
+
     /// <summary>
     /// Buy 校验全部通过后经统一建单核心预创建 Unpaid 订单：快照 RoleId/AreaId/Sku/实付金额（分）与发货道具列表（PlayerCreateOrderResponse 形状），
     /// 道具 Id 写游戏侧 ConfigId，并对将要原样写入 Content 的内容计算 SHA-256 作为建单方摘要（投递器据此辨识快照语义）。
@@ -427,27 +444,12 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <param name="role">已校验的角色（AccountId/IsSandbox 来源）。</param>
     /// <param name="shop">已校验的商城商品。</param>
     /// <param name="outTradeNo">雪花 ID 幂等键。</param>
-    /// <param name="realPrice">实付金额（元，已 TryParse 校验）。</param>
-    /// <param name="rewards">商城商品道具列表（Id 为商品主键）。</param>
-    /// <param name="goodsById">已核验应用归属的商品行，按商品主键索引。</param>
-    private async Task CreatePreCreatedOrderAsync(GameWebShopEntityBuyRequest input, GameRoleEntity role, GameWebShopEntity shop, string outTradeNo, decimal realPrice,
-        List<PropertyItemResponse> rewards, Dictionary<long, GameGoodsEntity> goodsById)
+    /// <param name="amountMinor">实付金额（分，已精确换算校验）。</param>
+    /// <param name="rewards">商城商品奖励（Id 为商品主键；游戏侧道具 Id 由统一建单核心解析）。</param>
+    private async Task CreatePreCreatedOrderAsync(GameWebShopEntityBuyRequest input, GameRoleEntity role, GameWebShopEntity shop, string outTradeNo, uint amountMinor,
+        List<GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse> rewards)
     {
-        var snapshot = new PlayerCreateOrderResponse
-        {
-            RoleId = input.RoleId,
-            Sku = input.Id,
-            Amount = (uint)(realPrice * 100),
-            IsNeedPay = true,
-            RewardsItem = rewards.Select(item => new PropertyItemResponse
-            {
-                Id = goodsById[item.Id].ConfigId,
-                ItemId = item.ItemId,
-                Star = item.Star,
-                Count = item.Count,
-            }).ToList(),
-        };
-        var content = JsonHelper.Serialize(snapshot);
+        // 快照与摘要都由统一建单核心产生：核心按订单应用把商品主键解析为游戏侧 ConfigId，写规范快照并对规范内容计算摘要（v2: 前缀）。
         await new PurchaseOrderService(PRepository.AsSugarClient(), _contractOptions, _clock).CreateOrderAsync(new GameOrderEntity
         {
             ApplicationId = shop.ApplicationId,
@@ -458,17 +460,15 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             OrderId = outTradeNo,
             PlayerId = input.RoleId.ToString(),
             Status = OrderStatusEnum.Unpaid,
-            Amount = (uint)(realPrice * 100),
-            Content = content,
-            GrantDigest = PurchaseOrderCanonicalJson.Sha256Hex(content),
+            Amount = amountMinor,
             AccountId = role.UserId.ToString(),
             Channel = "聚支付平台",
-            PayChannel = "网页支付",
+            PayChannel = WebShopChannel,
             Platform = "web",
             Currency = WebShopCurrency,
             IsSandbox = role.IsSandbox ?? false,
             AdventureSuffix = string.Empty,
-        });
+        }, rewards);
     }
 
     /// <summary>

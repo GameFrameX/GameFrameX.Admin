@@ -11,4 +11,7 @@ public sealed class PlayerSendItemQueryRequest
 
     /// <summary>发放对象角色主键。</summary>
     public long PlayerId { get; set; }
+
+    /// <summary>意图的道具摘要：游戏服按它校验回执是否属于本次意图，回执必须回显同一摘要。</summary>
+    public string GrantDigest { get; set; } = string.Empty;
 }

@@ -583,6 +583,20 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     const replayed = snapshot();
     expect(replayed.fulfillments.filter(row => row.order_id === 941500406)).toHaveLength(1);
     expect(grants(replayed)).toBe(grants(settled));
+    // 已验签的同分包其他渠道、非整分回调均不得认领。旧快照只记录付款和待核查行。
+    for (const scenario of ['channel', 'fractional']) {
+      const rejection = JSON.parse(control('reject-webshop', scenario));
+      expect(rejection.code).not.toBe(0);
+      expect(rejection.transactions).toBe(0);
+    }
+    expect(JSON.parse(control('reject-webshop', 'legacy'))).toMatchObject({ code: 0, transactions: 1 });
+    const rejected = snapshot();
+    for (const orderId of [941500421, 941500422]) {
+      expect(rejected.orders.find(row => row.id === orderId)?.status).toBe(1);
+      expect(rejected.fulfillments.filter(row => row.order_id === orderId)).toHaveLength(0);
+    }
+    expect(rejected.fulfillments.find(row => row.order_id === 941500423)).toMatchObject({ status: 8, failure_reason: 'grant-spec-unverified' });
+    expect(grants(rejected)).toBe(grants(settled));
     // ② 明确拒绝耗尽的待人工行（retry-exhausted，可重投）：账本页可见，页面「重发」复位原意图并恰好发放一次。
     control('seed-webshop-review');
     // 不复用 orders()：它断言 B 只有 1 笔订单，而本用例为 B 追加了两笔网页商城订单。
@@ -590,6 +604,8 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     const listed = response(page, 'gameOrderFulfillment/page');
     await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
     await success(await listed);
+    await expect(page.getByRole('row').filter({ hasText: '941500423' })).toContainText('订单快照摘要未验证');
+    await shot(page, 'webshop-legacy-snapshot-review');
     const settledRow = page.getByRole('row').filter({ hasText: '941500406' });
     await expect(settledRow).toContainText('网页支付');
     await expect(settledRow).toContainText('发放成功');

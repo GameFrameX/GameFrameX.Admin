@@ -3,7 +3,10 @@ using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Text;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
 using GameFrameX.Client.Api.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Google;
 using GameFrameX.Payment.Google.Option;
 using GameFrameX.Client.Api.Integrations.Payment;
@@ -118,7 +121,7 @@ public partial class GamePlayerOrderController
                                                                                                       oneTimeProductNotification.PurchaseToken);
                         var productPurchase = verificationResult?.Purchase;
 
-                        if (productPurchase != null)
+                        if (productPurchase?.PurchaseState == 0)
                         {
                             if (CallbackVersions.Accept(HttpContext, new[] { verificationResult!.Setting }) == null ||
                                 !TryParsePaymentId(productPurchase.ObfuscatedExternalAccountId, out var orderId))
@@ -144,23 +147,40 @@ public partial class GamePlayerOrderController
 
                             if ((gameOrderEntity.IsSandbox == true) != (productPurchase.PurchaseType is 0))
                                 { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
-                            if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
+
+                            // 实付金额与币种来自经购买令牌和订单号核对的 Google Orders 记录。
+                            var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+                            if (package == null)
                             {
-                                gameOrderEntity.Status = OrderStatusEnum.NotShipped;
-                                gameOrderEntity.ProviderTransactionId = productPurchase.OrderId;
-                                var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
-                                                                    .UpdateColumns(u => new
-                                                                    {
-                                                                        u.Status,
-                                                                        u.ProviderTransactionId,
-                                                                    })
-                                                                    .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
-                                                                    .ExecuteCommandAsync(cts.Token);
-                                if (affectedRows <= 0)
-                                {
-                                    // P0-03 并发回调已被认领：认领方可能在投递前中断，这里按已付款订单补齐投递；账本按意图键幂等，不会重复发放。
-                                    LogHelper.Info($"Google订单已被并发回调认领，补齐投递 - orderId:{gameOrderEntity.Id}");
-                                }
+                                LogHelper.Warning($"Google回调分包无效 - orderId:{gameOrderEntity.Id}");
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            }
+
+                            var fact = new PurchaseOrderPaymentFact
+                            {
+                                Channel = "google",
+                                MerchantScope = gameOrderEntity.MerchantScope ?? string.Empty,
+                                SourcePackageId = package.Id,
+                                OutTradeNo = gameOrderEntity.OrderId,
+                                ProviderTransactionId = productPurchase.OrderId,
+                                AmountYuan = verificationResult.PaidAmount,
+                                Currency = verificationResult.Currency,
+                                RawPayloadJson = JsonHelper.Serialize(new { localOrderId = orderId, productPurchase.OrderId, productPurchase.ProductId }),
+                            };
+                            PurchaseOrderPaymentOutcome outcome;
+                            try
+                            {
+                                outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gameOrderEntity.Environment ?? string.Empty, fact);
+                            }
+                            catch (ArgumentException)
+                            {
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            }
+
+                            if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
+                            {
+                                LogHelper.Warning($"Google回调支付确认未通过 - orderId:{gameOrderEntity.Id}, result={outcome.Result}, reason={outcome.Reason}");
+                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                             }
 
                             // 检查是否是沙盒模式
@@ -171,7 +191,7 @@ public partial class GamePlayerOrderController
                                 if (gameOrderEntity.IsSandbox is true)
                                 {
                                     // 是沙盒用户
-                                    var sandboxResult = await SendOutGoods(gameOrderEntity);
+                                    var sandboxResult = await SendOutGoods(outcome.Order ?? gameOrderEntity);
                                     return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(sandboxResult, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
                                 }
 
@@ -182,12 +202,13 @@ public partial class GamePlayerOrderController
                             }
 
                             // 发货
-                            var result = await SendOutGoods(gameOrderEntity);
+                            var result = await SendOutGoods(outcome.Order ?? gameOrderEntity);
                             return await AcknowledgeGooglePurchaseAfterSuccessfulDelivery(result, verificationResult, googleWebHookInputGooglePlayNotification.PackageName, oneTimeProductNotification);
                         }
                         else
                         {
-                            LogHelper.Warning("订单验证返回空结果");
+                            LogHelper.Warning("Google 订单未支付或验证结果为空，reason=fact-invalid");
+                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                         }
                     }
                 }

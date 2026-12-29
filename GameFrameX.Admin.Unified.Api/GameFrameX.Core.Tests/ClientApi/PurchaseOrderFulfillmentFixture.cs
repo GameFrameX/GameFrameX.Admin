@@ -15,7 +15,7 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
     {
     }
 
-    public ClientApiTestDb Db { get; } = new();
+    public ClientApiTestDb Db { get; } = ClientApiTestDb.CreatePostgres();
 
     public MutableTimeProvider Clock { get; } = new(1_800_000_000);
 

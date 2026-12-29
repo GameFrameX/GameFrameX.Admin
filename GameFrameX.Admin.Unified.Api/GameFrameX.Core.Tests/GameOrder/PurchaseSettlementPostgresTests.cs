@@ -45,13 +45,25 @@ public sealed class PurchaseSettlementPostgresTests
     {
         await using (var fixture = await SettlementFixture.StartAsync())
         {
-            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            fixture.GameServer.AfterGrant = () => gate.Task;
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            fixture.GameServer.AfterGrant = () =>
+            {
+                entered.TrySetResult();
+                return release.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            };
             var inline = fixture.Inline.DeliverAsync(fixture.OrderId);
-            Assert.Equal(0, await fixture.Recovery.DispatchDueAsync("recovery"));
-            Assert.Equal(FulfillmentOutcome.Busy, (await fixture.Recovery.DeliverAsync(fixture.OrderId)).Outcome);
-            // 放行内联投递的发放应答：账本行主键由审计 AOP 分配雪花 Id，收据回写后结算落定。
-            gate.SetResult();
+            try
+            {
+                // 必须先确认内联持有租约，否则接管者可能先取得租约并等待本测试自身放行。
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.Equal(0, await fixture.Recovery.DispatchDueAsync("recovery"));
+                Assert.Equal(FulfillmentOutcome.Busy, (await fixture.Recovery.DeliverAsync(fixture.OrderId)).Outcome);
+            }
+            finally
+            {
+                release.TrySetResult();
+            }
             Assert.True((await inline).IsSettled);
 
             await fixture.FactsAsync(FulfillmentStatusEnum.Success, OrderStatusEnum.Shipped, 100, grants: 1, queries: 0);

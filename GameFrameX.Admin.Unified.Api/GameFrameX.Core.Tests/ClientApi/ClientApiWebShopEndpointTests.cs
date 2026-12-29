@@ -4,6 +4,7 @@ using GameFrameX.Client.Api.GameWebShop.Dto;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Core.Enum;
+using GameFrameX.Core.Tests.GameOrder;
 using GameFrameX.Entity.System;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
@@ -20,7 +21,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Get_ReturnsOnlyListedGoods()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedWebShop(5001, "6.50", WebShopTestContext.ItemJson(), true, 20);
             db.SeedWebShop(5002, "7.50", WebShopTestContext.ItemJson(), false, 30);
@@ -38,7 +39,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Buy_BuildsCallbackUrlFromSiteRootWithPackageSegment()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, "https://client.example.test", out var handler, out var controller);
 
@@ -55,7 +56,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Buy_RejectsLegacyThreeSegmentCallbackUrl()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, "https://client.example.test/api/GameWebShop/NotifyWebShop/123/456/7001", out var handler, out var controller); // c406-keep
 
@@ -71,7 +72,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Buy_RejectsUnmappableCallbackUrl()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, "https://client.example.test/pay/notify", out var handler, out var controller);
 
@@ -88,7 +89,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Buy_DoesNotRequireLegacyScopeContext()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, null, out _, out var controller);
 
@@ -102,7 +103,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Buy_PersistsOrderWithSingleKeyCallbackRouteAndGameItemSnapshot()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, null, out var handler, out var controller);
 
@@ -124,7 +125,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Buy_RejectsGoodsWithoutGameItemConfig_AndCreatesNoOrder()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, null, out var handler, out var controller, configId: 0);
 
@@ -142,7 +143,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_ClaimsOrderAndSettlesThroughUnifiedLedger()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -176,7 +177,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_SandboxRole_ShipsWithoutRecharge()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             db.MainDb.Updateable<GameRoleEntity>().SetColumns(role => role.IsSandbox == true).Where(role => role.Id == 3001).ExecuteCommand();
@@ -200,7 +201,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_IgnoresNonSuccessTrade()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -222,7 +223,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_RejectsForgedSign()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -246,7 +247,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_ShipsFromOrderSnapshotWhenShopChangedOrDelisted()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, null, out _, out var buyer);
             var handler = CallbackGameServerHandler.Create();
@@ -280,7 +281,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_ReplaySameOutTradeNo_ShipsOnlyOnce()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -307,7 +308,7 @@ public sealed class ClientApiWebShopEndpointTests
     [InlineData(OrderStatusEnum.Refunded)]
     public async Task GameWebShop_NotifyWebShop_TerminalStatusOrder_DoesNotShip(OrderStatusEnum status)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -331,7 +332,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_RejectsAmountMismatch()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -355,7 +356,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_RejectsUnknownOrder()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -375,7 +376,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_RejectsRoleMissingBeforePaymentConfirmation()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -397,7 +398,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_ValidatesConfigurationWithoutLegacyAppContext()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             var controller = CreateController(db);
 
@@ -413,13 +414,15 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_Buy_ConcurrentRequests_CreateExactlyOneOrderEach()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedBuyGraph(db, null, out var handler, out var first);
             var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
-            var second = WebShopTestContext.CreateController(db, handler, TimeProvider.System, intents, WebShopTestContext.CreateDispatcher(db, handler, TimeProvider.System, intents));
+            var secondHandler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            var second = WebShopTestContext.CreateController(db, secondHandler, TimeProvider.System, intents, WebShopTestContext.CreateDispatcher(db, secondHandler, TimeProvider.System, intents));
 
-            var results = await Task.WhenAll(first.Buy(BuyRequest()), second.Buy(BuyRequest()));
+            var results = await Task.WhenAll(FulfillmentTestDatabase.SeparateRequestAsync(() => first.Buy(BuyRequest())),
+                FulfillmentTestDatabase.SeparateRequestAsync(() => second.Buy(BuyRequest())));
 
             Assert.All(results, result => Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result))));
             var orders = await db.MainDb.Queryable<GameOrderEntity>().ToListAsync();
@@ -434,19 +437,20 @@ public sealed class ClientApiWebShopEndpointTests
                 Assert.Equal("1001", order.AccountId);
                 Assert.Equal(2001, order.AreaId);
                 Assert.Equal(WebShopTestContext.Currency, order.Currency);
-                Assert.Equal(FulfillmentItems.Sha256Hex(order.Content), order.GrantDigest);
+                Assert.Equal(FulfillmentItems.CanonicalDigest(order.Content), order.GrantDigest);
                 Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
                 Assert.False(order.IsDirectPurchase);
             });
-            Assert.Equal(2, handler.Count("/submit.php"));
+            Assert.Equal(1, handler.Count("/submit.php"));
+            Assert.Equal(1, secondHandler.Count("/submit.php"));
         }
     }
 
-    /// <summary>① 金额：回调金额与订单金额不符只隔离流水（Mismatch），不认领、不建意图、不发货。</summary>
+    /// <summary>① 金额：回调金额与订单金额不符不写流水，不认领、不建意图、不发货。</summary>
     [Fact]
-    public async Task GameWebShop_NotifyWebShop_IsolatesAmountMismatch_AsTransactionRow()
+    public async Task GameWebShop_NotifyWebShop_RejectsAmountMismatch_WithoutTransaction()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -457,19 +461,17 @@ public sealed class ClientApiWebShopEndpointTests
 
             Assert.Equal((int)OrderErrorCode.NotifyAmountMismatch, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
             Assert.Equal(OrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo)).Status);
-            var transaction = Assert.Single(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync());
-            Assert.Equal(ChannelTransactionResult.Mismatch, transaction.Result);
-            Assert.Equal(100, transaction.AmountMinor);
+            Assert.Empty(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync());
             Assert.Empty(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
             Assert.Equal(0, handler.GameServer.GrantCalls);
         }
     }
 
-    /// <summary>① 币种：订单币种与回调事实（zlpay 结算 CNY）不符同样只隔离流水，不确认。</summary>
+    /// <summary>① 币种：订单币种与回调事实（zlpay 结算 CNY）不符同样不写流水，不确认。</summary>
     [Fact]
-    public async Task GameWebShop_NotifyWebShop_IsolatesCurrencyMismatch()
+    public async Task GameWebShop_NotifyWebShop_RejectsCurrencyMismatch_WithoutTransaction()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -480,7 +482,7 @@ public sealed class ClientApiWebShopEndpointTests
 
             Assert.Equal((int)OrderErrorCode.NotifyAmountMismatch, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
             Assert.Equal(OrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo)).Status);
-            Assert.Equal(ChannelTransactionResult.Mismatch, Assert.Single(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync()).Result);
+            Assert.Empty(await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync());
             Assert.Equal(0, handler.GameServer.GrantCalls);
         }
     }
@@ -489,7 +491,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task GameWebShop_NotifyWebShop_IsolatesConflictingTransaction_ForPaidOrder()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
             var handler = CallbackGameServerHandler.Create();
@@ -520,7 +522,7 @@ public sealed class ClientApiWebShopEndpointTests
     [Fact]
     public async Task PurchaseOrderService_CreateOrder_RejectsForeignPackageAndRole()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedAreaClassify(10);
             db.SeedArea(2001, 10);
@@ -530,23 +532,25 @@ public sealed class ClientApiWebShopEndpointTests
             db.SeedPackage(6002, "webshop.other", 8_000_000_002);
             db.InitBusinessTables(typeof(GameOrderEntity));
             var service = new PurchaseOrderService(db.MainDb, new PurchaseOrderContractOptions(), TimeProvider.System);
+            db.SeedGoods(11, configId: 90011);
+            var rewards = new[] { new GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse { Id = 11, Count = 2 } };
             var content = WebShopTestContext.SnapshotJson();
             GameOrderEntity Draft(long packageId, string accountId, long areaId) => new()
             {
                 ApplicationId = db.TestApplication.Id, SourcePackageId = packageId, EffectivePackageId = packageId, AreaId = areaId, OrderId = "shop-own",
-                PlayerId = "3001", AccountId = accountId, Amount = 650, Content = content, GrantDigest = FulfillmentItems.Sha256Hex(content),
+                PlayerId = "3001", AccountId = accountId, Amount = 650, Content = content, GrantDigest = FulfillmentItems.CanonicalDigest(content),
                 Currency = WebShopTestContext.Currency, PayChannel = "网页支付", Channel = "聚支付平台", Platform = "web", Status = OrderStatusEnum.Unpaid, AdventureSuffix = string.Empty,
             };
 
-            var packageError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(6002, "1001", 2001)));
+            var packageError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(6002, "1001", 2001), rewards));
             Assert.Equal(PaymentErrorCode.PackageIdentityRequired, packageError.PaymentCode);
-            var accountError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "9999", 2001)));
+            var accountError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "9999", 2001), rewards));
             Assert.Equal(PurchaseOrderErrorCode.ScopeMismatch, accountError.Code);
-            var areaError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "1001", 9999)));
+            var areaError = await Assert.ThrowsAsync<PurchaseOrderException>(() => service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "1001", 9999), rewards));
             Assert.Equal(PurchaseOrderErrorCode.ScopeMismatch, areaError.Code);
             Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
 
-            var created = await service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "1001", 2001));
+            var created = await service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "1001", 2001), rewards);
             Assert.True(created.Id > 0);
             Assert.NotEqual(0, created.RoleRegisterTime);
             Assert.Equal(1, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());

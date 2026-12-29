@@ -106,7 +106,16 @@ public sealed class FulfillmentClient
                 var receiptJson = data.ValueKind == JsonValueKind.String ? data.GetString() : data.GetRawText();
                 if (!string.IsNullOrWhiteSpace(receiptJson))
                 {
-                    receipt = JsonHelper.Deserialize<PlayerSendItemReceiptResponse>(receiptJson);
+                    using var payload = JsonDocument.Parse(receiptJson);
+                    var root = payload.RootElement;
+                    if (root.ValueKind == JsonValueKind.Object &&
+                        TryGetProperty(root, "granted", out var granted) && granted.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+                        TryGetProperty(root, "final", out var final) && final.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+                        (granted.GetBoolean() || (TryGetProperty(root, "receiptId", out var identifier) && identifier.ValueKind == JsonValueKind.String &&
+                            TryGetProperty(root, "committedAt", out var committed) && committed.ValueKind == JsonValueKind.Number && committed.TryGetInt64(out _))))
+                    {
+                        receipt = JsonHelper.Deserialize<PlayerSendItemReceiptResponse>(receiptJson);
+                    }
                 }
             }
 

@@ -111,6 +111,26 @@ internal static class PurchaseOrderTestContext
         }
     }
 
+    internal static void SeedPaymentVersions(ClientApiTestDb db, long applicationId, long packageId)
+    {
+        if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
+            !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
+        {
+            foreach (var id in new long[] { 801, 802 })
+            {
+                var config = new GamePaymentConfigEntity { Id = id + 100, ApplicationId = applicationId,
+                    PackageId = packageId, PayChannel = "wechatminigame", IsSandbox = id == 801,
+                    ConfigJson = "fixture", Remark = "" };
+                db.MainDb.Insertable(config).ExecuteCommand();
+                db.MainDb.Insertable(new GamePaymentConfigVersionEntity { Id = id, ApplicationId = config.ApplicationId,
+                    ConfigId = config.Id, PackageId = config.PackageId, PayChannel = config.PayChannel, IsSandbox = config.IsSandbox,
+                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture" }).ExecuteCommand();
+                db.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == id)
+                    .Where(c => c.Id == config.Id).ExecuteCommand();
+            }
+        }
+    }
+
     internal static GamePlayerOrderController CreateController(
         ClientApiTestDb db,
         IEnumerable<IPurchasePaymentPayloadProvider>? payloadProviders = null,
@@ -122,22 +142,7 @@ internal static class PurchaseOrderTestContext
         var handler = http ?? new ClientApiRecordingHttpHandler();
         // 直连下单的分包：会话绑定与请求体都指向它。
         db.SeedPackage(CommerceTestContext.PackageId, "purchase.fixture");
-        if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
-            !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
-        {
-            foreach (var id in new long[] { 801, 802 })
-            {
-                var config = new GamePaymentConfigEntity { Id = id + 100, ApplicationId = db.TestApplication.Id,
-                    PackageId = CommerceTestContext.PackageId, PayChannel = "wechatminigame", IsSandbox = id == 801,
-                    ConfigJson = "fixture", Remark = "" };
-                db.MainDb.Insertable(config).ExecuteCommand();
-                db.MainDb.Insertable(new GamePaymentConfigVersionEntity { Id = id, ApplicationId = config.ApplicationId,
-                    ConfigId = config.Id, PackageId = config.PackageId, PayChannel = config.PayChannel, IsSandbox = config.IsSandbox,
-                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture" }).ExecuteCommand();
-                db.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == id)
-                    .Where(c => c.Id == config.Id).ExecuteCommand();
-            }
-        }
+        SeedPaymentVersions(db, db.TestApplication.Id, CommerceTestContext.PackageId);
         // 控制器与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var effectiveClock = clock ?? TimeProvider.System;
         var intents = new FulfillmentIntentService(db.MainDb, effectiveClock);

@@ -51,7 +51,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [InlineData(false)]
     public async Task SameMerchant_MultipleRotations_OnlyDecryptableVersionCanShip(bool includeOriginal)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7101);
             using (var material = WechatPayCallbackTestMaterial.Create())
@@ -80,7 +80,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [InlineData("7101&env=sandbox")]
     public async Task PaymentPassthrough_SignedInvalidAttachment_CannotShip(string attachment)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7101);
             using (var material = WechatPayCallbackTestMaterial.Create())
@@ -99,7 +99,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [Fact]
     public async Task SameMerchant_OldSignatureCannotRescueFailedCurrentSignature()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7101);
             using (var current = WechatPayCallbackTestMaterial.Create())
@@ -123,7 +123,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [InlineData(true)]
     public async Task GamePlayerOrder_NotifyWeChatPay_OwnPackageShips_ForeignPackageRejected(bool foreignPackage)
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7101);
             using (var material = WechatPayCallbackTestMaterial.Create())
@@ -160,7 +160,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [Fact]
     public async Task GamePlayerOrder_NotifyWeChatPay_RejectsInvalidSignature()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7101);
             using (var material = WechatPayCallbackTestMaterial.Create())
@@ -188,7 +188,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [Fact]
     public async Task GamePlayerOrder_NotifyWeChatPay_RejectsMismatchedAmount()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7101);
             using (var material = WechatPayCallbackTestMaterial.Create())
@@ -212,7 +212,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     [Fact]
     public async Task GamePlayerOrder_NotifyWeChatPay_RepeatedNotificationShipsOnce()
     {
-        using (var db = new ClientApiTestDb())
+        using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7101);
             using (var material = WechatPayCallbackTestMaterial.Create())
@@ -272,6 +272,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                                 committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                                 orderId = wireOrderId,
                                 idempotencyKey = key,
+                                grantDigest = fields["GrantDigest"].GetString(),
                                 items = new Dictionary<int, long> { [1] = 1 },
                             });
                             await http.Response.WriteAsJsonAsync(new { code = 0, message = string.Empty, data = receipt });
@@ -594,24 +595,29 @@ public sealed class ClientApiWeChatPayCallbackTests
                     var first = CreateController(db, handler, setting);
                     var notification = material.BuildSuccessNotification(7101, 650);
                     AttachWechatCallback(first, db, notification);
-                    // 在支付条件更新已提交、发货尚未创建时中断该请求。
+                    // 在支付条件更新已提交、发货意图已创建但尚未投递时中断该请求。
                     var interrupted = false;
-                    db.MainDb.Aop.OnLogExecuted = (sql, _) =>
+                    var claimed = false;
+                    db.MainDb.Aop.OnLogExecuting = (sql, _) =>
                     {
                         if (!interrupted && sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
                             && sql.Contains("provider_transaction_id", StringComparison.OrdinalIgnoreCase))
+                        {
+                            claimed = true;
+                        }
+                        if (claimed && !interrupted && db.MainDb.Ado.Transaction == null)
                         {
                             interrupted = true;
                             throw new InvalidOperationException("模拟付款后中断");
                         }
                     };
                     var error = await Record.ExceptionAsync(() => first.NotifyWeChatPay());
-                    db.MainDb.Aop.OnLogExecuted = null;
+                    db.MainDb.Aop.OnLogExecuting = null;
                     Assert.NotNull(error);
                     Assert.True(interrupted);
                     Assert.Equal(OrderStatusEnum.NotShipped, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Status);
                     Assert.Empty(handler.RequestPaths);
-                    Assert.Empty(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+                    Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
                     // SqlSugarScopeProvider 按 main 在异步上下文里取连接。每个请求在独立上下文内创建仓储，
                     // 等两端都已获取连接再同时放行，避免同一父上下文内后一仓储覆盖前一仓储。
                     var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

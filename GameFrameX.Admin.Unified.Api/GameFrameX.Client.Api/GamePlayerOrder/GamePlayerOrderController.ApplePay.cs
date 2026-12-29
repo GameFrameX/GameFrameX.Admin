@@ -1,7 +1,10 @@
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Text;
 using GameFrameX.Client.Api.Services;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Apple.AppStoreServer;
 using GameFrameX.Payment.Apple.AppStoreServer.Models;
 using GameFrameX.Payment.Apple.Option;
@@ -198,51 +201,71 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                         }
 
-                        if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
+                        // 认领、金额、归属、状态推进与意图创建都走统一支付确认核心；适配层只保留验签、回执解析与应答契约。
+                        // Apple 的 price 是毫单位（milliunits），换算成分后必须整分；币种取交易币种。
+                        var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+                        if (package == null)
                         {
-                            gameOrderEntity.Status = OrderStatusEnum.NotShipped;
-                            gameOrderEntity.AppleTransactionId = transactionInfo.TransactionId;
-                            gameOrderEntity.AppleOriginalTransactionId = transactionInfo.OriginalTransactionId;
-                            gameOrderEntity.AppleReceiptEnvironment = transactionInfo.Environment?.ToString() ?? string.Empty;
-                            gameOrderEntity.AppleVerifiedTime = TimerHelper.UnixTimeSeconds();
-
-                            var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
-                                                                .UpdateColumns(u => new
-                                                                {
-                                                                    u.Status,
-                                                                    u.AppleTransactionId,
-                                                                    u.AppleOriginalTransactionId,
-                                                                    u.AppleReceiptEnvironment,
-                                                                    u.AppleVerifiedTime,
-                                                                })
-                                                                .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
-                                                                .ExecuteCommandAsync(cts.Token);
-                            if (affectedRows <= 0)
-                            {
-                                Response.StatusCode = 409;
-                                LogHelper.Warning($"Apple订单状态更新失败 - orderId:{orderId}, transactionId:{transactionInfo.TransactionId}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-                            }
-                        }
-                        else { if (!string.Equals(gameOrderEntity.AppleTransactionId, transactionInfo.TransactionId, StringComparison.OrdinalIgnoreCase))
-                        {
-                            Response.StatusCode = 409;
-                            LogHelper.Warning($"Apple订单已处理过其他交易 - orderId:{orderId}, existsTransactionId:{gameOrderEntity.AppleTransactionId}, currentTransactionId:{transactionInfo.TransactionId}");
+                            LogHelper.Warning($"Apple回调分包无效 - orderId:{orderId}");
                             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
-                        } }
+                        }
+
+                        var fact = new PurchaseOrderPaymentFact
+                        {
+                            Channel = "apple",
+                            MerchantScope = gameOrderEntity.MerchantScope ?? string.Empty,
+                            // Apple 是应用级通知：订单来源分包可能是已登记的子包，归属由回调归属校验与订单归属规则判定。
+                            SourcePackageId = gameOrderEntity.SourcePackageId,
+                            EffectivePackageId = package.Id,
+                            OutTradeNo = gameOrderEntity.OrderId,
+                            ProviderTransactionId = transactionInfo.TransactionId,
+                            AmountYuan = transactionInfo.Price.HasValue ? transactionInfo.Price.Value / 1000m : null,
+                            Currency = transactionInfo.Currency ?? string.Empty,
+                            AppleTransactionId = transactionInfo.TransactionId,
+                            AppleOriginalTransactionId = transactionInfo.OriginalTransactionId,
+                            AppleReceiptEnvironment = transactionInfo.Environment?.ToString() ?? string.Empty,
+                            RawPayloadJson = JsonHelper.Serialize(new { orderId, transactionInfo.TransactionId, transactionInfo.Price, transactionInfo.Currency }),
+                        };
+                        PurchaseOrderPaymentOutcome outcome;
+                        try
+                        {
+                            outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gameOrderEntity.Environment ?? string.Empty, fact);
+                        }
+                        catch (ArgumentException)
+                        {
+                            Response.StatusCode = 400;
+                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                        }
+
+                        if (outcome.Contended || (gameOrderEntity.Status == OrderStatusEnum.Unpaid && outcome.Result == ChannelTransactionResult.Duplicate))
+                        {
+                            // 同一交易的并发通知：另一路已认领（可能在投递前中断），本次不投递，交由后续投递入口补齐。
+                            Response.StatusCode = 409;
+                            LogHelper.Warning($"Apple订单已被并发通知认领 - orderId:{orderId}, transactionId:{transactionInfo.TransactionId}");
+                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                        }
+
+                        if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
+                        {
+                            Response.StatusCode = outcome.Result == ChannelTransactionResult.Conflict ? 409 : 400;
+                            LogHelper.Warning($"Apple回调支付确认未通过 - orderId:{orderId}, result={outcome.Result}, reason={outcome.Reason}");
+                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                        }
+
+                        var confirmedOrder = outcome.Order ?? gameOrderEntity;
 
                         // 检查是否是沙盒模式
 
                         if (isSandboxReceipt)
                         {
-                            httpJsonResult = await SendOutGoods(gameOrderEntity);
+                            httpJsonResult = await SendOutGoods(confirmedOrder);
                             await AppleConsumptionHandler(transactionInfo, applePaymentOptionSetting);
                             return httpJsonResult;
                         }
 
 
                         // 发货
-                        httpJsonResult = await SendOutGoods(gameOrderEntity);
+                        httpJsonResult = await SendOutGoods(confirmedOrder);
                         await AppleConsumptionHandler(transactionInfo, applePaymentOptionSetting);
                         return httpJsonResult;
                     }

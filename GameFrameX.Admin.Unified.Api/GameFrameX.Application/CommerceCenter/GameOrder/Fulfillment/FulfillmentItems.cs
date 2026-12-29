@@ -9,13 +9,17 @@ using System.Text;
 namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 
 /// <summary>
-/// 订单内容到道具快照的唯一读取口。所有订单的 Content 都必须是奖励快照（PlayerCreateOrderResponse），
-/// 且必须与建单方写入的 <see cref="GameOrderEntity.GrantDigest"/>（服务端对同一份 Content 计算的 SHA-256）一致才算已验证：
-/// 网页商城订单在 Buy 时把道具 Id 写成游戏侧 ConfigId 并计算摘要，直连订单由目录项携带同样的摘要；
-/// 摘要为空或不一致说明道具标识语义未经验证（例如旧网页商城快照存的是商品主键），一律转人工，不猜映射、不改库。
+/// 订单内容到道具快照的唯一读取口。所有订单的 Content 都必须是奖励快照（PlayerCreateOrderResponse），且必须带规范来源证明才算已验证：
+/// <see cref="GameOrderEntity.GrantDigest"/> 是唯一建单入口（<c>PurchaseOrderService.InsertOrderRowAsync</c>）写入的
+/// <c>v2:&lt;sha256(Content)&gt;</c>——摘要前缀标记「由建单入口对规范快照计算、道具 Id 已由服务端解析为游戏侧 ConfigId」，
+/// 只有前缀正确且摘要与当前 Content 一致才放行。裸十六进制摘要（并入前的目录订单与测试种子）、空摘要、Content 被改写的订单，
+/// 无论摘要是否一致都视为未验证，一律转人工，不猜映射、不改库。
 /// </summary>
 public static class FulfillmentItems
 {
+    /// <summary>规范快照摘要的版本前缀：只有建单入口会写出带此前缀的摘要。</summary>
+    public const string CanonicalDigestPrefix = "v2:";
+
     /// <summary>读取道具快照；内容为空、不是奖励快照形态或摘要未验证时抛出原因码，由调用方转人工。</summary>
     public static List<PropertyItemResponse> Read(GameOrderEntity order)
     {
@@ -35,38 +39,51 @@ public static class FulfillmentItems
             throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单内容不是奖励快照");
         }
 
-        if (snapshot.RewardsItem == null || snapshot.RewardsItem.Count == 0 || snapshot.RewardsItem.Any(item => item == null || item.Count <= 0))
+        if (snapshot.RewardsItem == null || snapshot.RewardsItem.Count == 0 || snapshot.RewardsItem.Any(item => item == null || item.Id <= 0 || item.Count <= 0))
         {
-            throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单奖励为空");
+            throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单奖励为空或道具编号无效");
         }
 
         if (!IsVerified(order))
         {
-            throw new FulfillmentException(FulfillmentReasons.GrantSpecUnverified, "订单内容摘要与建单方摘要不一致或缺失，道具标识语义未验证");
+            throw new FulfillmentException(FulfillmentReasons.GrantSpecUnverified, "订单快照缺少规范来源证明或摘要不一致，道具标识语义未验证");
         }
 
         return snapshot.RewardsItem!;
     }
 
     /// <summary>
-    /// 快照是否已验证：建单方摘要非空且等于服务端对当前 Content 计算的 SHA-256（十六进制，忽略大小写）。
-    /// 旧网页商城订单没有摘要，Content 被改写过的订单摘要不一致，都视为未验证。
+    /// 快照是否已验证：建单方摘要带 <see cref="CanonicalDigestPrefix"/> 且其后的小写十六进制等于服务端对当前 Content 计算的 SHA-256。
+    /// 裸摘要、空摘要、前缀不符、Content 被改写都视为未验证。
     /// </summary>
     public static bool IsVerified(GameOrderEntity order)
     {
         var expected = order.GrantDigest?.Trim();
-        if (string.IsNullOrWhiteSpace(expected) || string.IsNullOrWhiteSpace(order.Content))
+        if (string.IsNullOrWhiteSpace(expected) || !expected.StartsWith(CanonicalDigestPrefix, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(order.Content))
         {
             return false;
         }
 
-        return string.Equals(Sha256Hex(order.Content), expected, StringComparison.OrdinalIgnoreCase);
+        var hex = expected[CanonicalDigestPrefix.Length..];
+        return hex.Length == 64 && hex.All(Uri.IsHexDigit) && string.Equals(Sha256Hex(order.Content), hex, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>建单方摘要的计算口径：对将要原样写入 Content 的字符串按 UTF-8 取 SHA-256，小写十六进制。直连目录项与网页商城下单共用。</summary>
+    /// <summary>规范快照摘要：建单入口对将要原样写入 Content 的规范快照计算，写作 <c>v2:</c> + SHA-256（小写十六进制）。</summary>
+    public static string CanonicalDigest(string content)
+    {
+        return CanonicalDigestPrefix + Sha256Hex(content);
+    }
+
+    /// <summary>摘要的计算口径：对文本按 UTF-8 取 SHA-256，小写十六进制。</summary>
     public static string Sha256Hex(string text)
     {
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+    }
+
+    /// <summary>意图的道具摘要：对账本行道具明细的规范 JSON 取 SHA-256，随发放 / 核对请求发往游戏服并由回执回显；只有回显一致的回执才算与意图匹配。</summary>
+    public static string DigestOf(List<PropertyItemResponse> items)
+    {
+        return Sha256Hex(ToJson(items));
     }
 
     /// <summary>账本行道具明细列的规范化 JSON。</summary>

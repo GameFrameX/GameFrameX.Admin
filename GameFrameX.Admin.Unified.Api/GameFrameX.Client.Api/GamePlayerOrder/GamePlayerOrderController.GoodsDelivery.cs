@@ -135,6 +135,7 @@ public partial class GamePlayerOrderController
         var fact = new PurchaseOrderPaymentFact
         {
             Channel = "wechatminigame",
+            SourcePackageId = sourcePackage,
             MerchantScope = payment.MerchantScope,
             OutTradeNo = delivery.Fact.OutTradeNo,
             ProviderTransactionId = delivery.Fact.TransactionId,

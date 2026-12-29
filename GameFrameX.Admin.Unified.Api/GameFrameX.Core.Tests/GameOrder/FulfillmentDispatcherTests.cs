@@ -13,7 +13,7 @@ using SqlSugar;
 namespace GameFrameX.Core.Tests.GameOrder;
 
 /// <summary>
-/// 统一发货投递器：以假游戏服 + SQLite 库观察账本行状态、订单状态、角色累充与游戏服调用次数。
+/// 统一发货投递器：以假游戏服 + PostgreSQL 库观察账本行状态、订单状态、角色累充与游戏服调用次数。
 /// </summary>
 public sealed class FulfillmentDispatcherTests : IDisposable
 {
@@ -22,7 +22,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     private const long AccountId = 1;
     private const long AreaId = 10001;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"fulfillment_dispatcher_{Guid.NewGuid():N}.db");
+    private readonly IDisposable _dbOwnership;
     private readonly SqlSugarScope _db;
     private readonly MutableTimeProvider _clock = new(1_800_000_000);
     private readonly FakeGameServerHandler _gameServer;
@@ -32,9 +32,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
 
     public FulfillmentDispatcherTests()
     {
-        var config = new ConnectionConfig { ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}" };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        _db = new SqlSugarScope(config);
+        (_db, _dbOwnership) = FulfillmentTestDatabase.Create();
         _db.Aop.DataExecuting = SqlSugarAopHelper.HandleBaseAudit;
         _db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity, GameOrderChannelTransactionEntity>();
         _db.CodeFirst.InitTables<GamePaymentConfigVersionEntity>();
@@ -533,14 +531,11 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _dbOwnership.Dispose();
     }
 }
 
-/// <summary>旧渠道订单的最小种子：区服、角色与奖励快照订单，审计列显式写入以便 SQLite 与 PostgreSQL 共用。</summary>
+/// <summary>旧渠道订单的最小种子：区服、角色与奖励快照订单，审计列显式写入以便在独占 PostgreSQL 实例中复现。</summary>
 internal static class FulfillmentTestSeed
 {
     public const string GameServerAddress = "https://game-server.test";
@@ -582,7 +577,7 @@ internal static class FulfillmentTestSeed
             RoleRegisterTime = now, AppleTransactionId = string.Empty, AppleOriginalTransactionId = string.Empty, AppleReceiptEnvironment = string.Empty, AppleVerifiedTime = now,
             ProviderTransactionId = providerTransactionId, PaidAt = now, Currency = "CNY",
             Content = content,
-            GrantDigest = FulfillmentItems.Sha256Hex(content),
+            GrantDigest = FulfillmentItems.CanonicalDigest(content),
         }).ExecuteCommandAsync();
     }
 

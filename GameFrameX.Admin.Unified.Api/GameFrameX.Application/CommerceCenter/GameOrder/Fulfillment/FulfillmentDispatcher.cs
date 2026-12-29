@@ -84,7 +84,7 @@ public sealed class FulfillmentDispatcher
         try
         {
             var order = await LoadOrderAsync(orderId);
-            if (!order.Status.IsPaid())
+            if (order == null || !order.Status.IsPaid())
             {
                 return new FulfillmentResult(FulfillmentOutcome.Review, "订单未支付");
             }
@@ -209,7 +209,7 @@ public sealed class FulfillmentDispatcher
         var now = Now();
         var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.Pending, NextRetryAt = now, LeaseOwner = null, LeaseUntil = 0 })
-            .Where(row => row.Id == ledgerId && row.Status == FulfillmentStatusEnum.Review)
+            .Where(row => row.Id == ledgerId && row.Status == FulfillmentStatusEnum.Review && row.FailureReason == current.FailureReason && row.AttemptCount == current.AttemptCount && row.LeaseUntil <= now)
             .ExecuteCommandAsync();
         if (changed != 1)
         {
@@ -244,9 +244,7 @@ public sealed class FulfillmentDispatcher
 
         var now = Now();
         // 发放意图与待人工行查询后要还原，先记下原状态；待人工行由条件更新转为待核对并取得租约，其余行直接取租约。
-        var restore = ledger.Status is FulfillmentStatusEnum.Review or FulfillmentStatusEnum.Pending
-            ? new LedgerState(ledger.Status, ledger.FailureReason, ledger.NextRetryAt)
-            : null;
+        var restore = new LedgerState(ledger.Status, ledger.FailureReason, ledger.NextRetryAt);
         if (!await TryLeaseForReconcileAsync(ledger, workerId, now))
         {
             return new FulfillmentResult(FulfillmentOutcome.Busy, "账本行正被其他持有者处理");
@@ -325,9 +323,11 @@ public sealed class FulfillmentDispatcher
             return await QueryAndApplyAsync(ledger, order, preparation.Area!, preparation.RoleId, workerId, now, null, cancellationToken);
         }
 
+        var itemsJson = FulfillmentItems.ToJson(preparation.Items);
         var claimed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity
             {
+                ItemsJson = itemsJson,
                 AttemptCount = row.AttemptCount + 1,
                 FirstAttemptAt = row.FirstAttemptAt == 0 ? now : row.FirstAttemptAt,
                 Status = FulfillmentStatusEnum.InFlight,
@@ -339,12 +339,14 @@ public sealed class FulfillmentDispatcher
             return new FulfillmentResult(FulfillmentOutcome.Busy, "账本行状态已变化");
         }
 
+        ledger.ItemsJson = itemsJson;
         ledger.AttemptCount++;
         ledger.FirstAttemptAt = ledger.FirstAttemptAt == 0 ? now : ledger.FirstAttemptAt;
         var response = ledger.Type == FulfillmentTypeEnum.Refund
             ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.RoleId, preparation.Items), cancellationToken)
             : await _client.GrantAsync(preparation.Area!, BuildGrantRequest(ledger, order, preparation.RoleId, preparation.Items), cancellationToken);
-        return await ApplyVerdictAsync(ledger, order, response, workerId, now);
+        return await ApplyVerdictAsync(ledger, order, response, workerId, now,
+            ledger.Type == FulfillmentTypeEnum.Refund ? FulfillmentOperation.Revoke : FulfillmentOperation.Grant);
     }
 
     /// <summary>
@@ -405,19 +407,19 @@ public sealed class FulfillmentDispatcher
 
     /// <summary>
     /// 按键查询回执并按分类推进，绝不投递。后台接管（restore 为空）时沿用退避与超时规则；
-    /// 人工核对（restore 非空）时不改变可操作性：终局回执入账、回执不符转人工、游戏服明确未发放转为可重发、未查到回执则还原原状态。
+    /// 人工核对（restore 非空）时不改变可操作性：终局回执入账、回执不符还原、游戏服明确未发放转为可重发、未查到回执则还原原状态。
     /// </summary>
     private async Task<FulfillmentResult> QueryAndApplyAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, GameAreaEntity area, long roleId, string workerId, long now,
         LedgerState? restore, CancellationToken cancellationToken)
     {
-        var query = new PlayerSendItemQueryRequest { IdempotencyKey = ledger.IdempotencyKey, OrderId = order.OrderId ?? string.Empty, PlayerId = roleId };
+        var query = new PlayerSendItemQueryRequest { IdempotencyKey = ledger.IdempotencyKey, OrderId = order.OrderId ?? string.Empty, PlayerId = roleId, GrantDigest = IntentDigest(ledger) };
         var response = await _client.QueryAsync(area, query, cancellationToken);
         if (restore == null)
         {
-            return await ApplyVerdictAsync(ledger, order, response, workerId, now);
+            return await ApplyVerdictAsync(ledger, order, response, workerId, now, FulfillmentOperation.Query);
         }
 
-        switch (FulfillmentVerdictRules.Classify(response, ledger, order))
+        switch (FulfillmentVerdictRules.Classify(response, ledger, order, FulfillmentOperation.Query, IntentDigest(ledger)))
         {
             case FulfillmentVerdict.Settle:
                 return await SettleAsync(ledger, order, response.Receipt!, response.RawBody ?? string.Empty, workerId);
@@ -461,12 +463,15 @@ public sealed class FulfillmentDispatcher
     {
         if (ledger.Status != FulfillmentStatusEnum.Review)
         {
-            return await TryLeaseAsync(ledger.Id, workerId, now);
+            return await _db.Updateable<GameOrderFulfillmentEntity>()
+                .SetColumns(row => new GameOrderFulfillmentEntity { LeaseOwner = workerId, LeaseUntil = now + _options.EffectiveLeaseSeconds })
+                .Where(row => row.Id == ledger.Id && row.Status == ledger.Status && row.AttemptCount == ledger.AttemptCount && row.LeaseUntil <= now)
+                .ExecuteCommandAsync() == 1;
         }
 
         var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.AwaitingReceipt, NextRetryAt = now, LeaseOwner = workerId, LeaseUntil = now + _options.EffectiveLeaseSeconds })
-            .Where(row => row.Id == ledger.Id && row.Status == FulfillmentStatusEnum.Review && row.LeaseUntil <= now)
+            .Where(row => row.Id == ledger.Id && row.Status == FulfillmentStatusEnum.Review && row.FailureReason == ledger.FailureReason && row.AttemptCount == ledger.AttemptCount && row.LeaseUntil <= now)
             .ExecuteCommandAsync();
         return changed == 1;
     }
@@ -510,7 +515,7 @@ public sealed class FulfillmentDispatcher
             }
         }
 
-        // 旧渠道认领路径不写流水：投递前按订单行补记已确认流水，使内联投递、后台领取与人工补发走同一道门；直连流水只由支付确认事务写入。
+        // 历史已付单可能没有流水：投递前按订单行补记已确认流水，使内联投递、后台领取与人工补发走同一道门；直连流水只由支付确认事务写入。
         if (!order.IsDirectPurchase)
         {
             await ChannelTransactionRecorder.EnsureConfirmedForLegacyAsync(_db, order, 0);
@@ -524,9 +529,10 @@ public sealed class FulfillmentDispatcher
         return null;
     }
 
-    private async Task<FulfillmentResult> ApplyVerdictAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, FulfillmentResponse response, string workerId, long now)
+    private async Task<FulfillmentResult> ApplyVerdictAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, FulfillmentResponse response, string workerId, long now,
+        FulfillmentOperation operation)
     {
-        switch (FulfillmentVerdictRules.Classify(response, ledger, order))
+        switch (FulfillmentVerdictRules.Classify(response, ledger, order, operation, IntentDigest(ledger)))
         {
             case FulfillmentVerdict.Settle:
                 return await SettleAsync(ledger, order, response.Receipt!, response.RawBody ?? string.Empty, workerId);
@@ -790,6 +796,7 @@ public sealed class FulfillmentDispatcher
             IsRecharge = true,
             ProductId = order.Sku,
             Items = items,
+            GrantDigest = IntentDigest(ledger),
             Amount = order.Amount,
             Channel = order.Channel ?? string.Empty,
             PayChannel = order.PayChannel ?? string.Empty,
@@ -811,6 +818,7 @@ public sealed class FulfillmentDispatcher
             IsRecharge = true,
             ProductId = order.Sku,
             Items = items,
+            GrantDigest = IntentDigest(ledger),
             Amount = order.Amount,
             Channel = order.Channel ?? string.Empty,
             PayChannel = order.PayChannel ?? string.Empty,
@@ -818,6 +826,12 @@ public sealed class FulfillmentDispatcher
             IsSandbox = order.IsSandbox == true,
             Reason = ledger.FailureReason ?? string.Empty,
         };
+    }
+
+    /// <summary>意图的道具摘要：账本行道具明细规范 JSON 的 SHA-256，随发放 / 核对请求发往游戏服，回执必须回显同一摘要。</summary>
+    private static string IntentDigest(GameOrderFulfillmentEntity ledger)
+    {
+        return FulfillmentItems.Sha256Hex(ledger.ItemsJson ?? string.Empty);
     }
 
     private async Task<GameOrderFulfillmentEntity?> LoadAsync(long ledgerId)

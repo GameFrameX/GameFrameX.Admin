@@ -1,3 +1,5 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Foundation.Json;
@@ -107,23 +109,7 @@ public sealed partial class PurchaseOrderService
         await _database.Ado.BeginTranAsync();
         try
         {
-            var source = await _database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == caller.SourcePackageId && p.ApplicationId == caller.ApplicationId);
-            if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) { throw new PurchaseOrderException(PaymentErrorCode.PackageIdentityRequired); }
-            if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
-                { throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付"); }
-            GameRoleEntity? role;
-            try
-            {
-                role = await _database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == caller.PlayerId &&
-                    x.UserId == caller.UserId && x.IsDeleted == false);
-            }
-            catch (Exception error) when (error is not OperationCanceledException)
-            {
-                LogHelper.Warning($"角色环境读取失败 role={caller.PlayerId} type={error.GetType().Name}");
-                throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
-            }
-            if (role == null) { throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
-            if (role.AreaId != caller.AreaId) { throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch); }
+            var (source, role) = await RequireOrderScopeAsync(caller.ApplicationId, caller.SourcePackageId, caller.PlayerId, caller.UserId, caller.AreaId);
             try
             {
                 // 建单不建立登录关联。角色归属已核对，仍须拒绝已封禁账号、应用处罚和停用档案。
@@ -224,7 +210,6 @@ public sealed partial class PurchaseOrderService
                 SeasonEndAt = item.SeasonRequired ? policy.SeasonEndAt : null,
                 SelectionJson = intent.SelectionJson,
                 ExclusivityGroup = item.ExclusivityGroup,
-                GrantDigest = item.GrantDigest,
                 Currency = item.Currency,
                 IsDirectPurchase = true,
                 UpdateTime = now,
@@ -252,26 +237,29 @@ public sealed partial class PurchaseOrderService
 
     /// <summary>
     /// 统一建单核心（非目录来源，如网页商城）：校验来源分包属于订单应用且启用、角色属于订单账号与区服且未删除，
-    /// 补齐角色注册时间，并在同一事务内写入订单行。目录建单与本方法共用 <see cref="InsertOrderRowAsync"/>，订单行只有一个写入点。
-    /// 并发两次建单各自写入一张订单（公开单号由调用方生成且应用内唯一），不会重复插单或串归属。
+    /// 补齐角色注册时间，并在同一事务内写入订单行。目录建单与本方法共用 <see cref="InsertOrderRowAsync"/>，订单行只有一个写入点，
+    /// 奖励快照与摘要也只在该写入点产生。并发两次建单各自写入一张订单（公开单号由调用方生成且应用内唯一），不会重复插单或串归属。
     /// </summary>
-    /// <param name="draft">调用方已填充业务字段的订单行（应用、分包、区服、角色、账号、金额、内容与摘要、支付渠道）。</param>
+    /// <param name="draft">调用方已填充业务字段的订单行（应用、分包、区服、角色、账号、金额、支付渠道、币种）。</param>
+    /// <param name="goodsRewards">
+    /// 商品来源的奖励（网页商城）：调用方只给商品主键与数量，游戏侧道具 Id 由本方法在事务内按订单应用解析（<see cref="GameGoodsEntity.ConfigId"/>），
+    /// 写入规范奖励快照；忽略调用方的 Content。
+    /// </param>
     /// <returns>带主键的订单 / The persisted order</returns>
-    /// <exception cref="PurchaseOrderException">分包不属于订单应用或已停用（PackageIdentityRequired）；角色不属于订单账号或区服（ScopeMismatch）。</exception>
-    public async Task<GameOrderEntity> CreateOrderAsync(GameOrderEntity draft)
+    /// <exception cref="PurchaseOrderException">分包不属于订单应用或已停用（PackageIdentityRequired）；角色不属于订单账号（PaymentEnvironmentMismatch）或区服不符（ScopeMismatch）；
+    /// 商品不存在、不属于订单应用或未配置游戏道具（InvalidRequest）。</exception>
+    public async Task<GameOrderEntity> CreateOrderAsync(GameOrderEntity draft, IReadOnlyList<PropertyItemResponse> goodsRewards)
     {
         await _database.Ado.BeginTranAsync();
         try
         {
-            var source = await _database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == draft.SourcePackageId && p.ApplicationId == draft.ApplicationId);
-            if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) { throw new PurchaseOrderException(PaymentErrorCode.PackageIdentityRequired); }
             if (!long.TryParse(draft.PlayerId, out var playerId) || !long.TryParse(draft.AccountId, out var accountId))
             {
                 throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
             }
 
-            var role = await _database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == playerId && x.UserId == accountId && x.IsDeleted == false);
-            if (role == null || role.AreaId != draft.AreaId) { throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch); }
+            var (_, role) = await RequireOrderScopeAsync(draft.ApplicationId, draft.SourcePackageId, playerId, accountId, draft.AreaId);
+            draft.Content = await ResolveGoodsSnapshotAsync(draft, playerId, goodsRewards);
 
             draft.RoleRegisterTime = role.CreatedTime;
             draft.UpdateTime = _clock.GetUtcNow().ToUnixTimeSeconds();
@@ -286,9 +274,77 @@ public sealed partial class PurchaseOrderService
         }
     }
 
-    /// <summary>订单行的唯一写入点：目录建单与统一建单核心都经此落库，返回带主键的订单。</summary>
+    private async Task<(GameAppPackageEntity Source, GameRoleEntity Role)> RequireOrderScopeAsync(
+        long applicationId, long sourcePackageId, long playerId, long userId, long areaId)
+    {
+        var source = await _database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == sourcePackageId && p.ApplicationId == applicationId);
+        if (!PaymentOptionSettingProvider.PackageMatchesScope(source)) { throw new PurchaseOrderException(PaymentErrorCode.PackageIdentityRequired); }
+        if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
+            { throw new PurchaseOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付"); }
+        GameRoleEntity? role;
+        try
+        {
+            role = await _database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == playerId &&
+                x.UserId == userId && x.IsDeleted == false);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            LogHelper.Warning($"角色环境读取失败 role={playerId} type={error.GetType().Name}");
+            throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+        }
+        if (role == null) { throw new PurchaseOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
+        if (role.AreaId != areaId) { throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch); }
+        if (!await _database.Queryable<GameAreaEntity>().AnyAsync(area => area.Id == areaId && area.ApplicationId == applicationId && area.IsDeleted == false))
+        {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.ScopeMismatch);
+        }
+        return (source, role);
+    }
+
+    /// <summary>
+    /// 商品来源奖励的规范快照：道具 Id 由服务端按订单应用解析为游戏侧 ConfigId，不信任调用方给出的任何道具标识；
+    /// 商品不存在、不属于订单应用、已删除或未配置 ConfigId 一律拒绝下单。
+    /// </summary>
+    private async Task<string> ResolveGoodsSnapshotAsync(GameOrderEntity draft, long playerId, IReadOnlyList<PropertyItemResponse> goodsRewards)
+    {
+        if (goodsRewards.Count == 0)
+        {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidRequest);
+        }
+
+        var goodsIds = goodsRewards.Select(item => item.Id).Distinct().ToArray();
+        var goods = await _database.Queryable<GameGoodsEntity>()
+            .Where(item => goodsIds.Contains(item.Id) && item.ApplicationId == draft.ApplicationId && item.IsDeleted == false)
+            .ToListAsync();
+        if (goods.Count != goodsIds.Length || goods.Any(item => item.ConfigId <= 0) || goodsRewards.Any(item => item.Id <= 0 || item.Count <= 0))
+        {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.InvalidRequest);
+        }
+
+        var configIdOf = goods.ToDictionary(item => item.Id, item => item.ConfigId);
+        return JsonHelper.Serialize(new PlayerCreateOrderResponse
+        {
+            RoleId = playerId,
+            Sku = draft.Sku,
+            Amount = draft.Amount,
+            IsNeedPay = true,
+            RewardsItem = goodsRewards.Select(item => new PropertyItemResponse
+            {
+                Id = configIdOf[item.Id],
+                ItemId = item.ItemId,
+                Star = item.Star,
+                Count = item.Count,
+            }).ToList(),
+        });
+    }
+
+    /// <summary>
+    /// 订单行的唯一写入点：目录建单与统一建单核心都经此落库，返回带主键的订单。
+    /// 奖励快照的来源证明只在这里产生：摘要一律由本方法对将要写入的 Content 计算规范摘要，调用方给的摘要作废。
+    /// </summary>
     private async Task<GameOrderEntity> InsertOrderRowAsync(GameOrderEntity order)
     {
+        order.GrantDigest = string.IsNullOrWhiteSpace(order.Content) ? string.Empty : FulfillmentItems.CanonicalDigest(order.Content);
         return await _database.Insertable(order).ExecuteReturnEntityAsync();
     }
 

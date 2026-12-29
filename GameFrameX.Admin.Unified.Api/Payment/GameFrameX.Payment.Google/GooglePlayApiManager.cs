@@ -41,6 +41,11 @@ public sealed partial class GooglePlayApiManager : IDisposable
         });
     }
 
+    public Task<Order> GetOrderAsync(string packageName, string orderId)
+    {
+        return _androidPublisherService.Orders.Get(packageName, orderId).ExecuteAsync();
+    }
+
     public void Dispose() => _androidPublisherService.Dispose();
 
     /// <summary>

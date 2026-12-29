@@ -327,7 +327,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     var roleB = await InsertAsync(new GameRoleEntity { AreaId = areaB.Id, UserId = 9001, Name = $"player-b-{marker}", IsSandbox = true, AllRecharge = 0 });
                     // 快照与建单方摘要同源计算：投递器只放行摘要一致的订单内容。
                     const string snapshot = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}";
-                    var snapshotDigest = FulfillmentItems.Sha256Hex(snapshot);
+                    var snapshotDigest = FulfillmentItems.CanonicalDigest(snapshot);
                     await InsertAsync(new GameOrderEntity
                     {
                         ApplicationId = a, AreaId = areaA.Id, OrderId = $"EXPORT-SECRET-A-{marker}", Amount = 500,
@@ -637,6 +637,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     receiptId = Guid.NewGuid().ToString("D"),
                     committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                     orderId = fields["OrderId"].GetString(),
+                    grantDigest = fields["GrantDigest"].GetString(),
                     idempotencyKey = fields["IdempotencyKey"].GetString(),
                     items = new Dictionary<int, long> { [1] = 1 },
                 });

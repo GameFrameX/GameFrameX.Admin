@@ -2,16 +2,24 @@ using System.Globalization;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Logger;
 using SqlSugar;
 
 namespace GameFrameX.Client.Api.GamePlayerOrder.Services;
 
 /// <summary>
-/// 支付确认：把渠道支付事实原子落库并与订单绑定，同一事务内登记唯一待发意图。支付确认、游戏服授予与回执入账是三个独立持久点。
+/// 统一支付确认核心：把渠道支付事实原子落库并与订单绑定，同一事务内登记唯一待发意图。直连、旧渠道与网页商城的网关回调经这里认领。支付确认、游戏服授予与回执入账是三个独立持久点。
+/// 认领前在事务内核对：订单存在且归属与回调解析出的分包一致、订单支付渠道等于当前回调渠道、订单币种非空且与渠道事实币种全等、
+/// 金额精确换算成分后与订单分值全等（小数部分非零直接拒绝，不截断、不四舍五入）、直连订单的商品号与付款人摘要全等。
+/// 任何一项不符都是拒绝：零认领、零渠道流水、零意图、零投递，稳定拒绝码进日志与应答；只有订单币种为空例外留一条待人工账本行转核查。
 /// </summary>
 /// <remarks>
-/// Payment confirmation: atomically persists the channel payment fact, binds it to the order and registers the unique delivery intent in the
-/// same transaction. Payment confirmation, the game-server grant and receipt booking are three separate persistence points.
+/// The unified payment confirmation core: atomically persists the channel payment fact, binds it to the order and registers the unique delivery
+/// intent in the same transaction. Gateway callbacks converge here. Before claiming it verifies, inside the
+/// transaction, that the order exists and belongs to the callback-resolved package, that the order's channel equals the calling callback's channel,
+/// that the order currency is present and equals the channel's currency, that the amount converts exactly to minor units and equals the order amount
+/// (a fractional minor amount is rejected, never truncated or rounded), and that product id and payer digest match for direct orders.
+/// Any mismatch is a rejection with zero side effects and a stable reason code; only an empty order currency additionally leaves a ledger row for review.
 /// </remarks>
 public sealed class PurchaseOrderPaymentService
 {
@@ -35,24 +43,18 @@ public sealed class PurchaseOrderPaymentService
     }
 
     /// <summary>
-    /// 登记一笔渠道支付事实。重复交易幂等；金额/币种/环境不符只隔离不发放；查无订单进入待绑定区。
+    /// 登记一笔渠道支付事实并认领订单。重复交易幂等；金额、币种、渠道或归属不符一律拒绝且不留任何写入；查无订单只返回未绑定结果。
     /// </summary>
     /// <remarks>
-    /// Records a channel payment fact. Repeated transactions are idempotent; amount, currency or environment mismatches are isolated
-    /// without granting; unknown orders are parked as unbound.
+    /// Records a channel payment fact and claims the order. Repeated transactions are idempotent; amount, currency, channel or ownership mismatches
+    /// are rejected without writing anything; unknown orders return unbound without a write.
     /// </remarks>
-    /// <param name="applicationId">应用主键 / Application primary key</param>
+    /// <param name="applicationId">回调解析出的应用主键 / Application primary key resolved from the callback</param>
     /// <param name="environment">服务端交易环境 / Server trade environment</param>
     /// <param name="fact">渠道支付事实 / Channel payment fact</param>
     /// <returns>确认结果 / Confirmation result</returns>
     public Task<PurchaseOrderPaymentOutcome> ConfirmPaidAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
     {
-        if (string.IsNullOrEmpty(fact.Channel) || string.IsNullOrEmpty(fact.ProviderTransactionId) || fact.AmountMinor <= 0
-            || fact.Currency.Length != 3 || (string.IsNullOrEmpty(fact.OutTradeNo)))
-        {
-            throw new ArgumentException("渠道支付事实缺少渠道、交易号、商户单号、金额或币种", nameof(fact));
-        }
-
         // 同一渠道交易的并发通知由 ux_game_order_channel_transaction 唯一索引仲裁：流水落库冲突时回滚重试，重试后按已登记的流水走幂等分支。
         return OptimisticRetry.ExecuteAsync(() => ConfirmPaidCoreAsync(applicationId, environment, fact), PurchaseOrderService.IsUniqueViolation);
     }
@@ -63,6 +65,23 @@ public sealed class PurchaseOrderPaymentService
         await _database.Ado.BeginTranAsync();
         try
         {
+            if (string.IsNullOrWhiteSpace(fact.Channel) || string.IsNullOrWhiteSpace(fact.ProviderTransactionId) ||
+                string.IsNullOrWhiteSpace(fact.OutTradeNo) || fact.Currency?.Length != 3 ||
+                (fact.AmountYuan == null && fact.AmountMinor <= 0) || fact.AmountYuan is <= 0 or > (long.MaxValue / 100m))
+            {
+                await _database.Ado.RollbackTranAsync();
+                return Reject(PaymentRejectionReasons.FactInvalid, null, fact);
+            }
+            if (fact.AmountYuan is { } yuan)
+            {
+                var minor = yuan * 100m;
+                if (minor != decimal.Truncate(minor))
+                {
+                    await _database.Ado.RollbackTranAsync();
+                    return Reject(PaymentRejectionReasons.AmountFractional, null, fact);
+                }
+                fact = fact with { AmountMinor = (long)minor };
+            }
 
             var repeated = await _database.Queryable<GameOrderChannelTransactionEntity>()
                 .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.Channel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
@@ -76,36 +95,43 @@ public sealed class PurchaseOrderPaymentService
 
             if (repeated != null && repeated.Result != ChannelTransactionResult.Unbound)
             {
-                await _database.Ado.CommitTranAsync();
                 var repeatedOrder = repeated.OrderId == 0
                     ? null
-                    : await _database.Queryable<GameOrderEntity>().Where(row => row.Id == repeated.OrderId).FirstAsync();
-                if (repeatedOrder != null && !Matches(repeatedOrder, environment, fact))
-                    { return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Mismatch, Order = repeatedOrder }; }
-                return new PurchaseOrderPaymentOutcome { Result = repeated.Result == ChannelTransactionResult.Confirmed ? ChannelTransactionResult.Duplicate : repeated.Result, Order = repeatedOrder };
+                    : await _database.Queryable<GameOrderEntity>().Where(row => row.Id == repeated.OrderId && row.ApplicationId == applicationId).FirstAsync();
+                var matches = repeatedOrder != null && Matches(repeatedOrder, environment, fact);
+                await _database.Ado.CommitTranAsync();
+                if (!matches)
+                {
+                    // 同一渠道交易已绑定的订单不再与本次事实一致（例如属于另一张订单）：不能按重复通知处理。
+                    return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict, Order = repeatedOrder };
+                }
+
+                return new PurchaseOrderPaymentOutcome
+                {
+                    Result = repeated.Result == ChannelTransactionResult.Confirmed ? ChannelTransactionResult.Duplicate : repeated.Result,
+                    Order = repeatedOrder,
+                };
             }
 
             var order = await FindOrderAsync(applicationId, environment, fact);
             if (order == null)
             {
-                if (repeated != null)
-                {
-                    // 已在待绑定区：不重复记账。
-                    await _database.Ado.CommitTranAsync();
-                    return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Unbound };
-                }
-
-
-                await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Unbound, 0);
                 await _database.Ado.CommitTranAsync();
                 return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Unbound };
             }
 
-            if (!Matches(order, environment, fact))
+            // 认领前的公共核对：渠道、归属、币种、金额、商品与付款人摘要，任何一项不符都在这里拒绝，不写任何行。
+            var rejection = RejectionOf(order, environment, fact);
+            if (rejection != null)
             {
-                await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Mismatch, order.Id);
+                if (rejection == PaymentRejectionReasons.CurrencyMissing)
+                {
+                    // 订单币种为空：不认领、不写流水，只留一条待人工账本行转核查，原因码 currency-missing。
+                    await _intents.InsertPurchaseReviewAsync(order, FulfillmentReasons.CurrencyMissing, fact.RawPayloadJson, now);
+                }
+
                 await _database.Ado.CommitTranAsync();
-                return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Mismatch, Order = order };
+                return Reject(rejection, order, fact);
             }
 
             var paidBefore = order.Status.IsPaid();
@@ -135,20 +161,28 @@ public sealed class PurchaseOrderPaymentService
                     PaidAt = fact.PaidAt > 0 ? fact.PaidAt : null,
                     PaymentObservedAt = now,
                     UpdateTime = now,
+                    ReceiptJson = fact.ReceiptJson ?? row.ReceiptJson,
+                    AppleTransactionId = fact.AppleTransactionId ?? row.AppleTransactionId,
+                    AppleOriginalTransactionId = fact.AppleOriginalTransactionId ?? row.AppleOriginalTransactionId,
+                    AppleReceiptEnvironment = fact.AppleReceiptEnvironment ?? row.AppleReceiptEnvironment,
+                    AppleVerifiedTime = fact.AppleTransactionId == null ? row.AppleVerifiedTime : now,
                 })
-                .Where(row => row.Id == order.Id && row.Status == order.Status && row.ApplicationId == applicationId && row.Environment == environment)
+                .Where(row => row.Id == order.Id && row.Status == order.Status && row.ApplicationId == applicationId && row.Environment == environment
+                    && row.PayChannel == fact.Channel && row.Amount == order.Amount && row.Currency == fact.Currency && row.IsDeleted == false
+                    && row.SourcePackageId == order.SourcePackageId && row.EffectivePackageId == order.EffectivePackageId)
                 .ExecuteCommandAsync();
             if (affected != 1)
             {
-                // 并发认领失败：另一路已推进订单，按重复通知处理并重新读取。
+                // 并发认领失败：另一路已推进订单。同一交易是输掉了认领竞争（重复通知，Contended），否则是串单。
+                var current = await _database.Queryable<GameOrderEntity>().Where(row => row.Id == order.Id && row.ApplicationId == applicationId).FirstAsync();
+                var sameTransaction = current != null && current.Status.IsPaid() && Matches(current, environment, fact)
+                    && string.Equals(current.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal);
                 await _database.Ado.CommitTranAsync();
-                var current = await _database.Queryable<GameOrderEntity>().Where(row => row.Id == order.Id).FirstAsync();
                 return new PurchaseOrderPaymentOutcome
                 {
-                    Result = current != null && string.Equals(current.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal)
-                        ? ChannelTransactionResult.Duplicate
-                        : ChannelTransactionResult.Conflict,
+                    Result = sameTransaction ? ChannelTransactionResult.Duplicate : ChannelTransactionResult.Conflict,
                     Order = current,
+                    Contended = sameTransaction,
                 };
             }
 
@@ -169,9 +203,51 @@ public sealed class PurchaseOrderPaymentService
         }
         catch
         {
-            await _database.Ado.RollbackTranAsync();
+            if (_database.Ado.Transaction != null)
+            {
+                await _database.Ado.RollbackTranAsync();
+            }
             throw;
         }
+    }
+
+    /// <summary>拒绝：零写入（币种为空的核查行已在事务内提交），原因进日志并由结果对象带回调用方映射为应答错误码。</summary>
+    private static PurchaseOrderPaymentOutcome Reject(string reason, GameOrderEntity? order, PurchaseOrderPaymentFact fact)
+    {
+        LogHelper.Warning($"支付确认拒绝：order={(order != null ? order.Id.ToString(CultureInfo.InvariantCulture) : "-")}, channel={fact.Channel}, transaction={fact.ProviderTransactionId}, reason={reason}");
+        return new PurchaseOrderPaymentOutcome { Result = ChannelTransactionResult.Rejected, Order = order, Reason = reason };
+    }
+
+    /// <summary>认领前的公共核对；返回稳定拒绝码，null 表示可以认领。</summary>
+    private static string? RejectionOf(GameOrderEntity order, string environment, PurchaseOrderPaymentFact fact)
+    {
+        if (order.IsDeleted == true || order.Environment != environment || !string.Equals(order.PayChannel, fact.Channel, StringComparison.Ordinal))
+            { return PaymentRejectionReasons.ChannelMismatch; }
+        if ((fact.SourcePackageId is { } packageId && order.SourcePackageId != packageId) ||
+            (fact.EffectivePackageId is { } effective && order.EffectivePackageId != effective))
+            { return PaymentRejectionReasons.PackageMismatch; }
+        if (!string.Equals(order.OrderId, fact.OutTradeNo, StringComparison.Ordinal))
+            { return PaymentRejectionReasons.ChannelMismatch; }
+        if (!string.Equals(order.MerchantScope ?? string.Empty, fact.MerchantScope ?? string.Empty, StringComparison.Ordinal))
+            { return PaymentRejectionReasons.PackageMismatch; }
+        if (string.IsNullOrWhiteSpace(order.Currency))
+            { return PaymentRejectionReasons.CurrencyMissing; }
+
+        if (!string.Equals(order.Currency, fact.Currency, StringComparison.Ordinal))
+            { return PaymentRejectionReasons.CurrencyMismatch; }
+        if (order.Amount != fact.AmountMinor)
+            { return PaymentRejectionReasons.AmountMismatch; }
+        if (fact.ProductId != null && (order.ProductId ?? order.Sku.ToString(CultureInfo.InvariantCulture)) != fact.ProductId)
+            { return PaymentRejectionReasons.ProductMismatch; }
+        if (fact.PayerDigest != null && order.ChannelPayerDigest != fact.PayerDigest)
+            { return PaymentRejectionReasons.PayerMismatch; }
+        return null;
+    }
+
+    /// <summary>已登记流水对应的订单是否仍与本次事实一致（重复通知与历史隔离行复核）。</summary>
+    private static bool Matches(GameOrderEntity order, string environment, PurchaseOrderPaymentFact fact)
+    {
+        return RejectionOf(order, environment, fact) == null && string.Equals(order.Environment, environment, StringComparison.Ordinal);
     }
 
     private async Task RecordTransactionAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact, string result, long orderId)
@@ -188,7 +264,7 @@ public sealed class PurchaseOrderPaymentService
             Channel = fact.Channel,
             MerchantScope = fact.MerchantScope,
             ProviderTransactionId = fact.ProviderTransactionId,
-            OutTradeNo = fact.OutTradeNo,
+            OutTradeNo = fact.OutTradeNo!,
             AmountMinor = fact.AmountMinor,
             Currency = fact.Currency,
             PaidAt = fact.PaidAt,
@@ -199,8 +275,8 @@ public sealed class PurchaseOrderPaymentService
     }
 
     /// <summary>
-    /// 支付事实对应的订单：公共核心同时服务直连、旧渠道与网页商城订单。优先按渠道交易号定位已绑定的订单，
-    /// 否则按公开单号定位；两者都限定应用、环境、支付渠道与商户域。金额、币种与归属由 <see cref="Matches"/> 判定。
+    /// 支付事实对应的订单：公共核心同时服务直连、旧渠道与网页商城订单。优先按渠道交易号定位已绑定的订单（限定渠道与商户域），
+    /// 否则按公开单号定位；两者都限定应用与环境。渠道、归属、币种与金额由 <see cref="RejectionOf"/> 判定。
     /// </summary>
     private async Task<GameOrderEntity?> FindOrderAsync(long applicationId, string environment, PurchaseOrderPaymentFact fact)
     {
@@ -213,18 +289,8 @@ public sealed class PurchaseOrderPaymentService
         }
 
         return await _database.Queryable<GameOrderEntity>()
-            .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.OrderId == fact.OutTradeNo)
+            .WhereIF(!string.IsNullOrEmpty(fact.MerchantScope), row => row.MerchantScope == fact.MerchantScope)
+            .Where(row => row.ApplicationId == applicationId && row.OrderId == fact.OutTradeNo)
             .FirstAsync();
-    }
-
-    private static bool Matches(GameOrderEntity order, string environment, PurchaseOrderPaymentFact fact)
-    {
-        return order.MerchantScope == fact.MerchantScope && order.OrderId == fact.OutTradeNo
-               && (fact.ProductId == null || order.ProductId == fact.ProductId)
-               && (fact.PayerDigest == null || order.ChannelPayerDigest == fact.PayerDigest)
-               && order.Amount == fact.AmountMinor
-               && string.Equals(order.Currency, fact.Currency, StringComparison.Ordinal)
-               && string.Equals(order.Environment, environment, StringComparison.Ordinal)
-               && string.Equals(order.PayChannel, fact.Channel, StringComparison.Ordinal);
     }
 }

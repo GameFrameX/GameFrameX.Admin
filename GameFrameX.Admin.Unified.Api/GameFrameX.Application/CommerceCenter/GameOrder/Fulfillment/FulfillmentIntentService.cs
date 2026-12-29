@@ -61,6 +61,33 @@ public sealed class FulfillmentIntentService
         return created;
     }
 
+    /// <summary>
+    /// 支付确认被核查拦截（例如订单币种为空）时在调用方的事务内留一条待人工采购行，记录明确原因与渠道原文：
+    /// 订单未被认领，行由订单侧处理后经原渠道重发回调或作废。已有同原因的待人工行时不重复插入；已有其他账本行时拒绝再登记。
+    /// </summary>
+    public async Task<GameOrderFulfillmentEntity> InsertPurchaseReviewAsync(GameOrderEntity order, string reason, string? receiverReceipt, long now)
+    {
+        RequirePublicOrderId(order);
+        var existing = await FindPurchaseAsync(order.ApplicationId, order.Id);
+        if (existing != null)
+        {
+            if (existing.Status == FulfillmentStatusEnum.Review && existing.FailureReason == reason)
+            {
+                return existing;
+            }
+
+            throw new InvalidOperationException("订单已有采购发放账本行，不能再登记核查行");
+        }
+
+        var created = Build(order, FulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), 0, now);
+        created.Status = FulfillmentStatusEnum.Review;
+        created.FailureReason = reason;
+        created.ReceiverReceipt = receiverReceipt;
+        created.NextRetryAt = null;
+        await _db.Insertable(created).ExecuteCommandAsync();
+        return created;
+    }
+
     /// <summary>确保一条退款意图；重复登记返回既有行并保留首次登记的原因。</summary>
     public async Task<GameOrderFulfillmentEntity> EnsureRefundIntentAsync(GameOrderEntity order, string reason, long operatorId)
     {

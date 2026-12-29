@@ -22,7 +22,7 @@ def snapshot_content(item_id=1, count=1):
 
 def snapshot_digest(content):
     """Builder-side digest the dispatcher verifies before delivering (SHA-256 hex of the exact content string)."""
-    return hashlib.sha256(content.encode('utf-8')).hexdigest()
+    return 'v2:' + hashlib.sha256(content.encode('utf-8')).hexdigest()
 
 
 def seed_reconciliation(insert_row, app):
@@ -30,6 +30,7 @@ def seed_reconciliation(insert_row, app):
     order = 941500405
     content = snapshot_content()
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102',
+        source_package_id=941500802, effective_package_id=941500802, currency='CNY',
         account_id='941500202', order_id='Business reconciliation', amount=101, status=2,
         content=content, grant_digest=snapshot_digest(content), sku=941500502, pay_channel='acceptance',
         provider_transaction_id='reconciliation', is_sandbox=1, is_deleted=False, created_time=1700000000))
@@ -39,7 +40,7 @@ def seed_reconciliation(insert_row, app):
         area_id=941500002, account_id='941500202', amount=101, type=1, status=5, idempotency_key=key,
         next_retry_at=0, attempt_count=1, first_attempt_at=1700000000, pay_channel='acceptance', items_json='[]', is_deleted=0))
     return dict(orderId='Business reconciliation', idempotencyKey=key, granted=True, final=True,
-                receiptId='receipt-941500905', committedAt=1700000100)
+                grantDigest=hashlib.sha256(b'[]').hexdigest(), receiptId='receipt-941500905', committedAt=1700000100)
 
 
 def write_reconciliation_receipt(handler, work, body):
@@ -60,11 +61,11 @@ WEB_SHOP_PACKAGE = 941500901
 WEB_SHOP_SIGN = 'isolated-webshop-sign'
 
 
-def seed_webshop(insert_row, app, review=False, variant=1):
+def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
     """Create a web-shop order in an isolated fixture: an unpaid order awaiting the gateway callback, or a paid order whose
     purchase row went to manual review after four explicit rejections (status 8, reason retry-exhausted: resendable).
     variant numbers the review order so several cases in one stack each get their own row (unique application + public id)."""
-    if not review:
+    if not review and not scenario:
         # 分包与分包支付配置：回调按分包验签（易支付 MD5，key 复用 web_shop_params.Sign）。
         insert_row('game_app_package_entity', dict(id=WEB_SHOP_PACKAGE, application_id=app, name='Business webshop package', package_name='business.webshop',
             platform_code='web', platform_name='Web', channel_code='official', channel_name='Official', is_enabled=1, is_deleted=0))
@@ -77,9 +78,15 @@ def seed_webshop(insert_row, app, review=False, variant=1):
                                              else (941500406, 'Business webshop', 1, None))
     if review and variant != 1:
         order, public_id, transaction = 941500410 + variant - 2, f'Business webshop review{suffix}', f'webshop-review-txn-{variant}'
+    if scenario:
+        order = {'channel': 941500421, 'fractional': 941500422, 'legacy': 941500423}[scenario]
+        public_id = 'Business ' + scenario
+    if scenario == 'legacy':
+        content = snapshot_content(941500777)
+    digest = hashlib.sha256(content.encode()).hexdigest() if scenario == 'legacy' else snapshot_digest(content)
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
-        order_id=public_id, amount=100, status=status, content=content, grant_digest=snapshot_digest(content), sku=941500501,
-        pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
+        order_id=public_id, amount=100, status=status, content=content, grant_digest=digest, sku=941500501,
+        is_direct_purchase=scenario == 'channel', pay_channel='apple' if scenario == 'channel' else '网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
         provider_transaction_id=transaction, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     if review:
         # 明确拒绝四次后转人工（可重投）：账本页「重发」复位原意图并立即投递一次。
@@ -112,11 +119,11 @@ def lost_ack_grant_url(receiver, body):
     return receiver + '/B/game/api/req_player_send_item', json.dumps(body)
 
 
-def webshop_notify_url(client, app, public_id, trade_no):
+def webshop_notify_url(client, app, public_id, trade_no, money='1.00'):
     """Signed zlpay notify (GET) for the web-shop callback: sorted k=v pairs excluding sign/sign_type and empty values, MD5 with the package sign key."""
     import hashlib
     import urllib.parse
-    params = {'pid': '1001', 'trade_no': trade_no, 'out_trade_no': public_id, 'type': 'alipay', 'name': 'Business webshop item', 'money': '1.00',
+    params = {'pid': '1001', 'trade_no': trade_no, 'out_trade_no': public_id, 'type': 'alipay', 'name': 'Business webshop item', 'money': money,
               'trade_status': 'TRADE_SUCCESS', 'param': json.dumps({'RoleId': '941500102', 'AreaId': '941500002', 'ShopId': '941500501'}), 'sign_type': 'MD5'}
     raw = '&'.join(f'{key}={value}' for key, value in sorted(params.items()) if key not in ('sign', 'sign_type') and value != '') + WEB_SHOP_SIGN
     params['sign'] = hashlib.md5(raw.encode()).hexdigest()

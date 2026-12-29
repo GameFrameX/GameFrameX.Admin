@@ -136,12 +136,13 @@ public sealed class PurchaseOrderFulfillmentTests
             var outcome = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox,
                 PurchaseOrderFulfillmentFixture.Fact(order, amountMinor: 12799));
 
-            Assert.Equal(ChannelTransactionResult.Mismatch, outcome.Result);
+            Assert.Equal(ChannelTransactionResult.Rejected, outcome.Result);
+            Assert.Equal(PaymentRejectionReasons.AmountMismatch, outcome.Reason);
             Assert.Equal(OrderStatusEnum.Unpaid, (await fixture.ReloadAsync(order)).Status);
             Assert.Equal(0, await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             Assert.Equal(0, fixture.GameServer.GrantCalls);
-            Assert.Equal(ChannelTransactionResult.Mismatch, (await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().SingleAsync()).Result);
+            Assert.Empty(await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToListAsync());
         }
     }
 
@@ -151,7 +152,7 @@ public sealed class PurchaseOrderFulfillmentTests
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreateOrderAsync();
-            // 先以尚未建单的商户单号到达：查无订单，进入待绑定区。
+            // 先以尚未建单的商户单号到达：查无订单，不登记流水。
             var early = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox,
                 new PurchaseOrderPaymentFact { Channel = "wechatminigame", OutTradeNo = "PO261217NOTCREATE00000000000", ProviderTransactionId = "txn-early", AmountMinor = 12800, Currency = "CNY", PaidAt = 1_800_000_050 });
 
@@ -161,7 +162,7 @@ public sealed class PurchaseOrderFulfillmentTests
             var late = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, PurchaseOrderEnvironment.Sandbox, PurchaseOrderFulfillmentFixture.Fact(order));
             Assert.Equal(ChannelTransactionResult.Confirmed, late.Result);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
-            Assert.Equal(2, await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(1, await fixture.Db.MainDb.Queryable<GameOrderChannelTransactionEntity>().CountAsync());
             Assert.Equal(0, fixture.GameServer.GrantCalls);
         }
     }
@@ -312,7 +313,7 @@ public sealed class PurchaseOrderFulfillmentTests
 
     [Theory]
     [InlineData("final", FulfillmentStatusEnum.AwaitingReceipt)]
-    [InlineData("granted", FulfillmentStatusEnum.Pending)]
+    [InlineData("granted", FulfillmentStatusEnum.AwaitingReceipt)]
     public async Task IncompleteReceiptCannotSettleOriginalOrder(string missing, FulfillmentStatusEnum expected)
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())

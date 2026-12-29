@@ -6,7 +6,10 @@
 
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.PublicCallback;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Wechat;
 using SKIT.FlurlHttpClient.Wechat.TenpayV3;
 using SKIT.FlurlHttpClient.Wechat.TenpayV3.Events;
@@ -135,13 +138,7 @@ public partial class GamePlayerOrderController
                 return WechatPayFail("订单不存在");
             }
 
-            // 金额校验：微信回调 total（分）必须与订单 Amount（分）一致，防止伪造金额
-            if ((long)resource.Amount.Total != gameOrderEntity.Amount)
-            {
-                LogHelper.Warning($"微信支付回调金额不匹配 - orderId:{orderId}, 订单:{gameOrderEntity.Amount}分, 回调:{resource.Amount.Total}分");
-                return WechatPayFail("金额不匹配");
-            }
-
+            // 金额、币种与归属交给统一支付确认核心精确核对（微信回调 total 为分，币种在 amount.currency）。
             var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
             if (gameRoleEntity == null)
             {
@@ -149,36 +146,43 @@ public partial class GamePlayerOrderController
                 return WechatPayFail("角色不存在");
             }
 
-            if (gameOrderEntity.Status != OrderStatusEnum.Unpaid &&
-                gameOrderEntity.ProviderTransactionId != resource.TransactionId)
-                { return WechatPayFail("交易归属不一致"); }
-            if (gameOrderEntity.Status == OrderStatusEnum.Unpaid)
+            var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
+            if (package == null)
             {
-                // 仅首次支付时落库，避免重复回调把状态回写成可重新发货
-                gameOrderEntity.Status = OrderStatusEnum.NotShipped;
-                gameOrderEntity.ProviderTransactionId = resource.TransactionId;
-                var affectedRows = await PRepository.AsUpdateable(gameOrderEntity)
-                                                    .UpdateColumns(u => new
-                                                    {
-                                                        u.Status,
-                                                        u.ProviderTransactionId,
-                                                    })
-                                                    .Where(u => u.Id == gameOrderEntity.Id && u.Status == OrderStatusEnum.Unpaid)
-                                                    .ExecuteCommandAsync(cts.Token);
-                if (affectedRows <= 0)
-                {
-                    // 并发赢家可能在付款落库后中断。仅同一交易能继续原采购，重复投递由订单租约串行化。
-                    var paid = await PRepository.AsSugarClient().Queryable<GameOrderEntity>().FirstAsync(o => o.Id == orderId);
-                    if (paid == null || paid.ProviderTransactionId != resource.TransactionId)
-                        { return WechatPayFail("交易归属不一致"); }
-                    if (paid.Status == OrderStatusEnum.Shipped) { return WechatPaySuccess(); }
-                    if (paid.Status != OrderStatusEnum.NotShipped) { return WechatPayFail("订单状态不允许发货"); }
-                    gameOrderEntity = paid;
-                }
+                LogHelper.Warning($"微信支付回调分包无效 - orderId:{orderId}");
+                return WechatPayFail("订单不存在");
             }
 
-            // 发货：失败返回 FAIL 由微信重试，发货链路（ShipAsync）自身幂等
-            var shipResult = await SendOutGoods(gameOrderEntity);
+            var fact = new PurchaseOrderPaymentFact
+            {
+                Channel = "wechat",
+                MerchantScope = gameOrderEntity.MerchantScope ?? string.Empty,
+                SourcePackageId = package.Id,
+                OutTradeNo = gameOrderEntity.OrderId,
+                ProviderTransactionId = resource.TransactionId,
+                AmountMinor = (long)resource.Amount.Total,
+                Currency = resource.Amount.Currency ?? string.Empty,
+                RawPayloadJson = JsonHelper.Serialize(new { orderId, resource.OutTradeNumber, resource.TransactionId, resource.Amount.Total }),
+            };
+            PurchaseOrderPaymentOutcome outcome;
+            try
+            {
+                outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gameOrderEntity.Environment ?? string.Empty, fact);
+            }
+            catch (ArgumentException)
+            {
+                return WechatPayFail("金额不匹配");
+            }
+
+            if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
+            {
+                LogHelper.Warning($"微信支付回调支付确认未通过 - orderId:{orderId}, result={outcome.Result}, reason={outcome.Reason}");
+                return WechatPayFail(outcome.Reason is PaymentRejectionReasons.AmountMismatch or PaymentRejectionReasons.CurrencyMismatch
+                    or PaymentRejectionReasons.CurrencyMissing ? "金额不匹配" : "支付确认未通过");
+            }
+
+            // 发货：失败返回 FAIL 由微信重试，发货链路（账本按意图键幂等）自身幂等
+            var shipResult = await SendOutGoods(outcome.Order ?? gameOrderEntity);
             return shipResult.IsSuccess ? WechatPaySuccess() : WechatPayFail("发货失败");
         }
     }

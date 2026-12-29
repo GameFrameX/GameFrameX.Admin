@@ -25,6 +25,9 @@ public sealed class PlayerSendItemReceiptResponse
     /// <summary>意图键，必须与请求一致。</summary>
     public string IdempotencyKey { get; set; } = string.Empty;
 
+    /// <summary>回执对应的意图道具摘要：与请求里的摘要全等才算这份回执属于本次意图。</summary>
+    public string GrantDigest { get; set; } = string.Empty;
+
     /// <summary>实际发放或扣除的道具。</summary>
     public Dictionary<int, long> Items { get; set; } = new();
 }

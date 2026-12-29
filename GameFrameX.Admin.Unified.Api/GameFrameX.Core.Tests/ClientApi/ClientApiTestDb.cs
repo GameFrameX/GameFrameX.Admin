@@ -35,26 +35,44 @@ namespace GameFrameX.Core.Tests.ClientApi;
 
 internal sealed class ClientApiTestDb : IDisposable
 {
-    private readonly List<string> _dbPaths = new();
-    private ApplicationEntity _testApplication;
+    private readonly GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase? _postgres;
+    private ApplicationEntity? _testApplication;
 
-    public ClientApiTestDb()
+    public ClientApiTestDb() : this(CreateDatabase(), true)
     {
-        MainDb = CreateScope("main");
-        MainDbPath = _dbPaths[0];
     }
 
-    internal ClientApiTestDb(GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase database)
+    public static ClientApiTestDb CreatePostgres() => new();
+
+    private static GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase CreateDatabase()
     {
-        var config = database.BuildDbConfig("main", false);
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        MainDb = SqlSugarClientConfig.AddSqlSugarClientService(config);
-        MainDbPath = string.Empty;
+        if (!GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase.TryCreate(out var postgres, out var unavailable, "gfx_c108"))
+        {
+            throw new InvalidOperationException("PostgreSQL 测试库不可用：" + unavailable);
+        }
+        return postgres!;
     }
+
+    internal ClientApiTestDb(GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase database, bool ownsDatabase = false)
+    {
+        _postgres = ownsDatabase ? database : null;
+        try
+        {
+            var config = database.BuildDbConfig("main", false);
+            SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+            MainDb = SqlSugarClientConfig.AddSqlSugarClientService(config);
+        }
+        catch
+        {
+            _postgres?.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>当前主库是否为 PostgreSQL（受 <c>GFX_TEST_PG_CONNECTION_STRING</c> 控制）。</summary>
+    public bool IsPostgres => MainDb.CurrentConnectionConfig.DbType == DbType.PostgreSQL;
 
     public SqlSugarScope MainDb { get; }
-
-    public string MainDbPath { get; }
 
     public ReadServiceTestAuthorization AuthorizeAdmin(params string[] routes) => new(MainDb, TestApplication.Id, routes);
 
@@ -446,11 +464,12 @@ internal sealed class ClientApiTestDb : IDisposable
             PlayerId = roleId.ToString(),
             Amount = (uint)amount,
             Content = content,
-            GrantDigest = FulfillmentItems.Sha256Hex(content),
+            GrantDigest = FulfillmentItems.CanonicalDigest(content),
             AreaId = areaId,
             OrderId = orderProviderId ?? $"provider-{orderId}",
             Sku = sku,
             PayChannel = payChannel,
+            Currency = payChannel == "xsolla" ? "USD" : "CNY",
             Channel = "channel",
             Platform = "ios",
             IsSandbox = isSandbox,
@@ -544,34 +563,7 @@ internal sealed class ClientApiTestDb : IDisposable
     public void Dispose()
     {
         MainDb.Dispose();
-        foreach (var dbPath in _dbPaths)
-        {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
-        }
-    }
-
-    private SqlSugarScope CreateScope(string name)
-    {
-        var dbPath = CreateDatabasePath(name);
-        var config = new ConnectionConfig
-        {
-            ConfigId = name,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            IsAutoCloseConnection = true,
-        };
-        SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-        return SqlSugarClientConfig.AddSqlSugarClientService(config);
-    }
-
-    private string CreateDatabasePath(string name)
-    {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_c108_{name}_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
-        return dbPath;
+        _postgres?.Dispose();
     }
 
     private long PackageApplication(string packageName, long? applicationId)
