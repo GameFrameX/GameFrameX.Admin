@@ -71,8 +71,8 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
             var request = new AlipayTradeAppPayRequest();
             var model = new AlipayTradeAppPayModel
             {
-                Body = entity.Sku,
-                Subject = entity.Sku,
+                Body = entity.ProductId,
+                Subject = entity.ProductId,
                 OutTradeNo = entity.OrderId,
                 TimeoutExpress = "30m",
                 TotalAmount = FormatAmount(entity.Amount),
@@ -95,7 +95,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
             {
                 IsNeedPay = true,
                 OrderId = entity.OrderId,
-                Sku = entity.Sku,
+                ProductId = entity.ProductId,
                 PlayerId = entity.PlayerId,
                 Token = response.Body,
             };
@@ -167,7 +167,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                 {
                     IsSuccess = true,
                     OrderId = entity.OrderId,
-                    Sku = entity.Sku,
+                    ProductId = entity.ProductId,
                     PlayerId = entity.PlayerId,
                     ChannelTransactionId = response.TradeNo ?? string.Empty,
                     MerchantOrderId = entity.OrderId,

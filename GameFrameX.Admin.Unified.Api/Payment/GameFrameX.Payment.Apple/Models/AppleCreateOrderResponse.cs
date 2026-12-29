@@ -11,15 +11,6 @@ namespace GameFrameX.Payment.Apple.Models;
 public class AppleCreateOrderResponse : BaseCreateOrderResponse
 {
     /// <summary>
-    /// 获取或设置 Apple 产品 ID。当前渠道创建订单时未赋值，保持为空字符串。
-    /// </summary>
-    /// <remarks>
-    /// Gets or sets the Apple product ID. The channel's create order does not assign it, so it stays an empty string.
-    /// </remarks>
-    /// <value>产品 ID / Product ID</value>
-    public string ProductId { get; set; } = string.Empty;
-
-    /// <summary>
     /// 获取或设置应用 Bundle ID。当前渠道创建订单时未赋值，保持为空字符串。
     /// </summary>
     /// <remarks>

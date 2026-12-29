@@ -24,13 +24,13 @@ public interface IPaymentCreateOrderResponse
     bool IsNeedPay { get; set; }
 
     /// <summary>
-    /// 商品 SKU（库存单位标识）。
+    /// 商品编号（业务唯一编号）。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the SKU (stock keeping unit) of the product.
+    /// Gets or sets the product id (the business-unique product identifier).
     /// </remarks>
-    /// <value>商品 SKU（库存单位）标识 / Product SKU (stock keeping unit)</value>
-    string Sku { get; set; }
+    /// <value>商品编号 / Product id</value>
+    string ProductId { get; set; }
 
     /// <summary>
     /// 角色 ID（下单用户的角色标识）。

@@ -230,7 +230,7 @@ public class OrderManager : IOrderManager
     /// Initializes a purchased item.
     /// </remarks>
     /// <param name="quantity">商品数量 / Item quantity</param>
-    /// <param name="sku">商品 SKU / Item SKU</param>
+    /// <param name="sku">Xsolla 令牌请求体的商品 sku（外部渠道字段 sku，仅边界映射） / External channel item sku</param>
         public OrderParamsCreateItem(int quantity, string sku)
         {
             this.Quantity = quantity;
@@ -247,12 +247,12 @@ public class OrderManager : IOrderManager
         public int Quantity { get; set; }
 
         /// <summary>
-        /// 获取或设置商品 SKU。
+        /// Xsolla 令牌请求体的商品 sku：序列化为 purchase.items[].sku（FoundationSnakeCaseLower），线上报文键钉为 sku。外部渠道字段 sku，仅边界映射。
         /// </summary>
         /// <remarks>
-        /// Gets or sets the item SKU.
+        /// Gets or sets the item sku serialized as purchase.items[].sku (FoundationSnakeCaseLower) in the Xsolla token request body. External channel field sku, boundary mapping only.
         /// </remarks>
-        /// <value>商品 SKU / Item SKU</value>
+        /// <value>外部渠道 sku / External channel sku</value>
         public string Sku { get; set; }
     }
 

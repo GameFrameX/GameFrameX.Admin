@@ -24,13 +24,13 @@ public interface IPaymentVerifyReceiptResponse
     bool IsSuccess { get; set; }
 
     /// <summary>
-    /// 商品 SKU（库存单位标识，唯一标识本次支付的商品）。
+    /// 商品编号（业务唯一编号，唯一标识本次支付的商品）。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU (stock keeping unit), which uniquely identifies the product paid for.
+    /// Gets or sets the product id (the business-unique product identifier), which uniquely identifies the product paid for.
     /// </remarks>
-    /// <value>商品 SKU（库存单位）标识 / Product SKU (stock keeping unit)</value>
-    string Sku { get; set; }
+    /// <value>商品编号 / Product id</value>
+    string ProductId { get; set; }
 
     /// <summary>
     /// 角色 ID（下单用户的角色唯一标识，通常用于区分不同用户或角色）。

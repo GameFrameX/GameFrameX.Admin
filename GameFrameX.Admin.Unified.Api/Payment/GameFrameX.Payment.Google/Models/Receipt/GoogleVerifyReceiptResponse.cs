@@ -17,6 +17,7 @@ namespace GameFrameX.Payment.Google.Models.Receipt;
 /// <remarks>
 /// The result of verifying a Google Play payment receipt.
 /// It inherits <see cref="ProductPurchase"/> to reuse every field returned by the Google API and implements <see cref="IPaymentVerifyReceiptResponse"/> to fit the unified payment abstraction.
+/// <para>The interface's product id is the inherited <see cref="ProductPurchase.ProductId"/>: Google's external field productId is the business product id (boundary mapping by inheritance).</para>
 /// </remarks>
 public class GoogleVerifyReceiptResponse : ProductPurchase, IPaymentVerifyReceiptResponse
 {
@@ -28,15 +29,6 @@ public class GoogleVerifyReceiptResponse : ProductPurchase, IPaymentVerifyReceip
     /// </remarks>
     /// <value>是否验证成功 / Whether the verification succeeded</value>
     public bool IsSuccess { get; set; }
-
-    /// <summary>
-    /// 商品 SKU，取 Google 返回的产品 ID。
-    /// </summary>
-    /// <remarks>
-    /// Gets or sets the product SKU, which is the product ID returned by Google.
-    /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
-    public string Sku { get; set; } = string.Empty;
 
     /// <summary>
     /// 角色 ID，取交易数据里的用户 ID。

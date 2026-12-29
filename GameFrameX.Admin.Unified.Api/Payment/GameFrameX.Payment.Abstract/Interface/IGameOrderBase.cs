@@ -51,13 +51,13 @@ public interface IGameOrderBase
     string AreaId { get; set; }
 
     /// <summary>
-    /// 商品SKU
+    /// 商品编号（业务唯一编号）
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU.
+    /// Gets or sets the product id (the business-unique product identifier).
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
-    string Sku { get; set; }
+    /// <value>商品编号 / Product id</value>
+    string ProductId { get; set; }
 
     /// <summary>
     /// 订单号（字符串形式的订单标识，区别于数值主键 <see cref="Id"/>）。

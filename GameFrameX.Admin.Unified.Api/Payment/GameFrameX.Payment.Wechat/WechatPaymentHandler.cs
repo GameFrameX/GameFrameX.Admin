@@ -69,12 +69,12 @@ public class WechatPaymentHandler : IPaymentChannelHandler
     }
 
     /// <summary>
-    /// 创建订单：按场景调用 TenpayV3 对应的下单接口生成 prepay_id，并组装调起参数。订单号用作商户订单号，商品描述为「商品 + SKU」，
+    /// 创建订单：按场景调用 TenpayV3 对应的下单接口生成 prepay_id，并组装调起参数。订单号用作商户订单号，商品描述为「商品 + 商品编号」，
     /// 附加数据携带角色、区服与订单号的 JSON。配置类型不匹配、必填配置缺失、JSAPI 场景缺少 OpenId 或微信返回错误时返回携带错误信息的失败结果。
     /// 本方法不使用 <paramref name="user"/> 与 <paramref name="httpClient"/>。
     /// </summary>
     /// <remarks>
-    /// Creates an order: calls the TenpayV3 order API of the scene to obtain a prepay_id and builds the invocation parameters. The order ID is used as the merchant order number, the description is "commodity + SKU",
+    /// Creates an order: calls the TenpayV3 order API of the scene to obtain a prepay_id and builds the invocation parameters. The order ID is used as the merchant order number, the description is "commodity + product id",
     /// and the attachment contains only the local order ID. Returns a failed result carrying the error message when the option setting type mismatches, a required setting is missing, the JSAPI scene lacks OpenId or WeChat returns an error.
     /// <paramref name="user"/> and <paramref name="httpClient"/> are not used.
     /// </remarks>
@@ -116,7 +116,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
                 {
                     OutTradeNumber = entity.OrderId,
                     AppId = settings.WechatPayAppId,
-                    Description = $"商品 {entity.Sku}",
+                    Description = $"商品 {entity.ProductId}",
                     Attachment = attachment,
                     NotifyUrl = settings.WechatPayNotifyUrl,
                     Amount = new CreatePayTransactionJsapiRequest.Types.Amount { Total = (int)entity.Amount, },
@@ -138,7 +138,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
                 {
                     OutTradeNumber = entity.OrderId,
                     AppId = settings.WechatPayAppId,
-                    Description = $"商品 {entity.Sku}",
+                    Description = $"商品 {entity.ProductId}",
                     Attachment = attachment,
                     NotifyUrl = settings.WechatPayNotifyUrl,
                     Amount = new CreatePayTransactionAppRequest.Types.Amount { Total = (int)entity.Amount, },
@@ -157,7 +157,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
             {
                 OutTradeNumber = entity.OrderId,
                 AppId = settings.WechatPayAppId,
-                Description = $"商品 {entity.Sku}",
+                Description = $"商品 {entity.ProductId}",
                 Attachment = attachment,
                 NotifyUrl = settings.WechatPayNotifyUrl,
                 Amount = new CreatePayTransactionNativeRequest.Types.Amount { Total = (int)entity.Amount, },
@@ -219,7 +219,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
                 {
                     IsSuccess = true,
                     OrderId = entity.OrderId,
-                    Sku = entity.Sku,
+                    ProductId = entity.ProductId,
                     PlayerId = entity.PlayerId,
                     ChannelTransactionId = response.TransactionId ?? string.Empty,
                     MerchantOrderId = entity.OrderId,
@@ -249,7 +249,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
         {
             IsNeedPay = true,
             OrderId = entity.OrderId,
-            Sku = entity.Sku,
+            ProductId = entity.ProductId,
             PlayerId = entity.PlayerId,
             Token = token,
         };

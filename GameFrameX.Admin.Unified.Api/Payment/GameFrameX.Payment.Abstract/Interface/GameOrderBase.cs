@@ -51,13 +51,13 @@ public sealed class GameOrderBase : IGameOrderBase
     public string AreaId { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商品SKU
+    /// 商品编号（业务唯一编号）
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU; defaults to an empty string.
+    /// Gets or sets the product id (the business-unique product identifier); defaults to an empty string.
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
-    public string Sku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 订单号（字符串形式的订单标识，区别于数值主键 <see cref="Id"/>）。

@@ -20,13 +20,13 @@ public sealed class AppleTransactionData : ITransactionData
     public string UserId { get; set; } = string.Empty;
 
     /// <summary>
-    /// 获取或设置商品 SKU。渠道验证不读取此值，产品校验以 <see cref="ExpectedProductId"/> 与订单的 SKU 为准。
+    /// 获取或设置商品编号（业务唯一编号）。渠道验证不读取此值，产品校验以 <see cref="ExpectedProductId"/> 与订单的商品编号为准。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU. Channel verification does not read this value; the product check relies on <see cref="ExpectedProductId"/> and the order's SKU.
+    /// Gets or sets the product id (the business-unique product identifier). Channel verification does not read this value; the product check relies on <see cref="ExpectedProductId"/> and the order's product id.
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
-    public string Sku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 获取或设置订单 ID。为空时不校验订单；不为空时必须等于订单的订单号或订单主键，否则验证失败。
@@ -58,10 +58,10 @@ public sealed class AppleTransactionData : ITransactionData
 
     /// <summary>
     /// 获取或设置期望的产品 ID（Apple 商品编号）。不为空时交易的产品 ID 必须与之一致；
-    /// 为空时改用订单的 SKU，两者都为空则跳过产品校验。
+    /// 为空时改用订单的商品编号，两者都为空则跳过产品校验。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the expected product ID (the Apple product identifier). When it is not empty the transaction's product ID must match it; when it is empty the order's SKU is used instead, and the product check is skipped when both are empty.
+    /// Gets or sets the expected product ID (the Apple product identifier). When it is not empty the transaction's product ID must match it; when it is empty the order's product id is used instead, and the product check is skipped when both are empty.
     /// </remarks>
     /// <value>期望的产品 ID / Expected product ID</value>
     public string? ExpectedProductId { get; set; }

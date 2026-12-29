@@ -35,7 +35,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
     /// Creates an order by requesting a payment token from Xsolla and writing the Xsolla order ID back to the order entity.
     /// <para>Any failure (an invalid option setting, a null argument, a user object without <c>IsSandbox</c>, or a failed Xsolla request) is returned as a failed result carrying the error message instead of being thrown.</para>
     /// </remarks>
-    /// <param name="entity">订单实体，其中 Country 作为展示币种、Sku 作为购买商品 / Order entity, whose Country is used as the display currency and whose Sku is the purchased product</param>
+    /// <param name="entity">订单实体，其中 Country 作为展示币种、ProductId 作为购买商品 / Order entity, whose Country is used as the display currency and whose ProductId is the purchased product</param>
     /// <param name="input">渠道特定的下单输入参数，当前实现未使用 / Channel-specific order creation input; unused by the current implementation</param>
     /// <param name="user">下单用户信息，需提供 <c>IsSandbox</c> 属性以决定是否走沙盒环境 / Purchasing user information; must expose an <c>IsSandbox</c> property that decides whether the sandbox environment is used</param>
     /// <param name="httpClient">HTTP客户端 / HTTP client</param>
@@ -68,7 +68,8 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
             orderParams.Settings.Currency = entity.Country;
             orderParams.User.Email.Value = xsollaPayOptionSetting.XsollaPaymentEmail;
             orderParams.Settings.ExternalId = gameOrderEntity.Id.ToString();
-            orderParams.Purchase.Items.Add(new OrderManager.OrderParamsCreateItem(1, entity.Sku));
+            // 边界映射：内部商品编号 ProductId → Xsolla 令牌请求体外部字段 sku。
+            orderParams.Purchase.Items.Add(new OrderManager.OrderParamsCreateItem(1, entity.ProductId));
 
             var orderParamsCreateOutput = await orderManager.CreateAsync(httpClient, orderParams, entity.ClientIp, optionSetting);
             gameOrderEntity.OrderId = orderParamsCreateOutput.OrderId.ToString();
@@ -80,7 +81,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 IsNeedPay = true,
                 OrderId = orderParamsCreateOutput.OrderId.ToString(),
                 PlayerId = entity.PlayerId,
-                Sku = entity.Sku,
+                ProductId = entity.ProductId,
             };
 
             return PaymentChannelCreateOrderResponse.Success(gameOrderEntity, output);
@@ -92,11 +93,11 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
     }
 
     /// <summary>
-    /// 验证支付回执：按外部订单 ID 或 Xsolla 交易 ID 查询交易，再校验状态、金额、币种、用户与商品 SKU。
+    /// 验证支付回执：按外部订单 ID 或 Xsolla 交易 ID 查询交易，再校验状态、金额、币种、用户与商品编号。
     /// </summary>
     /// <remarks>
-    /// Verifies the payment receipt: looks the transaction up by external order ID or Xsolla transaction ID, then checks its status, amount, currency, user and product SKU.
-    /// <para>The transaction is looked up by external ID first and by transaction ID as a fallback. Amount (tolerance 0.01), currency, user ID and SKU are checked only when the corresponding value is supplied in the transaction data.</para>
+    /// Verifies the payment receipt: looks the transaction up by external order ID or Xsolla transaction ID, then checks its status, amount, currency, user and product id.
+    /// <para>The transaction is looked up by external ID first and by transaction ID as a fallback. Amount (tolerance 0.01), currency, user ID and product id are checked only when the corresponding value is supplied in the transaction data.</para>
     /// <para>Any failure is returned as a failed result carrying the error message instead of being thrown.</para>
     /// </remarks>
     /// <param name="entity">订单实体，其 OrderId 作为商户订单号回填到验证结果 / Order entity, whose OrderId is reported as the merchant order number in the verification result</param>
@@ -147,7 +148,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 return PaymentChannelVerifyReceiptResponse.Fail("未找到对应的交易记录");
             }
 
-            // 依次校验状态、金额、币种、用户与 SKU；除状态外只校验入参中提供了的字段。
+            // 依次校验状态、金额、币种、用户与商品编号；除状态外只校验入参中提供了的字段。
             if (!TransactionManager.IsTransactionSuccessful(transaction))
             {
                 return PaymentChannelVerifyReceiptResponse.Fail($"交易状态无效: {transaction.Status}");
@@ -171,14 +172,14 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 return PaymentChannelVerifyReceiptResponse.Fail($"用户ID不匹配，期望: {xsollaTransactionData.UserId}, 实际: {transaction.User.Id}");
             }
 
-            // 验证商品SKU（如果提供了SKU信息）
-            if (!string.IsNullOrEmpty(xsollaTransactionData.ProductSku))
+            // 验证商品编号（如果提供了）：内部商品编号与 Xsolla 交易商品的外部字段 sku 在此边界比较。
+            if (!string.IsNullOrEmpty(xsollaTransactionData.ProductId))
             {
-                var hasMatchingSku = transaction.Purchase.Items.Any(item => item.Sku.Equals(xsollaTransactionData.ProductSku, StringComparison.OrdinalIgnoreCase));
+                var hasMatchingProduct = transaction.Purchase.Items.Any(item => item.Sku.Equals(xsollaTransactionData.ProductId, StringComparison.OrdinalIgnoreCase));
 
-                if (!hasMatchingSku)
+                if (!hasMatchingProduct)
                 {
-                    return PaymentChannelVerifyReceiptResponse.Fail($"商品SKU不匹配: {xsollaTransactionData.ProductSku}");
+                    return PaymentChannelVerifyReceiptResponse.Fail($"商品编号不匹配: {xsollaTransactionData.ProductId}");
                 }
             }
 
@@ -188,7 +189,8 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 IsSuccess = true,
                 OrderId = transaction.TransactionId.ToString(),
                 PlayerId = transaction.User.Id,
-                Sku = transaction.Purchase.Items.FirstOrDefault()?.Sku ?? string.Empty,
+                // 边界映射：Xsolla 外部字段 purchase.items[].sku → 内部商品编号 ProductId。
+                ProductId = transaction.Purchase.Items.FirstOrDefault()?.Sku ?? string.Empty,
                 TransactionId = transaction.TransactionId.ToString(),
                 ChannelTransactionId = transaction.TransactionId.ToString(),
                 MerchantOrderId = entity.OrderId,
@@ -202,6 +204,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 TransactionTime = transaction.UpdatedAt,
                 IsSandbox = transaction.IsSandbox,
                 UserEmail = transaction.User.Email,
+                // 边界映射：回执商品项镜像 Xsolla 外部形态，Sku 保留外部名。
                 Items = transaction.Purchase.Items.Select(item => new XsollaVerifyReceiptItem
                 {
                     Sku = item.Sku,

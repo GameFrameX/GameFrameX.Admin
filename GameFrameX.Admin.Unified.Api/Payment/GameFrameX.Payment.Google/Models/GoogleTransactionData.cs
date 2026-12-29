@@ -26,10 +26,10 @@ public class GoogleTransactionData : ITransactionData
     public string PurchaseToken { get; set; } = string.Empty;
 
     /// <summary>
-    /// 产品 ID / SKU（必需）。为空时验票失败，且必须与 Google 返回的产品及订单商品一致。
+    /// 商品编号（业务唯一编号，与 Google Play 产品 ID 同一字符串；必需）。为空时验票失败，且必须与 Google 返回的产品及订单商品一致。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product ID / SKU (required). Verification fails when it is empty, and it must match the product returned by Google and the product of the order.
+    /// Gets or sets the product id (the business-unique product identifier, the same string as the Google Play product ID; required). Verification fails when it is empty, and it must match the product returned by Google and the product of the order.
     /// </remarks>
     /// <value>商品的产品 ID / Product ID of the product</value>
     public string ProductId { get; set; } = string.Empty;

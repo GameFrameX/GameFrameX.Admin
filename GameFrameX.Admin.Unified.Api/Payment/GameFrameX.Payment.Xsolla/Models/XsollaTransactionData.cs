@@ -7,7 +7,7 @@ namespace GameFrameX.Payment.Xsolla.Models;
 /// </summary>
 /// <remarks>
 /// Xsolla transaction data: the credentials used to locate and check an Xsolla transaction during receipt verification.
-/// <para>The transaction is located by ExternalId first and by TransactionId as a fallback. Amount, Currency, UserId and ProductSku are optional checks; Status and TransactionTime are not read by verification.</para>
+/// <para>The transaction is located by ExternalId first and by TransactionId as a fallback. Amount, Currency, UserId and ProductId are optional checks; Status and TransactionTime are not read by verification.</para>
 /// </remarks>
 public class XsollaTransactionData : ITransactionData
 {
@@ -66,13 +66,13 @@ public class XsollaTransactionData : ITransactionData
     public string Currency { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商品 SKU，为空时不校验。
+    /// 商品编号（业务唯一编号，与 Xsolla 商品 sku 同一字符串），为空时不校验。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU; not checked when empty.
+    /// Gets or sets the product id (the business-unique product identifier, the same string as the Xsolla item sku); not checked when empty.
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
-    public string ProductSku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 交易时间，当前验票实现不使用。

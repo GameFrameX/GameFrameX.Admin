@@ -26,13 +26,13 @@ internal sealed class EmptyPaymentCreateOrderResponse : IPaymentCreateOrderRespo
     public bool IsNeedPay { get; set; }
 
     /// <summary>
-    /// 商品 SKU 标识；占位实现默认为空字符串。
+    /// 商品编号；占位实现默认为空字符串。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU; defaults to an empty string in this placeholder implementation.
+    /// Gets or sets the product id; defaults to an empty string in this placeholder implementation.
     /// </remarks>
-    /// <value>商品 SKU 标识 / Product SKU</value>
-    public string Sku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 角色 ID；占位实现默认为空字符串。

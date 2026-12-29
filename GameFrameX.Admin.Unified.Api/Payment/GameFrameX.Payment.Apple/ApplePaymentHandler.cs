@@ -35,10 +35,10 @@ public class ApplePaymentHandler : IPaymentChannelHandler
 
     /// <summary>
     /// 创建订单。Apple 支付不需要服务端预下单，直接返回成功并标记需要客户端支付，
-    /// 输出携带玩家的角色 ID 与商品 SKU，由客户端完成购买后凭收据或交易号发起验证。
+    /// 输出携带玩家的角色 ID 与商品编号，由客户端完成购买后凭收据或交易号发起验证。
     /// </summary>
     /// <remarks>
-    /// Creates an order. Apple In-App Purchase needs no server-side pre-order, so this returns success with the client payment flag set; the output carries the player's role ID and the product SKU, and the client verifies with a receipt or transaction ID after the purchase completes.
+    /// Creates an order. Apple In-App Purchase needs no server-side pre-order, so this returns success with the client payment flag set; the output carries the player's role ID and the product id, and the client verifies with a receipt or transaction ID after the purchase completes.
     /// </remarks>
     /// <param name="entity">订单实体 / Order entity</param>
     /// <param name="input">创建订单的输入参数，本渠道未使用 / Order creation input, unused by this channel</param>
@@ -54,7 +54,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             var output = new AppleCreateOrderResponse
             {
                 PlayerId = entity.PlayerId,
-                Sku = entity.Sku,
+                ProductId = entity.ProductId,
                 IsNeedPay = true,
             };
             return Task.FromResult<PaymentChannelCreateOrderResponse>(PaymentChannelCreateOrderResponse.Success(entity, output));
@@ -142,10 +142,10 @@ public class ApplePaymentHandler : IPaymentChannelHandler
                 return PaymentChannelVerifyReceiptResponse.Fail($"未找到交易ID为 {appleTransactionData.TransactionId} 的交易记录");
             }
 
-            // 产品 ID 优先取交易数据声明的期望值，否则取订单 Sku；两者都为空时跳过校验
+            // 产品 ID 优先取交易数据声明的期望值，否则取订单商品编号；两者都为空时跳过校验
             var expectedProductId = !string.IsNullOrWhiteSpace(appleTransactionData.ExpectedProductId)
                                         ? appleTransactionData.ExpectedProductId
-                                        : entity.Sku;
+                                        : entity.ProductId;
             if (!string.IsNullOrWhiteSpace(expectedProductId) &&
                 !transactionInfo.ProductId.Equals(expectedProductId, StringComparison.OrdinalIgnoreCase))
             {
@@ -185,7 +185,8 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             var verificationResult = new AppleVerifyReceiptResponse
             {
                 IsSuccess = true,
-                Sku = transactionInfo.ProductId,
+                // 边界映射：Apple 外部字段 product_id（transactionInfo.ProductId）→ 内部商品编号 ProductId。
+                ProductId = transactionInfo.ProductId,
                 PlayerId = appleTransactionData.UserId,
                 OrderId = transactionInfo.TransactionId,
                 ChannelTransactionId = transactionInfo.TransactionId,
@@ -198,7 +199,6 @@ public class ApplePaymentHandler : IPaymentChannelHandler
                 IdempotencyKey = transactionInfo.TransactionId,
                 TransactionId = transactionInfo.TransactionId,
                 OriginalTransactionId = transactionInfo.OriginalTransactionId,
-                ProductId = transactionInfo.ProductId,
                 PurchaseDate = purchaseDate,
                 PurchaseDateMs = long.TryParse(transactionInfo.PurchaseDateMs, out var purchaseDateMs) ? purchaseDateMs : 0,
                 OriginalPurchaseDate = originalPurchaseDate,
@@ -367,7 +367,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
 
         var expectedProductId = !string.IsNullOrWhiteSpace(appleTransactionData.ExpectedProductId)
                                     ? appleTransactionData.ExpectedProductId
-                                    : entity.Sku;
+                                    : entity.ProductId;
         if (!string.IsNullOrWhiteSpace(expectedProductId) &&
             !string.Equals(payload.ProductId, expectedProductId, StringComparison.OrdinalIgnoreCase))
         {
@@ -397,7 +397,8 @@ public class ApplePaymentHandler : IPaymentChannelHandler
         var verificationResult = new AppleVerifyReceiptResponse
         {
             IsSuccess = true,
-            Sku = payload.ProductId,
+            // 边界映射：Apple 外部字段 productId（JWS payload）→ 内部商品编号 ProductId。
+            ProductId = payload.ProductId,
             PlayerId = appleTransactionData.UserId,
             OrderId = payload.TransactionId,
             ChannelTransactionId = payload.TransactionId,
@@ -409,7 +410,6 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             IdempotencyKey = payload.TransactionId,
             TransactionId = payload.TransactionId,
             OriginalTransactionId = payload.OriginalTransactionId ?? string.Empty,
-            ProductId = payload.ProductId,
             PurchaseDate = FromUnixTimeMilliseconds(payload.PurchaseDate),
             PurchaseDateMs = payload.PurchaseDate ?? 0,
             OriginalPurchaseDate = FromUnixTimeMilliseconds(payload.OriginalPurchaseDate),

@@ -15,12 +15,12 @@ namespace GameFrameX.Payment.Xsolla.Models;
 public class XsollaTransactionItem
 {
     /// <summary>
-    /// 商品 SKU。
+    /// Xsolla 交易的商品 sku（镜像外部渠道报文 purchase.items[].sku，snake_case 反序列化）。外部渠道字段 sku，仅边界映射。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU.
+    /// Gets or sets the item sku of the Xsolla transaction (mirrors the external channel payload purchase.items[].sku, deserialized in snake_case). External channel field sku, boundary mapping only.
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
+    /// <value>外部渠道 sku / External channel sku</value>
     public string Sku { get; set; } = string.Empty;
 
     /// <summary>

@@ -26,13 +26,13 @@ public class WechatVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     public bool IsSuccess { get; set; }
 
     /// <summary>
-    /// 获取或设置商品 SKU。
+    /// 获取或设置商品编号（业务唯一编号）。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the commodity SKU.
+    /// Gets or sets the product id (the business-unique product identifier).
     /// </remarks>
-    /// <value>商品 SKU / Commodity SKU</value>
-    public string Sku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 获取或设置角色 ID。

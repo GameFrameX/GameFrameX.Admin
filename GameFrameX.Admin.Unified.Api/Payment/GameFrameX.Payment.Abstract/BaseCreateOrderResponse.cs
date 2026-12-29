@@ -26,13 +26,13 @@ public class BaseCreateOrderResponse : IPaymentCreateOrderResponse
     public virtual bool IsNeedPay { get; set; }
 
     /// <summary>
-    /// 商品的 SKU（库存单位）标识。
+    /// 商品编号（业务唯一编号）。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the SKU (stock keeping unit) of the product; defaults to an empty string.
+    /// Gets or sets the product id (the business-unique product identifier); defaults to an empty string.
     /// </remarks>
-    /// <value>商品 SKU（库存单位）标识 / Product SKU (stock keeping unit)</value>
-    public virtual string Sku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public virtual string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 角色 ID。必须设置，表示下单用户的角色标识。

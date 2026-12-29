@@ -20,13 +20,13 @@ public class AppleVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     public bool IsSuccess { get; set; }
 
     /// <summary>
-    /// 获取或设置商品 SKU，取 Apple 返回的产品 ID。
+    /// 获取或设置商品编号（业务唯一编号），取 Apple 返回的产品 ID（边界映射）。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU, which is the product ID returned by Apple.
+    /// Gets or sets the product id (the business-unique product identifier), which is the product ID returned by Apple (boundary mapping).
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
-    public string Sku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 获取或设置角色 ID，取交易数据上报的用户 ID；客户端未上报时为空字符串。
@@ -126,15 +126,6 @@ public class AppleVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>原始交易 ID / Original transaction ID</value>
     public string OriginalTransactionId { get; set; } = string.Empty;
-
-    /// <summary>
-    /// 获取或设置 Apple 产品 ID。
-    /// </summary>
-    /// <remarks>
-    /// Gets or sets the Apple product ID.
-    /// </remarks>
-    /// <value>产品 ID / Product ID</value>
-    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 获取或设置购买日期。Apple 未提供或无法解析时为 <see cref="DateTime.MinValue"/>。

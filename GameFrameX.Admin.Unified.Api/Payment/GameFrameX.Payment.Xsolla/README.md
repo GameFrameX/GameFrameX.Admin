@@ -53,7 +53,7 @@ Xsolla专用的验证结果类，实现了 `IPaymentVerifyReceiptResponse` 接�
 | 属性              | 类型                          | 说明           |
 |-------------------|-------------------------------|----------------|
 | IsSuccess         | bool                          | 验证是否成功   |
-| Sku               | string                        | 商品SKU        |
+| ProductId        | string                        | 商品编号       |
 | RoleId            | string                        | 角色ID         |
 | OrderId           | string                        | 订单ID         |
 | TransactionId     | string                        | Xsolla交易ID   |
@@ -72,7 +72,7 @@ Xsolla专用的验证结果类，实现了 `IPaymentVerifyReceiptResponse` 接�
 
 | 属性     | 类型    | 说明     |
 |----------|---------|----------|
-| Sku      | string  | 商品SKU  |
+| Sku      | string  | 商品 sku（镜像 Xsolla 交易商品外部字段，仅边界映射） |
 | Name     | string  | 商品名称 |
 | Quantity | int     | 商品数量 |
 | Price    | decimal | 商品价格 |
@@ -105,7 +105,7 @@ var transactionData = new XsollaTransactionData
     UserId = "user_789",
     Amount = 9.99m,
     Currency = "USD",
-    ProductSku = "premium_pack_001",
+    ProductId = "premium_pack_001",
     IsSandbox = true
 };
 
@@ -127,7 +127,7 @@ if (result.IsSuccess)
     Console.WriteLine($"交易ID: {xsollaResult.TransactionId}");
     Console.WriteLine($"金额: {xsollaResult.Amount} {xsollaResult.Currency}");
     Console.WriteLine($"用户ID: {xsollaResult.RoleId}");
-    Console.WriteLine($"商品SKU: {xsollaResult.Sku}");
+    Console.WriteLine($"商品编号: {xsollaResult.ProductId}");
     
     // 进行发货等后续操作
     await ProcessSuccessfulPayment(result);
@@ -147,7 +147,7 @@ else
 3. **金额验证**: 验证交易金额是否与预期一致
 4. **货币验证**: 验证货币类型是否匹配
 5. **用户验证**: 验证用户ID是否匹配
-6. **商品验证**: 验证商品SKU是否匹配
+6. **商品验证**: 验证商品编号是否与交易商品的 sku 匹配（边界映射）
 
 ### 支持的验证字段
 
@@ -158,7 +158,7 @@ else
 | UserId        | string  | 否   | 用户ID                 |
 | Amount        | decimal | 否   | 交易金额               |
 | Currency      | string  | 否   | 货币代码               |
-| ProductSku    | string  | 否   | 商品SKU                |
+| ProductId    | string  | 否   | 商品编号                |
 | IsSandbox     | bool    | 是   | 是否为沙盒环境         |
 
 > **注意**: TransactionId 和 ExternalId 至少需要提供一个用于查询交易。
@@ -207,7 +207,7 @@ public async Task<IActionResult> HandleXsollaWebhook([FromBody] string payload)
 - **金额不匹配**: 实际交易金额与预期不符
 - **货币类型不匹配**: 交易货币与预期不符
 - **用户ID不匹配**: 交易用户与预期不符
-- **商品SKU不匹配**: 交易商品与预期不符
+- **商品编号不匹配**: 交易商品 sku 与预期不符
 
 ## 最佳实践
 

@@ -15,12 +15,12 @@ namespace GameFrameX.Payment.Xsolla.Models;
 public class XsollaVerifyReceiptItem
 {
     /// <summary>
-    /// 商品 SKU。
+    /// Xsolla 回执商品项的 sku（镜像外部渠道交易商品形态 purchase.items[].sku）。外部渠道字段 sku，仅边界映射。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU.
+    /// Gets or sets the item sku (mirrors the external channel transaction item shape purchase.items[].sku). External channel field sku, boundary mapping only.
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
+    /// <value>外部渠道 sku / External channel sku</value>
     public string Sku { get; set; } = string.Empty;
 
     /// <summary>

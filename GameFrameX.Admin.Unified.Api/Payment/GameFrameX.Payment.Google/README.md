@@ -15,7 +15,7 @@ Google Play 支付验证基于 Google Play Developer API v3，通过服务账号
 | 属性                         | 类型   | 必需 | 说明                           |
 |------------------------------|--------|------|--------------------------------|
 | PurchaseToken                | string | ✅   | 购买令牌（从客户端获取）       |
-| ProductId                    | string | ✅   | 产品ID/SKU                     |
+| ProductId                    | string | ✅   | 商品编号（与 Google Play 产品 ID 同一字符串） |
 | PackageName                  | string | ✅   | 应用包名                       |
 | OrderId                      | string | ❌   | 订单ID（用于验证）             |
 | UserId                       | string | ❌   | 用户ID                         |
@@ -67,7 +67,7 @@ Google专用的验证结果类，包含详细的购买信息：
 | 属性                        | 类型     | 说明                                     |
 |-----------------------------|----------|------------------------------------------|
 | IsSuccess                   | bool     | 验证是否成功                             |
-| Sku                         | string   | 商品SKU                                  |
+| ProductId                   | string   | 商品编号                                 |
 | RoleId                      | string   | 角色ID                                   |
 | OrderId                     | string   | 订单ID                                   |
 | PurchaseToken               | string   | 购买令牌                                 |
@@ -106,7 +106,7 @@ var googleSettings = new GooglePayOptionSetting
 var transactionData = new GoogleTransactionData
 {
     PurchaseToken = "abcdefghijklmnopqrstuvwxyz123456", // 从客户端获取的购买令牌
-    ProductId = "premium_pack_001", // 商品SKU
+    ProductId = "premium_pack_001", // 商品编号
     PackageName = "com.example.mygame", // 应用包名
     OrderId = "GPA.1234-5678-9012-34567", // 可选：订单ID
     UserId = "user_123456", // 可选：用户ID

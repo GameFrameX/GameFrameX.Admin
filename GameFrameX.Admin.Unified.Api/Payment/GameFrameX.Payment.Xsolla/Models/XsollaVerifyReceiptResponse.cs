@@ -27,13 +27,13 @@ public class XsollaVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     public bool IsSuccess { get; set; }
 
     /// <summary>
-    /// 商品 SKU，取交易中第一个商品的 SKU；交易没有商品时为空字符串。
+    /// 商品编号（业务唯一编号），取交易中第一个商品的 sku（边界映射）；交易没有商品时为空字符串。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the product SKU, taken from the first item of the transaction; an empty string when the transaction has no items.
+    /// Gets or sets the product id (the business-unique product identifier), taken from the first item sku of the transaction (boundary mapping); an empty string when the transaction has no items.
     /// </remarks>
-    /// <value>商品 SKU / Product SKU</value>
-    public string Sku { get; set; } = string.Empty;
+    /// <value>商品编号 / Product id</value>
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 角色 ID，取交易中的用户 ID。

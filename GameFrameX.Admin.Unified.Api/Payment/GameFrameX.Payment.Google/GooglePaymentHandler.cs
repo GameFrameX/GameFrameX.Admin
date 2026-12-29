@@ -51,7 +51,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
             {
                 IsNeedPay = true,
                 PlayerId = entity.PlayerId,
-                Sku = Convert.ToString(entity.Sku),
+                ProductId = entity.ProductId,
             };
 
             return PaymentChannelCreateOrderResponse.Success(entity, output);
@@ -137,10 +137,10 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
                     return PaymentChannelVerifyReceiptResponse.Fail($"产品ID不匹配，期望: {googleTransactionData.ProductId}, 实际: {purchase.ProductId}");
                 }
 
-                if (!string.IsNullOrWhiteSpace(entity.Sku) &&
-                    !string.Equals(entity.Sku, googleTransactionData.ProductId, StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrWhiteSpace(entity.ProductId) &&
+                    !string.Equals(entity.ProductId, googleTransactionData.ProductId, StringComparison.OrdinalIgnoreCase))
                 {
-                    return PaymentChannelVerifyReceiptResponse.Fail($"订单商品不匹配，期望: {entity.Sku}, 实际: {googleTransactionData.ProductId}");
+                    return PaymentChannelVerifyReceiptResponse.Fail($"订单商品不匹配，期望: {entity.ProductId}, 实际: {googleTransactionData.ProductId}");
                 }
 
                 if (!string.IsNullOrWhiteSpace(googleTransactionData.UserId) &&
@@ -211,7 +211,8 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
                 var verificationResult = new GoogleVerifyReceiptResponse
                 {
                     IsSuccess = true,
-                    Sku = purchase.ProductId ?? string.Empty,
+                    // 边界映射：Google 外部字段 productId（purchase.productId）→ 内部商品编号 ProductId。
+                    ProductId = purchase.ProductId ?? string.Empty,
                     PlayerId = googleTransactionData.UserId,
                     OrderId = purchase.OrderId ?? string.Empty,
                     ChannelTransactionId = purchase.OrderId ?? string.Empty,
@@ -222,7 +223,6 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
                     OrderStatus = purchase.PurchaseState?.ToString() ?? string.Empty,
                     IdempotencyKey = purchase.OrderId ?? googleTransactionData.PurchaseToken,
                     PurchaseToken = googleTransactionData.PurchaseToken,
-                    ProductId = purchase.ProductId ?? string.Empty,
                     PurchaseState = purchase.PurchaseState ?? 0,
                     ConsumptionState = purchase.ConsumptionState ?? 0,
                     AcknowledgementState = purchase.AcknowledgementState ?? 0,
