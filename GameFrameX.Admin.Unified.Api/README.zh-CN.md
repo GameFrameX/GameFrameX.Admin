@@ -254,10 +254,65 @@ dotnet run --project GameFrameX.Client.Api
 dotnet run --project GameFrameX.Hub.Api
 # 监听 http://localhost:20806，Swagger UI: http://localhost:20806/swagger
 
-# Game API（游戏服务器侧）已并入 Client API：GameUser* 控制器随 Client.Api 暴露（http://*:20808）
+# 游戏账号接口由 Client API 在 /api/GameAccount 下提供
 ```
 
 第一次启动 Admin API 时，SqlSugar Code-First 会自动建库建表，顺手把种子数据（管理员、角色、菜单、字典这些）灌进去。所以你看到一个空数据库突然冒出一堆表，别慌，那是正常操作。
+
+### 游戏账号迁移
+
+Client.Api 的账号接口均使用 POST。部署时同步切换签名网关和调用方，按新路径和实际请求体计算签名。旧路径不再映射。管理后台的同名接口与游戏角色接口保持独立。
+
+| 原路径 | 新路径与要求 |
+| --- | --- |
+| `/api/GameUser/Register` | `/api/GameAccount/Register`，仅提交普通 `UserName`、`Password`、正整数 `PackageId`，拒绝邮箱形式的用户名及多余字段。 |
+| 邮箱注册 | 先显式调用 `/api/GameAccount/SendRegister`，再向 `/api/GameAccount/RegisterByEmail` 提交 `Email`、`Password`、六位字符串 `Code`、正整数 `PackageId`。 |
+| `/api/GameUser/Login`、`/api/GameUser/EmailLogin` | `/api/GameAccount/Login`，使用 `password`。用户名与已绑定邮箱分别验证原密码，保持精确匹配。跨账号歧义、无匹配和密码错误均拒绝，不建号。 |
+| `/api/GameUser/{Device,WeChat,QQ,Facebook,Apple,Google}Login` | `/api/GameAccount/Login`，使用 `binding`，凭证为 `Kind`（对应小写名称）、`Identifier`（已绑定标识）及 `AccessToken`（本人有效源会话）。 |
+| `/api/GameUser/Get`、绑定、解绑、邮箱重置、注销及恢复 | 将控制器段改为 `GameAccount`，动作名称保持。需要可信应用及本人会话。 |
+| `/api/GameUserEmail/SendRegister`、`SendReset`、`VerifyCode` | 分别迁至 `/api/GameAccount/SendRegister`、`SendReset`、`VerifyCode`。发码传 `Email`、`Language`，验码传 `Email`、`Code`。验码成功即失效，绑定或重置请直接向相应动作提交验证码。 |
+
+两种注册和发码均需可信网关按请求签名。发码时 Unity 一并提交分包 `PackageId`。同一应用和邮箱两次发码至少间隔 60 秒，每日最多 10 次。注册验证码有效期 5 分钟，只能在原应用供原邮箱使用一次。请直接提交给邮箱注册，先调用 `VerifyCode` 会消耗验证码。`SendReset` 只发重置码。注册和登录均不会发信。
+
+Unity 按用户选择执行对应操作，确认每次调用成功后再继续。账号确认动作 `SendRegister`、`SendReset`、`VerifyCode`、`EmailReset`、`LogOff`、`ReActive` 成功时返回 `BaseOperationAckResponse` 实例。响应关键字段为 `{"code":0,"data":{}}`，不包含验证码或邮箱是否存在的信息。失败信封不变。请先升级服务端，Unity 发码入口会把成功响应的 `data` 解析为 `RegistrationCodeResponse`，旧版的 null 将被判为无效响应。
+
+```csharp
+var account = GameApp.Client.Account;
+
+// 普通注册。
+var registered = await account.RegisterAsync(new AccountRegistrationRequest
+{
+    UserName = userName, Password = password
+});
+
+// 邮箱注册时，用户点击发送验证码。
+var confirmation = await account.SendRegistrationCodeAsync(new SendRegistrationCodeRequest
+{
+    Email = email, Language = "zh-CN"
+});
+
+// 收到并填写验证码后，用户点击邮箱注册。
+var registeredByEmail = await account.RegisterByEmailAsync(new EmailRegistrationRequest
+{
+    Email = email, Password = password, Code = code
+});
+
+// 登录时 identifier 可为用户名或已绑定邮箱。
+var login = await account.LoginAsync(new AccountLoginRequest
+{
+    Credential = new PasswordLoginCredential { Identifier = identifier, Password = password }
+});
+```
+
+注册成功时服务端返回账号及会话信息，SDK 只读取 `AccountId`，保留当前游戏会话。要进入游戏，在确认注册成功后用原用户名或绑定邮箱和密码调用统一登录。
+
+在服务端 `GameSessionLogin:{PackageId}:Channels:{Channel}` 配置目标 `ApplicationId`，按需开启 `Providers:password`、`Providers:binding` 和 `Providers:session`。切换为显式渠道表时也要列出继续开放的设备和微信渠道。密码与外部绑定重登要求可信网关添加应用 v2 签名，客户端不得持有应用密钥。网关应限制允许的路径、应用、分包和渠道，禁止记录凭据。
+
+```json
+{"PackageId":701,"Channel":"store","Provider":"password","Credential":{"Identifier":"player@example.test","Password":"<用户输入>"}}
+```
+
+Unity 配置可信 HTTPS 网关后按上例登录。续登沿用相同分包与渠道，传入 `new AccountLoginRequest { Credential = new SessionLoginCredential { AccessToken = accessToken } }`。设备密钥与微信小游戏 Code 仍走原 `device`、`wechatminigame` 验证，可在首次登录时建号。角色由 `GamePlayer` 单独管理。
 
 ### 启动方式三：单容器 docker run
 
