@@ -6,6 +6,7 @@ GameFrameX Admin is handled as one integrated front-end/back-end project. This f
 
 - 本项目所有任务一律只使用当前主工作区 `/Users/blank/Documents/GithubWorks/GameFrameX/Admin`：开发、构建、测试、验收、联调与文档都在这里进行。
 - 禁止创建或使用任何额外的 Git worktree，包括 Orca `new-child`、`new-top-level`，以及临时测试和验收用的工作区；没有任务类型例外。
+- 禁止使用 SQLite 进行测试（2026-12-28 起，无例外）：`dotnet test`、e2e 独占栈、空库初始化与任何验收性运行一律以 PostgreSQL 为库——使用独占的一次性 PG 容器（随机回环端口，`GFX_TEST_PG_CONNECTION_STRING` 只指向它，禁止指向业务库），结束后销毁；PostgreSQL 专属用例不得以「跳过」结案。没有 docker 或 PG 不可用时，把该项明确列为未测并写明原因，不得退回 SQLite。
 - 对主工作区的写入必须串行协调：同一时刻只有一个写入者，动手前先在事项或群里声明，完成后再交接。
 - 推送与部署仍需单独授权，不随本地合入发生：本地合入 `main` 不等于可以 push 或触发部署。
 
@@ -34,6 +35,7 @@ Single-game operations console (Admin / Client / Hub hosts + Vue console) — no
 ## Core Commands
 
 Build / run / 前端脚本见 `gfx-doc/agent-handbook/INDEX.md` 的 Build & Run;命令只在 handbook 一处维护,避免双份漂移。
+测试命令必须按「工作区总则」的 PostgreSQL 规则运行：handbook 里不带 `GFX_TEST_PG_CONNECTION_STRING` 的 `dotnet test` 会退回 SQLite，不作为验证证据。
 
 ## Non-Negotiables
 
@@ -61,6 +63,7 @@ Any change a user can see or click must be verified in a real browser before rep
 - For UI/interaction changes, real-browser verification must also check applicable items in root `DESIGN.md` §16 (light/dark token compliance, `th`/`tbody`/`td` numeric & ID alignment, form validation/required markers, dangerous-operation confirmation tiers, and responsive/accessibility baselines).
 
 **What is NOT sufficient on its own:**
+- 任何以 SQLite 为库的测试运行，包括未设置 `GFX_TEST_PG_CONNECTION_STRING` 的 `dotnet test`。
 - `dotnet build` / `dotnet test` passing.
 - Raw HTTP (`curl`/`fetch`) hitting the API and checking the JSON.
 - Direct SQL `SELECT` on the DB.
