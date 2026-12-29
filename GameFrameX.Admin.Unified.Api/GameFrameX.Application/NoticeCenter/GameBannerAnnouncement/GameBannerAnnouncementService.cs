@@ -25,14 +25,13 @@ public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.
                               .WhereIF(input.Priority > 0, u => u.Priority == input.Priority)
                               .WhereIF(input.Interval > 0, u => u.Interval == input.Interval)
                               .WhereIF(input.RepeatCount > 0, u => u.RepeatCount == input.RepeatCount)
-                              .WhereIF(input.IsActive.HasValue, u => u.IsActive == input.IsActive.Value)
-                              .Select<GameBannerAnnouncementResponse>()
-            ;
+                              .WhereIF(input.IsActive.HasValue, u => u.IsActive == input.IsActive.Value);
 
+        // 日期条件必须落在实体列上：投影 DTO 的列名不映射物理列，投影后的 WHERE 不能回指 start_time / end_time
         query = ApplyDateRangeFilter(query, input.StartTimeRange, row => row.StartTime);
         query = ApplyDateRangeFilter(query, input.EndTimeRange, row => row.EndTime);
 
-        return query;
+        return query.Select<GameBannerAnnouncementResponse>();
     }
 
     /// <summary>

@@ -78,10 +78,20 @@ public static class SqlSugarEntityConfig
                 column.ColumnDescription = type.GetCustomAttributes<DescriptionAttribute>().First().Description;
             }
 
-            if (!column.IsIgnore && !column.DbColumnName.Contains('_'))
+            // 驼峰转下划线只对当前类型直接声明 [SugarTable] 的实体生效，与上方 EntityNameService 同口径（不看继承）。
+            // 投影 DTO 不参与：DTO 的列名只在 MergeTable() 之后按属性写 lambda 时被解析，而派生表的列是 Select 投影别名（= 属性名），
+            // 若也转成下划线，ORDER BY / WHERE 会引用不存在的列；继承实体的 Response 同样是投影 DTO，不能按实体映射。
+            if (!column.IsIgnore && !column.DbColumnName.Contains('_') && BelongsToTableEntity(type))
             {
                 column.DbColumnName = UtilMethods.ToUnderLine(column.DbColumnName); // 驼峰转下划线
             }
         };
+    }
+
+    private static bool BelongsToTableEntity(PropertyInfo property)
+    {
+        // SqlSugar 按具体类型遍历属性，ReflectedType 即被映射的类型；回退到声明类型以防经基类反射传入。
+        var owner = property.ReflectedType ?? property.DeclaringType;
+        return owner is not null && owner.IsDefined(typeof(SugarTable), false);
     }
 }

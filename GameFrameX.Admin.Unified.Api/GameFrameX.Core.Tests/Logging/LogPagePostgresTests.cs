@@ -134,7 +134,7 @@ public sealed class LogPagePostgresTests
 
                 Assert.Equal(new[] { "current-admin", "historical-admin" }, page.Items.Select(item => item.Account).ToArray());
                 var pageStatement = Assert.Single(statements, sql => sql.Contains("ORDER BY", StringComparison.OrdinalIgnoreCase));
-                Assert.Contains("ORDER BY CreatedTime DESC, Id DESC", pageStatement, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("ORDER BY \"createdtime\" DESC,\"id\" DESC", pageStatement, StringComparison.Ordinal);
                 Assert.DoesNotContain("account'", pageStatement, StringComparison.Ordinal);
             }
         } }

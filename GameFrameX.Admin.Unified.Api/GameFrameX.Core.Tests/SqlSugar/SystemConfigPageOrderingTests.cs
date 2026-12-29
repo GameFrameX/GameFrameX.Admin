@@ -56,7 +56,7 @@ public sealed class SystemConfigPageOrderingTests
 
             Assert.Equal(new[] { "cfg-newest", "cfg-oldest" }, page.Items.Select(item => item.Code).ToArray());
             var pageStatement = Assert.Single(statements, sql => sql.Contains("ORDER BY", StringComparison.OrdinalIgnoreCase));
-            Assert.Contains("ORDER BY CreatedTime DESC, Id DESC", pageStatement, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("ORDER BY \"createdtime\" DESC,\"id\" DESC", pageStatement, StringComparison.Ordinal);
             Assert.DoesNotContain("CASE WHEN", pageStatement, StringComparison.Ordinal);
             Assert.DoesNotContain("No_Such_Column", pageStatement, StringComparison.Ordinal);
             Assert.DoesNotContain("Value", pageStatement, StringComparison.Ordinal);

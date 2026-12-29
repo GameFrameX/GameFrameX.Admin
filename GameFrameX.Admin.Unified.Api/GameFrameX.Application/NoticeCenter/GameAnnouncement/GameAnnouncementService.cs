@@ -35,14 +35,13 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
                               .WhereIF(hasLanguage && !isDefaultLanguage, u => u.Language == language)
                               .WhereIF(hasLanguage && isDefaultLanguage, u => u.Language == language || u.Language == null || u.Language == string.Empty)
                               .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
-                              .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Title.Contains(input.Title.Trim()))
-                              .Select<GameAnnouncementResponse>()
-            ;
+                              .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Title.Contains(input.Title.Trim()));
 
+        // 日期条件必须落在实体列上：投影 DTO 的列名不映射物理列，投影后的 WHERE 不能回指 start_time / end_time
         query = ApplyDateRangeFilter(query, input.StartTimeRange, row => row.StartTime);
         query = ApplyDateRangeFilter(query, input.EndTimeRange, row => row.EndTime);
 
-        return query;
+        return query.Select<GameAnnouncementResponse>();
     }
 
     /// <summary>
