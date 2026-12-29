@@ -165,7 +165,9 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// 禁止删除签名密钥：历史 key 是 Server 验签在途票据的依据，删除会导致验签失败；请改用禁用或轮换。
     /// </summary>
     [DisplayName("删除登录票据密钥")]
-    public override async Task DeleteAsync(BaseDeleteRequest input)
+    [HttpPost(CrudActionRoutes.Delete)]
+    [ApiDescriptionSettings(Name = "Delete")]
+    public async Task DeleteAsync(BaseDeleteRequest input)
     {
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/delete");
         throw BusinessError.Oh("签名密钥不允许删除，请改用禁用或轮换");

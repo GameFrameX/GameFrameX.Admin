@@ -11,7 +11,7 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder;
 /// 游戏支付订单服务
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
-public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrderEntity, AddGameOrderEntityRequest, UpdateGameOrderEntityRequest, GameOrderResponse, PageGameOrderEntityRequest>
+public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.GameOrderEntity, UpdateGameOrderEntityRequest, GameOrderResponse, PageGameOrderEntityRequest>
 {
     // 订单导出只提供运营页面展示的字段，支付回执与内部交易载荷不进入工作簿。
     private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
@@ -45,14 +45,6 @@ public class GameOrderService : GenericCrudService<Entity.Business.Game.GameOrde
         if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrder/page"))
             { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
         return await ExportCoreAsync(input.Query, input.Columns.Where(column => ExportFields.Contains(column.Field)).ToList(), input.Range, "游戏订单");
-    }
-
-    /// <summary>
-    /// 订单由可信客户端下单和支付回调链路产生，禁止管理后台直接创建。
-    /// </summary>
-    protected override Task OnAddingAsync(AddGameOrderEntityRequest input)
-    {
-        throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
     }
 
     /// <summary>订单编辑保留持久化应用，并校验更改后的区服与角色关联。</summary>

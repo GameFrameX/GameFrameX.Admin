@@ -166,19 +166,19 @@ public sealed class AdminEndpointReturnContractTests
     }
 
     /// <summary>
-    ///  契约：GenericCrudService 子类的 TResponse 必含 Id 与 RowVersion（乐观锁编辑链路与默认排序依赖，
+    ///  契约：GenericReadOnlyService 子类的 TResponse 必含 Id 与 RowVersion（乐观锁编辑链路与默认排序依赖，
     /// 缺失时 Mapster 投影静默丢字段、编辑乐观锁静默失效）。
     /// </summary>
     [Fact]
     public void CrudServiceOutputs_ContainIdAndRowVersion()
     {
-        var crudBaseDefinition = typeof(GenericCrudService<,,,,>);
+        var crudBaseDefinition = typeof(GenericReadOnlyService<,,>);
         var violations = LoadAdminAssemblies()
                          .SelectMany(SafeGetTypes)
                          .Where(type => type.IsClass && !type.IsAbstract)
                          .Select(type => new { Type = type, CrudBase = FindCrudBaseType(type, crudBaseDefinition), })
                          .Where(item => item.CrudBase != null)
-                         .Select(item => new { item.Type, OutputType = item.CrudBase!.GetGenericArguments()[3], })
+                         .Select(item => new { item.Type, OutputType = item.CrudBase!.GetGenericArguments()[1], })
                          .Select(item => new
                          {
                              item.Type,

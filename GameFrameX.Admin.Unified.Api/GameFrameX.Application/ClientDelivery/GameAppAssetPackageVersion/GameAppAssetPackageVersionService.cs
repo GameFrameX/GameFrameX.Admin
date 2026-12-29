@@ -1,7 +1,6 @@
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.ClientDelivery.AppScope;
 using GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion.Dto;
-using GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory.Dto;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Entity.Business.Game.Resource;
 
@@ -176,8 +175,7 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     /// </summary>
     protected override async Task OnAddedAsync(AddGameAppAssetPackageVersionRequest input, Entity.Business.Game.Release.GameAppAssetPackageVersionEntity entity)
     {
-        var historyInput = new AddGameAppAssetPackageVersionHistoryRequest();
-        var historyEntity = historyInput.Adapt<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity>();
+        var historyEntity = new Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity();
         historyEntity.CreatedTime = entity.CreatedTime;
         historyEntity.CreatedId = entity.CreatedId;
         historyEntity.CreatedName = entity.CreatedName;
@@ -197,8 +195,7 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
             return;
         }
 
-        var historyInput = new AddGameAppAssetPackageVersionHistoryRequest();
-        var entity = historyInput.Adapt<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity>();
+        var entity = new Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity();
         entity.CreatedTime = after.CreatedTime;
         entity.CreatedId = after.CreatedId;
         entity.CreatedName = after.CreatedName;
@@ -248,8 +245,7 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
             return;
         }
 
-        var historyInput = new AddGameAppAssetPackageVersionHistoryRequest();
-        var entity = historyInput.Adapt<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity>();
+        var entity = new Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity();
         entity.VersionId = input.Id;
         entity.CreatedId = repositoryAssetPackageVersionHistory.CreatedId;
         entity.CreatedName = repositoryAssetPackageVersionHistory.CreatedName;

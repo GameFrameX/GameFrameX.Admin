@@ -531,9 +531,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     // remain for compatible denial responses, but have no runtime-generated grant.
     private static readonly HashSet<string> FixedDenialRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "api/gameAdvertisementReward/add", "api/gameAdvertisementReward/update",
-        "api/gameOrderFulfillment/add", "api/gameOrderFulfillment/update",
-        "api/gameOrder/add", "api/gameWebShopOrder/add", "api/gameUser/update",
+        "api/gameWebShopOrder/add", "api/gameUser/update",
         "api/sessionKey/delete", "api/appSignatureKey/delete", "api/gameLoginTicketKey/delete",
     };
 

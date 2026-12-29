@@ -7,13 +7,13 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class MainDatabaseAdvertisementLedgerTests
 {
     [Fact]
-    public async Task LedgerPageAndExport_KeepBusinessFiltersAndRejectDirectWrites()
+    public async Task LedgerPageAndExport_KeepBusinessFilters()
     {
         using (var database = new ClientApiTestDb())
         {
             database.InitBusinessTables(typeof(GameAdvertisementRewardEntity));
             using (var authorization = new GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization(database.MainDb,
-                "api/gameAdvertisementReward/page", "api/gameAdvertisementReward/export", "api/gameAdvertisementReward/add", "api/gameAdvertisementReward/update"))
+                "api/gameAdvertisementReward/page", "api/gameAdvertisementReward/export"))
             {
                 database.SeedAreaClassify(20, GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.ApplicationId);
                 database.SeedArea(10, 20);
@@ -30,10 +30,6 @@ public sealed class MainDatabaseAdvertisementLedgerTests
                 authorization.Enter("api/gameAdvertisementReward/export");
                 Assert.Empty(await service.ExportAsync(new() { Provider = "UnityAds" }));
                 Assert.Single(await service.ExportAsync(new() { TransactionId = "transaction-100" }));
-                authorization.Enter("api/gameAdvertisementReward/add");
-                await Assert.ThrowsAnyAsync<Exception>(() => service.AddAsync(new()));
-                authorization.Enter("api/gameAdvertisementReward/update");
-                await Assert.ThrowsAnyAsync<Exception>(() => service.UpdateAsync(new() { Id = 100 }));
             }
         }
     }

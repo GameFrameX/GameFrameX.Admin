@@ -13,13 +13,10 @@ namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
 /// 发货账本 Admin 查询/管理服务（-A /，承接账本事实源）。
 /// <para>只读：PageAsync（继承基类）/ GetAsync 详情（继承基类）/ ExportAsync 导出当前过滤列表（上限 1000 行）。</para>
 /// <para>高风险动作：RefundAsync / CompensateAsync / ResendAsync，全部只通过账本行推进，不再按订单来源分流。</para>
-/// <para>事实数据铁律：OnAddingAsync / OnUpdatingAsync 抛错关闭默认 AddAsync/UpdateAsync 端点，无 DeleteAsync 端点。</para>
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameOrderFulfillmentService
-    : GenericCrudService<Entity.Business.Game.GameOrderFulfillmentEntity,
-        FulfillmentActionRequest,
-        UpdateGameOrderFulfillmentEntityRequest,
+    : GenericReadOnlyService<Entity.Business.Game.GameOrderFulfillmentEntity,
         GameOrderFulfillmentResponse,
         PageGameOrderFulfillmentEntityRequest>
 {
@@ -46,22 +43,6 @@ public class GameOrderFulfillmentService
         _refundService = refundService;
         _channelRefundService = channelRefundService;
         _currentUserContext = currentUserContext;
-    }
-
-    /// <summary>
-    /// 账本由发货链路产生，禁止管理后台直接创建。
-    /// </summary>
-    protected override Task OnAddingAsync(FulfillmentActionRequest input)
-    {
-        throw new Exception("发货账本由发货链路产生，不支持通过管理后台直接创建");
-    }
-
-    /// <summary>
-    /// 账本为事实数据，禁止管理后台修改。
-    /// </summary>
-    protected override Task OnUpdatingAsync(UpdateGameOrderFulfillmentEntityRequest input)
-    {
-        throw new Exception("发货账本为事实数据，不支持修改");
     }
 
     /// <summary>
@@ -280,11 +261,5 @@ public class GameOrderFulfillmentService
             throw BusinessError.Oh(result.Message);
         }
     }
-
-    /// <summary>
-    /// 事实记录由来源流程维护，管理端禁止直接写入。
-    /// </summary>
-    [NonAction]
-    public override Task DeleteAsync(BaseDeleteRequest input) => throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 }
 #pragma warning restore CS8602, CS8604, CS8629

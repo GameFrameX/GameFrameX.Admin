@@ -14,8 +14,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameAdvertisementRewardService
-    : GenericCrudService<Entity.Business.Game.GameAdvertisementRewardEntity,
-        AddGameAdvertisementRewardEntityRequest, UpdateGameAdvertisementRewardEntityRequest,
+    : GenericReadOnlyService<Entity.Business.Game.GameAdvertisementRewardEntity,
         GameAdvertisementRewardResponse, PageGameAdvertisementRewardEntityRequest>
 {
     public GameAdvertisementRewardService(
@@ -23,25 +22,6 @@ public class GameAdvertisementRewardService
         : base(repository)
     {
     }
-
-    /// <summary>
-    /// 账本由广告服务端回调链路产生（Client.Api GameAdvertisementRewardService），禁止管理后台直接创建。
-    /// </summary>
-    protected override async Task OnAddingAsync(AddGameAdvertisementRewardEntityRequest input)
-    {
-        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAdvertisementReward/add");
-        throw BusinessError.Oh(GameFrameX.Core.Enum.Errors.AuthErrorCode.Unauthorized).StatusCode(403);
-    }
-
-    /// <summary>
-    /// 账本为事实数据，禁止管理后台修改。
-    /// </summary>
-    protected override async Task OnUpdatingAsync(UpdateGameAdvertisementRewardEntityRequest input)
-    {
-        await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAdvertisementReward/update");
-        throw BusinessError.Oh(GameFrameX.Core.Enum.Errors.AuthErrorCode.Unauthorized).StatusCode(403);
-    }
-
 
     /// <summary>
     /// 账本分页查询过滤。
@@ -77,9 +57,5 @@ public class GameAdvertisementRewardService
         var visible = ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId).Select(row => row.Id);
         return await BuildPageQuery(input).MergeTable().In<long>(row => row.Id, visible).Take(1000).ToListAsync();
     }
-
-    /// <summary>事实记录由来源流程维护，管理端禁止直接写入。</summary>
-    [NonAction]
-    public override Task DeleteAsync(BaseDeleteRequest input) => throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 }
 #pragma warning restore CS8602, CS8604, CS8629

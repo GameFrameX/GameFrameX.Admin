@@ -50,9 +50,9 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         var groups = new[]
         {
             "gameCommodity:add,delete,update", "gameGoods:add,delete,update", "gameGoodsCatalogue:add,delete,update",
-            "gameOrder:add,delete,send,update", "gameOrderFulfillment:add,compensate,delete,refund,resend,update",
+            "gameOrder:delete,send,update", "gameOrderFulfillment:compensate,refund,resend",
             "gameRedeemCode:add,delete,update", "gameRedeemCodeChannel:add,delete,update", "gameWebShop:add,delete,update",
-            "gameAntiCheatEvent:delete,review,submit", "gameReport:add,delete,linkPenalty,update",
+            "gameAntiCheatEvent:review,submit", "gameReport:add,delete,linkPenalty,update",
             "gameOnlinePlayerSegment:add,delete,syncOnline,update", "gameAnnouncement:add,delete,dispatchOnline,update",
             "gameBannerAnnouncement:add,delete,update", "gameMail:add,delete,send,update",
             "gameMailCampaign:add,delete,dispatchOnline,publish,revoke,update", "gameMailTemplate:add,delete,update",
@@ -72,6 +72,29 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     }
 
     [SkippableTheory]
+    [InlineData("api/gameOrder/add")]
+    [InlineData("api/gameAntiCheatEvent/delete")]
+    [InlineData("api/gameOrderFulfillment/add")]
+    [InlineData("api/gameOrderFulfillment/update")]
+    [InlineData("api/gameOrderFulfillment/delete")]
+    [InlineData("api/gameAdvertisementReward/add")]
+    [InlineData("api/gameAdvertisementReward/update")]
+    [InlineData("api/gameAdvertisementReward/delete")]
+    [InlineData("api/gameAppAssetPackageVersionHistory/add")]
+    [InlineData("api/gameAppAssetPackageVersionHistory/update")]
+    [InlineData("api/gameAppAssetPackageVersionHistory/delete")]
+    public async Task UnsupportedWrites_AreNotRoutedEvenForAdministrators(string route)
+    {
+        _host.EnsureAvailable();
+        using (var member = await _host.Post(route, ApplicationTestHost.Member, _host.A, new { }))
+        using (var reader = await _host.Post(route, ApplicationTestHost.Member, _host.B, new { }))
+        using (var administrator = await _host.Post(route, ApplicationTestHost.SuperAdministrator, _host.B, new { }, true))
+        {
+            Assert.All(new[] { member, reader, administrator }, response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
+        }
+    }
+
+    [SkippableTheory]
     [MemberData(nameof(Routes))]
     public async Task EveryAssignedRoute_RejectsMissingMembership_ForgedTarget_AndReadOnlyMember(string route)
     {
@@ -84,11 +107,6 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
                 {
                     using (var super = await _host.Post(route, ApplicationTestHost.SuperAdministrator, _host.B, new { }, true))
                     {
-                        if (route is "api/gameOrderFulfillment/delete" or "api/gameAntiCheatEvent/delete")
-                        {
-                            Assert.All(new[] { outsider, forged, reader, super }, response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
-                            return;
-                        }
                         Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
                         Assert.Equal(HttpStatusCode.NotFound, forged.StatusCode);
                         Assert.Equal(HttpStatusCode.Forbidden, reader.StatusCode);

@@ -6,11 +6,11 @@ namespace GameFrameX.Core.Tests.Authorization;
 public sealed class CrudActionRouteContractTests
 {
     [Theory]
-    [InlineData(typeof(GenericCrudService<,,,,>), "PageAsync", CrudActionRoutes.Page, "POST")]
+    [InlineData(typeof(GenericReadOnlyService<,,>), "PageAsync", CrudActionRoutes.Page, "POST")]
     [InlineData(typeof(GenericCrudService<,,,,>), "AddAsync", CrudActionRoutes.Add, "POST")]
-    [InlineData(typeof(GenericCrudService<,,,,>), "UpdateAsync", CrudActionRoutes.Update, "POST")]
-    [InlineData(typeof(GenericCrudService<,,,,>), "GetAsync", CrudActionRoutes.Detail, "GET")]
-    [InlineData(typeof(BaseService<>), "DeleteAsync", CrudActionRoutes.Delete, "POST")]
+    [InlineData(typeof(GenericUpdateDeleteService<,,,>), "UpdateAsync", CrudActionRoutes.Update, "POST")]
+    [InlineData(typeof(GenericReadOnlyService<,,>), "GetAsync", CrudActionRoutes.Detail, "GET")]
+    [InlineData(typeof(GenericUpdateDeleteService<,,,>), "DeleteAsync", CrudActionRoutes.Delete, "POST")]
     [InlineData(typeof(GenericCrudSelectService<,,,,>), "SelectAsync", CrudActionRoutes.Select, "POST")]
     [InlineData(typeof(GenericCrudSelectService<,,,,>), "SelectStringAsync", CrudActionRoutes.SelectString, "POST")]
     public void CrudBaseActions_DeclareStableRouteTemplates(Type serviceType, string methodName, string routeTemplate, string httpMethod)

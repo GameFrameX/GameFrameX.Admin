@@ -84,6 +84,8 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     /// 请改用禁用（立即拒签）或到期退场（租约自然排除）。
     /// </summary>
     [DisplayName("删除应用签名密钥")]
-    public override Task DeleteAsync(BaseDeleteRequest input)
+    [HttpPost(CrudActionRoutes.Delete)]
+    [ApiDescriptionSettings(Name = "Delete")]
+    public Task DeleteAsync(BaseDeleteRequest input)
         => RejectDeletionAsync();
 }

@@ -60,6 +60,7 @@ public sealed class MainDatabaseOrderServiceTests
             database.SeedAreaClassify(1);
             database.SeedArea(10, 1);
             database.SeedArea(11, 1);
+            database.SeedPackage(6001, "orders.fixture", database.TestApplication.Id);
             var order = database.SeedOrder(101, 201, 10, status: OrderStatusEnum.Shipped, amount: 100, providerTransactionId: "tx-101");
             database.MainDb.Updateable<GameOrderEntity>().SetColumns(x => x.AppleTransactionId == "apple-101").Where(x => x.Id == 101).ExecuteCommand();
             database.SeedOrder(102, 202, 11, status: OrderStatusEnum.Unpaid, amount: 50, providerTransactionId: "tx-102");
@@ -74,19 +75,19 @@ public sealed class MainDatabaseOrderServiceTests
                 Assert.Equal(1, summary.TotalCount);
                 Assert.Equal(100, summary.TotalAmount);
                 Assert.Equal(1, summary.PaidCount);
-                await Assert.ThrowsAnyAsync<Exception>(() => service.AddAsync(new()));
             }
         }
     }
 
     [Fact]
-    public async Task FulfillmentExport_FiltersMainDatabaseAndRejectsDirectCreation()
+    public async Task FulfillmentExport_FiltersMainDatabaseByArea()
     {
         using (var database = new ClientApiTestDb())
         {
             database.SeedAreaClassify(1);
             database.SeedArea(10, 1);
             database.SeedArea(11, 1);
+            database.SeedPackage(6001, "orders.fixture", database.TestApplication.Id);
             database.SeedOrder(101, 201, 10);
             database.InitBusinessTables(typeof(GameOrderFulfillmentEntity));
             database.MainDb.Insertable(new GameOrderFulfillmentEntity
@@ -104,7 +105,6 @@ public sealed class MainDatabaseOrderServiceTests
                     null!, null!, null!, null!, new CurrentUserContext(new HttpContextAccessor()));
                 Assert.Single(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 10 }));
                 Assert.Empty(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 11 }));
-                await Assert.ThrowsAnyAsync<Exception>(() => service.AddAsync(new()));
             }
         }
     }

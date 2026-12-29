@@ -2,7 +2,6 @@ namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 
 /// <summary>
 /// 发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。
-/// 兼作 GenericCrudService 的 TAddRequest（AddAsync 端点已由 OnAddingAsync 抛错关闭）。
 /// </summary>
 public class FulfillmentActionRequest : BaseAddRequest
 {

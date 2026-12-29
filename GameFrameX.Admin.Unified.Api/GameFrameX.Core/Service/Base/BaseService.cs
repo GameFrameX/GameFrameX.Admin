@@ -9,7 +9,7 @@ using GameFrameX.Entity.Base;
 namespace GameFrameX.Core.Service.Base;
 
 /// <summary>
-/// 选择器基础服务
+/// 提供应用范围、事务和持久化操作，不公开通用 HTTP 动作。
 /// </summary>
 /// <typeparam name="T"></typeparam>
 [ApiDescriptionSettings(Order = 100)]
@@ -161,14 +161,8 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
         });
     }
 
-    /// <summary>
-    /// 删除
-    /// </summary>
-    /// <param name="input"></param>
-    /// <returns></returns>
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
-    public virtual async Task DeleteAsync(BaseDeleteRequest input)
+    /// <summary>按应用范围和乐观锁版本软删除记录。</summary>
+    protected async Task InnerDeleteAsync(BaseDeleteRequest input)
     {
         // body 为字面 null 时绑定不产生 ModelState 错误（动态 API 无 [ApiController]），统一拦截为参数校验失败
         if (input is null)

@@ -66,7 +66,7 @@ public sealed class CatalogUpgradePostgresTests
                     new("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList"),
                 })
                     { Assert.Equal(StableSeedId.Menu(binding.Owner), Assert.Single(map[binding.Route].BoundMenuIds)); }
-                Assert.Empty(map["POST api/gameorder/add"].BoundMenuIds);
+                Assert.DoesNotContain("POST api/gameorder/add", map.Keys);
                 Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, menu => menu.Key.StartsWith("permission:auto:"));
                 var snapshot = await Snapshot();
                 await fixture.ReloadEndpointCatalogAsync();

@@ -199,6 +199,8 @@ public sealed class OptimisticConcurrencyTests : IDisposable
 
     private sealed class DeleteTestService : BaseService<OptimisticTestEntity>
     {
+        public Task DeleteAsync(BaseDeleteRequest input) => InnerDeleteAsync(input);
+
         public DeleteTestService(SqlSugarRepository<OptimisticTestEntity> repository) : base(repository)
         {
         }

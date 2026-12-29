@@ -46,7 +46,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                 var declaring = descriptor?.MethodInfo.DeclaringType;
                 if (declaring == null || !declaring.IsGenericType) { continue; }
                 var definition = declaring.GetGenericTypeDefinition();
-                if (definition != typeof(BaseService<>) && definition != typeof(GenericCrudService<,,,,>)) { continue; }
+                if (definition != typeof(GenericUpdateDeleteService<,,,>) && definition != typeof(GenericCrudService<,,,,>)) { continue; }
                 var verbs = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods;
                 if (verbs == null || !verbs.Contains("POST")) { continue; }
                 var action = endpoint.RoutePattern.RawText?.Split('/').Last();
