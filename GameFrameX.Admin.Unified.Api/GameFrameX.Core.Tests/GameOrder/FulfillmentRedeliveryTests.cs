@@ -39,7 +39,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         ReadServiceTestAuthorization.Insert(_db, new ApplicationEntity { Id = ReadServiceTestAuthorization.ApplicationId, Name = "redelivery", Code = "redelivery", IsEnabled = true });
         _gameServer = new FakeGameServerHandler(_clock);
         _intents = new FulfillmentIntentService(_db, _clock);
-        _dispatcher = new FulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(_gameServer)),
+        _dispatcher = new FulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(_gameServer), FulfillmentTestOptions.Signed),
             new FulfillmentOptions { RetrySeconds = new[] { 5, 30, 120 }, ReviewAfterSeconds = 600, LeaseSeconds = 60 }, _clock, _intents);
     }
 
@@ -119,7 +119,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         using var fresh = _db.CopyNew();
         var persisted = await fresh.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == ledger.Id);
         Assert.Single(JsonHelper.Deserialize<Dictionary<string, string>>(persisted.ConsumedNegativeReceipts!)!);
-        var restarted = new FulfillmentDispatcher(fresh, new FulfillmentClient(new ClientApiTestHttpClientFactory(server)),
+        var restarted = new FulfillmentDispatcher(fresh, new FulfillmentClient(new ClientApiTestHttpClientFactory(server), FulfillmentTestOptions.Signed),
             new FulfillmentOptions(), _clock, new FulfillmentIntentService(fresh, _clock));
         await restarted.ReconcileAsync(ledger.Id, "replay");
         await dispatcher.RetryManuallyAsync(ledger.Id);

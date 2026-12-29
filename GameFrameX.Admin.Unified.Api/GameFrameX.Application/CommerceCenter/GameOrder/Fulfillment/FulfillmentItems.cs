@@ -21,7 +21,13 @@ public static class FulfillmentItems
     /// <summary>规范快照摘要的版本前缀：只有建单入口会写出带此前缀的摘要。</summary>
     public const string CanonicalDigestPrefix = "v2:";
 
-    /// <summary>读取道具快照；内容为空、不是奖励快照形态或摘要未验证时抛出原因码，由调用方转人工。</summary>
+    /// <summary>类型化发放的 <see cref="PlayerCreateOrderResponse.GrantKind"/> 取值：道具由游戏服按 GrantSpec 规格在目录中定位，快照允许没有 RewardsItem。</summary>
+    public const string TypedGrantKind = "typed";
+
+    /// <summary>
+    /// 读取道具快照；内容为空、不是奖励快照形态或摘要未验证时抛出原因码，由调用方转人工。
+    /// 唯一例外：类型化发放（<see cref="TypedGrantKind"/>）允许 RewardsItem 为空，返回空列表并以 <c>[]</c> 投递。
+    /// </summary>
     public static List<PropertyItemResponse> Read(GameOrderEntity order)
     {
         if (string.IsNullOrWhiteSpace(order.Content))
@@ -40,7 +46,8 @@ public static class FulfillmentItems
             throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单内容不是奖励快照");
         }
 
-        if (snapshot.RewardsItem == null || snapshot.RewardsItem.Count == 0 || snapshot.RewardsItem.Any(item => item == null || item.Id <= 0 || item.Count <= 0))
+        var noRewards = snapshot.RewardsItem == null || snapshot.RewardsItem.Count == 0;
+        if ((noRewards && !IsTyped(snapshot)) || (!noRewards && snapshot.RewardsItem!.Any(item => item == null || item.Id <= 0 || item.Count <= 0)))
         {
             throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单奖励为空或道具编号无效");
         }
@@ -50,7 +57,13 @@ public static class FulfillmentItems
             throw new FulfillmentException(FulfillmentReasons.GrantSpecUnverified, "订单快照缺少规范来源证明或摘要不一致，道具标识语义未验证");
         }
 
-        return snapshot.RewardsItem!;
+        return noRewards ? new List<PropertyItemResponse>() : snapshot.RewardsItem!;
+    }
+
+    /// <summary>快照是否为类型化发放。</summary>
+    public static bool IsTyped(PlayerCreateOrderResponse snapshot)
+    {
+        return string.Equals(snapshot.GrantKind?.Trim(), TypedGrantKind, StringComparison.Ordinal);
     }
 
     /// <summary>

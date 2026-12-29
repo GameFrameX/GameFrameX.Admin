@@ -33,8 +33,8 @@ internal static class GamePlayerOrderServiceExtensions
         services.AddScoped<IWeChatMiniGameOptionsProvider, DatabaseMiniGameOptions>();
         // 发货：账本占位、投递、退款登记与对账都是请求作用域服务，回调内联投递与后台循环共用同一套；
         // 后台循环每轮新建作用域领取到期账本行
-        services.Configure<FulfillmentOptions>(configuration.GetSection(FulfillmentOptions.SectionName));
-        services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<FulfillmentOptions>>().Value);
+        // 配置节 Fulfillment；签名密钥为空时回退环境变量 GAMEFRAMEX_GAME_HTTP_SIGN_SECRET（缺省不发送）
+        services.AddSingleton(FulfillmentOptions.FromConfiguration(configuration));
         services.AddScoped<FulfillmentClient>();
         services.AddScoped<FulfillmentIntentService>();
         services.AddScoped<FulfillmentDispatcher>();

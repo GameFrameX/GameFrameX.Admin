@@ -468,7 +468,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 #pragma warning disable CS8625 // 测试桩：默认未配置 Google 购买验证服务，模拟 null 结果
         // 回调内联发货与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
-        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
         return new GamePlayerOrderController(
             db.Repository<GameOrderEntity>(),
             db.Repository<GameRoleEntity>(),
@@ -1193,7 +1193,7 @@ internal sealed class CallbackGameServerHandler : DelegatingHandler
     internal static FulfillmentDispatcher CreateDispatcher(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider? clock = null)
     {
         var effectiveClock = clock ?? TimeProvider.System;
-        return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), effectiveClock,
+        return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), effectiveClock,
             new FulfillmentIntentService(db.MainDb, effectiveClock));
     }
 

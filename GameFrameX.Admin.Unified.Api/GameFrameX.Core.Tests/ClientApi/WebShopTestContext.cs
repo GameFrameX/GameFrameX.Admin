@@ -45,7 +45,7 @@ internal static class WebShopTestContext
     /// <summary>与 Client.Api 注册同构的投递器：回调内联投递与后台领取共用同一时钟与假游戏服。</summary>
     public static FulfillmentDispatcher CreateDispatcher(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider clock, FulfillmentIntentService intents, FulfillmentOptions? options = null)
     {
-        return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), options ?? new FulfillmentOptions(), clock, intents);
+        return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), options ?? new FulfillmentOptions(), clock, intents);
     }
 
     /// <summary>统一支付确认事务核心（Client.Api 注册同构）。</summary>

@@ -9,6 +9,7 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Json;
 using SqlSugar;
+using System.Text.Json;
 
 namespace GameFrameX.Core.Tests.GameOrder;
 
@@ -121,6 +122,49 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
         Assert.Equal("target-invalid", ledger.FailureReason);
         Assert.Equal(OrderStatusEnum.NotShipped, (await OrderAsync()).Status);
+        Assert.Equal(0, _gameServer.GrantCalls);
+    }
+
+    [Fact]
+    public async Task DeliverAsync_TypedGrantSpecWithoutRewards_DeliversEmptyItemsWithGrantSpecAndTransactionFields()
+    {
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
+        {
+            RoleId = RoleId, Sku = 30001, Amount = 100, IsNeedPay = true, GrantKind = FulfillmentItems.TypedGrantKind,
+            RewardsItem = new List<PropertyItemResponse>(),
+        });
+        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
+
+        var result = await _dispatcher.DeliverAsync(OrderId);
+
+        Assert.True(result.IsSettled);
+        Assert.Equal(1, _gameServer.GrantCalls);
+        using var body = JsonDocument.Parse(_gameServer.SeenBodies.Last());
+        var root = body.RootElement;
+        Assert.Empty(root.GetProperty("Items").EnumerateArray());
+        Assert.Equal(content, root.GetProperty("GrantSpec").GetString());
+        Assert.Equal("txn-7001", root.GetProperty("TransactionReference").GetString());
+        Assert.True(root.GetProperty("PaidAt").GetInt64() > 0);
+    }
+
+    [Fact]
+    public async Task DeliverAsync_EmptyRewardsWithoutTypedKind_ReviewsGrantSpecInvalid()
+    {
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
+        {
+            RoleId = RoleId, Sku = 30001, Amount = 100, IsNeedPay = true,
+            RewardsItem = new List<PropertyItemResponse>(),
+        });
+        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
+
+        var result = await _dispatcher.DeliverAsync(OrderId);
+
+        Assert.Equal(FulfillmentOutcome.Review, result.Outcome);
+        var ledger = await PurchaseAsync();
+        Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
+        Assert.Equal(FulfillmentReasons.GrantSpecInvalid, ledger.FailureReason);
         Assert.Equal(0, _gameServer.GrantCalls);
     }
 
@@ -542,7 +586,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
 
     private FulfillmentDispatcher CreateDispatcher(FakeGameServerHandler gameServer)
     {
-        return new FulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(gameServer)), new FulfillmentOptions(), _clock, _intents);
+        return new FulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(gameServer), FulfillmentTestOptions.Signed), new FulfillmentOptions(), _clock, _intents);
     }
 
     private Task<GameOrderEntity> OrderAsync() => _db.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == OrderId);

@@ -42,6 +42,9 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
 
     public List<Dictionary<int, long>> SeenItems { get; } = new();
 
+    /// <summary>收到的请求体原文（按到达顺序）：用于复核发货请求的字段与签名。</summary>
+    public List<string> SeenBodies { get; } = new();
+
     /// <summary>
     /// 假游戏服是否按意图键幂等：true（缺省）是 FUL-DERIVE-05 落地后的目标形态，同键重投返回同一回执、不重复发放；
     /// false 模拟真实游戏服现状（无按键幂等、无回执查询），每次投递都会实际发放并生成新回执，核对永远查不到。
@@ -124,6 +127,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
         using (var document = JsonDocument.Parse(request.Content == null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken)))
         {
             var root = document.RootElement;
+            SeenBodies.Add(root.GetRawText());
             var key = ReadString(root, "idempotencyKey");
             var orderId = ReadString(root, "orderId");
             SeenKeys.Add(key);

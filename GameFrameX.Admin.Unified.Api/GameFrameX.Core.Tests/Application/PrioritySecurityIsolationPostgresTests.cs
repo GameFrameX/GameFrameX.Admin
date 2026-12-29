@@ -660,7 +660,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
             Database.Db.CodeFirst.InitTables(typeof(GameUserEntity).Assembly.GetTypes().Where(t => t.GetCustomAttributes(typeof(SugarTable), false).Length > 0).ToArray());
             services.AddHttpClient();
             services.AddSingleton(TimeProvider.System);
-            services.AddSingleton<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentOptions>();
+            services.AddSingleton(GameFrameX.Core.Tests.ClientApi.FulfillmentTestOptions.Signed);
             services.AddScoped<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentClient>();
             services.AddScoped<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentIntentService>();
             services.AddScoped<GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher>();

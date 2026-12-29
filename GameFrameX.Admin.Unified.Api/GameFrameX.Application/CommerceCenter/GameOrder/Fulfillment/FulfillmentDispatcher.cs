@@ -350,11 +350,11 @@ public sealed class FulfillmentDispatcher
         ledger.LastAttemptAt = now;
         ledger.LastAttemptLease = attemptLease;
         ledger.FirstAttemptAt = ledger.FirstAttemptAt == 0 ? now : ledger.FirstAttemptAt;
-        var response = ledger.Type == FulfillmentTypeEnum.Refund
+        var isRefund = ledger.Type == FulfillmentTypeEnum.Refund;
+        var response = isRefund
             ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.RoleId, preparation.Items), cancellationToken)
-            : await _client.GrantAsync(preparation.Area!, BuildGrantRequest(ledger, order, preparation.RoleId, preparation.Items), cancellationToken);
-        return await ApplyVerdictAsync(ledger, order, response, workerId, now,
-            ledger.Type == FulfillmentTypeEnum.Refund ? FulfillmentOperation.Revoke : FulfillmentOperation.Grant);
+            : await _client.GrantAsync(preparation.Area!, await BuildGrantRequestAsync(ledger, order, preparation.RoleId, preparation.Items), cancellationToken);
+        return await ApplyVerdictAsync(ledger, order, response, workerId, now, isRefund ? FulfillmentOperation.Revoke : FulfillmentOperation.Grant);
     }
 
     /// <summary>
@@ -824,8 +824,14 @@ public sealed class FulfillmentDispatcher
         return await _db.Queryable<GameOrderFulfillmentEntity>().Where(row => row.Id == ledgerId).FirstAsync();
     }
 
-    private static PlayerSendItemRequest BuildGrantRequest(GameOrderFulfillmentEntity ledger, GameOrderEntity order, long roleId, List<PropertyItemResponse> items)
+    /// <summary>
+    /// 发放请求：类型化发放规格原样带 GrantSpec；渠道交易号与支付时间取订单的已确认渠道流水（前置门已保证采购意图存在；缺失时为空 / 0）。
+    /// </summary>
+    private async Task<PlayerSendItemRequest> BuildGrantRequestAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, long roleId, List<PropertyItemResponse> items)
     {
+        var transaction = await _db.Queryable<GameOrderChannelTransactionEntity>()
+            .Where(row => row.OrderId == order.Id && row.Result == ChannelTransactionResult.Confirmed)
+            .FirstAsync();
         return new PlayerSendItemRequest
         {
             IdempotencyKey = ledger.IdempotencyKey,
@@ -843,6 +849,9 @@ public sealed class FulfillmentDispatcher
             PayChannel = order.PayChannel ?? string.Empty,
             Platform = order.Platform ?? string.Empty,
             IsSandbox = order.IsSandbox == true,
+            GrantSpec = order.Content ?? string.Empty,
+            PaidAt = transaction?.PaidAt ?? 0,
+            TransactionReference = transaction?.ProviderTransactionId ?? string.Empty,
         };
     }
 

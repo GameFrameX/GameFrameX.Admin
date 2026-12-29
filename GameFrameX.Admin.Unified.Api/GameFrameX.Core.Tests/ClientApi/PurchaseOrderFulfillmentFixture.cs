@@ -41,7 +41,7 @@ internal sealed class PurchaseOrderFulfillmentFixture : IDisposable
         fixture.GameServer = new FakeGameServerHandler(fixture.Clock);
         fixture.Intents = new FulfillmentIntentService(fixture.Db.MainDb, fixture.Clock);
         fixture.Dispatcher = new FulfillmentDispatcher(fixture.Db.MainDb,
-            new FulfillmentClient(new ClientApiTestHttpClientFactory(fixture.GameServer)), options, fixture.Clock, fixture.Intents);
+            new FulfillmentClient(new ClientApiTestHttpClientFactory(fixture.GameServer), FulfillmentTestOptions.Signed), options, fixture.Clock, fixture.Intents);
         fixture.Refunds = new FulfillmentRefundService(fixture.Db.MainDb, fixture.Intents, fixture.Dispatcher, fixture.Clock);
         fixture.Reconciliation = new FulfillmentReconciliationService(fixture.Db.MainDb, fixture.Intents, fixture.Clock);
         await PurchaseOrderTestContext.SeedAsync(fixture.Db);

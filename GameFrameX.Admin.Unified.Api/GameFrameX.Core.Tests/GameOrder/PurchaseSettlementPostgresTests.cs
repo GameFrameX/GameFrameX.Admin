@@ -132,8 +132,8 @@ public sealed class PurchaseSettlementPostgresTests
             GameServer = new FakeGameServerHandler(Clock);
             Intents = new FulfillmentIntentService(Db, Clock);
             var options = new FulfillmentOptions();
-            Inline = new FulfillmentDispatcher(Db, new FulfillmentClient(new ClientApiTestHttpClientFactory(GameServer)), options, Clock, Intents);
-            Recovery = new FulfillmentDispatcher(Db, new FulfillmentClient(new ClientApiTestHttpClientFactory(GameServer)), options, Clock, Intents);
+            Inline = new FulfillmentDispatcher(Db, new FulfillmentClient(new ClientApiTestHttpClientFactory(GameServer), FulfillmentTestOptions.Signed), options, Clock, Intents);
+            Recovery = new FulfillmentDispatcher(Db, new FulfillmentClient(new ClientApiTestHttpClientFactory(GameServer), FulfillmentTestOptions.Signed), options, Clock, Intents);
             Refunds = new FulfillmentRefundService(Db, Intents, Inline, Clock);
         }
 

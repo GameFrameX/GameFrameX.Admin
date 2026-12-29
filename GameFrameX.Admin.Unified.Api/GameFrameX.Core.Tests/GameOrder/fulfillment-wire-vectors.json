@@ -1,0 +1,27 @@
+{
+ "secret": "test-secret-not-for-production-0123456789abcdef",
+ "valueRendering": "JsonElement.ToString() on .NET 10: string raw, number raw text, bool True/False, null empty, array/object raw JSON text",
+ "vectors": [
+  {
+   "command": "req_player_send_item",
+   "bodyWithoutSign": "{\"ApplicationId\":12001,\"AreaId\":901,\"OrderId\":\"KC20261229000001\",\"AccountId\":\"1001\",\"PlayerId\":2001,\"IdempotencyKey\":\"purchase:12001:KC20261229000001\",\"IsRecharge\":true,\"ProductId\":100003,\"Items\":[],\"GrantDigest\":\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\"Amount\":600,\"Channel\":\"wechatminigame\",\"PayChannel\":\"wechatminigame\",\"Platform\":\"android\",\"IsSandbox\":true,\"GrantSpec\":\"{\\\"currencyAmount\\\":160,\\\"currencyId\\\":\\\"Gem\\\",\\\"grantKind\\\":\\\"typed\\\",\\\"rewardType\\\":\\\"offerCurrency\\\"}\",\"PaidAt\":1766966400,\"TransactionReference\":\"wx-txn-0001\",\"timestamp\":\"1766966400\",\"nonce\":\"0123456789abcdef0123456789abcdef\"}",
+   "body": "{\"ApplicationId\":12001,\"AreaId\":901,\"OrderId\":\"KC20261229000001\",\"AccountId\":\"1001\",\"PlayerId\":2001,\"IdempotencyKey\":\"purchase:12001:KC20261229000001\",\"IsRecharge\":true,\"ProductId\":100003,\"Items\":[],\"GrantDigest\":\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\"Amount\":600,\"Channel\":\"wechatminigame\",\"PayChannel\":\"wechatminigame\",\"Platform\":\"android\",\"IsSandbox\":true,\"GrantSpec\":\"{\\\"currencyAmount\\\":160,\\\"currencyId\\\":\\\"Gem\\\",\\\"grantKind\\\":\\\"typed\\\",\\\"rewardType\\\":\\\"offerCurrency\\\"}\",\"PaidAt\":1766966400,\"TransactionReference\":\"wx-txn-0001\",\"timestamp\":\"1766966400\",\"nonce\":\"0123456789abcdef0123456789abcdef\",\"sign\":\"AxGmwzzUQh+0zb7tZWWSMvdIippMosB9XRqBFnwOhUI=\"}",
+   "canonical": "req_player_send_item\n1766966400\n0123456789abcdef0123456789abcdef\nAccountId=1001\nAmount=600\nApplicationId=12001\nAreaId=901\nChannel=wechatminigame\nGrantDigest=4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\nGrantSpec={\"currencyAmount\":160,\"currencyId\":\"Gem\",\"grantKind\":\"typed\",\"rewardType\":\"offerCurrency\"}\nIdempotencyKey=purchase:12001:KC20261229000001\nIsRecharge=True\nIsSandbox=True\nItems=[]\nOrderId=KC20261229000001\nPaidAt=1766966400\nPayChannel=wechatminigame\nPlatform=android\nPlayerId=2001\nProductId=100003\nTransactionReference=wx-txn-0001",
+   "sign": "AxGmwzzUQh+0zb7tZWWSMvdIippMosB9XRqBFnwOhUI="
+  },
+  {
+   "command": "query_player_send_item",
+   "bodyWithoutSign": "{\"IdempotencyKey\":\"purchase:12001:KC20261229000001\",\"OrderId\":\"KC20261229000001\",\"PlayerId\":2001,\"GrantDigest\":\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\"timestamp\":\"1766966400\",\"nonce\":\"89abcdef0123456789abcdef01234567\"}",
+   "body": "{\"IdempotencyKey\":\"purchase:12001:KC20261229000001\",\"OrderId\":\"KC20261229000001\",\"PlayerId\":2001,\"GrantDigest\":\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\"timestamp\":\"1766966400\",\"nonce\":\"89abcdef0123456789abcdef01234567\",\"sign\":\"YOQAkpzQo5Vx5bB2FUWF+xEB7xQiciaw/f76xzW8jPs=\"}",
+   "canonical": "query_player_send_item\n1766966400\n89abcdef0123456789abcdef01234567\nGrantDigest=4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\nIdempotencyKey=purchase:12001:KC20261229000001\nOrderId=KC20261229000001\nPlayerId=2001",
+   "sign": "YOQAkpzQo5Vx5bB2FUWF+xEB7xQiciaw/f76xzW8jPs="
+  },
+  {
+   "command": "req_player_refund_order",
+   "bodyWithoutSign": "{\"IdempotencyKey\":\"refund:12001:KC20261229000001\",\"ApplicationId\":12001,\"AreaId\":901,\"AccountId\":\"1001\",\"RoleId\":2001,\"IsRecharge\":true,\"ProductId\":100003,\"OrderId\":\"KC20261229000001\",\"Items\":[],\"GrantDigest\":\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\"Amount\":600,\"Channel\":\"wechatminigame\",\"PayChannel\":\"wechatminigame\",\"Platform\":\"android\",\"IsSandbox\":true,\"Reason\":\"user-request\",\"timestamp\":\"1766966400\",\"nonce\":\"fedcba9876543210fedcba9876543210\"}",
+   "body": "{\"IdempotencyKey\":\"refund:12001:KC20261229000001\",\"ApplicationId\":12001,\"AreaId\":901,\"AccountId\":\"1001\",\"RoleId\":2001,\"IsRecharge\":true,\"ProductId\":100003,\"OrderId\":\"KC20261229000001\",\"Items\":[],\"GrantDigest\":\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\"Amount\":600,\"Channel\":\"wechatminigame\",\"PayChannel\":\"wechatminigame\",\"Platform\":\"android\",\"IsSandbox\":true,\"Reason\":\"user-request\",\"timestamp\":\"1766966400\",\"nonce\":\"fedcba9876543210fedcba9876543210\",\"sign\":\"Nku7tjzXmv0PZn+CjLl4kce5I47FWr4KF0YuUwmXBR0=\"}",
+   "canonical": "req_player_refund_order\n1766966400\nfedcba9876543210fedcba9876543210\nAccountId=1001\nAmount=600\nApplicationId=12001\nAreaId=901\nChannel=wechatminigame\nGrantDigest=4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\nIdempotencyKey=refund:12001:KC20261229000001\nIsRecharge=True\nIsSandbox=True\nItems=[]\nOrderId=KC20261229000001\nPayChannel=wechatminigame\nPlatform=android\nProductId=100003\nReason=user-request\nRoleId=2001",
+   "sign": "Nku7tjzXmv0PZn+CjLl4kce5I47FWr4KF0YuUwmXBR0="
+  }
+ ]
+}

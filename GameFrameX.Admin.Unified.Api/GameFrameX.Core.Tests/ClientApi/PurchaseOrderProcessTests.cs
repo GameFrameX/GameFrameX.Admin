@@ -160,6 +160,6 @@ public sealed class PurchaseOrderProcessTests
     private static FulfillmentDispatcher NewNode(PurchaseOrderFulfillmentFixture fixture)
     {
         return new FulfillmentDispatcher(fixture.Db.MainDb,
-            new FulfillmentClient(new ClientApiTestHttpClientFactory(fixture.GameServer)), fixture.Options, fixture.Clock, fixture.Intents);
+            new FulfillmentClient(new ClientApiTestHttpClientFactory(fixture.GameServer), FulfillmentTestOptions.Signed), fixture.Options, fixture.Clock, fixture.Intents);
     }
 }

@@ -36,6 +36,11 @@ public sealed class PlayerCreateOrderResponse
     public List<PropertyItemResponse> RewardsItem { get; set; } = new();
 
     /// <summary>
+    /// 发放类型：<c>typed</c> 表示类型化发放（道具由 GrantSpec 规格在游戏服目录中定位，RewardsItem 允许为空）；其他值为通用背包发放。
+    /// </summary>
+    public string GrantKind { get; set; } = string.Empty;
+
+    /// <summary>
     /// 最大购买次数
     /// </summary>
     public int MaxBuyCount { get; set; }

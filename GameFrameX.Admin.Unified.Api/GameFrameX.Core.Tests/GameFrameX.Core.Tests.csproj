@@ -35,6 +35,7 @@
     <ItemGroup>
         <Using Include="Xunit" />
         <None Update="JsonMigration/HistoricalPaymentBytes.txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="GameOrder/fulfillment-wire-vectors.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

@@ -72,7 +72,7 @@ public sealed class WebShopFulfillmentTests
         using var fresh = fixture.Db.MainDb.CopyNew();
         var persisted = await fresh.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == ledger.Id);
         Assert.Single(JsonHelper.Deserialize<Dictionary<string, string>>(persisted.ConsumedNegativeReceipts!)!);
-        var restarted = new FulfillmentDispatcher(fresh, new FulfillmentClient(new ClientApiTestHttpClientFactory(server)),
+        var restarted = new FulfillmentDispatcher(fresh, new FulfillmentClient(new ClientApiTestHttpClientFactory(server), FulfillmentTestOptions.Signed),
             new FulfillmentOptions(), fixture.Clock, new FulfillmentIntentService(fresh, fixture.Clock));
         await restarted.ReconcileAsync(ledger.Id, "replay");
         await dispatcher.RetryManuallyAsync(ledger.Id);

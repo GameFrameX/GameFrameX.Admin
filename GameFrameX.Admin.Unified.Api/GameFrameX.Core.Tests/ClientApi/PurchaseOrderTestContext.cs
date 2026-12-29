@@ -146,7 +146,7 @@ internal static class PurchaseOrderTestContext
         // 控制器与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var effectiveClock = clock ?? TimeProvider.System;
         var intents = new FulfillmentIntentService(db.MainDb, effectiveClock);
-        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), effectiveClock, intents);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), effectiveClock, intents);
         var controller = new GamePlayerOrderController(
             db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false),
             dispatcher,

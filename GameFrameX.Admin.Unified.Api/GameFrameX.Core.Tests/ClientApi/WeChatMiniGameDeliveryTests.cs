@@ -352,7 +352,7 @@ public sealed class WeChatMiniGameDeliveryTests
         // 回调内联投递与后台循环共用同一账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var handler = gameServer ?? new ClientApiRecordingHttpHandler();
         var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
-        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler)), new FulfillmentOptions(), TimeProvider.System, intents);
+        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
         return new GamePlayerOrderController(db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false), dispatcher,
             new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System), null!, null!, null!, Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(),
             Microsoft.Extensions.Options.Options.Create(new PurchaseOrderContractOptions()), TimeProvider.System, new ClientApiTestHttpClientFactory(handler),

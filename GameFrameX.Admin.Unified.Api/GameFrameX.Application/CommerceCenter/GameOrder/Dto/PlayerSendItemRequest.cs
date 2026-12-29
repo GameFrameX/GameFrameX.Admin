@@ -49,4 +49,13 @@ public sealed class PlayerSendItemRequest
 
     /// <summary>是否沙盒发放。</summary>
     public bool IsSandbox { get; set; }
+
+    /// <summary>类型化发放规格：订单 Content 原文（通用背包发放可为空）。含 <c>grantKind:"typed"</c> 时游戏服按规格 + ProductId + Amount 定位目录条目。</summary>
+    public string GrantSpec { get; set; } = string.Empty;
+
+    /// <summary>支付完成或 Admin 观测到支付的 Unix 秒；未知为 0。</summary>
+    public long PaidAt { get; set; }
+
+    /// <summary>渠道交易号（已确认的渠道流水）。</summary>
+    public string TransactionReference { get; set; } = string.Empty;
 }

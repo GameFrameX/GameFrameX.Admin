@@ -38,7 +38,7 @@ public sealed class PurchaseRecoveryPostgresTests
                 var clock = new MutableTimeProvider(1_800_000_000);
                 var gameServer = new FakeGameServerHandler(clock);
                 var intents = new FulfillmentIntentService(db, clock);
-                var dispatcher = new FulfillmentDispatcher(db, new FulfillmentClient(new ClientApiTestHttpClientFactory(gameServer)), new FulfillmentOptions(), clock, intents);
+                var dispatcher = new FulfillmentDispatcher(db, new FulfillmentClient(new ClientApiTestHttpClientFactory(gameServer), FulfillmentTestOptions.Signed), new FulfillmentOptions(), clock, intents);
                 const long orderId = 7001;
                 await FulfillmentTestSeed.SeedAsync(db, orderId);
                 var expectedGrants = 1;
