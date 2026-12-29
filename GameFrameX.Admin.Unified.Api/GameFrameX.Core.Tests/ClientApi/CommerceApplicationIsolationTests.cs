@@ -62,14 +62,14 @@ public sealed class CommerceApplicationIsolationTests
             Assert.Equal(2002, bOrder.AreaId);
             Assert.Equal("3002", bOrder.PlayerId);
             Assert.Equal(60, Data(await b.Verify(new() { UserId = User, PackageId = ForeignPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
-            Assert.NotEqual(0, Code(await b.Report(new() { UserId = User, PackageId = ForeignPackage, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 1 })));
+            Assert.NotEqual(0, Code(await b.Report(new() { UserId = User, PackageId = ForeignPackage, OrderId = id, PayChannel = 7, ProductId = "9001", RealMoney = 1 })));
             Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == id).Status);
             Assert.Equal(0, Data(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
             Assert.Equal(0, Data(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
             Assert.Equal(1, verifier.Calls);
             Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
-            Assert.NotEqual(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, ProductId = "gold", RealMoney = 650 })));
-            Assert.Equal(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, PayChannel = 7, ProductId = "gold", RealMoney = 650, Currency = "CNY" })));
+            Assert.NotEqual(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, ProductId = "9001", RealMoney = 650 })));
+            Assert.Equal(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, PayChannel = 7, ProductId = "9001", RealMoney = 650, Currency = "CNY" })));
             Assert.Equal(OrderStatusEnum.Shipped, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == id).Status);
             Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single(x => x.OrderId == bId).Status);
         }
@@ -275,7 +275,7 @@ public sealed class CommerceApplicationIsolationTests
                     var replay = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
                     Assert.Equal(0, ClientApiResultReader.Data(replay.Root).GetProperty("rcode").GetInt32());
                     Assert.Equal(1, verifier.Calls);
-                    var report = await Send("Report", new { UserId = User, PackageId = OwnPackage, OrderId = orderId, PayChannel = 7, RealMoney = 650, ProductId = "gold", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
+                    var report = await Send("Report", new { UserId = User, PackageId = OwnPackage, OrderId = orderId, PayChannel = 7, RealMoney = 650, ProductId = "9001", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
                     Assert.Equal(0, ClientApiResultReader.Code(report.Root));
                     Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GameOrderEntity>().Single().ApplicationId);
                     Assert.Null(db.MainDb.Queryable<GameOrderEntity>().Single().RealMoney);
@@ -632,8 +632,8 @@ public sealed class CommerceApplicationIsolationTests
     {
         var own = packageId == OwnPackage;
         var order = database.SeedOrder(packageId, own ? 3001 : 3002, own ? 2001 : 2002, channel.ToString(),
-            amount: 650, sku: 9001, packageId: packageId);
-        database.MainDb.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity { AccountId = User.ToString(), ProductId = "gold" })
+            amount: 650, productId: "9001", packageId: packageId);
+        database.MainDb.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity { AccountId = User.ToString() })
             .Where(row => row.Id == order.Id).ExecuteCommand();
         return order.OrderId;
     }
@@ -658,7 +658,7 @@ public sealed class CommerceApplicationIsolationTests
             Calls++;
             if (BeforeReturn != null) { await BeforeReturn(); }
             if (Result != null) { return Result; }
-            var receipt = GamePayVerifyResponse.Succeeded("provider-" + order.OrderId, "gold", "{}");
+            var receipt = GamePayVerifyResponse.Succeeded("provider-" + order.OrderId, "9001", "{}");
             receipt.PaidAmount = 6.50m;
             receipt.Currency = "CNY";
             return receipt;
@@ -677,7 +677,7 @@ public sealed class CommerceApplicationIsolationTests
         var id = SeedReceiptOrder(db, OwnPackage);
         db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Currency == "USD").Where(row => row.OrderId == id).ExecuteCommand();
         Assert.NotEqual(0, Code(await controller.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id,
-            PayChannel = 7, ProductId = "gold", RealMoney = amount, Currency = currency })));
+            PayChannel = 7, ProductId = "9001", RealMoney = amount, Currency = currency })));
         Assert.Equal("USD", db.MainDb.Queryable<GameOrderEntity>().Single().Currency);
         Assert.Empty(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
         Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
@@ -703,7 +703,7 @@ public sealed class CommerceApplicationIsolationTests
         using var db = Graph();
         var controller = Pay(db, db.TestApplication.Id, OwnPackage);
         var id = SeedReceiptOrder(db, OwnPackage);
-        var verifier = new ReceiptVerifier { Result = GamePayVerifyResponse.Succeeded("receipt", "gold", "{}") };
+        var verifier = new ReceiptVerifier { Result = GamePayVerifyResponse.Succeeded("receipt", "9001", "{}") };
         await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier);
         Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
         Assert.Empty(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
@@ -720,7 +720,7 @@ public sealed class CommerceApplicationIsolationTests
         var controller = Pay(db, db.TestApplication.Id, OwnPackage);
         var id = SeedReceiptOrder(db, OwnPackage);
         db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Currency == "USD").Where(row => row.OrderId == id).ExecuteCommand();
-        var receipt = GamePayVerifyResponse.Succeeded("receipt", "gold", "{}");
+        var receipt = GamePayVerifyResponse.Succeeded("receipt", "9001", "{}");
         receipt.PaidAmount = minor / 100m;
         receipt.Currency = currency;
         await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt });
@@ -800,12 +800,12 @@ public sealed class CommerceApplicationIsolationTests
         var controller = Pay(db, db.TestApplication.Id, OwnPackage);
         var id = SeedReceiptOrder(db, OwnPackage);
         db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Currency == "USD").Where(row => row.OrderId == id).ExecuteCommand();
-        var receipt = GamePayVerifyResponse.Succeeded("trade", "gold", "{}");
+        var receipt = GamePayVerifyResponse.Succeeded("trade", "9001", "{}");
         receipt.PaidAmount = 6.50m;
         receipt.Currency = "USD";
         Assert.Equal(0, (await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt })).Data!.Rcode);
         Assert.NotEqual(0, Code(await controller.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id,
-            PayChannel = 7, ProductId = "gold", RealMoney = 2, Currency = "EUR" })));
+            PayChannel = 7, ProductId = "9001", RealMoney = 2, Currency = "EUR" })));
         var order = db.MainDb.Queryable<GameOrderEntity>().Single();
         Assert.Equal("USD", order.Currency);
         Assert.Equal(650u, order.Amount);

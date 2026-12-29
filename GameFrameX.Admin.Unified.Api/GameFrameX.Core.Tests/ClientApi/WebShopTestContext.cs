@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GameWebShop;
@@ -86,7 +87,7 @@ internal static class WebShopTestContext
             OrderId = orderId,
             PlayerId = playerId,
             AreaId = areaId,
-            Sku = 5001,
+            ProductId = "5001",
             AccountId = accountId,
             Amount = 650,
             Status = status,
@@ -109,10 +110,10 @@ internal static class WebShopTestContext
         return JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
             RoleId = roleId,
-            Sku = 5001,
+            ProductId = "5001",
             Amount = 650,
             IsNeedPay = true,
-            RewardsItem = new List<PropertyItemResponse> { new() { Id = configId, ItemId = 11, Count = count, }, },
+            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse> { new() { Id = configId, ItemId = 11, Count = count, }, },
         });
     }
 
@@ -153,7 +154,7 @@ internal static class WebShopTestContext
 
     public static string ItemJson()
     {
-        return JsonHelper.Serialize(new[] { new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, }, });
+        return JsonHelper.Serialize(new[] { new GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, }, });
     }
 
     public static string ConfigJson(string notifyUrl = "https://client.example.test")

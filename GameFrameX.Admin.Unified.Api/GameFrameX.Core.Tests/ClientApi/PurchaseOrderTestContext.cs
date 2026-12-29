@@ -41,27 +41,27 @@ internal static class PurchaseOrderTestContext
     { ""productId"": ""100121"", ""offerKey"": ""offer_AdvancedBattlePass"", ""productType"": ""battlepassPremium"", ""priceTierId"": ""1014"",
       ""amountMinor"": 12800, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": false, ""oncePerSeason"": true,
       ""seasonRequired"": true, ""selectionKeys"": [], ""exclusivityGroup"": ""premiumBattlepass"", ""status"": ""onSale"",
-      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 9101, ""count"": 1, ""itemId"": 9101, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
+      ""grantSpec"": { ""roleId"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 9101, ""count"": 1, ""itemId"": 9101, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100122"", ""offerKey"": ""offer_AdvancedBattlePassAndLevels"", ""productType"": ""battlepassPremium"", ""priceTierId"": ""1018"",
       ""amountMinor"": 19800, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": false, ""oncePerSeason"": true,
       ""seasonRequired"": true, ""selectionKeys"": [], ""exclusivityGroup"": ""premiumBattlepass"", ""status"": ""onSale"",
-      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 9101, ""count"": 1, ""itemId"": 9101, ""star"": 0 }, { ""id"": 9102, ""count"": 7, ""itemId"": 9102, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
+      ""grantSpec"": { ""roleId"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 9101, ""count"": 1, ""itemId"": 9101, ""star"": 0 }, { ""id"": 9102, ""count"": 7, ""itemId"": 9102, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100001"", ""offerKey"": ""offer_Currency"", ""productType"": ""currency"", ""priceTierId"": ""1001"",
       ""amountMinor"": 600, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""onSale"",
-      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
+      ""grantSpec"": { ""roleId"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100200"", ""offerKey"": ""offer_OffSale"", ""productType"": ""currency"", ""priceTierId"": ""1001"",
       ""amountMinor"": 600, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""offSale"",
-      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
+      ""grantSpec"": { ""roleId"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100300"", ""offerKey"": ""offer_AmbiguousA"", ""productType"": ""currency"", ""priceTierId"": ""1001"",
       ""amountMinor"": 600, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""onSale"",
-      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
+      ""grantSpec"": { ""roleId"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 60, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } },
     { ""productId"": ""100300"", ""offerKey"": ""offer_AmbiguousB"", ""productType"": ""currency"", ""priceTierId"": ""1002"",
       ""amountMinor"": 1800, ""currency"": ""CNY"", ""channels"": [""wechatminigame""], ""repeatable"": true, ""oncePerSeason"": false,
       ""seasonRequired"": false, ""selectionKeys"": [], ""status"": ""onSale"",
-      ""grantSpec"": { ""roleId"": 0, ""sku"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 180, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } }
+      ""grantSpec"": { ""roleId"": 0, ""priceId"": 0, ""amount"": 0, ""isNeedPay"": false, ""rewardsItem"": [{ ""id"": 2, ""count"": 180, ""itemId"": 2, ""star"": 0 }], ""maxBuyCount"": 0, ""adventureSuffix"": """" } }
   ]
 }";
 

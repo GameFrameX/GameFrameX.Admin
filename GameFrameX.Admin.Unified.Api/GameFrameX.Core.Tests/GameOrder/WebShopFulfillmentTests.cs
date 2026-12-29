@@ -1,6 +1,6 @@
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GameWebShop;
-using GameFrameX.Client.Api.GameWebShop.Dto;
+using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
@@ -433,7 +433,7 @@ public sealed class WebShopFulfillmentTests
         {
             var legacy = JsonHelper.Serialize(new PlayerCreateOrderResponse
             {
-                RoleId = 3001, Sku = 5001, Amount = 650, IsNeedPay = true,
+                RoleId = 3001, ProductId = "5001", Amount = 650, IsNeedPay = true,
                 RewardsItem = new List<PropertyItemResponse> { new() { Id = 941500777, ItemId = 941500777, Count = 2, }, },
             });
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, verified: false)).OrderId;

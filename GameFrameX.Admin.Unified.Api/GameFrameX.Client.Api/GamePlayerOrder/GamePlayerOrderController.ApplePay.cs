@@ -162,10 +162,10 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                         }
 
-                        if (gameOrderEntity.Sku.ToString() != transactionInfo.ProductId)
+                        if (gameOrderEntity.ProductId != transactionInfo.ProductId)
                         {
                             Response.StatusCode = 400;
-                            LogHelper.Warning($"Apple交易商品不匹配 - orderId:{orderId}, sku:{gameOrderEntity.Sku}, productId:{transactionInfo.ProductId}");
+                            LogHelper.Warning($"Apple交易商品不匹配 - orderId:{orderId}, productId:{gameOrderEntity.ProductId}, transactionProductId:{transactionInfo.ProductId}");
                             return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
                         }
 

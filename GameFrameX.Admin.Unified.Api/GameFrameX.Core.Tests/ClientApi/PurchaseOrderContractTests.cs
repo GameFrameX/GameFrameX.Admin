@@ -379,7 +379,7 @@ public sealed class PurchaseOrderContractTests
             // 缺少不可变发放规格。
             await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 PurchaseOrderTestContext.CatalogContent.Replace(
-                    "\"grantSpec\": { \"roleId\": 0, \"sku\": 0, \"priceId\": 0, \"amount\": 0, \"isNeedPay\": false, \"rewardsItem\": [{ \"id\": 9101, \"count\": 1, \"itemId\": 9101, \"star\": 0 }], \"maxBuyCount\": 0, \"adventureSuffix\": \"\" }", "\"grantSpec\": null")));
+                    "\"grantSpec\": { \"roleId\": 0, \"priceId\": 0, \"amount\": 0, \"isNeedPay\": false, \"rewardsItem\": [{ \"id\": 9101, \"count\": 1, \"itemId\": 9101, \"star\": 0 }], \"maxBuyCount\": 0, \"adventureSuffix\": \"\" }", "\"grantSpec\": null")));
             // 非 ISO 三字母币种。
             await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 PurchaseOrderTestContext.CatalogContent.Replace("\"currency\": \"CNY\", \"channels\"", "\"currency\": \"人民币\", \"channels\"")));

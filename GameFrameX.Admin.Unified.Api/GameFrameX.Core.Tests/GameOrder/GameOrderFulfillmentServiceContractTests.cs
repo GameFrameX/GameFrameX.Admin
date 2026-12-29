@@ -46,7 +46,7 @@ public class GameOrderFulfillmentServiceContractTests
         Assert.Contains("ProviderTransactionId", props);
         Assert.Contains("Type", props);
         Assert.Contains("Status", props);
-        Assert.Contains("Sku", props);
+        Assert.Contains("ProductId", props);
         Assert.Contains("AccountId", props);
         Assert.Contains("OperatorId", props);
         Assert.Contains("CreateTimeRange", props);
@@ -122,7 +122,7 @@ public class GameOrderFulfillmentServiceContractTests
 
         Assert.Equal(new[]
         {
-            "Id", "OrderId", "PayChannel", "ProviderTransactionId", "Sku", "PlayerId", "AreaId", "AccountId", "Amount", "ItemsJson",
+            "Id", "OrderId", "PayChannel", "ProviderTransactionId", "ProductId", "PlayerId", "AreaId", "AccountId", "Amount", "ItemsJson",
             "Type", "Status", "IdempotencyKey", "FailureReason",
             "AttemptCount", "FirstAttemptAt", "NextRetryAt", "ReceiptId", "CommittedAt", "OperatorId",
             "IsEnabled", "CreatedTime", "CreatedName", "UpdateTime", "UpdatedName", "RowVersion",

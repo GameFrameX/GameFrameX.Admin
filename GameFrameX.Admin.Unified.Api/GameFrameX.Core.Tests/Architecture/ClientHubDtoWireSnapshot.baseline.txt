@@ -25,7 +25,6 @@ class|ActivityData,AdStatus,Badge,BadgeCount,BiSync,Board,Bundle,BundleMeta,Cach
 class|ActivityData,AdStatus,Badge,BadgeCount,BiSync,Board,Bundle,BundleMeta,CacheItem,CurrentChapter,CurrentTask,Energy,ForceSync,Frame,FrameCount,Icon,Inventory,Item,ItemUnlock,LocalRewards,MainTask,MainTaskMeta,Misc,Name,Notice,OrderChapterId,OrderGroupId,OrderMeta,Orders,Profile,Rcode,ReturnUser,Shop,ShopItem,Slot,SyncTime,Tutorial,User
 class|AdGroup,AdGroupId,AdId,Channel,ConfigEntries,DeviceModel,Exp,InstallId,Lang,NetworkName,Region,RequestId,RewardKeys,TrackerName,UserId,UserLevel,UserProgress,Version
 class|AdPackageId,IsTest,RoleId
-class|AdventureSuffix,Amount,IsNeedPay,MaxBuyCount,PriceId,RewardsItem,RoleId,Sku
 class|Algorithm,ExpireTime,Kid,NotBeforeTime,PublicKeyPem
 class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PlayerId,ProductId,Status,UpdatedAt
 class|AmountMinor,AreaId,CatalogVersion,Channel,Currency,Env,ExpiresAt,OfferKey,OrderId,PayPayload,PayPayloadExpiresAt,PlayerId,ProductId,Status,UpdatedAt

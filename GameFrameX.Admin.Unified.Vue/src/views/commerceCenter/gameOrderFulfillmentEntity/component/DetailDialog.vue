@@ -11,7 +11,7 @@
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.orderId')">{{ row.orderId }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.payChannel')">{{ row.payChannel }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.providerTransactionId')">{{ row.providerTransactionId || '-' }}</DetailItem>
-        <DetailItem :label="t('message.gameBusiness.orderFulfillment.sku')">{{ row.sku }}</DetailItem>
+        <DetailItem :label="t('message.gameBusiness.orderFulfillment.productId')">{{ row.productId || '-' }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.amountCents')">{{ row.amount }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.roleId')">{{ row.playerId }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.orderFulfillment.areaId')">{{ row.areaId }}</DetailItem>

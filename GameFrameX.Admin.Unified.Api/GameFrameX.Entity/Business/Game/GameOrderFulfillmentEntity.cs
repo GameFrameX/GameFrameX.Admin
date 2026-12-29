@@ -39,10 +39,10 @@ public class GameOrderFulfillmentEntity : EntityBasic
     public string ProviderTransactionId { get; set; } = null!;
 
     /// <summary>
-    /// 商品 Id，来自订单 Sku。
+    /// 商品编号，来自订单 ProductId（业务唯一编号，十进制字符串）。
     /// </summary>
-    [SugarColumn(ColumnDescription = "商品", DefaultValue = "0")]
-    public long Sku { get; set; }
+    [SugarColumn(ColumnDescription = "商品编号", Length = EntityStringLength.Length256, IsNullable = true)]
+    public string ProductId { get; set; } = null!;
 
     /// <summary>
     /// 角色 Id，来自订单。

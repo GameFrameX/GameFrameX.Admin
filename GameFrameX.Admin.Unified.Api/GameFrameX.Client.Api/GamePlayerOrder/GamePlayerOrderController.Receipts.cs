@@ -100,7 +100,7 @@ public partial class GamePlayerOrderController
     private async Task<HttpJsonResultData<OrderReceiptVerificationResponse>> DeliverReceiptOrderAsync(GameOrderEntity order)
     {
         // 无服务端奖励快照的历史流水只能待核对，禁止伪造已发货状态或从上报字段推断奖励。
-        if (order.Sku > 0)
+        if (!string.IsNullOrWhiteSpace(order.ProductId))
         {
             await SendOutGoods(order);
         }

@@ -271,7 +271,7 @@ public sealed class PurchaseOrderPaymentService
             { return PaymentRejectionReasons.CurrencyMismatch; }
         if (order.Amount != fact.AmountMinor)
             { return PaymentRejectionReasons.AmountMismatch; }
-        if (fact.ProductId != null && (order.ProductId ?? order.Sku.ToString(CultureInfo.InvariantCulture)) != fact.ProductId)
+        if (fact.ProductId != null && order.ProductId != fact.ProductId)
             { return PaymentRejectionReasons.ProductMismatch; }
         if (fact.PayerDigest != null && order.ChannelPayerDigest != fact.PayerDigest)
             { return PaymentRejectionReasons.PayerMismatch; }

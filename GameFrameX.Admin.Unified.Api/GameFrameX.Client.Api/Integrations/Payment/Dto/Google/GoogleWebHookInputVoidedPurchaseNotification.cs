@@ -16,7 +16,7 @@ public class GoogleWebHookInputVoidedPurchaseNotification
     public string OrderId { get; set; } = null!;
 
     /// <summary>
-    /// 商品SKU标识
+    /// Google RTDN 作废购买通知的商品 productId（外部渠道字段，仅边界映射）
     /// </summary>
     public string ProductId { get; set; } = null!;
 

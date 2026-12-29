@@ -104,7 +104,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                 transactionData = new AppleTransactionData
                 {
                     UserId = order.PlayerId,
-                    Sku = productId,
+                    ProductId = productId,
                     OrderId = order.OrderId,
                     ReceiptData = string.Empty,
                     TransactionId = request.TransactionId,
@@ -139,7 +139,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             Id = order.Id,
             PlayerId = order.PlayerId,
             AccountId = order.AccountId,
-            Sku = productId,
+            ProductId = productId,
             OrderId = order.OrderId,
             Country = order.Country ?? string.Empty,
             Amount = order.Amount,
@@ -155,7 +155,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                 {
                     return GamePayVerifyResponse.Rejected("缺少渠道交易号、实付金额或币种");
                 }
-                var verified = GamePayVerifyResponse.Succeeded(providerTransactionId, result.Output.Sku, JsonHelper.Serialize(result.Output, JsonSerializerOptions.Default));
+                var verified = GamePayVerifyResponse.Succeeded(providerTransactionId, result.Output.ProductId, JsonHelper.Serialize(result.Output, JsonSerializerOptions.Default));
                 verified.PaidAmount = result.Output.Amount;
                 verified.Currency = result.Output.Currency;
                 return verified;
@@ -220,13 +220,9 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     }
 
 
+    /// <summary>订单的商品编号：只读订单 ProductId（业务唯一编号），没有回退到其他字段。</summary>
     internal static string GetProductId(GameOrderEntity order)
     {
-        if (!string.IsNullOrWhiteSpace(order.ProductId))
-        {
-            return order.ProductId;
-        }
-
-        return order.Sku > 0 ? order.Sku.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        return order.ProductId ?? string.Empty;
     }
 }

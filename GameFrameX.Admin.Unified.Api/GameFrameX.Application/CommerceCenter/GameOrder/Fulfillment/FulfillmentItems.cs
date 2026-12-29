@@ -127,12 +127,28 @@ public static class FulfillmentItems
     /// <summary>区服必须存在、未删除、属于订单应用且配置了合法的游戏服 HTTP 根地址。</summary>
     public static async Task<GameAreaEntity> RequireAreaAsync(ISqlSugarClient database, GameOrderEntity order)
     {
+        return await FindGameServerAreaAsync(database, order)
+               ?? throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "区服不存在或未配置游戏服地址");
+    }
+
+    /// <summary>
+    /// 订单是否配置了游戏服：区服存在、未删除、属于订单应用且配置了合法的 HTTP 根地址。这是「会走数字游戏服协议」的唯一判别——
+    /// 只有满足该条件，投递器才会经 <see cref="FulfillmentClient"/> 发出 req_player_send_item / req_player_refund_order；
+    /// 无服业务或其他不走该协议的订单在这里返回 false，其 string 商品编号不做数字校验。
+    /// </summary>
+    public static async Task<bool> HasGameServerAsync(ISqlSugarClient database, GameOrderEntity order)
+    {
+        return await FindGameServerAreaAsync(database, order) != null;
+    }
+
+    private static async Task<GameAreaEntity?> FindGameServerAreaAsync(ISqlSugarClient database, GameOrderEntity order)
+    {
         var area = await database.Queryable<GameAreaEntity>().FirstAsync(row => row.Id == order.AreaId && row.ApplicationId == order.ApplicationId && row.ApplicationId > 0 && row.IsDeleted == false);
         if (area == null || string.IsNullOrWhiteSpace(area.HttpManageUrl)
             || !Uri.TryCreate(area.HttpManageUrl.Trim(), UriKind.Absolute, out var root)
             || (root.Scheme != Uri.UriSchemeHttp && root.Scheme != Uri.UriSchemeHttps))
         {
-            throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "区服不存在或未配置游戏服地址");
+            return null;
         }
 
         return area;

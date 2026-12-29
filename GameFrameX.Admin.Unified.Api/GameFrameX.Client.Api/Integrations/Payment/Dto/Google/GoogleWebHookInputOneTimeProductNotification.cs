@@ -24,7 +24,7 @@ public class GoogleWebHookInputOneTimeProductNotification
     public string PurchaseToken { get; set; } = null!;
 
     /// <summary>
-    /// 商品SKU标识
+    /// Google RTDN 一次性购买通知的商品 sku（外部渠道字段 sku，由 FoundationCamelCase 命名策略映射，不加显式映射）。外部渠道字段 sku，仅边界映射。
     /// </summary>
     public string Sku { get; set; } = null!;
 }

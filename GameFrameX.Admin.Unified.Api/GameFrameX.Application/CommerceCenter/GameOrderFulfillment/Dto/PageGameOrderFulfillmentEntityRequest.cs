@@ -40,9 +40,9 @@ public class PageGameOrderFulfillmentEntityRequest : BaseAreaPageRequest
     public FulfillmentStatusEnum? Status { get; set; }
 
     /// <summary>
-    /// 商品 Id。
+    /// 商品编号（等值匹配）。
     /// </summary>
-    public long? Sku { get; set; }
+    public string? ProductId { get; set; }
 
     /// <summary>
     /// 账号。

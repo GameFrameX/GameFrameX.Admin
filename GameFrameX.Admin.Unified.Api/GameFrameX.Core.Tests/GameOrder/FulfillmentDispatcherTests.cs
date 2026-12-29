@@ -131,7 +131,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
         var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
-            RoleId = RoleId, Sku = 30001, Amount = 100, IsNeedPay = true, GrantKind = FulfillmentItems.TypedGrantKind,
+            RoleId = RoleId, ProductId = "30001", Amount = 100, IsNeedPay = true, GrantKind = FulfillmentItems.TypedGrantKind,
             RewardsItem = new List<PropertyItemResponse>(),
         });
         await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
@@ -154,7 +154,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
         var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
-            RoleId = RoleId, Sku = 30001, Amount = 100, IsNeedPay = true,
+            RoleId = RoleId, ProductId = "30001", Amount = 100, IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse>(),
         });
         await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
@@ -636,14 +636,14 @@ internal static class FulfillmentTestSeed
 
         var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
-            RoleId = roleId, Sku = 30001, Amount = 100, IsNeedPay = true,
+            RoleId = roleId, ProductId = "30001", Amount = 100, IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
         });
         await db.Insertable(new GameOrderEntity
         {
             ApplicationId = applicationId, Id = orderId, CreatedId = 1, CreatedTime = now, CreatedName = "test", UpdateCount = 0, UpdateTime = now,
             UpdatedId = 1, UpdatedName = "test", IsDeleted = false, IsEnabled = true, DeleteTime = 0, DeletedId = 0, DeletedName = string.Empty, RowVersion = 0,
-            AreaId = orderAreaId ?? areaId, PlayerId = roleId.ToString(), Status = status, Amount = 100, Sku = 30001, OrderId = $"provider-{orderId}", AccountId = orderAccountId,
+            AreaId = orderAreaId ?? areaId, PlayerId = roleId.ToString(), Status = status, Amount = 100, ProductId = "30001", OrderId = $"provider-{orderId}", AccountId = orderAccountId,
             Channel = "channel", PayChannel = "google", Platform = "android", IsSandbox = isSandbox, IsDirectPurchase = isDirect, AdventureSuffix = string.Empty,
             RoleRegisterTime = now, AppleTransactionId = string.Empty, AppleOriginalTransactionId = string.Empty, AppleReceiptEnvironment = string.Empty, AppleVerifiedTime = now,
             ProviderTransactionId = providerTransactionId, PaidAt = now, Currency = "CNY",
@@ -662,7 +662,7 @@ internal static class FulfillmentTestSeed
     /// <summary>已验证奖励快照原文（与 <see cref="SeedAsync"/> 缺省角色一致），配合 <see cref="RewriteContentAsync"/> 把订单改回可发放内容。</summary>
     public static string Content { get; } = JsonHelper.Serialize(new PlayerCreateOrderResponse
     {
-        RoleId = 20001, Sku = 30001, Amount = 100, IsNeedPay = true,
+        RoleId = 20001, ProductId = "30001", Amount = 100, IsNeedPay = true,
         RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
     });
 

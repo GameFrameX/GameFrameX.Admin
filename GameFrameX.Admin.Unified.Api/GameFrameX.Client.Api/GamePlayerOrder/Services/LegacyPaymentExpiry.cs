@@ -64,7 +64,7 @@ internal sealed class LegacyPaymentExpiry
                 {
                     if (trade.ExternalId != external || trade.IsSandbox != (order.IsSandbox == true) || trade.User.Id != order.PlayerId ||
                         trade.Purchase.Items.Count != 1 ||
-                        trade.Purchase.Items[0].Sku != order.Sku.ToString(CultureInfo.InvariantCulture) || trade.Purchase.Items[0].Quantity != 1)
+                        trade.Purchase.Items[0].Sku != order.ProductId || trade.Purchase.Items[0].Quantity != 1)
                         { throw new InvalidOperationException("渠道交易不匹配"); }
                     if (TransactionManager.IsTransactionSuccessful(trade))
                     {

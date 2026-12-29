@@ -69,14 +69,14 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
             },
             OnlineTime = 600,
         })).ToString());
-        handler.SetJson("/game/api/req_player_create_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Client.Api.GameWebShop.Dto.PlayerCreateOrderResponse
+        handler.SetJson("/game/api/req_player_create_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
             RoleId = createdPlayerId,
-            Sku = 9001,
+            ProductId = "9001",
             PriceId = 3001,
             Amount = 650u,
             IsNeedPay = true,
-            RewardsItem = new List<GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, }, },
+            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, }, },
             MaxBuyCount = 1,
             AdventureSuffix = "main",
         })).ToString());

@@ -4,7 +4,7 @@ namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 
 /// <summary>
 /// 权益发货账本输出参数。投影字段与实体同名：
-/// 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
+/// 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/ProductId/PlayerId/AreaId/AccountId/Amount）与审计列。
 /// </summary>
 public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Game.GameOrderFulfillmentEntity>
 {
@@ -29,9 +29,9 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     public string ProviderTransactionId { get; set; } = null!;
 
     /// <summary>
-    /// 商品 Id，来自订单 Sku。
+    /// 商品编号，来自订单 ProductId（业务唯一编号，十进制字符串）。
     /// </summary>
-    public long Sku { get; set; }
+    public string ProductId { get; set; } = null!;
 
     /// <summary>
     /// 角色 Id，来自订单。

@@ -436,7 +436,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     private const string WebShopChannel = "网页支付";
 
     /// <summary>
-    /// Buy 校验全部通过后经统一建单核心预创建 Unpaid 订单：快照 RoleId/AreaId/Sku/实付金额（分）与发货道具列表（PlayerCreateOrderResponse 形状），
+    /// Buy 校验全部通过后经统一建单核心预创建 Unpaid 订单：快照 RoleId/AreaId/ProductId/实付金额（分）与发货道具列表（PlayerCreateOrderResponse 形状），
     /// 道具 Id 写游戏侧 ConfigId，并对将要原样写入 Content 的内容计算 SHA-256 作为建单方摘要（投递器据此辨识快照语义）。
     /// 回调按 out_trade_no 回读此单完成确认与发货，业务参数不取自回调；预创建失败抛 PurchaseOrderException，Buy 报错且不向网关提交。
     /// </summary>
@@ -455,7 +455,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             ApplicationId = shop.ApplicationId,
             SourcePackageId = input.PackageId,
             EffectivePackageId = input.PackageId,
-            Sku = input.Id,
+            // 商品编号 = 商城货架商品主键（GameWebShopEntity.Id）的十进制字符串：商城商品上没有游戏侧商品号字段，履约映射（账本与游戏服发货、退款报文）就用这个编号。
+            ProductId = input.Id.ToString(CultureInfo.InvariantCulture),
             AreaId = input.AreaId,
             OrderId = outTradeNo,
             PlayerId = input.RoleId.ToString(),

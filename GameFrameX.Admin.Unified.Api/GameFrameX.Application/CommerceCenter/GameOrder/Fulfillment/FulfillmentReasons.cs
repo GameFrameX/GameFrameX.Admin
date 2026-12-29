@@ -30,6 +30,9 @@ public static class FulfillmentReasons
     /// <summary>投递前置门失败：退款扣除时订单已不在已发货状态。请求从未发往游戏服，可重投。</summary>
     public const string RefundStateChanged = "refund-state-changed";
 
+    /// <summary>投递前置门失败：订单商品编号不是规范正整数，无法无损转换为数字游戏服协议的正 long ProductId，意图在占位时即落为待人工，请求从未发往游戏服。可重投（修正订单商品编号后）。</summary>
+    public const string InvalidProductId = "invalid-product-id";
+
     /// <summary>游戏服明确拒绝且未发放，处于退避重投中（Pending）。可重投。</summary>
     public const string Rejected = "rejected";
 
@@ -63,7 +66,7 @@ public static class FulfillmentReasons
     /// <summary>待人工（Review）且允许人工补发的原因：投递前置门失败与明确拒绝耗尽。</summary>
     public static readonly IReadOnlySet<string> RedeliverableReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        PaymentUnverified, TargetInvalid, GrantSpecInvalid, GrantSpecUnverified, OrderNotPaid, RefundStateChanged, RetryExhausted,
+        PaymentUnverified, TargetInvalid, GrantSpecInvalid, GrantSpecUnverified, OrderNotPaid, RefundStateChanged, InvalidProductId, RetryExhausted,
     };
 
     /// <summary>待人工（Review）且结果不明、只允许核对的原因。</summary>

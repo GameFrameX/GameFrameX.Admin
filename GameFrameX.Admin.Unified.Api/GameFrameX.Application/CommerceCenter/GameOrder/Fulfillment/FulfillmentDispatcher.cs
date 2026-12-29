@@ -352,14 +352,16 @@ public sealed class FulfillmentDispatcher
         ledger.FirstAttemptAt = ledger.FirstAttemptAt == 0 ? now : ledger.FirstAttemptAt;
         var isRefund = ledger.Type == FulfillmentTypeEnum.Refund;
         var response = isRefund
-            ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.RoleId, preparation.Items), cancellationToken)
-            : await _client.GrantAsync(preparation.Area!, await BuildGrantRequestAsync(ledger, order, preparation.RoleId, preparation.Items), cancellationToken);
+            ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.RoleId, preparation.ProductId, preparation.Items), cancellationToken)
+            : await _client.GrantAsync(preparation.Area!, await BuildGrantRequestAsync(ledger, order, preparation.RoleId, preparation.ProductId, preparation.Items), cancellationToken);
         return await ApplyVerdictAsync(ledger, order, response, workerId, now, isRefund ? FulfillmentOperation.Revoke : FulfillmentOperation.Grant);
     }
 
     /// <summary>
     /// 投递前置门与目标解析，后台领取、内联投递与人工核对共用一条规则。结果不明的行（待核对、投递中、超时未查到回执）
     /// 在核对阶段前置门失败时，仍无法确认请求是否已到达游戏服，只写 outcome-unknown，绝不写成可重投的原因。
+    /// 商品编号在区服确认配置了游戏服之后校验：走数字协议的报文 ProductId 必须由订单编号无损转换（兜底校验，意图占位时已先行校验），
+    /// 不满足即转人工且不发出任何请求；无服订单在此之前已按 target-invalid 转人工，其 string 商品编号不做数字校验。
     /// </summary>
     private async Task<Preparation> PrepareAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, string workerId, bool unknownBefore)
     {
@@ -368,13 +370,18 @@ public sealed class FulfillmentDispatcher
             var delivered = await RequireDeliverableAsync(order, ledger);
             if (delivered != null)
             {
-                return new Preparation(null, 0, new List<PropertyItemResponse>(), delivered);
+                return new Preparation(null, 0, new List<PropertyItemResponse>(), delivered, 0);
             }
 
             var area = await FulfillmentItems.RequireAreaAsync(_db, order);
+            if (!FulfillmentProductId.TryToWireProductId(order.ProductId, out var productId))
+            {
+                throw new FulfillmentException(FulfillmentReasons.InvalidProductId, "订单商品编号不是规范正整数，无法无损转换为游戏服协议的 ProductId");
+            }
+
             var roleId = await FulfillmentItems.RequireRoleAsync(_db, order);
             var items = FulfillmentItems.Read(order);
-            return new Preparation(area, roleId, items, null);
+            return new Preparation(area, roleId, items, null, productId);
         }
         catch (FulfillmentException exception)
         {
@@ -383,7 +390,7 @@ public sealed class FulfillmentDispatcher
                 LogHelper.Warning($"结果不明的账本行前置门失败，保持只核对：ledger={ledger.Id}, gate={exception.Code}");
             }
 
-            return new Preparation(null, 0, new List<PropertyItemResponse>(), await ReviewAsync(ledger, workerId, unknownBefore ? FulfillmentReasons.OutcomeUnknown : exception.Code, null));
+            return new Preparation(null, 0, new List<PropertyItemResponse>(), await ReviewAsync(ledger, workerId, unknownBefore ? FulfillmentReasons.OutcomeUnknown : exception.Code, null), 0);
         }
     }
 
@@ -665,8 +672,8 @@ public sealed class FulfillmentDispatcher
     /// <summary>人工核对前的账本行状态，查询未落定时据此还原。</summary>
     private sealed record LedgerState(FulfillmentStatusEnum Status, string? FailureReason, long? NextRetryAt);
 
-    /// <summary>前置门与目标解析结果：<see cref="Blocked"/> 非空表示无需投递即可落定（已作废或已转人工）。</summary>
-    private sealed record Preparation(GameAreaEntity? Area, long RoleId, List<PropertyItemResponse> Items, FulfillmentResult? Blocked);
+    /// <summary>前置门与目标解析结果：<see cref="Blocked"/> 非空表示无需投递即可落定（已作废或已转人工）；<see cref="ProductId"/> 为订单商品编号无损转换出的线协议正 long。</summary>
+    private sealed record Preparation(GameAreaEntity? Area, long RoleId, List<PropertyItemResponse> Items, FulfillmentResult? Blocked, long ProductId);
 
     private async Task VoidAsync(GameOrderFulfillmentEntity ledger, string reason)
     {
@@ -826,8 +833,9 @@ public sealed class FulfillmentDispatcher
 
     /// <summary>
     /// 发放请求：类型化发放规格原样带 GrantSpec；渠道交易号与支付时间取订单的已确认渠道流水（前置门已保证采购意图存在；缺失时为空 / 0）。
+    /// 报文 ProductId 是前置门由订单商品编号无损转换出的正 long（<see cref="FulfillmentProductId"/>），绝不发 0。
     /// </summary>
-    private async Task<PlayerSendItemRequest> BuildGrantRequestAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, long roleId, List<PropertyItemResponse> items)
+    private async Task<PlayerSendItemRequest> BuildGrantRequestAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, long roleId, long productId, List<PropertyItemResponse> items)
     {
         var transaction = await _db.Queryable<GameOrderChannelTransactionEntity>()
             .Where(row => row.OrderId == order.Id && row.Result == ChannelTransactionResult.Confirmed)
@@ -841,7 +849,7 @@ public sealed class FulfillmentDispatcher
             AccountId = order.AccountId ?? string.Empty,
             PlayerId = roleId,
             IsRecharge = true,
-            ProductId = order.Sku,
+            ProductId = productId,
             Items = items,
             GrantDigest = IntentDigest(ledger),
             Amount = order.Amount,
@@ -855,7 +863,8 @@ public sealed class FulfillmentDispatcher
         };
     }
 
-    private static PlayerRefundOrderRequest BuildRevokeRequest(GameOrderFulfillmentEntity ledger, GameOrderEntity order, long roleId, List<PropertyItemResponse> items)
+    /// <summary>扣除请求：报文 ProductId 与发放请求同源（订单商品编号无损转换出的正 long），发货与退款一致。</summary>
+    private static PlayerRefundOrderRequest BuildRevokeRequest(GameOrderFulfillmentEntity ledger, GameOrderEntity order, long roleId, long productId, List<PropertyItemResponse> items)
     {
         return new PlayerRefundOrderRequest
         {
@@ -866,7 +875,7 @@ public sealed class FulfillmentDispatcher
             AccountId = order.AccountId ?? string.Empty,
             RoleId = roleId,
             IsRecharge = true,
-            ProductId = order.Sku,
+            ProductId = productId,
             Items = items,
             GrantDigest = IntentDigest(ledger),
             Amount = order.Amount,

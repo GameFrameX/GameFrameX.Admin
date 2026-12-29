@@ -84,15 +84,10 @@ public class GameOrderEntity : EntityBasic
     public string? ReportKey { get => _reportKey; set => _reportKey = string.IsNullOrWhiteSpace(value) ? null : value; }
 
     /// <summary>
-    /// 商品Id
+    /// 商品编号：业务唯一编号，与目录 productId 一致，写作十进制字符串。
+    /// 无商品号的订单写空串；列保持可空以兼容存量库。
     /// </summary>
-    [SugarColumn(ColumnDescription = "商品", DefaultValue = "0")]
-    public long Sku { get; set; }
-
-    /// <summary>
-    /// 渠道商品 ID。存量收据订单使用字符串商品号；常规订单继续使用 <see cref="Sku"/> 数值商品 ID。
-    /// </summary>
-    [SugarColumn(ColumnDescription = "渠道商品ID", Length = EntityStringLength.Length256, IsNullable = true)]
+    [SugarColumn(ColumnDescription = "商品编号", Length = EntityStringLength.Length256, IsNullable = true)]
     public string ProductId { get; set; } = null!;
 
     /// <summary>

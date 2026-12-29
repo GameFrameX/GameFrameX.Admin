@@ -36,7 +36,7 @@ public sealed class PurchaseOrderCreateTests
     [Theory]
     [InlineData("100121")]
     [InlineData("100122")]
-    public async Task JizhanluomaSandboxSku_NewOrderIsCreatedAndGetsPayload(string productId)
+    public async Task JizhanluomaSandboxProduct_NewOrderIsCreatedAndGetsPayload(string productId)
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {

@@ -374,7 +374,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
     {
         var reviewSets = FulfillmentReasons.RedeliverableReviewReasons.Concat(FulfillmentReasons.ReconcileOnlyReviewReasons).Concat(FulfillmentReasons.BlockedReviewReasons).ToList();
         Assert.Equal(reviewSets.Count, reviewSets.Distinct().Count());
-        Assert.Equal(13, reviewSets.Count);
+        Assert.Equal(14, reviewSets.Count);
         Assert.Contains(FulfillmentReasons.CurrencyMissing, FulfillmentReasons.BlockedReviewReasons);
 
         GameOrderFulfillmentEntity Row(FulfillmentStatusEnum status, string? reason) => new() { Status = status, FailureReason = reason ?? string.Empty, Type = FulfillmentTypeEnum.Purchase };
@@ -400,10 +400,10 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
         // 旧网页商城快照：道具 Id 存的是商品主键 941500777，没有建单方摘要（或摘要对不上）。
-        var legacy = JsonHelper.Serialize(new GameFrameX.Client.Api.GameWebShop.Dto.PlayerCreateOrderResponse
+        var legacy = JsonHelper.Serialize(new GameFrameX.Application.CommerceCenter.GameOrder.Dto.PlayerCreateOrderResponse
         {
-            RoleId = RoleId, Sku = 941500777, Amount = 100, IsNeedPay = true,
-            RewardsItem = new List<GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse> { new() { Id = 941500777, Count = 1 } },
+            RoleId = RoleId, ProductId = "941500777", Amount = 100, IsNeedPay = true,
+            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse> { new() { Id = 941500777, Count = 1 } },
         });
         await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, legacy, grantDigest);
         Assert.False(FulfillmentItems.IsVerified(await OrderAsync()));

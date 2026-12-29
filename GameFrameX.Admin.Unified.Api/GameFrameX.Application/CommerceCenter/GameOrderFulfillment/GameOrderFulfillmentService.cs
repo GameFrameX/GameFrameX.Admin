@@ -77,7 +77,7 @@ public class GameOrderFulfillmentService
                          .WhereIF(!string.IsNullOrWhiteSpace(input.ProviderTransactionId), u => u.ProviderTransactionId == input.ProviderTransactionId)
                          .WhereIF(input.Type.HasValue, u => u.Type == input.Type.Value)
                          .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
-                         .WhereIF(input.Sku.HasValue, u => u.Sku == input.Sku.Value)
+                         .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.AccountId), u => u.AccountId == input.AccountId)
                          .WhereIF(input.OperatorId.HasValue, u => u.OperatorId == input.OperatorId.Value)
                          .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],

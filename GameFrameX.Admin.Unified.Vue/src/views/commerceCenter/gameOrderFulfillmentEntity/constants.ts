@@ -49,6 +49,7 @@ export const FULFILLMENT_REASONS = {
     'grant-spec-unverified',
     'order-not-paid',
     'refund-state-changed',
+    'invalid-product-id',
     'retry-exhausted',
   ],
   /** 只核对：请求可能已到达游戏服，结果不明。 */
@@ -67,6 +68,7 @@ export const FULFILLMENT_REASON_I18N_KEYS: Record<string, string> = {
   'grant-spec-unverified': 'grantSpecUnverified',
   'order-not-paid': 'orderNotPaid',
   'refund-state-changed': 'refundStateChanged',
+  'invalid-product-id': 'invalidProductId',
   rejected: 'rejected',
   'retry-exhausted': 'retryExhausted',
   'receipt-unconfirmed': 'receiptUnconfirmed',

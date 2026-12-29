@@ -17,7 +17,7 @@ public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.
     private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
     {
         "Id", "Status", "Amount", "AreaId", "PlayerId", "AccountId", "Content", "PayChannel",
-        "Sku", "Channel", "IsSandbox", "AdventureSuffix", "OrderId", "SubChannel", "RoleRegisterTime", "CreatedTime",
+        "ProductId", "Channel", "IsSandbox", "AdventureSuffix", "OrderId", "SubChannel", "RoleRegisterTime", "CreatedTime",
     };
 
     private readonly FulfillmentIntentService _intents;
@@ -87,7 +87,7 @@ public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.
                          .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
                          .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
-                         .WhereIF(input.Sku > 0, u => u.Sku == input.Sku)
+                         .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
                          .WhereIF(!string.IsNullOrWhiteSpace(input.Channel), u => u.Channel.Contains(input.Channel.Trim()))
                          .WhereIF(!string.IsNullOrWhiteSpace(input.Platform), u => u.Platform.Contains(input.Platform.Trim()))
@@ -119,7 +119,7 @@ public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.
                                   .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
                          .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
-                                  .WhereIF(input.Sku > 0, u => u.Sku == input.Sku)
+                                  .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.Channel), u => u.Channel.Contains(input.Channel.Trim()))
                                   .WhereIF(!string.IsNullOrWhiteSpace(input.Platform), u => u.Platform.Contains(input.Platform.Trim()))

@@ -11,9 +11,9 @@ public sealed class PlayerCreateOrderResponse
     public long RoleId { get; set; }
 
     /// <summary>
-    /// 商品ID
+    /// 商品编号：业务唯一编号（十进制字符串），与目录 productId 一致
     /// </summary>
-    public long Sku { get; set; }
+    public string ProductId { get; set; } = string.Empty;
 
     /// <summary>
     /// 商品价格Id

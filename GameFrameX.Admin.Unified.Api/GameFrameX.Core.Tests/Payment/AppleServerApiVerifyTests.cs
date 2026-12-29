@@ -50,9 +50,8 @@ public sealed class AppleServerApiVerifyTests
                 Assert.True(result.IsSuccess, result.ErrorMessage);
                 var apple = Assert.IsType<AppleVerifyReceiptResponse>(result.Output);
                 Assert.True(apple.IsSuccess);
-                // 等价字段映射（对齐旧路径 AppleVerifyReceiptResponse）
-                Assert.Equal("sku.gold", apple.ProductId);
-                Assert.Equal("sku.gold", apple.Sku);
+                // 边界映射：Apple 外部字段 productId（JWS payload）→ 内部商品编号 ProductId（唯一字段，不再有等价的第二个属性）。
+                Assert.Equal("gold.premium", apple.ProductId);
                 Assert.Equal("t-271", apple.TransactionId);
                 Assert.Equal("t-271", apple.ChannelTransactionId);
                 Assert.Equal("t-271", apple.IdempotencyKey);
@@ -152,7 +151,7 @@ public sealed class AppleServerApiVerifyTests
         using (var material = AppleJwsTestMaterial.Create())
         {
             var handler = new RecordingServerApiHandler();
-            handler.SetTransactionInfoResponse("t-271", material.Sign(MakePayload(productId: "sku.other")));
+            handler.SetTransactionInfoResponse("t-271", material.Sign(MakePayload(productId: "gold.other")));
             using (var httpClient = new HttpClient(handler, false))
             {
                 var result = await new ApplePaymentHandler().VerifyReceiptAsync(MakeOrderEntity(), MakeTransactionData(), httpClient, MakeSetting(material));
@@ -241,12 +240,12 @@ public sealed class AppleServerApiVerifyTests
                 OrderId = "pay-271",
                 PayChannel = 100,
                 TransactionId = "t-271",
-                ProductId = "sku.gold",
+                ProductId = "gold.premium",
             });
 
             Assert.Equal(GamePayVerifyState.Succeeded, result.State);
             Assert.Equal("t-271", result.ProviderTransactionId);
-            Assert.Equal("sku.gold", result.ProductId);
+            Assert.Equal("gold.premium", result.ProductId);
             using (var receipt = global::System.Text.Json.JsonDocument.Parse(result.ReceiptJson))
             {
                 Assert.Equal("8002", receipt.RootElement.GetProperty("PlayerId").GetString());
@@ -396,7 +395,7 @@ public sealed class AppleServerApiVerifyTests
     private static JWSTransactionDecodedPayload MakePayload(
         string transactionId = "t-271",
         string originalTransactionId = "o-271",
-        string productId = "sku.gold",
+        string productId = "gold.premium",
         string bundleId = "com.gameframex.c271",
         ApplePayEnvironment environment = ApplePayEnvironment.Production)
     {
@@ -426,11 +425,11 @@ public sealed class AppleServerApiVerifyTests
         return new AppleTransactionData
         {
             UserId = "7001",
-            Sku = "sku.gold",
+            ProductId = "gold.premium",
             OrderId = "pay-271",
             ReceiptData = string.Empty,
             TransactionId = "t-271",
-            ExpectedProductId = "sku.gold",
+            ExpectedProductId = "gold.premium",
             IsSandbox = false,
         };
     }
@@ -443,7 +442,7 @@ public sealed class AppleServerApiVerifyTests
             PlayerId = "7001",
             AccountId = "7001",
             AreaId = "0",
-            Sku = "sku.gold",
+            ProductId = "gold.premium",
             OrderId = "pay-271",
             Country = "US",
             ClientIp = "127.0.0.1",
@@ -461,8 +460,7 @@ public sealed class AppleServerApiVerifyTests
             PlayerId = "8002",
             AreaId = 0,
             OrderId = "pay-271",
-            Sku = 0,
-            ProductId = "sku.gold",
+            ProductId = "gold.premium",
             Status = OrderStatusEnum.Unpaid,
             Amount = 990,
             PayChannel = "100",

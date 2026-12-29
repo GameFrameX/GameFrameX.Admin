@@ -313,11 +313,11 @@ public sealed class OwnerOpsParentMutationTests
             ApplicationId = application, SourcePackageId = package.Id, EffectivePackageId = package.Id,
             AreaId = parents.Area.Id, PlayerId = parents.Role.Id.ToString(), AccountId = "77", OrderId = publicId,
             Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()),
-            PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, Sku = shop.Id,
+            PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, ProductId = shop.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
         });
         var ledger = await Insert(db, new GameOrderFulfillmentEntity
         {
-            ApplicationId = application, OrderId = order.Id, PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, Sku = shop.Id,
+            ApplicationId = application, OrderId = order.Id, PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, ProductId = shop.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
             PlayerId = parents.Role.Id.ToString(), AreaId = parents.Area.Id, AccountId = "77", Amount = 100, ItemsJson = "[]", Type = FulfillmentTypeEnum.Purchase,
             Status = FulfillmentStatusEnum.Review, FailureReason = reason, IdempotencyKey = "purchase:" + application + ":" + publicId, AttemptCount = 4,
         });

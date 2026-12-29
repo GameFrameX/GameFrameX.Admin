@@ -42,8 +42,8 @@
           <div class="break-all">{{ row.payChannel || '-' }}</div>
         </div>
         <div>
-          <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.order.commoditySku') }}</div>
-          <div class="break-all">{{ row.sku ?? '-' }}</div>
+          <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.order.commodityProductId') }}</div>
+          <div class="break-all">{{ row.productId || '-' }}</div>
         </div>
         <div>
           <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.order.globalPlatform') }}</div>

@@ -272,7 +272,7 @@ test('B 仅订单查看：表格与详情不依赖区服管理、渠道或平台
   const detail = await pending;
   await success(detail);
   const data = (await detail.json()).data;
-  for (const key of ['id', 'orderId', 'amount', 'areaId', 'playerId', 'accountId', 'payChannel', 'sku']) {
+  for (const key of ['id', 'orderId', 'amount', 'areaId', 'playerId', 'accountId', 'payChannel', 'productId']) {
     await expect(page.getByRole('dialog')).toContainText(String(readField(data, key)));
   }
   await expect(page.getByRole('dialog')).toContainText('1 x1');

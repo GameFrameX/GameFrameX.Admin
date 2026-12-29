@@ -33,7 +33,7 @@ public sealed class FulfillmentIntentService
             return existing;
         }
 
-        var created = Build(order, FulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), operatorId, Now());
+        var created = await BuildAsync(order, FulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), operatorId, Now());
         try
         {
             await _db.Insertable(created).ExecuteCommandAsync();
@@ -56,7 +56,7 @@ public sealed class FulfillmentIntentService
             throw new InvalidOperationException("订单已有采购发放意图");
         }
 
-        var created = Build(order, FulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), operatorId, now);
+        var created = await BuildAsync(order, FulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), operatorId, now);
         await _db.Insertable(created).ExecuteCommandAsync();
         return created;
     }
@@ -79,7 +79,7 @@ public sealed class FulfillmentIntentService
             throw new InvalidOperationException("订单已有采购发放账本行，不能再登记核查行");
         }
 
-        var created = Build(order, FulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), 0, now);
+        var created = await BuildAsync(order, FulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), 0, now);
         created.Status = FulfillmentStatusEnum.Review;
         created.FailureReason = reason;
         created.ReceiverReceipt = receiverReceipt;
@@ -98,8 +98,12 @@ public sealed class FulfillmentIntentService
             return existing;
         }
 
-        var created = Build(order, FulfillmentTypeEnum.Refund, FulfillmentKeys.Refund(order.ApplicationId, order.OrderId), operatorId, Now());
-        created.FailureReason = reason;
+        var created = await BuildAsync(order, FulfillmentTypeEnum.Refund, FulfillmentKeys.Refund(order.ApplicationId, order.OrderId), operatorId, Now());
+        // 商品编号不可转换时保留稳定原因码 invalid-product-id（待人工），退款说明不覆盖它。
+        if (created.FailureReason != FulfillmentReasons.InvalidProductId)
+        {
+            created.FailureReason = reason;
+        }
         try
         {
             await _db.Insertable(created).ExecuteCommandAsync();
@@ -160,7 +164,7 @@ public sealed class FulfillmentIntentService
         }
 
         await RequireCompensableAsync(order);
-        var created = Build(order, FulfillmentTypeEnum.Compensate, FulfillmentKeys.Compensate(order.ApplicationId, order.OrderId, operatorId), operatorId, Now());
+        var created = await BuildAsync(order, FulfillmentTypeEnum.Compensate, FulfillmentKeys.Compensate(order.ApplicationId, order.OrderId, operatorId), operatorId, Now());
         await _db.Insertable(created).ExecuteCommandAsync();
         return created;
     }
@@ -250,6 +254,24 @@ public sealed class FulfillmentIntentService
         }
     }
 
+    /// <summary>
+    /// 账本行骨架加按履约类型的提前校验：会走数字游戏服协议的意图（订单区服配置了游戏服，见 <see cref="FulfillmentItems.HasGameServerAsync"/>）
+    /// 必须能无损转换出正 long 商品编号（<see cref="FulfillmentProductId.TryToWireProductId"/>），否则直接落为待人工（invalid-product-id），
+    /// 投递器据此不发出任何请求；不走该协议的订单（无服业务、其他渠道的通用 string 商品号）不校验、不拒绝建行。
+    /// </summary>
+    private async Task<GameOrderFulfillmentEntity> BuildAsync(GameOrderEntity order, FulfillmentTypeEnum type, string key, long operatorId, long now)
+    {
+        var ledger = Build(order, type, key, operatorId, now);
+        if (await FulfillmentItems.HasGameServerAsync(_db, order) && !FulfillmentProductId.TryToWireProductId(order.ProductId, out _))
+        {
+            ledger.Status = FulfillmentStatusEnum.Review;
+            ledger.FailureReason = FulfillmentReasons.InvalidProductId;
+            ledger.NextRetryAt = null;
+        }
+
+        return ledger;
+    }
+
     private static GameOrderFulfillmentEntity Build(GameOrderEntity order, FulfillmentTypeEnum type, string key, long operatorId, long now)
     {
         var operatorName = operatorId > 0 ? "admin" : "system";
@@ -259,7 +281,7 @@ public sealed class FulfillmentIntentService
             OrderId = order.Id,
             PayChannel = order.PayChannel ?? string.Empty,
             ProviderTransactionId = ChannelTransactionRecorder.TransactionIdOf(order) ?? string.Empty,
-            Sku = order.Sku,
+            ProductId = order.ProductId ?? string.Empty,
             PlayerId = order.PlayerId,
             AreaId = order.AreaId,
             AccountId = order.AccountId ?? string.Empty,

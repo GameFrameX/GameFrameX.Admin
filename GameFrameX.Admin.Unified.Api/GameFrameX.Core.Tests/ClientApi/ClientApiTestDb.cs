@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 using System.Text;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Enum;
-using GameFrameX.Client.Api.GameWebShop.Dto;
+using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Foundation.Hash;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Base;
@@ -439,14 +439,14 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", OrderStatusEnum status = OrderStatusEnum.Unpaid, decimal amount = 100m, long sku = 1, string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
+    public GameOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", OrderStatusEnum status = OrderStatusEnum.Unpaid, decimal amount = 100m, string productId = "1", string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
     {
         InitBusinessTables(typeof(GameOrderEntity));
         // 奖励快照与建单方摘要同源计算，投递器只放行摘要一致的快照。
         var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
             RoleId = roleId,
-            Sku = sku,
+            ProductId = productId,
             Amount = (uint)amount,
             IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse>
@@ -467,7 +467,7 @@ internal sealed class ClientApiTestDb : IDisposable
             GrantDigest = FulfillmentItems.CanonicalDigest(content),
             AreaId = areaId,
             OrderId = orderProviderId ?? $"provider-{orderId}",
-            Sku = sku,
+            ProductId = productId,
             PayChannel = payChannel,
             Currency = payChannel == "xsolla" ? "USD" : "CNY",
             Channel = "channel",

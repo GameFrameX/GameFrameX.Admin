@@ -342,7 +342,7 @@ public sealed class ClientApiWeChatPayCallbackTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedPackage(6001, "wechat.fixture");
-        db.SeedOrder(orderId, 3001, 2001, "wechat", OrderStatusEnum.Unpaid, 650, 9001);
+        db.SeedOrder(orderId, 3001, 2001, "wechat", OrderStatusEnum.Unpaid, 650, "9001");
         db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => x.AccountId == "1001").Where(x => x.Id == orderId).ExecuteCommand();
     }
 

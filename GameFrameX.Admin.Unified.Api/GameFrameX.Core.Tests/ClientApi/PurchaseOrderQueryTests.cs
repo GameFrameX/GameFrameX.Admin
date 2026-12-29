@@ -63,7 +63,7 @@ public sealed class PurchaseOrderQueryTests
     }
 
     [Fact]
-    public async Task QueryOrder_SameSkuTwoOrders_ReturnsExactOrderOnly()
+    public async Task QueryOrder_SameProductTwoOrders_ReturnsExactOrderOnly()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {

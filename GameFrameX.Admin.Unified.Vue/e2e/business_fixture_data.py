@@ -32,7 +32,7 @@ def seed_reconciliation(insert_row, app):
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102',
         source_package_id=941500802, effective_package_id=941500802, currency='CNY',
         account_id='941500202', order_id='Business reconciliation', amount=101, status=2,
-        content=content, grant_digest=snapshot_digest(content), sku=941500502, pay_channel='acceptance',
+        content=content, grant_digest=snapshot_digest(content), product_id='941500502', pay_channel='acceptance',
         provider_transaction_id='reconciliation', is_sandbox=1, is_deleted=False, created_time=1700000000))
     # 账本行键沿用公开单号；待核对行的重试时刻为 0，人工核对可以立即按键查回执。
     key = f'purchase:{app}:Business reconciliation'
@@ -85,7 +85,7 @@ def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
         content = snapshot_content(941500777)
     digest = hashlib.sha256(content.encode()).hexdigest() if scenario == 'legacy' else snapshot_digest(content)
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
-        order_id=public_id, amount=100, status=status, content=content, grant_digest=digest, sku=941500501,
+        order_id=public_id, amount=100, status=status, content=content, grant_digest=digest, product_id='941500501',
         is_direct_purchase=scenario == 'channel', pay_channel='apple' if scenario == 'channel' else '网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
         provider_transaction_id=transaction, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     if review:
@@ -106,7 +106,7 @@ def seed_webshop_unknown(insert_row, app, lost_ack, replay=False):
     content = snapshot_content()
     key = f'purchase:{app}:{public_id}'
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
-        order_id=public_id, amount=100, status=2, content=content, grant_digest=snapshot_digest(content), sku=941500501,
+        order_id=public_id, amount=100, status=2, content=content, grant_digest=snapshot_digest(content), product_id='941500501',
         pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
         provider_transaction_id='webshop-unknown-txn' + suffix, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     insert_row('game_order_fulfillment_entity', dict(id=ledger, order_id=order, application_id=app, player_id='941500102', area_id=941500002,

@@ -38,9 +38,9 @@ public class PageGameOrderEntityRequest : BaseAreaPageRequest
     public string OrderId { get; set; } = null!;
 
     /// <summary>
-    /// 商品
+    /// 商品编号（业务唯一编号，等值匹配）
     /// </summary>
-    public long? Sku { get; set; }
+    public string? ProductId { get; set; }
 
     /// <summary>
     /// 支付渠道

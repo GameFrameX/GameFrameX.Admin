@@ -183,7 +183,6 @@ public sealed partial class PurchaseOrderService
                 Content = item.GrantSpecJson,
                 AreaId = scope.AreaId,
                 OrderId = publicOrderId,
-                Sku = 0,
                 ProductId = intent.ProductId,
                 PayChannel = intent.Channel,
                 Channel = string.Empty,
@@ -237,10 +236,11 @@ public sealed partial class PurchaseOrderService
     /// 补齐角色注册时间，并在同一事务内写入订单行。目录建单与本方法共用 <see cref="InsertOrderRowAsync"/>，订单行只有一个写入点，
     /// 奖励快照与摘要也只在该写入点产生。并发两次建单各自写入一张订单（公开单号由调用方生成且应用内唯一），不会重复插单或串归属。
     /// </summary>
-    /// <param name="draft">调用方已填充业务字段的订单行（应用、分包、区服、角色、账号、金额、支付渠道、币种）。</param>
+    /// <param name="draft">调用方已填充业务字段的订单行（应用、分包、区服、角色、账号、金额、支付渠道、币种、商品编号 ProductId）。
+    /// 商品编号是业务唯一编号（十进制字符串），由调用方按实际履约映射的商品号写入；忽略调用方的 Content。</param>
     /// <param name="goodsRewards">
     /// 商品来源的奖励（网页商城）：调用方只给商品主键与数量，游戏侧道具 Id 由本方法在事务内按订单应用解析（<see cref="GameGoodsEntity.ConfigId"/>），
-    /// 写入规范奖励快照；忽略调用方的 Content。
+    /// 写入规范奖励快照。
     /// </param>
     /// <returns>带主键的订单 / The persisted order</returns>
     /// <exception cref="PurchaseOrderException">分包不属于订单应用或已停用（PackageIdentityRequired）；角色不属于订单账号（PaymentEnvironmentMismatch）或区服不符（ScopeMismatch）；
@@ -314,7 +314,7 @@ public sealed partial class PurchaseOrderService
         return JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
             RoleId = playerId,
-            Sku = draft.Sku,
+            ProductId = draft.ProductId ?? string.Empty,
             Amount = draft.Amount,
             IsNeedPay = true,
             RewardsItem = goodsRewards.Select(item => new PropertyItemResponse
