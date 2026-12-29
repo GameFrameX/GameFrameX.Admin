@@ -117,7 +117,6 @@
           <template #body-roleRegisterTime="{ data }">{{ formatUnix(data.roleRegisterTime) }}</template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
         </CrudDataTable>
-        <editDialog ref="editDialogRef" :statusOptions="enumStatusOptions" :title="editGameOrderEntityTitle" @reloadTable="onQuery" />
         <detailDialog ref="detailDialogRef" :areaList="areaList" :statusOptions="getEnumStatusData_Index" />
       </template>
     </Card>
@@ -136,7 +135,6 @@ import type { CrudColumnConfig } from '../../../components/crud-data-table/types
 import { formatUnix } from '../../../utils/formatTime.ts'
 import { createAction } from '../../../components/crud-data-table'
 import {parseRewardItems} from '../../../components/reward-items-editor/rewardItems.ts'
-import editDialog from '/@/views/commerceCenter/gameOrderEntity/component/EditDialog.vue'
 import detailDialog from '/@/views/commerceCenter/gameOrderEntity/component/DetailDialog.vue'
 import { gameOrderPagePost, gameOrderSendPost, gameOrderSummaryPost } from '../../../api/gameOrder'
 import { systemEnumEnumDataListGet } from '../../../api/systemEnum';
@@ -154,11 +152,9 @@ import { mapAvailableChannelDefinitions } from '../../../utils/channelDefinition
 const getEnumStatusData_Index = ref<any>([])
 
 const { getEnumDesc } = commonFunction()
-const editDialogRef = ref()
 const detailDialogRef = ref()
 const getEnumChannelData = ref<any>([])
 const getEnumPlatformData = ref<any>([])
-const editGameOrderEntityTitle = ref('')
 
 const enumStatusOptions = computed(() =>
   (getEnumStatusData_Index.value || []).map((item: any) => ({ label: `[${item.value}] ${item.describe}`, value: item.value }))

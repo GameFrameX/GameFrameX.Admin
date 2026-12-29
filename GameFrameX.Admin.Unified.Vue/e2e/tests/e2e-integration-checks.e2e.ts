@@ -691,6 +691,28 @@ paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) 
   }
 });
 
+paymentTest('游戏订单和权益发货账本只展示允许的写入入口', async ({ page }) => {
+  await page.goto('/');
+  await expectOverview(page);
+  const orders = page.waitForResponse(response => response.url().endsWith('/api/gameOrder/page'));
+  await navigateByMenu(page, '游戏订单', '商业化');
+  expect((await (await orders).json()).code).toBe(0);
+  const orderPage = page.locator('.gameOrderEntity-container');
+  await expect(orderPage).toBeVisible();
+  await expect(orderPage.getByRole('button', { name: /新增|创建订单/ })).toHaveCount(0);
+
+  const ledger = page.waitForResponse(response => response.url().endsWith('/api/gameOrderFulfillment/page'));
+  await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+  const result = await (await ledger).json();
+  expect(result.code).toBe(0);
+  const items = readField(result.data, 'items') as unknown[];
+  const ledgerPage = page.locator('.gameOrderFulfillmentEntity-container');
+  await expect(ledgerPage).toBeVisible();
+  await expect(ledgerPage.locator(items.length ? '.p-datatable-tbody tr' : '.crud-data-table-empty').first()).toBeVisible();
+  await expect(ledgerPage.getByRole('button', { name: /新增|修改|编辑|删除/ })).toHaveCount(0);
+  await shot(page, 'order-fulfillment-read-only');
+});
+
 paymentTest('C424 权益发货仅重试耗尽后允许重发，未知只核对', async ({ page }) => {
   test.skip(!process.env.E2E_C424_MATRIX_FIXTURES, '需隔离订单和发货账本夹具');
   await page.goto('/');
