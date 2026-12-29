@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -72,7 +73,7 @@ public static class ObjectStorageConfigNormalizer
             }
         }
 
-        return result.ToJsonString(JsonSerializerOptions.Default);
+        return JsonHelper.Serialize(result, JsonSerializerOptions.Default);
     }
 
     /// <summary>整体脱敏：直接返回掩码占位符，覆盖整段 ConfigJson。</summary>
@@ -114,7 +115,7 @@ public static class ObjectStorageConfigNormalizer
             }
         }
 
-        return node.ToJsonString(JsonSerializerOptions.Default);
+        return JsonHelper.Serialize(node, JsonSerializerOptions.Default);
     }
 
     private static JsonObject? ParseObject(string json)

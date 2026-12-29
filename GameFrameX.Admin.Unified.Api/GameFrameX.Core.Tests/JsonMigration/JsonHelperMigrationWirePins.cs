@@ -1,5 +1,5 @@
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
-using GameFrameX.Core.Utility;
+using GameFrameX.Core.Serialization;
 using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;

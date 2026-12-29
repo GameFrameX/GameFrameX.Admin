@@ -11,6 +11,7 @@ using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Xsolla.Models;
 using GameFrameX.Payment.Xsolla.Option;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Payment.Xsolla.Order;
 
@@ -23,12 +24,6 @@ namespace GameFrameX.Payment.Xsolla.Order;
 /// </remarks>
 public class OrderManager : IOrderManager
 {
-    // 请求体与响应统一使用 snake_case 命名策略。
-    private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions)
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-    };
-
     /// <summary>
     /// 解析创建订单接口返回的 JSON。
     /// </summary>
@@ -38,8 +33,11 @@ public class OrderManager : IOrderManager
     /// <param name="json">渠道返回的响应正文 / The response body returned by the channel</param>
     /// <returns>支付令牌与 Xsolla 订单 ID / The payment token and the Xsolla order ID</returns>
     /// <exception cref="JsonException">当 JSON 无法反序列化或内容为 null 时抛出 / Thrown when the JSON cannot be deserialized or is null</exception>
-    public static OrderParamsCreateResponse ParseCreateResponse(string json) =>
-        JsonSerializer.Deserialize<OrderParamsCreateResponse>(json, WireOptions) ?? throw new JsonException("Empty Xsolla order response.");
+    public static OrderParamsCreateResponse ParseCreateResponse(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        return JsonHelper.DeserializeFromUtf8Bytes<OrderParamsCreateResponse>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationSnakeCaseLower) ?? throw new JsonException("Empty Xsolla order response.");
+    }
 
     /// <summary>
     /// 创建订单时的购买信息。
@@ -213,7 +211,7 @@ public class OrderManager : IOrderManager
         /// <returns>按 snake_case 命名序列化的 JSON 字符串 / The JSON string serialized with snake_case naming</returns>
         public override string ToString()
         {
-            return JsonHelper.Serialize(this, WireOptions);
+            return JsonHelper.Serialize(this, JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
         }
     }
 

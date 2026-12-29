@@ -1,3 +1,6 @@
+using GameFrameX.Foundation.Json;
+using GameFrameX.Core.Serialization;
+
 namespace GameFrameX.Core.Exceptions;
 
 /// <summary>
@@ -21,7 +24,7 @@ public static class BusinessError
         var exception = new BusinessException(code);
         if (errors is not null)
         {
-            return new BusinessException(code, $"{exception.Message}{Environment.NewLine}{Json.Serialize(errors)}");
+            return new BusinessException(code, $"{exception.Message}{Environment.NewLine}{JsonHelper.Serialize(errors, JsonSerializerOptionsProvider.Admin)}");
         }
 
         return exception;

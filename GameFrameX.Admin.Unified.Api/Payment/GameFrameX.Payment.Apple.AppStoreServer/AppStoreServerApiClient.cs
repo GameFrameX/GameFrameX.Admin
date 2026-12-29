@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using GameFrameX.Foundation.Extensions;
@@ -7,6 +6,7 @@ using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Apple.AppStoreServer.Models;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Payment.Apple.AppStoreServer;
 
@@ -21,11 +21,6 @@ namespace GameFrameX.Payment.Apple.AppStoreServer;
 /// </remarks>
 public sealed class AppStoreServerApiClient
 {
-    private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions)
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    };
-
     /// <summary>
     /// 正式环境接口基地址
     /// </summary>
@@ -208,7 +203,7 @@ public sealed class AppStoreServerApiClient
                 return new T();
             }
 
-            return JsonHelper.Deserialize<T>(responseBody, WireOptions)!;
+            return JsonHelper.Deserialize<T>(responseBody, JsonSerializerOptionsProvider.FoundationCamelCase)!;
         }
 
         await ThrowApiException(response);
@@ -268,7 +263,7 @@ public sealed class AppStoreServerApiClient
             }
             else
             {
-                var json = JsonHelper.Serialize(body, WireOptions);
+                var json = JsonHelper.Serialize(body, JsonSerializerOptionsProvider.FoundationCamelCase);
                 request.Content = new StringContent(json, Encoding.UTF8, contentType);
             }
         }

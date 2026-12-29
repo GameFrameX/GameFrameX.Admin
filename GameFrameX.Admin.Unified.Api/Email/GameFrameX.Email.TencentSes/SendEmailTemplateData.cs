@@ -1,5 +1,5 @@
 using GameFrameX.Foundation.Json;
-using System.Text.Json;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Email.TencentSes;
 
@@ -10,14 +10,13 @@ namespace GameFrameX.Email.TencentSes;
 /// </summary>
 public sealed class SendEmailTemplateData
 {
-    private static readonly JsonSerializerOptions WireOptions = new()
+    public static SendEmailTemplateData? Parse(string json)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-    };
+        ArgumentNullException.ThrowIfNull(json);
+        return JsonHelper.DeserializeFromUtf8Bytes<SendEmailTemplateData>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.PlainSnakeCaseLower);
+    }
 
-    public static SendEmailTemplateData? Parse(string json) => JsonSerializer.Deserialize<SendEmailTemplateData>(json, WireOptions);
-
-    public string ToJson() => JsonHelper.Serialize(this, WireOptions);
+    public string ToJson() => JsonHelper.Serialize(this, JsonSerializerOptionsProvider.PlainSnakeCaseLower);
 
     /// <summary>
     /// 用户名（兜底字段，正文通过该字段携带）。

@@ -2,7 +2,7 @@ using GameFrameX.Entity.Enum;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Entity.Business.Game.App;
 using System.Text.Json;
-using GameFrameX.Core.Utility;
+using GameFrameX.Core.Serialization;
 using GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Service.Business;
@@ -227,9 +227,9 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 
         try
         {
-            return JsonSerializer.Deserialize(configJson, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
+            return JsonHelper.Deserialize(configJson, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
             LogHelper.Error($"支付配置JSON解析失败 - channel:{channelName}, error:{ex.Message}");
             return null;

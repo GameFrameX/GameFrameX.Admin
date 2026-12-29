@@ -1,6 +1,7 @@
 using GameFrameX.Foundation.Json;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Application.SeedData.Game;
 

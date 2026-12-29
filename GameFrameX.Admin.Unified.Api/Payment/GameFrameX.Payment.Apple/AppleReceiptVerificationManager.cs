@@ -63,7 +63,7 @@ public class AppleReceiptVerificationManager
         var response = await httpClient.PostAsync(url, content);
         var responseContent = await response.Content.ReadAsStringAsync();
 
-        var verificationResponse = JsonSerializer.Deserialize<AppleReceiptVerificationResponse>(responseContent);
+        var verificationResponse = JsonHelper.Deserialize<AppleReceiptVerificationResponse>(responseContent, JsonSerializerOptions.Default);
 
         // 生产环境返回 21007 表示收据来自沙盒，改向沙盒接口重试一次
         if (verificationResponse?.Status == 21007 && !_paymentSettings.IsSandbox)
@@ -71,7 +71,7 @@ public class AppleReceiptVerificationManager
             var sandboxContent = new StringContent(json, Encoding.UTF8, "application/json");
             var sandboxResponse = await httpClient.PostAsync(SandboxUrl, sandboxContent);
             var sandboxResponseContent = await sandboxResponse.Content.ReadAsStringAsync();
-            verificationResponse = JsonSerializer.Deserialize<AppleReceiptVerificationResponse>(sandboxResponseContent);
+            verificationResponse = JsonHelper.Deserialize<AppleReceiptVerificationResponse>(sandboxResponseContent, JsonSerializerOptions.Default);
         }
 
         return verificationResponse;

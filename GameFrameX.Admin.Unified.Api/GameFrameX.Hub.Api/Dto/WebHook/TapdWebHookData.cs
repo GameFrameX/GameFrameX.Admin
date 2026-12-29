@@ -1,5 +1,5 @@
 using System.Text.Json;
-using GameFrameX.Core.Utility;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Hub.Api.Dto.WebHook;
 
@@ -8,7 +8,11 @@ namespace GameFrameX.Hub.Api.Dto.WebHook;
 /// </summary>
 public sealed class TapdWebHookData
 {
-    public static TapdWebHookData? Parse(string json) => JsonSerializer.Deserialize<TapdWebHookData>(json, JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+    public static TapdWebHookData? Parse(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        return JsonHelper.DeserializeFromUtf8Bytes<TapdWebHookData>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+    }
 
     public sealed class WebHookDataEvent
     {

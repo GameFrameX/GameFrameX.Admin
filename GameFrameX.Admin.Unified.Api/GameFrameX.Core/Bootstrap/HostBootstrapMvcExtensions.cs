@@ -1,5 +1,5 @@
-using GameFrameX.Core.Extension.Json;
 using GameFrameX.Core.Filter;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Core.Bootstrap;
 
@@ -29,13 +29,6 @@ public static class HostBootstrapMvcExtensions
                            option.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
                            configureControllers?.Invoke(option);
                        })
-                       .AddJsonOptions(config =>
-                       {
-                           // 修改Json 序列化格式为不修改（保持 PascalCase 契约）
-                           config.JsonSerializerOptions.PropertyNamingPolicy = null;
-                           // Id 结尾的 long 序列化为字符串（雪花 Id 防 JS 超 2^53 丢精度），与 Admin 同一规则；
-                           // 反向宽容读取（字符串/数字均可入参）
-                           ProjectJsonSerializerOptions.ApplyLongIdentifierStringContract(config.JsonSerializerOptions);
-                       });
+                       .AddJsonOptions(config => JsonSerializerOptionsProvider.ConfigureGame(config.JsonSerializerOptions));
     }
 }

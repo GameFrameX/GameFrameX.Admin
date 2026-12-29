@@ -1,34 +1,59 @@
-using GameFrameX.Core.Extension;
-using GameFrameX.Core.Extension.Json;
+using System.Text.Json;
+using GameFrameX.Foundation.Json;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Core.Tests.Runtime;
 
 public sealed class ProjectRuntimePipelineBoundaryTests
 {
     [Fact]
-    public void ProjectJsonSerializer_KeepsAdminJsonContract()
+    public void JsonHelper_KeepsAdminJsonContract()
     {
-        var json = ProjectJsonSerializer.Default.Serialize(new RuntimeJsonSample
+        var json = JsonHelper.Serialize(new RuntimeJsonSample
         {
             UserId = 123,
             CreatedTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local),
-        });
+        }, JsonSerializerOptionsProvider.Admin);
 
         Assert.Contains("\"UserId\":\"123\"", json);
         Assert.Contains("\"CreatedTime\":\"2026-07-27 08:09:10\"", json);
 
-        var roundTripped = ProjectJsonSerializer.Default.Deserialize<RuntimeJsonSample>("{\"userId\":\"456\",\"createdTime\":\"2026-07-27 08:09:10\"}");
+        var roundTripped = JsonHelper.Deserialize<RuntimeJsonSample>("{\"userId\":\"456\",\"createdTime\":\"2026-07-27 08:09:10\"}", JsonSerializerOptionsProvider.Admin);
         Assert.NotNull(roundTripped);
         Assert.Equal(456, roundTripped!.UserId);
     }
 
     [Fact]
-    public void ObjectExtension_UsesProjectJsonSerializerContract()
+    public void JsonHelper_AdminAndHostWriteTheSameIdentifiersAndDates()
     {
-        var json = new RuntimeJsonSample { UserId = 789, }.ToJson();
+        var hostOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        JsonSerializerOptionsProvider.Configure(hostOptions);
+        const long identifier = 9007199254740993;
+        var value = new
+        {
+            UserId = identifier,
+            RowVersion = identifier,
+            Identifiers = new List<long> { identifier },
+            CreatedTime = 1784073600L,
+            StartTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local),
+        };
 
-        Assert.Contains("\"UserId\":\"789\"", json);
-        Assert.Equal(789, json.ToObject<RuntimeJsonSample>().UserId);
+        var json = JsonHelper.Serialize(value, JsonSerializerOptionsProvider.Admin);
+        Assert.Equal(JsonSerializer.Serialize(value, hostOptions), json);
+        var root = JsonElement.Parse(json);
+        Assert.Equal("9007199254740993", root.GetProperty("UserId").GetString());
+        Assert.Equal("9007199254740993", root.GetProperty("RowVersion").GetString());
+        Assert.Equal("9007199254740993", root.GetProperty("Identifiers")[0].GetString());
+        Assert.Equal(1784073600L, root.GetProperty("CreatedTime").GetInt64());
+        Assert.Equal("2026-07-27 08:09:10", root.GetProperty("StartTime").GetString());
+    }
+
+    [Fact]
+    public void JsonHelper_LoginCredentialRejectsUnknownAndDuplicateProperties()
+    {
+        var options = JsonSerializerOptionsProvider.LoginCredential;
+        Assert.Throws<JsonException>(() => JsonHelper.Deserialize<RuntimeJsonSample>("{\"Unknown\":1}", options));
+        Assert.Throws<JsonException>(() => JsonHelper.Deserialize<RuntimeJsonSample>("{\"UserId\":1,\"UserId\":2}", options));
     }
 
     [Fact]
@@ -46,16 +71,6 @@ public sealed class ProjectRuntimePipelineBoundaryTests
         Assert.Contains("AddProjectDatabaseOperationLogging", loggingSetup);
         Assert.Contains("AddProjectElasticSearchLogging", loggingSetup);
         Assert.DoesNotContain("AddDatabaseLogging<", loggingSetup);
-    }
-
-    [Fact]
-    public void ObjectExtensionSource_DoesNotCallLegacyJsonStaticFacade()
-    {
-        var root = FindRepoRoot();
-        var source = File.ReadAllText(Path.Combine(root, "GameFrameX.Core.Extension/ObjectExtension.cs"));
-
-        Assert.Contains("ProjectJsonSerializer.Default", source);
-        Assert.DoesNotContain("JSON.GetJsonSerializer()", source);
     }
 
     private static string FindRepoRoot()

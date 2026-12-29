@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -206,7 +207,7 @@ public sealed class PlatformJwtTokenService : IPlatformJwtTokenService
     private static string CreateToken(PlatformJwtSettings settings, IDictionary<string, object> payload)
     {
         var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.IssuerSigningKey)), PlatformJwtConfigConstants.Algorithm);
-        return new JsonWebTokenHandler().CreateToken(JsonSerializer.Serialize(payload), credentials);
+        return new JsonWebTokenHandler().CreateToken(JsonHelper.Serialize(payload, JsonSerializerOptions.Default), credentials);
     }
 
     private static string? GetJwtBearerToken(DefaultHttpContext httpContext, string headerKey)

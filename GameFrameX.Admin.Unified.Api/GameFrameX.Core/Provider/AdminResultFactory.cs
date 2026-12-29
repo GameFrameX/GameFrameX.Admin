@@ -1,5 +1,6 @@
-using GameFrameX.Core.Extension.Json;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Core.Provider;
 
@@ -27,7 +28,7 @@ public static class AdminResultFactory
         return new HttpJsonResultData<object>
         {
             Code = code ?? statusCode,
-            Message = errors is null or string ? errors + "" : ProjectJsonSerializer.Default.Serialize(errors),
+            Message = errors is null or string ? errors + "" : JsonHelper.Serialize(errors, JsonSerializerOptionsProvider.Admin),
         };
     }
 }

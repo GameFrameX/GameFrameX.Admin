@@ -165,7 +165,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         }
 
         var plain = PaymentConfigCrypto.DecryptConfigJson(row.PayChannel, row.ConfigJson);
-        var value = JsonSerializer.Deserialize<WeChatMiniGameOptions>(plain, JsonSerializerOptions.Web);
+        var value = JsonHelper.Deserialize<WeChatMiniGameOptions>(plain, JsonSerializerOptions.Web);
         if (value == null || PaymentVersions.Fingerprint(row.PayChannel, plain) != row.MerchantFingerprint)
         {
             return null;

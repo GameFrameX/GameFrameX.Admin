@@ -1,3 +1,5 @@
+using System.Text.Json;
+using GameFrameX.Foundation.Json;
 // GameFrameX 组织下的以及组织衍生的项目的版权、商标、专利和其他相关权利均受相应法律法规的保护。使用本项目应遵守相关法律法规和许可证的要求。
 //
 // 本项目主要遵循 MIT 许可证和 Apache 许可证（版本 2.0）进行分发和使用。许可证位于源代码树根目录中的 LICENSE 文件。
@@ -45,9 +47,9 @@ public static class WechatTenpayClientFactory
     public static async Task<WechatTenpayClient> GetClientAsync(WechatPayOptionSetting settings)
     {
         // 同一商户可只轮换 APIv3 密钥，避免复用旧密钥或把凭据写入日志。
-        var material = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new[] { settings.WechatPayMerchantId,
+        var material = JsonHelper.SerializeToUtf8Bytes(new[] { settings.WechatPayMerchantId,
             settings.WechatPayAppId, settings.WechatPayCertificateSerialNumber, settings.WechatPayApiV3Secret,
-            settings.WechatPayCertificatePrivateKey });
+            settings.WechatPayCertificatePrivateKey }, JsonSerializerOptions.Default);
         var cacheKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(material));
         var client = ClientCache.GetOrAdd(cacheKey, _ => CreateClient(settings));
 

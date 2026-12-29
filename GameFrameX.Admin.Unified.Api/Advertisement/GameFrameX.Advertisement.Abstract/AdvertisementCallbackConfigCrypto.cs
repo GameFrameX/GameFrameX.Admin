@@ -1,3 +1,5 @@
+using System.Text.Json;
+using GameFrameX.Foundation.Json;
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using GameFrameX.Core.Service.Business;
@@ -114,7 +116,7 @@ public static class AdvertisementCallbackConfigCrypto
             }
         }
 
-        return changed ? node.ToJsonString() : configJson;
+        return changed ? JsonHelper.Serialize(node, JsonSerializerOptions.Default) : configJson;
     }
 
     /// <summary>

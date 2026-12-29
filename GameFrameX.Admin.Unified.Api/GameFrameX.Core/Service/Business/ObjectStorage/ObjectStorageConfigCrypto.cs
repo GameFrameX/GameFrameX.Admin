@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json.Nodes;
 using GameFrameX.ObjectStorage.Abstract;
 
@@ -114,7 +115,7 @@ public static class ObjectStorageConfigCrypto
             }
         }
 
-        return changed ? node.ToJsonString() : configJson;
+        return changed ? JsonHelper.Serialize(node, JsonSerializerOptions.Default) : configJson;
     }
 
     /// <summary>

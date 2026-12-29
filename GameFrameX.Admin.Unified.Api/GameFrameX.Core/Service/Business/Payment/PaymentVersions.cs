@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using GameFrameX.Entity.Business.Game;
@@ -34,7 +35,7 @@ public static class PaymentVersions
                     { throw new InvalidOperationException($"缺少商户身份字段 {name}"); }
                 values.Add(property.Value.GetString()!);
             }
-            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(values, JsonSerializerOptions.Default)));
+            return Convert.ToHexString(SHA256.HashData(JsonHelper.SerializeToUtf8Bytes(values, JsonSerializerOptions.Default)));
         }
     }
 
@@ -114,7 +115,7 @@ public static class PaymentVersions
                 !SqlFunc.Subqueryable<GamePaymentConfigEntity>().Where(own =>
                     own.PackageId == child.Id && own.IsDeleted == false).Any())
             .OrderBy(child => child.Id).Select(child => child.Id).ToListAsync();
-        return JsonSerializer.Serialize(children);
+        return JsonHelper.Serialize(children, JsonSerializerOptions.Default);
     }
 
     /// <summary>供已授权的维护事务使用。停用并清空当前指针，不改写或删除历史凭据。</summary>

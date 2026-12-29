@@ -9,14 +9,13 @@ using System.Text.Json.Serialization.Metadata;
 using GameFrameX.Client.Api.GrafanaLoki;
 using GameFrameX.Client.Api.Integrations.Payment.Dto;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
-using GameFrameX.Core.Extension.Json;
 using GameFrameX.Core.Logging;
 using GameFrameX.Core.Service.PlatformCaptcha;
 using GameFrameX.Core.Service.PlatformJwt;
 using GameFrameX.Core.Service.PlatformLogging;
 using GameFrameX.Core.Service.PlatformPasswordPolicy;
 using GameFrameX.Core.Service.PlatformRateLimit;
-using GameFrameX.Core.Utility;
+using GameFrameX.Core.Serialization;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Json;
 using GameFrameX.Hub.Api.Dto.WebHook;
@@ -183,7 +182,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
     }
 
     [Fact]
-    public void Registry_EverySharedInstanceIsCoveredByAPair()
+    public void Registry_EveryMigratedInstanceIsCoveredByAPair()
     {
         var providerInstances = new JsonSerializerOptions[]
         {
@@ -202,19 +201,13 @@ public sealed class JsonSerializerOptionsConsolidationTests
     }
 
     [Fact]
-    public void Provider_SixSharedInstances_AreDistinctReadOnlySingletons()
+    public void Provider_SharedInstances_AreDistinctReadOnlySingletons()
     {
-        var instances = new Dictionary<string, JsonSerializerOptions>
-        {
-            ["PlainCaseInsensitive"] = JsonSerializerOptionsProvider.PlainCaseInsensitive,
-            ["FoundationSnakeCaseLower"] = JsonSerializerOptionsProvider.FoundationSnakeCaseLower,
-            ["FoundationCamelCase"] = JsonSerializerOptionsProvider.FoundationCamelCase,
-            ["Embedded"] = JsonSerializerOptionsProvider.Embedded,
-            ["PlainRelaxedEscaping"] = JsonSerializerOptionsProvider.PlainRelaxedEscaping,
-            ["PlainIndentedRelaxedEscaping"] = JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping,
-        };
-
-        Assert.True(instances.Values.Distinct().Count() == 6, "六个共享实例必须两两不同");
+        var instances = typeof(JsonSerializerOptionsProvider).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.FieldType == typeof(JsonSerializerOptions))
+            .ToDictionary(field => field.Name, field => Assert.IsType<JsonSerializerOptions>(field.GetValue(null)));
+        Assert.Contains(nameof(JsonSerializerOptionsProvider.Admin), instances.Keys);
+        Assert.Equal(instances.Count, instances.Values.Distinct().Count());
         foreach (var entry in instances)
         {
             var instance = entry.Value;
@@ -459,20 +452,12 @@ public sealed class JsonSerializerOptionsConsolidationTests
         }
     }
 
-    /// <summary>
-    /// 守护：生产代码里方法体内的 new JsonSerializerOptions 只允许两处——MonitorLoggingFilter 的按键缓存（解析器随运行时忽略项变化）
-    /// 与 ProjectJsonSerializerOptions.CreateDefault（第 1 个创建点，设计保留）；其余共享实例一律在类型初始化时创建。
-    /// </summary>
+    /// <summary>所有生产配置（含静态字段与隐式 new）只能在共享配置类内创建。</summary>
     [Fact]
-    public void Production_NoInMethodNewJsonSerializerOptionsBeyondAllowList()
+    public void Production_UsesJsonHelperAndSharedOptions()
     {
-        var allowList = new Dictionary<string, int>(StringComparer.Ordinal)
-        {
-            ["GameFrameX.Core/Logging/MonitorLoggingFilter.cs"] = 1,
-            ["GameFrameX.Core.Extension/Json/ProjectJsonSerializerOptions.cs"] = 1,
-        };
+        const string providerPath = "GameFrameX.Core.Serialization/JsonSerializerOptionsProvider.cs";
         var offenders = new List<string>();
-        var allowListedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         var root = SolutionRoot();
         foreach (var file in ProductionSources(root))
         {
@@ -480,42 +465,39 @@ public sealed class JsonSerializerOptionsConsolidationTests
             var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file));
             foreach (var node in tree.GetRoot().DescendantNodes())
             {
-                if (!IsJsonSerializerOptionsCreation(node, out var kind) || !IsInsideMethodBody(node))
+                if (node is InvocationExpressionSyntax invocation && invocation.Expression is MemberAccessExpressionSyntax member
+                    && (member.Expression.ToString().Replace("global::", string.Empty) is "JsonSerializer" or "System.Text.Json.JsonSerializer" or "Json" or "ProjectJsonSerializer.Default")
+                    && (member.Name.Identifier.Text.StartsWith("Serialize", StringComparison.Ordinal)
+                        || member.Name.Identifier.Text.StartsWith("Deserialize", StringComparison.Ordinal)))
+                {
+                    offenders.Add(relative + ":" + (tree.GetLineSpan(node.Span).StartLinePosition.Line + 1) + " 统一使用 JsonHelper");
+                }
+
+                if (relative == providerPath || !IsJsonSerializerOptionsCreation(node, out var kind))
                 {
                     continue;
                 }
 
                 var line = tree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
-                if (allowList.ContainsKey(relative))
-                {
-                    allowListedCounts[relative] = allowListedCounts.GetValueOrDefault(relative) + 1;
-                    continue;
-                }
-
                 offenders.Add(relative + ":" + line + "（" + kind + "）");
             }
         }
 
         Assert.True(offenders.Count == 0,
-            "生产代码不得在方法体内 new JsonSerializerOptions（共享实例请用 JsonSerializerOptionsProvider，或框架只读单例 JsonSerializerOptions.Default / Web），违例清单:" + Environment.NewLine
+            "请统一使用 JsonHelper，配置只在 JsonSerializerOptionsProvider 创建。" + Environment.NewLine
             + string.Join(Environment.NewLine, offenders));
-        foreach (var entry in allowList)
-        {
-            Assert.True(allowListedCounts.GetValueOrDefault(entry.Key) == entry.Value,
-                "白名单文件 " + entry.Key + " 的方法内创建点数应为 " + entry.Value + "，实际 " + allowListedCounts.GetValueOrDefault(entry.Key) + "（白名单只减不增）");
-        }
     }
 
     #region 旧初始化器（逐字抄录自 5e11bbac）
 
     // #2 Application/Platform/EmbeddedJsonOptions.cs:29-31
     // var options = new JsonSerializerOptions(JsonHelper.DefaultOptions);
-    // ProjectJsonSerializerOptions.ApplyLongIdentifierStringContract(options);
+    // JsonSerializerOptionsProvider.ApplyLongIdentifierStringContract(options);
     // return options;
     private static JsonSerializerOptions LegacyEmbedded()
     {
         var options = new JsonSerializerOptions(JsonHelper.DefaultOptions);
-        ProjectJsonSerializerOptions.ApplyLongIdentifierStringContract(options);
+        JsonSerializerOptionsProvider.ApplyLongIdentifierStringContract(options);
         return options;
     }
 
@@ -1174,31 +1156,6 @@ public sealed class JsonSerializerOptionsConsolidationTests
     {
         var segments = typeName.Split('.');
         return segments.Length > 0 && segments[^1] == "JsonSerializerOptions";
-    }
-
-    private static bool IsInsideMethodBody(SyntaxNode node)
-    {
-        foreach (var ancestor in node.Ancestors())
-        {
-            switch (ancestor)
-            {
-                case FieldDeclarationSyntax:
-                case PropertyDeclarationSyntax:
-                case EventFieldDeclarationSyntax:
-                case EnumMemberDeclarationSyntax:
-                case AttributeListSyntax:
-                    return false;
-                case BaseMethodDeclarationSyntax:
-                case LocalFunctionStatementSyntax:
-                case AccessorDeclarationSyntax:
-                case CompilationUnitSyntax:
-                case ArrowExpressionClauseSyntax:
-                    // 表达式体成员与 lambda 每次访问 / 调用都会重新求值，等同方法体内创建
-                    return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>GameFrameX.Admin.Unified.slnx 所在的目录（生产代码的根，测试工程在其下的 GameFrameX.Core.Tests）。</summary>

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -124,7 +125,7 @@ public static class PaymentConfigCrypto
             }
         }
 
-        return changed ? node.ToJsonString() : configJson;
+        return changed ? JsonHelper.Serialize(node, JsonSerializerOptions.Default) : configJson;
     }
 
     /// <summary>

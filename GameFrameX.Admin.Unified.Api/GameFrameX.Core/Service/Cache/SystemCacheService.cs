@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Cache.Dto;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Extension.Cache;
@@ -142,7 +143,8 @@ public class SystemCacheService : IAdminApiController
         var prefix = await RequireCacheScopeAsync("value/{key}", "GET");
         RequirePrefix(prefix, key);
         await RequireCacheSourceAsync(prefix, key);
-        return new CacheEntryResponse { Key = key, Value = JsonSerializer.SerializeToElement(_cache.Get<object>($"{_cacheOptions.Prefix}{key}")) };
+        var value = _cache.Get<object>($"{_cacheOptions.Prefix}{key}");
+        return new CacheEntryResponse { Key = key, Value = value is null ? JsonElement.Parse("null") : JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(value, JsonSerializerOptions.Default)) };
     }
 
     /// <summary>

@@ -23,7 +23,6 @@ public sealed class GamePlayerService
     private const string ScopeClaim = "loginScope";
     private const string AreaClaim = "areaId";
     private const string PlayerClaim = "playerId";
-    private static readonly JsonSerializerOptions Wire = GameSessionLogin.Wire;
     private readonly GameSessionLogin accounts;
     private readonly ISqlSugarClient database;
     private readonly IConfiguration configuration;
@@ -116,10 +115,12 @@ public sealed class GamePlayerService
         var requestId = Guid.NewGuid().ToString("N");
         var ticket = await SignAsync(identity, scope, area.Id, null, requestId);
         using (var client = clients.CreateClient(nameof(GamePlayerService)))
-        using (var response = await client.PostAsJsonAsync(endpoint, new { Ticket = ticket }, Wire, cancellation))
+        using (var content = new StringContent(JsonHelper.Serialize(new { Ticket = ticket }, JsonSerializerOptions.Default), System.Text.Encoding.UTF8, "application/json"))
+        using (var response = await client.PostAsync(endpoint, content, cancellation))
         {
             response.EnsureSuccessStatusCode();
-            var result = await response.Content.ReadFromJsonAsync<RegistrationResponse>(Wire, cancellation);
+            var json = await response.Content.ReadAsStringAsync(cancellation);
+            var result = JsonHelper.Deserialize<RegistrationResponse>(json, JsonSerializerOptions.Default);
             if (result == null || result.AccountId != identity.UserId.ToString() || result.AreaId != area.Id.ToString() ||
                 result.RequestId != requestId || !long.TryParse(result.PlayerId, out var player) || player <= 0 ||
                 player.ToString() != result.PlayerId || player == identity.UserId) { return null; }

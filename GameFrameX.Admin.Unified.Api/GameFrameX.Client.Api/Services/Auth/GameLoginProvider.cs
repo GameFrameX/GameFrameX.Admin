@@ -1,18 +1,11 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Client.Api.Services.Auth;
 
 /// <summary>凭证类型只由已注册的验证器指定，拒绝未知字段、重复字段和无效参数。</summary>
 public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where TCredential : class
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        AllowDuplicateProperties = false,
-        MaxDepth = 8
-    };
-
     public abstract string Name { get; }
     public virtual string GetPlatformId(long applicationId, long packageId)
     {
@@ -24,7 +17,7 @@ public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where 
         TCredential? value;
         try
         {
-            value = credential.Deserialize<TCredential>(Options);
+            value = JsonHelper.Deserialize<TCredential>(credential.GetRawText(), JsonSerializerOptionsProvider.LoginCredential);
         }
         catch (JsonException)
         {

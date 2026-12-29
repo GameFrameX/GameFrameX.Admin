@@ -82,7 +82,8 @@ public sealed class PlatformPasswordPolicyConfigProvider
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformPasswordPolicySettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
+            ArgumentNullException.ThrowIfNull(value);
+            return JsonHelper.DeserializeFromUtf8Bytes<PlatformPasswordPolicySettings>(System.Text.Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {

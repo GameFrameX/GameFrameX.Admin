@@ -1,4 +1,4 @@
-using System.Reflection;
+using GameFrameX.Core.Serialization;
 using System.Text.Json;
 using GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 using GameFrameX.Foundation.Json;
@@ -10,9 +10,8 @@ namespace GameFrameX.Core.Tests.JsonMigration;
 /// C422 返修：绕开所有上游守卫，直接调用真实的公开入口，固定它们在 null、空串、纯空白、"null" 字面量、正常输入与
 /// 非法 JSON 下的异常类型、异常消息和返回值或输出字节。期望值抄录自 ac6233a6 的原始实现（System.Text.Json 直接调用），
 /// 与独立复验在真实方法上测得的结果一致：SES Parse 对空串和纯空白抛 JsonException、对 null 抛 ArgumentNullException、
-/// 对 "null" 返回 null；NormalizeScopesJson(null) 输出字面量 null。JsonHelper 的对应重载在这些输入上会抛 ArgumentNullException 或
-/// ArgumentException，所以这几处公开入口保留原调用。每个对照用例还用反射取出同一个私有选项实例，并排调用原始的直接重载
-/// 作为基线，两边结果必须逐项相同；以后若有人再把它们换成 JsonHelper，这里会先失败。不依赖上游守卫，不依赖数据库。
+/// 对 "null" 返回 null。SES 使用 JsonHelper 的 UTF-8 重载保留空白输入的 JsonException，
+/// NormalizeScopesJson 对空引用显式写入 JSON null。原生序列化仅用于独立对照。
 /// </summary>
 public sealed class JsonHelperMigrationPublicEntryBoundaryTests
 {
@@ -63,7 +62,7 @@ public sealed class JsonHelperMigrationPublicEntryBoundaryTests
     [Fact]
     public void SendEmailTemplateDataParse_MatchesOriginalDirectCallForEveryBoundaryInput()
     {
-        var wireOptions = PrivateOptions(typeof(SendEmailTemplateData), "WireOptions");
+        var wireOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
         foreach (var json in BoundaryInputs)
         {
             var expected = Outcome(() => Render(JsonSerializer.Deserialize<SendEmailTemplateData>(json!, wireOptions)));
@@ -85,11 +84,11 @@ public sealed class JsonHelperMigrationPublicEntryBoundaryTests
         Assert.Equal("[]", GameAppOpenAccessService.NormalizeScopesJson(new List<string>()));
     }
 
-    /// <summary>把这些公开入口换回 JsonHelper 会改变行为：同样的选项、同样的输入，JsonHelper 重载的异常类型或输出与原始实现不同。这是它们保留原调用的可执行依据。</summary>
+    /// <summary>字符串重载会提前拒绝空白输入，公开入口必须保留原来的异常和空值约定。</summary>
     [Fact]
-    public void JsonHelperOverloadsWouldChangeThesePublicEntries()
+    public void PublicEntries_PreserveWhitespaceAndNullSemantics()
     {
-        var templateOptions = PrivateOptions(typeof(SendEmailTemplateData), "WireOptions");
+        var templateOptions = JsonSerializerOptionsProvider.PlainSnakeCaseLower;
         foreach (var input in new[] { string.Empty, "  ", "\t\r\n" })
         {
             Assert.Throws<ArgumentException>(() => JsonHelper.Deserialize<SendEmailTemplateData>(input, templateOptions));
@@ -98,12 +97,6 @@ public sealed class JsonHelperMigrationPublicEntryBoundaryTests
 
         Assert.Throws<ArgumentNullException>(() => JsonHelper.Serialize((object)null!, JsonSerializerOptions.Default));
         Assert.Equal("null", GameAppOpenAccessService.NormalizeScopesJson(null!));
-    }
-
-    private static JsonSerializerOptions PrivateOptions(Type owner, string field)
-    {
-        var options = owner.GetField(field, BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null);
-        return Assert.IsType<JsonSerializerOptions>(options);
     }
 
     private static string? Render(SendEmailTemplateData? data)

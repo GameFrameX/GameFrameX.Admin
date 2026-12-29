@@ -77,7 +77,8 @@ public sealed class PlatformLoggingConfigProvider
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformLoggingSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
+            ArgumentNullException.ThrowIfNull(value);
+            return JsonHelper.DeserializeFromUtf8Bytes<PlatformLoggingSettings>(System.Text.Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {

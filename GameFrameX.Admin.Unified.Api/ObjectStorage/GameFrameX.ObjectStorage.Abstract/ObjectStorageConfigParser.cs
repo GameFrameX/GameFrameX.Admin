@@ -1,5 +1,6 @@
+using GameFrameX.Foundation.Json;
 using System.Reflection;
-using System.Text.Json;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.ObjectStorage.Abstract;
 
@@ -10,11 +11,6 @@ namespace GameFrameX.ObjectStorage.Abstract;
 /// </summary>
 public static class ObjectStorageConfigParser
 {
-    private static readonly JsonSerializerOptions DeserializeOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
-
     /// <summary>按 Provider 把 ConfigJson 反序列化为对应 Option 实例。空配置返回该 Option 的默认实例。</summary>
     public static object ParseOptions(string provider, string configJson)
     {
@@ -30,8 +26,8 @@ public static class ObjectStorageConfigParser
 #pragma warning restore CS8603
         }
 
-#pragma warning disable CS8603 // JsonSerializer.Deserialize 对 "null" 字面量 JSON 返回 null，与空 configJson 分支语义一致；公共签名 object 由 ObjectStorageAdapterContext.Options（= null!;）承载可空契约，不改 object?。
-        return JsonSerializer.Deserialize(configJson, binding.OptionType, DeserializeOptions);
+#pragma warning disable CS8603 // JsonHelper.Deserialize 对 "null" 字面量 JSON 返回 null，与空 configJson 分支语义一致；公共签名 object 由 ObjectStorageAdapterContext.Options（= null!;）承载可空契约，不改 object?。
+        return JsonHelper.Deserialize(configJson, binding.OptionType, JsonSerializerOptionsProvider.PlainCaseInsensitive);
 #pragma warning restore CS8603
     }
 

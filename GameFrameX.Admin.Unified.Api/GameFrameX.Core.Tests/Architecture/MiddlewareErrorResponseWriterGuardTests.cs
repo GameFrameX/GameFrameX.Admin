@@ -19,7 +19,7 @@ public sealed class MiddlewareErrorResponseWriterGuardTests
     [Fact]
     public void G1_MiddlewareDirectory_NoPrivateJsonSerialization()
     {
-        var pattern = new Regex(@"JsonSerializer\.Serialize\s*\(", RegexOptions.Compiled);
+        var pattern = new Regex(@"(?:JsonSerializer|JsonHelper)\.Serialize(?:ToUtf8Bytes|Format)?\s*\(", RegexOptions.Compiled);
         var offenders = EnumerateMiddlewareSources()
                         .Where(f => f != WriterSelfPath)
                         .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))

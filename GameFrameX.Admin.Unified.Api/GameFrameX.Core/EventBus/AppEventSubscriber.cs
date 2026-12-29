@@ -1,4 +1,6 @@
+using GameFrameX.Foundation.Json;
 ﻿using GameFrameX.Core.Service.Message;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Core.EventBus;
 
@@ -27,7 +29,7 @@ public class AppEventSubscriber : IEventSubscriber, IDisposable
         //var mail = await _serviceScope.ServiceProvider.GetRequiredService<IViewEngine>().RunCompileFromCachedAsync(mailTemp, );
 
         var title = "GameFrameX 框架异常";
-        await _serviceScope.ServiceProvider.GetRequiredService<SystemMessageService>().SendEmailAsync(Json.Serialize(context.Source.Payload), title, true);
+        await _serviceScope.ServiceProvider.GetRequiredService<SystemMessageService>().SendEmailAsync(context.Source.Payload is null ? "null" : JsonHelper.Serialize(context.Source.Payload, JsonSerializerOptionsProvider.Admin), title, true);
     }
 
     /// <summary>

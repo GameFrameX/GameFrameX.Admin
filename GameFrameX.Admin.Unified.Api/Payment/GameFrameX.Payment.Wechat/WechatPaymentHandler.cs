@@ -129,7 +129,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
                 }
 
                 var parameters = client.GenerateParametersForJsapiPayRequest(settings.WechatPayAppId, response.PrepayId);
-                return BuildSuccess(entity, JsonSerializer.Serialize(parameters));
+                return BuildSuccess(entity, JsonHelper.Serialize(parameters, JsonSerializerOptions.Default));
             }
 
             if (scene == SceneApp)
@@ -150,7 +150,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
                 }
 
                 var parameters = client.GenerateParametersForAppPayRequest(settings.WechatPayMerchantId, settings.WechatPayAppId, response.PrepayId);
-                return BuildSuccess(entity, JsonSerializer.Serialize(parameters));
+                return BuildSuccess(entity, JsonHelper.Serialize(parameters, JsonSerializerOptions.Default));
             }
 
             var nativeResponse = await client.ExecuteCreatePayTransactionNativeAsync(new CreatePayTransactionNativeRequest

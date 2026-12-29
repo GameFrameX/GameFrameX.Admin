@@ -82,7 +82,8 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformCaptchaSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
+            ArgumentNullException.ThrowIfNull(value);
+            return JsonHelper.DeserializeFromUtf8Bytes<PlatformCaptchaSettings>(System.Text.Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {

@@ -66,7 +66,7 @@ public static class SensitiveLogRedactor
 
             var changed = RedactNode(node, secrets, depth + 1);
             changed |= ReplaceSecretValues(node, secrets);
-            return changed ? node.ToJsonString() : text;
+            return changed ? JsonHelper.Serialize(node, JsonSerializerOptions.Default) : text;
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException)
         {
@@ -293,7 +293,7 @@ public static class SensitiveLogRedactor
                     else { if (pair.Value is JsonValue scalarValue)
                     {
                         // 数字/布尔等非字符串标量也可能被其他字段回显，按原始 JSON 文本收集。
-                        secrets.Add(scalarValue.ToJsonString());
+                        secrets.Add(JsonHelper.Serialize(scalarValue, JsonSerializerOptions.Default));
                     }
                     else { if (pair.Value != null)
                     {
@@ -301,7 +301,7 @@ public static class SensitiveLogRedactor
                     } } }
 
 
-                    if (pair.Value?.ToJsonString() != JsonValue.Create(Mask)!.ToJsonString())
+                    if (!JsonNode.DeepEquals(pair.Value, JsonValue.Create(Mask)))
                     {
                         dictionary[pair.Key] = Mask;
                         changed = true;
@@ -364,7 +364,7 @@ public static class SensitiveLogRedactor
             }
             else
             {
-                var raw = scalar.ToJsonString();
+                var raw = JsonHelper.Serialize(scalar, JsonSerializerOptions.Default);
                 if (raw.Length > 0 && raw != Mask)
                 {
                     secrets.Add(raw);

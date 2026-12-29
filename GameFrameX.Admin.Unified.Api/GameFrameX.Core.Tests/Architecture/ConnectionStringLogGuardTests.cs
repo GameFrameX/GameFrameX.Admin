@@ -12,7 +12,7 @@ public sealed class ConnectionStringLogGuardTests
     private static readonly string ConfigSourcePath = "GameFrameX.Core.SqlSugar/SqlSugarClientConfig.cs";
 
     private static readonly Regex ConsoleWritePattern = new(@"Console\.(Write|WriteLine)\s*\(", RegexOptions.Compiled);
-    private static readonly Regex SerializePattern = new(@"JsonSerializer\.Serialize\s*\(\s*dbConfig", RegexOptions.Compiled);
+    private static readonly Regex SerializePattern = new(@"(?:JsonSerializer|JsonHelper)\.Serialize(?:ToUtf8Bytes|Format)?\s*\(\s*dbConfig", RegexOptions.Compiled);
 
     [Fact]
     public void SqlSugarClientConfig_DoesNotPrintOrSerializeConnectionConfig()

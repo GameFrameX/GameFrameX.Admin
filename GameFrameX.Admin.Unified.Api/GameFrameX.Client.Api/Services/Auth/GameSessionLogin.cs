@@ -52,9 +52,6 @@ public sealed class GameSessionLogin
             return nameof(LoginResponse);
         }
     }
-    // 登录与角色入口的线缆统一按声明名写出，不依赖字段重命名特性。
-    internal static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = null };
-
     internal const string ProviderPrefix = "GameSession/";
     internal const string ConfigurationSection = "GameSessionLogin";
     private readonly ISqlSugarClient database;
@@ -83,7 +80,11 @@ public sealed class GameSessionLogin
         }
         return AuthenticateAsync(context, new LoginRequest
         {
-            PackageId = packageId, Channel = channel, Provider = SessionLoginProvider.ProviderName, Credential = JsonSerializer.SerializeToElement(new SessionLoginProvider.Parameters { AccessToken = header[7..].Trim() })
+            PackageId = packageId,
+            Channel = channel,
+            Provider = SessionLoginProvider.ProviderName,
+            Credential = JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(
+                new SessionLoginProvider.Parameters { AccessToken = header[7..].Trim() }, JsonSerializerOptions.Default))
         }, action);
     }
 

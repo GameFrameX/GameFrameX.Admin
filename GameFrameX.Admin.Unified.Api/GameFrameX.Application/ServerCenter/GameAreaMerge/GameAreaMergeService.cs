@@ -235,7 +235,7 @@ public class GameAreaMergeService : IAdminApiController
             {
                 throw BusinessError.Oh(AreaMergeErrorCode.ReviewRequired);
             }
-            var report = JsonSerializer.Deserialize<GameAreaMergeReportResponse>(entity.DryRunReportSnapshot ?? "null");
+            var report = JsonHelper.Deserialize<GameAreaMergeReportResponse>(entity.DryRunReportSnapshot ?? "null", JsonSerializerOptions.Default);
             if (report == null || !report.DryRun)
             {
                 throw BusinessError.Oh(AreaMergeErrorCode.InvalidReport);

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json.Nodes;
 using GameFrameX.Core.Service.PlatformLogging;
 using GameFrameX.Core.Service.Business;
@@ -92,8 +93,8 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         {
             TryFillAccountFromSuccessfulLoginParameters(
                 (string?)loggingMonitor[MonitorLogFields.ActionTypeName],
-                loggingMonitor[MonitorLogFields.Parameters]?.ToJsonString(),
-                loggingMonitor[MonitorLogFields.ReturnInformation]?.ToJsonString(),
+                loggingMonitor[MonitorLogFields.Parameters] is { } loginParameters ? JsonHelper.Serialize(loginParameters, JsonSerializerOptions.Default) : null,
+                loggingMonitor[MonitorLogFields.ReturnInformation] is { } loginResult ? JsonHelper.Serialize(loginResult, JsonSerializerOptions.Default) : null,
                 ref account);
         }
 
@@ -143,7 +144,7 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
             entity.ApplicationId = applicationId;
             entity.SourceModule = sourceModule;
             entity.EventScope = eventScope;
-            entity.Exception = loggingMonitor[MonitorLogFields.Exception]?.ToJsonString();
+            entity.Exception = loggingMonitor[MonitorLogFields.Exception] is { } exceptionDetails ? JsonHelper.Serialize(exceptionDetails, JsonSerializerOptions.Default) : null;
             if (entity is LogExceptionEntity applicationException)
                 { await db.Insertable(applicationException).ExecuteCommandAsync(); }
             else
@@ -183,7 +184,7 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         operation.ApplicationId = applicationId;
         operation.SourceModule = sourceModule;
         operation.EventScope = eventScope;
-        operation.Exception = loggingMonitor[MonitorLogFields.Exception]?.ToJsonString();
+        operation.Exception = loggingMonitor[MonitorLogFields.Exception] is { } operationException ? JsonHelper.Serialize(operationException, JsonSerializerOptions.Default) : null;
         if (operation is LogOperationEntity applicationOperation)
             { await db.Insertable(applicationOperation).ExecuteCommandAsync(); }
         else
@@ -199,7 +200,7 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         target.ControllerName = (string?)monitor[MonitorLogFields.ControllerName];
         target.ActionName = (string?)monitor[MonitorLogFields.ActionTypeName];
         target.DisplayTitle = (string?)monitor[MonitorLogFields.DisplayTitle];
-        target.Status = monitor[MonitorLogFields.ReturnInformation]?[MonitorLogFields.HttpStatusCode]?.ToJsonString();
+        target.Status = monitor[MonitorLogFields.ReturnInformation]?[MonitorLogFields.HttpStatusCode] is { } status ? JsonHelper.Serialize(status, JsonSerializerOptions.Default) : null;
         target.RemoteIp = ctx.RemoteIp;
         target.Location = ctx.IpLocation;
         target.Longitude = ctx.Longitude;
@@ -225,8 +226,8 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         target.HttpMethod = (string?)monitor[MonitorLogFields.HttpMethod];
         target.RequestUrl = SensitiveLogRedactor.Redact((string?)monitor[MonitorLogFields.RequestUrl]);
         var parameters = monitor[MonitorLogFields.Parameters]?.AsArray();
-        target.RequestParam = parameters == null || parameters.Count == 0 ? null : parameters[0]?[MonitorLogFields.Value]?.ToJsonString();
-        target.ReturnResult = monitor[MonitorLogFields.ReturnInformation]?.ToJsonString();
+        target.RequestParam = parameters is { Count: > 0 } && parameters[0]?[MonitorLogFields.Value] is { } parameter ? JsonHelper.Serialize(parameter, JsonSerializerOptions.Default) : null;
+        target.ReturnResult = monitor[MonitorLogFields.ReturnInformation] is { } result ? JsonHelper.Serialize(result, JsonSerializerOptions.Default) : null;
         target.EventId = ctx.LogMsg.EventId.Id;
         target.ThreadId = ctx.LogMsg.ThreadId;
         target.TraceId = ctx.LogMsg.TraceId;

@@ -8,6 +8,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\GameFrameX.Core.Serialization\GameFrameX.Core.Serialization.csproj"/>
         <ProjectReference Include="..\GameFrameX.Email.Abstract\GameFrameX.Email.Abstract.csproj"/>
     </ItemGroup>
 

@@ -44,6 +44,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using GameFrameX.ObjectStorage.Local;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Web.Api;
 
@@ -411,7 +412,7 @@ public class Startup
             // 让 schema 反映 AdminResultFilter 的运行时包装（AdminResult<T>），并补全 operationId。
             // 否则 schema 只反映方法签名返回类型 T，与实际 {code,result,...} 响应脱节，前端按 openapi 生成的客户端类型错误。
             options.OperationFilter<AdminResultOperationFilter>();
-            // 让 schema 与 ProjectJsonSerializerOptions 的 long→string 运行时契约一致：
+            // 让 schema 与 JsonSerializerOptionsProvider 的 long→string 运行时契约一致：
             // Id 结尾的 long 响应实际输出字符串，schema 同步声明 string，防止前端生成 number 类型诱导精度回转。
             options.SchemaFilter<LongIdentifierStringSchemaFilter>();
             // 为整数枚举 schema 补 x-enum-varnames / x-enum-descriptions：swagger-typescript-api 依赖它生成

@@ -280,7 +280,7 @@ public class AdvertisementCallbackConfigService
             if (IsSensitiveField(field) && IsMask(value) && existing != null &&
                 existing.TryGetPropertyValue(field.Key, out var existingValue) && existingValue != null)
             {
-                current[field.Key] = JsonNode.Parse(existingValue.ToJsonString());
+                current[field.Key] = existingValue.DeepClone();
                 value = current[field.Key];
             }
 
@@ -290,7 +290,7 @@ public class AdvertisementCallbackConfigService
             }
         }
 
-        return current.ToJsonString();
+        return JsonHelper.Serialize(current, JsonSerializerOptions.Default);
     }
 
     private static bool IsMask(JsonNode? value)
@@ -398,7 +398,7 @@ public class AdvertisementCallbackConfigService
             }
         }
 
-        output.ConfigJson = current.ToJsonString();
+        output.ConfigJson = JsonHelper.Serialize(current, JsonSerializerOptions.Default);
     }
 }
 #pragma warning restore CS8604, CS8629

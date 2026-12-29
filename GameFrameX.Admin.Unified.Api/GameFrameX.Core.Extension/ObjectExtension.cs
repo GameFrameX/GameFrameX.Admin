@@ -1,5 +1,4 @@
 using System.Text;
-using GameFrameX.Core.Extension.Json;
 
 namespace GameFrameX.Core.Extension;
 
@@ -34,27 +33,6 @@ public static partial class ObjectExtension
     public static string UrlEncode(this string str)
     {
         return string.IsNullOrEmpty(str) ? "" : System.Web.HttpUtility.UrlEncode(str, Encoding.UTF8) ?? "";
-    }
-
-    /// <summary>
-    /// 对象序列化成Json字符串
-    /// </summary>
-    /// <param name="obj"></param>
-    /// <returns></returns>
-    public static string ToJson(this object obj)
-    {
-        return ProjectJsonSerializer.Default.Serialize(obj);
-    }
-
-    /// <summary>
-    /// Json字符串反序列化成对象
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="json"></param>
-    /// <returns></returns>
-    public static T ToObject<T>(this string json)
-    {
-        return ProjectJsonSerializer.Default.Deserialize<T>(json)!;
     }
 
     /// <summary>

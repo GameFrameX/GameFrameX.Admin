@@ -1,14 +1,13 @@
+using GameFrameX.Foundation.Json;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Claims;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
-using GameFrameX.Core.Utility;
+using GameFrameX.Core.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -281,7 +280,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
     {
         try
         {
-            json = JsonSerializer.Serialize(value, value.GetType(), GetCachedSerializerOptions());
+            json = JsonHelper.Serialize(value, GetCachedSerializerOptions());
             return true;
         }
         catch (Exception exception)
@@ -295,13 +294,8 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
     {
         var options = _entry.Options;
         var cacheKey = $"{string.Join(",", options.IgnorePropertyNames)}|{string.Join(",", options.IgnorePropertyTypes.Select(type => type.FullName))}";
-        return SerializerOptionsCache.GetOrAdd(cacheKey, _ => new JsonSerializerOptions
-        {
-            // 循环引用跳过、中文不转义：历史框架 LoggingMonitor 的序列化口径
-            ReferenceHandler = ReferenceHandler.IgnoreCycles,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            TypeInfoResolver = new MonitorLoggingJsonTypeInfoResolver(options.IgnorePropertyNames, options.IgnorePropertyTypes),
-        });
+        return SerializerOptionsCache.GetOrAdd(cacheKey, _ => JsonSerializerOptionsProvider.CreateMonitorLogging(
+            new MonitorLoggingJsonTypeInfoResolver(options.IgnorePropertyNames, options.IgnorePropertyTypes)));
     }
 
     private List<MonitorParameterSnapshot> CaptureParameters(ActionExecutingContext context, MonitorMethodMetadata metadata)
@@ -384,23 +378,19 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             {
                 writer.WriteNullValue();
             }
-            else { if (settings.ReturnValueThreshold > 0)
+            else
             {
-                var serialized = SensitiveLogRedactor.Redact(returnValueNode.ToJsonString())!;
-                if (serialized.Length > settings.ReturnValueThreshold)
+                var serialized = SensitiveLogRedactor.Redact(JsonHelper.Serialize(returnValueNode, JsonSerializerOptions.Default))!;
+                if (settings.ReturnValueThreshold > 0 && serialized.Length > settings.ReturnValueThreshold)
                 {
                     // 超阈值截断为字符串，避免截断后的残缺 JSON 破坏行格式
                     writer.WriteStringValue(serialized[..settings.ReturnValueThreshold]);
                 }
                 else
                 {
-                    JsonNode.Parse(SensitiveLogRedactor.Redact(returnValueNode.ToJsonString())!)!.WriteTo(writer);
+                    JsonNode.Parse(serialized)!.WriteTo(writer);
                 }
             }
-            else
-            {
-                JsonNode.Parse(SensitiveLogRedactor.Redact(returnValueNode.ToJsonString())!)!.WriteTo(writer);
-            } }
         }
         else
         {

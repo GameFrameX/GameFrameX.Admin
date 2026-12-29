@@ -361,7 +361,7 @@ public class GameUserArchiveController : BaseController
             return new Dictionary<string, List<string>>();
         }
 
-        return JsonSerializer.Deserialize<Dictionary<string, List<string>>>(entity.BranchesJson)
+        return JsonHelper.Deserialize<Dictionary<string, List<string>>>(entity.BranchesJson, JsonSerializerOptions.Default)
                ?? new Dictionary<string, List<string>>();
     }
 

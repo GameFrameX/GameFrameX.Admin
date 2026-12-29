@@ -89,7 +89,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
         var signData = BuildSignData(options, order);
         var paySig = WeChatMiniGameSignature.ComputeClientPaySig(options.AppKey, signData);
         var signature = WeChatMiniGameSignature.ComputeClientSignature(session.SessionKey, signData);
-        return JsonSerializer.SerializeToElement(new
+        return JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(new
         {
             version = 1,
             channel = ChannelName,
@@ -99,7 +99,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
             signData,
             paySig,
             signature,
-        });
+        }, JsonSerializerOptions.Default));
     }
 
     /// <summary>

@@ -115,7 +115,8 @@ public sealed class PlatformJwtConfigService : IAdminApiController
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformJwtSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
+            ArgumentNullException.ThrowIfNull(value);
+            return JsonHelper.DeserializeFromUtf8Bytes<PlatformJwtSettings>(System.Text.Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {

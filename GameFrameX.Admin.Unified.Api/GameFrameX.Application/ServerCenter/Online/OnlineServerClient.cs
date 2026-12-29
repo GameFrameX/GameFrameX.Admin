@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using System.Text.Json;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 using GameFrameX.Foundation.Http.Extension;
@@ -124,7 +125,7 @@ public sealed class OnlineServerClient : IOnlineServerClient
             OnlineLiveOpsDispatchService.ActionPushAnnouncement => "AnnouncementId",
             _ => null,
         };
-        var payload = JsonSerializer.SerializeToElement(request);
+        var payload = JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(request, JsonSerializerOptions.Default));
         if (payload.ValueKind == JsonValueKind.Object)
         {
             foreach (var property in payload.EnumerateObject())

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Application;
 using System.ComponentModel;
 using GameFrameX.Application.ClientDelivery.AppScope;
@@ -170,9 +171,9 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         Dictionary<string, JsonElement>? dict;
         try
         {
-            dict = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(modeContents);
+            dict = JsonHelper.Deserialize<Dictionary<string, JsonElement>>(modeContents, JsonSerializerOptions.Default);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException)
         {
             throw BusinessError.Oh("模式内容必须是合法 JSON 对象");
         }

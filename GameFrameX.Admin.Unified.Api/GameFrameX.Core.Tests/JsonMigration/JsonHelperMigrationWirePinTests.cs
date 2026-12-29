@@ -1,4 +1,4 @@
-using GameFrameX.Core.Utility;
+using GameFrameX.Core.Serialization;
 using System.Text.Json;
 using GameFrameX.Foundation.Json;
 

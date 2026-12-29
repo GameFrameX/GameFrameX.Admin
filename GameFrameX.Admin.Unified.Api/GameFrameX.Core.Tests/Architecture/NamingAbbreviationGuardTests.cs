@@ -280,6 +280,7 @@ public sealed class NamingAbbreviationGuardTests
         "GameFrameX.Core",
         "GameFrameX.Core.BaseInputOutput",
         "GameFrameX.Core.Extension",
+        "GameFrameX.Core.Serialization",
         "GameFrameX.Core.SqlSugar",
         "GameFrameX.Core.Tests",
         "GameFrameX.Core.Utility",

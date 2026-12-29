@@ -6,4 +6,7 @@
         <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.1"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="..\..\GameFrameX.Core.Serialization\GameFrameX.Core.Serialization.csproj"/>
+    </ItemGroup>
 </Project>

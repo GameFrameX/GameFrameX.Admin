@@ -5,6 +5,7 @@
     <Project Path="GameFrameX.Core.SqlSugar\GameFrameX.Core.SqlSugar.csproj"/>
     <Project Path="GameFrameX.Core\GameFrameX.Core.csproj"/>
     <Project Path="GameFrameX.Core.Tests/GameFrameX.Core.Tests.csproj"/>
+    <Project Path="GameFrameX.Core.Serialization\GameFrameX.Core.Serialization.csproj"/>
     <Project Path="GameFrameX.Core.Utility\GameFrameX.Core.Utility.csproj"/>
     <Project Path="GameFrameX.Application\GameFrameX.Application.csproj"/>
     <Project Path="GameFrameX.Web.Api\GameFrameX.Web.Api.csproj"/>

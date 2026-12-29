@@ -1,5 +1,7 @@
 using System.Text.Json;
-using GameFrameX.Core.Utility;
+using System.Text.Json.Serialization.Metadata;
+using GameFrameX.Core.Serialization;
+using GameFrameX.Foundation.Json;
 
 namespace GameFrameX.Core.Tests.Utility;
 
@@ -57,6 +59,37 @@ public class JsonSerializerOptionsProviderTests
         Assert.NotNull(value);
         Assert.Equal(4664278385747429000, value.Id);
         Assert.Equal(1784073600, value.CreatedTime);
+    }
+
+    [Fact]
+    public void ProtocolOptions_KeepNamingAndCaseSensitivity()
+    {
+        const string upper = "{\"DISPLAY_NAME\":\"test\"}";
+        var strict = JsonSerializerOptionsProvider.PlainSnakeCaseLower;
+        var tolerant = JsonSerializerOptionsProvider.PlainSnakeCaseLowerCaseInsensitive;
+        var camel = JsonSerializerOptionsProvider.PlainCamelCase;
+        var sample = new { DisplayName = "test", EmptyValue = (string?)null, Day = DayOfWeek.Monday };
+        Assert.Equal("{\"display_name\":\"test\",\"empty_value\":null,\"day\":1}", JsonHelper.Serialize(sample, strict));
+        Assert.Equal(JsonHelper.Serialize(sample, strict), JsonHelper.Serialize(sample, tolerant));
+        Assert.Equal("{\"displayName\":\"test\",\"emptyValue\":null,\"day\":1}", JsonHelper.Serialize(sample, camel));
+        Assert.Equal(string.Empty, JsonHelper.Deserialize<JsonContract>(upper, strict)!.DisplayName);
+        Assert.Equal("test", JsonHelper.Deserialize<JsonContract>(upper, tolerant)!.DisplayName);
+        Assert.Equal(string.Empty, JsonHelper.Deserialize<JsonContract>("{\"DisplayName\":\"test\"}", camel)!.DisplayName);
+    }
+
+    [Fact]
+    public void MonitorLogging_DoesNotShareResolversOrChangeFileLogging()
+    {
+        var first = new DefaultJsonTypeInfoResolver();
+        var second = new DefaultJsonTypeInfoResolver();
+        var options = JsonSerializerOptionsProvider.CreateMonitorLogging(first);
+        Assert.True(options.IsReadOnly);
+        Assert.Same(first, options.TypeInfoResolver);
+        Assert.Same(second, JsonSerializerOptionsProvider.CreateMonitorLogging(second).TypeInfoResolver);
+        Assert.Null(JsonSerializerOptionsProvider.PlainRelaxedEscaping.ReferenceHandler);
+        var sample = new CyclicJsonContract { Name = "中文" };
+        sample.Self = sample;
+        Assert.Equal("{\"Name\":\"中文\",\"Self\":null}", JsonHelper.Serialize(sample, options));
     }
 
     private sealed class JsonContract

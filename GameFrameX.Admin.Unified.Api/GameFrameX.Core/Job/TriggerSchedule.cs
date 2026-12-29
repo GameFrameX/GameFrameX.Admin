@@ -1,5 +1,6 @@
+using GameFrameX.Foundation.Json;
 using System.Globalization;
-using GameFrameX.Core.Utility;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Core.Job;
 
@@ -90,7 +91,7 @@ public static class TriggerSchedule
     /// <returns>JSON 字符串数组载荷。</returns>
     public static string PeriodArguments(int seconds)
     {
-        return Json.Serialize(new[] { seconds.ToString(CultureInfo.InvariantCulture), });
+        return JsonHelper.Serialize(new[] { seconds.ToString(CultureInfo.InvariantCulture), }, JsonSerializerOptionsProvider.Admin);
     }
 
     /// <summary>
@@ -100,7 +101,7 @@ public static class TriggerSchedule
     /// <returns>JSON 字符串数组载荷。</returns>
     public static string CronArguments(string expression)
     {
-        return Json.Serialize(new[] { expression, });
+        return JsonHelper.Serialize(new[] { expression, }, JsonSerializerOptionsProvider.Admin);
     }
 
     /// <summary>
@@ -121,7 +122,7 @@ public static class TriggerSchedule
 
         try
         {
-            var items = Json.Deserialize<string[]>(trimmed);
+            var items = JsonHelper.Deserialize<string[]>(trimmed, JsonSerializerOptionsProvider.Admin);
             return items is { Length: > 0, } ? items[0] : null;
         }
         catch (Exception)

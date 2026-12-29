@@ -6,6 +6,7 @@ using GameFrameX.Core.Service.Business;
 using GameFrameX.Foundation.Logger;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Abstract.Models;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
 

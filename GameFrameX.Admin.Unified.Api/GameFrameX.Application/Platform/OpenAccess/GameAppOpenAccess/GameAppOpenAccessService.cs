@@ -318,7 +318,7 @@ public class GameAppOpenAccessService : IAdminApiController
     /// <returns>JSON 数组字符串。</returns>
     public static string NormalizeScopesJson(List<string> scopes)
     {
-        return JsonSerializer.Serialize(scopes);
+        return scopes is null ? "null" : JsonHelper.Serialize(scopes, JsonSerializerOptions.Default);
     }
 
     /// <summary>

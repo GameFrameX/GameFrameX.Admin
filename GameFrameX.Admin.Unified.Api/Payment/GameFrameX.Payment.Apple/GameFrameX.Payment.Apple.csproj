@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\GameFrameX.Core.Serialization\GameFrameX.Core.Serialization.csproj"/>
         <ProjectReference Include="..\GameFrameX.Payment.Abstract\GameFrameX.Payment.Abstract.csproj"/>
         <!-- C271：Server API v2 主动验证路径（GetTransactionInfo + JWS x5c 验签） -->
         <ProjectReference Include="..\GameFrameX.Payment.Apple.AppStoreServer\GameFrameX.Payment.Apple.AppStoreServer.csproj"/>

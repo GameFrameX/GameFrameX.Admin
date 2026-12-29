@@ -89,7 +89,8 @@ public sealed class PlatformRateLimitConfigProvider
     {
         try
         {
-            return JsonSerializer.Deserialize<PlatformRateLimitSettings>(value, JsonSerializerOptions.Web) ?? throw new JsonException();
+            ArgumentNullException.ThrowIfNull(value);
+            return JsonHelper.DeserializeFromUtf8Bytes<PlatformRateLimitSettings>(System.Text.Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {

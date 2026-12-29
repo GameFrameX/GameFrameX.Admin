@@ -155,7 +155,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                 {
                     return GamePayVerifyResponse.Rejected("缺少渠道交易号、实付金额或币种");
                 }
-                var verified = GamePayVerifyResponse.Succeeded(providerTransactionId, result.Output.Sku, JsonSerializer.Serialize(result.Output));
+                var verified = GamePayVerifyResponse.Succeeded(providerTransactionId, result.Output.Sku, JsonHelper.Serialize(result.Output, JsonSerializerOptions.Default));
                 verified.PaidAmount = result.Output.Amount;
                 verified.Currency = result.Output.Currency;
                 return verified;

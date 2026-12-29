@@ -5,6 +5,7 @@ using GameFrameX.Foundation.Json;
 using SqlSugar;
 using System.Security.Cryptography;
 using System.Text;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 

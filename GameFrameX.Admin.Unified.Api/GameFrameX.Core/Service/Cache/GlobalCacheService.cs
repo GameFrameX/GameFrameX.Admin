@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Service.Cache.Dto;
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Extension.Cache;
@@ -50,7 +51,8 @@ public sealed class GlobalCacheService : IAdminApiController
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalCache/value/{key}", "GET");
         RequireKey(key);
-        return new CacheEntryResponse { Key = key, Value = JsonSerializer.SerializeToElement(_cache.Get<object>(_prefix + key)) };
+        var value = _cache.Get<object>(_prefix + key);
+        return new CacheEntryResponse { Key = key, Value = value is null ? JsonElement.Parse("null") : JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(value, JsonSerializerOptions.Default)) };
     }
 
     /// <summary>删除仅限平台命名空间，不允许空前缀扩大范围。</summary>

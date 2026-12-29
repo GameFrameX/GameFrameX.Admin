@@ -2,6 +2,8 @@ using GameFrameX.Application.CommerceCenter.GameRedeemCode.Dto;
 using GameFrameX.Foundation.Json;
 
 #pragma warning disable CS8602, CS8604, CS8629 // SqlSugar WhereIF(condition, lambda)：lambda 仅在 condition=true 时执行；NRT 无法跨方法传播条件守卫，lambda 内 .Trim()/.Value 实际安全
+using GameFrameX.Core.Serialization;
+
 namespace GameFrameX.Application.CommerceCenter.GameRedeemCode;
 
 /// <summary>

@@ -61,7 +61,7 @@ public static class PurchaseOrderIntentParser
                 }
             }
 
-            selectionJson = PurchaseOrderCanonicalJson.Canonicalize(JsonSerializer.SerializeToElement(selection));
+            selectionJson = PurchaseOrderCanonicalJson.Canonicalize(JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(selection, JsonSerializerOptions.Default)));
         }
 
         return new PurchaseOrderIntent

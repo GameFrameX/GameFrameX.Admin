@@ -155,7 +155,7 @@ public sealed class PurchaseOrderCatalogDocument
             }
 
             var ordered = items.OrderBy(item => item.ProductId, StringComparer.Ordinal).ThenBy(item => item.OfferKey, StringComparer.Ordinal).ToList();
-            var canonical = PurchaseOrderCanonicalJson.Canonicalize(JsonSerializer.SerializeToElement(ordered.Select(item =>
+            var canonical = PurchaseOrderCanonicalJson.Canonicalize(JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(ordered.Select(item =>
             {
                 var fields = new Dictionary<string, object?>
                 {
@@ -175,7 +175,7 @@ public sealed class PurchaseOrderCatalogDocument
                 };
                 if (item.PurchaseKind != null) { fields[PurchaseCatalogFields.PurchaseKind] = item.PurchaseKind; }
                 return fields;
-            })));
+            }), JsonSerializerOptions.Default)));
 
             return new PurchaseOrderCatalogDocument
             {

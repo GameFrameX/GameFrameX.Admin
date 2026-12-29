@@ -1,4 +1,4 @@
-using GameFrameX.Client.Api.Services.Auth;
+using System.Text.Json;
 using GameFrameX.Core.Localization.Errors;
 
 namespace GameFrameX.Client.Api.Services;
@@ -15,7 +15,7 @@ internal static class ClientApiEnvelope
     /// </summary>
     public static IResult Json<T>(HttpJsonResultData<T> result)
     {
-        return Results.Json(result, GameSessionLogin.Wire);
+        return Results.Json(result, JsonSerializerOptions.Default);
     }
 
     /// <summary>
@@ -32,7 +32,7 @@ internal static class ClientApiEnvelope
     public static IResult Rejected(int statusCode, global::System.Enum code)
     {
         return Results.Json(GameApiResult.Error<BaseOperationAckResponse>(code, ErrorLocalizer.Localize(code)),
-            GameSessionLogin.Wire, statusCode: statusCode);
+            JsonSerializerOptions.Default, statusCode: statusCode);
     }
 
     /// <summary>

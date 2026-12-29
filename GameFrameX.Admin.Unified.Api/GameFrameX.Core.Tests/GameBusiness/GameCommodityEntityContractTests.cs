@@ -1,6 +1,6 @@
 using System.Text.Json;
 using GameFrameX.Application.CommerceCenter.GameCommodity.Dto;
-using GameFrameX.Core.Extension.Json;
+using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Core.Tests.GameBusiness;
 
@@ -14,7 +14,7 @@ public class GameCommodityEntityContractTests
 {
     private static JsonSerializerOptions CreateOptions()
     {
-        return ProjectJsonSerializerOptions.CreateDefault();
+        return JsonSerializerOptionsProvider.Admin;
     }
 
     [Fact]

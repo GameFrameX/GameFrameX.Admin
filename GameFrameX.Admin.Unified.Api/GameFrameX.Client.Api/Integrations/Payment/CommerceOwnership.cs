@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Entity.Business.Game.App;
 using SqlSugar;
@@ -57,7 +58,7 @@ internal static class CommerceOwnership
         if (string.IsNullOrWhiteSpace(snapshot)) { return false; }
         try
         {
-            if (System.Text.Json.JsonSerializer.Deserialize<long[]>(snapshot)?.Contains(order.SourcePackageId) != true)
+            if (JsonHelper.Deserialize<long[]>(snapshot, JsonSerializerOptions.Default)?.Contains(order.SourcePackageId) != true)
                 { return false; }
         }
         catch (System.Text.Json.JsonException)

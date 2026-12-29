@@ -142,7 +142,7 @@ public sealed class GameSessionLoginTests
     [Fact]
     public async Task VerifiedLoginAndResume()
     {
-        using (var database = new ClientApiTestDb())
+        using (var database = ClientApiTestDb.CreatePostgres())
         using (var signing = RSA.Create(2048))
         {
             database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(GameAppPlayerProfileEntity),
@@ -164,6 +164,7 @@ public sealed class GameSessionLoginTests
 
             database.InitBusinessTables(typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity),
                 typeof(GamePurchaseOrderPolicyEntity), typeof(GameOrderCatalogEntity));
+            PurchaseOrderTestContext.SeedPaymentVersions(database, application, 701);
             await PurchaseOrderTestContext.PublishCatalogAsync(database, PurchaseOrderTestContext.CatalogVersion, applicationId: application);
             database.MainDb.Insertable(new GamePurchaseOrderPolicyEntity
             {
@@ -379,13 +380,23 @@ public sealed class GameSessionLoginTests
                     Assert.Equal(0, database.MainDb.Queryable<GameRoleEntity>().Count());
                     // 游戏服已完成，模拟主库登记时约束失败。重试仍须复用第一个 PlayerId。
                     var table = database.MainDb.EntityMaintenance.GetTableName<GameRoleEntity>();
-                    database.MainDb.Ado.ExecuteCommand($"CREATE TRIGGER reject_role BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+                    database.MainDb.Ado.ExecuteCommand($@"
+                        CREATE FUNCTION reject_role() RETURNS trigger LANGUAGE plpgsql AS $$
+                        BEGIN
+                            RAISE unique_violation USING MESSAGE = 'fixture';
+                        END;
+                        $$;
+                        CREATE TRIGGER reject_role BEFORE INSERT ON {table}
+                            FOR EACH ROW EXECUTE FUNCTION reject_role();");
                     try
                     {
                         await Player(fresh, "Register", expected: HttpStatusCode.Conflict);
                         Assert.Equal(0, database.MainDb.Queryable<GameRoleEntity>().Count());
                     }
-                    finally { database.MainDb.Ado.ExecuteCommand("DROP TRIGGER reject_role"); }
+                    finally
+                    {
+                        database.MainDb.Ado.ExecuteCommand($"DROP TRIGGER reject_role ON {table}; DROP FUNCTION reject_role();");
+                    }
                     var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Player(fresh, "Register")));
                     var playerId = results[0].GetProperty("PlayerId").GetString()!;
                     Assert.NotEqual(fresh.AccountId, playerId);

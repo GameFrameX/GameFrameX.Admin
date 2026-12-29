@@ -1,3 +1,6 @@
+using GameFrameX.Foundation.Json;
+using GameFrameX.Core.Serialization;
+
 namespace GameFrameX.Core.Job;
 
 /// <summary>
@@ -21,7 +24,7 @@ public class HttpJob : IJob
             return;
         }
 
-        var dict = Json.Deserialize<Dictionary<string, string>>(properties);
+        var dict = JsonHelper.Deserialize<Dictionary<string, string>>(properties, JsonSerializerOptionsProvider.Admin);
         if (dict == null || !dict.TryGetValue(HttpJobFields.HttpUrl, out var httpUrl) || string.IsNullOrWhiteSpace(httpUrl))
         {
             return;
