@@ -43,6 +43,19 @@ export interface AddGameWebShopOrderEntityRequest {
   weight?: number;
 }
 
+export interface BaseUpdateRequest {
+  /**
+   * @min 1
+   * @max 9223372036854776000
+   */
+  id: string;
+  /**
+   * @min 0
+   * @max 9223372036854776000
+   */
+  rowVersion: string;
+}
+
 /** 网页商城订单输出参数 */
 export interface GameWebShopOrderResponse {
   /** Id */

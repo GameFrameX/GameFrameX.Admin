@@ -12,12 +12,6 @@ export enum AdvertisementRewardStatusEnum {
 }
 
 /**
- * 广告奖励发放账本新增输入参数。仅满足 GenericCrudService 的 TAddRequest 泛型约束；
- * AddAsync 端点已由 OnAddingAsync 抛错关闭（账本由广告回调链路产生，不支持管理后台直接创建）。
- */
-export type AddGameAdvertisementRewardEntityRequest = object;
-
-/**
  * 广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：
  * Provider/TransactionId/AdvertisementUnit/RoleId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
  */
@@ -116,52 +110,6 @@ export interface PageGameAdvertisementRewardEntityRequest {
   createTimeRange?: (number | null)[];
 }
 
-/**
- * 广告奖励发放账本更新输入参数。仅满足 GenericCrudService 的 TUpdateRequest 泛型约束；
- * UpdateAsync 端点已由 OnUpdatingAsync 抛错关闭（账本为事实数据，不支持管理后台修改）。
- */
-export interface UpdateGameAdvertisementRewardEntityRequest {
-  /**
-   * @min 1
-   * @max 9223372036854776000
-   */
-  id: string;
-  /**
-   * @min 0
-   * @max 9223372036854776000
-   */
-  rowVersion: string;
-}
-
-export interface GameAdvertisementRewardAddPostData {
-  /**
-   * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
-   * @format int32
-   */
-  code: number;
-  /** 错误或提示信息 */
-  message: string;
-  /**
-   * 广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：
-   * Provider/TransactionId/AdvertisementUnit/RoleId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
-   */
-  data: GameAdvertisementRewardResponse;
-  /** 链路追踪标识，未启用追踪时为 null */
-  trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
-  /** 响应类型（success/warning/error） */
-  type: string | null;
-  /**
-   * Unix 时间戳（秒）
-   * @format int64
-   */
-  time: number;
-  extras: object | null;
-}
-
-export type GameAdvertisementRewardDeletePostData = any;
-
 export interface GameAdvertisementRewardDetailGetData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
@@ -234,5 +182,3 @@ export interface GameAdvertisementRewardPagePostData {
   time: number;
   extras: object | null;
 }
-
-export type GameAdvertisementRewardUpdatePostData = any;

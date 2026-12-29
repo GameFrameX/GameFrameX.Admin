@@ -27,10 +27,7 @@ export enum FulfillmentStatusEnum {
   Review = 8,
 }
 
-/**
- * 发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。
- * 兼作 GenericCrudService 的 TAddRequest（AddAsync 端点已由 OnAddingAsync 抛错关闭）。
- */
+/** 发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。 */
 export interface FulfillmentActionRequest {
   /**
    * 账本主键 Id（动作作用于账本行对应的订单）。
@@ -190,50 +187,6 @@ export interface PageGameOrderFulfillmentEntityRequest {
   createTimeRange?: (number | null)[];
 }
 
-/**
- * 权益发货账本更新输入参数。仅满足 GenericCrudService 的 TUpdateRequest 泛型约束；
- * UpdateAsync 端点已由 OnUpdatingAsync 抛错关闭（账本为事实数据，不支持修改）。
- */
-export interface UpdateGameOrderFulfillmentEntityRequest {
-  /**
-   * @min 1
-   * @max 9223372036854776000
-   */
-  id: string;
-  /**
-   * @min 0
-   * @max 9223372036854776000
-   */
-  rowVersion: string;
-}
-
-export interface GameOrderFulfillmentAddPostData {
-  /**
-   * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
-   * @format int32
-   */
-  code: number;
-  /** 错误或提示信息 */
-  message: string;
-  /**
-   * 权益发货账本输出参数。投影字段与实体同名：
-   * 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/Sku/PlayerId/AreaId/AccountId/Amount）与审计列。
-   */
-  data: GameOrderFulfillmentResponse;
-  /** 链路追踪标识，未启用追踪时为 null */
-  trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
-  /** 响应类型（success/warning/error） */
-  type: string | null;
-  /**
-   * Unix 时间戳（秒）
-   * @format int64
-   */
-  time: number;
-  extras: object | null;
-}
-
 export interface GameOrderFulfillmentCompensatePostData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
@@ -387,5 +340,3 @@ export interface GameOrderFulfillmentResendPostData {
   time: number;
   extras: object | null;
 }
-
-export type GameOrderFulfillmentUpdatePostData = any;

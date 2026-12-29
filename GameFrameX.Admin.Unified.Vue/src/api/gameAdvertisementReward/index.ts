@@ -10,19 +10,11 @@
  */
 
 import {
-  AddGameAdvertisementRewardEntityRequest,
-  GameAdvertisementRewardAddPostData,
-  GameAdvertisementRewardDeletePostData,
   GameAdvertisementRewardDetailGetData,
   GameAdvertisementRewardExportPostData,
   GameAdvertisementRewardPagePostData,
-  GameAdvertisementRewardUpdatePostData,
   PageGameAdvertisementRewardEntityRequest,
-  UpdateGameAdvertisementRewardEntityRequest,
 } from "./types";
-import {
-  BaseDeleteRequest,
-} from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/axiosUtils";
 
@@ -33,45 +25,6 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
     this.http = http;
   }
 
-  /**
-   * No description
-   *
-   * @tags gameAdvertisementReward
-   * @name GameAdvertisementRewardAddPost
-   * @summary 新增
-   * @request POST:/api/gameAdvertisementReward/add
-   */
-  gameAdvertisementRewardAddPost = (
-    data: AddGameAdvertisementRewardEntityRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameAdvertisementRewardAddPostData, any>({
-      path: `/api/gameAdvertisementReward/add`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags gameAdvertisementReward
-   * @name GameAdvertisementRewardDeletePost
-   * @summary 删除
-   * @request POST:/api/gameAdvertisementReward/delete
-   */
-  gameAdvertisementRewardDeletePost = (
-    data: BaseDeleteRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameAdvertisementRewardDeletePostData, any>({
-      path: `/api/gameAdvertisementReward/delete`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      ...params,
-    });
   /**
    * No description
    *
@@ -138,30 +91,8 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
       format: "json",
       ...params,
     });
-  /**
-   * No description
-   *
-   * @tags gameAdvertisementReward
-   * @name GameAdvertisementRewardUpdatePost
-   * @summary 更新
-   * @request POST:/api/gameAdvertisementReward/update
-   */
-  gameAdvertisementRewardUpdatePost = (
-    data: UpdateGameAdvertisementRewardEntityRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameAdvertisementRewardUpdatePostData, any>({
-      path: `/api/gameAdvertisementReward/update`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      ...params,
-    });
 }
 
-export const gameAdvertisementRewardAddPost = (...args: Parameters<InstanceType<typeof GameAdvertisementReward>['gameAdvertisementRewardAddPost']>) => getAPI(GameAdvertisementReward).gameAdvertisementRewardAddPost(...args);
-export const gameAdvertisementRewardDeletePost = (...args: Parameters<InstanceType<typeof GameAdvertisementReward>['gameAdvertisementRewardDeletePost']>) => getAPI(GameAdvertisementReward).gameAdvertisementRewardDeletePost(...args);
 export const gameAdvertisementRewardDetailGet = (...args: Parameters<InstanceType<typeof GameAdvertisementReward>['gameAdvertisementRewardDetailGet']>) => getAPI(GameAdvertisementReward).gameAdvertisementRewardDetailGet(...args);
 export const gameAdvertisementRewardExportPost = (...args: Parameters<InstanceType<typeof GameAdvertisementReward>['gameAdvertisementRewardExportPost']>) => getAPI(GameAdvertisementReward).gameAdvertisementRewardExportPost(...args);
 export const gameAdvertisementRewardPagePost = (...args: Parameters<InstanceType<typeof GameAdvertisementReward>['gameAdvertisementRewardPagePost']>) => getAPI(GameAdvertisementReward).gameAdvertisementRewardPagePost(...args);
-export const gameAdvertisementRewardUpdatePost = (...args: Parameters<InstanceType<typeof GameAdvertisementReward>['gameAdvertisementRewardUpdatePost']>) => getAPI(GameAdvertisementReward).gameAdvertisementRewardUpdatePost(...args);

@@ -197,19 +197,6 @@ export interface BaseSelectPageStringResponse {
   label?: string | null;
 }
 
-export interface BaseUpdateRequest {
-  /**
-   * @min 1
-   * @max 9223372036854776000
-   */
-  id: string;
-  /**
-   * @min 0
-   * @max 9223372036854776000
-   */
-  rowVersion: string;
-}
-
 /** 渠道输出参数 */
 export interface ChannelDefinitionResponse {
   /** Id */

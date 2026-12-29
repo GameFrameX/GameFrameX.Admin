@@ -11,7 +11,6 @@
 
 import {
   AddGameOrderEntityRequest,
-  GameOrderAddPostData,
   GameOrderDeletePostData,
   GameOrderDetailGetData,
   GameOrderPagePostData,
@@ -34,26 +33,6 @@ export class GameOrder<SecurityDataType = unknown> {
     this.http = http;
   }
 
-  /**
-   * No description
-   *
-   * @tags gameOrder
-   * @name GameOrderAddPost
-   * @summary 新增
-   * @request POST:/api/gameOrder/add
-   */
-  gameOrderAddPost = (
-    data: AddGameOrderEntityRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameOrderAddPostData, any>({
-      path: `/api/gameOrder/add`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      format: "json",
-      ...params,
-    });
   /**
    * No description
    *
@@ -176,7 +155,6 @@ export class GameOrder<SecurityDataType = unknown> {
     });
 }
 
-export const gameOrderAddPost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderAddPost']>) => getAPI(GameOrder).gameOrderAddPost(...args);
 export const gameOrderDeletePost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderDeletePost']>) => getAPI(GameOrder).gameOrderDeletePost(...args);
 export const gameOrderDetailGet = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderDetailGet']>) => getAPI(GameOrder).gameOrderDetailGet(...args);
 export const gameOrderPagePost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderPagePost']>) => getAPI(GameOrder).gameOrderPagePost(...args);

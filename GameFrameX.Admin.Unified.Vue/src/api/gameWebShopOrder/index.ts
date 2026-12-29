@@ -11,6 +11,7 @@
 
 import {
   AddGameWebShopOrderEntityRequest,
+  BaseUpdateRequest,
   GameWebShopOrderAddPostData,
   GameWebShopOrderDeletePostData,
   GameWebShopOrderDetailGetData,
@@ -25,7 +26,6 @@ import {
 import {
   BaseDeleteRequest,
   BaseSelectPageRequest,
-  BaseUpdateRequest,
 } from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/axiosUtils";

@@ -11,7 +11,6 @@
 
 import {
   AddGameAntiCheatEventRequest,
-  GameAntiCheatEventDeletePostData,
   GameAntiCheatEventDetailGetData,
   GameAntiCheatEventPagePostData,
   GameAntiCheatEventReviewPostData,
@@ -19,9 +18,6 @@ import {
   PageGameAntiCheatEventRequest,
   UpdateGameAntiCheatEventReviewRequest,
 } from "./types";
-import {
-  BaseDeleteRequest,
-} from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/axiosUtils";
 
@@ -32,25 +28,6 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
     this.http = http;
   }
 
-  /**
-   * No description
-   *
-   * @tags gameAntiCheatEvent
-   * @name GameAntiCheatEventDeletePost
-   * @summary 删除
-   * @request POST:/api/gameAntiCheatEvent/delete
-   */
-  gameAntiCheatEventDeletePost = (
-    data: BaseDeleteRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameAntiCheatEventDeletePostData, any>({
-      path: `/api/gameAntiCheatEvent/delete`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      ...params,
-    });
   /**
    * No description
    *
@@ -138,7 +115,6 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
     });
 }
 
-export const gameAntiCheatEventDeletePost = (...args: Parameters<InstanceType<typeof GameAntiCheatEvent>['gameAntiCheatEventDeletePost']>) => getAPI(GameAntiCheatEvent).gameAntiCheatEventDeletePost(...args);
 export const gameAntiCheatEventDetailGet = (...args: Parameters<InstanceType<typeof GameAntiCheatEvent>['gameAntiCheatEventDetailGet']>) => getAPI(GameAntiCheatEvent).gameAntiCheatEventDetailGet(...args);
 export const gameAntiCheatEventPagePost = (...args: Parameters<InstanceType<typeof GameAntiCheatEvent>['gameAntiCheatEventPagePost']>) => getAPI(GameAntiCheatEvent).gameAntiCheatEventPagePost(...args);
 export const gameAntiCheatEventReviewPost = (...args: Parameters<InstanceType<typeof GameAntiCheatEvent>['gameAntiCheatEventReviewPost']>) => getAPI(GameAntiCheatEvent).gameAntiCheatEventReviewPost(...args);

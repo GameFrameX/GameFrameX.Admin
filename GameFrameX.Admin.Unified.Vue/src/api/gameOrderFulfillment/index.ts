@@ -11,16 +11,13 @@
 
 import {
   FulfillmentActionRequest,
-  GameOrderFulfillmentAddPostData,
   GameOrderFulfillmentCompensatePostData,
   GameOrderFulfillmentDetailGetData,
   GameOrderFulfillmentExportPostData,
   GameOrderFulfillmentPagePostData,
   GameOrderFulfillmentRefundPostData,
   GameOrderFulfillmentResendPostData,
-  GameOrderFulfillmentUpdatePostData,
   PageGameOrderFulfillmentEntityRequest,
-  UpdateGameOrderFulfillmentEntityRequest,
 } from "./types";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/axiosUtils";
@@ -32,26 +29,6 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
     this.http = http;
   }
 
-  /**
-   * No description
-   *
-   * @tags gameOrderFulfillment
-   * @name GameOrderFulfillmentAddPost
-   * @summary 新增
-   * @request POST:/api/gameOrderFulfillment/add
-   */
-  gameOrderFulfillmentAddPost = (
-    data: FulfillmentActionRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameOrderFulfillmentAddPostData, any>({
-      path: `/api/gameOrderFulfillment/add`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      format: "json",
-      ...params,
-    });
   /**
    * No description
    *
@@ -178,32 +155,11 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       format: "json",
       ...params,
     });
-  /**
-   * No description
-   *
-   * @tags gameOrderFulfillment
-   * @name GameOrderFulfillmentUpdatePost
-   * @summary 更新
-   * @request POST:/api/gameOrderFulfillment/update
-   */
-  gameOrderFulfillmentUpdatePost = (
-    data: UpdateGameOrderFulfillmentEntityRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<GameOrderFulfillmentUpdatePostData, any>({
-      path: `/api/gameOrderFulfillment/update`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      ...params,
-    });
 }
 
-export const gameOrderFulfillmentAddPost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentAddPost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentAddPost(...args);
 export const gameOrderFulfillmentCompensatePost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentCompensatePost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentCompensatePost(...args);
 export const gameOrderFulfillmentDetailGet = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentDetailGet']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentDetailGet(...args);
 export const gameOrderFulfillmentExportPost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentExportPost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentExportPost(...args);
 export const gameOrderFulfillmentPagePost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentPagePost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentPagePost(...args);
 export const gameOrderFulfillmentRefundPost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentRefundPost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentRefundPost(...args);
 export const gameOrderFulfillmentResendPost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentResendPost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentResendPost(...args);
-export const gameOrderFulfillmentUpdatePost = (...args: Parameters<InstanceType<typeof GameOrderFulfillment>['gameOrderFulfillmentUpdatePost']>) => getAPI(GameOrderFulfillment).gameOrderFulfillmentUpdatePost(...args);
