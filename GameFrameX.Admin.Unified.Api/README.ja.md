@@ -694,8 +694,7 @@ Hub に API を足すとき、Admin 側の層に用意したバリデーショ�
 
 | メソッド | 説明 |
 |------|--------|
-| `FakeDelete` / `FakeDeleteAsync` | ソフトデリート（`IsDeleted = true`） |
-| `OrderBuilder(input)` | `BasePageInput` に基づく動的ソート |
+| `FakeDeleteAsync` | ソフトデリート（`IsDeleted = true`） |
 | `UpdateWithDiffLog` / `InsertWithDiffLog` | 監査ログ付きの登録・更新・削除 |
 | `UpdateWithOptimisticLockAsync` | 楽観ロック付きの更新（Hub API のビルド報告で使用中） |
 | `AS<T>()` | クロス DB の検索 / 操作 |

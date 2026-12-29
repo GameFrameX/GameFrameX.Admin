@@ -112,7 +112,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     {
         var query = await ScopedQueryAsync<TDto>(input, "page");
         var page = await query.MergeTable().ClearFilter()
-                                        .OrderBy(BuildProjectionOrder(input))
+                                        .ApplyPageOrder(input.OrderBy, input.IsDescending)
                                         .ToPagedListAsync(input.Page, input.PageSize);
         foreach (var item in page.Items)
         {
@@ -120,24 +120,6 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         }
 
         return page;
-    }
-
-    private string BuildProjectionOrder(PageLogRequest input)
-    {
-        // UNION 结果列使用投影属性别名，不能再映射成原表的下划线列名。
-        var property = typeof(TDto).GetProperties().FirstOrDefault(candidate =>
-            candidate.Name.Equals(input.OrderBy, StringComparison.OrdinalIgnoreCase));
-        var propertyName = property?.Name ?? "Id";
-        // PostgreSQL provider 默认将 SELECT 投影别名转为小写。
-        if (SystemLogRepository.Context.CurrentConnectionConfig.DbType == DbType.PostgreSQL)
-        {
-            propertyName = propertyName.ToLowerInvariant();
-        }
-
-        var descending = property == null || input.IsDescending;
-        var quotedName = SystemLogRepository.Context.CurrentConnectionConfig.DbType == DbType.MySql
-            ? $"`{propertyName}`" : $"\"{propertyName}\"";
-        return $"{quotedName} {(descending ? "DESC" : "ASC")}";
     }
 
     /// <summary>

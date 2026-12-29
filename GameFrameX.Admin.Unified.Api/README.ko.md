@@ -694,8 +694,7 @@ Hub에 인터페이스를 추가할 때 Admin 쪽의 계층화된 검증을 재�
 
 | 메서드 | 설명 |
 |------|--------|
-| `FakeDelete` / `FakeDeleteAsync` | 소프트 삭제(`IsDeleted = true`) |
-| `OrderBuilder(input)` | `BasePageInput` 기준 동적 정렬 |
+| `FakeDeleteAsync` | 소프트 삭제(`IsDeleted = true`) |
 | `UpdateWithDiffLog` / `InsertWithDiffLog` | 감사 로그가 딸린 추가/수정 |
 | `UpdateWithOptimisticLockAsync` | 낙관적 잠금 업데이트(Hub API 빌드 보고에서 사용) |
 | `AS<T>()` | 크로스 데이터베이스 조회 / 조작 |

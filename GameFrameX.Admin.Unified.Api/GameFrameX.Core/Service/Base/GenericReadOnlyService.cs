@@ -54,25 +54,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     /// </summary>
     protected virtual ISugarQueryable<TResponse> ApplyOrdering(ISugarQueryable<TResponse> query, TPageRequest input)
     {
-        if (!string.IsNullOrEmpty(input.OrderBy))
-        {
-            var allowedProps = typeof(TResponse).GetProperties().Select(p => p.Name)
-                                                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (!allowedProps.Contains(input.OrderBy))
-            {
-                return string.IsNullOrEmpty(DefaultSortField)
-                           ? query
-                           : query.OrderByIF(true, $"{DefaultSortField} Desc");
-            }
-
-            query = query.OrderByIF(true, $"{input.OrderBy} {(input.IsDescending ? "Desc" : "Asc")}");
-        }
-        else { if (!string.IsNullOrEmpty(DefaultSortField))
-        {
-            query = query.OrderByIF(true, $"{DefaultSortField} Desc");
-        } }
-
-        return query;
+        return query.ApplyPageOrder(input.OrderBy, input.IsDescending, DefaultSortField);
     }
 
     /// <summary>

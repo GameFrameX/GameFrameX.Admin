@@ -49,8 +49,8 @@ public class SystemConfigService : IAdminApiController
                                      .WhereIF(!string.IsNullOrWhiteSpace(input.Name?.Trim()), u => u.Name.Contains(input.Name ?? string.Empty))
                                      .WhereIF(!string.IsNullOrWhiteSpace(input.Code?.Trim()), u => (u.Code ?? string.Empty).Contains(input.Code ?? string.Empty))
                                      .WhereIF(!string.IsNullOrWhiteSpace(input.GroupCode?.Trim()), u => (u.GroupCode ?? string.Empty).Equals(input.GroupCode ?? string.Empty))
-                                     .OrderBuilder(input)
                                      .Select<SystemConfigResponse>()
+                                     .ApplyPageOrder(input.OrderBy, input.IsDescending)
                                      .ToPagedListAsync(input.Page, input.PageSize);
     }
 

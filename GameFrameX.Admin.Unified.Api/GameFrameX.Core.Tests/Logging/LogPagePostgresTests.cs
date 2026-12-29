@@ -80,6 +80,66 @@ public sealed class LogPagePostgresTests
         } }
     }
 
+    [SkippableFact]
+    public async Task Page_WithoutOrderBy_ReturnsNewestFirst_ThenByIdDescending()
+    {
+        SqlSugarCache.Configure(new FakeCache());
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
+        using (postgres)
+        { using (var scope = new SqlSugarScope(postgres!.BuildDbConfig("main", false)))
+        {
+            var database = scope.GetConnectionScope("main");
+            using (var authorization = new AuditLogTestAuthorization(database))
+            {
+                database.CodeFirst.InitTables<SystemLogOperationEntity, LogOperationEntity, SystemUserEntity>();
+                var administrator = new SystemUserEntity { Id = 999, Account = "root-account", AccountType = AccountTypeEnum.SuperAdmin, IsDeleted = true };
+                foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null))
+                {
+                    property.SetValue(administrator, string.Empty);
+                }
+
+                database.Insertable(administrator).ExecuteCommand();
+                // 主键顺序与创建时间顺序相反，且两条历史记录时间相同：默认排序须按创建时间降序、再按主键降序。
+                database.Insertable(CreateLog<LogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
+                database.Insertable(CreateLog<LogOperationEntity>(2, 50, "historical-b")).ExecuteCommand();
+                database.Insertable(CreateLog<LogOperationEntity>(3, 50, "historical-a")).ExecuteCommand();
+                var context = new CurrentUserContext(new HttpContextAccessor());
+                LogOperationService service = new(new() { Context = database }, new() { Context = database }, context);
+                var page = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 10 });
+                Assert.Equal(new[] { "current-admin", "historical-a", "historical-b" }, page.Items.Select(item => item.Account).ToArray());
+            }
+        } }
+    }
+
+    [SkippableFact]
+    public async Task Page_WithUnknownOrderBy_FallsBackToDefault_WithoutEchoingInput()
+    {
+        SqlSugarCache.Configure(new FakeCache());
+        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
+        using (postgres)
+        { using (var scope = new SqlSugarScope(postgres!.BuildDbConfig("main", false)))
+        {
+            var database = scope.GetConnectionScope("main");
+            using (var authorization = new AuditLogTestAuthorization(database))
+            {
+                database.CodeFirst.InitTables<SystemLogOperationEntity, LogOperationEntity, SystemUserEntity>();
+                database.Insertable(CreateLog<LogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
+                database.Insertable(CreateLog<LogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
+                var statements = new List<string>();
+                database.Aop.OnLogExecuting = (sql, _) => statements.Add(sql);
+                var context = new CurrentUserContext(new HttpContextAccessor());
+                LogOperationService service = new(new() { Context = database }, new() { Context = database }, context);
+
+                var page = await authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 10, OrderBy = "account'; --" });
+
+                Assert.Equal(new[] { "current-admin", "historical-admin" }, page.Items.Select(item => item.Account).ToArray());
+                var pageStatement = Assert.Single(statements, sql => sql.Contains("ORDER BY", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains("ORDER BY CreatedTime DESC, Id DESC", pageStatement, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("account'", pageStatement, StringComparison.Ordinal);
+            }
+        } }
+    }
+
     private static TLog CreateLog<TLog>(long identity, long timestamp, string account) where TLog : LogOperationFields, new()
     {
         var row = new TLog();

@@ -749,8 +749,7 @@ public class UpdateGameItemInput : BaseUpdateInput
 
 | 方法 | 干啥的 |
 |------|--------|
-| `FakeDelete` / `FakeDeleteAsync` | 软删除（`IsDeleted = true`） |
-| `OrderBuilder(input)` | 根据 `BasePageInput` 动态排序 |
+| `FakeDeleteAsync` | 软删除（`IsDeleted = true`） |
 | `UpdateWithDiffLog` / `InsertWithDiffLog` | 带审计日志的增删改 |
 | `UpdateWithOptimisticLockAsync` | 带乐观锁的更新（Hub API 打包上报在用） |
 | `AS<T>()` | 跨库查询 / 操作 |

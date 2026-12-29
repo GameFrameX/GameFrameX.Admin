@@ -1,9 +1,6 @@
 using System.Linq.Expressions;
-using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Foundation.Orm.Entity;
-using Mapster;
-using MapsterMapper;
 using SqlSugar;
 
 namespace GameFrameX.Core.Extension;
@@ -38,64 +35,6 @@ public static class RepositoryExtension
             .IgnoreColumns(true).EnableDiffLogEvent().ExecuteCommandWithOptLockAsync(true);
     }
 
-    /*/// <summary>
-    /// 实体假删除 _repository.FakeDelete(entity)
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="repository"></param>
-    /// <param name="entity"></param>
-    /// <returns></returns>
-    public static int FakeDelete<T>(this ISugarRepository repository, T entity) where T : EntityBase, new()
-    {
-        return repository.Context.FakeDelete(entity);
-    }
-
-    /// <summary>
-    /// 实体假删除 db.FakeDelete(entity)
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="db"></param>
-    /// <param name="entity"></param>
-    /// <returns></returns>
-
-    public static int FakeDelete<T>(this ISqlSugarClient db, T entity) where T : EntityBase, new()
-    {
-        return db.Updateable(entity).AS().ReSetValue(x => { x.IsDeleted = true; })
-                 .IgnoreColumns(true)
-                 .EnableDiffLogEvent() // 记录差异日志
-                 .UpdateColumns(x => new { x.IsDeleted, x.UpdateTime, x.UpdatedId, }) // 允许更新的字段-AOP拦截自动设置UpdateTime、UpdatedId
-                 .ExecuteCommandWithOptLock(true);
-    }
-
-
-    /// <summary>
-    /// 实体集合批量假删除 _repository.FakeDelete(entity)
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="repository"></param>
-    /// <param name="entity"></param>
-    /// <returns></returns>
-    public static int FakeDelete<T>(this ISugarRepository repository, List<T> entity) where T : EntityBase, new()
-    {
-        return repository.Context.FakeDelete(entity);
-    }
-
-    /// <summary>
-    /// 实体集合批量假删除 db.FakeDelete(entity)
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="db"></param>
-    /// <param name="entity"></param>
-    /// <returns></returns>
-    public static int FakeDelete<T>(this ISqlSugarClient db, List<T> entity) where T : EntityBase, new()
-    {
-        return db.Updateable(entity).AS().ReSetValue(x => { x.IsDeleted = true; })
-                 .IgnoreColumns(true)
-                 .EnableDiffLogEvent() // 记录差异日志
-                 .UpdateColumns(x => new { x.IsDeleted, x.UpdateTime, x.UpdatedId, }) // 允许更新的字段-AOP拦截自动设置UpdateTime、UpdatedId
-                 .ExecuteCommandWithOptLock();
-    }*/
-
     /// <summary>
     /// 实体假删除异步 _repository.FakeDeleteAsync(entity)
     /// </summary>
@@ -122,92 +61,6 @@ public static class RepositoryExtension
         }
 
         return update.ExecuteCommandWithOptLockAsync(true);
-    }
-
-    /// <summary>
-    /// 实体集合批量假删除异步 _repository.FakeDeleteAsync(entity)
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="repository"></param>
-    /// <param name="entity"></param>
-    /// <returns></returns>
-    public static Task<int> FakeDeleteAsync<T>(this ISugarRepository repository, List<T> entity) where T : EntityBase, new()
-    {
-        return repository.Context.FakeDeleteAsync(entity);
-    }
-
-    /// <summary>
-    /// 实体集合批量假删除 db.FakeDelete(entity)
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="db"></param>
-    /// <param name="entity"></param>
-    /// <returns></returns>
-    public static Task<int> FakeDeleteAsync<T>(this ISqlSugarClient db, List<T> entity) where T : EntityBase, new()
-    {
-        return db.Updateable(entity).AS().ReSetValue(x => { x.IsDeleted = true; })
-                 .IgnoreColumns(true)
-                 .EnableDiffLogEvent() // 记录差异日志
-                 .IncludeVersionedColumns(x => new { x.IsDeleted, x.UpdateTime, x.UpdatedId, }) // 允许更新的字段-AOP拦截自动设置UpdateTime、UpdatedId
-                 .ExecuteCommandWithOptLockAsync(true);
-    }
-
-    /// <summary>
-    /// 排序方式(默认降序) - 使用 Lambda 表达式指定默认排序字段
-    /// </summary>
-    /// <param name="queryable"></param>
-    /// <param name="pageInput"></param>
-    /// <param name="defaultSortField"> 默认排序字段 Lambda 表达式 </param>
-    /// <param name="prefix"> </param>
-    /// <param name="descSort"> 是否降序 </param>
-    /// <returns> </returns>
-    public static ISugarQueryable<T> OrderBuilder<T>(this ISugarQueryable<T> queryable, BasePageRequest pageInput, Expression<Func<T, object>> defaultSortField, string prefix = "", bool descSort = true)
-    {
-        var propertyName = GetPropertyName(defaultSortField);
-        var col = queryable.Context.EntityMaintenance.GetEntityInfo<T>().Columns.FirstOrDefault(u => u.PropertyName == propertyName);
-        var dbColumnName = col?.DbColumnName ?? UtilMethods.ToUnderLine(propertyName);
-        return queryable.OrderBuilder(pageInput, prefix, dbColumnName, descSort);
-    }
-
-    private static string GetPropertyName<T>(Expression<Func<T, object>> expression)
-    {
-        var body = expression.Body;
-        if (body is UnaryExpression unary && unary.NodeType == ExpressionType.Convert)
-        {
-            body = unary.Operand;
-        }
-
-        return body is MemberExpression member ? member.Member.Name : throw new ArgumentException("Expression must be a simple property access, e.g. x => x.CreatedTime");
-    }
-
-    /// <summary>
-    /// 排序方式(默认降序)
-    /// </summary>
-    /// <param name="queryable"></param>
-    /// <param name="pageInput"> </param>
-    /// <param name="prefix"> </param>
-    /// <param name="defaultSortField"> 默认排序字段 </param>
-    /// <param name="descSort"> 是否降序 </param>
-    /// <returns> </returns>
-    public static ISugarQueryable<T> OrderBuilder<T>(this ISugarQueryable<T> queryable, BasePageRequest pageInput, string prefix = "", string defaultSortField = "Id", bool descSort = true)
-    {
-        // 约定默认每张表都有Id排序
-        var orderStr = string.IsNullOrWhiteSpace(defaultSortField) ? "" : $"{prefix}{defaultSortField}" + (descSort ? " Desc" : " Asc");
-
-        var typeAdapterConfig = new TypeAdapterConfig();
-        typeAdapterConfig.ForType<T, BasePageRequest>().IgnoreNullValues(true);
-        var mapper = new Mapper(typeAdapterConfig); // 务必将mapper设为单实例
-        var nowPagerInput = mapper.Map<BasePageRequest>(pageInput);
-        // 排序是否可用-排序字段非空才启用排序
-        if (!string.IsNullOrEmpty(nowPagerInput.OrderBy))
-        {
-            var col = queryable.Context.EntityMaintenance.GetEntityInfo<T>().Columns.FirstOrDefault(u => u.PropertyName.Equals(nowPagerInput.OrderBy, StringComparison.CurrentCultureIgnoreCase));
-            orderStr = col != null
-                           ? $"{prefix}{col.DbColumnName} {(nowPagerInput.IsDescending ? "Desc" : "Asc")}"
-                           : $"{prefix}{nowPagerInput.OrderBy} {(nowPagerInput.IsDescending ? "Desc" : "Asc")}";
-        }
-
-        return queryable.OrderByIF(!string.IsNullOrWhiteSpace(orderStr), orderStr);
     }
 
     /*/// <summary>

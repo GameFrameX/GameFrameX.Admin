@@ -694,8 +694,7 @@ When adding Hub endpoints, **don't** try to reuse the lifted-up validation from 
 
 | Method | What It Does |
 |------|--------|
-| `FakeDelete` / `FakeDeleteAsync` | Soft delete (`IsDeleted = true`) |
-| `OrderBuilder(input)` | Dynamic ordering based on `BasePageInput` |
+| `FakeDeleteAsync` | Soft delete (`IsDeleted = true`) |
 | `UpdateWithDiffLog` / `InsertWithDiffLog` | Insert/update/delete with audit logging |
 | `UpdateWithOptimisticLockAsync` | Update with optimistic lock (used by Hub API build reporting) |
 | `AS<T>()` | Cross-database queries / operations |
