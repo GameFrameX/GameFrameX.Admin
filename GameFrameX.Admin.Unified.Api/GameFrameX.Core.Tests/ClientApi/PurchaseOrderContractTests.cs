@@ -315,8 +315,8 @@ public sealed class PurchaseOrderContractTests
         {
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
 
-            var first = await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
-            var second = await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
+            var first = await publisher.PublishAsync(db.TestApplication.Id, PurchaseOrderTestContext.CatalogContent);
+            var second = await publisher.PublishAsync(db.TestApplication.Id, PurchaseOrderTestContext.CatalogContent);
 
             Assert.Equal(first, second);
             Assert.Equal(64, first.Length);
@@ -334,10 +334,10 @@ public sealed class PurchaseOrderContractTests
         using (var db = ClientApiTestDb.CreatePostgres())
         {
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
-            await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
+            await publisher.PublishAsync(db.TestApplication.Id, PurchaseOrderTestContext.CatalogContent);
             var changed = PurchaseOrderTestContext.CatalogContent.Replace("\"amountMinor\": 12800", "\"amountMinor\": 12801");
 
-            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001, changed));
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id, changed));
 
             var row = await db.MainDb.Queryable<GameOrderCatalogEntity>().SingleAsync();
             Assert.Contains("\"amountMinor\": 12800", row.Content);
@@ -367,21 +367,21 @@ public sealed class PurchaseOrderContractTests
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
 
             // 缺少商品清单。
-            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001, "{\"catalogVersion\":\"x\"}"));
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id, "{\"catalogVersion\":\"x\"}"));
             // 金额不是正整数分。
-            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 PurchaseOrderTestContext.CatalogContent.Replace("\"amountMinor\": 12800", "\"amountMinor\": -1")));
             // 同一 productId 下 offerKey 重复，无法唯一解析。
-            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 PurchaseOrderTestContext.CatalogContent.Replace(
                     "\"productId\": \"100122\", \"offerKey\": \"offer_AdvancedBattlePassAndLevels\"",
                     "\"productId\": \"100121\", \"offerKey\": \"offer_AdvancedBattlePass\"")));
             // 缺少不可变发放规格。
-            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 PurchaseOrderTestContext.CatalogContent.Replace(
                     "\"grantSpec\": { \"roleId\": 0, \"sku\": 0, \"priceId\": 0, \"amount\": 0, \"isNeedPay\": false, \"rewardsItem\": [{ \"id\": 9101, \"count\": 1, \"itemId\": 9101, \"star\": 0 }], \"maxBuyCount\": 0, \"adventureSuffix\": \"\" }", "\"grantSpec\": null")));
             // 非 ISO 三字母币种。
-            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(5001,
+            await Assert.ThrowsAsync<PurchaseOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 PurchaseOrderTestContext.CatalogContent.Replace("\"currency\": \"CNY\", \"channels\"", "\"currency\": \"人民币\", \"channels\"")));
             Assert.Equal(0, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
         }
@@ -393,9 +393,10 @@ public sealed class PurchaseOrderContractTests
         using (var db = ClientApiTestDb.CreatePostgres())
         {
             var publisher = new PurchaseOrderCatalogPublisher(db.MainDb);
-            await publisher.PublishAsync(5001, PurchaseOrderTestContext.CatalogContent);
+            await publisher.PublishAsync(db.TestApplication.Id, PurchaseOrderTestContext.CatalogContent);
 
-            await publisher.PublishAsync(5002, PurchaseOrderTestContext.CatalogContent);
+            var otherApplication = db.SeedApplication(5002, "other-catalog-application");
+            await publisher.PublishAsync(otherApplication.Id, PurchaseOrderTestContext.CatalogContent);
 
             Assert.Equal(2, await db.MainDb.Queryable<GameOrderCatalogEntity>().CountAsync());
         }
