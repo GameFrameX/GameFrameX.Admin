@@ -10,7 +10,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "App 会话密钥")]
 [IncrementTable]
-public class SessionKeyEntity : EntityBasic
+public class SessionKeyEntity : EntityBasic, IKeyRingEntity
 {
     /// <summary>业务所属应用，禁止跨应用签发或解密会话密钥。</summary>
     [SugarColumn(ColumnDescription = "应用Id")]
@@ -33,12 +33,9 @@ public class SessionKeyEntity : EntityBasic
     public string Kid { get; set; } = string.Empty;
 
     /// <summary>
-    /// 会话密钥（明文存储，32 字节 CSPRNG 的 64 位 hex）。
-    /// <para><b>为何明文：</b>AES-GCM 是对称算法，解密端必须持与加密端完全相同的密钥，
-    /// 单向 hash 无法还原密钥参与计算（同 签名密钥与 OpenAccess 理由）。缓解措施：管理面列表/详情一律脱敏 ******，
-    /// 仅 Add/Rotate 响应一次性明文回显，且实体禁删（见管理面 Delete 保护）。</para>
+    /// AES 会话密钥。写入时由 SecretCrypto 按部署配置加密，管理端查询只返回脱敏占位。
     /// </summary>
-    [SugarColumn(ColumnDescription = "会话密钥（明文 hex，对称算法解密必需）", Length = EntityStringLength.Length1024)]
+    [SugarColumn(ColumnDescription = "AES 会话密钥", Length = EntityStringLength.Length1024)]
     public string Secret { get; set; } = string.Empty;
 
     /// <summary>

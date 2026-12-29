@@ -1,6 +1,6 @@
 namespace GameFrameX.Core.Tests.Architecture;
 
-// ：保留凭证写入路径源码级守护（10 条规则，9 个源文件）——每个落库写入点必须出现 SecretCrypto.Encrypt
+// ：保留凭证写入路径源码级守护（管理端新增和轮换共用一个写入点）——每个落库写入点必须出现 SecretCrypto.Encrypt
 // （密钥环类）或 *ConfigCrypto.EncryptConfigJson（JSON 字段级类）收口调用。
 // change：gfx-doc/dev/game-business/changes/-credential-encryption-application/change.md
 // 新增凭证实体 / 新增写入方法时若绕过收口，本测试失败，防止明文落库回潮。
@@ -14,8 +14,7 @@ public sealed class CredentialWritePathGuardTests
     private static readonly CredentialPath[] GuardedWritePaths =
     {
         // 密钥环 / 凭证列直加密（Application.Platform）
-        new("GameFrameX.Application/ClientDelivery/Security/AppSignatureKey/AppSignatureKeyService.cs", "SecretCrypto.Encrypt", 2),
-        new("GameFrameX.Application/ClientDelivery/Security/SessionKey/SessionKeyService.cs", "SecretCrypto.Encrypt", 2),
+        new("GameFrameX.Application/ClientDelivery/Security/KeyRing/KeyRingService.cs", "SecretCrypto.Encrypt", 1),
         new("GameFrameX.Application/ClientDelivery/LoginTicket/GameLoginTicketKey/GameLoginTicketKeyService.cs", "SecretCrypto.Encrypt", 1),
         new("GameFrameX.Application/ClientDelivery/ClientApiPolicy/ClientApiPolicyService.cs", "SecretCrypto.Encrypt", 2),
         new("GameFrameX.Application/Platform/OpenAccess/GameAppOpenAccess/GameAppOpenAccessService.cs", "SecretCrypto.Encrypt", 2),

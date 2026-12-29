@@ -10,7 +10,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "App 传输签名密钥")]
 [IncrementTable]
-public class AppSignatureKeyEntity : EntityBasic
+public class AppSignatureKeyEntity : EntityBasic, IKeyRingEntity
 {
     /// <summary>业务所属应用，必须由可信应用上下文写入。</summary>
     [SugarColumn(ColumnDescription = "应用Id")]
@@ -26,13 +26,9 @@ public class AppSignatureKeyEntity : EntityBasic
     public string Kid { get; set; } = string.Empty;
 
     /// <summary>
-    /// HMAC 对称密钥（明文存储）。
-    /// <para><b>为何明文：</b>HMAC 是对称算法，验签端必须持与签名端完全相同的密钥重算 MAC，
-    /// 单向 hash（如 AppSecret 的 PBKDF2 模式）无法还原出密钥参与计算，因此本字段不可照 AppSecret 做 hash-only 落库
-    /// （同 OpenAccess 理由）。缓解措施：管理面列表/详情一律脱敏为 ******，仅 Add/Rotate 响应中一次性明文回显，
-    /// 且实体禁删（见管理面 Delete 保护）。</para>
+    /// HMAC 签名密钥。写入时由 SecretCrypto 按部署配置加密，管理端查询只返回脱敏占位。
     /// </summary>
-    [SugarColumn(ColumnDescription = "HMAC 密钥（明文，对称算法验签必需）", Length = EntityStringLength.Length1024)]
+    [SugarColumn(ColumnDescription = "HMAC 签名密钥", Length = EntityStringLength.Length1024)]
     public string Secret { get; set; } = string.Empty;
 
     /// <summary>
