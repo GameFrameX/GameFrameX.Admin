@@ -42,7 +42,7 @@ public sealed class JsonHelperMigrationWirePinTests
         ["logRedactor.nestedChinese"] = "\"\\u5BC6\\u7801password=******\"",
         ["logRedactor.nestedSecret"] = "\"password=******\"",
         ["logRedactor.nestedUntouched"] = "\"用户名<玩家>\"",
-        ["middleware.envelopeRejected"] = "{\"code\":60101,\"message\":\"\\u7F3A\\u5C11\\u7B7E\\u540D\\u0026\\u003Cb\\u003E\"}",
+        ["middleware.envelopeRejected"] = "{\"code\":60101,\"message\":\"\\u7F3A\\u5C11\\u7B7E\\u540D\\u0026\\u003Cb\\u003E\",\"data\":null,\"trackId\":null,\"errorCode\":null,\"type\":null,\"time\":<time>,\"extras\":null}",
         ["middleware.rejected"] = "{\"Code\":403,\"Message\":\"\\u7B7E\\u540D\\u65E0\\u6548\\u003C\\u4E2D\\u6587\\u003E\\u0022\\u0027\\u0026\"}",
         ["minigame.deliveryFailure"] = "{\"ErrCode\":99999,\"ErrMsg\":\"\\u8BA2\\u5355\\u4E0D\\u5B58\\u5728\\u003C\\u4E2D\\u6587\\u003E\\u0022\\u0027\"}",
         ["minigame.merchantScope"] = "AB60170DC166DBF0D327F259955F03994DC63DC2B6DF57AEF3C7671ABF4CFD6F",

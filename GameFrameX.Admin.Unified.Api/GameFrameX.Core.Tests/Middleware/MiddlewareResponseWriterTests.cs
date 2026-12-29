@@ -1,3 +1,6 @@
+using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Core.Enum.Errors;
+using GameFrameX.Core.Result;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using GameFrameX.Core.Middleware;
@@ -37,9 +40,31 @@ public sealed class MiddlewareResponseWriterTests
         Assert.Equal("application/json", context.Response.ContentType);
         using (var document = await ParseBodyAsync(context))
         {
+            // 与 MVC 主信封同一 Foundation 形态：8 字段齐全、camelCase，data 为 null。
+            Assert.Equal(new[] { "code", "data", "errorCode", "extras", "message", "time", "trackId", "type" },
+                document.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
             Assert.Equal(60106, document.RootElement.GetProperty("code").GetInt32());
             Assert.Equal("信封解密失败", document.RootElement.GetProperty("message").GetString());
+            Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("data").ValueKind);
+            Assert.Equal(JsonValueKind.Number, document.RootElement.GetProperty("time").ValueKind);
             Assert.False(document.RootElement.TryGetProperty("Code", out _));
+        }
+    }
+
+    [Fact]
+    public async Task WriteEnvelopeAsync_PreservesDataAndStatusCode()
+    {
+        var context = CreateContext();
+
+        await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status409Conflict,
+            GameApiResult.Error<object>(CommonErrorCode.ConcurrencyConflict, "冲突"));
+
+        Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
+        using (var document = await ParseBodyAsync(context))
+        {
+            Assert.Equal((int)CommonErrorCode.ConcurrencyConflict, document.RootElement.GetProperty("code").GetInt32());
+            Assert.Equal("冲突", document.RootElement.GetProperty("message").GetString());
+            Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("data").ValueKind);
         }
     }
 
