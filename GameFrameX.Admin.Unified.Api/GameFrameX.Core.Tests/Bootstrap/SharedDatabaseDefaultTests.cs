@@ -33,12 +33,14 @@ public sealed class SharedDatabaseDefaultTests
         Assert.False(connection.ShouldSerialize("Password"));
     }
 
-    [Fact]
-    public void ExplicitSqlite_OverridesSharedPostgreSqlDefault_AndExecutesQuery()
+    [SkippableFact]
+    public void ExplicitPostgreSql_OverridesSharedPostgreSqlDefault_AndExecutesQuery()
     {
+        var connectionString = Environment.GetEnvironmentVariable("GFX_TEST_PG_CONNECTION_STRING");
+        Skip.IfNot(!string.IsNullOrWhiteSpace(connectionString), "未配置独占 PostgreSQL 测试连接");
         var options = OptionsBuilder.Create<LauncherOptions>(new[]
         {
-            "--DbType", "Sqlite", "--ConnectionString", "DataSource=:memory:;",
+            "--DbType", "PostgreSQL", "--ConnectionString", connectionString!,
         });
         var configuration = new ConfigurationBuilder()
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "Configuration", "Database.json"))
@@ -46,7 +48,8 @@ public sealed class SharedDatabaseDefaultTests
             .Build();
         var main = HostMainDbConnectionResolver.Resolve(configuration);
 
-        Assert.Equal(DbType.Sqlite, main.DbType);
+        Assert.Equal(DbType.PostgreSQL, main.DbType);
+        Assert.True(new NpgsqlConnectionStringBuilder(connectionString).EquivalentTo(new NpgsqlConnectionStringBuilder(main.ConnectionString)));
         using (var database = new SqlSugarScope(main))
         {
             Assert.Equal(42, database.Ado.GetInt("SELECT 42"));
