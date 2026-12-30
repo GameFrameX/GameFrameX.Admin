@@ -1,4 +1,0 @@
-// define content
-export default {
-
-};
