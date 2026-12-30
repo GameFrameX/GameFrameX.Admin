@@ -171,7 +171,7 @@ src/
 │   ├── lang/                       Framework level (zh-cn / en / zh-tw / ja / ko)
 │   └── pages/                      Business level, per-module subdirectories
 │       ├── system/ / client/ / game/ / home/ / login/ / menu/
-│       ├── personal/ / layout/ / errors/ / formI18n/ / chart/
+│       ├── layout/ / errors/
 │       └── platform* / global*Config/
 │
 ├── layout/                       # Layout
@@ -218,7 +218,6 @@ src/
 │   ├── primevue-locale.ts          PrimeVue components switch by language
 │   ├── formatTime.ts               Date / time formatting
 │   ├── download.ts / exportExcel.ts  Exports
-│   ├── sanitize.ts                 DOMPurify wrapper
 │   ├── fontawesome.ts              FA automatic on-demand loading
 │   ├── icons.ts                    FA name mapping
 │   ├── build.ts                    CDN config
@@ -248,8 +247,6 @@ src/
 scripts/
 ├── gen-api.mjs                   # pnpm gen:api — programmatic generation with swagger-typescript-api
 ├── post-gen.mjs                  # Splits + reassembles generated output into src/api/<module>/
-├── migrate-api-services.mjs      # Historical migration script
-├── migrate-to-api-dir.mjs        # Merges api-services/ into api/
 ├── check-i18n-keys.mjs           # pnpm run lint:i18n — 5-language key completeness
 ├── check-frontend-standards.mjs  # pnpm run check:frontend — cross-end standards gate
 │   ├─ modes: all / routes / permissions / api / api-query-get
@@ -261,7 +258,6 @@ scripts/
 │   ├─ text           scans changed files for hardcoded Chinese
 │   └─ sys-abbreviation C179 regression: no Sys/sys business abbreviations
 ├── smoke-test.mjs                # Smoke tests
-├── fix-collisions.mjs            # Collision fixes
 ├── frontend-standards-allowlist.json   # Standards exemptions list
 └── i18n-text-baseline.json       # Hardcoded-Chinese exemption baseline (C151 legacy debt)
 ```

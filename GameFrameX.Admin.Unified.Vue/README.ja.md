@@ -171,7 +171,7 @@ src/
 │ ├── lang/ フレームワークレベル（zh-cn / en / zh-tw / ja / ko）
 │ └── pages/ 業務レベル、モジュールごとのサブディレクトリ
 │ ├── system/ / client/ / game/ / home/ / login/ / menu/
-│ ├── personal/ / layout/ / errors/ / formI18n/ / chart/
+│ ├── layout/ / errors/
 │ └── platform* / global*Config/
 │
 ├── layout/ # レイアウト
@@ -218,7 +218,6 @@ src/
 │ ├── primevue-locale.ts PrimeVue コンポーネントの言語切替
 │ ├── formatTime.ts 日付 / 時刻フォーマット
 │ ├── download.ts / exportExcel.ts エクスポート
-│ ├── sanitize.ts DOMPurify ラップ
 │ ├── fontawesome.ts FA 自動オンデマンド
 │ ├── icons.ts FA 名前マッピング
 │ ├── build.ts CDN 設定
@@ -248,8 +247,6 @@ src/
 scripts/
 ├── gen-api.mjs # pnpm gen:api — swagger-typescript-api でプログラム的に生成
 ├── post-gen.mjs # 生成物の分割 + src/api/<module>/ へ再構成
-├── migrate-api-services.mjs # 過去の移行スクリプト
-├── migrate-to-api-dir.mjs # api-services/ を api/ へ統合
 ├── check-i18n-keys.mjs # pnpm run lint:i18n — 5 言語キー完全性
 ├── check-frontend-standards.mjs # pnpm run check:frontend — クロスプラットフォーム規約ゲート
 │ ├─ modes: all / routes / permissions / api / api-query-get
@@ -261,7 +258,6 @@ scripts/
 │ ├─ text changed files のハードコード中国語スキャン
 │ └─ sys-abbreviation 回帰：業務での Sys/sys 略記を禁止
 ├── smoke-test.mjs # スモークテスト
-├── fix-collisions.mjs # 衝突修正
 ├── frontend-standards-allowlist.json # 規約免除リスト
 └── i18n-text-baseline.json # ハードコード中国語免除ベースライン（過去の負債）
 ```

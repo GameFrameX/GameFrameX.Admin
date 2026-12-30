@@ -171,7 +171,7 @@ src/
 │   ├── lang/                       프레임워크 수준 (zh-cn / en / zh-tw / ja / ko)
 │   └── pages/                      비즈니스 수준, 모듈별 하위 디렉터리
 │       ├── system/ / client/ / game/ / home/ / login/ / menu/
-│       ├── personal/ / layout/ / errors/ / formI18n/ / chart/
+│       ├── layout/ / errors/
 │       └── platform* / global*Config/
 │
 ├── layout/                       # 레이아웃
@@ -218,7 +218,6 @@ src/
 │   ├── primevue-locale.ts          PrimeVue 컴포넌트 언어 전환
 │   ├── formatTime.ts               날짜 / 시간 포맷
 │   ├── download.ts / exportExcel.ts  내보내기
-│   ├── sanitize.ts                 DOMPurify 래핑
 │   ├── fontawesome.ts              FA 자동 온디맨드
 │   ├── icons.ts                    FA 이름 매핑
 │   ├── build.ts                    CDN 설정
@@ -248,8 +247,6 @@ src/
 scripts/
 ├── gen-api.mjs                   # pnpm gen:api — swagger-typescript-api로 프로그래매틱 생성
 ├── post-gen.mjs                  # 생성물 분할 + src/api/<module>/로 재조립
-├── migrate-api-services.mjs      # 과거 마이그레이션 스크립트
-├── migrate-to-api-dir.mjs        # api-services/를 api/로 병합
 ├── check-i18n-keys.mjs           # pnpm run lint:i18n — 5개 언어 키 완전성
 ├── check-frontend-standards.mjs  # pnpm run check:frontend — 크로스 플랫폼 규칙 게이트
 │   ├─ modes: all / routes / permissions / api / api-query-get
@@ -261,7 +258,6 @@ scripts/
 │   ├─ text           변경된 파일의 하드코딩 중국어 스캔
 │   └─ sys-abbreviation C179 회귀: Sys/sys 비즈니스 약어 금지
 ├── smoke-test.mjs                # 스모크 테스트
-├── fix-collisions.mjs            # 충돌 수정
 ├── frontend-standards-allowlist.json   # 규칙 예외 목록
 └── i18n-text-baseline.json       # 하드코딩 중국어 예외 기준선 (C151 과거 부채)
 ```

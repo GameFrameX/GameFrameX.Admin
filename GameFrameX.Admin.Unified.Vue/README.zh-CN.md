@@ -171,7 +171,7 @@ src/
 │ ├── lang/ 框架级（zh-cn / en / zh-tw / ja / ko）
 │ └── pages/ 业务级，按模块子目录
 │ ├── system/ / client/ / game/ / home/ / login/ / menu/
-│ ├── personal/ / layout/ / errors/ / formI18n/ / chart/
+│ ├── layout/ / errors/
 │ └── platform* / global*Config/
 │
 ├── layout/ # 布局
@@ -218,7 +218,6 @@ src/
 │ ├── primevue-locale.ts PrimeVue 组件按语言切换
 │ ├── formatTime.ts 日期 / 时间格式化
 │ ├── download.ts / exportExcel.ts 导出
-│ ├── sanitize.ts DOMPurify 封装
 │ ├── fontawesome.ts FA 自动按需
 │ ├── icons.ts FA 名称映射
 │ ├── build.ts CDN 配置
@@ -248,8 +247,6 @@ src/
 scripts/
 ├── gen-api.mjs # pnpm gen:api — 用 swagger-typescript-api 程序化生成
 ├── post-gen.mjs # 生成产物拆分 + 重组到 src/api/<module>/
-├── migrate-api-services.mjs # 历史迁移脚本
-├── migrate-to-api-dir.mjs # 把 api-services/ 合并到 api/
 ├── check-i18n-keys.mjs # pnpm run lint:i18n — 5 语言键完整性
 ├── check-frontend-standards.mjs # pnpm run check:frontend — 跨端规范门禁
 │ ├─ modes: all / routes / permissions / api / api-query-get
@@ -261,7 +258,6 @@ scripts/
 │ ├─ text changed files 硬编码中文扫描
 │ └─ sys-abbreviation 回归：禁 Sys/sys 业务缩写
 ├── smoke-test.mjs # 冒烟测试
-├── fix-collisions.mjs # 碰撞修复
 ├── frontend-standards-allowlist.json # 规范豁免清单
 └── i18n-text-baseline.json # 硬编码中文豁免基线（历史欠债）
 ```
