@@ -273,7 +273,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'sourcePackageId', header: t('message.gameBusiness.order.sourcePackageId'), numeric: true, width: '155px'},
   {field: 'effectivePackageId', header: t('message.gameBusiness.order.effectivePackageId'), numeric: true, width: '155px'},
   {field: 'payChannel', header: t('message.gameBusiness.order.payChannel'), width: '100px'},
-  {field: 'productId', header: t('message.gameBusiness.order.commodityProductId'), width: '140px'},
+  {field: 'productId', header: t('message.gameBusiness.order.commodityProductId'), width: '170px'},
   {field: 'platform', header: t('message.gameBusiness.order.globalPlatform'), width: '80px'},
   {field: 'channel', header: t('message.gameBusiness.order.channelDefinition'), width: '100px'},
   {field: 'isSandbox', header: t('message.gameBusiness.order.isSandboxEnv'), width: '80px', bodyKey: 'isSandbox'},
