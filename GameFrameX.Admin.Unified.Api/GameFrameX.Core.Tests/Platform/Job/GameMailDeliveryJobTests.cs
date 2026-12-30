@@ -338,7 +338,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
     }
 
     /// <summary>
-    /// 捕获的 HTTP 请求（测试断言用；C# 元组语法在后端禁用，见 NoTupleSyntaxTests）。
+    /// 捕获的 HTTP 请求（测试断言用；C# 元组语法在后端禁用）。
     /// </summary>
     private sealed record CapturedRequest(Uri? RequestUri, string? Body);
 }

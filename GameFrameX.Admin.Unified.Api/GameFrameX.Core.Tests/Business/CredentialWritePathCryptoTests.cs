@@ -20,8 +20,7 @@ namespace GameFrameX.Core.Tests.Business;
 // change：gfx-doc/dev/game-business/changes/-credential-encryption-application/change.md
 // 密钥环（SignatureKey）：Add/Rotate 响应一次性回显明文，库内密文且可解密还原；
 // JSON 凭证（Advertisement）：Add 后汇总列密文 + ConfigJson 敏感字段密文、非敏感字段明文，Update 掩码保留。
-// 其余实体（SessionKey / TicketKey / Policy / OpenAccess / Payment）与上述同型插入，
-// 由 CredentialWritePathGuardTests 源码级守护覆盖。
+// 其余实体（SessionKey / TicketKey / Policy / OpenAccess / Payment）与上述同型插入。
 public sealed class CredentialWritePathCryptoTests : IDisposable
 {
     private readonly ClientApiTestDb _db = new();

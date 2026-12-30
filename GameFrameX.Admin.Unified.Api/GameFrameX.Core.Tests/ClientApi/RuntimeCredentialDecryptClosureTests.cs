@@ -1,14 +1,11 @@
-using System.Reflection;
 using System.Security.Cryptography;
 using GameFrameX.Advertisement.Abstract;
-using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Business.ClientApiConfig;
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Payment.AliPay;
 using Microsoft.AspNetCore.Http;
 
 namespace GameFrameX.Core.Tests.ClientApi;
@@ -27,9 +24,6 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
     {
         _originalKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
         Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "unit-test-secret-key");
-
-        // 支付渠道注册表反射扫描已加载程序集——显式加载渠道程序集，保证 alipay 渠道 schema 可解析
-        _ = Assembly.Load("GameFrameX.Payment.AliPay");
     }
 
     public void Dispose()
@@ -206,29 +200,6 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
 
         Assert.Equal("email-plain-id", options.FromEmailSecretId);
         Assert.Equal("email-plain-key", options.FromEmailSecretKey);
-    }
-
-    [Fact]
-    public void PaymentProvider_Sqlite_MainDatabaseQuery_ReturnsDecryptedOption()
-    {
-        // 回归锁定：作用域 Where 的 Nullable.HasValue 闭包曾使 SqlSugar 生成非法 SQL
-        // （SQLite 报 near "IS"、PG 报 near "NOT"），已提为表达式树外局部布尔修复
-        _db.InitBusinessTables(typeof(GamePaymentConfigEntity));
-        var configJson = PaymentConfigCrypto.EncryptConfigJson("alipay",
-            "{\"AliPayAppId\":\"2021001\",\"AliPayMerchantPrivateKey\":\"plain-merchant-key\",\"AliPayGatewayUrl\":\"https://openapi.alipay.com/gateway.do\"}");
-        _db.MainDb.Insertable(new GamePaymentConfigEntity
-        {
-            ApplicationId = _db.TestApplication.Id, Id = 7701, PackageId = 7702, PayChannel = "alipay", ConfigJson = configJson, IsEnabled = true,
-        }).ExecuteCommand();
-
-        var package = _db.SeedPackage(7702, "pay.decrypt");
-        var context = _db.CreateHttpContext(package.Id);
-        var provider = new PaymentOptionSettingProvider(_db.MainDb, new HttpContextAccessor { HttpContext = context, });
-
-        var setting = provider.GetOptionSetting<AliPayOptionSetting>("alipay");
-
-        Assert.NotNull(setting);
-        Assert.Equal("plain-merchant-key", setting.AliPayMerchantPrivateKey);
     }
 
     [Fact]

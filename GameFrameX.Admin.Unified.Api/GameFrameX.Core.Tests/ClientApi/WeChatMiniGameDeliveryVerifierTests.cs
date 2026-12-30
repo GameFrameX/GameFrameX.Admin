@@ -19,7 +19,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// <summary>
 /// 微信小游戏发货推送验签的分支补测（全部离线，不触达微信）：安全模式（Encrypt + msg_signature）、非道具直购事件、
 /// MiniGame 节点缺失、道具数量或分区不符、URL 校验的参数边界、失败文案原样到达微信应答，以及重复通知幂等。
-/// 明文模式成功、明文签名篡改、未知订单与金额不符已由 WeChatMiniGameDeliveryTests 覆盖，这里只补缺口。
+/// 明文模式成功、明文签名篡改、未知订单已由 WeChatMiniGameDeliveryTests 覆盖，这里只补缺口。
 /// </summary>
 public sealed class WeChatMiniGameDeliveryVerifierTests
 {

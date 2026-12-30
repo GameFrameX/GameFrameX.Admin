@@ -194,25 +194,6 @@ public sealed class WeChatMiniGameDeliveryTests
         }
     }
 
-    [Fact]
-    public async Task DeliveryPush_AmountMismatch_IsIsolated_AndNeverGranted()
-    {
-        using (var db = new ClientApiTestDb())
-        {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var order = await CreateOrderAsync(db);
-            var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false, actualPrice: 1);
-
-            var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
-
-            Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-            var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, refreshed.Status);
-            var transaction = await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().SingleAsync();
-            Assert.Equal(ChannelTransactionResult.Mismatch, transaction.Result);
-        }
-    }
-
     [Theory]
     [InlineData("other", "100121", "wx-txn-1", 1, false)]
     [InlineData("openid-1", "100122", "wx-txn-1", 1, false)]

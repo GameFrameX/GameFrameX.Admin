@@ -22,7 +22,7 @@ namespace GameFrameX.Core.Tests.PayConfig;
 // change：gfx-doc/dev/client-api/changes/-runtime-credential-decrypt-closure/change.md
 // PG 真库回归：作用域 Where 的 Nullable.HasValue 闭包曾使 SqlSugar 生成非法 SQL
 // （SQLite 报 near "IS"、PG 报 near "NOT"，真机冒烟发现 PG 同样失败），已提为局部布尔修复；
-// 与公开回调测试同款 PG fixture。SQLite 侧等价回归见 RuntimeCredentialDecryptClosureTests。
+// 与公开回调测试同款 PG fixture。
 public sealed class PaymentOptionSettingDecryptClosureTests
 {
     [Fact]

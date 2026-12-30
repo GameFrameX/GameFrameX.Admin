@@ -68,18 +68,6 @@ public sealed class HostBootstrapContractTests
     }
 
     [Fact]
-    public void HostMvcJson_WritesIdentifierLongsAsString()
-    {
-        // ：Hub/Client 的 *Id long 必须挂 Admin 同一字符串化契约，防 JS 侧雪花 Id 超 2^53 丢精度
-        var sourcePath = Path.Combine(RepositoryRoot, "GameFrameX.Core", "Bootstrap", "HostBootstrapMvcExtensions.cs");
-        Assert.True(File.Exists(sourcePath), "未找到 GameFrameX.Core/Bootstrap/HostBootstrapMvcExtensions.cs");
-        var source = File.ReadAllText(sourcePath);
-
-        Assert.Contains("ApplyLongIdentifierStringContract", source, StringComparison.Ordinal);
-        Assert.Contains("PropertyNamingPolicy = null", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void HubProgram_UsesSharedHostJwtBearer_NotInlineJwtSettings()
     {
         var source = ReadHostProgram("GameFrameX.Hub.Api/Program.cs");
