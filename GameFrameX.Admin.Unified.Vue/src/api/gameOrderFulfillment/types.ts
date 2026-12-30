@@ -85,8 +85,10 @@ export interface GameOrderFulfillmentResponse {
   idempotencyKey?: string | null;
   /** 最近一次失败或转人工的原因；成功结算后为空。 */
   failureReason?: string | null;
+  /** 账本处置，由服务端统一判定。 */
+  readonly disposition?: 'redeliverable' | 'reconcile-only' | 'blocked' | 'settled';
   /**
-   * 已投递次数。初次加三次重投仍被明确拒绝即转人工。
+   * 已投递次数。初次加三次重投仍未发出即转人工。
    * @format int32
    */
   attemptCount?: number;

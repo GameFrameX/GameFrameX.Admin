@@ -688,6 +688,7 @@ export default {
                 invalidProductId: '訂單商品編號不是規範正整數，無法轉換為遊戲服協議的 ProductId（可重發）',
                 retryExhausted: '舊版拒絕紀錄，結果不明（只能核對）',
                 notSent: '請求未發出，等待重試',
+                mixedHistory: '歷史投遞結果不明（只能核對）',
                 notSentExhausted: '請求未發出，重試耗盡（可重發）',
                 rejected: '舊版拒絕紀錄，結果不明（只能核對）',
                 receiptUnconfirmed: '回執未確認，結果不明（只能核對）',

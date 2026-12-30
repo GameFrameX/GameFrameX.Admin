@@ -49,6 +49,7 @@ def snapshot(config):
         db.row_factory = dict_row
         return {name: [dict(row) for row in db.execute(query)] for name, query in {
             'mails': 'select id,application_id,status from game_mail_entity order by id',
+            'recharge': 'select coalesce(all_recharge, 0) as amount from game_role_entity where id=941500102',
             'fulfillments': 'select application_id,order_id,status,operator_id,type,pay_channel,failure_reason,attempt_count from game_order_fulfillment_entity order by id',
             'orders': 'select id,application_id,status from game_order_entity order by id',
             'files': 'select id,application_id,file_scope,source_module,file_path,file_name,suffix,url from file_entity order by id',

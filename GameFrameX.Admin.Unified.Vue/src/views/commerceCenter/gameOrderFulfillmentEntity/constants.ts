@@ -35,29 +35,9 @@ export const FULFILLMENT_STATUS_OPTIONS = [
   { value: FULFILLMENT_STATUS_VALUES.Voided, i18nKey: 'statusVoided' },
 ]
 
-/**
- * 账本行失败原因的封闭清单（镜像后端 FulfillmentReasons；唯一事实来源在后端，按钮可用性据此推导）。
- * 每个原因码按「请求是否可能已到达游戏服」归类：可重投 / 只核对 / 不可操作。
- * 在真实游戏服的按键幂等与回执查询落地前，结果不明的行禁止再投，否则会双发（2026-12-28 返修）。
- */
+/** 仅在旧版响应缺少 disposition 时排除不可操作的原因，禁止按原因码推断重发资格。 */
 export const FULFILLMENT_REASONS = {
-  /** 可重投：请求从未发往游戏服（投递前置门失败），或确认未发出（耗尽转人工）。 */
-  redeliverable: [
-    'payment-unverified',
-    'target-invalid',
-    'grant-spec-invalid',
-    'grant-spec-unverified',
-    'order-not-paid',
-    'refund-state-changed',
-    'invalid-product-id',
-    'not-sent-exhausted',
-  ],
-  /** 只核对：请求可能已到达游戏服，结果不明。 */
-  reconcileOnly: ['retry-exhausted', 'rejected', 'overdue', 'outcome-unknown', 'receipt-mismatch'],
-  /** 不可操作：由退款流程或订单侧处理。 */
-  blocked: ['refund-freeze', 'order-missing'],
-  /** 非待人工状态携带的原因：退避中的未发送请求、待核对的回执未确认、作废原因。 */
-  transient: ['not-sent', 'receipt-unconfirmed', 'order-already-shipped'],
+  blocked: ['refund-freeze', 'order-missing', 'currency-missing'],
 } as const
 
 /** 原因码到 i18n 键（message.gameBusiness.orderFulfillment.reasons.*）的映射；未登记的原因码原样显示。 */

@@ -87,7 +87,7 @@ def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
     insert_row('game_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
         order_id=public_id, amount=100, status=status, content=content, grant_digest=digest, product_id='941500501',
         is_direct_purchase=scenario == 'channel', pay_channel='apple' if scenario == 'channel' else '网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
-        provider_transaction_id=transaction, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
+        provider_transaction_id=transaction, currency='CNY', is_sandbox=0 if review and variant == 2 else 1, is_deleted=False, created_time=1700000000))
     if review:
         # 发送前失败四次后转人工（可重投）：账本页「重发」复位原意图并立即投递一次。
         insert_row('game_order_fulfillment_entity', dict(id=941500906 if variant == 1 else 941500910 + variant - 2, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
@@ -110,7 +110,7 @@ def seed_webshop_unknown(insert_row, app, lost_ack, replay=False):
         pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
         provider_transaction_id='webshop-unknown-txn' + suffix, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     insert_row('game_order_fulfillment_entity', dict(id=ledger, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
-        account_id='941500202', amount=100, type=1, status=8, idempotency_key=key, failure_reason='overdue',
+        account_id='941500202', amount=100, type=1, status=8, idempotency_key=key, failure_reason='not-sent-exhausted' if replay else 'overdue',
         next_retry_at=None, attempt_count=2 if replay else 1, first_attempt_at=1699999998, last_attempt_at=1700000000,
         last_attempt_completed_at=1700000000,
         last_attempt_lease='99999999999999999999999999999999' if replay else None,

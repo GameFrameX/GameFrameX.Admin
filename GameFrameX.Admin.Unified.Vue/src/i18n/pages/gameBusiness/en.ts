@@ -688,6 +688,7 @@ export default {
                 invalidProductId: 'Order product id is not a canonical positive integer and cannot be converted to the game-server protocol ProductId (resendable)',
                 retryExhausted: 'Legacy rejection, outcome unknown (reconcile only)',
                 notSent: 'Request not sent, waiting to retry',
+                mixedHistory: 'Earlier delivery outcome unknown (reconcile only)',
                 notSentExhausted: 'Request not sent, retries exhausted (resendable)',
                 rejected: 'Legacy rejection, outcome unknown (reconcile only)',
                 receiptUnconfirmed: 'Receipt unconfirmed, outcome unknown (reconcile only)',

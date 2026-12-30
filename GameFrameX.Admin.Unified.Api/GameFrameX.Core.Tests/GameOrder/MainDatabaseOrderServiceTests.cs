@@ -79,8 +79,12 @@ public sealed class MainDatabaseOrderServiceTests
         }
     }
 
-    [Fact]
-    public async Task FulfillmentExport_FiltersMainDatabaseByArea()
+    [Theory]
+    [InlineData(FulfillmentStatusEnum.Success, null, null, "settled")]
+    [InlineData(FulfillmentStatusEnum.Review, "refund-freeze", null, "blocked")]
+    [InlineData(FulfillmentStatusEnum.Review, "not-sent-exhausted", null, "redeliverable")]
+    [InlineData(FulfillmentStatusEnum.Review, "not-sent-exhausted", "legacy-history", "reconcile-only")]
+    public async Task FulfillmentDisposition_PageAndDetailMatchExport(FulfillmentStatusEnum status, string? reason, string? history, string expected)
     {
         using (var database = new ClientApiTestDb())
         {
@@ -94,16 +98,23 @@ public sealed class MainDatabaseOrderServiceTests
             {
                 Id = 301, ApplicationId = database.TestApplication.Id, OrderId = 101, AreaId = 10, PlayerId = "201", IdempotencyKey = "purchase:101",
                 PayChannel = "google", ProviderTransactionId = "tx-101", AccountId = "100", ItemsJson = "[]", Amount = 100,
-                Type = FulfillmentTypeEnum.Purchase, Status = FulfillmentStatusEnum.Success, FailureReason = null!, NextRetryAt = 1800000000,
-                AttemptCount = 1, FirstAttemptAt = 1800000000, ReceiptId = "receipt-101", CommittedAt = 1800000001, LeaseUntil = 0,
+                Type = FulfillmentTypeEnum.Purchase, Status = status, FailureReason = reason!, ConsumedNegativeReceipts = history, NextRetryAt = 1800000000,
+                AttemptCount = 4, FirstAttemptAt = 1800000000, ReceiptId = "receipt-101", CommittedAt = 1800000001, LeaseUntil = 0,
             }).ExecuteCommand();
-            using (var authorization = database.AuthorizeAdmin("api/gameOrderFulfillment/export", "api/gameOrderFulfillment/page"))
+            using (var authorization = database.AuthorizeAdmin("api/gameOrderFulfillment/export", "api/gameOrderFulfillment/page", "api/gameOrderFulfillment/detail"))
             {
                 var service = new GameOrderFulfillmentService(
                     new SqlSugarRepository<GameOrderFulfillmentEntity> { Context = database.MainDb },
                     new SqlSugarRepository<GameOrderEntity> { Context = database.MainDb },
                     null!, null!, null!, null!, new CurrentUserContext(new HttpContextAccessor()));
-                Assert.Single(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 10 }));
+                var page = await authorization.For("api/gameOrderFulfillment/page", service).PageAsync(new() { AreaId = 10 });
+                var detail = await authorization.For("api/gameOrderFulfillment/detail", service).GetAsync(new() { Id = 301 });
+                var exported = await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 10 });
+                foreach (var row in new[] { Assert.Single(page.Items), detail, Assert.Single(exported) })
+                {
+                    Assert.Equal(expected, row.Disposition);
+                    Assert.DoesNotContain("legacy-history", global::System.Text.Json.JsonSerializer.Serialize(row));
+                }
                 Assert.Empty(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 11 }));
             }
         }

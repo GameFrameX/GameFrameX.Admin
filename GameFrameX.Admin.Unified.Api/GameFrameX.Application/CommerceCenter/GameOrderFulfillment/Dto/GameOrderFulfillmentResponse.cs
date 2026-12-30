@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
@@ -77,6 +78,26 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// 最近一次失败或转人工的原因；成功结算后为空。
     /// </summary>
     public string FailureReason { get; set; } = null!;
+
+    /// <summary>仅供列表和详情投影判定，禁止输出历史内容。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ConsumedNegativeReceipts { get; set; }
+
+    /// <summary>账本处置，由服务端统一判定。</summary>
+    [SugarColumn(IsIgnore = true)]
+    public string Disposition => FulfillmentReasons.Classify(new Entity.Business.Game.GameOrderFulfillmentEntity
+    {
+        Status = Status,
+        AttemptCount = AttemptCount,
+        FailureReason = FailureReason,
+        ConsumedNegativeReceipts = ConsumedNegativeReceipts,
+    }) switch
+    {
+        FulfillmentReasons.Disposition.Redeliverable => "redeliverable",
+        FulfillmentReasons.Disposition.ReconcileOnly => "reconcile-only",
+        FulfillmentReasons.Disposition.Settled => "settled",
+        _ => "blocked",
+    };
 
     /// <summary>已投递次数。初次加三次重投仍未发出即转人工。</summary>
     public int AttemptCount { get; set; }

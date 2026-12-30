@@ -28,6 +28,7 @@ function control(...args: string[]) {
   return execFileSync('python3', [fixture, ...args], { encoding: 'utf8' });
 }
 interface Snapshot {
+  recharge: { amount: number }[];
   mails: { id: number; application_id: number; status: number }[];
   orders: { id: number; application_id: number; status: number }[];
   files: { id: number; application_id: number; file_scope: string; source_module: string; url: string }[];
@@ -651,6 +652,11 @@ test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => 
     await success(listing);
     const row = page.getByRole('row').filter({ hasText: '941500414' });
     await expect(row).toBeVisible();
+    await shot(page, 'mixed-history-buttons');
+    const payload = (await listing.json()).data;
+    expect(payload.Items).toContainEqual(expect.objectContaining({ Id: '941500913', Disposition: 'reconcile-only' }));
+    expect(JSON.stringify(payload)).not.toMatch(/consumedNegativeReceipts|stale-denial/i);
+    await expect(row).not.toContainText('可重发');
     await expect(row).toContainText('待人工');
     await expect(row).toContainText('只能核对');
     await expect(row.getByRole('button', { name: '核对状态', exact: true })).toBeVisible();
@@ -659,6 +665,11 @@ test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => 
     const resendUrl = new URL(listing.url());
     resendUrl.pathname = '/api/gameOrderFulfillment/resend';
     resendUrl.search = '';
+    const mixed = snapshot();
+    const denied = await page.request.post(resendUrl.href, { headers: sessionHeaders(listing), data: { id: '941500913', reason: '核对前尝试重发混合历史' } });
+    expect((await denied.json()).code).toBe(70100004);
+    expect(grants(snapshot())).toBe(grants(mixed));
+    expect(mixed.fulfillments.find(item => item.order_id === 941500414)).toMatchObject({ status: 8, failure_reason: 'not-sent-exhausted' });
     for (let check = 0; check < 2; check++) {
       await row.getByRole('button', { name: '核对状态', exact: true }).click();
       await dialog.locator('textarea').fill('核对补发后的历史否定回执');
@@ -751,6 +762,9 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     await requery(page);
     const exhausted = page.getByRole('row').filter({ hasText: '941500410' });
     await expect(exhausted).toContainText('可重发');
+    await expect(exhausted.getByRole('button', { name: '核对状态', exact: true })).toHaveCount(0);
+    const initialRecharge = snapshot().recharge[0].amount;
+    await shot(page, 'unsent-only-before');
     const resend = response(page, 'gameOrderFulfillment/resend');
     await exhausted.getByRole('button', { name: '重发', exact: true }).click();
     const resendDialog = page.getByRole('dialog', { name: '重发发货', exact: true });
@@ -764,6 +778,18 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     expect(afterResend.fulfillments.find(row => row.order_id === 941500410)).toMatchObject({ status: 2, failure_reason: null, attempt_count: 5 });
     expect(grants(afterResend)).toBe(grants(before) + 2);
     expect(afterResend.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102] });
+    expect(afterResend.orders.find(row => row.id === 941500410)?.status).toBe(3);
+    expect(afterResend.recharge[0].amount).toBe(initialRecharge + 100);
+    await requery(page);
+    await expect(exhausted).toContainText('发放成功');
+    await expect(exhausted.getByRole('button', { name: '重发', exact: true })).toHaveCount(0);
+    await expect(exhausted.getByRole('button', { name: '核对状态', exact: true })).toHaveCount(0);
+    // 已结算行不提供第二次点击。直接重放原请求走服务端幂等返回，不重复结算。
+    const repeated = await page.request.post(resendUrl.href, { headers: sessionHeaders(listing), data: resent.request().postDataJSON() });
+    expect((await repeated.json()).code).toBe(0);
+    const finalState = snapshot();
+    expect(grants(finalState)).toBe(grants(afterResend));
+    expect(finalState.recharge[0].amount).toBe(initialRecharge + 100);
     await shot(page, 'not-sent-exhausted-resent-once');
     await test.info().attach('unknown-redelivery-proof', { body: JSON.stringify({ before: grants(before), after: afterResend.fulfillments.filter(row => [941500408, 941500409, 941500410].includes(row.order_id)), deliveries: afterResend.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item') }), contentType: 'application/json' });
   } finally {

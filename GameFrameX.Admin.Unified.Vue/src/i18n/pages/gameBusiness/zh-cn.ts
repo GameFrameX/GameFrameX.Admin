@@ -688,6 +688,7 @@ export default {
                 invalidProductId: '订单商品编号不是规范正整数，无法转换为游戏服协议的 ProductId（可重发）',
                 retryExhausted: '旧版拒绝记录，结果不明（只能核对）',
                 notSent: '请求未发出，等待重试',
+                mixedHistory: '历史投递结果不明（只能核对）',
                 notSentExhausted: '请求未发出，重试耗尽（可重发）',
                 rejected: '旧版拒绝记录，结果不明（只能核对）',
                 receiptUnconfirmed: '回执未确认，结果不明（只能核对）',
