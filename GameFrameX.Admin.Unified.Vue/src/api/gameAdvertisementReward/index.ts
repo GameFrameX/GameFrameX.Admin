@@ -14,6 +14,7 @@ import {
   GameAdvertisementRewardExportPostData,
   GameAdvertisementRewardPagePostData,
   PageGameAdvertisementRewardEntityRequest,
+  PageGameAdvertisementRewardEntityRequestDataExportRequest,
 } from "./types";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/request";
@@ -56,11 +57,11 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
    *
    * @tags gameAdvertisementReward
    * @name GameAdvertisementRewardExportPost
-   * @summary 导出当前过滤条件下的账本列表（上限 1000 行；文件化由前端处理）。
+   * @summary 导出当前过滤条件下的账本列表（上限 1000 行；生成 Excel 文件）。
    * @request POST:/api/gameAdvertisementReward/export
    */
   gameAdvertisementRewardExportPost = (
-    data: PageGameAdvertisementRewardEntityRequest,
+    data: PageGameAdvertisementRewardEntityRequestDataExportRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAdvertisementRewardExportPostData, any>({
@@ -68,7 +69,6 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
       method: "POST",
       body: data,
       type: ContentType.Json,
-      format: "json",
       ...params,
     });
   /**

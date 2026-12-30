@@ -88,10 +88,10 @@
     "vue-router": "^5.4.0",
     "vue-signature-pad": "^3.0.2",
     "vue3-tree-org": "^4.2.2",
-    "vue3-ts-jsoneditor": "^2.11.2",
-    "xlsx-js-style": "^1.2.0"
+    "vue3-ts-jsoneditor": "^2.11.2"
   },
   "devDependencies": {
+    "xlsx-js-style": "^1.2.0",
     "@playwright/test": "^1.64.1",
     "@primevue/auto-import-resolver": "4.5.5",
     "@types/lodash-es": "^4.17.12",

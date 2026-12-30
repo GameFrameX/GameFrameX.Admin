@@ -216,7 +216,7 @@ src/
 │ ├── rowVersion.ts 行版本讀取（相容 rowVersion / RowVersion）
 │ ├── primevue-locale.ts PrimeVue 元件按語言切換
 │ ├── formatTime.ts 日期 / 時間格式化
-│ ├── download.ts / exportExcel.ts 匯出
+│ ├── download.ts 匯出
 │ ├── fontawesome.ts FA 自動按需
 │ ├── icons.ts FA 名稱映射
 │ ├── build.ts CDN 組態

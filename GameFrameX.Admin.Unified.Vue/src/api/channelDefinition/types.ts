@@ -1,18 +1,7 @@
 /* eslint-disable */
 /* tslint:disable */
 
-import type { BaseSelectPageResponse, BaseSelectPageStringResponse, ChannelDefinitionResponse, ChannelDefinitionResponseSqlSugarPagedList, ChannelScopeEnum, ChannelTypeEnum, PageChannelDefinitionRequest } from "../_shared/data-contracts";
-
-/**
- * 导出范围枚举。
- * @format int32
- */
-export enum ExportRangeEnum {
-  /** All */
-  All = 0,
-  /** CurrentPage */
-  CurrentPage = 1,
-}
+import type { BaseSelectPageResponse, BaseSelectPageStringResponse, ChannelDefinitionResponse, ChannelDefinitionResponseSqlSugarPagedList, ChannelScopeEnum, ChannelTypeEnum, ExportColumnRequest, ExportRangeEnum, PageChannelDefinitionRequest } from "../_shared/data-contracts";
 
 /** 可用渠道选择输出 */
 export interface AvailableChannelDefinitionResponse {
@@ -28,14 +17,6 @@ export interface AvailableChannelDefinitionResponse {
   channelType?: ChannelTypeEnum;
   /** 适用平台编码 */
   platformCode?: string | null;
-}
-
-/** 导出列定义。Field 为 TResponse 上的属性名，Header 为 Excel 列标题。 */
-export interface ExportColumnRequest {
-  /** 导出字段名，须与实体 Output DTO 的属性名匹配（忽略大小写）。 */
-  field?: string | null;
-  /** Excel 列标题；为空时回退为属性名。 */
-  header?: string | null;
 }
 
 /**

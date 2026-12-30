@@ -659,11 +659,7 @@ export default {
         },
         orderFulfillment: {
             listTitle: '权益发货账本',
-            export: '导出',
             exportConfirm: '确定导出当前过滤条件下的账本吗？（上限 1000 行）',
-            exportEmpty: '没有可导出的数据',
-            exportFileName: '权益发货账本',
-            sheetName: '权益发货账本',
             detailTitle: '账本详情',
             entityId: '账本ID',
             refundTitle: '退款扣除',
@@ -740,11 +736,7 @@ export default {
         },
         advertisementReward: {
             listTitle: '广告奖励发放账本',
-            export: '导出',
             exportConfirm: '确定导出当前过滤条件下的账本吗？（上限 1000 行）',
-            exportEmpty: '没有可导出的数据',
-            exportFileName: '广告奖励发放账本',
-            sheetName: '广告奖励发放账本',
             detailTitle: '账本详情',
             entityId: '账本ID',
             app: '应用',

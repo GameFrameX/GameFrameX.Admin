@@ -14,10 +14,7 @@
     </Card>
     <Card style="margin-top: 8px">
       <template #header>
-        <div class="flex justify-content-between align-items-center w-full">
-          <span>{{ t('message.gameBusiness.orderFulfillment.listTitle') }}</span>
-          <Button v-auth="'gameOrderFulfillmentEntity:export'" :label="t('message.gameBusiness.orderFulfillment.export')" icon="fa-solid fa-file-export" severity="info" size="small" :loading="exporting" @click="onExport" />
-        </div>
+        {{ t('message.gameBusiness.orderFulfillment.listTitle') }}
       </template>
       <template #content>
         <CrudDataTable :value="tableData" v-block-loading="loading" showGridlines stripedRows rowKey="id"
@@ -27,6 +24,8 @@
                        :actions="{ detail: (row) => onDetail(row) }"
                        :customActions="customActions"
                        :columns="columns"
+                       showExport exportService="gameOrderFulfillment"
+                       :exportConfirmation="t('message.gameBusiness.orderFulfillment.exportConfirm')"
                        :exportQuery="queryParams"
                        @page="onPage" showIdColumn :idColumnHeader="t('message.gameBusiness.orderFulfillment.entityId')" idColumnWidth="140px">
           <template #body-type="{ data }">
@@ -64,7 +63,6 @@
 import {ref, computed, onMounted} from 'vue'
 import { ignoreObsoleteApplicationRead } from '../../../utils/http/applicationContext'
 import { auth } from '../../../utils/authFunction'
-import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Card from 'primevue/card'
 import SearchForm from '/@/components/search-form/index.vue'
@@ -76,14 +74,12 @@ import { createAction } from '../../../components/crud-data-table'
 import {parseRewardItems} from '../../../components/reward-items-editor/rewardItems.ts'
 import detailDialog from '/@/views/commerceCenter/gameOrderFulfillmentEntity/component/DetailDialog.vue'
 import actionDialog from '/@/views/commerceCenter/gameOrderFulfillmentEntity/component/ActionDialog.vue'
-import { gameOrderFulfillmentPagePost, gameOrderFulfillmentExportPost } from '../../../api/gameOrderFulfillment'
+import { gameOrderFulfillmentPagePost } from '../../../api/gameOrderFulfillment'
 import { gameAreaSelectStringPost } from '../../../api/gameArea'
 import {MAX_SELECT_SIZE} from '../../../constants/pagination.ts'
 import { useCrudTable } from '../../../composables/useCrudTable.ts'
 import { usePrimeTablePage } from '../../../composables'
 
-import { showConfirm, showSuccess, showWarning } from '../../../utils/message.ts'
-import { exportExcel } from '../../../utils/exportExcel.ts'
 import { t } from '../../../i18n/index.ts'
 import {
   FULFILLMENT_TYPE_OPTIONS,
@@ -96,7 +92,6 @@ import {
 
 const detailDialogRef = ref()
 const actionDialogRef = ref()
-const exporting = ref(false)
 
 const typeOptions = computed(() =>
   FULFILLMENT_TYPE_OPTIONS.map((i) => ({ value: i.value, label: t(`message.gameBusiness.orderFulfillment.${i.i18nKey}`) }))
@@ -200,11 +195,11 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'playerId', header: t('message.gameBusiness.orderFulfillment.roleId'), width: '120px'},
   {field: 'areaId', header: t('message.gameBusiness.orderFulfillment.areaId'), width: '100px', bodyKey: 'areaId'},
   {field: 'accountId', header: t('message.gameBusiness.orderFulfillment.accountId'), width: '130px', bodyKey: 'accountId'},
-  {field: 'itemsJson', header: t('message.gameBusiness.orderFulfillment.itemsJson'), width: '200px', bodyKey: 'itemsJson'},
+  {field: 'itemsJson', exportable: false, header: t('message.gameBusiness.orderFulfillment.itemsJson'), width: '200px', bodyKey: 'itemsJson'},
   {field: 'idempotencyKey', header: t('message.gameBusiness.orderFulfillment.idempotencyKey'), width: '200px', bodyKey: 'idempotencyKey'},
   {field: 'operatorId', header: t('message.gameBusiness.orderFulfillment.operator'), width: '110px', bodyKey: 'operatorId'},
-  {field: 'failureReason', header: t('message.gameBusiness.orderFulfillment.failureReason'), width: '200px', bodyKey: 'failureReason'},
-  {field: 'attemptCount', header: t('message.gameBusiness.orderFulfillment.attemptCount'), width: '90px', bodyKey: 'attemptCount'},
+  {field: 'failureReason', exportable: false, header: t('message.gameBusiness.orderFulfillment.failureReason'), width: '200px', bodyKey: 'failureReason'},
+  {field: 'attemptCount', exportable: false, header: t('message.gameBusiness.orderFulfillment.attemptCount'), width: '90px', bodyKey: 'attemptCount'},
   {field: 'createdTime', header: t('common.label.createTime'), width: '160px', bodyKey: 'createdTime'},
 ])
 
@@ -251,40 +246,6 @@ const getAreaName = (areaId: number) => {
 const loadAreaList = async () => {
   const res = await gameAreaSelectStringPost({ pageSize: MAX_SELECT_SIZE })
   areaList.value = res.data.data ?? []
-}
-
-const onExport = async () => {
-  const confirmed = await showConfirm(t('message.gameBusiness.orderFulfillment.exportConfirm'), t('message.common.message.tip'))
-  if (!confirmed) return
-  exporting.value = true
-  try {
-    const { total: _total, ...params } = Object.assign({}, queryParams.value, tableParams.value)
-    const res = await gameOrderFulfillmentExportPost(params)
-    const list = res.data?.data ?? []
-    if (!list.length) {
-      showWarning(t('message.gameBusiness.orderFulfillment.exportEmpty'))
-      return
-    }
-    const headers = [
-      { label: t('message.gameBusiness.orderFulfillment.orderId'), prop: 'orderId' },
-      { label: t('message.gameBusiness.orderFulfillment.type'), prop: 'type' },
-      { label: t('message.gameBusiness.orderFulfillment.status'), prop: 'status' },
-      { label: t('message.gameBusiness.orderFulfillment.payChannel'), prop: 'payChannel' },
-      { label: t('message.gameBusiness.orderFulfillment.providerTransactionId'), prop: 'providerTransactionId' },
-      { label: t('message.gameBusiness.orderFulfillment.productId'), prop: 'productId' },
-      { label: t('message.gameBusiness.orderFulfillment.amountCents'), prop: 'amount' },
-      { label: t('message.gameBusiness.orderFulfillment.roleId'), prop: 'playerId' },
-      { label: t('message.gameBusiness.orderFulfillment.areaId'), prop: 'areaId' },
-      { label: t('message.gameBusiness.orderFulfillment.accountId'), prop: 'accountId' },
-      { label: t('message.gameBusiness.orderFulfillment.idempotencyKey'), prop: 'idempotencyKey' },
-      { label: t('message.gameBusiness.orderFulfillment.operator'), prop: 'operatorId' },
-      { label: t('common.label.createTime'), prop: 'createdTime' },
-    ]
-    exportExcel(list, t('message.gameBusiness.orderFulfillment.exportFileName'), headers, t('message.gameBusiness.orderFulfillment.sheetName'))
-    showSuccess(t('message.common.message.success'))
-  } finally {
-    exporting.value = false
-  }
 }
 
 const loadPage = async () => {

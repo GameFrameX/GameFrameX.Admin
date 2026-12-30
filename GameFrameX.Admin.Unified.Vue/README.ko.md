@@ -216,7 +216,7 @@ src/
 │   ├── rowVersion.ts               행 버전 읽기 (rowVersion / RowVersion 호환)
 │   ├── primevue-locale.ts          PrimeVue 컴포넌트 언어 전환
 │   ├── formatTime.ts               날짜 / 시간 포맷
-│   ├── download.ts / exportExcel.ts  내보내기
+│   ├── download.ts  내보내기
 │   ├── fontawesome.ts              FA 자동 온디맨드
 │   ├── icons.ts                    FA 이름 매핑
 │   ├── build.ts                    CDN 설정

@@ -13,10 +13,7 @@
     </Card>
     <Card style="margin-top: 8px">
       <template #header>
-        <div class="flex justify-content-between align-items-center w-full">
-          <span>{{ t('message.gameBusiness.advertisementReward.listTitle') }}</span>
-          <Button v-auth="'gameAdvertisementReward:export'" :label="t('message.gameBusiness.advertisementReward.export')" icon="fa-solid fa-file-export" severity="info" size="small" :loading="exporting" @click="onExport" />
-        </div>
+        {{ t('message.gameBusiness.advertisementReward.listTitle') }}
       </template>
       <template #content>
         <CrudDataTable :value="tableData" v-block-loading="loading" showGridlines stripedRows rowKey="id"
@@ -24,6 +21,8 @@
                        :rowsPerPageOptions="[10, 20, 50, 100, 200, 500]"
                        authPrefix="gameAdvertisementReward"
                        :columns="columns"
+                       showExport
+                       :exportConfirmation="t('message.gameBusiness.advertisementReward.exportConfirm')"
                        :exportQuery="queryParams"
                        @page="onPage" showIdColumn :idColumnHeader="t('message.gameBusiness.advertisementReward.entityId')" idColumnWidth="140px">
           <template #body-provider="{ data }">
@@ -57,20 +56,17 @@
 <script lang="ts" setup name="gameAdvertisementRewardEntity">
 import type {CrudColumnConfig} from '../../../components/crud-data-table/types'
 import {ref, computed, onMounted} from 'vue'
-import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Card from 'primevue/card'
 import SearchForm from '/@/components/search-form/index.vue'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 import { formatUnix } from '../../../utils/formatTime.ts'
-import { gameAdvertisementRewardPagePost, gameAdvertisementRewardExportPost } from '../../../api/gameAdvertisementReward'
+import { gameAdvertisementRewardPagePost } from '../../../api/gameAdvertisementReward'
 import { gameAreaSelectStringPost } from '../../../api/gameArea'
 import {MAX_SELECT_SIZE} from '../../../constants/pagination.ts'
 import { useCrudTable } from '../../../composables/useCrudTable.ts'
 import { usePrimeTablePage } from '../../../composables'
 
-import { showConfirm, showSuccess, showWarning } from '../../../utils/message.ts'
-import { exportExcel } from '../../../utils/exportExcel.ts'
 import { t } from '../../../i18n/index.ts'
 import {
   ADVERTISEMENT_REWARD_STATUS_OPTIONS,
@@ -79,7 +75,6 @@ import {
 } from './constants'
 
 const detailDialogRef = ref()
-const exporting = ref(false)
 
 const providerOptions = ref<{ label: string; value: string }[]>(ADVERTISEMENT_REWARD_PROVIDER_FALLBACK_OPTIONS)
 
@@ -128,7 +123,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'roleId', header: t('message.gameBusiness.advertisementReward.roleId'), width: '120px'},
   {field: 'userId', header: t('message.gameBusiness.advertisementReward.userId'), width: '110px'},
   {field: 'areaId', header: t('message.gameBusiness.advertisementReward.areaId'), width: '120px', bodyKey: 'areaId'},
-  {field: 'isSandBox', header: t('message.gameBusiness.advertisementReward.isSandBox'), width: '90px', align: 'center', bodyKey: 'isSandBox'},
+  {field: 'isSandBox', exportable: false, header: t('message.gameBusiness.advertisementReward.isSandBox'), width: '90px', align: 'center', bodyKey: 'isSandBox'},
   {field: 'idempotencyKey', header: t('message.gameBusiness.advertisementReward.idempotencyKey'), width: '220px', bodyKey: 'idempotencyKey'},
   {field: 'failureReason', header: t('message.gameBusiness.advertisementReward.failureReason'), width: '200px', bodyKey: 'failureReason'},
   {field: 'createdTime', header: t('common.label.createTime'), width: '160px', bodyKey: 'createdTime'},
@@ -154,39 +149,6 @@ const loadAreaList = async () => {
     areaList.value = res.data?.data ?? []
   } catch {
     areaList.value = []
-  }
-}
-
-const onExport = async () => {
-  const confirmed = await showConfirm(t('message.gameBusiness.advertisementReward.exportConfirm'), t('message.common.message.tip'))
-  if (!confirmed) return
-  exporting.value = true
-  try {
-    const params = Object.assign({}, queryParams.value, tableParams.value)
-    const res: any = await gameAdvertisementRewardExportPost(params)
-    const list = res.data?.data ?? []
-    if (!list.length) {
-      showWarning(t('message.gameBusiness.advertisementReward.exportEmpty'))
-      return
-    }
-    const headers = [
-      { label: t('message.gameBusiness.advertisementReward.provider'), prop: 'provider' },
-      { label: t('message.gameBusiness.advertisementReward.transactionId'), prop: 'transactionId' },
-      { label: t('message.gameBusiness.advertisementReward.advertisementUnit'), prop: 'advertisementUnit' },
-      { label: t('message.gameBusiness.advertisementReward.status'), prop: 'status' },
-      { label: t('message.gameBusiness.advertisementReward.rewardItem'), prop: 'rewardItem' },
-      { label: t('message.gameBusiness.advertisementReward.rewardAmount'), prop: 'rewardAmount' },
-      { label: t('message.gameBusiness.advertisementReward.roleId'), prop: 'roleId' },
-      { label: t('message.gameBusiness.advertisementReward.userId'), prop: 'userId' },
-      { label: t('message.gameBusiness.advertisementReward.areaId'), prop: 'areaId' },
-      { label: t('message.gameBusiness.advertisementReward.idempotencyKey'), prop: 'idempotencyKey' },
-      { label: t('message.gameBusiness.advertisementReward.failureReason'), prop: 'failureReason' },
-      { label: t('common.label.createTime'), prop: 'createdTime' },
-    ]
-    exportExcel(list, t('message.gameBusiness.advertisementReward.exportFileName'), headers, t('message.gameBusiness.advertisementReward.sheetName'))
-    showSuccess(t('message.common.message.success'))
-  } finally {
-    exporting.value = false
   }
 }
 

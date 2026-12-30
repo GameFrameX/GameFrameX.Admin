@@ -62,6 +62,8 @@ export interface CrudColumnConfig {
    * 用于手机号、余额、密钥等敏感字段。默认 false。
    */
   sensitive?: boolean
+  /** 可展示但不参与导出的列。 */
+  exportable?: boolean
   /**
    * 自定义渲染的具名插槽名：组件渲染 `<template #body-${bodyKey}>`，
    * 由使用方在外层 CrudDataTable 上提供对应插槽（如 #body-status）。

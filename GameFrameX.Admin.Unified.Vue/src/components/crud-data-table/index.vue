@@ -155,7 +155,8 @@ import { hasAnyAuth } from '../../utils/authFunction'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, MAX_PAGE_SIZE } from '../../constants/pagination'
 import { downloadByData, getFileName } from '../../utils/download'
 import { axiosInstance } from '../../utils/request'
-import { showSuccess, showWarning } from '../../utils/message'
+import { normalizeQueryParams } from '../../composables/useCrudTable'
+import { showConfirm, showSuccess, showWarning } from '../../utils/message'
 import { useTableColumnPersistence } from '../../composables/useTableColumnPersistence'
 import { useMediaQueryMatch } from '../../composables/useMediaQueryMatch'
 import type { ActionConfig, CrudActions, CrudAction, CrudColumnConfig } from './types'
@@ -196,6 +197,7 @@ const props = withDefaults(defineProps<{
   /** 是否显示导出按钮，默认 false（显式 opt-in——后端 Export 端点是逐服务显式提供的，
    *  未提供端点的页面显示按钮只会得到 404 死按钮；叠加 `${authPrefix}:export` 权限码） */
   showExport?: boolean
+  exportConfirmation?: string
   /** 仅当导出服务名与动作权限前缀不同时指定。 */
   exportService?: string
   /** 导出时携带的查询条件，应与 pageApi 入参一致（命中数据范围） */
@@ -286,24 +288,29 @@ async function onExport() {
   if (!props.authPrefix) return
   // 导出列基于无视口过滤的可见列（visibleColumns）：移动端隐藏的次要列不随导出丢失
   const exportColumns = visibleColumns.value
-    .filter((c) => !c.sensitive)
+    .filter((c) => !c.sensitive && c.exportable !== false)
     .map((c) => ({ field: c.field, header: c.header }))
   if (exportColumns.length === 0) {
     showWarning(t('common.table.noExportColumns'))
     return
   }
+  if (props.exportConfirmation && !(await showConfirm(props.exportConfirmation, t('message.common.message.tip')))) return
   exporting.value = true
   try {
     const input = {
       entity: props.authPrefix,
       columns: exportColumns,
-      query: props.exportQuery ?? {},
+      query: normalizeQueryParams(props.exportQuery ?? {}),
     }
     const res = await axiosInstance.post(`/api/${props.exportService || props.authPrefix}/export`, input, {
       responseType: 'blob',
       timeout: 50_000,
       headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
     })
+    if (res.status === 204) {
+      showWarning(t('message.common.table.noExportData'))
+      return
+    }
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     const filename = resolveExportFilename(res.headers, props.authPrefix)
     downloadByData(res.data as BlobPart, filename, mime)

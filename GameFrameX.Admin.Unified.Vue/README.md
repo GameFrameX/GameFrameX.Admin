@@ -216,7 +216,7 @@ src/
 │   ├── rowVersion.ts               Row version reading (supports rowVersion / RowVersion)
 │   ├── primevue-locale.ts          PrimeVue components switch by language
 │   ├── formatTime.ts               Date / time formatting
-│   ├── download.ts / exportExcel.ts  Exports
+│   ├── download.ts  Exports
 │   ├── fontawesome.ts              FA automatic on-demand loading
 │   ├── icons.ts                    FA name mapping
 │   ├── build.ts                    CDN config

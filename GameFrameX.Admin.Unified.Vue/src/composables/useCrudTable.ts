@@ -19,7 +19,7 @@ function toUnixSeconds(value: unknown): unknown {
     return value
 }
 
-function normalizeQueryParams(params: Record<string, unknown>): Record<string, unknown> {
+export function normalizeQueryParams(params: Record<string, unknown>): Record<string, unknown> {
     if (!params || typeof params !== 'object') {
         return params
     }

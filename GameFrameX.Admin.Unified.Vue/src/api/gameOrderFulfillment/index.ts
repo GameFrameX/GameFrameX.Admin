@@ -18,6 +18,7 @@ import {
   GameOrderFulfillmentRefundPostData,
   GameOrderFulfillmentResendPostData,
   PageGameOrderFulfillmentEntityRequest,
+  PageGameOrderFulfillmentEntityRequestDataExportRequest,
 } from "./types";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/request";
@@ -80,11 +81,11 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
    *
    * @tags gameOrderFulfillment
    * @name GameOrderFulfillmentExportPost
-   * @summary 按当前应用的实时查看及导出权限读取账本（上限 1000 行；文件化由前端处理）。
+   * @summary 按当前应用的实时查看及导出权限读取账本（上限 1000 行；生成 Excel 文件）。
    * @request POST:/api/gameOrderFulfillment/export
    */
   gameOrderFulfillmentExportPost = (
-    data: PageGameOrderFulfillmentEntityRequest,
+    data: PageGameOrderFulfillmentEntityRequestDataExportRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameOrderFulfillmentExportPostData, any>({
@@ -92,7 +93,6 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       method: "POST",
       body: data,
       type: ContentType.Json,
-      format: "json",
       ...params,
     });
   /**

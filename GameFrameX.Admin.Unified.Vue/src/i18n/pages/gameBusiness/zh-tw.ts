@@ -659,11 +659,7 @@ export default {
         },
         orderFulfillment: {
             listTitle: '權益發貨帳本',
-            export: '匯出',
             exportConfirm: '確定匯出目前篩選條件下的帳本嗎？（上限 1000 行）',
-            exportEmpty: '沒有可匯出的資料',
-            exportFileName: '權益發貨帳本',
-            sheetName: '權益發貨帳本',
             detailTitle: '帳本詳情',
             entityId: '帳本ID',
             refundTitle: '退款扣除',
@@ -740,11 +736,7 @@ export default {
         },
         advertisementReward: {
             listTitle: '廣告獎勵發放帳本',
-            export: '匯出',
             exportConfirm: '確定匯出當前過濾條件下的帳本嗎？（上限 1000 行）',
-            exportEmpty: '沒有可匯出的資料',
-            exportFileName: '廣告獎勵發放帳本',
-            sheetName: '廣告獎勵發放帳本',
             detailTitle: '帳本詳情',
             entityId: '帳本ID',
             app: '應用',

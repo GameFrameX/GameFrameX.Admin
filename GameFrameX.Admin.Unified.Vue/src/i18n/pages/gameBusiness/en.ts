@@ -659,11 +659,7 @@ export default {
         },
         orderFulfillment: {
             listTitle: 'Entitlement Fulfillment Ledger',
-            export: 'Export',
             exportConfirm: 'Export the ledger with current filters? (max 1000 rows)',
-            exportEmpty: 'No data to export',
-            exportFileName: 'Entitlement Fulfillment Ledger',
-            sheetName: 'Entitlement Fulfillment Ledger',
             detailTitle: 'Ledger Detail',
             entityId: 'Ledger ID',
             refundTitle: 'Refund Deduction',
@@ -740,11 +736,7 @@ export default {
         },
         advertisementReward: {
             listTitle: 'Ad Reward Issuance Ledger',
-            export: 'Export',
             exportConfirm: 'Export the ledger rows matching the current filters? (up to 1000 rows)',
-            exportEmpty: 'No data to export',
-            exportFileName: 'Ad Reward Issuance Ledger',
-            sheetName: 'Ad Reward Issuance Ledger',
             detailTitle: 'Ledger Detail',
             entityId: 'Ledger ID',
             app: 'App',
