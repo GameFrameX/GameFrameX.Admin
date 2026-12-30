@@ -1,7 +1,10 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="title" :closable="!submitting"
-          :closeOnEscape="!submitting" :dismissableMask="false" :style="{ width: 'min(460px, calc(100vw - 32px))' }">
-    <form class="flex flex-column gap-2" @submit.prevent="submit">
+  <BaseActionDialog v-model:visible="visible" :title="title"
+                    :width="460"
+                    :confirmSeverity="action === 'rotate' ? 'warn' : undefined"
+                    :onSubmit="submit"
+                    v-slot="{ submit: submitForm }">
+    <form class="flex flex-column gap-2" @submit.prevent="submitForm">
       <span v-if="action === 'renew'" class="font-mono">{{ target?.kid }}</span>
       <template v-if="action === 'add'">
         <label for="keyStart">{{ t('message.keyRing.start') }}</label>
@@ -23,15 +26,14 @@
         </FieldHelp>
       </template>
       <small>{{ hint }}</small>
-      <div class="flex justify-content-end gap-2 mt-2">
-        <Button :label="t('message.common.button.cancel')" text :disabled="submitting" @click="visible = false" />
-        <Button type="submit" :label="t('message.common.button.confirm')" :loading="submitting" :severity="action === 'rotate' ? 'warn' : undefined" />
-      </div>
+      <!-- 底栏在表单外。保留原生回车提交，并走同一防重入口。 -->
+      <button type="submit" hidden />
     </form>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script setup lang="ts">
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import { computed, ref } from 'vue'
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import { t } from '../../../i18n'
@@ -42,7 +44,6 @@ const { kind } = defineProps<{ kind: KeyKind }>()
 const emit = defineEmits<{ completed: [data?: KeyReveal] }>()
 const ring = keyRings[kind]
 const visible = ref(false)
-const submitting = ref(false)
 const action = ref<Action>('add')
 const target = ref<KeyRow>()
 const start = ref<Date | null>(null)
@@ -71,24 +72,18 @@ function seconds(date: Date | null) {
 }
 
 async function submit() {
-  if (submitting.value) return
-  submitting.value = true
-  try {
-    const expireTime = seconds(expiration.value)
-    let reveal: KeyReveal | undefined
-    if (action.value === 'renew') {
-      if (!target.value) return
-      await ring.renew({ id: target.value.id, expireTime })
-    } else if (action.value === 'rotate') {
-      reveal = (await ring.rotate({ oldKeyExpireTime: expireTime })).data.data
-    } else {
-      reveal = (await ring.add({ notBeforeTime: seconds(start.value), expireTime, remark: remark.value || null })).data.data
-    }
-    visible.value = false
-    emit('completed', reveal)
-  } finally {
-    submitting.value = false
+  const expireTime = seconds(expiration.value)
+  let reveal: KeyReveal | undefined
+  if (action.value === 'renew') {
+    if (!target.value) return false
+    await ring.renew({ id: target.value.id, expireTime })
+  } else if (action.value === 'rotate') {
+    reveal = (await ring.rotate({ oldKeyExpireTime: expireTime })).data.data
+  } else {
+    reveal = (await ring.add({ notBeforeTime: seconds(start.value), expireTime, remark: remark.value || null })).data.data
   }
+  emit('completed', reveal)
+  return true
 }
 
 defineExpose({ open })

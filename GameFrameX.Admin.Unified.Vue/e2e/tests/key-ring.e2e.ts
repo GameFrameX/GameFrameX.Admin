@@ -23,7 +23,11 @@ for (const [menu, route, prefix] of [
     const submit = async (action: string) => {
       const response = responseFor(action);
       const refresh = responseFor('page');
-      await dialog.getByRole('button', { name: '确定', exact: true }).click();
+      if (action === 'add' && route === 'sessionKey') {
+        await dialog.getByLabel('备注', { exact: true }).press('Enter');
+      } else {
+        await dialog.getByRole('button', { name: '确定', exact: true }).click();
+      }
       expect((await (await response).json()).code).toBe(0);
       expect((await (await refresh).json()).code).toBe(0);
     };
@@ -44,7 +48,31 @@ for (const [menu, route, prefix] of [
     await expect(dialog).toContainText(menu);
     await expect(dialog).toHaveCSS('opacity', '1');
     await shot(page, route + '-add');
-    await submit('add');
+    // 只延迟放行，不读取或记录含一次性密钥的响应。
+    const endpoint = '**/api/' + route + '/add';
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let attempts = 0;
+    await page.route(endpoint, async request => {
+      attempts++;
+      await pending;
+      await request.continue();
+    });
+    const submission = submit('add');
+    try {
+      await expect.poll(() => attempts).toBe(1);
+      await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeDisabled();
+      await expect(dialog.getByRole('button', { name: '确定', exact: true })).toBeDisabled();
+      await dialog.getByLabel('备注', { exact: true }).press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeVisible();
+      await shot(page, route + '-submitting');
+    } finally {
+      release();
+      await submission;
+      await page.unroute(endpoint);
+    }
+    expect(attempts).toBe(1);
     const row = await readOnce();
     await expect(row.locator('td').first()).toHaveCSS('text-align', 'right');
     await expect(row.locator('td').first()).toHaveClass(/tabular-nums/);

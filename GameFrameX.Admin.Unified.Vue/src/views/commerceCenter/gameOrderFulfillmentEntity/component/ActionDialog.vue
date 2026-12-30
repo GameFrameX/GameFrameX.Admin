@@ -1,30 +1,31 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="title" :draggable="false" :dismissableMask="false" class="w-full md:w-30rem">
+  <BaseActionDialog v-model:visible="visible" :title="title"
+                    :confirmLabel="confirmLabel"
+                    confirmSeverity="danger"
+                    confirmIcon="fa-solid fa-triangle-exclamation"
+                    :onSubmit="confirm"
+                    @cancel="reset"
+                    @success="reset(); emit('done')">
     <div v-if="row" class="flex flex-column gap-2">
-      <div class="surface-100 p-2 border-round text-sm">
-        <div><span class="text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.orderId') }}：</span>{{ row.orderId }}</div>
-        <div><span class="text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.amountCents') }}：</span>{{ row.amount }}</div>
-        <div><span class="text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.type') }}：</span>{{ typeDesc(row.type) }}</div>
-        <div><span class="text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.status') }}：</span>{{ statusDesc(row.status) }}</div>
-        <div class="white-space-nowrap overflow-hidden text-overflow-ellipsis"><span class="text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.idempotencyKey') }}：</span>{{ row.idempotencyKey }}</div>
+      <div class="p-2 border-round text-sm">
+        <div><span class="action-muted">{{ t('message.gameBusiness.orderFulfillment.orderId') }}：</span>{{ row.orderId }}</div>
+        <div><span class="action-muted">{{ t('message.gameBusiness.orderFulfillment.amountCents') }}：</span>{{ row.amount }}</div>
+        <div><span class="action-muted">{{ t('message.gameBusiness.orderFulfillment.type') }}：</span>{{ typeDesc(row.type) }}</div>
+        <div><span class="action-muted">{{ t('message.gameBusiness.orderFulfillment.status') }}：</span>{{ statusDesc(row.status) }}</div>
+        <div class="white-space-nowrap overflow-hidden text-overflow-ellipsis"><span class="action-muted">{{ t('message.gameBusiness.orderFulfillment.idempotencyKey') }}：</span>{{ row.idempotencyKey }}</div>
       </div>
-      <FormLabel required class="font-medium text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.reasonLabel') }}</FormLabel>
+      <FormLabel required class="font-medium action-muted">{{ t('message.gameBusiness.orderFulfillment.reasonLabel') }}</FormLabel>
       <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full"
                 :placeholder="t('message.gameBusiness.orderFulfillment.reasonPlaceholder')" />
-      <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>
-      <div class="text-sm text-color-secondary">{{ t('message.gameBusiness.orderFulfillment.actionWarning') }}</div>
+      <small v-if="reasonError" class="action-error">{{ reasonError }}</small>
+      <div class="text-sm action-muted">{{ t('message.gameBusiness.orderFulfillment.actionWarning') }}</div>
     </div>
-    <template #footer>
-      <Button :label="t('message.common.button.cancel')" text @click="close" />
-      <Button :label="confirmLabel" icon="fa-solid fa-triangle-exclamation" severity="danger" :loading="loading" @click="confirm" />
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup name="gameOrderFulfillmentActionDialog">
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import { ref, computed } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
 import { t } from '../../../../i18n/index.ts'
 import { showSuccess } from '../../../../utils/message.ts'
@@ -35,7 +36,6 @@ import { FULFILLMENT_TYPE_OPTIONS, FULFILLMENT_STATUS_OPTIONS } from '../constan
 type ActionType = 'refund' | 'compensate' | 'resend' | 'reconcile'
 
 const visible = ref(false)
-const loading = ref(false)
 const row = ref<any>(null)
 const action = ref<ActionType>('refund')
 const reason = ref('')
@@ -79,8 +79,7 @@ const apiMap = {
   reconcile: gameOrderFulfillmentResendPost,
 }
 
-const close = () => {
-  visible.value = false
+const reset = () => {
   row.value = null
   reason.value = ''
   reasonError.value = ''
@@ -90,24 +89,16 @@ const confirm = async () => {
   const trimmed = reason.value.trim()
   if (!trimmed) {
     reasonError.value = t('message.gameBusiness.orderFulfillment.reasonRequired')
-    return
+    return false
   }
   if (trimmed.length > 500) {
     reasonError.value = t('message.gameBusiness.orderFulfillment.reasonTooLong')
-    return
+    return false
   }
-  loading.value = true
-  try {
-    // 核对与重发共用 resend 端点：核对显式带 reconcileOnly，后端只查回执、绝不投递。
-    await apiMap[action.value]({ id: row.value.id, reason: trimmed, reconcileOnly: action.value === 'reconcile' })
-    showSuccess(t('message.common.message.success'))
-    emit('done')
-    close()
-  } catch {
-    // 全局拦截器已弹错误提示
-  } finally {
-    loading.value = false
-  }
+  // 核对与重发共用 resend 端点：核对显式带 reconcileOnly，后端只查回执、绝不投递。
+  await apiMap[action.value]({ id: row.value.id, reason: trimmed, reconcileOnly: action.value === 'reconcile' })
+  showSuccess(t('message.common.message.success'))
+  return true
 }
 
 const openDialog = (act: ActionType, targetRow: any) => {

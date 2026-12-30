@@ -1,8 +1,15 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="t('message.onlineCenter.configRollout.publishDialogTitle')"
-          :draggable="false" :dismissableMask="false" class="onlineConfigRollout-publish-dialog w-full md:w-40rem">
+  <BaseActionDialog v-model:visible="visible" :title="t('message.onlineCenter.configRollout.publishDialogTitle')"
+                    class="onlineConfigRollout-publish-dialog"
+                    :width="640"
+                    :confirmLabel="t('message.onlineCenter.configRollout.publish')"
+                    confirmSeverity="warn"
+                    confirmIcon="fa-solid fa-triangle-exclamation"
+                    :onSubmit="confirm"
+                    @cancel="reset"
+                    @success="reset(); emit('done')">
     <div class="flex flex-column gap-3">
-      <div class="font-medium text-color-secondary">
+      <div class="font-medium action-muted">
         {{ t('message.onlineCenter.configRollout.publishHint') }}
       </div>
       <div class="form-grid">
@@ -21,25 +28,21 @@
         <InputNumber v-model="percent" :min="1" :max="100" :useGrouping="false"
                      :placeholder="t('message.onlineCenter.configRollout.percentPlaceholder')" />
       </div>
-      <small class="text-color-secondary">{{ t('message.onlineCenter.configRollout.percentHint') }}</small>
+      <small class="action-muted">{{ t('message.onlineCenter.configRollout.percentHint') }}</small>
       <div>
-        <FormLabel required class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium action-muted">
           {{ t('message.onlineCenter.configRollout.reasonLabel') }}
         </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1"
                   :placeholder="t('message.onlineCenter.configRollout.reasonPlaceholder')" />
-        <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>
+        <small v-if="reasonError" class="action-error">{{ reasonError }}</small>
       </div>
     </div>
-    <template #footer>
-      <Button :label="t('message.common.button.cancel')" text @click="close" />
-      <Button :label="t('message.onlineCenter.configRollout.publish')" icon="fa-solid fa-triangle-exclamation"
-              severity="warn" :loading="loading" @click="confirm" />
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup name="onlineConfigRolloutPublishDialog">
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 /**
  * 灰度发布弹层（高危入口）。
  * Percent 仅做 1-100 边界校验（语义边界 OnlineRolloutSemanticMap），不做桶展开/命中计算；
@@ -48,8 +51,6 @@
  */
 import { ref } from 'vue'
 import { usePageServer } from '../../components/usePageServer'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
@@ -65,7 +66,6 @@ const props = defineProps<{ serverId: string }>()
 const { effectiveServerId, canQueryServer, beginServerRequest } = usePageServer(() => props.serverId)
 
 const visible = ref(false)
-const loading = ref(false)
 const reason = ref('')
 const reasonError = ref('')
 const configKind = ref<number | null>(null)
@@ -77,11 +77,6 @@ const segmentLoading = ref(false)
 const emit = defineEmits(['done'])
 
 const kindOptions = ONLINE_CONFIG_ROLLOUT_KIND_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))
-
-const close = () => {
-  visible.value = false
-  reset()
-}
 
 const reset = () => {
   reason.value = ''
@@ -138,33 +133,24 @@ const validate = () => {
 
 const confirm = async () => {
   const operation = beginServerRequest()
-  if (!operation) return
+  if (!operation) return false
   if (!validate()) {
-    return
+    return false
   }
-  loading.value = true
-  try {
-    const res: any = await gameOnlineConfigRolloutPublishPost({
-      serverId: operation.serverId,
-      configKind: configKind.value as number,
-      configKey: String(configKey.value),
-      segmentId: segmentId.value as number | string,
-      percent: percent.value as number,
-      reason: reason.value.trim(),
-    })
-    if (!operation.isCurrent()) return
-    const confirmVersion = res.data?.data?.onlineConfirmVersion
-    if (!operation.isCurrent()) return
-    showSuccess(confirmVersion
-      ? `${t('message.onlineCenter.configRollout.publishSuccess')}（${t('message.onlineCenter.configRollout.onlineConfirmVersion')}: ${confirmVersion}）`
-      : t('message.onlineCenter.configRollout.publishSuccess'))
-    emit('done')
-    close()
-  } catch {
-    // 全局拦截器已弹错误提示（下发失败后端不留半生效版本行，可整重试）
-  } finally {
-    if (operation.isCurrent()) loading.value = false
-  }
+  const res: any = await gameOnlineConfigRolloutPublishPost({
+    serverId: operation.serverId,
+    configKind: configKind.value as number,
+    configKey: String(configKey.value),
+    segmentId: segmentId.value as number | string,
+    percent: percent.value as number,
+    reason: reason.value.trim(),
+  })
+  if (!operation.isCurrent()) return false
+  const confirmVersion = res.data?.data?.onlineConfirmVersion
+  showSuccess(confirmVersion
+    ? `${t('message.onlineCenter.configRollout.publishSuccess')}（${t('message.onlineCenter.configRollout.onlineConfirmVersion')}: ${confirmVersion}）`
+    : t('message.onlineCenter.configRollout.publishSuccess'))
+  return true
 }
 
 defineExpose({

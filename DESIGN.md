@@ -347,7 +347,7 @@ motion:
     - L2 `showConfirm`（`GameFrameX.Admin.Unified.Vue/src/utils/message.ts` L59–114）已支持 `ConfirmOptions.onAccept?: () => Promise<unknown>`（点击确认后不关闭弹窗，将 `acceptProps.loading` 置 `true` 至 Promise 完结）与 `type: 'danger'`（挂载 `group: 'danger'` + `p-button-danger` 红色确认键）。
   - **新增要求（消费页与 L3 专用弹窗）**：
     - 所有业务页 L2 危险确认调用 `showConfirm` 时必须显式传入 `{ type: 'danger', onAccept }`；
-    - L3 独立确认 `Dialog`（不走 `BaseEditDialog` 的批量/广播/动作弹窗）必须由弹窗自身维护 `loading = ref(false)` + 入口防重守卫 + 确认键 `:loading="loading"` + 强确认门禁 `:disabled` + `:dismissableMask="false"`。
+    - L3 单次动作使用 `BaseActionDialog` 提供提交防重与关闭保护。业务组件提供影响范围、警示、确认条件和 `confirmSeverity`。独立多步流程自行提供等效保护。
 
 ### 7.2 反馈组件四级体系（基于 Ant Design 3 级模型的本地扩展；真源：`GameFrameX.Admin.Unified.Vue/src/utils/message.ts`、`GameFrameX.Admin.Unified.Vue/src/utils/http/shared.ts`）
 
@@ -356,7 +356,7 @@ motion:
 | L1 轻量瞬时结果 | `Toast`（`showSuccess` 3000ms / `showMessage` info 3500ms / `showWarning` 4500ms / `showError` 6000ms） | 非阻塞自动消失（右上角，窄屏 `max-width: calc(100vw - 40px)`） | 保存/删除成功、复制成功、常规校验失败、一般接口异常 |
 | L2 重要/长文本失败 | `showError(msg, true)`（sticky 粘滞）或 `<Message severity="error">` / 结果弹窗 | 不自动消失，须手动关闭或停留在页内 | 批量操作失败汇总、需复制排查的错误详情、主数据加载失败 |
 | L3 页内/弹窗常驻提醒 | PrimeVue `<Message severity="info\|warn\|error\|success" :closable="false">`（注意错误/高危态用 `error`，无 `danger`） | 静态嵌入内容流，亮暗自动适配 | 不可逆操作前警告、权限范围说明、合服 Dry-Run 影响摘要 |
-| L4 阻塞式确认 | L2 `showConfirm(msg, title, { type: 'danger', onAccept })` 或 L3 独立确认 `Dialog` | 模态阻断，显式确认/取消 | 单行删除、封禁/停服、邮件发布/撤回、批量危险操作 |
+| L4 阻塞式确认 | L2 `showConfirm(msg, title, { type: 'danger', onAccept })` 或 L3 动作确认 `BaseActionDialog` | 模态阻断，显式确认/取消 | 单行删除、封禁/停服、邮件发布/撤回、批量危险操作 |
 
 - **拦截器去重原则**：HTTP 业务失败（`code !== 0`）与 HTTP ≥ 400 错误已由 `GameFrameX.Admin.Unified.Vue/src/utils/http/shared.ts` 统一查 `errors.codes.<code>` 本地化并弹出 Toast，业务调用方禁止再重复 `showError`。
 
@@ -421,9 +421,16 @@ motion:
 | 载体 | 适用场景 | 宽度、默认值与交互契约 | 仓库典型示例（完整相对路径） |
 |---|---|---|---|
 | `BaseEditDialog`（模态 `Dialog`） | 标准 CRUD 新增/编辑（≤15 字段或分组可控） | 默认宽 `min(720px, calc(100vw - 32px))`；**默认 `scrollable: false`**（长表单须显式传 `scrollable`，按 `scrollMaxHeight: '65vh'` 限高滚动）、`draggable: true`；内置 `useEditDialog` + `:loading="submitting"` 防重 + `useRequiredFields`；**`views` 禁止直接调 `useEditDialog`** | `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue`、`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaEntity/component/EditDialog.vue` |
-| 轻量独立 `Dialog` | L3 高危二次确认、单动作带理由表单（发布/撤回/重试/吊销）、一次性 Secret 展示 | 宽度必用 `min(Npx, calc(100vw - 32px))`；L3 高危确认须设 `:dismissableMask="false"`、确认键 `severity="danger"`（或 `warn`）+ `:loading` + 强确认门禁 | `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue`、`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue`、`GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gameAppOpenAccess/component/SecretDialog.vue` |
+| `BaseActionDialog` | 发布、撤回、重试、审核、吊销等单次业务动作 | 默认宽 480px，传入数值 `width` 后统一限制在视口宽度减 32px 以内。默认禁止遮罩关闭，提交期间锁定确认、取消、关闭按钮和 Esc | `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gameOrderFulfillmentEntity/component/ActionDialog.vue` |
+| 独立 `Dialog` | 只读详情、一次性密钥展示、需要专用步骤的复杂流程 | 宽度使用 `min(Npx, calc(100vw - 32px))`，危险操作仍须遵守分级确认规则 | `GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gameAppOpenAccess/component/SecretDialog.vue` |
 | 右侧 `Drawer` | 只读长详情/Diff 对比、需对照主列表的边查边处置面板、文件预览、集群状态 | 右侧滑出，桌面宽 `40vw–60vw`（窄屏自适应全宽），不打断原列表筛选上下文 | `GameFrameX.Admin.Unified.Vue/src/views/audit/logDiff/component/DetailDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/gmCenter/reportCase/component/HandleDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/gameMailEntity/component/InfoDrawer.vue` |
 | 独立页面 / 向导页 | 多步骤极高危流程（创建→Dry-Run→双人复核→执行）、大型系统配置单页 | 独立路由菜单或明确步骤状态机，提供刷新恢复与执行报告留痕 | `GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaProvision/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/system/platformLoggingConfig/index.vue` |
+
+**动作弹窗契约**
+
+- 使用 `v-model:visible` 控制显示，传入 `title` 和 `:onSubmit`。回调返回 `Promise<boolean>`，仅 `true` 关闭并触发 `success`。校验未通过、放弃复核、请求过期均返回 `false`。异常保留输入，错误提示由业务层或请求拦截器负责。
+- 默认插槽承载对象摘要、警示和字段。原生表单通过插槽的 `submit` 处理回车，复用确认按钮的防重和禁用判断。插槽的 `submitting` 可用于锁定关联动作。
+- 业务方通过 `confirmLabel`、`confirmIcon`、`confirmSeverity` 和 `confirmDisabled` 配置确认按钮。L3 按 §11 展示影响范围并执行强确认。权限、接口、区服请求有效性和理由校验归业务组件。用 `@success` 刷新列表，用 `@cancel` 清理输入。
 
 ### 9.2 表单分组与必填校验规则
 - **分组阈值**：
@@ -458,7 +465,7 @@ motion:
 - **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/index.vue`（概览卡基准）、`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gameOrderEntity/index.vue`（汇总+明细结构，存量待按本规范补齐显式 grid、加载/错误态与 `numeric: true`）。
 
 ### 模板 3：高风险运营账本与处置页
-- **结构**：`SearchForm` + `CrudDataTable`（状态机门禁 `visible` 函数严格限定每行可执行动作） + 只读 `DetailDialog`/`Drawer` + 独立危险动作 `Dialog`（含影响对象回显、`<Message severity="warn|error">` 不可逆提示、操作原因必填与 `:loading` 防连点）。
+- **结构**：`SearchForm` + `CrudDataTable`（状态机门禁 `visible` 函数严格限定每行可执行动作） + 只读 `DetailDialog`/`Drawer` + 危险动作 `BaseActionDialog`（含影响对象回显、`<Message severity="warn|error">` 不可逆提示、操作原因必填与 `:loading` 防连点）。
 - **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gamePenaltyEntity/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/gmCenter/reportCase/index.vue`。
 
 ### 模板 4：多步骤高危运维向导页
@@ -490,7 +497,7 @@ motion:
 |---|---|---|
 | **L1 低危可逆** | 保存草稿、切换筛选项、刷新统计、导出只读报表 | 直接执行或轻量确认 + Toast 反馈 |
 | **L2 常规破坏/单目标写操作** | 删除单条配置、单玩家封禁/解封、单区服停服/重启、单笔订单补发 | 调用 `showConfirm(msg, title, { type: 'danger', onAccept })`（已实现基础设施：`group: 'danger'` + `p-button-danger` + `acceptProps.loading`）；**文案必须带出目标实体标识**（玩家账号/UID、区服名+ID、订单号+金额） |
-| **L3 广播/批量/不可逆操作** | 平台配置批量删除、区服/全服运营邮件发布与撤回、批量封禁/发奖、机器凭证吊销 | 专用确认 `Dialog`（`:dismissableMask="false"`）：展示与场景匹配的**影响范围摘要**（平台全局警示 vs 目标应用/区服/全服与预估命中数、数量与代表对象/附件清单）+ `<Message severity="error\|warn" :closable="false">` 不可逆说明 + 操作原因必填或强确认门禁（勾选/输入确认词后启用确认键）+ 确认按钮 `severity="danger"`（撤回等可用 `warn`）并绑定 `:loading` + 执行后给出与后端契约匹配的结果反馈 |
+| **L3 广播/批量/不可逆操作** | 平台配置批量删除、区服/全服运营邮件发布与撤回、批量封禁/发奖、机器凭证吊销 | 专用确认 `BaseActionDialog`（`:dismissableMask="false"`）：展示与场景匹配的**影响范围摘要**（平台全局警示 vs 目标应用/区服/全服与预估命中数、数量与代表对象/附件清单）+ `<Message severity="error\|warn" :closable="false">` 不可逆说明 + 操作原因必填或强确认门禁（勾选/输入确认词后启用确认键）+ 确认按钮 `severity="danger"`（撤回等可用 `warn`）并绑定 `:loading` + 执行后给出与后端契约匹配的结果反馈 |
 | **L4 生产级极高危基础设施** | 合服、清档、核心数据迁移 | 独立多步向导：Dry-Run 影响报告 + 申请与复核双人分离（禁止同人自批）+ 备份标识与显式勾选确认 + 执行状态轮询与审计留痕 |
 
 ### 11.4 资金、道具与密钥安全交互
@@ -574,8 +581,8 @@ motion:
 4. **禁止硬编码颜色与遗留变量/类**：禁止业务样式写死 `#03538f`、`#ffffff`、`color: #fff`、`bg-yellow-50`、`bg-orange-50`；禁止使用 `--p-surface-ground`、`--text-color-secondary`、`surface-100`、`surface-card`、`surface-ground`、`text-color-secondary`。
 5. **禁止 `<Select>` 误写 `filterable` 或省略 `filter`**：非极简选项下拉必须用 PrimeVue `filter` prop；禁用回显不得沦为 placeholder 空白。
 6. **禁止裸 `<InputText type="password">`** ：密码输入统一用 `<Password :feedback="false" toggleMask class="w-full">`。
-7. **禁止在 `GameFrameX.Admin.Unified.Vue/src/views/**` 直接调用 `useEditDialog`**：标准编辑弹窗一律复用 `BaseEditDialog`，非增改动作弹窗使用轻量独立 `Dialog`。
-8. **禁止高危操作无分级保护**：删除/封禁/停服/重启/补发/发布/撤回/批量破坏操作严禁无确认直调；L2 操作调用 `showConfirm` 禁止省略 `{ type: 'danger', onAccept }` 与目标对象标识；L3 专用确认 `Dialog` 禁止省略范围摘要、`:dismissableMask="false"`、强确认门禁与确认按钮 `severity="danger"`（或 `warn`）及 `:loading`。
+7. **禁止在 `GameFrameX.Admin.Unified.Vue/src/views/**` 直接调用 `useEditDialog`**：标准编辑弹窗一律复用 `BaseEditDialog`，单次业务动作复用 `BaseActionDialog`，只读展示和复杂向导按 §9.1 选型。
+8. **禁止高危操作无分级保护**：删除/封禁/停服/重启/补发/发布/撤回/批量破坏操作严禁无确认直调；L2 操作调用 `showConfirm` 禁止省略 `{ type: 'danger', onAccept }` 与目标对象标识；L3 专用确认 `BaseActionDialog` 禁止省略范围摘要、`:dismissableMask="false"`、强确认门禁与确认按钮 `severity="danger"`（或 `warn`）及 `:loading`。
 9. **禁止图标与动作语义错配**：不得把编辑笔图标用于封禁/开服、播放图标用于停服，或混写 `pi-*` 与 `fa-*`。
 10. **禁止查询类接口使用 GET 传参**：所有 `page`/`list`/`query`/`search`/`filter` 接口一律 `POST` body（`check:api` 强拦）。
 11. **禁止硬编码中文与 5 语失步**：所有用户可见文字、按钮、错误、空态、`aria-label` 必须走 5 语 i18n（`zh-cn`/`en`/`zh-tw`/`ja`/`ko`），禁止复活已废弃的 `game.` i18n 命名空间（现为 `gameBusiness.`）。
@@ -680,7 +687,7 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
     - **后端鉴权先于控制器与服务层状态守卫**：`GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/Startup.cs`（L332–333 `UseAuthentication()`/`UseAuthorization()` 先于 L362 `MapControllers()`）、`GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/Handlers/JwtHandler.cs`（L115–142、L148–154）、`GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/Handlers/PlatformJwtAuthenticationSetup.cs`（L73–83）与 `GameFrameX.Admin.Unified.Api/GameFrameX.Core/Service/Application/ApplicationAuthorizationService.cs`（L128–153）先校验应用访问权与动作权限（无应用访问权由 `WriteNotFoundAsync` 返回 HTTP `404` 按目标不存在；目标应用可访问但缺动作权限经 `OnForbidden` 返回 HTTP `403` / `AuthErrorCode.Unauthorized`）；**仅当应用访问权与对应动作权限均通过、且目标记录存在时**才进入 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/NoticeCenter/GameMailCampaign/GameMailCampaignService.cs`：`PublishAsync`（L150–156）对非 `Draft`/`Failed` 抛 `MailCampaignErrorCode.AlreadyPublishedOrRevoked`（`31400001`，`GameFrameX.Admin.Unified.Api/GameFrameX.Core/Enum/Errors/MailCampaignErrorCode.cs` L12），`OnUpdatingAsync`（L84–95）独立校验记录存在且状态为 `Draft`/`Failed` 否则抛 `31400001`（服务端更新兜底，不据此推断越权写入）。
   - **撤回侧状态条件与权限键（已实现，与 `canEdit` 互斥）**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue` L196 规定 `revoke` **仅在 `row.publishStatus === MailCampaignPublishStatus.Published` 时可见**；`detail`（L199–202）全状态可见；`Revoked` 行发布与撤回均不可见。后端 `GameMailCampaignService.cs` `RevokeAsync`（L220–226）仅放行 `Published`，否则抛 `MailCampaignErrorCode.StateOperationForbidden`（`31400005`，`MailCampaignErrorCode.cs` L36）。
   - **动作权限渲染与后端种子（已实现）**：本页 `authPrefix="mailCampaign"`（L21），`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue` 为内置编辑/删除渲染 `v-auth="`${authPrefix}:update`"`（L103）与 `:delete`（L111），为 `customActions` 渲染 `v-auth="`${authPrefix}:${action.auth}`"`（L116–121），即发布受 **`mailCampaign:publish`** 控制、撤回受 **`mailCampaign:revoke`** 控制（其余 `mailCampaign:preview`、`mailCampaign:detail`、`mailCampaign:update`、`mailCampaign:delete`）；权限键见 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt` L277–285，种子见 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Content.cs`（`mailCampaign:preview` L839–864、`mailCampaign:publish` L867–892、`mailCampaign:revoke` L895–920，均为 `SuperAdminOnly = false`、`AllowAdminWhenSuperAdminOnly = false`，属普通管理员可见业务按钮）。
-  - **受众四字段采集、预览/发布同源与现状弹窗缺口**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/EditDialog.vue`（L140–167 收集区服/渠道/最低/最高等级，L312–313 经 `parseIdsToArray` 序列化 `serverIdsJson`/`channelIdsJson`）；`GameFrameX.Admin.Unified.Api/GameFrameX.Application/ServerCenter/Mail/PublishMailCampaignRequest.cs`（L40–50）定义 `ServerIds`（空表示不限）、`ChannelIds`（空表示不限）、`MinLevel`（0 表示不限）、`MaxLevel`（0 表示不限）；`GameMailCampaignService.cs` 的 `BuildPreviewRequest`（L318–333，四字段 L326–329）与 `BuildPublishRequest`（L335–353，四字段 L346–349）同源传入该四字段。实体 `AreaId`（`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameMailCampaignEntity.cs` L27）经 `ResolveAreaAsync`（L132/L158/L228 调用，实现于 L284–293）**仅解析目标游戏服管理地址 `GameAreaEntity.HttpManageUrl`**（用于调用 Server 预览/发布/撤回接口；当前分支 `GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameAreaEntity.cs` 未挂 `ApplicationId` 字段，`ResolveAreaAsync` 不解析应用归属）；目标应用归属与授权边界以 `gfx-doc/decisions/2026-12-12-application-access-isolation.md` 为准（多应用授权隔离态由当前授权应用上下文与后端应用授权校验确定，单游戏部署下即当前部署应用）。现状 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue`（L4–17）仅展示名称、邮件类型、发布状态、`serverCampaignId` 与预估命中数，**尚无四字段受众条件摘要**；`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue` 仅作不可逆提示；`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue` 已实现 Dry-Run 报告 + 双人复核 + 备份勾选确认。
+  - **受众四字段采集、预览/发布同源与弹窗确认**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/EditDialog.vue`（L140–167 收集区服/渠道/最低/最高等级，L312–313 经 `parseIdsToArray` 序列化 `serverIdsJson`/`channelIdsJson`）；`GameFrameX.Admin.Unified.Api/GameFrameX.Application/ServerCenter/Mail/PublishMailCampaignRequest.cs`（L40–50）定义 `ServerIds`（空表示不限）、`ChannelIds`（空表示不限）、`MinLevel`（0 表示不限）、`MaxLevel`（0 表示不限）；`GameMailCampaignService.cs` 的 `BuildPreviewRequest`（L318–333，四字段 L326–329）与 `BuildPublishRequest`（L335–353，四字段 L346–349）同源传入该四字段。实体 `AreaId`（`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameMailCampaignEntity.cs` L27）经 `ResolveAreaAsync`（L132/L158/L228 调用，实现于 L284–293）**仅解析目标游戏服管理地址 `GameAreaEntity.HttpManageUrl`**（用于调用 Server 预览/发布/撤回接口；当前分支 `GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameAreaEntity.cs` 未挂 `ApplicationId` 字段，`ResolveAreaAsync` 不解析应用归属）；目标应用归属与授权边界以 `gfx-doc/decisions/2026-12-12-application-access-isolation.md` 为准（多应用授权隔离态由当前授权应用上下文与后端应用授权校验确定，单游戏部署下即当前部署应用）。现状 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue` 展示名称、邮件类型、发布状态、`serverCampaignId` 与预估命中数。发布弹窗通过 `CampaignScopeConfirmation.vue` 展示四字段受众条件并要求勾选确认；`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue` 复用相同范围确认并展示不可逆提示；`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue` 已实现 Dry-Run 报告 + 双人复核 + 备份勾选确认。
 
 #### 新增要求
 将两类风险与作用域截然不同的批量/广播场景**分开规范**，并明确前端筛选与后端应用授权的职责边界：
@@ -696,7 +703,7 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
      - **当前后端契约（返回 `Task`）**：前端不得虚构逐条成功/失败明细；请求完成后清空选集并全量重载列表，同时以提示说明「已提交批量删除，内置系统参数未删除项将在刷新后的列表中保留」；
      - **未来后端扩展逐条回执协议 / 验收模拟部分失败**：当批量接口返回 `{ succeededIds, failedItems: [{ id, reason }] }`（或验收阶段通过 Playwright 路由桩模拟部分失败响应）时，必须以结果面板或粘滞错误提示展示成功数、失败数与逐条失败原因（支持复制排查），并将已成功项移出选集。
 3. **场景 B2 · 区服广播 / 运营批量下发（运营邮件广播发布与撤回，参考 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue`、未来批量封禁/发奖）**：
-   - **L3 影响范围确认弹窗与预览摘要（新增要求；现状弹窗尚无受众摘要）**：`:dismissableMask="false"`，使用 PrimeVue `<Message severity="warn|error" :closable="false">`（严禁 `bg-yellow-50`/`bg-orange-50` 亮色硬编码块），必须按预览与发布同源的四个受众字段（`ServerIds` / `ChannelIds` / `MinLevel` / `MaxLevel`，对应 `PublishMailCampaignRequest.cs` L40–50 与 `GameMailCampaignService.cs` `BuildPreviewRequest` L326–329、`BuildPublishRequest` L346–349）**逐项生成一致的受众条件摘要**（区服、渠道、等级各自写明「不限」或具体值），同步展示目标应用归属（多应用授权隔离态下由当前授权应用上下文与服务端应用归属确定并显式展示应用名/ID；单游戏部署态明示当前部署应用名与目标区服配置）、附件/奖励清单与预估命中人数（`Preview`）；**严禁仅凭 `ServerIds` 为空推断或提示全量玩家**。
+   - **L3 影响范围确认弹窗与预览摘要**：`:dismissableMask="false"`，使用 PrimeVue `<Message severity="warn|error" :closable="false">`（严禁 `bg-yellow-50`/`bg-orange-50` 亮色硬编码块），必须按预览与发布同源的四个受众字段（`ServerIds` / `ChannelIds` / `MinLevel` / `MaxLevel`，对应 `PublishMailCampaignRequest.cs` L40–50 与 `GameMailCampaignService.cs` `BuildPreviewRequest` L326–329、`BuildPublishRequest` L346–349）**逐项生成一致的受众条件摘要**（区服、渠道、等级各自写明「不限」或具体值），同步展示目标应用归属（多应用授权隔离态下由当前授权应用上下文与服务端应用归属确定并显式展示应用名/ID；单游戏部署态明示当前部署应用名与目标区服配置）、附件/奖励清单与预估命中人数（`Preview`）；**严禁仅凭 `ServerIds` 为空推断或提示全量玩家**。
    - **广播受众范围文案规则与边界对照（新增要求，静态预期；预览摘要与发布确认必须一致）**：
      - **反例（空区服 ≠ 全量）**：`ServerIds=[]`、`ChannelIds=[7]`、`MinLevel=20`、`MaxLevel=0` → 必须展示 **「不限区服；仅渠道 7；最低 20 级」**，**禁止出现「全量玩家」**；
      - **应用内全量判定**：仅当四个受众字段全部不限（`ServerIds=[]`、`ChannelIds=[]`、`MinLevel=0`、`MaxLevel=0`）**且目标应用已明确**（多应用授权隔离态下由当前授权应用上下文与服务端应用归属确定并显式展示应用名/ID；单游戏部署态明示当前部署应用名与目标区服配置）时，才提示 **「目标应用 X 内全量玩家」**；目标应用不明确时不得提示全量，必须先明确应用范围；

@@ -1,5 +1,7 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="t('message.gameBusiness.trustSafety.appeal.review')" :style="{ width: 'min(480px, calc(100vw - 32px))' }">
+  <BaseActionDialog v-model:visible="visible" :title="t('message.gameBusiness.trustSafety.appeal.review')"
+                    :onSubmit="confirm"
+                    @success="emit('reloadTable')">
     <div class="review-body">
       <div class="appeal-meta">
         <div><span class="meta-label">{{ t('message.gameBusiness.trustSafety.appeal.penaltyId') }}:</span> {{ row?.penaltyId }}</div>
@@ -10,17 +12,12 @@
       <FormLabel>{{ t('message.gameBusiness.trustSafety.appeal.reviewRemark') }}</FormLabel>
       <Textarea v-model="remark" rows="4" maxlength="1024" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.appeal.reviewRemarkPlaceholder')" />
     </div>
-    <template #footer>
-      <Button severity="secondary" @click="cancel">{{ t('message.common.button.cancel') }}</Button>
-      <Button @click="confirm" :loading="submitting">{{ t('message.common.button.confirm') }}</Button>
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup>
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import { ref } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
 import FormLabel from '/@/components/form-label/index.vue'
@@ -33,7 +30,6 @@ const visible = ref(false)
 const row = ref<any>(null)
 const approve = ref<boolean>(true)
 const remark = ref('')
-const submitting = ref(false)
 
 const reviewOptions = [
   { label: t('message.gameBusiness.trustSafety.appeal.approve'), value: true },
@@ -44,30 +40,19 @@ const openDialog = (r: any) => {
   row.value = r
   approve.value = true
   remark.value = ''
-  submitting.value = false
   visible.value = true
 }
 
-const cancel = () => {
-  visible.value = false
-}
-
 const confirm = async () => {
-  submitting.value = true
-  try {
-    await gamePenaltyAppealReviewPost({
-      id: row.value?.id,
-      approve: approve.value,
-      remark: remark.value?.trim() || undefined,
-    })
-    showSuccess(approve.value
-      ? t('message.gameBusiness.trustSafety.appeal.approveSuccess')
-      : t('message.gameBusiness.trustSafety.appeal.rejectSuccess'))
-    visible.value = false
-    emit('reloadTable')
-  } finally {
-    submitting.value = false
-  }
+  await gamePenaltyAppealReviewPost({
+    id: row.value?.id,
+    approve: approve.value,
+    remark: remark.value?.trim() || undefined,
+  })
+  showSuccess(approve.value
+    ? t('message.gameBusiness.trustSafety.appeal.approveSuccess')
+    : t('message.gameBusiness.trustSafety.appeal.rejectSuccess'))
+  return true
 }
 
 defineExpose({ openDialog })

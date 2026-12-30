@@ -1,8 +1,15 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="t('message.onlineCenter.walletLedger.revokeDialogTitle')"
-          :draggable="false" :dismissableMask="false" class="onlineWalletLedger-revoke-dialog w-full md:w-40rem">
+  <BaseActionDialog v-model:visible="visible" :title="t('message.onlineCenter.walletLedger.revokeDialogTitle')"
+                    class="onlineWalletLedger-revoke-dialog"
+                    :width="640"
+                    :confirmLabel="t('message.onlineCenter.walletLedger.revoke')"
+                    confirmSeverity="danger"
+                    confirmIcon="fa-solid fa-triangle-exclamation"
+                    :onSubmit="confirm"
+                    @cancel="reset"
+                    @success="reset(); emit('done')">
     <div class="flex flex-column gap-3">
-      <div class="font-medium text-color-secondary">
+      <div class="font-medium action-muted">
         {{ t('message.onlineCenter.walletLedger.revokeHint') }}
       </div>
       <div class="form-grid">
@@ -18,23 +25,19 @@
                    :placeholder="t('message.onlineCenter.walletLedger.businessOrderNumberPlaceholder')" />
       </div>
       <div>
-        <FormLabel required class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium action-muted">
           {{ t('message.onlineCenter.walletLedger.reasonLabel') }}
         </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1"
                   :placeholder="t('message.onlineCenter.walletLedger.reasonPlaceholder')" />
-        <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>
+        <small v-if="reasonError" class="action-error">{{ reasonError }}</small>
       </div>
     </div>
-    <template #footer>
-      <Button :label="t('message.common.button.cancel')" text @click="close" />
-      <Button :label="t('message.onlineCenter.walletLedger.revoke')" icon="fa-solid fa-triangle-exclamation"
-              severity="danger" :loading="loading" @click="confirm" />
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup name="onlineWalletLedgerRevokeDialog">
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 /**
  * 受限命令：撤销发放弹层。
  * 按 transactionId 定位原交易（P1-1 解释：UI 不再收 GrantItems）；
@@ -42,8 +45,6 @@
  */
 import { ref } from 'vue'
 import { usePageServer } from '../../components/usePageServer'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import { showSuccess } from '../../../../utils/message.ts'
@@ -54,18 +55,12 @@ const props = defineProps<{ serverId: string }>()
 const { effectiveServerId, canQueryServer, beginServerRequest } = usePageServer(() => props.serverId)
 
 const visible = ref(false)
-const loading = ref(false)
 const reason = ref('')
 const reasonError = ref('')
 const playerId = ref('')
 const transactionId = ref('')
 const businessOrderNumber = ref('')
 const emit = defineEmits(['done'])
-
-const close = () => {
-  visible.value = false
-  reset()
-}
 
 const reset = () => {
   reason.value = ''
@@ -95,28 +90,20 @@ const validate = () => {
 
 const confirm = async () => {
   const operation = beginServerRequest()
-  if (!operation) return
+  if (!operation) return false
   if (!validate()) {
-    return
+    return false
   }
-  loading.value = true
-  try {
-    await onlineAssetGrantCommandRevokePost({
-      serverId: operation.serverId,
-      playerId: playerId.value.trim(),
-      transactionId: transactionId.value.trim(),
-      reason: reason.value.trim(),
-      businessOrderNumber: businessOrderNumber.value.trim() || undefined,
-    })
-    if (!operation.isCurrent()) return
-    showSuccess(t('message.onlineCenter.walletLedger.revokeSuccess'))
-    emit('done')
-    close()
-  } catch {
-    // 全局拦截器已弹错误提示
-  } finally {
-    if (operation.isCurrent()) loading.value = false
-  }
+  await onlineAssetGrantCommandRevokePost({
+    serverId: operation.serverId,
+    playerId: playerId.value.trim(),
+    transactionId: transactionId.value.trim(),
+    reason: reason.value.trim(),
+    businessOrderNumber: businessOrderNumber.value.trim() || undefined,
+  })
+  if (!operation.isCurrent()) return false
+  showSuccess(t('message.onlineCenter.walletLedger.revokeSuccess'))
+  return true
 }
 
 defineExpose({

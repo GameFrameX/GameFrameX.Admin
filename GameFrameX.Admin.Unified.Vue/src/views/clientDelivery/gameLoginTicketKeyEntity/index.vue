@@ -47,7 +47,7 @@
         </div>
       </template>
     </Card>
-    <rotateDialog ref="rotateDialogRef" @rotate="onRotateSubmit"/>
+    <rotateDialog ref="rotateDialogRef" :onRotate="onRotateSubmit"/>
   </div>
 </template>
 
@@ -86,11 +86,12 @@ const onPage = usePrimeTablePage(tableParams, onQuery)
 const onRotateSubmit = async (payload: {  expireTime: number | null }) => {
   const confirmed = await showConfirm('确认为该应用轮换签名密钥？新密钥立即生效，若指定到期日则旧密钥到期后自然退场。', '提示')
   if (!confirmed) {
-    return
+    return false
   }
   await gameLoginTicketKeyRotatePost({expireTime: payload.expireTime})
   onQuery()
   showSuccess('签名密钥已轮换')
+  return true
 }
 
 const onEnable = async (row: any) => {

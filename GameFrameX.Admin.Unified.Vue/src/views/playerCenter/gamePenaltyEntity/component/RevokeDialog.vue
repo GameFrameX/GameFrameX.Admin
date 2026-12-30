@@ -1,5 +1,9 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="t('message.gameBusiness.trustSafety.penalty.revoke')" :style="{ width: 'min(480px, calc(100vw - 32px))' }">
+  <BaseActionDialog v-model:visible="visible" :title="t('message.gameBusiness.trustSafety.penalty.revoke')"
+                    confirmSeverity="danger"
+                    :confirmLabel="t('message.gameBusiness.trustSafety.penalty.revoke')"
+                    :onSubmit="confirm"
+                    @success="emit('reloadTable')">
     <div class="revoke-body">
       <div class="penalty-meta">
         <div><span class="meta-label">{{ t('message.gameBusiness.trustSafety.penalty.targetId') }}:</span> {{ row?.targetId }}</div>
@@ -9,17 +13,12 @@
       <Textarea v-model="reason" rows="4" maxlength="1024" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.penalty.pleaseEnterRevokeReason')" :invalid="invalid" />
       <small v-if="invalid" class="p-error">{{ t('message.gameBusiness.trustSafety.penalty.pleaseEnterRevokeReason') }}</small>
     </div>
-    <template #footer>
-      <Button severity="secondary" @click="cancel">{{ t('message.common.button.cancel') }}</Button>
-      <Button severity="danger" @click="confirm" :loading="submitting">{{ t('message.gameBusiness.trustSafety.penalty.revoke') }}</Button>
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup>
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import { ref, computed } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
 import FormLabel from '/@/components/form-label/index.vue'
 import { gamePenaltyRevokePost } from '../../../../api/gamePenalty'
@@ -32,7 +31,6 @@ const visible = ref(false)
 const row = ref<any>(null)
 const reason = ref('')
 const invalid = ref(false)
-const submitting = ref(false)
 
 const actionTypeLabel = computed(() => {
   const opt = findEnumOption(PENALTY_ACTION_TYPE_OPTIONS, row.value?.actionType)
@@ -43,29 +41,18 @@ const openDialog = (r: any) => {
   row.value = r
   reason.value = ''
   invalid.value = false
-  submitting.value = false
   visible.value = true
-}
-
-const cancel = () => {
-  visible.value = false
 }
 
 const confirm = async () => {
   if (!reason.value || !reason.value.trim()) {
     invalid.value = true
-    return
+    return false
   }
   invalid.value = false
-  submitting.value = true
-  try {
-    await gamePenaltyRevokePost({ id: row.value?.id, reason: reason.value.trim() })
-    showSuccess(t('message.gameBusiness.trustSafety.penalty.revokeSuccess'))
-    visible.value = false
-    emit('reloadTable')
-  } finally {
-    submitting.value = false
-  }
+  await gamePenaltyRevokePost({ id: row.value?.id, reason: reason.value.trim() })
+  showSuccess(t('message.gameBusiness.trustSafety.penalty.revokeSuccess'))
+  return true
 }
 
 defineExpose({ openDialog })

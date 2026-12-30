@@ -1,5 +1,7 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="t('message.gameBusiness.trustSafety.report.linkPenalty')" :style="{ width: 'min(480px, calc(100vw - 32px))' }">
+  <BaseActionDialog v-model:visible="visible" :title="t('message.gameBusiness.trustSafety.report.linkPenalty')"
+                    :onSubmit="confirm"
+                    @success="emit('reloadTable')">
     <div class="link-penalty-body">
       <div class="report-meta">
         <div><span class="meta-label">{{ t('message.gameBusiness.trustSafety.report.targetId') }}:</span> {{ row?.targetId }}</div>
@@ -9,17 +11,12 @@
       <InputNumber v-model="penaltyId" :min="1" :useGrouping="false" class="w-full" :placeholder="t('message.gameBusiness.trustSafety.report.pleaseEnterPenaltyId')" :invalid="invalid" />
       <small v-if="invalid" class="p-error">{{ t('message.gameBusiness.trustSafety.report.pleaseEnterPenaltyId') }}</small>
     </div>
-    <template #footer>
-      <Button severity="secondary" @click="cancel">{{ t('message.common.button.cancel') }}</Button>
-      <Button @click="confirm" :loading="submitting">{{ t('message.common.button.confirm') }}</Button>
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup>
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import { ref, computed } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import FormLabel from '/@/components/form-label/index.vue'
 import { gameReportLinkPenaltyPost } from '../../../../api/gameReport'
@@ -32,7 +29,6 @@ const visible = ref(false)
 const row = ref<any>(null)
 const penaltyId = ref<number | null>(null)
 const invalid = ref(false)
-const submitting = ref(false)
 
 const reportTypeLabel = computed(() => {
   const opt = findEnumOption(REPORT_TYPE_OPTIONS, row.value?.reportType)
@@ -43,29 +39,18 @@ const openDialog = (r: any) => {
   row.value = r
   penaltyId.value = null
   invalid.value = false
-  submitting.value = false
   visible.value = true
-}
-
-const cancel = () => {
-  visible.value = false
 }
 
 const confirm = async () => {
   if (!penaltyId.value || penaltyId.value <= 0) {
     invalid.value = true
-    return
+    return false
   }
   invalid.value = false
-  submitting.value = true
-  try {
-    await gameReportLinkPenaltyPost({ id: row.value?.id, penaltyId: penaltyId.value })
-    showSuccess(t('message.gameBusiness.trustSafety.report.linkPenaltySuccess'))
-    visible.value = false
-    emit('reloadTable')
-  } finally {
-    submitting.value = false
-  }
+  await gameReportLinkPenaltyPost({ id: row.value?.id, penaltyId: penaltyId.value })
+  showSuccess(t('message.gameBusiness.trustSafety.report.linkPenaltySuccess'))
+  return true
 }
 
 defineExpose({ openDialog })

@@ -1,34 +1,33 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="title" :draggable="false" :dismissableMask="false" class="w-full md:w-30rem">
+  <BaseActionDialog v-model:visible="visible" :title="title"
+                    :confirmLabel="confirmLabel"
+                    :confirmSeverity="confirmSeverity"
+                    confirmIcon="fa-solid fa-triangle-exclamation"
+                    :onSubmit="confirm"
+                    @cancel="reset"
+                    @success="reset(); emit('done')">
     <div v-if="row" class="flex flex-column gap-2">
-      <div class="surface-100 p-2 border-round text-sm">
-        <div><span class="text-color-secondary">{{ t('message.gameBusiness.openAccess.scenario') }}：</span>{{ row.scenario || '-' }}</div>
-        <div><span class="text-color-secondary">{{ t('message.gameBusiness.openAccess.subjectName') }}：</span>{{ row.subjectName || '-' }}</div>
+      <div class="p-2 border-round text-sm">
+        <div><span class="action-muted">{{ t('message.gameBusiness.openAccess.scenario') }}：</span>{{ row.scenario || '-' }}</div>
+        <div><span class="action-muted">{{ t('message.gameBusiness.openAccess.subjectName') }}：</span>{{ row.subjectName || '-' }}</div>
         <div class="white-space-nowrap overflow-hidden text-overflow-ellipsis">
-          <span class="text-color-secondary">{{ t('message.gameBusiness.openAccess.accessKey') }}：</span>{{ row.accessKey }}
+          <span class="action-muted">{{ t('message.gameBusiness.openAccess.accessKey') }}：</span>{{ row.accessKey }}
         </div>
       </div>
 
-      <FormLabel :required="requiresReason" class="font-medium text-color-secondary">{{ t('message.gameBusiness.openAccess.reasonLabel') }}</FormLabel>
+      <FormLabel :required="requiresReason" class="font-medium action-muted">{{ t('message.gameBusiness.openAccess.reasonLabel') }}</FormLabel>
       <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full"
                 :placeholder="t('message.gameBusiness.openAccess.reasonPlaceholder')" />
-      <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>
+      <small v-if="reasonError" class="action-error">{{ reasonError }}</small>
 
-      <div v-if="warningText" class="text-sm" :class="warningClass">{{ warningText }}</div>
+      <Message v-if="warningText" :severity="action === 'revoke' ? 'error' : 'warn'" :closable="false">{{ warningText }}</Message>
     </div>
-
-    <template #footer>
-      <Button :label="t('message.common.button.cancel')" text @click="close" />
-      <Button :label="confirmLabel" icon="fa-solid fa-triangle-exclamation" :severity="confirmSeverity"
-              :loading="loading" @click="confirm" />
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup name="gameAppOpenAccessActionDialog">
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import { ref, computed } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
 import { t } from '../../../../i18n/index.ts'
 import { showSuccess } from '../../../../utils/message.ts'
@@ -44,7 +43,6 @@ type ActionType = 'revoke' | 'enable' | 'disable' | 'refresh'
 const emit = defineEmits(['done', 'secret'])
 
 const visible = ref(false)
-const loading = ref(false)
 const row = ref<any>(null)
 const action = ref<ActionType>('revoke')
 const requiresReason = computed(() => action.value === 'revoke')
@@ -71,7 +69,7 @@ const confirmLabel = computed(() => {
   return map[action.value]
 })
 
-const confirmSeverity = computed<string>(() => {
+const confirmSeverity = computed(() => {
   if (action.value === 'revoke' || action.value === 'disable' || action.value === 'refresh') return 'danger'
   return 'success'
 })
@@ -80,12 +78,6 @@ const warningText = computed(() => {
   if (action.value === 'revoke') return t('message.gameBusiness.openAccess.revokeWarning')
   if (action.value === 'refresh') return t('message.gameBusiness.openAccess.refreshWarning')
   return ''
-})
-
-const warningClass = computed(() => {
-  if (action.value === 'revoke') return 'text-red-500'
-  if (action.value === 'refresh') return 'text-orange-500'
-  return 'text-color-secondary'
 })
 
 const apiMap = {
@@ -102,8 +94,7 @@ const successMessageMap: Record<ActionType, string> = {
   refresh: 'message.gameBusiness.openAccess.refreshSuccess',
 }
 
-const close = () => {
-  visible.value = false
+const reset = () => {
   row.value = null
   reason.value = ''
   reasonError.value = ''
@@ -115,41 +106,33 @@ const confirm = async () => {
   // 吊销必须填写原因
   if (requiresReason.value && !trimmed) {
     reasonError.value = t('message.gameBusiness.openAccess.reasonRequired')
-    return
+    return false
   }
   if (trimmed.length > 256) {
     reasonError.value = t('message.gameBusiness.openAccess.reasonTooLong')
-    return
+    return false
   }
 
-  loading.value = true
-  try {
-    const payload: any = {
-      id: row.value.id,
-      rowVersion: row.value.rowVersion,
-    }
-    if (trimmed) {
-      payload.reason = trimmed
-    }
-
-    const res: any = await apiMap[action.value](payload)
-
-    // 轮换成功后返回 SecretResult（一次性展示）
-    if (action.value === 'refresh') {
-      const secret = res?.data?.data
-      if (secret) {
-        emit('secret', secret)
-      }
-    }
-
-    showSuccess(t(successMessageMap[action.value]))
-    emit('done')
-    close()
-  } catch {
-    // 全局拦截器已弹错误提示
-  } finally {
-    loading.value = false
+  const payload: any = {
+    id: row.value.id,
+    rowVersion: row.value.rowVersion,
   }
+  if (trimmed) {
+    payload.reason = trimmed
+  }
+
+  const res: any = await apiMap[action.value](payload)
+
+  // 轮换成功后返回 SecretResult（一次性展示）
+  if (action.value === 'refresh') {
+    const secret = res?.data?.data
+    if (secret) {
+      emit('secret', secret)
+    }
+  }
+
+  showSuccess(t(successMessageMap[action.value]))
+  return true
 }
 
 const openDialog = (act: ActionType, targetRow: any) => {

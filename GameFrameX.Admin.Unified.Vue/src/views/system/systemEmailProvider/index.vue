@@ -52,7 +52,8 @@
       </template>
     </Card>
 
-    <Dialog v-model:visible="testDialogVisible" modal header="测试发送" :style="{ width: 'min(560px, calc(100vw - 32px))' }">
+    <BaseActionDialog v-model:visible="testDialogVisible" title="测试发送" :width="560"
+                      confirmLabel="发送" :onSubmit="submitTestSend">
       <div class="test-send-grid">
         <FormLabel required>收件邮箱</FormLabel>
         <InputText v-model="testForm.receiverEmail" class="w-full" placeholder="ops@example.com"/>
@@ -61,18 +62,13 @@
         <FormLabel required>正文</FormLabel>
         <Textarea v-model="testForm.body" class="w-full" rows="5" :autoResize="true"/>
       </div>
-      <template #footer>
-        <Button severity="secondary" @click="testDialogVisible = false">取消</Button>
-        <Button :loading="testSending" @click="submitTestSend">发送</Button>
-      </template>
-    </Dialog>
+    </BaseActionDialog>
   </div>
 </template>
 
 <script lang="ts" setup name="systemEmailProviderEntity">
 import {computed, ref} from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import SearchForm from '/@/components/search-form/index.vue'
@@ -104,7 +100,6 @@ const statusOptions = [
 const editDialogRef = ref()
 const editTitle = ref('')
 const testDialogVisible = ref(false)
-const testSending = ref(false)
 const currentTestRow = ref<any>(null)
 const testForm = ref({
   receiverEmail: '',
@@ -166,26 +161,21 @@ const openTestSend = (row: any) => {
 const submitTestSend = async () => {
   if (!currentTestRow.value?.id) {
     showError('请选择要测试的邮件配置')
-    return
+    return false
   }
   if (!testForm.value.receiverEmail || !testForm.value.subject || !testForm.value.body) {
     showError('请填写收件邮箱、主题和正文')
-    return
+    return false
   }
 
-  testSending.value = true
-  try {
-    await systemEmailProviderSendTestPost({
-      id: currentTestRow.value.id,
-      receiverEmail: testForm.value.receiverEmail,
-      subject: testForm.value.subject,
-      body: testForm.value.body,
-    })
-    showSuccess('测试邮件已发送')
-    testDialogVisible.value = false
-  } finally {
-    testSending.value = false
-  }
+  await systemEmailProviderSendTestPost({
+    id: currentTestRow.value.id,
+    receiverEmail: testForm.value.receiverEmail,
+    subject: testForm.value.subject,
+    body: testForm.value.body,
+  })
+  showSuccess('测试邮件已发送')
+  return true
 }
 
 const actions = {

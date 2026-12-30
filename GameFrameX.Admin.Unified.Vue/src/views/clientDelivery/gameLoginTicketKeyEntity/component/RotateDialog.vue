@@ -1,24 +1,20 @@
 <template>
-  <Dialog v-model:visible="visible" modal header="轮换签名密钥" :style="{ width: 'min(420px, calc(100vw - 32px))' }">
+  <BaseActionDialog v-model:visible="visible" title="轮换签名密钥" :width="420"
+                    confirmLabel="确认轮换" confirmSeverity="warn" :onSubmit="confirm">
     <div class="rotate-form">
       <div class="rotate-label">新密钥到期时间</div>
       <DatePicker v-model="expireTime" showTime class="w-full" placeholder="留空表示永不过期"/>
       <small class="rotate-tip">留空表示永不过期；有值则新密钥在该时刻失效，旧密钥到期后自然退场。</small>
     </div>
-    <template #footer>
-      <Button label="取消" text @click="visible = false"/>
-      <Button label="确认轮换" @click="confirm"/>
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup>
 import {ref} from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import DatePicker from 'primevue/datepicker'
 
-const emit = defineEmits(['rotate'])
+const props = defineProps<{ onRotate: (payload: { expireTime: number | null }) => Promise<boolean> }>()
 
 const visible = ref(false)
 const expireTime = ref<any>(null)
@@ -32,8 +28,7 @@ const open = () => {
 const confirm = () => {
   // 到期时间存为 Unix 秒（long）；留空 = null（永不过期）
   const expireTimeLong = expireTime.value ? Math.floor(new Date(expireTime.value).getTime() / 1000) : null
-  emit('rotate', {expireTime: expireTimeLong})
-  visible.value = false
+  return props.onRotate({expireTime: expireTimeLong})
 }
 
 defineExpose({open})

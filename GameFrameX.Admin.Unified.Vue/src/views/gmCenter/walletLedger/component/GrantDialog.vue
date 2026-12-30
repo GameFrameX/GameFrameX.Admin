@@ -1,8 +1,15 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="t('message.onlineCenter.walletLedger.grantDialogTitle')"
-          :draggable="false" :dismissableMask="false" class="onlineWalletLedger-grant-dialog w-full md:w-40rem">
+  <BaseActionDialog v-model:visible="visible" :title="t('message.onlineCenter.walletLedger.grantDialogTitle')"
+                    class="onlineWalletLedger-grant-dialog"
+                    :width="640"
+                    :confirmLabel="t('message.onlineCenter.walletLedger.grant')"
+                    confirmSeverity="warn"
+                    confirmIcon="fa-solid fa-triangle-exclamation"
+                    :onSubmit="confirm"
+                    @cancel="reset"
+                    @success="reset(); emit('done')">
     <div class="flex flex-column gap-3">
-      <div class="font-medium text-color-secondary">
+      <div class="font-medium action-muted">
         {{ t('message.onlineCenter.walletLedger.grantHint') }}
       </div>
       <div class="form-grid">
@@ -35,23 +42,19 @@
       </div>
 
       <div>
-        <FormLabel required class="font-medium text-color-secondary">
+        <FormLabel required class="font-medium action-muted">
           {{ t('message.onlineCenter.walletLedger.reasonLabel') }}
         </FormLabel>
         <Textarea v-model="reason" :rows="3" :autoResize="true" class="w-full mt-1"
                   :placeholder="t('message.onlineCenter.walletLedger.reasonPlaceholder')" />
-        <small v-if="reasonError" class="text-red-500">{{ reasonError }}</small>
+        <small v-if="reasonError" class="action-error">{{ reasonError }}</small>
       </div>
     </div>
-    <template #footer>
-      <Button :label="t('message.common.button.cancel')" text @click="close" />
-      <Button :label="t('message.onlineCenter.walletLedger.grant')" icon="fa-solid fa-triangle-exclamation"
-              severity="warn" :loading="loading" @click="confirm" />
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup name="onlineWalletLedgerGrantDialog">
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 /**
  * 受限命令：人工发放弹层。
  * 经 Online Grant API 转发（绝不直写资产——vault .6 / 高危红线）。
@@ -59,7 +62,6 @@
  */
 import { ref } from 'vue'
 import { usePageServer } from '../../components/usePageServer'
-import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
@@ -72,7 +74,6 @@ const props = defineProps<{ serverId: string }>()
 const { effectiveServerId, canQueryServer, beginServerRequest } = usePageServer(() => props.serverId)
 
 const visible = ref(false)
-const loading = ref(false)
 const reason = ref('')
 const reasonError = ref('')
 const playerId = ref('')
@@ -81,11 +82,6 @@ const items = ref<Array<{ itemOrCurrencyType: string; quantity: number | string 
   { itemOrCurrencyType: '', quantity: '' },
 ])
 const emit = defineEmits(['done'])
-
-const close = () => {
-  visible.value = false
-  reset()
-}
 
 const reset = () => {
   reason.value = ''
@@ -134,31 +130,23 @@ const validate = () => {
 
 const confirm = async () => {
   const operation = beginServerRequest()
-  if (!operation) return
+  if (!operation) return false
   if (!validate()) {
-    return
+    return false
   }
-  loading.value = true
-  try {
-    await onlineAssetGrantCommandGrantPost({
-      serverId: operation.serverId,
-      playerId: playerId.value.trim(),
-      grantItems: items.value.map((i) => ({
-        itemOrCurrencyType: i.itemOrCurrencyType.trim(),
-        quantity: typeof i.quantity === 'string' ? Number(i.quantity) : i.quantity,
-      })),
-      reason: reason.value.trim(),
-      businessOrderNumber: businessOrderNumber.value.trim() || undefined,
-    })
-    if (!operation.isCurrent()) return
-    showSuccess(t('message.onlineCenter.walletLedger.grantSuccess'))
-    emit('done')
-    close()
-  } catch {
-    // 全局拦截器已弹错误提示
-  } finally {
-    if (operation.isCurrent()) loading.value = false
-  }
+  await onlineAssetGrantCommandGrantPost({
+    serverId: operation.serverId,
+    playerId: playerId.value.trim(),
+    grantItems: items.value.map((i) => ({
+      itemOrCurrencyType: i.itemOrCurrencyType.trim(),
+      quantity: typeof i.quantity === 'string' ? Number(i.quantity) : i.quantity,
+    })),
+    reason: reason.value.trim(),
+    businessOrderNumber: businessOrderNumber.value.trim() || undefined,
+  })
+  if (!operation.isCurrent()) return false
+  showSuccess(t('message.onlineCenter.walletLedger.grantSuccess'))
+  return true
 }
 
 defineExpose({

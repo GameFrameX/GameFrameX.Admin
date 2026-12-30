@@ -1,5 +1,8 @@
 <template>
-  <Dialog v-model:visible="visible" modal :header="t('message.gameBusiness.antiCheat.review.title')" :style="{ width: 'min(480px, calc(100vw - 32px))' }" :draggable="false">
+  <BaseActionDialog v-model:visible="visible" :title="t('message.gameBusiness.antiCheat.review.title')"
+                    confirmSeverity="warn"
+                    :onSubmit="submit"
+                    @success="emit('reviewed')">
     <div class="antiCheat-review">
       <div class="field">
         <label>{{ t('message.gameBusiness.antiCheat.targetId') }}</label>
@@ -21,14 +24,11 @@
         <Textarea v-model="form.reviewNote" rows="3" class="w-full" :maxlength="500"/>
       </div>
     </div>
-    <template #footer>
-      <Button :label="t('message.common.button.cancel')" severity="secondary" @click="visible = false"/>
-      <Button :label="t('message.common.button.confirm')" severity="warn" :loading="submitting" @click="submit"/>
-    </template>
-  </Dialog>
+  </BaseActionDialog>
 </template>
 
 <script lang="ts" setup="" name="antiCheatReviewDialog">
+import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
 import {ref} from 'vue'
 import {showConfirm, showSuccess} from '../../../../utils/message.ts'
 import { gameAntiCheatEventReviewPost } from '../../../../api/gameAntiCheatEvent'
@@ -41,7 +41,6 @@ import {
 const emit = defineEmits<{ (e: 'reviewed'): void }>()
 
 const visible = ref(false)
-const submitting = ref(false)
 const row = ref<any>({})
 const form = ref<{ manualReviewState: number | undefined; reviewNote: string }>({manualReviewState: undefined, reviewNote: ''})
 
@@ -58,31 +57,25 @@ const open = (data: any) => {
 }
 
 const submit = async () => {
-    if (!form.value.manualReviewState) {
-        return
-    }
-    const confirmed = await showConfirm(
-        t('message.gameBusiness.antiCheat.review.confirm'),
-        t('message.common.message.tip'),
-        {confirmText: t('message.common.button.confirm'), cancelText: t('message.common.button.cancel'), type: 'warning'},
-    )
-    if (!confirmed) {
-        return
-    }
-    submitting.value = true
-    try {
-        await gameAntiCheatEventReviewPost({
-            id: row.value.id,
-            rowVersion: row.value.rowVersion,
-            manualReviewState: form.value.manualReviewState,
-            reviewNote: form.value.reviewNote?.trim() || null,
-        })
-        showSuccess(t('message.gameBusiness.antiCheat.review.success'))
-        visible.value = false
-        emit('reviewed')
-    } finally {
-        submitting.value = false
-    }
+  if (!form.value.manualReviewState) {
+      return false
+  }
+  const confirmed = await showConfirm(
+      t('message.gameBusiness.antiCheat.review.confirm'),
+      t('message.common.message.tip'),
+      {confirmText: t('message.common.button.confirm'), cancelText: t('message.common.button.cancel'), type: 'warning'},
+  )
+  if (!confirmed) {
+      return false
+  }
+  await gameAntiCheatEventReviewPost({
+      id: row.value.id,
+      rowVersion: row.value.rowVersion,
+      manualReviewState: form.value.manualReviewState,
+      reviewNote: form.value.reviewNote?.trim() || null,
+  })
+  showSuccess(t('message.gameBusiness.antiCheat.review.success'))
+  return true
 }
 
 defineExpose({open})
