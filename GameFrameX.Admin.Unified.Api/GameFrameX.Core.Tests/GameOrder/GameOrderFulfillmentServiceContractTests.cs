@@ -115,15 +115,20 @@ public class GameOrderFulfillmentServiceContractTests
     [Fact]
     public void PageOutput_CarriesExactlyTheLedgerFieldSet()
     {
-        var props = typeof(GameOrderFulfillmentResponse)
-                    .GetProperties()
-                    .Select(p => p.Name)
-                    .ToHashSet();
+        var output = global::System.Text.Json.JsonSerializer.SerializeToElement(new GameOrderFulfillmentResponse
+        {
+            Status = FulfillmentStatusEnum.Review,
+            FailureReason = "not-sent-exhausted",
+            ConsumedNegativeReceipts = "legacy-history",
+        });
+        var props = output.EnumerateObject().Select(property => property.Name).ToHashSet();
+        Assert.False(output.TryGetProperty(nameof(GameOrderFulfillmentResponse.ConsumedNegativeReceipts), out _));
+        Assert.Equal("reconcile-only", output.GetProperty(nameof(GameOrderFulfillmentResponse.Disposition)).GetString());
 
         Assert.Equal(new[]
         {
             "Id", "OrderId", "PayChannel", "ProviderTransactionId", "ProductId", "PlayerId", "AreaId", "AccountId", "Amount", "ItemsJson",
-            "Type", "Status", "IdempotencyKey", "FailureReason",
+            "Type", "Status", "IdempotencyKey", "FailureReason", nameof(GameOrderFulfillmentResponse.Disposition),
             "AttemptCount", "FirstAttemptAt", "NextRetryAt", "ReceiptId", "CommittedAt", "OperatorId",
             "IsEnabled", "CreatedTime", "CreatedName", "UpdateTime", "UpdatedName", "RowVersion",
         }.OrderBy(name => name, StringComparer.Ordinal).ToArray(), props.OrderBy(name => name, StringComparer.Ordinal).ToArray());
