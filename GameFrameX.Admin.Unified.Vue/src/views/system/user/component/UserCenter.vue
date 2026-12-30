@@ -207,7 +207,7 @@ import {resolveBackendFileUrl} from '../../../../utils/fileUrl.ts';
 import CropperDialog from '/@/components/image-cropper/index.vue';
 import VueGridLayout from 'vue-grid-layout';
 
-import {clearAccessTokens} from '../../../../utils/axiosUtils.ts';
+import {clearAccessTokens} from '../../../../utils/request.ts';
 import {fileUploadAvatarPost, fileUploadSignaturePost} from '../../../../api/file';
 import {loadSelfSignature} from './selfSignature';
 import {userBaseInfoGet, userBaseInfoPost, userChangePwdPost} from '../../../../api/user';

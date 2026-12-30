@@ -59,7 +59,7 @@
 import {reactive, ref} from 'vue';
 import {useRouter} from 'vue-router';
 import {t} from '../../../i18n/index';
-import {feature} from '../../../utils/axiosUtils';
+import {feature} from '../../../utils/request';
 import {showError} from '../../../utils/message';
 import {systemAuthSetupSuperAdminPasswordPost} from '../../../api/systemAuth';
 

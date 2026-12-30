@@ -16,7 +16,7 @@ const {calls, resetServers, initializeRoutes, push, setLocal, setSession, clearT
 });
 vi.mock('../../../stores/application', () => ({useApplicationStore: () => ({reset: resetServers})}));
 vi.mock('../../../utils/storage', () => ({local: {set: setLocal}, session: {set: setSession}}));
-vi.mock('../../../utils/axiosUtils', () => ({ACCESS_TOKEN_KEY: 'access-token', clearTokens}));
+vi.mock('../../../utils/request', () => ({ACCESS_TOKEN_KEY: 'access-token', clearTokens}));
 vi.mock('../../../router/backEnd', () => ({initBackEndControlRoutes: initializeRoutes}));
 vi.mock('../../../utils/message', () => ({showSuccess: vi.fn(), showWarning: vi.fn()}));
 vi.mock('../../../utils/formatTime', () => ({formatAxis: () => 'morning'}));

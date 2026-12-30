@@ -206,8 +206,7 @@ src/
 ├── types/ # TS 型別宣告
 │
 ├── utils/ # 工具函式（保持純函式）
-│ ├── request.ts 手寫 API 用的 axios 實例
-│ ├── axios-utils.ts 生成 API 用的 HttpClient + getAPI 單例快取
+│ ├── request.ts  sharedHttpClient / axiosInstance / getAPI
 │ ├── http/shared.ts ※ 共享攔截器（JWT / refresh / 錯誤碼 i18n）
 │ ├── storage.ts Local / Session（鍵加 __NEXT_NAME__: 前綴）
 │ ├── authFunction.ts auth() / hasAnyAuth() 函式式權限
@@ -352,23 +351,17 @@ Vite 啟動時會把這些值寫入 `public/config/config.js` 的 `window.__env_
 
 ### HTTP 攔截器（`src/utils/http/shared.ts`）
 
-兩個 axios 實例共用同一份攔截器工廠：
+產生的 API（`getAPI`）和手寫請求（`axiosInstance`）共用 `src/utils/request.ts` 的唯一 Axios 實例。預設逾時 30 秒，表格匯出與本人簽名下載 50 秒。
 
-- `src/utils/request.ts` 的 `service` —— 手寫 API 用，支援 GET params 序列化
-- `src/utils/axios-utils.ts` 的 `sharedHttpClient` —— swagger 生成 API 用，自動加 `Accept-Language`
-
-**請求攔截**（4 步）：
-
-1. 自動加 `Authorization: Bearer <access-token>`；如 JWT 即將過期，同時加 `X-Authorization: Bearer <x-refresh-token>`，讓後端靜默換發
-2. `request.ts` 額外把 GET 請求的 `data` 序列化為 query string（`tansParams`）
-3. `axios-utils.ts` 額外加 `Accept-Language: <globalI18n>`
-4. 頁面請求從全域區服選擇器讀取 `ServerId` 並附帶業務參數
+- `Authorization`, `X-Authorization`, `Accept-Language`
+- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- GET → `axiosInstance.get(url, { params })`
 
 **回應攔截**（4 步）：
 
 1. HTTP 401 → 清 token 並 reload（`clearAccessTokens`）
 2. 回應頭帶回 `access-token` / `x-access-token` → 自動寫入 LocalStorage（token 靜默換發）
-3. 業務碼 `code === 200` 直接放行；其它錯誤碼：
+3. 業務碼 `code === 0` 直接放行；其它錯誤碼：
    - `errors.codes.<ERROR_CODE>` 命中 i18n → 顯示本地化文案
    - 命中 `VALIDATION.FAILED` → 顯示後端原始 message（保留欄位級錯誤）
    - 其它 → 顯示後端 `message`
@@ -396,12 +389,12 @@ Vite 啟動時會把這些值寫入 `public/config/config.js` 的 `window.__env_
 | 層 | 位置 | 來源 | 調用 |
 |---|---|---|---|
 | **生成 API** | `src/api/<module>/{index.ts,types.ts}` | swagger-typescript-api 程式化生成 | `getAPI(SomeApi).someMethod()` |
-| **手寫 API** | `src/api/<業務>.ts` | 業務需要的擴展 / 封裝 | `request({ url, method, data })` |
+| **手寫 API** | `src/api/<業務>.ts` | 業務需要的擴展 / 封裝 | `axiosInstance({ url, method, data })` |
 
 生成 API 的調用範式：
 
 ```ts
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { SystemUser } from '/@/api/systemUser'
 
 const api = getAPI(SystemUser) // 單例快取，多次調用無開銷
@@ -412,10 +405,10 @@ const user = res.data.result.items[0] // 自動歸一化的 { code, result, ... 
 手寫 API 的調用範式：
 
 ```ts
-import request from '/@/utils/request'
+import { axiosInstance } from '/@/utils/request'
 
 export const pageX = (params: PageParams) =>
-  request<Result<PageResult<X>>>({
+  axiosInstance<Result<PageResult<X>>>({
     url: '/api/game/x/page',
     method: 'post',
     data: params,
@@ -520,7 +513,7 @@ src/views/system/demo/
 <script setup lang="ts" name="systemDemo">
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 
@@ -570,7 +563,7 @@ onMounted(handleQuery)
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 
 const emit = defineEmits<{ (e: 'handleQuery'): void }>()
@@ -676,7 +669,7 @@ git push
 
 - **page / list / query / search / filter 類介面禁止用 GET 傳 params / data**——`pnpm run check:frontend api-query-get` 會卡
 - 後端生成 API 必須用 `xxxPagePost` / `xxxListPost` / `xxxQueryPost`
-- 手寫 API 用 `request({ method: 'post', data: params })`
+- 手寫 API 用 `axiosInstance({ method: 'post', data: params })`
 - **不要**在業務程式碼裡手動加 `Authorization` / `Accept-Language`——攔截器自動處理
 - **不要**在回應裡手動 `showError`——攔截器自動處理業務碼
 
@@ -706,7 +699,7 @@ git push
 const res = await axios.get('/api/user/page', { params })
 
 // ✅
-const res = await request({ url: '/api/user/page', method: 'post', data })
+const res = await axiosInstance({ url: '/api/user/page', method: 'post', data })
 
 // ❌ localStorage.setItem('themeConfig', ...) — 不會自動加前綴
 window.localStorage.setItem('themeConfig', JSON.stringify({...}))
@@ -749,9 +742,9 @@ const { isShowDialog, openDialog, submit } = useEditDialog({ ... })
 **為什麼 i18n 要 5 個檔案？**
 因為是多語言產品，CI 強制要求 `zh-cn / en / zh-tw / ja / ko` 都存在。少一個 fail。新寫的 key 可以先機械複製 zh-cn，翻譯慢慢補。
 
-**`getAPI(...)` 和 `request(...)` 哪個用？**
+**`getAPI(...)` 和 `axiosInstance(...)` 哪個用？**
 - `getAPI(SomeApi).someMethod()` —— 自動生成的 API（`src/api/<module>/`）
-- `request({ url, method })` —— 手寫 API（`src/api/login.ts` 這種）
+- `axiosInstance({ url, method })` —— 手寫 API（`src/api/login.ts` 這種）
 兩種共用同一份 HTTP 攔截器，別自己造 axios。
 
 **`v-auth` / `v-block-loading` / `v-reclick` 是啥？**

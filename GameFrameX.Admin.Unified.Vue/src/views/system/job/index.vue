@@ -234,7 +234,7 @@ import {showConfirm, showSuccess} from '../../../utils/message.ts';
 import {useRouter} from 'vue-router';
 import {useUserInfoStore} from '../../../stores/userInfo';
 import {auth} from '../../../utils/authFunction';
-import {axiosInstance} from '../../../utils/axiosUtils';
+import {axiosInstance} from '../../../utils/request';
 import type {SystemJobPageJobDetailPostData} from '../../../api/systemJob/types';
 
 import EditJobDetail from '/@/views/system/job/component/EditJobDetail.vue';

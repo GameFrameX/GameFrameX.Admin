@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { getAPI } from '../utils/axiosUtils';
+import { getAPI } from '../utils/request';
 import { Application } from '../api/application';
 import { GlobalMenu } from '../api/globalMenu';
 import { local } from '../utils/storage';

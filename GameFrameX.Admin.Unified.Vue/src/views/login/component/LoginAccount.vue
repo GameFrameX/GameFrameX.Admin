@@ -84,7 +84,7 @@ import {useRoute, useRouter} from 'vue-router';
 import {showError} from '../../../utils/message';
 import {t} from '../../../i18n/index';
 
-import {feature} from '../../../utils/axiosUtils';
+import {feature} from '../../../utils/request';
 import {systemAuthCaptchaGet, systemAuthLoginPost} from '../../../api/systemAuth';
 
 import InputText from 'primevue/inputtext';

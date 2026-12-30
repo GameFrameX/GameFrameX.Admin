@@ -1,4 +1,4 @@
-import { CanceledError, type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
+import { CanceledError, type AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 
 // 这些入口只处理平台或本人数据。混合服务按动作区分，不能按 system/file 前缀放行。
 const independentServices: Record<string, true | undefined> = {
@@ -21,11 +21,6 @@ const independentActions: Record<string, true | undefined> = {
     'file/platformpage': true, 'file/platformdownload': true, 'file/selfdownload': true,
     'file/uploadavatar': true, 'file/uploadsignature': true, 'file/selfsignature': true,
 };
-
-const navigationReads = new Set([
-    'application/mylist', 'systemauth/watermarkconfig', 'systemconst/list',
-    'globaldictionarytype/alldictlist', 'gamearea/page',
-]);
 
 let applicationId = '';
 let generation = 0;
@@ -77,8 +72,6 @@ export function applyApplicationRequestContext(config: InternalAxiosRequestConfi
     if (apiIndex < 0) return config;
     const service = segments[apiIndex + 1] ?? '';
     const action = `${service}/${segments[apiIndex + 2] ?? ''}`;
-    // 进入路由依赖的读取须能退出等待，超时后由壳提供重试入口。
-    if (!config.timeout && (contextualSelf[action] || navigationReads.has(action))) config.timeout = 15000;
     const contextual = contextualSelf[action];
     if (!contextual && (independentServices[service] || independentActions[action])) return config;
     if (applicationId) config.headers.set('X-Application-Id', applicationId);
@@ -113,21 +106,20 @@ export function ignoreObsoleteApplicationRead(error: unknown): void {
     if (!(error instanceof ObsoleteApplicationRead)) throw error;
 }
 
-export function installApplicationResponseGuard(instance: AxiosInstance): void {
-    instance.interceptors.response.use((response: AxiosResponse) => {
-        if (isObsolete(response.config)) throw new ObsoleteApplicationRead();
-        const version = response.headers?.['x-authorization-version'];
-        if (requests.has(response.config) && typeof version === 'string') {
-            const changed = !!authorizationVersion && authorizationVersion !== version;
-            authorizationVersion = version;
-            if (changed) authorizationChanged?.();
-        }
-        const code = response.data?.code ?? response.data?.Code;
-        if (requests.has(response.config) && (code === 20000001 || code === 20100004)) denied?.();
-        return response;
-    }, (error) => {
-        if (isObsolete(error.config)) return Promise.reject(new ObsoleteApplicationRead());
-        if (error.config && requests.has(error.config) && [403, 404].includes(error.response?.status)) denied?.();
-        return Promise.reject(error);
-    });
+export function guardApplicationResponse(response: AxiosResponse): void {
+    if (isObsolete(response.config)) throw new ObsoleteApplicationRead();
+    const version = response.headers?.['x-authorization-version'];
+    if (requests.has(response.config) && typeof version === 'string') {
+        const changed = !!authorizationVersion && authorizationVersion !== version;
+        authorizationVersion = version;
+        if (changed) authorizationChanged?.();
+    }
+    const code = response.data?.code ?? response.data?.Code;
+    if (requests.has(response.config) && (code === 20000001 || code === 20100004)) denied?.();
+}
+
+export function guardApplicationError(error: AxiosError): void {
+    if (isObsolete(error.config)) throw new ObsoleteApplicationRead();
+    const status = error.response?.status;
+    if (error.config && requests.has(error.config) && (status === 403 || status === 404)) denied?.();
 }

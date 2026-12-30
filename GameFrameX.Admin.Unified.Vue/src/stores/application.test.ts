@@ -11,7 +11,7 @@ const {myList, buttons, user} = vi.hoisted(() => ({
 }));
 vi.mock('../api/application', () => ({Application: class Application {}}));
 vi.mock('../api/globalMenu', () => ({GlobalMenu: class GlobalMenu {}}));
-vi.mock('../utils/axiosUtils', () => ({getAPI: () => ({applicationMyListPost: myList, globalMenuOwnButtonPermListGet: buttons})}));
+vi.mock('../utils/request', () => ({getAPI: () => ({applicationMyListPost: myList, globalMenuOwnButtonPermListGet: buttons})}));
 vi.mock('./userInfo', () => ({useUserInfoStore: () => user}));
 vi.mock('../router/backEnd', () => ({clearApplicationMenu: vi.fn(), refreshApplicationRoutes: vi.fn(), getBackEndControlRoutes: vi.fn(async () => []), installApplicationMenu: vi.fn()}));
 vi.mock('../api/gameArea', () => ({gameAreaPagePost: vi.fn(async () => ({data: {data: {items: []}}}))}));

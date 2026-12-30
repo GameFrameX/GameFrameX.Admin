@@ -1,8 +1,15 @@
 import axios, { AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ignoreObsoleteApplicationRead, applyApplicationRequestContext, installApplicationResponseGuard, onApplicationAccessDenied, setApplicationRequestContext } from './applicationContext';
+import { ignoreObsoleteApplicationRead, applyApplicationRequestContext, onApplicationAccessDenied, setApplicationRequestContext } from './applicationContext';
+
+vi.mock('../../stores/server', () => ({ useServerStore: vi.fn() }));
+vi.mock('../../i18n/index', () => ({ t: (key: string) => key, te: () => false }));
+vi.mock('../message', () => ({ showError: vi.fn() }));
 
 const baseURL = 'http://127.0.0.1:29992';
+
+vi.stubGlobal('__env__', { VITE_API_URL: baseURL });
+const { axiosInstance, sharedHttpClient } = await import('../request');
 
 beforeEach(() => {
     setApplicationRequestContext('101');
@@ -10,6 +17,19 @@ beforeEach(() => {
 });
 
 describe('application request isolation', () => {
+    it('shares timeout defaults across generated and handwritten requests and honors overrides', async () => {
+        expect(sharedHttpClient.instance).toBe(axiosInstance);
+        expect(axiosInstance.defaults.timeout).toBe(30_000);
+        const adapter = async (config: InternalAxiosRequestConfig) => ({
+            data: { code: 0 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '',
+        });
+        const generated = await sharedHttpClient.request({ path: '/api/gameOrder/page', method: 'POST', adapter });
+        expect(generated.config.timeout).toBe(30_000);
+        expect((await axiosInstance.get('/api/user/baseInfo', { adapter })).config.timeout).toBe(30_000);
+        expect((await axiosInstance.get('/api/application/myList', { adapter })).config.timeout).toBe(30_000);
+        expect((await axiosInstance.get('/api/application/myList', { adapter, timeout: 50_000 })).config.timeout).toBe(50_000);
+    });
+
     it('scopes business reads and the explicit self permission projection, leaving platform and self actions independent', () => {
         for (const path of ['/api/gameArea/page', '/api/gameOrder/export', '/api/logOperation/page', '/api/globalMenu/loginMenuTree', '/api/systemAuth/userInfo']) {
             const config = applyApplicationRequestContext({ url: path, baseURL, headers: new AxiosHeaders() } as InternalAxiosRequestConfig);
@@ -26,13 +46,10 @@ describe('application request isolation', () => {
         let sent!: InternalAxiosRequestConfig;
         const denied = vi.fn();
         onApplicationAccessDenied(denied);
-        const client = axios.create({ baseURL, adapter: config => {
+        const response = axiosInstance.post('/api/gameOrder/export', {}, { adapter: config => {
             sent = config;
             return new Promise(resolve => { finish = resolve; });
         } });
-        client.interceptors.request.use(applyApplicationRequestContext);
-        installApplicationResponseGuard(client);
-        const response = client.post('/api/gameOrder/export');
         const assertion = expect(response).rejects.toMatchObject({ code: 'ERR_CANCELED' });
         await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
         setApplicationRequestContext('202');
@@ -53,12 +70,10 @@ describe('application request isolation', () => {
     it('revalidates an existing session when a scoped request is refused, without treating a platform refusal as app revocation', async () => {
         const denied = vi.fn();
         onApplicationAccessDenied(denied);
-        const client = axios.create({ baseURL, adapter: async config => ({ data: { code: 20100004 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '' }) });
-        client.interceptors.request.use(applyApplicationRequestContext);
-        installApplicationResponseGuard(client);
-        await client.post('/api/globalLogOperation/page');
+        const adapter = async (config: InternalAxiosRequestConfig) => ({ data: { code: 20100004 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '' });
+        await expect(axiosInstance.post('/api/globalLogOperation/page', {}, { adapter })).rejects.toMatchObject({ code: 20100004 });
         expect(denied).not.toHaveBeenCalled();
-        await client.post('/api/gameOrder/page');
+        await expect(axiosInstance.post('/api/gameOrder/page', {}, { adapter })).rejects.toMatchObject({ code: 20100004 });
         expect(denied).toHaveBeenCalledTimes(1);
     });
 });

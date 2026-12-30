@@ -9,7 +9,7 @@ import {formatTwoStageRoutes, formatFlatteningRoutes, router} from './index';
 import {useRoutesListStore} from '../stores/routesList';
 import {useTagsViewRoutesStore} from '../stores/tagsViewRoutes';
 
-import {getAPI} from '../utils/axiosUtils';
+import {getAPI} from '../utils/request';
 import {GlobalMenu} from '../api/globalMenu';
 import ApplicationEmpty from '../components/application-selector/ApplicationEmpty.vue';
 

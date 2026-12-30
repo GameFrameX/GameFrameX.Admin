@@ -206,8 +206,7 @@ src/
 ├── types/ # TS 型宣言
 │
 ├── utils/ # ユーティリティ関数（純関数を維持）
-│ ├── request.ts 手書き API 用 axios インスタンス
-│ ├── axios-utils.ts 生成 API 用 HttpClient + getAPI シングルトンキャッシュ
+│ ├── request.ts  sharedHttpClient / axiosInstance / getAPI
 │ ├── http/shared.ts ※ 共有インターセプター（JWT / refresh / エラーコード i18n）
 │ ├── storage.ts Local / Session（キーに __NEXT_NAME__: プレフィックス）
 │ ├── authFunction.ts auth() / hasAnyAuth() 関数型権限
@@ -353,23 +352,17 @@ Vite 起動時にこれらの値が `public/config/config.js` の `window.__env_
 
 ### HTTP インターセプター（`src/utils/http/shared.ts`）
 
-2 つの axios インスタンスが同じインターセプターファクトリーを共有：
+生成 API（`getAPI`）と手書きリクエスト（`axiosInstance`）は `src/utils/request.ts` の Axios インスタンスを共有します。タイムアウトは通常 30 秒、表のエクスポートと本人の署名のダウンロードは 50 秒です。
 
-- `src/utils/request.ts` の `service` —— 手書き API 用、GET params のシリアライズに対応
-- `src/utils/axios-utils.ts` の `sharedHttpClient` —— swagger 生成 API 用、`Accept-Language` を自動付与
-
-**リクエストインターセプター**（4 ステップ）：
-
-1. `Authorization: Bearer <access-token>` を自動付与；JWT が期限切れ間近なら `X-Authorization: Bearer <x-refresh-token>` も同時に付与し、バックエンドに黙って再発行させる
-2. `request.ts` は追加で GET リクエストの `data` を query string にシリアライズ（`tansParams`）
-3. `axios-utils.ts` は追加で `Accept-Language: <globalI18n>` を付与
-4. ページリクエストはグローバルのサーバー区セレクターから `ServerId` を読み込み、業務パラメータとして付与する
+- `Authorization`, `X-Authorization`, `Accept-Language`
+- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- GET → `axiosInstance.get(url, { params })`
 
 **レスポンスインターセプター**（4 ステップ）：
 
 1. HTTP 401 → token を消去して reload（`clearAccessTokens`）
 2. レスポンスヘッダーの `access-token` / `x-access-token` → 自動で LocalStorage に書き込み（token の黙示的再発行）
-3. 業務コード `code === 200` はそのまま通過；その他のエラーコード：
+3. 業務コード `code === 0` はそのまま通過；その他のエラーコード：
    - `errors.codes.<ERROR_CODE>` が i18n にヒット → ローカライズされた文言を表示
    - `VALIDATION.FAILED` にヒット → バックエンドの元の message を表示（フィールド単位のエラーを保持）
    - その他 → バックエンドの `message` を表示
@@ -397,12 +390,12 @@ Vite 起動時にこれらの値が `public/config/config.js` の `window.__env_
 | 層 | 場所 | 由来 | 呼び出し |
 |---|---|---|---|
 | **生成 API** | `src/api/<module>/{index.ts,types.ts}` | swagger-typescript-api でプログラム生成 | `getAPI(SomeApi).someMethod()` |
-| **手書き API** | `src/api/<業務>.ts` | 業務に必要な拡張 / ラップ | `request({ url, method, data })` |
+| **手書き API** | `src/api/<業務>.ts` | 業務に必要な拡張 / ラップ | `axiosInstance({ url, method, data })` |
 
 生成 API の呼び出しパターン：
 
 ```ts
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { SystemUser } from '/@/api/systemUser'
 
 const api = getAPI(SystemUser) // シングルトンキャッシュ、複数回呼んでもオーバーヘッドなし
@@ -413,10 +406,10 @@ const user = res.data.result.items[0] // 自動正規化された { code, result
 手書き API の呼び出しパターン：
 
 ```ts
-import request from '/@/utils/request'
+import { axiosInstance } from '/@/utils/request'
 
 export const pageX = (params: PageParams) =>
-  request<Result<PageResult<X>>>({
+  axiosInstance<Result<PageResult<X>>>({
     url: '/api/game/x/page',
     method: 'post',
     data: params,
@@ -521,7 +514,7 @@ src/views/system/demo/
 <script setup lang="ts" name="systemDemo">
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 
@@ -571,7 +564,7 @@ onMounted(handleQuery)
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 
 const emit = defineEmits<{ (e: 'handleQuery'): void }>()
@@ -677,7 +670,7 @@ git push
 
 - **page / list / query / search / filter 系インターフェースで GET による params / data 送信は禁止**——`pnpm run check:frontend api-query-get` がブロックします
 - バックエンド生成 API は `xxxPagePost` / `xxxListPost` / `xxxQueryPost` を使用
-- 手書き API は `request({ method: 'post', data: params })` を使用
+- 手書き API は `axiosInstance({ method: 'post', data: params })` を使用
 - 業務コードで `Authorization` / `Accept-Language` を手動で付与**しない**——インターセプターが自動処理
 - レスポンス内で手動 `showError` **しない**——インターセプターが業務コードを自動処理
 
@@ -707,7 +700,7 @@ git push
 const res = await axios.get('/api/user/page', { params })
 
 // ✅
-const res = await request({ url: '/api/user/page', method: 'post', data })
+const res = await axiosInstance({ url: '/api/user/page', method: 'post', data })
 
 // ❌ localStorage.setItem('themeConfig', ...) — プレフィックスが自動で付かない
 window.localStorage.setItem('themeConfig', JSON.stringify({...}))
@@ -750,9 +743,9 @@ const { isShowDialog, openDialog, submit } = useEditDialog({ ... })
 **なぜ i18n は 5 ファイル必要？**
 多言語製品なので、CI が `zh-cn / en / zh-tw / ja / ko` の存在を強制します。1 つ欠ければ fail。新しく書く key はまず zh-cn を機械的にコピーし、翻訳は後で補っても構いません。
 
-**`getAPI(...)` と `request(...)` はどちらを使う？**
+**`getAPI(...)` と `axiosInstance(...)` はどちらを使う？**
 - `getAPI(SomeApi).someMethod()` —— 自動生成 API（`src/api/<module>/`）
-- `request({ url, method })` —— 手書き API（`src/api/login.ts` など）
+- `axiosInstance({ url, method })` —— 手書き API（`src/api/login.ts` など）
 両者は同じ HTTP インターセプターを共有、自分で axios を作らないでください。
 
 **`v-auth` / `v-block-loading` / `v-reclick` って何？**

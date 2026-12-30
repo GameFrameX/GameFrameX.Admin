@@ -64,7 +64,7 @@ import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import Message from 'primevue/message';
 import { Application } from '/@/api/application';
-import { getAPI } from '/@/utils/axiosUtils';
+import { getAPI } from '/@/utils/request';
 import { auth } from '/@/utils/authFunction';
 import { useApplicationStore } from '/@/stores/application';
 import { showSuccess } from '/@/utils/message';

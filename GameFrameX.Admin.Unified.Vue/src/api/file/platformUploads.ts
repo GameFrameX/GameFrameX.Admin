@@ -1,5 +1,5 @@
 import { File as FileApi } from './index'
-import { getAPI } from '../../utils/axiosUtils'
+import { getAPI } from '../../utils/request'
 import { ContentType } from '../_shared/http-client'
 import type { FileUploadFilePostPayload, FileUploadFilesPostPayload, UploadFileFromBase64Request } from './types'
 

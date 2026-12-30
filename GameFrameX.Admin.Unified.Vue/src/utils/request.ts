@@ -1,10 +1,14 @@
-import axios, {AxiosInstance} from 'axios';
-import {applyApplicationRequestContext, installApplicationResponseGuard} from './http/applicationContext';
-import {
-    createRequestInterceptor,
-    createResponseInterceptor,
-    createResponseErrorHandler,
-} from './http/shared';
+/**
+ * 当前版本：v2.0.0（swagger-typescript-api 适配）
+ *
+ * 基于 swagger-typescript-api 生成的 HttpClient，注入全局拦截器（JWT、token 刷新、
+ * 响应规范化、应用隔离）。所有 Api class 共享同一个 HttpClient 实例，复用拦截器与 baseURL。
+ */
+
+import type {AxiosInstance} from 'axios';
+import {HttpClient} from '../api/_shared/http-client';
+
+import {interceptRequest, interceptResponse, onRequestError, onResponseError} from './http/shared';
 
 // 重导出共享常量和工具函数（保持消费者 import 兼容）
 export {
@@ -16,67 +20,47 @@ export {
 } from './http/shared';
 export {decryptJWT, getJWTDate, convertTimestamps} from './http/shared';
 
-// 配置新建一个 axios 实例
-export const service = axios.create({
-    baseURL: window.__env__.VITE_API_URL as any,
-    timeout: 50000,
-    headers: {'Content-Type': 'application/json'},
+// stc 共享 HttpClient：内部 axios 实例承载 baseURL，全部拦截器挂在它上面。
+export const sharedHttpClient = new HttpClient({
+    baseURL: window.__env__.VITE_API_URL,
+    timeout: 30_000,
 });
 
-// axios 实例（保持向后兼容）
-export const axiosInstance: AxiosInstance = axios;
+// axios 实例（兼容既有 axiosInstance 引用）
+export const axiosInstance: AxiosInstance = sharedHttpClient.instance;
 
-// ── 注册拦截器 ──────────────────────────────────────────────
-
-// 请求拦截器：JWT 注入 + GET params 序列化
-service.interceptors.request.use(
-    createRequestInterceptor({
-        onAfterToken: (config) => {
-            // GET 请求映射 params 参数
-            if (config.method?.toLowerCase() === 'get' && config.data) {
-                let url = config.url + '?' + tansParams(config.data);
-                url = url.slice(0, -1);
-                config.data = {};
-                config.url = url;
-            }
-            return applyApplicationRequestContext(config);
-        },
-    }),
-    (error: Error) => Promise.reject(error)
-);
-
-// 响应拦截器：401 / token 刷新 / 响应解包 / 时间戳转换
-installApplicationResponseGuard(service);
-service.interceptors.response.use(
-    createResponseInterceptor(),
-    createResponseErrorHandler()
-);
+// 手写请求与生成的 API 共用同一实例，每个方向只注册一次。
+axiosInstance.interceptors.request.use(interceptRequest, onRequestError);
+axiosInstance.interceptors.response.use(interceptResponse, onResponseError);
 
 /**
- *  参数处理
- * @param {*} params  参数
+ * 包装 Promise 并返回 [Error, any]
+ * @param promise Promise 方法
+ * @param errorExt 自定义错误信息（拓展）
+ * @returns [Error, any]
  */
-export function tansParams(params: any) {
-    let result = '';
-    for (const propName of Object.keys(params)) {
-        const value = params[propName];
-        var part = encodeURIComponent(propName) + '=';
-        if (value !== null && value !== '' && typeof value !== 'undefined') {
-            if (typeof value === 'object') {
-                for (const key of Object.keys(value)) {
-                    if (value[key] !== null && value[key] !== '' && typeof value[key] !== 'undefined') {
-                        let params = propName + '[' + key + ']';
-                        var subPart = encodeURIComponent(params) + '=';
-                        result += subPart + encodeURIComponent(value[key]) + '&';
-                    }
-                }
-            } else {
-                result += part + encodeURIComponent(value) + '&';
+export function feature<T, U = Error>(promise: Promise<T>, errorExt?: object): Promise<[U, undefined] | [null, T]> {
+    return promise
+        .then<[null, T]>((data: T) => [null, data])
+        .catch<[U, undefined]>((err: U) => {
+            if (errorExt) {
+                const parsedError = Object.assign({}, err, errorExt);
+                return [parsedError, undefined];
             }
-        }
-    }
-    return result;
+
+            return [err, undefined];
+        });
 }
 
-// 导出 axios 实例
-export default service;
+const _apiCache = new Map<new (http: HttpClient) => any, any>();
+/**
+ * 获取/创建服务 API 实例（swagger-typescript-api 适配版，按 class 缓存单例）。
+ * @param apiType 接受 HttpClient 构造的 Api class（如 GlobalMenu）
+ * @returns 服务API 实例（首次创建后缓存，共享 sharedHttpClient 含拦截器与 baseURL）
+ */
+export function getAPI<T>(apiType: new (http: HttpClient) => T): T {
+    if (!_apiCache.has(apiType)) {
+        _apiCache.set(apiType, new apiType(sharedHttpClient));
+    }
+    return _apiCache.get(apiType) as T;
+}

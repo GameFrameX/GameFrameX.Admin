@@ -53,7 +53,7 @@ import {useUserInfoStore} from '../../../stores/userInfo';
 import {useThemeConfigStore} from '../../../stores/themeConfig';
 import other from '../../../utils/other';
 
-import {clearAccessTokens} from '../../../utils/axiosUtils';
+import {clearAccessTokens} from '../../../utils/request';
 import {systemAuthLogoutPost} from '../../../api/systemAuth';
 
 import Menu from 'primevue/menu';

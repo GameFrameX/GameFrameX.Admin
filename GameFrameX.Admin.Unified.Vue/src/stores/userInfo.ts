@@ -3,7 +3,7 @@ import Watermark from '../utils/watermark';
 import {useThemeConfigStore} from './themeConfig';
 import {prefixedSessionStorage} from './index';
 
-import {getAPI} from '../utils/axiosUtils';
+import {getAPI} from '../utils/request';
 import {SystemAuth} from '../api/systemAuth';
 import {SystemConst} from '../api/systemConst';
 import {GlobalDictionaryType} from '../api/globalDictionaryType';

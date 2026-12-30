@@ -3,7 +3,7 @@ import {local, session} from '../storage';
 import {formatDate} from '../formatTime';
 import {showError} from '../message';
 import {t, te} from '../../i18n/index';
-import {clearApplicationSession} from './applicationContext';
+import {applyApplicationRequestContext, clearApplicationSession, guardApplicationError, guardApplicationResponse} from './applicationContext';
 import {getActivePinia} from 'pinia';
 import {useServerStore} from '../../stores/server';
 
@@ -186,145 +186,104 @@ export function resolveResponseMessage(serve: Record<string, any> | null | undef
     return '';
 }
 
-// ── 拦截器工厂 ──────────────────────────────────────────────
+/** 统一注入令牌、语言和应用上下文。 */
+export function interceptRequest(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
+    const accessToken = local.get(ACCESS_TOKEN_KEY);
+    if (accessToken) {
+        config.headers['Authorization'] = `Bearer ${accessToken}`;
 
-interface RequestInterceptorOptions {
-    /** 在 token 注入之后、返回 config 之前的扩展点 */
-    onAfterToken?: (config: InternalAxiosRequestConfig) => InternalAxiosRequestConfig;
-}
-
-interface ResponseInterceptorOptions {
-    /** 响应错误时的自定义处理（覆盖默认的 i18n 提示） */
-    onError?: (error: AxiosError) => void;
-}
-
-/**
- * 创建请求拦截器：JWT 注入 + 过期检测 + 刷新令牌
- */
-export function createRequestInterceptor(options: RequestInterceptorOptions = {}) {
-    return (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {
-        const accessToken = local.get(ACCESS_TOKEN_KEY);
-        if (accessToken) {
-            config.headers['Authorization'] = `Bearer ${accessToken}`;
-
-            const jwt = decryptJWT(accessToken);
-            if (jwt.exp != null) {
-                const exp = getJWTDate(jwt.exp);
-                if (new Date() >= exp) {
-                    const refreshAccessToken = local.get(REFRESH_ACCESS_TOKEN_KEY);
-                    if (refreshAccessToken) {
-                        config.headers['X-Authorization'] = `Bearer ${refreshAccessToken}`;
-                    }
+        const jwt = decryptJWT(accessToken);
+        if (jwt.exp != null) {
+            const exp = getJWTDate(jwt.exp);
+            if (new Date() >= exp) {
+                const refreshAccessToken = local.get(REFRESH_ACCESS_TOKEN_KEY);
+                if (refreshAccessToken) {
+                    config.headers['X-Authorization'] = `Bearer ${refreshAccessToken}`;
                 }
             }
         }
+    }
 
-
-        if (options.onAfterToken) {
-            config = options.onAfterToken(config);
-        }
-
-        return config;
-    };
+    const language = local.get('themeConfig')?.globalI18n;
+    if (language) config.headers.set('Accept-Language', language);
+    return applyApplicationRequestContext(config);
 }
 
-/**
- * 创建响应拦截器：401 / token 刷新 / 响应解包 / 时间戳转换
- */
-export function createResponseInterceptor() {
-    return (res: AxiosResponse): AxiosResponse => {
-        const status = res.status;
-        const serve = normalizeResponseKeys(res.data) as Record<string, any>;
-        res.data = serve;
+export function interceptResponse(res: AxiosResponse): AxiosResponse {
+    guardApplicationResponse(res);
+    const status = res.status;
+    const serve = normalizeResponseKeys(res.data) as Record<string, any>;
+    res.data = serve;
 
-        // HTTP 401
-        if (status === 401) {
-            clearAccessTokens();
-        }
+    // HTTP 401
+    if (status === 401) {
+        clearAccessTokens();
+    }
 
-        // 未规范化处理
-        if (status >= 400) {
-            throw new Error(res.statusText || 'Request Error.');
-        }
+    // 未规范化处理
+    if (status >= 400) {
+        throw new Error(res.statusText || 'Request Error.');
+    }
 
-        // 规范化结果错误
-        if (serve && Object.prototype.hasOwnProperty.call(serve, 'errors') && serve.errors) {
-            throw new Error(JSON.stringify(serve.errors || 'Request Error.'));
-        }
+    // 规范化结果错误
+    if (serve && Object.prototype.hasOwnProperty.call(serve, 'errors') && serve.errors) {
+        throw new Error(JSON.stringify(serve.errors || 'Request Error.'));
+    }
 
-        // 读取响应头 token
-        const newAccessToken = res.headers[ACCESS_TOKEN_KEY];
-        const newRefreshToken = res.headers[REFRESH_ACCESS_TOKEN_KEY];
+    // 读取响应头 token
+    const newAccessToken = res.headers[ACCESS_TOKEN_KEY];
+    const newRefreshToken = res.headers[REFRESH_ACCESS_TOKEN_KEY];
 
-        if (newAccessToken === 'invalid_token') {
-            clearAccessTokens();
-        } else if (newRefreshToken && newAccessToken && newAccessToken !== 'invalid_token') {
-            local.set(ACCESS_TOKEN_KEY, newAccessToken);
-            local.set(REFRESH_ACCESS_TOKEN_KEY, newRefreshToken);
-        }
+    if (newAccessToken === 'invalid_token') {
+        clearAccessTokens();
+    } else if (newRefreshToken && newAccessToken && newAccessToken !== 'invalid_token') {
+        local.set(ACCESS_TOKEN_KEY, newAccessToken);
+        local.set(REFRESH_ACCESS_TOKEN_KEY, newRefreshToken);
+    }
 
-        // 业务码处理（信封切换 HttpJsonResultData，成功 code=0；失败时 code 承载 HTTP 状态语义，401 仍触发清 token）
-        if (serve.code === 401) {
-            clearAccessTokens();
-        } else if (serve.code === undefined) {
-            return res;
-        } else if (serve.code !== 0) {
-            const message = resolveResponseMessage(serve);
-            showError(message);
-            // 业务码随异常透出（调用方按码判断而非文案——如 onlineMatch 轮询遇 7xxx 镜像段即退避）
-            const error = new Error(message) as Error & { code?: unknown };
-            error.code = serve.code;
-            throw error;
-        }
-
-        // ：不再自动覆写时间戳（后端 *Time 字段统一 long 秒，显示由 formatUnix 显式处理，
-        // 避免覆写导致编辑回显 beforeOpen 与过期/轮换计算拿不到原始 long）。
+    // 业务码处理（信封切换 HttpJsonResultData，成功 code=0；失败时 code 承载 HTTP 状态语义，401 仍触发清 token）
+    if (serve.code === 401) {
+        clearAccessTokens();
+    } else if (serve.code === undefined) {
         return res;
-    };
+    } else if (serve.code !== 0) {
+        const message = resolveResponseMessage(serve);
+        showError(message);
+        // 业务码随异常透出（调用方按码判断而非文案——如 onlineMatch 轮询遇 7xxx 镜像段即退避）
+        const error = new Error(message) as Error & { code?: unknown };
+        error.code = serve.code;
+        throw error;
+    }
+
+    return res;
 }
 
-/**
- * 创建响应错误拦截器（处理网络错误、超时等）
- */
-export function createResponseErrorHandler(options: ResponseInterceptorOptions = {}) {
-    return (error: AxiosError): Promise<never> => {
-        if (isCancel(error)) return Promise.reject(error);
-        if (error.response) {
-            if (error.response.status === 401) {
-                clearAccessTokens();
-            }
+export function onResponseError(error: AxiosError): Promise<never> {
+    guardApplicationError(error);
+    if (isCancel(error)) return Promise.reject(error);
+    if (error.response) {
+        if (error.response.status === 401) {
+            clearAccessTokens();
         }
+    }
 
-        if (options.onError) {
-            options.onError(error);
+    if (error.message.indexOf('timeout') !== -1) {
+        showError(t('message.common.message.networkTimeout'));
+    } else if (error.message === 'Network Error') {
+        showError(t('message.common.message.networkError'));
+    } else {
+        const data = normalizeResponseKeys(error.response?.data) as Record<string, unknown> | undefined;
+        if (data) {
+            const message = resolveResponseMessage(data) || error.response?.statusText || t('message.common.message.apiNotFound');
+            showError(message);
         } else {
-            // 默认 i18n 错误提示
-            if (error.message.indexOf('timeout') !== -1) {
-                showError(t('message.common.message.networkTimeout'));
-            } else if (error.message === 'Network Error') {
-                showError(t('message.common.message.networkError'));
-            } else {
-                const data = normalizeResponseKeys(error.response?.data) as Record<string, unknown> | undefined;
-                if (data) {
-                    const message = resolveResponseMessage(data) || error.response?.statusText || t('message.common.message.apiNotFound');
-                    showError(message);
-                } else {
-                    showError(t('message.common.message.apiNotFound'));
-                }
-            }
+            showError(t('message.common.message.apiNotFound'));
         }
-
-        return Promise.reject(error);
-    };
+    }
+    return Promise.reject(error);
 }
 
-/**
- * 创建请求错误拦截器
- */
-export function createRequestErrorHandler() {
-    return (error: Error): Promise<never> => {
-        if (isCancel(error)) return Promise.reject(error);
-        showError(error.message);
-        return Promise.reject(error);
-    };
+export function onRequestError(error: Error): Promise<never> {
+    if (!isCancel(error)) showError(error.message);
+    return Promise.reject(error);
 }

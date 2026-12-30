@@ -81,7 +81,7 @@ import Message from 'primevue/message';
 import Tag from 'primevue/tag';
 import { ApplicationMember } from '/@/api/applicationMember';
 import type { ApplicationMemberResponse, ApplicationMemberRoleResponse } from '/@/api/applicationMember/types';
-import { getAPI } from '/@/utils/axiosUtils';
+import { getAPI } from '/@/utils/request';
 import { auth } from '/@/utils/authFunction';
 import { useApplicationStore } from '/@/stores/application';
 import { showConfirm, showSuccess } from '/@/utils/message';

@@ -16,7 +16,7 @@ import {
   OnlineAssetRevokeRequest,
 } from "./types";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
-import {getAPI} from "../../utils/axiosUtils";
+import {getAPI} from "../../utils/request";
 
 export class OnlineAssetGrantCommand<SecurityDataType = unknown> {
   http: HttpClient<SecurityDataType>;

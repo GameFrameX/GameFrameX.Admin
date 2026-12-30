@@ -1,7 +1,7 @@
 // 登录成功后保存凭据、验证应用选择并初始化当前授权菜单。
 import type {Router} from 'vue-router';
 import {local, session} from '../../../utils/storage';
-import {ACCESS_TOKEN_KEY, clearTokens} from '../../../utils/axiosUtils';
+import {ACCESS_TOKEN_KEY, clearTokens} from '../../../utils/request';
 import {initBackEndControlRoutes} from '../../../router/backEnd';
 import {showSuccess, showWarning} from '../../../utils/message';
 import {formatAxis} from '../../../utils/formatTime';

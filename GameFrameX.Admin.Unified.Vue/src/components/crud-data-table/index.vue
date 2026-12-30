@@ -154,7 +154,7 @@ import Button from 'primevue/button'
 import { hasAnyAuth } from '../../utils/authFunction'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, MAX_PAGE_SIZE } from '../../constants/pagination'
 import { downloadByData, getFileName } from '../../utils/download'
-import { service } from '../../utils/request'
+import { axiosInstance } from '../../utils/request'
 import { showSuccess, showWarning } from '../../utils/message'
 import { useTableColumnPersistence } from '../../composables/useTableColumnPersistence'
 import { useMediaQueryMatch } from '../../composables/useMediaQueryMatch'
@@ -299,8 +299,9 @@ async function onExport() {
       columns: exportColumns,
       query: props.exportQuery ?? {},
     }
-    const res = await service.post(`/api/${props.exportService || props.authPrefix}/export`, input, {
+    const res = await axiosInstance.post(`/api/${props.exportService || props.authPrefix}/export`, input, {
       responseType: 'blob',
+      timeout: 50_000,
       headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
     })
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

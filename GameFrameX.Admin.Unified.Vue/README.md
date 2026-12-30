@@ -206,8 +206,7 @@ src/
 ├── types/                        # TS type declarations
 │
 ├── utils/                        # Utility functions (keep them pure)
-│   ├── request.ts                  axios instance for handwritten APIs
-│   ├── axios-utils.ts              HttpClient for generated APIs + getAPI singleton cache
+│   ├── request.ts  sharedHttpClient / axiosInstance / getAPI
 │   ├── http/shared.ts              ※ Shared interceptors (JWT / refresh / error-code i18n)
 │   ├── storage.ts                  Local / Session (keys prefixed with __NEXT_NAME__:)
 │   ├── authFunction.ts             Functional permissions: auth() / hasAnyAuth()
@@ -354,23 +353,17 @@ Button permissions work similarly: for `<Button v-auth="'systemUser:add'">`, the
 
 ### HTTP interceptors (`src/utils/http/shared.ts`)
 
-Two axios instances share the same interceptor factory:
+Generated APIs (`getAPI`) and handwritten requests (`axiosInstance`) use one Axios instance from `src/utils/request.ts`. The default timeout is 30 seconds. Table exports and signature downloads use 50 seconds.
 
-- `service` in `src/utils/request.ts` — for handwritten APIs, supports GET params serialization
-- `sharedHttpClient` in `src/utils/axios-utils.ts` — for swagger-generated APIs, automatically adds `Accept-Language`
-
-**Request interception** (4 steps):
-
-1. Automatically adds `Authorization: Bearer <access-token>`; if the JWT is about to expire, also adds `X-Authorization: Bearer <x-refresh-token>` so the backend silently reissues it
-2. `request.ts` additionally serializes `data` of GET requests into a query string (`tansParams`)
-3. `axios-utils.ts` additionally adds `Accept-Language: <globalI18n>`
-4. Page requests read `ServerId` from the global server selector and attach it as a business parameter
+- `Authorization`, `X-Authorization`, `Accept-Language`
+- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- GET → `axiosInstance.get(url, { params })`
 
 **Response interception** (4 steps):
 
 1. HTTP 401 → clears tokens and reloads (`clearAccessTokens`)
 2. Response headers carrying `access-token` / `x-access-token` → automatically written to LocalStorage (silent token renewal)
-3. Business code `code === 200` passes through directly; other error codes:
+3. Business code `code === 0` passes through directly; other error codes:
    - `errors.codes.<ERROR_CODE>` hits i18n → show the localized message
    - hits `VALIDATION.FAILED` → show the backend's original message (preserving field-level errors)
    - otherwise → show the backend `message`
@@ -398,12 +391,12 @@ All keys automatically get the `__NEXT_NAME__:` prefix (via `Local.setKey`) to a
 | Layer | Location | Origin | Invocation |
 |---|---|---|---|
 | **Generated APIs** | `src/api/<module>/{index.ts,types.ts}` | programmatic swagger-typescript-api generation | `getAPI(SomeApi).someMethod()` |
-| **Handwritten APIs** | `src/api/<business>.ts` | extensions / wrappers the business needs | `request({ url, method, data })` |
+| **Handwritten APIs** | `src/api/<business>.ts` | extensions / wrappers the business needs | `axiosInstance({ url, method, data })` |
 
 Calling pattern for generated APIs:
 
 ```ts
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { SystemUser } from '/@/api/systemUser'
 
 const api = getAPI(SystemUser)                       // singleton cache, repeated calls cost nothing
@@ -414,10 +407,10 @@ const user = res.data.result.items[0]                 // automatically normalize
 Calling pattern for handwritten APIs:
 
 ```ts
-import request from '/@/utils/request'
+import { axiosInstance } from '/@/utils/request'
 
 export const pageX = (params: PageParams) =>
-  request<Result<PageResult<X>>>({
+  axiosInstance<Result<PageResult<X>>>({
     url: '/api/game/x/page',
     method: 'post',
     data: params,
@@ -522,7 +515,7 @@ The core structure of `src/views/system/demo/index.vue` (full styles omitted):
 <script setup lang="ts" name="systemDemo">
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 
@@ -572,7 +565,7 @@ onMounted(handleQuery)
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 
 const emit = defineEmits<{ (e: 'handleQuery'): void }>()
@@ -678,7 +671,7 @@ If `pnpm run quality` fails, fix per the errors: missing i18n keys → add trans
 
 - **page / list / query / search / filter style endpoints must not pass params / data via GET** — `pnpm run check:frontend api-query-get` will block it
 - Backend-generated APIs must use `xxxPagePost` / `xxxListPost` / `xxxQueryPost`
-- Handwritten APIs use `request({ method: 'post', data: params })`
+- Handwritten APIs use `axiosInstance({ method: 'post', data: params })`
 - **Do not** manually add `Authorization` / `Accept-Language` in business code — the interceptors handle it automatically
 - **Do not** manually call `showError` on responses — the interceptors handle business codes automatically
 
@@ -708,7 +701,7 @@ git push
 const res = await axios.get('/api/user/page', { params })
 
 // ✅
-const res = await request({ url: '/api/user/page', method: 'post', data })
+const res = await axiosInstance({ url: '/api/user/page', method: 'post', data })
 
 // ❌ localStorage.setItem('themeConfig', ...) — no automatic prefix
 window.localStorage.setItem('themeConfig', JSON.stringify({...}))
@@ -751,9 +744,9 @@ A movie ticket. The server hands you an encrypted ticket; requests carry `Author
 **Why does i18n need 5 files?**
 Because this is a multilingual product; CI enforces that `zh-cn / en / zh-tw / ja / ko` all exist. One missing means failure. New keys can be mechanically copied from zh-cn first; translations can catch up later.
 
-**`getAPI(...)` or `request(...)` — which one?**
+**`getAPI(...)` or `axiosInstance(...)` — which one?**
 - `getAPI(SomeApi).someMethod()` — auto-generated APIs (`src/api/<module>/`)
-- `request({ url, method })` — handwritten APIs (like `src/api/login.ts`)
+- `axiosInstance({ url, method })` — handwritten APIs (like `src/api/login.ts`)
 Both share the same HTTP interceptors; do not roll your own axios.
 
 **What are `v-auth` / `v-block-loading` / `v-reclick`?**

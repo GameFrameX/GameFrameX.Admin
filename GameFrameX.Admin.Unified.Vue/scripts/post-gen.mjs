@@ -192,7 +192,7 @@ for (const [tag, names] of tagOwned) {
       }
     }
   }
-  content = content.replace(/(from\s*["']\.\.\/_shared\/http-client["'];?[^\n]*\n)/, `$1import {getAPI} from "../../utils/axiosUtils";\n`);
+  content = content.replace(/(from\s*["']\.\.\/_shared\/http-client["'];?[^\n]*\n)/, `$1import {getAPI} from "../../utils/request";\n`);
   const wrappers = methods.map(m => `export const ${m} = (...args: Parameters<InstanceType<typeof ${className}>['${m}']>) => getAPI(${className}).${m}(...args);`).join('\n');
   content += `\n${wrappers}\n`;
   writeFileSync(resolve(dir, 'index.ts'), content);

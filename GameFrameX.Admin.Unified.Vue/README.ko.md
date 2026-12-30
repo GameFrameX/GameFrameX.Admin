@@ -206,8 +206,7 @@ src/
 ├── types/                        # TS 타입 선언
 │
 ├── utils/                        # 유틸리티 함수 (순수 함수 유지)
-│   ├── request.ts                  수작성 API용 axios 인스턴스
-│   ├── axios-utils.ts              생성 API용 HttpClient + getAPI 싱글턴 캐시
+│   ├── request.ts  sharedHttpClient / axiosInstance / getAPI
 │   ├── http/shared.ts              ※ 공유 인터셉터 (JWT / refresh / 오류 코드 i18n)
 │   ├── storage.ts                  Local / Session (키에 __NEXT_NAME__: 접두사 추가)
 │   ├── authFunction.ts             auth() / hasAnyAuth() 함수형 권한
@@ -353,23 +352,17 @@ Vite 시작 시 이 값들을 `public/config/config.js`의 `window.__env__`에 �
 
 ### HTTP 인터셉터 (`src/utils/http/shared.ts`)
 
-두 개의 axios 인스턴스가 동일한 인터셉터 팩토리를 공유합니다:
+생성 API(`getAPI`)와 수동 요청(`axiosInstance`)은 `src/utils/request.ts`의 Axios 인스턴스 하나를 공유합니다. 기본 제한 시간은 30초이며 표 내보내기와 본인 서명 다운로드는 50초입니다.
 
-- `src/utils/request.ts`의 `service` —— 수작성 API용, GET params 직렬화 지원
-- `src/utils/axios-utils.ts`의 `sharedHttpClient` —— swagger 생성 API용, `Accept-Language` 자동 추가
-
-**요청 인터셉트** (4단계):
-
-1. `Authorization: Bearer <access-token>` 자동 추가; JWT 만료가 임박하면 동시에 `X-Authorization: Bearer <x-refresh-token>`을 추가해 백엔드가 조용히 재발급
-2. `request.ts`는 GET 요청의 `data`를 query string으로 직렬화 (`tansParams`)
-3. `axios-utils.ts`는 `Accept-Language: <globalI18n>` 추가
-4. 페이지 요청은 전역 서버 구역 셀렉터에서 `ServerId`를 읽어 업무 파라미터로 첨부
+- `Authorization`, `X-Authorization`, `Accept-Language`
+- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- GET → `axiosInstance.get(url, { params })`
 
 **응답 인터셉트** (4단계):
 
 1. HTTP 401 → token 삭제 및 reload (`clearAccessTokens`)
 2. 응답 헤더의 `access-token` / `x-access-token` → LocalStorage에 자동 기록 (token 조용한 재발급)
-3. 비즈니스 코드 `code === 200`이면 통과; 기타 오류 코드:
+3. 비즈니스 코드 `code === 0`이면 통과; 기타 오류 코드:
    - `errors.codes.<ERROR_CODE>`가 i18n에 있으면 → 현지화 문구 표시
    - `VALIDATION.FAILED` → 백엔드 원본 message 투과 (필드 수준 오류 보존)
    - 기타 → 백엔드 `message` 표시
@@ -397,12 +390,12 @@ Vite 시작 시 이 값들을 `public/config/config.js`의 `window.__env__`에 �
 | 계층 | 위치 | 출처 | 호출 |
 |---|---|---|---|
 | **생성 API** | `src/api/<module>/{index.ts,types.ts}` | swagger-typescript-api 프로그래매틱 생성 | `getAPI(SomeApi).someMethod()` |
-| **수작성 API** | `src/api/<비즈니스>.ts` | 비즈니스에 필요한 확장 / 래핑 | `request({ url, method, data })` |
+| **수작성 API** | `src/api/<비즈니스>.ts` | 비즈니스에 필요한 확장 / 래핑 | `axiosInstance({ url, method, data })` |
 
 생성 API 호출 패러다임:
 
 ```ts
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { SystemUser } from '/@/api/systemUser'
 
 const api = getAPI(SystemUser)                       // 싱글턴 캐시, 여러 번 호출해도 비용 없음
@@ -413,10 +406,10 @@ const user = res.data.result.items[0]                 // 자동 정규화된 { c
 수작성 API 호출 패러다임:
 
 ```ts
-import request from '/@/utils/request'
+import { axiosInstance } from '/@/utils/request'
 
 export const pageX = (params: PageParams) =>
-  request<Result<PageResult<X>>>({
+  axiosInstance<Result<PageResult<X>>>({
     url: '/api/game/x/page',
     method: 'post',
     data: params,
@@ -521,7 +514,7 @@ src/views/system/demo/
 <script setup lang="ts" name="systemDemo">
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 
@@ -571,7 +564,7 @@ onMounted(handleQuery)
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { getAPI } from '/@/utils/axios-utils'
+import { getAPI } from '/@/utils/request'
 import { Demo as DemoApi } from '/@/api/demo'
 
 const emit = defineEmits<{ (e: 'handleQuery'): void }>()
@@ -677,7 +670,7 @@ git push
 
 - **page / list / query / search / filter류 인터페이스는 GET으로 params / data 전송 금지**——`pnpm run check:frontend api-query-get`이 검사
 - 백엔드 생성 API는 반드시 `xxxPagePost` / `xxxListPost` / `xxxQueryPost` 사용
-- 수작성 API는 `request({ method: 'post', data: params })` 사용
+- 수작성 API는 `axiosInstance({ method: 'post', data: params })` 사용
 - 비즈니스 코드에서 `Authorization` / `Accept-Language`를 수동으로 추가하지 **마세요**——인터셉터가 자동 처리
 - 응답에서 수동으로 `showError`하지 **마세요**——인터셉터가 비즈니스 코드를 자동 처리
 
@@ -707,7 +700,7 @@ git push
 const res = await axios.get('/api/user/page', { params })
 
 // ✅
-const res = await request({ url: '/api/user/page', method: 'post', data })
+const res = await axiosInstance({ url: '/api/user/page', method: 'post', data })
 
 // ❌ localStorage.setItem('themeConfig', ...) — 접두사가 자동으로 붙지 않음
 window.localStorage.setItem('themeConfig', JSON.stringify({...}))
@@ -750,9 +743,9 @@ const { isShowDialog, openDialog, submit } = useEditDialog({ ... })
 **i18n은 왜 5개 파일인가요?**
 다국어 제품이기 때문에 CI가 `zh-cn / en / zh-tw / ja / ko` 모두 존재를 강제합니다. 하나라도 빠지면 fail입니다. 새로 작성한 key는 먼저 zh-cn을 기계 복사하고 번역은 천천히 채우면 됩니다.
 
-**`getAPI(...)`와 `request(...)` 중 무엇을 쓰나요?**
+**`getAPI(...)`와 `axiosInstance(...)` 중 무엇을 쓰나요?**
 - `getAPI(SomeApi).someMethod()` —— 자동 생성 API (`src/api/<module>/`)
-- `request({ url, method })` —— 수작성 API (`src/api/login.ts` 같은 것)
+- `axiosInstance({ url, method })` —— 수작성 API (`src/api/login.ts` 같은 것)
 두 가지 모두 동일한 HTTP 인터셉터를 공유하므로, 직접 axios를 만들지 마세요.
 
 **`v-auth` / `v-block-loading` / `v-reclick`가 뭔가요?**
