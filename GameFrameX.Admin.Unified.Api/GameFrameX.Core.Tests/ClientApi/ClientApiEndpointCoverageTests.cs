@@ -43,8 +43,13 @@ public sealed class ClientApiEndpointCoverageTests
             {
                 if (endpoint.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() != null)
                 {
+                    // 会话最小 API 逐端点登记：api/GameAccount/Login → GameAccount.Login，api/GamePlayer/List → GamePlayer.List，
+                    // api/GamePlayerOrder/CreateWithSession → GamePlayerOrder.CreateWithSession；重复键由 Dictionary 抛出。
                     var method = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
-                    endpoints.Add(method + " GameAccount.Login", endpoint.RoutePattern.RawText!.TrimStart('/'));
+                    var sessionRoute = endpoint.RoutePattern.RawText!.TrimStart('/');
+                    Assert.StartsWith("api/", sessionRoute);
+                    Assert.DoesNotContain("{", sessionRoute);
+                    endpoints.Add(method + " " + sessionRoute["api/".Length..].Replace('/', '.'), sessionRoute);
                     continue;
                 }
                 var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
@@ -128,6 +133,15 @@ public sealed class ClientApiEndpointCoverageTests
     [InlineData("GameOrder/ListPendingOrders")]
     [InlineData("GameOrder/Verify")]
     [InlineData("GameOrder/Report")]
+    // 旧 GameRole 控制器八条路由随 C475 删除（能力并入 GamePlayer.Get / ChangeName；Delete 为阻塞项，见 C475 change.md）。
+    [InlineData("GameRole/ChangePlayerName")]
+    [InlineData("GameRole/Add")]
+    [InlineData("GameRole/Delete")]
+    [InlineData("GameRole/Update")]
+    [InlineData("GameRole/GetList")]
+    [InlineData("GameRole/Login")]
+    [InlineData("GameRole/Get")]
+    [InlineData("GameRole/GetById")]
     public async Task RemovedRoutesAreAbsent(string route)
     {
         using (var host = await StartClientHost())
@@ -160,7 +174,7 @@ public sealed class ClientApiEndpointCoverageTests
         {
             var paths = document.RootElement.GetProperty("paths");
             var payments = ClientApiEndpointCoverageMatrix.ByKey.Values
-                .Where(endpoint => endpoint.Key.StartsWith("GamePlayerOrder.", StringComparison.Ordinal) || endpoint.Group == "web-shop-callback").ToArray();
+                .Where(endpoint => (endpoint.Key.StartsWith("GamePlayerOrder.", StringComparison.Ordinal) && !endpoint.Key.EndsWith("WithSession", StringComparison.Ordinal)) || endpoint.Group == "web-shop-callback").ToArray();
             Assert.Equal(13, payments.Length);
             foreach (var payment in payments)
             {
@@ -225,36 +239,33 @@ public sealed class ClientApiEndpointCoverageTests
         }
     }
 
-    private static Task<IHost> StartClientHost(ClientApiTestDb? database = null) =>
-        new HostBuilder().ConfigureWebHost(webBuilder =>
+    /// <summary>与 Client.Api 同形：MVC 控制器加 <see cref="GameSessionLogin.Map"/>（账号登录、GamePlayer 会话端点、玩家订单会话入口）。</summary>
+    private static async Task<IHost> StartClientHost(ClientApiTestDb? database = null)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        var controllers = builder.Services.AddHostControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
+        builder.Services.AddHostSwaggerGen();
+        builder.Services.AddScoped<GameSessionLogin>();
+        builder.Services.AddScoped<GamePlayerService>();
+        if (database != null)
         {
-            webBuilder.UseTestServer();
-            webBuilder.ConfigureServices(services =>
-            {
-                var controllers = services.AddHostControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
-                services.AddHostSwaggerGen();
-                services.AddScoped<GameSessionLogin>();
-                if (database != null)
-                {
-                    controllers.AddControllersAsServices();
-                    services.AddSingleton(WeChatMiniGameDeliveryTests.CallbackController(database));
-                    services.AddSingleton(new PublicCallbackRouteResolver(database.MainDb));
-                }
-            });
-            webBuilder.Configure(app =>
-            {
-                app.UseRouting();
-                app.UseSwagger();
-                if (database != null)
-                {
-                    app.UseMiddleware<PublicCallbackResolutionMiddleware>();
-                }
+            controllers.AddControllersAsServices();
+            builder.Services.AddSingleton(WeChatMiniGameDeliveryTests.CallbackController(database));
+            builder.Services.AddSingleton(new PublicCallbackRouteResolver(database.MainDb));
+        }
 
-                app.UseEndpoints(endpoints =>
-                {
-                    endpoints.MapControllers();
-                    GameSessionLogin.MapLogin(endpoints);
-                });
-            });
-        }).StartAsync();
+        var app = builder.Build();
+        app.UseRouting();
+        app.UseSwagger();
+        if (database != null)
+        {
+            app.UseMiddleware<PublicCallbackResolutionMiddleware>();
+        }
+
+        app.MapControllers();
+        GameSessionLogin.Map(app);
+        await app.StartAsync();
+        return app;
+    }
 }

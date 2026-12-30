@@ -1,5 +1,3 @@
-using GameFrameX.Client.Api.GameRole;
-using GameFrameX.Client.Api.GameRole.Dto;
 using GameFrameX.Client.Api.GameUserArchive;
 using GameFrameX.Client.Api.GameUserArchive.Dto;
 using GameFrameX.Client.Api.GameUserMisc;

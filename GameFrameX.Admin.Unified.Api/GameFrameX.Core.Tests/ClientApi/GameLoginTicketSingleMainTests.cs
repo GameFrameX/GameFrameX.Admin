@@ -3,8 +3,6 @@ using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Core.Service.Business;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
@@ -23,36 +21,8 @@ public sealed class GameLoginTicketSingleMainTests : IDisposable
         Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, _originalKey);
     }
 
-    [Fact]
-    public async Task IssuedTicket_VerifiesWithPublishedMainDatabasePublicKey()
-    {
-        using (var database = new ClientApiTestDb())
-        {
-            database.InitBusinessTables(typeof(GameLoginTicketKeyEntity));
-            var options = FakeOptionsProvider.WithTicketPolicy(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 120);
-            var resolver = new GameLoginTicketKeyResolver(database.MainDb, options, ClientIdentityTestContext.Accessor(database));
-            var issuer = new GameLoginTicketIssuer(resolver, options);
-            var ticket = await issuer.IssueAsync(new GameLoginTicketIssueContext(1, 2, 3, "wss://game.example.test"));
-            var publishedKey = Assert.Single(await resolver.GetPublicKeysAsync());
-            Assert.Equal(ticket.Kid, publishedKey.Kid);
-            Assert.True(Guid.TryParseExact(ticket.Kid, "N", out _));
-            var storedKey = await database.MainDb.Queryable<GameLoginTicketKeyEntity>().FirstAsync();
-            Assert.DoesNotContain("PRIVATE KEY", storedKey.PrivateKeyPem);
-            using (var rsa = RSA.Create())
-            {
-                rsa.ImportFromPem(publishedKey.PublicKeyPem);
-                var validation = await new JsonWebTokenHandler().ValidateTokenAsync(ticket.Ticket, new TokenValidationParameters
-                {
-                    ValidIssuer = ClientApiPlatformDefaults.GameLoginTicketIssuer,
-                    ValidAudience = ClientApiPlatformDefaults.GameLoginTicketAudience,
-                    IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = publishedKey.Kid },
-                    ValidateLifetime = true,
-                });
-                Assert.True(validation.IsValid, validation.Exception?.ToString());
-            }
-        }
-    }
-
+    // 「签发票据能用主库公钥验签」的原用例依赖已删除的 GameLoginTicketIssuer；GamePlayer 票据的同等断言在
+    // GamePlayerRoleEndpointTests.Login_TicketCarriesSessionClaims_AndVerifiesWithPublishedMainDatabasePublicKey。
     [Fact]
     public async Task SigningAndPublishing_ShareLeaseAndAlgorithmFilters_AndPreserveExistingKid()
     {

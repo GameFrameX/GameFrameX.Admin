@@ -133,7 +133,6 @@ internal static class Program
         //  登录会话密钥签发：依赖 Scoped 主库仓储（SqlSugarRepository<>），随请求作用域
         builder.Services.AddScoped<ClientApiSessionKeyIssuer>();
         builder.Services.AddScoped<IGameLoginTicketKeyResolver, GameLoginTicketKeyResolver>();
-        builder.Services.AddScoped<GameLoginTicketIssuer>();
         // 处罚事实源登录阻断查询（BanAsync / RestrictLogin 命中即拦截登录漏斗）
         builder.Services.AddScoped<IGamePenaltyEnforcementService, GamePenaltyEnforcementService>();
         // 玩家账号密码哈希服务（PBKDF2，change /）：供 GameAccountController 写入 / 校验玩家密码

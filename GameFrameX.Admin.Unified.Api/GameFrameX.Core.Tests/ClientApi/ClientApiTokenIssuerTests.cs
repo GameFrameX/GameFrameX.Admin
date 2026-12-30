@@ -1,14 +1,9 @@
 using GameFrameX.Client.Api.Services.Auth;
-using GameFrameX.Client.Api.Services.GameLoginTicket;
-using System.Security.Cryptography;
-using System.Text.Json;
-using GameFrameX.Client.Api.GameRole.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Core.Enum;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Business.Game;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 
@@ -45,80 +40,6 @@ public class ClientApiTokenIssuerTests
         Assert.False(validation.IsValid);
     }
 
-    [Fact]
-    public async Task GameLoginTicket_ContainsRequiredClaims()
-    {
-        var provider = FakeOptionsProvider.WithTicketPolicy(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60);
-        var keyResolver = TestGameLoginTicketKeyResolver.Create();
-        var ticketIssuer = new GameLoginTicketIssuer(keyResolver, provider);
-
-        var ticket = await ticketIssuer.IssueAsync(new GameLoginTicketIssueContext(30, 40, 50, "wss://game.example.test:9443"));
-        var jwt = new JsonWebToken(ticket.Ticket);
-
-        // issuer / audience 固定为平台默认，不读取分库差异化配置
-        Assert.Equal(ClientApiPlatformDefaults.GameLoginTicketIssuer, jwt.Issuer);
-        Assert.Equal(ClientApiPlatformDefaults.GameLoginTicketAudience, jwt.Audiences.Single());
-        Assert.Equal(keyResolver.Kid, jwt.Kid);
-        Assert.Equal(keyResolver.Kid, ticket.Kid);
-        Assert.DoesNotContain(jwt.Claims, claim => claim.Type == "tenantId"); // c406-keep
-        Assert.DoesNotContain(jwt.Claims, claim => claim.Type == "appId"); // c406-keep
-        Assert.Equal("30", jwt.Claims.Single(c => c.Type == "userId").Value);
-        Assert.Equal("40", jwt.Claims.Single(c => c.Type == "playerId").Value);
-        Assert.Equal("50", jwt.Claims.Single(c => c.Type == "areaId").Value);
-        Assert.False(string.IsNullOrWhiteSpace(jwt.Claims.Single(c => c.Type == JwtRegisteredClaimNames.Jti).Value));
-    }
-
-    [Fact]
-    public async Task GameLoginTicket_ExpireTimeReadsPolicyValue()
-    {
-        // 票据 exp 直接取自平台票据策略的固定到期时间（Unix 秒）
-        var expireAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 120;
-        var provider = FakeOptionsProvider.WithTicketPolicy(expireAt);
-        var keyResolver = TestGameLoginTicketKeyResolver.Create();
-        var ticketIssuer = new GameLoginTicketIssuer(keyResolver, provider);
-
-        var ticket = await ticketIssuer.IssueAsync(new GameLoginTicketIssueContext(30, 40, 50, "wss://game.example.test:9443"));
-        var jwt = new JsonWebToken(ticket.Ticket);
-
-        var exp = long.Parse(jwt.Claims.Single(c => c.Type == JwtRegisteredClaimNames.Exp).Value);
-        Assert.Equal(expireAt, exp);
-        Assert.Equal(expireAt, ticket.ExpireTime);
-    }
-
-    [Fact]
-    public async Task GameLoginTicket_ZeroExpireTime_OmitsExpClaim()
-    {
-        // TicketExpireTime 为 0 时票据永不过期：JWT 不含 exp claim，结果 ExpireTime 为 null。
-        var provider = FakeOptionsProvider.WithTicketPolicy(0);
-        var keyResolver = TestGameLoginTicketKeyResolver.Create();
-        var ticketIssuer = new GameLoginTicketIssuer(keyResolver, provider);
-
-        var ticket = await ticketIssuer.IssueAsync(new GameLoginTicketIssueContext(30, 40, 50, "wss://game.example.test:9443"));
-        var jwt = new JsonWebToken(ticket.Ticket);
-
-        Assert.Null(ticket.ExpireTime);
-        Assert.DoesNotContain(jwt.Claims, c => c.Type == JwtRegisteredClaimNames.Exp);
-    }
-
-    [Fact]
-    public async Task GameLoginTicket_ExpireTimeOverThirtyDays_IsClamped()
-    {
-        var before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var configuredExpireAt = before + ClientApiPlatformDefaults.GameLoginTicketLifetimeSecondsMax + 3600;
-        var provider = FakeOptionsProvider.WithTicketPolicy(configuredExpireAt);
-        var keyResolver = TestGameLoginTicketKeyResolver.Create();
-        var ticketIssuer = new GameLoginTicketIssuer(keyResolver, provider);
-
-        var ticket = await ticketIssuer.IssueAsync(new GameLoginTicketIssueContext(30, 40, 50, "wss://game.example.test:9443"));
-        var after = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var jwt = new JsonWebToken(ticket.Ticket);
-        var exp = long.Parse(jwt.Claims.Single(c => c.Type == JwtRegisteredClaimNames.Exp).Value);
-
-        Assert.NotNull(ticket.ExpireTime);
-        Assert.Equal(ticket.ExpireTime.Value, exp);
-        Assert.InRange(exp, before + ClientApiPlatformDefaults.GameLoginTicketLifetimeSecondsMax, after + ClientApiPlatformDefaults.GameLoginTicketLifetimeSecondsMax);
-    }
-
     [Theory]
     [InlineData(0, 1440)]
     [InlineData(30, 30)]
@@ -142,56 +63,6 @@ public class ClientApiTokenIssuerTests
         Assert.Equal(expectedExpireTime, ClientApiPlatformDefaults.NormalizeGameLoginTicketExpireTime(configuredExpireTime, now));
     }
 
-    [Fact]
-    public void GamePlayerLoginInput_RejectsForbiddenContextFields()
-    {
-        const string payload = "{"
-                               + "\"PlayerId\":40,"
-                               + "\"AreaId\":50,"
-                               + "\"AccessToken\":\"token\","
-                               + "\"UserId\":30," // c406-keep
-                               + "\"tenantId\":10," // c406-keep
-                               + "\"appId\":20" // c406-keep
-                               + "}";
-
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerLoginRequest>(payload));
-    }
-
-    private sealed class TestGameLoginTicketKeyResolver : IGameLoginTicketKeyResolver
-    {
-        private readonly GameLoginTicketSigningKey _key;
-
-        private TestGameLoginTicketKeyResolver(GameLoginTicketSigningKey key, string kid)
-        {
-            _key = key;
-            Kid = kid;
-        }
-
-        public string Kid { get; }
-
-        public static TestGameLoginTicketKeyResolver Create()
-        {
-            using (var rsa = RSA.Create(2048))
-            {
-                var kid = "10-app-20-test";
-                var privateKeyPem = rsa.ExportPkcs8PrivateKeyPem();
-                var publicKeyPem = rsa.ExportSubjectPublicKeyInfoPem();
-                return new TestGameLoginTicketKeyResolver(GameLoginTicketSigningKey.CreateRsa(kid, privateKeyPem, publicKeyPem), kid);
-            }
-        }
-
-        public Task<GameLoginTicketSigningKey> ResolveSigningKeyAsync()
-        {
-            return Task.FromResult(_key);
-        }
-
-        public Task<IReadOnlyCollection<GameLoginTicketPublicKey>> GetPublicKeysAsync()
-        {
-            IReadOnlyCollection<GameLoginTicketPublicKey> keys = new[]
-            {
-                new GameLoginTicketPublicKey(Kid, GameLoginTicketSigningKey.AlgorithmRs256, _key.PublicKeyPem, null, null),
-            };
-            return Task.FromResult(keys);
-        }
-    }
+    // GamePlayer 票据的 claims、≤120 秒有效期与主库公钥验签在 GamePlayerRoleEndpointTests.Login_TicketCarriesSessionClaims_AndVerifiesWithPublishedMainDatabasePublicKey；
+    // 旧 GamePlayerLoginRequest 对未知身份字段的拒绝随 GameRoleController 删除，正文身份字段现在被忽略（ChangeName_IgnoresBodyIdentityFields）。
 }

@@ -1,7 +1,6 @@
 using GameFrameX.Foundation.Json;
 using System.Net;
 using System.Text;
-using GameFrameX.Client.Api.GameRole.Dto;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Client.Api.GameRedeemCode.Dto;
 using GameFrameX.Client.Api.GameWebShop.Dto;
@@ -35,40 +34,6 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
     public static ClientApiRecordingHttpHandler WithGameServerDefaults(long createdPlayerId = 501001)
     {
         var handler = new ClientApiRecordingHttpHandler();
-        handler.SetJson("/game/api/req_player_create", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerCreateResponse
-        {
-            PlayerInfo = new PlayerInfoResponse
-            {
-                Id = createdPlayerId,
-                Name = "Created Role",
-                Level = 1u,
-                State = 0,
-                Avatar = 0u,
-                CurrentExp = 0ul,
-            },
-        })).ToString());
-        handler.SetJson("/game/api/req_player_change_name", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerChangeNameResponse
-        {
-            Name = "Changed Role",
-            CurrentTimes = 1,
-        })).ToString());
-        handler.SetJson("/game/api/req_player_get_info", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerGetInfoResponse
-        {
-            PlayerInfo = new PlayerGetInfoResponse.PlayerDataResponse
-            {
-                Id = createdPlayerId,
-                Name = "Refreshed Role",
-                Level = 2u,
-                State = 0,
-                Avatar = 0u,
-                CurrentExp = 0ul,
-                CurrentLevelConfigId = 0,
-                IsSandbox = false,
-                Gender = false,
-                AvatarFrame = 0u,
-            },
-            OnlineTime = 600,
-        })).ToString());
         handler.SetJson("/game/api/req_player_create_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerCreateOrderResponse
         {
             RoleId = createdPlayerId,
