@@ -1,6 +1,5 @@
 using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.GameUserMisc.Dto;
-using GameFrameX.Client.Api.GameUserMisc.Models;
 using GameFrameX.Core.Service;
 
 namespace GameFrameX.Client.Api.GameUserMisc;
@@ -33,7 +32,7 @@ public class GameUserMiscController : BaseController
     /// <param name="request"></param>
     /// <returns></returns>
     [HttpPost]
-    public async Task<HttpJsonResultData<MarkLogoutResponse>> MarkLogout([FromBody] MarkLogoutRequest request)
+    public async Task<HttpJsonResultData<GameUserMarkLogoutResponse>> MarkLogout([FromBody] GameUserMarkLogoutRequest request)
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         // 仅删号成功后上报（在线统计用）；响应 rcode 客户端不消费，落库即成功
@@ -45,7 +44,7 @@ public class GameUserMiscController : BaseController
             LogoutTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             Name = nameof(GameUserLogoutRecordEntity),
         });
-        return HttpJsonResultData<MarkLogoutResponse>.Success(new MarkLogoutResponse { Rcode = 0, });
+        return HttpJsonResultData<GameUserMarkLogoutResponse>.Success(new GameUserMarkLogoutResponse { Rcode = 0, });
     }
 
     /// <summary>
@@ -54,7 +53,7 @@ public class GameUserMiscController : BaseController
     /// <param name="request"></param>
     /// <returns></returns>
     [HttpPost]
-    public async Task<HttpJsonResultData<RandomRobotsResponse>> RandomRobots([FromBody] RandomRobotsRequest request)
+    public async Task<HttpJsonResultData<GameUserRandomRobotsResponse>> RandomRobots([FromBody] GameUserRandomRobotsRequest request)
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var count = (int)request.RobotCount;
@@ -65,7 +64,7 @@ public class GameUserMiscController : BaseController
         var candidates = await _archiveRepository.GetListAsync(x => x.ApplicationId == applicationId && x.NickName != string.Empty && x.Icon != string.Empty);
         var pool = candidates.Where(x => !exclude.Contains(x.UserId)).ToList();
         Shuffle(pool);
-        var robots = new List<GameUserRobotInfo>();
+        var robots = new List<GameUserRobotResponse>();
         foreach (var candidate in pool)
         {
             if (robots.Count >= count)
@@ -73,7 +72,7 @@ public class GameUserMiscController : BaseController
                 break;
             }
 
-            robots.Add(new GameUserRobotInfo { UserId = candidate.UserId, Name = candidate.NickName, Icon = candidate.Icon, });
+            robots.Add(new GameUserRobotResponse { UserId = candidate.UserId, Name = candidate.NickName, Icon = candidate.Icon, });
         }
 
         // 合成机器人凑满（客户端严格断言数量==请求，不足比伪造更糟）。
@@ -83,11 +82,11 @@ public class GameUserMiscController : BaseController
         var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         while (robots.Count < count)
         {
-            robots.Add(new GameUserRobotInfo { UserId = stamp + seq, Name = "Robot_" + seq, Icon = "icon_robot_" + seq, });
+            robots.Add(new GameUserRobotResponse { UserId = stamp + seq, Name = "Robot_" + seq, Icon = "icon_robot_" + seq, });
             seq++;
         }
 
-        return HttpJsonResultData<RandomRobotsResponse>.Success(new RandomRobotsResponse { Rcode = 0, Robots = robots, });
+        return HttpJsonResultData<GameUserRandomRobotsResponse>.Success(new GameUserRandomRobotsResponse { Rcode = 0, Robots = robots, });
     }
 
     /// <summary>

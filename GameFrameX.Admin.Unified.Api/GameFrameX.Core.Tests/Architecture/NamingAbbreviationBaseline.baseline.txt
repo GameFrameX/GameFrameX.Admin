@@ -48,7 +48,7 @@ GameFrameX.Client.Api|GameFrameX.Client.Api.GameUserArchive.Dto.GameUserArchiveU
 GameFrameX.Client.Api|GameFrameX.Client.Api.GameUserSession.Dto.GameUserSessionLoginRequest|Property|AdGroup # Ad
 GameFrameX.Client.Api|GameFrameX.Client.Api.GameUserSession.Dto.GameUserSessionLoginRequest|Property|AdGroupId # Ad
 GameFrameX.Client.Api|GameFrameX.Client.Api.GameUserSession.Dto.GameUserSessionLoginRequest|Property|AdId # Ad
-GameFrameX.Client.Api|GameFrameX.Client.Api.GameWebShop.Dto.GameWebShopEntityBuyNotifyRequest|Property|Param # Param
+GameFrameX.Client.Api|GameFrameX.Client.Api.GameWebShop.Dto.GameWebShopBuyNotifyRequest|Property|Param # Param
 GameFrameX.Client.Api|GameFrameX.Client.Api.Integrations.Advertisement.Dto.AdMobCallbackRequest|Property|AdNetwork # Ad
 GameFrameX.Client.Api|GameFrameX.Client.Api.Integrations.Advertisement.Dto.AdMobCallbackRequest|Property|AdUnit # Ad
 GameFrameX.Client.Api|GameFrameX.Client.Api.Integrations.Advertisement.GameAdWebHookController+PlayerSendAdvertisementItemRequest|Property|AdPackageId # Ad

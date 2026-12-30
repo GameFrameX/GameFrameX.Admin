@@ -57,7 +57,7 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
     /// </summary>
     [PublicCallbackEndpoint("pangle", "ad")]
     [HttpGet("{packageId:long}")]
-    public async Task<JsonResult> PangleGlobalNotify([FromQuery] AdvertisementPangleGlobalGameEntityRequest input)
+    public async Task<JsonResult> PangleGlobalNotify([FromQuery] AdvertisementPangleGlobalGameRequest input)
     {
         var advertisementOptions = await _optionsProvider.GetAdvertisementCallbackOptionsAsync();
         if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.PangleSecurityKey))

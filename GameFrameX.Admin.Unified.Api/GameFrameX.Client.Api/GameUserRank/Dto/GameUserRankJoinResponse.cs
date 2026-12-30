@@ -1,5 +1,3 @@
-
-using GameFrameX.Client.Api.GameUserRank.Models;
 namespace GameFrameX.Client.Api.GameUserRank.Dto;
 
 /// <summary>
@@ -25,5 +23,5 @@ public class GameUserRankJoinResponse
     /// <summary>
     /// 组内全部行（含机器人补位行，按名次排序）
     /// </summary>
-    public List<GameRankInfo> Ranks { get; set; } = new();
+    public List<GameRankItemResponse> Ranks { get; set; } = new();
 }

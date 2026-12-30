@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
@@ -382,7 +383,7 @@ public sealed class GamePlayerOrderSessionTests
             return host;
         }
 
-        public async Task<GameSessionLogin.LoginResponse> LoginAsync(string code)
+        public async Task<GameAccountLoginResponse> LoginAsync(string code)
         {
             using (var response = await Client.PostAsJsonAsync("/api/GameAccount/Login", new
             {
@@ -392,7 +393,7 @@ public sealed class GamePlayerOrderSessionTests
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                 using (var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync()))
                 {
-                    return document.RootElement.GetProperty("data").Deserialize<GameSessionLogin.LoginResponse>()!;
+                    return document.RootElement.GetProperty("data").Deserialize<GameAccountLoginResponse>()!;
                 }
             }
         }
@@ -430,7 +431,7 @@ public sealed class GamePlayerOrderSessionTests
             }
         }
 
-        public async Task<string> CreateOrderAsync(GameSessionLogin.LoginResponse account, string role = OwnerRole)
+        public async Task<string> CreateOrderAsync(GameAccountLoginResponse account, string role = OwnerRole)
         {
             var created = await SendAsync("Create", Body("Create", role, account: account.AccountId), account.AccessToken);
             Assert.True(created.Status == 200 && created.Code == 0, $"建单失败：{created.Status} {created.Body}");

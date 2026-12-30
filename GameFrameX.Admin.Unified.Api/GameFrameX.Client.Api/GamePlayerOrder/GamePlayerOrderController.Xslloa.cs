@@ -3,7 +3,7 @@ using GameFrameX.Core.Service.Application;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Client.Api.Integrations.Payment.Dto;
+using GameFrameX.Client.Api.Integrations.Payment.Dto.Xsolla;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;

@@ -641,9 +641,9 @@ public sealed class CommerceApplicationIsolationTests
     private static int Code<T>(T result) => ClientApiResultReader.Code(ClientApiResultReader.Read(result!));
     private static string WebConfig(string key) => JsonHelper.Serialize(new GameWebConfig { Sign = key, Pid = "1001", Type = "alipay", NotifyUrl = "https://client.example.test", ReturnUrl = "https://client.example.test/return" });
 
-    private static GameWebShopEntityBuyNotifyRequest Notify(string orderId, string key)
+    private static GameWebShopBuyNotifyRequest Notify(string orderId, string key)
     {
-        var result = new GameWebShopEntityBuyNotifyRequest { Pid = 1001, TradeNo = "provider-" + orderId, OutTradeNo = orderId, Type = "alipay", Name = "Shop", Money = 6.50m, TradeStatus = "TRADE_SUCCESS", Param = "{}", SignType = "MD5" };
+        var result = new GameWebShopBuyNotifyRequest { Pid = 1001, TradeNo = "provider-" + orderId, OutTradeNo = orderId, Type = "alipay", Name = "Shop", Money = 6.50m, TradeStatus = "TRADE_SUCCESS", Param = "{}", SignType = "MD5" };
         result.Sign = GameWebShopController.CreateMd5Sign(new() { ["pid"] = "1001", ["trade_no"] = result.TradeNo, ["out_trade_no"] = orderId, ["type"] = result.Type, ["name"] = result.Name, ["money"] = result.Money.ToString(CultureInfo.InvariantCulture), ["trade_status"] = result.TradeStatus, ["param"] = result.Param }, key);
         return result;
     }

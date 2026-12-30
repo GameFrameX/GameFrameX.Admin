@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Payment.Abstract;
@@ -217,7 +218,7 @@ public sealed class GameSessionLoginTests
                 await host.StartAsync();
                 using (var client = host.GetTestClient())
                 {
-                    async Task<GameSessionLogin.LoginResponse?> Login(string? code = null, string? access = null,
+                    async Task<GameAccountLoginResponse?> Login(string? code = null, string? access = null,
                         string channel = "wechatminigame", string? device = null, long package = 701, bool rejected = false)
                     {
                         using (var response = await client.PostAsJsonAsync("/api/GameAccount/Login", new
@@ -235,7 +236,7 @@ public sealed class GameSessionLoginTests
                             using (var document = JsonDocument.Parse(body))
                             {
                                 AssertEnvelope(document.RootElement);
-                                return document.RootElement.GetProperty("data").Deserialize<GameSessionLogin.LoginResponse>();
+                                return document.RootElement.GetProperty("data").Deserialize<GameAccountLoginResponse>();
                             }
                         }
                     }
@@ -249,7 +250,7 @@ public sealed class GameSessionLoginTests
                         Assert.Equal(JsonValueKind.Number, root.GetProperty("time").ValueKind);
                     }
 
-                    async Task<GameSessionLogin.LoginResponse?> Submit(string provider, string credential, string channel,
+                    async Task<GameAccountLoginResponse?> Submit(string provider, string credential, string channel,
                         HttpStatusCode expected = HttpStatusCode.OK)
                     {
                         using (var response = await client.PostAsJsonAsync("/api/GameAccount/Login", new
@@ -269,7 +270,7 @@ public sealed class GameSessionLoginTests
                             using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                             {
                                 AssertEnvelope(document.RootElement);
-                                var result = document.RootElement.GetProperty("data").Deserialize<GameSessionLogin.LoginResponse>();
+                                var result = document.RootElement.GetProperty("data").Deserialize<GameAccountLoginResponse>();
                                 Assert.True(result!.ExpireTime > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                                 return result;
                             }
@@ -364,7 +365,7 @@ public sealed class GameSessionLoginTests
                     await CheckExpired(ExpiredToken(testKey), "wechatminigame", false);
                     await CheckExpired(ExpiredToken(Guid.NewGuid().ToString("N")), "device", false);
                     Assert.Equal(3, database.MainDb.Queryable<GameUserEntity>().Count());
-                    async Task<JsonElement> Player(GameSessionLogin.LoginResponse identity, string operation, string? player = null,
+                    async Task<JsonElement> Player(GameAccountLoginResponse identity, string operation, string? player = null,
                         HttpStatusCode expected = HttpStatusCode.OK, string? distribution = null)
                     {
                         using (var message = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayer/" + operation))
@@ -424,7 +425,7 @@ public sealed class GameSessionLoginTests
                     var oldTicket = (await Player(old, "Login", original)).GetProperty("Token").GetString();
                     var repeatTicket = (await Player(repeat, "Login", original)).GetProperty("Token").GetString();
                     var resumeTicket = (await Player(resume, "Login", original)).GetProperty("Token").GetString();
-                    async Task<JsonElement> Order(string operation, GameSessionLogin.LoginResponse? account,
+                    async Task<JsonElement> Order(string operation, GameAccountLoginResponse? account,
                         string? orderId = null, HttpStatusCode expected = HttpStatusCode.OK, string role = "501",
                         long app = 12001, string? ownerId = null, long price = 600, string area = "901", long package = 701, string environment = "release")
                     {

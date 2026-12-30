@@ -1,6 +1,5 @@
 using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.GameUserReward.Dto;
-using GameFrameX.Client.Api.GameUserReward.Models;
 using GameFrameX.Core.Service;
 
 namespace GameFrameX.Client.Api.GameUserReward;
@@ -29,15 +28,15 @@ public class GameUserRewardController : BaseController
     /// <param name="request"></param>
     /// <returns></returns>
     [HttpPost]
-    public async Task<HttpJsonResultData<GetUserRewardsResponse>> GetUserRewards([FromBody] GetUserRewardsRequest request)
+    public async Task<HttpJsonResultData<GameUserRewardListResponse>> GetUserRewards([FromBody] GameUserRewardListRequest request)
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         // 只返回服务端已存在的 key（契约：查不到的 key 不返回元素，空数组合法）
         var entities = await _rewardRepository.GetListAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId && request.RewardKeys.Contains(x.RewardKey));
-        var response = new GetUserRewardsResponse();
+        var response = new GameUserRewardListResponse();
         foreach (var entity in entities)
         {
-            response.Rewards.Add(new GameUserRewardInfo
+            response.Rewards.Add(new GameUserRewardResponse
             {
                 Key = entity.RewardKey,
                 Content = entity.Content,
@@ -45,7 +44,7 @@ public class GameUserRewardController : BaseController
             });
         }
 
-        return HttpJsonResultData<GetUserRewardsResponse>.Success(response);
+        return HttpJsonResultData<GameUserRewardListResponse>.Success(response);
     }
 
     /// <summary>
@@ -54,7 +53,7 @@ public class GameUserRewardController : BaseController
     /// <param name="request"></param>
     /// <returns></returns>
     [HttpPost]
-    public async Task<HttpJsonResultData<ReceiveRewardsResponse>> ReceiveRewards([FromBody] ReceiveRewardsRequest request)
+    public async Task<HttpJsonResultData<GameUserRewardReceiveResponse>> ReceiveRewards([FromBody] GameUserRewardReceiveRequest request)
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var entity = await _rewardRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId && x.RewardKey == request.Key);
@@ -75,7 +74,7 @@ public class GameUserRewardController : BaseController
             try
             {
                 await _rewardRepository.InsertAsync(entity);
-                return HttpJsonResultData<ReceiveRewardsResponse>.Success(new ReceiveRewardsResponse { Rcode = 0, });
+                return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0, });
             }
             catch
             {
@@ -90,7 +89,7 @@ public class GameUserRewardController : BaseController
             // token 幂等：同 token 重放返回首次结果 0（客户端响应丢失重试时补发本地奖励；
             // 返回 1 会让客户端跳过发奖造成丢奖）；换新 token 才是真正的重复领取 → 1
             var rcode = entity.LastToken == request.Token ? 0 : 1;
-            return HttpJsonResultData<ReceiveRewardsResponse>.Success(new ReceiveRewardsResponse { Rcode = rcode, });
+            return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = rcode, });
         }
 
         var receivedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -99,8 +98,8 @@ public class GameUserRewardController : BaseController
             .Where(x => x.Id == entity.Id && x.ApplicationId == applicationId && x.Status == 0)
             .ExecuteCommandAsync();
         if (updated > 0)
-            { return HttpJsonResultData<ReceiveRewardsResponse>.Success(new ReceiveRewardsResponse { Rcode = 0, }); }
+            { return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0, }); }
         var received = await _rewardRepository.GetFirstAsync(x => x.Id == entity.Id && x.ApplicationId == applicationId);
-        return HttpJsonResultData<ReceiveRewardsResponse>.Success(new ReceiveRewardsResponse { Rcode = received?.LastToken == request.Token ? 0 : 1, });
+        return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = received?.LastToken == request.Token ? 0 : 1, });
     }
 }

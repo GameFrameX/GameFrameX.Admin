@@ -50,7 +50,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
     /// <returns></returns>
     [HttpPost]
     [ProducesResponseType(typeof(BaseOperationAckResponse), 200)]
-    public async Task<HttpJsonResultData<BaseOperationAckResponse>> Consume([FromBody] GameRedeemCodeConsumeEntityRequest input)
+    public async Task<HttpJsonResultData<BaseOperationAckResponse>> Consume([FromBody] GameRedeemCodeConsumeRequest input)
     {
         var database = PRepository.AsSugarClient();
         // 包身份入口：分包只取签名覆盖的请求体，必须属于已验签应用并落在请求区服的应用内。

@@ -23,7 +23,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db, ClientApiRecordingHttpHandler.WithGameServerDefaults());
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -69,7 +69,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -106,7 +106,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -131,7 +131,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -161,7 +161,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -192,7 +192,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -238,7 +238,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -248,7 +248,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
 
             var root = ClientApiResultReader.Read(result);
             Assert.Equal(70300007, ClientApiResultReader.Code(root));
-            Assert.Equal("兑换码分组次数已用完", ClientApiResultReader.Message(root));
+            Assert.Equal("兑换码分组每角色次数已用完", ClientApiResultReader.Message(root));
         }
     }
 
@@ -269,7 +269,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -318,7 +318,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -356,14 +356,14 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var first = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var first = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-CROSS-A",
                 RoleId = 3001,
             });
-            var second = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var second = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -403,7 +403,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var first = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var first = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -411,7 +411,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 RoleId = 3001,
             });
             CommerceTestContext.Attach(controller, db, 1002);
-            var second = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var second = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
@@ -440,7 +440,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
 
-            var result = await controller.Consume(new GameRedeemCodeConsumeEntityRequest
+            var result = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,

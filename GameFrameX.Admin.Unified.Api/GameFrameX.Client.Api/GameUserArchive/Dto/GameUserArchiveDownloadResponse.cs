@@ -1,5 +1,3 @@
-
-using GameFrameX.Client.Api.GameUserArchive.Models;
 namespace GameFrameX.Client.Api.GameUserArchive.Dto;
 
 /// <summary>

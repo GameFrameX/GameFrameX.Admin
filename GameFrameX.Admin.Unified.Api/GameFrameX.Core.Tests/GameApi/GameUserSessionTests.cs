@@ -3,7 +3,7 @@ using GameFrameX.Core.Middleware;
 using GameFrameX.Entity.Business;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using GameFrameX.Client.Api.GameUserSession.Models;
+using GameFrameX.Client.Api.GameUserSession.Dto;
 using GameFrameX.Client.Api.GameUserSession;
 using System.Reflection;
 using System.Text.Json;
@@ -12,7 +12,6 @@ using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Business.Game.ServerConfig;
-using GameFrameX.Client.Api.GameUserSession.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Entity.Enum;
 using Microsoft.AspNetCore.Mvc;
@@ -149,7 +148,7 @@ public sealed class GameUserSessionTests
             var controller = CreateController(db, 8008);
 
             var request = MakeLogin(8008);
-            request.ConfigEntries = new List<GameUserSessionConfigEntry>
+            request.ConfigEntries = new List<GameUserSessionConfigEntryRequest>
             {
                 new() { ConfigKey = "ServerConfigKey1", ConfigMd5 = "md5-a", },
                 new() { ConfigKey = "ActivityType2", ConfigMd5 = "md5-b", },
@@ -177,7 +176,7 @@ public sealed class GameUserSessionTests
             var controller = CreateController(db, 8009);
 
             var request = MakeLogin(8009);
-            request.ConfigEntries = new List<GameUserSessionConfigEntry>
+            request.ConfigEntries = new List<GameUserSessionConfigEntryRequest>
             {
                 new() { ConfigKey = "frame", ConfigMd5 = Md5Frame, },
             };
@@ -204,7 +203,7 @@ public sealed class GameUserSessionTests
             var controller = CreateController(db, 8010);
 
             var request = MakeLogin(8010);
-            request.ConfigEntries = new List<GameUserSessionConfigEntry>();
+            request.ConfigEntries = new List<GameUserSessionConfigEntryRequest>();
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(request)));
             var config = JsonDocument.Parse(data.GetProperty("Config").GetString()!).RootElement;
             // 首登无上行条目 = 全部生效键视为 md5 不等 → 全量下发；Enabled=false 键不下发（客户端删本地该键保持空态）

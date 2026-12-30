@@ -1,6 +1,5 @@
 using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.GameUserRank.Dto;
-using GameFrameX.Client.Api.GameUserRank.Models;
 using GameFrameX.Core.Service;
 
 namespace GameFrameX.Client.Api.GameUserRank;
@@ -270,12 +269,12 @@ public class GameUserRankController : BaseController
         return ordered;
     }
 
-    private static List<GameRankInfo> ToRankInfos(List<GameRankEntryEntity> ordered)
+    private static List<GameRankItemResponse> ToRankInfos(List<GameRankEntryEntity> ordered)
     {
-        var result = new List<GameRankInfo>();
+        var result = new List<GameRankItemResponse>();
         foreach (var row in ordered)
         {
-            result.Add(new GameRankInfo
+            result.Add(new GameRankItemResponse
             {
                 UserId = row.UserId,
                 Name = row.Name,

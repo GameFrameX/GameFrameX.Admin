@@ -4,7 +4,7 @@ namespace GameFrameX.Core.Tests.Architecture;
 
 //  / ：DTO 命名规范契约测试。规范正文：gfx-doc/decisions/2026-08-19-unified-dto-suffix-request-response.md（推翻 2026-08-17 边界×后缀矩阵后的单套规则）。
 // 五规则：R1 Dto 目录文件名=主类型名；R2 全仓单一后缀规则（输入 Request / 输出 Response，Admin/Client/Hub/Game 四 host 一致）；R3 Core.BaseInputOutput 公共类 Base 前缀；R4 禁 Req/Resp 冗余前缀；R5 Payment 渠道工程与 Client.Api/Services 禁 Result/Info/Item/Params 后缀。
-// R2 例外：// 后曾长期零例外；2026-08-27 c303 决策（RemoteConfig 命名统一）明确 LocationResponse -> Location 映射，按规范决策更新例外清单登记 RemoteConfigLocation 一条（见 LegacyViolations）。
+// R2 例外：// 后曾长期零例外；2026-08-27 c303 决策（RemoteConfig 命名统一）明确 LocationResponse -> Location 映射，按规范决策更新例外清单登记 RemoteConfigLocation；存档上传和下载共用 GameUserArchiveUserBranch（见 LegacyViolations）。
 // 第三方 webhook payload 镜像（Xsolla 嵌套 snake_case 结构、Hub.Api WebHook 目录、Google 镜像目录）按决策文档豁免清单豁免，不是例外。
 // R5 的 LegacyViolations 条目不是待清理违规，而是 Apple/Xsolla 官方 JSON 镜像类的显式豁免登记：类型名跟随第三方原始命名，双向断言同样适用（镜像类删除后须移除豁免条目）。
 // 双向断言：新增违规失败（防回潮）；例外清单出现死条目也失败（防僵尸例外，参照 baseline 清零经验）。
@@ -32,6 +32,8 @@ public sealed class DtoNamingConventionTests
         // 旧名 LocationResponse 后缀类型 -> RemoteConfigLocation（RemoteConfigResponse 的嵌套 IP 地理位置类型，
         // wire JSON 形态不变），依据 gfx-doc/decisions/2026-08-27-c303-remote-config-naming-unification.md。
         "R2|GameFrameX.Client.Api/RemoteConfig/Dto/RemoteConfigLocation.cs|RemoteConfigLocation",
+        // 上传与下载的 User 列表共享同一存档结构，双向使用由 ClientApiDtoContractTests 校验。
+        "R2|GameFrameX.Client.Api/GameUserArchive/Dto/GameUserArchiveUserBranch.cs|GameUserArchiveUserBranch",
     };
 
     // R5 扫描根目录：Payment 渠道封装工程（Apple.AppStoreServer 官方 SDK 镜像工程整体不扫）
@@ -45,6 +47,30 @@ public sealed class DtoNamingConventionTests
         "Payment/GameFrameX.Payment.Google",
         "GameFrameX.Client.Api/Services",
     };
+
+    [Fact]
+    public void ClientDtoFiles_MatchNamespaceAndExcludePersistenceSuffixes()
+    {
+        var assembly = typeof(GameFrameX.Client.Api.GameAccount.Dto.GameAccountLoginRequest).Assembly;
+        var declarations = assembly.GetTypes()
+            .Where(type => !type.IsNested && type.Namespace?.Split('.').Contains("Dto") == true)
+            .Select(type => type.FullName!)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var file in EnumerateDtoSourceFiles())
+        {
+            var path = ToRelative(file);
+            if (!path.StartsWith("GameFrameX.Client.Api/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var fullName = Path.ChangeExtension(path, null)!.Replace('/', '.');
+            Assert.True(declarations.Remove(fullName), $"文件路径与 DTO 完整类型名不一致：{path}");
+            Assert.DoesNotMatch(@"Entity(Request|Response)$", fullName);
+        }
+
+        Assert.Empty(declarations);
+    }
 
     [Fact]
     public void DtoFiles_FileNameMatchesPrimaryTypeName()
@@ -211,7 +237,7 @@ public sealed class DtoNamingConventionTests
 
         // 第三方 webhook payload 镜像：Xsolla 嵌套结构名跟随 Xsolla JSON 对象名（含 snake_case）、
         // Tapd WebHook 目录同理，不套自家后缀（决策文档 §二矩阵「第三方 SDK 镜像跟随第三方原始命名」）。
-        if (relativePath.Contains("/Integrations/Payment/Dto/XsollaWebHook", StringComparison.Ordinal)
+        if (relativePath.Contains("/Integrations/Payment/Dto/Xsolla/XsollaWebHook", StringComparison.Ordinal)
             || relativePath.Contains("Hub.Api/Dto/WebHook/", StringComparison.Ordinal))
         {
             return true;

@@ -1,6 +1,5 @@
 using GameFrameX.Core.SqlSugar;
-using GameFrameX.Client.Api.GameUser.Dto;
-using GameFrameX.Client.Api.GameUserEmail.Dto;
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Core.Bootstrap;
 using System.Net;
 using System.Text;
@@ -221,16 +220,16 @@ public sealed class DeviceLoginHttpTests
             var access = await server.Services.GetRequiredService<ClientApiTokenIssuer>()
                 .IssueAsync(owner, "Email", database.TestApplication.Id);
             var bearer = "Bearer " + access.Token;
-            Confirm(await Post("EmailReset", new GameUserResetEntityRequest
+            Confirm(await Post("EmailReset", new GameAccountResetPasswordRequest
             {
                 UserName = known, Code = record.Code, Password = "updated-password"
             }, bearer));
-            Confirm(await Post("LogOff", new GameUserLogOffRequest { Id = owner.Id, AccessToken = access.Token }, bearer));
-            Confirm(await Post("ReActive", new GameUserReActiveRequest { Id = owner.Id }, bearer));
+            Confirm(await Post("LogOff", new GameAccountLogOffRequest { Id = owner.Id, AccessToken = access.Token }, bearer));
+            Confirm(await Post("ReActive", new GameAccountReactivateRequest { Id = owner.Id }, bearer));
 
             Confirm(await Post("SendRegister", new GameAccountEmailCodeRequest { Email = unknown, Language = "zh" }));
             var registration = await database.MainDb.Queryable<GameUserEmailEntity>().SingleAsync(row => row.Email == unknown);
-            var verification = new GameUserMailVerifyEntityRequest { Email = unknown, Code = registration.Code };
+            var verification = new GameAccountVerifyEmailRequest { Email = unknown, Code = registration.Code };
             Confirm(await Post("VerifyCode", verification));
             var rejected = await Post("VerifyCode", verification);
             Assert.NotEqual(0, rejected.GetProperty("code").GetInt32());

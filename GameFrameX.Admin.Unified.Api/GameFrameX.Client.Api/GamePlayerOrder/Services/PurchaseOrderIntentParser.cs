@@ -26,7 +26,7 @@ public static class PurchaseOrderIntentParser
     /// <param name="request">建单请求 / Create-order request</param>
     /// <returns>规范化后的购买意图 / Normalized purchase intent</returns>
     /// <exception cref="PurchaseOrderException">请求格式非法时抛出 / Thrown when the request format is invalid</exception>
-    public static PurchaseOrderIntent Parse(CreateOrderRequest request)
+    public static PurchaseOrderIntent Parse(GamePlayerOrderCreateRequest request)
     {
         if (request.AppId <= 0)
         {

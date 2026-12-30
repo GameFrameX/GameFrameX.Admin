@@ -1,11 +1,10 @@
 using GameFrameX.Client.Api.GameUserArchive;
-using GameFrameX.Client.Api.GameUserRace.Models;
+using GameFrameX.Client.Api.GameUserRace.Dto;
 using GameFrameX.Client.Api.GameUserRace;
 using System.Reflection;
 using System.Text.Json;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Client.Api.GameUserArchive.Dto;
-using GameFrameX.Client.Api.GameUserRace.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
@@ -81,7 +80,7 @@ public sealed class GameUserRaceTests
             var controller = CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(
-                                                                                 MakeEntry(1, 4, groups: new List<RaceGroupNum>
+                                                                                 MakeEntry(1, 4, groups: new List<GameRaceGroupNumberRequest>
                                                                                  {
                                                                                      new() { GroupType = "2", GroupNum = 2, },
                                                                                      new() { GroupType = "3", GroupNum = 2, },
@@ -116,7 +115,7 @@ public sealed class GameUserRaceTests
             var controller = CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(
-                                                                                 MakeEntry(1, 5, groups: new List<RaceGroupNum> { new() { GroupType = "1", GroupNum = 2, }, }))));
+                                                                                 MakeEntry(1, 5, groups: new List<GameRaceGroupNumberRequest> { new() { GroupType = "1", GroupNum = 2, }, }))));
             var robots = data.GetProperty("Robots");
             // 客户端严格断言数量 == RobotCount，不足必须凑满
             Assert.Equal(5, robots.GetArrayLength());
@@ -192,9 +191,9 @@ public sealed class GameUserRaceTests
     }
 
     private static GameUserRaceEntryRequest MakeEntry(int raceType, long robotCount, string groupType = "5",
-        List<RaceGroupNum>? groups = null)
+        List<GameRaceGroupNumberRequest>? groups = null)
     {
-        groups ??= new List<RaceGroupNum> { new() { GroupType = groupType, GroupNum = robotCount, }, };
+        groups ??= new List<GameRaceGroupNumberRequest> { new() { GroupType = groupType, GroupNum = robotCount, }, };
         return new GameUserRaceEntryRequest
         {
             RaceType = raceType,

@@ -5,11 +5,10 @@ using System.Text.Json;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GameAccount;
-using GameFrameX.Client.Api.GameUser.Dto;
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
-using System.Text.Json.Serialization;
 using SqlSugar;
 
 namespace GameFrameX.Client.Api.Services.Auth;
@@ -37,32 +36,6 @@ public sealed class GameSessionLogin
         profiles = new ApplicationPlayerProfileService(database);
     }
     public sealed class LoginEndpoint { }
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed class LoginRequest
-    {
-        public long PackageId { get; init; }
-        public string Channel { get; init; } = string.Empty;
-        public string Provider { get; init; } = string.Empty;
-        public JsonElement Credential { get; init; }
-    }
-
-    public sealed class LoginResponse
-    {
-        public string AccountId { get; init; } = string.Empty;
-        public string AccessToken { get; init; } = string.Empty;
-        public long ExpireTime { get; init; }
-        public string ApplicationId { get; init; } = string.Empty;
-
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? SessionKeyId { get; init; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? SessionKeySecret { get; init; }
-
-        public override string ToString()
-        {
-            return nameof(LoginResponse);
-        }
-    }
     internal const string ProviderPrefix = "GameSession/";
     internal const string ConfigurationSection = "GameSessionLogin";
     private readonly ISqlSugarClient database;
@@ -77,13 +50,13 @@ public sealed class GameSessionLogin
 
     internal static void MapLogin(IEndpointRouteBuilder application)
     {
-        application.MapPost("/api/GameAccount/Login", (HttpContext context, GameSessionLogin service, LoginRequest request) =>
+        application.MapPost("/api/GameAccount/Login", (HttpContext context, GameSessionLogin service, GameAccountLoginRequest request) =>
             service.LoginAsync(context, request)).WithMetadata(new LoginEndpoint());
     }
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
-    private Task<IResult> LoginAsync(HttpContext context, LoginRequest request)
+    private Task<IResult> LoginAsync(HttpContext context, GameAccountLoginRequest request)
         => AuthenticateAsync(context, request, null);
 
     internal Task<IResult> AuthorizePlayerAsync(HttpContext context, long packageId, string channel,
@@ -94,7 +67,7 @@ public sealed class GameSessionLogin
         {
             return Task.FromResult(ClientApiEnvelope.Unauthorized());
         }
-        return AuthenticateAsync(context, new LoginRequest
+        return AuthenticateAsync(context, new GameAccountLoginRequest
         {
             PackageId = packageId,
             Channel = channel,
@@ -110,7 +83,7 @@ public sealed class GameSessionLogin
             name.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '_');
     }
 
-    private async Task<IResult> AuthenticateAsync(HttpContext context, LoginRequest request,
+    private async Task<IResult> AuthenticateAsync(HttpContext context, GameAccountLoginRequest request,
         Func<GameLoginIdentityEntity, string, Task<IResult>>? action)
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -247,7 +220,7 @@ public sealed class GameSessionLogin
                 }
                 var session = signed ? await context.RequestServices.GetRequiredService<ClientApiSessionKeyIssuer>()
                     .IssueAsync(access.ExpireTime, application, sessionKey, package) : null;
-                return ClientApiEnvelope.Success(new LoginResponse
+                return ClientApiEnvelope.Success(new GameAccountLoginResponse
                 {
                     AccountId = user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     AccessToken = access.Token,
@@ -333,7 +306,7 @@ public sealed class GameSessionLogin
             var owner = existingUserId ?? await PaymentOwnerAsync(application, payer, applicationName);
             if (owner == null)
             {
-                var account = await GameAccountController.RegisterIdentityAsync(users, new GameUserGuestRegisterEntityRequest
+                var account = await GameAccountController.RegisterIdentityAsync(users, new GameAccountGuestRegisterRequest
                 {
                     UserName = Guid.NewGuid().ToString("N"), Password = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), PackageId = package
                 }, passwords);

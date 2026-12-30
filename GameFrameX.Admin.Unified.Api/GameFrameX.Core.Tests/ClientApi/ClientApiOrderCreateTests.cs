@@ -82,7 +82,7 @@ public sealed class ClientApiOrderCreateTests
     }
 
     private static async Task<JsonElement> SubmitSignedAsync(GamePlayerOrderController controller, ClientApiTestDb database,
-        CreateOrderRequest request, string scenario)
+        GamePlayerOrderCreateRequest request, string scenario)
     {
         var context = controller.HttpContext;
         context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
@@ -106,7 +106,7 @@ public sealed class ClientApiOrderCreateTests
         JsonElement response = default;
         var middleware = new SignatureValidationMiddleware(async current =>
         {
-            var body = await JsonSerializer.DeserializeAsync<CreateOrderRequest>(current.Request.Body);
+            var body = await JsonSerializer.DeserializeAsync<GamePlayerOrderCreateRequest>(current.Request.Body);
             response = ClientApiResultReader.Read(await controller.Create(body!));
         });
         using (var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(payload)))

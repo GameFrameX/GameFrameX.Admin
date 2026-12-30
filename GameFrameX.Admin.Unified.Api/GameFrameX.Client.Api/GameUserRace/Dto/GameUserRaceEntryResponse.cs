@@ -1,5 +1,3 @@
-
-using GameFrameX.Client.Api.GameUserRace.Models;
 namespace GameFrameX.Client.Api.GameUserRace.Dto;
 
 /// <summary>
@@ -15,5 +13,5 @@ public class GameUserRaceEntryResponse
     /// <summary>
     /// 机器人列表（数量严格 == 请求 RobotCount）
     /// </summary>
-    public List<GameRaceRobotInfo> Robots { get; set; } = new();
+    public List<GameRaceRobotResponse> Robots { get; set; } = new();
 }

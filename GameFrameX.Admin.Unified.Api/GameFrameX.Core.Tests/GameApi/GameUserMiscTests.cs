@@ -23,7 +23,7 @@ public sealed class GameUserMiscTests
         {
             var controller = CreateController(db, 4001);
 
-            var result = await controller.MarkLogout(new MarkLogoutRequest { UserId = 4001, Version = "1.0.0", });
+            var result = await controller.MarkLogout(new GameUserMarkLogoutRequest { UserId = 4001, Version = "1.0.0", });
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
 
@@ -47,7 +47,7 @@ public sealed class GameUserMiscTests
             await archiveController.Upload(MakeUpload(4102, "real_two"));
 
             var controller = CreateController(db, 4002);
-            var result = await controller.RandomRobots(new RandomRobotsRequest
+            var result = await controller.RandomRobots(new GameUserRandomRobotsRequest
             {
                 UserId = 4002,
                 ExcludeUserIds = new List<long> { 4101, },

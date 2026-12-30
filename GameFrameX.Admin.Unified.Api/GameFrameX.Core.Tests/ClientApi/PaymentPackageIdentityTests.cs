@@ -1,7 +1,7 @@
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GameAccount;
-using GameFrameX.Client.Api.GameUser.Dto;
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Enum;
@@ -29,7 +29,7 @@ public sealed class PaymentPackageIdentityTests
                 new GameUserPasswordService());
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
-            var result = await controller.Register(new GameUserGuestRegisterEntityRequest
+            var result = await controller.Register(new GameAccountGuestRegisterRequest
             {
                 UserName = "guest-c108",
                 Password = "right-password",
@@ -54,7 +54,7 @@ public sealed class PaymentPackageIdentityTests
                 new GameUserPasswordService());
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
-            var result = await controller.Register(new GameUserGuestRegisterEntityRequest
+            var result = await controller.Register(new GameAccountGuestRegisterRequest
             {
                 UserName = "guest-c108",
                 Password = "right-password",

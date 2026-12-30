@@ -135,7 +135,7 @@ public sealed class ClientApiWebShopEndpointTests
             var root = ClientApiResultReader.Read(result);
             // 商品未配置游戏道具时在下单前拒绝：不提交网关、不预创建订单
             Assert.Equal((int)OrderErrorCode.WebShopNotFound, ClientApiResultReader.Code(root));
-            Assert.Contains("游戏道具", ClientApiResultReader.Message(root));
+            Assert.Equal("商品不存在", ClientApiResultReader.Message(root));
             Assert.DoesNotContain("/submit.php", handler.RequestPaths);
             Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
         }
@@ -403,11 +403,11 @@ public sealed class ClientApiWebShopEndpointTests
         {
             var controller = CreateController(db);
 
-            var result = await controller.NotifyWebShop(new GameWebShopEntityBuyNotifyRequest { OutTradeNo = "unknown-order", TradeStatus = "TRADE_SUCCESS", });
+            var result = await controller.NotifyWebShop(new GameWebShopBuyNotifyRequest { OutTradeNo = "unknown-order", TradeStatus = "TRADE_SUCCESS", });
 
             var root = ClientApiResultReader.Read(result);
             Assert.Equal((int)AreaErrorCode.AreaCannotBuy, ClientApiResultReader.Code(root));
-            Assert.Contains("联系管理员", ClientApiResultReader.Message(root));
+            Assert.Equal("当前状态不能购买", ClientApiResultReader.Message(root));
         }
     }
 
@@ -582,8 +582,8 @@ public sealed class ClientApiWebShopEndpointTests
         return WebShopTestContext.CreateController(db, handler, TimeProvider.System, intents, WebShopTestContext.CreateDispatcher(db, handler, TimeProvider.System, intents));
     }
 
-    private static GameWebShopEntityBuyRequest BuyRequest()
+    private static GameWebShopBuyRequest BuyRequest()
     {
-        return new GameWebShopEntityBuyRequest { PackageId = CommerceTestContext.PackageId, Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay", };
+        return new GameWebShopBuyRequest { PackageId = CommerceTestContext.PackageId, Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay", };
     }
 }

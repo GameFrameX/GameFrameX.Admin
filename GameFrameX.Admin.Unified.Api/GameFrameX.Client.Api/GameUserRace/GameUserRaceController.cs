@@ -1,6 +1,5 @@
 using GameFrameX.Client.Api.GameRole.Services;
 using GameFrameX.Client.Api.GameUserRace.Dto;
-using GameFrameX.Client.Api.GameUserRace.Models;
 using GameFrameX.Core.Service;
 
 namespace GameFrameX.Client.Api.GameUserRace;
@@ -44,7 +43,7 @@ public class GameUserRaceController : BaseController
         var seq = 1;
         var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-        GameRaceRobotInfo TakeNext(string groupType)
+        GameRaceRobotResponse TakeNext(string groupType)
         {
             long userId;
             string name;
@@ -69,7 +68,7 @@ public class GameUserRaceController : BaseController
             return BuildRobot(request.RaceType, groupType, round, userId, name, icon);
         }
 
-        var robots = new List<GameRaceRobotInfo>();
+        var robots = new List<GameRaceRobotResponse>();
         // ponytail: 档位数量以 RobotCount 为总上限截断、各档之和不足时按首档兜底凑满
         // （客户端严格断言数量；旧协议 GroupsNum 各档之和恒等于 RobotCount，越界组合为防御性兜底）
         foreach (var tier in request.GroupsNum)
@@ -97,10 +96,10 @@ public class GameUserRaceController : BaseController
     /// <summary>
     /// 构造单个机器人（计分制填 Score 十进制字符串，计时制填 Second 秒数，两者互斥）
     /// </summary>
-    private static GameRaceRobotInfo BuildRobot(int raceType, string groupType, long round, long userId, string name, string icon)
+    private static GameRaceRobotResponse BuildRobot(int raceType, string groupType, long round, long userId, string name, string icon)
     {
         var ability = ResolveDifficultyBase(groupType) * round;
-        var robot = new GameRaceRobotInfo
+        var robot = new GameRaceRobotResponse
         {
             UserId = userId,
             Name = name,

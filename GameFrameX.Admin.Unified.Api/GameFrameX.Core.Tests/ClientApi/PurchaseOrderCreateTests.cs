@@ -461,14 +461,14 @@ public sealed class PurchaseOrderCreateTests
             var controller = PurchaseOrderTestContext.CreateController(db, http: http);
 
             var created = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id));
-            await controller.QueryOrder(new QueryPurchaseOrderRequest
+            await controller.QueryOrder(new GamePlayerOrderQueryRequest
             {
                 PlayerId = "3001",
                 AreaId = "2001",
                 OrderId = PurchaseOrderTestContext.OrderIdOf(created),
                 PackageId = CommerceTestContext.PackageId,
             });
-            await controller.ListPendingOrders(new ListPendingPurchaseOrdersRequest
+            await controller.ListPendingOrders(new GamePlayerOrderListPendingRequest
             {
                 PlayerId = "3001",
                 AreaId = "2001",

@@ -1,6 +1,5 @@
 using GameFrameX.Foundation.Json;
 using System.Globalization;
-using GameFrameX.Client.Api.GameUserSession.Models;
 using GameFrameX.Client.Api.GameUserSession.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Service;
@@ -164,7 +163,7 @@ public class GameUserSessionController : BaseController
     /// <para>主库启用配置按键下发，运营管理面保存时自动重算内容版本号。</para>
     /// <para>"md5"/"config" 为协议小写键（客户端 ConfigModel 按 value.md5 / value.config 读取）。</para>
     /// </summary>
-    private async Task<string> BuildConfigAsync(List<Models.GameUserSessionConfigEntry>? entries, long applicationId)
+    private async Task<string> BuildConfigAsync(List<GameUserSessionConfigEntryRequest>? entries, long applicationId)
     {
         var uploaded = new Dictionary<string, string>();
         if (entries != null)

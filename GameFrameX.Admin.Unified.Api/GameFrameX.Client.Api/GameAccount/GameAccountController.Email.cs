@@ -3,8 +3,6 @@ using GameFrameX.Client.Api.GameAccount.Dto;
 using System.Security.Cryptography;
 using GameFrameX.Client.Api.Services.Auth;
 using System.Collections.Concurrent;
-using GameFrameX.Client.Api.GameUser.Dto;
-using GameFrameX.Client.Api.GameUserEmail.Dto;
 using GameFrameX.Client.Api.Services.Email;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Foundation.Extensions;
@@ -33,9 +31,9 @@ public partial class GameAccountController
 
     /// <summary>邮箱凭证只写入邮箱绑定。内部用户名和随机口令不构成第二套用户可用密码。</summary>
     [HttpPost]
-    public Task<HttpJsonResultData<GetGameUserEntityResponse>> RegisterByEmail([FromBody] RegisterByEmailRequest input)
+    public Task<HttpJsonResultData<GameAccountDetailResponse>> RegisterByEmail([FromBody] GameAccountRegisterByEmailRequest input)
     {
-        return RegisterAccountAsync(new GameUserGuestRegisterEntityRequest
+        return RegisterAccountAsync(new GameAccountGuestRegisterRequest
         {
             PackageId = input.PackageId,
             UserName = Guid.NewGuid().ToString("N"),
@@ -72,7 +70,7 @@ public partial class GameAccountController
     /// <returns></returns>
     [HttpPost]
     [ProducesResponseType(200, Type = typeof(BaseOperationAckResponse))]
-    public async Task<HttpJsonResultData<BaseOperationAckResponse>> EmailReset([FromBody] GameUserResetEntityRequest input)
+    public async Task<HttpJsonResultData<BaseOperationAckResponse>> EmailReset([FromBody] GameAccountResetPasswordRequest input)
     {
         var gameUserEntity = await PRepository.GetFirstAsync(m => m.Email == input.UserName);
         if (gameUserEntity == null)
@@ -101,8 +99,8 @@ public partial class GameAccountController
     /// <param name="input"></param>
     /// <returns></returns>
     [HttpPost]
-    [ProducesResponseType(200, Type = typeof(GetGameUserEntityResponse))]
-    public async Task<HttpJsonResultData<GetGameUserEntityResponse>> BindEmail([FromBody] BindEmailGameUserRequest input)
+    [ProducesResponseType(200, Type = typeof(GameAccountDetailResponse))]
+    public async Task<HttpJsonResultData<GameAccountDetailResponse>> BindEmail([FromBody] GameAccountBindEmailRequest input)
     {
         return await GameSessionLogin.CommitAccountAsync(PRepository.Context, async () =>
         {
@@ -110,21 +108,21 @@ public partial class GameAccountController
             var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
             if (entity == null)
             {
-                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
+                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
             }
 
             // 检查邮箱账号是否已被其他用户绑定
             var conflictingAccount = await PRepository.GetFirstAsync(u => (u.UserName == input.Email || u.Email == input.Email) && u.Id != input.UserId);
             if (conflictingAccount != null)
             {
-                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountEmailByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountEmailByOtherUser));
+                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountEmailByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountEmailByOtherUser));
             }
 
             // 验证邮箱验证码
             var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
             if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, EmailPurpose.PlayerRegisterCode))
             {
-                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
+                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
             }
 
             // 更新用户的邮箱账号信息
@@ -134,14 +132,14 @@ public partial class GameAccountController
 
             if (executeCommandAsync > 0)
             {
-                var output = entity.Adapt<GetGameUserEntityResponse>();
+                var output = entity.Adapt<GameAccountDetailResponse>();
                 output.CreatedTime = entity.CreatedTime;
 
                 output.IsGuest = IsGuest(entity);
-                return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
+                return HttpJsonResultData<GameAccountDetailResponse>.Success(output);
             }
 
-            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+            return HttpJsonResultData<GameAccountDetailResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
         }, claimsIdentifier: true);
     }
 
@@ -163,7 +161,7 @@ public partial class GameAccountController
     /// <param name="input"></param>
     /// <returns></returns>
     [HttpPost]
-    public async Task<HttpJsonResultData<BaseOperationAckResponse>> VerifyCode([FromBody] GameUserMailVerifyEntityRequest input)
+    public async Task<HttpJsonResultData<BaseOperationAckResponse>> VerifyCode([FromBody] GameAccountVerifyEmailRequest input)
     {
         var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
         if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, null))

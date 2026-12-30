@@ -73,7 +73,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                     Fill(new AppSignatureKeyEntity { ApplicationId = b.Id, Kid = "identity-b", Secret = "test-signature-b", IsEnabled = true })
                 }).ExecuteCommandAsync();
                 // 真实内部登记步骤，尚未执行 Register 的第二步认证、建档和签发。
-                var credentials = new GameFrameX.Client.Api.GameUser.Dto.GameUserGuestRegisterEntityRequest { UserName = "identity-registration", Password = "local-test-password", PackageId = _packageA };
+                var credentials = new GameFrameX.Client.Api.GameAccount.Dto.GameAccountGuestRegisterRequest { UserName = "identity-registration", Password = "local-test-password", PackageId = _packageA };
                 var passwords = new GameUserPasswordService();
                 var user = await GameAccountController.RegisterIdentityAsync(new(database), credentials, passwords);
                 var emailPassword = passwords.Hash(credentials.Password);

@@ -1,3 +1,5 @@
+using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Services;
+using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Dto;
 using System.Reflection;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;

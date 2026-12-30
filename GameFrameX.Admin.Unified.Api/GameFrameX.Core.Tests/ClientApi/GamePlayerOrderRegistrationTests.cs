@@ -1,8 +1,8 @@
+using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Services;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.SqlSugar;

@@ -1,5 +1,3 @@
-
-using GameFrameX.Client.Api.GameUserRace.Models;
 namespace GameFrameX.Client.Api.GameUserRace.Dto;
 
 /// <summary>
@@ -35,5 +33,5 @@ public class GameUserRaceEntryRequest
     /// <summary>
     /// 各难度档位的机器人数量
     /// </summary>
-    public List<RaceGroupNum> GroupsNum { get; set; } = new();
+    public List<GameRaceGroupNumberRequest> GroupsNum { get; set; } = new();
 }

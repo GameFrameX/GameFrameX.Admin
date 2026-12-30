@@ -145,7 +145,7 @@ public sealed class PurchaseOrderQueryTests
             query.PackageId = 8003;
             var detail = ClientApiResultReader.Read(await controller.QueryOrder(query));
             Assert.Equal((int)PurchaseOrderErrorCode.OrderNotFound, ClientApiResultReader.Code(detail));
-            var list = await controller.ListPendingOrders(new ListPendingPurchaseOrdersRequest
+            var list = await controller.ListPendingOrders(new GamePlayerOrderListPendingRequest
             {
                 PlayerId = query.PlayerId, AreaId = query.AreaId, PackageId = query.PackageId,
             });
@@ -189,9 +189,9 @@ public sealed class PurchaseOrderQueryTests
         }
     }
 
-    private static QueryPurchaseOrderRequest Query(string orderId, string playerId = "3001", string areaId = "2001")
+    private static GamePlayerOrderQueryRequest Query(string orderId, string playerId = "3001", string areaId = "2001")
     {
-        return new QueryPurchaseOrderRequest
+        return new GamePlayerOrderQueryRequest
         {
             PlayerId = playerId,
             AreaId = areaId,

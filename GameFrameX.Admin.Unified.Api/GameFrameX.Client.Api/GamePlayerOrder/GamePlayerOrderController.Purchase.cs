@@ -29,8 +29,8 @@ public partial class GamePlayerOrderController
     /// <param name="request">建单请求 / Create-order request</param>
     /// <returns>订单快照，或携带快照的业务拒绝信封 / Order snapshot, or a business rejection envelope carrying the snapshot</returns>
     [HttpPost]
-    [ProducesResponseType(typeof(HttpJsonResultData<CreateOrderResponse>), 200)]
-    public async Task<HttpJsonResultData<CreateOrderResponse>> Create([FromBody] CreateOrderRequest request)
+    [ProducesResponseType(typeof(HttpJsonResultData<GamePlayerOrderCreateResponse>), 200)]
+    public async Task<HttpJsonResultData<GamePlayerOrderCreateResponse>> Create([FromBody] GamePlayerOrderCreateRequest request)
     {
         var database = PRepository.AsSugarClient();
         var service = new PurchaseOrderService(database, _contractOptions, _clock);
@@ -44,18 +44,18 @@ public partial class GamePlayerOrderController
         catch (PurchaseOrderException exception)
         {
             var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
-            return HttpJsonResultData<CreateOrderResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
         }
 
         if (caller == null)
         {
-            return HttpJsonResultData<CreateOrderResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         return await CreateVerifiedAsync(database, service, caller, intent, _clock, _miniGame, _payloadProviders, _httpClientFactory);
     }
 
-    private static async Task<HttpJsonResultData<CreateOrderResponse>> CreateVerifiedAsync(ISqlSugarClient database,
+    private static async Task<HttpJsonResultData<GamePlayerOrderCreateResponse>> CreateVerifiedAsync(ISqlSugarClient database,
         PurchaseOrderService service, PurchaseOrderCaller caller, PurchaseOrderIntent intent, TimeProvider clock,
         IWeChatMiniGameOptionsProvider miniGame, IEnumerable<IPurchasePaymentPayloadProvider> providers, IHttpClientFactory clients,
         long? expectedPrice = null)
@@ -63,7 +63,7 @@ public partial class GamePlayerOrderController
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (policy == null || !policy.IsContractEnabled)
         {
-            return HttpJsonResultData<CreateOrderResponse>.Error((int)PurchaseOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(PurchaseOrderErrorCode.NotConfigured));
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PurchaseOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(PurchaseOrderErrorCode.NotConfigured));
         }
 
         GameOrderEntity order;
@@ -72,21 +72,21 @@ public partial class GamePlayerOrderController
             var item = await ResolveItemAsync(service, policy, intent);
             if (caller.WeChatPayerDigest != null && expectedPrice != item.AmountMinor)
             {
-                return HttpJsonResultData<CreateOrderResponse>.Error((int)PurchaseOrderErrorCode.InvalidRequest, ErrorLocalizer.Localize(PurchaseOrderErrorCode.InvalidRequest));
+                return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PurchaseOrderErrorCode.InvalidRequest, ErrorLocalizer.Localize(PurchaseOrderErrorCode.InvalidRequest));
             }
             order = await service.CreateAsync(policy, intent, item, caller, miniGame);
         }
         catch (PurchaseOrderException exception)
         {
             var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
-            return HttpJsonResultData<CreateOrderResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
         }
 
-        var snapshot = ToSnapshot<CreateOrderResponse>(order);
+        var snapshot = ToSnapshot<GamePlayerOrderCreateResponse>(order);
         var payable = order.Status == OrderStatusEnum.Unpaid && clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
         if (!payable)
         {
-            return HttpJsonResultData<CreateOrderResponse>.Success(snapshot);
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Success(snapshot);
         }
 
         var provider = providers.SingleOrDefault(candidate =>
@@ -97,14 +97,14 @@ public partial class GamePlayerOrderController
         if (payload == null)
         {
             // 已经持久化，返回单号供调用方核对，不能假定再次提交仍是同一单。
-            var unavailable = HttpJsonResultData<CreateOrderResponse>.Error((int)PurchaseOrderErrorCode.ChannelUnavailable, ErrorLocalizer.Localize(PurchaseOrderErrorCode.ChannelUnavailable));
+            var unavailable = HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PurchaseOrderErrorCode.ChannelUnavailable, ErrorLocalizer.Localize(PurchaseOrderErrorCode.ChannelUnavailable));
             unavailable.Data = snapshot;
             return unavailable;
         }
 
         snapshot.PayPayload = payload;
         snapshot.PayPayloadExpiresAt = order.ExpiresAt;
-        return HttpJsonResultData<CreateOrderResponse>.Success(snapshot);
+        return HttpJsonResultData<GamePlayerOrderCreateResponse>.Success(snapshot);
     }
 
     /// <summary>
@@ -117,7 +117,7 @@ public partial class GamePlayerOrderController
     /// <returns>订单快照或统一的不存在反馈 / Order snapshot or the uniform not-found response</returns>
     [HttpPost]
     [ProducesResponseType(typeof(HttpJsonResultData<PurchaseOrderSnapshotResponse>), 200)]
-    public async Task<HttpJsonResultData<PurchaseOrderSnapshotResponse>> QueryOrder([FromBody] QueryPurchaseOrderRequest request)
+    public async Task<HttpJsonResultData<PurchaseOrderSnapshotResponse>> QueryOrder([FromBody] GamePlayerOrderQueryRequest request)
     {
         var database = PRepository.AsSugarClient();
         var service = new PurchaseOrderService(database, _contractOptions, _clock);
@@ -159,7 +159,7 @@ public partial class GamePlayerOrderController
     /// <returns>一页在途订单 / One page of in-flight orders</returns>
     [HttpPost]
     [ProducesResponseType(typeof(HttpJsonResultData<PurchaseOrderPageResponse>), 200)]
-    public async Task<HttpJsonResultData<PurchaseOrderPageResponse>> ListPendingOrders([FromBody] ListPendingPurchaseOrdersRequest request)
+    public async Task<HttpJsonResultData<PurchaseOrderPageResponse>> ListPendingOrders([FromBody] GamePlayerOrderListPendingRequest request)
     {
         var database = PRepository.AsSugarClient();
         var service = new PurchaseOrderService(database, _contractOptions, _clock);

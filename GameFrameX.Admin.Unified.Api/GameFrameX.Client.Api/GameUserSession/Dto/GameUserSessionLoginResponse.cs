@@ -1,4 +1,4 @@
-using GameFrameX.Client.Api.GameUserReward.Models;
+using GameFrameX.Client.Api.GameUserReward.Dto;
 namespace GameFrameX.Client.Api.GameUserSession.Dto;
 
 /// <summary>
@@ -61,12 +61,12 @@ public class GameUserSessionLoginResponse
     /// <summary>
     /// 奖励下发（空缺省空数组；元素 Content 为内嵌 JSON，客户端二次 decode）
     /// </summary>
-    public List<GameUserRewardInfo> Rewards { get; set; } = new();
+    public List<GameUserRewardResponse> Rewards { get; set; } = new();
 
     /// <summary>
     /// 社交绑定（空缺省空数组；SocialPackage 五字段）
     /// </summary>
-    public List<Models.GameUserSessionSocialBinding> SocialBindings { get; set; } = new();
+    public List<GameUserSessionSocialBindingResponse> SocialBindings { get; set; } = new();
 
     /// <summary>
     /// 累计充值（分； 订单已到账汇总）

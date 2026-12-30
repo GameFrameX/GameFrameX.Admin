@@ -240,7 +240,7 @@ public sealed class ClientApiEndpointCoverageTests
     }
 
     /// <summary>与 Client.Api 同形：MVC 控制器加 <see cref="GameSessionLogin.Map"/>（账号登录、GamePlayer 会话端点、玩家订单会话入口）。</summary>
-    private static async Task<IHost> StartClientHost(ClientApiTestDb? database = null)
+    internal static async Task<IHost> StartClientHost(ClientApiTestDb? database = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();

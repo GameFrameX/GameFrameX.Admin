@@ -1,6 +1,6 @@
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.GameAccount;
-using GameFrameX.Client.Api.GameUser.Dto;
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Core.Enum;
@@ -20,7 +20,7 @@ public sealed class ClientApiAccountEndpointTests
             var controller = CreateController(db);
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
-            var result = await controller.Register(new GameUserGuestRegisterEntityRequest
+            var result = await controller.Register(new GameAccountGuestRegisterRequest
             {
                 UserName = "guest-c108",
                 Password = "password",
@@ -46,7 +46,7 @@ public sealed class ClientApiAccountEndpointTests
             var controller = CreateController(db);
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Register));
 
-            var result = await controller.Register(new GameUserGuestRegisterEntityRequest
+            var result = await controller.Register(new GameAccountGuestRegisterRequest
             {
                 UserName = "guest-c108",
                 Password = "password",
@@ -71,7 +71,7 @@ public sealed class ClientApiAccountEndpointTests
             var controller = CreateController(db, issuer);
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Get));
 
-            var result = await controller.Get(new QueryByIdGameUserEntityRequest
+            var result = await controller.Get(new GameAccountQueryByIdRequest
             {
                 Id = 1002,
                 AccessToken = token.Token,
@@ -94,7 +94,7 @@ public sealed class ClientApiAccountEndpointTests
             var controller = CreateController(db, issuer);
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.LogOff));
 
-            var result = await controller.LogOff(new GameUserLogOffRequest
+            var result = await controller.LogOff(new GameAccountLogOffRequest
             {
                 Id = user.Id,
                 AccessToken = token.Token,
@@ -120,7 +120,7 @@ public sealed class ClientApiAccountEndpointTests
             var controller = CreateController(db, issuer);
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.BindPhone));
 
-            var result = await controller.BindPhone(new BindPhoneGameUserRequest
+            var result = await controller.BindPhone(new GameAccountBindPhoneRequest
             {
                 UserId = user.Id,
                 Phone = "13800138000",
@@ -145,7 +145,7 @@ public sealed class ClientApiAccountEndpointTests
             var controller = CreateController(db, issuer);
             ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.BindPhone));
 
-            var bindResult = await controller.BindPhone(new BindPhoneGameUserRequest
+            var bindResult = await controller.BindPhone(new GameAccountBindPhoneRequest
             {
                 UserId = user.Id,
                 Phone = "13800138000",
@@ -153,13 +153,13 @@ public sealed class ClientApiAccountEndpointTests
             });
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(bindResult)));
 
-            var unbindPhone = await controller.Unbind(new GameUserUnbindRequest
+            var unbindPhone = await controller.Unbind(new GameAccountUnbindRequest
             {
                 Id = user.Id,
                 Type = "phone",
                 AccessToken = token.Token,
             });
-            var unbindEmail = await controller.Unbind(new GameUserUnbindRequest
+            var unbindEmail = await controller.Unbind(new GameAccountUnbindRequest
             {
                 Id = user.Id,
                 Type = "email",

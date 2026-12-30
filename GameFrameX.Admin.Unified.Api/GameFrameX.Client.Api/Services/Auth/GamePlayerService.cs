@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GamePlayer.Dto;
 using System.Security.Claims;
 using System.Globalization;
 using System.Text.Json;
@@ -59,27 +60,6 @@ public sealed class GamePlayerService
         this.keys = keys;
     }
 
-    public sealed record PlayerRequest(long PackageId, string Channel, long? PlayerId);
-
-    /// <summary>改名请求：身份只来自 Bearer 会话，正文只提供分包、渠道、角色与新名称。</summary>
-    public sealed record ChangeNameRequest(long PackageId, string Channel, long PlayerId, string Name);
-
-    /// <summary>角色列表成功响应的 data。</summary>
-    public sealed record PlayerListResponse(string AccountId, string AreaId, string[] PlayerIds);
-
-    /// <summary>角色注册成功响应的 data。</summary>
-    public sealed record PlayerRegistrationResponse(string AccountId, string AreaId, string PlayerId);
-
-    /// <summary>角色登录成功响应的 data，Token 只交给游戏服握手。</summary>
-    public sealed record PlayerLoginResponse(string AccountId, string AreaId, string PlayerId, string Token);
-
-    /// <summary>角色详情成功响应的 data（Get 与 ChangeName 共用）：本人固定区服内的可登录角色，long 一律十进制字符串。</summary>
-    public sealed record PlayerDetailResponse(string AccountId, string AreaId, PlayerDetail[] Players);
-
-    /// <summary>单个角色详情；可空列原样输出 null，不补默认值。</summary>
-    public sealed record PlayerDetail(string PlayerId, string Name, int? Level, int? State, uint? Avatar, uint? AvatarFrame, bool? Gender,
-        int? CurrentLevelConfigId, string? CurrentExp, bool? IsSandbox, string LastLoginTime, string? OnlineTime);
-
     private sealed record RegistrationResponse(string AccountId, string PlayerId, string AreaId, string RequestId);
     /// <summary>改名命令请求线格式（PascalCase，沿用旧版 {PlayerId, Name}）。</summary>
     private sealed record PlayerChangeNameRequest(long PlayerId, string Name);
@@ -122,14 +102,14 @@ public sealed class GamePlayerService
         {
             if (operation == Operation.ChangeName)
             {
-                application.MapPost("/api/GamePlayer/" + operation, (HttpContext context, GamePlayerService service, ChangeNameRequest request) =>
+                application.MapPost("/api/GamePlayer/" + operation, (HttpContext context, GamePlayerService service, GamePlayerChangeNameRequest request) =>
                         service.accounts.AuthorizePlayerAsync(context, request.PackageId, request.Channel,
                             (identity, scope) => service.ExecuteAsync(identity, scope, operation, request.PlayerId, request.Name, context)))
                     .WithMetadata(new GameSessionLogin.LoginEndpoint());
                 continue;
             }
 
-            application.MapPost("/api/GamePlayer/" + operation, (HttpContext context, GamePlayerService service, PlayerRequest request) =>
+            application.MapPost("/api/GamePlayer/" + operation, (HttpContext context, GamePlayerService service, GamePlayerRequest request) =>
                     service.accounts.AuthorizePlayerAsync(context, request.PackageId, request.Channel,
                         (identity, scope) => service.ExecuteAsync(identity, scope, operation, request.PlayerId, null, context)))
                 .WithMetadata(new GameSessionLogin.LoginEndpoint());
@@ -186,21 +166,21 @@ public sealed class GamePlayerService
         if (roles.Count != 0 && available.Length == 0) { return ClientApiEnvelope.Rejected(StatusCodes.Status409Conflict, GameRoleErrorCode.RoleBanned); }
         if (operation == Operation.List)
         {
-            return ClientApiEnvelope.Success(new PlayerListResponse(account.ToString(), areaId.ToString(),
+            return ClientApiEnvelope.Success(new GamePlayerListResponse(account.ToString(), areaId.ToString(),
                 available.Select(role => role.Id.ToString()).ToArray()));
         }
         if (operation == Operation.Register)
         {
             var player = available.FirstOrDefault() ?? await RegisterAsync(identity, scope, area, context.RequestAborted);
             if (player == null) { return ClientApiEnvelope.Rejected(StatusCodes.Status409Conflict, CommonErrorCode.ConcurrencyConflict); }
-            return ClientApiEnvelope.Success(new PlayerRegistrationResponse(account.ToString(), areaId.ToString(), player.Id.ToString()));
+            return ClientApiEnvelope.Success(new GamePlayerRegistrationResponse(account.ToString(), areaId.ToString(), player.Id.ToString()));
         }
         if (operation == Operation.Get)
         {
             // 不指定角色时返回本人全部可登录角色；指定时只返回该角色，不在可登录集合一律 403。
             if (!requested.HasValue)
             {
-                return ClientApiEnvelope.Success(new PlayerDetailResponse(account.ToString(), areaId.ToString(),
+                return ClientApiEnvelope.Success(new GamePlayerDetailResponse(account.ToString(), areaId.ToString(),
                     available.Select(role => Detail(role)).ToArray()));
             }
             var visible = available.SingleOrDefault(row => row.Id == requested);
@@ -224,7 +204,7 @@ public sealed class GamePlayerService
         }
 
         var token = await SignAsync(identity, scope, areaId, selected.Id, Guid.NewGuid().ToString("N"));
-        return ClientApiEnvelope.Success(new PlayerLoginResponse(account.ToString(), areaId.ToString(), selected.Id.ToString(), token));
+        return ClientApiEnvelope.Success(new GamePlayerLoginResponse(account.ToString(), areaId.ToString(), selected.Id.ToString(), token));
     }
 
     /// <summary>Login / ChangeName 必须指定角色，Get 可选，List / Register 不得指定。</summary>
@@ -237,12 +217,12 @@ public sealed class GamePlayerService
 
     private static IResult DetailResult(long account, long areaId, GameRoleEntity role)
     {
-        return ClientApiEnvelope.Success(new PlayerDetailResponse(account.ToString(), areaId.ToString(), new[] { Detail(role) }));
+        return ClientApiEnvelope.Success(new GamePlayerDetailResponse(account.ToString(), areaId.ToString(), new[] { Detail(role) }));
     }
 
-    private static PlayerDetail Detail(GameRoleEntity role)
+    private static GamePlayerDetailItemResponse Detail(GameRoleEntity role)
     {
-        return new PlayerDetail(role.Id.ToString(), role.Name, role.Level, role.State, role.Avatar, role.AvatarFrame, role.Gender,
+        return new GamePlayerDetailItemResponse(role.Id.ToString(), role.Name, role.Level, role.State, role.Avatar, role.AvatarFrame, role.Gender,
             role.CurrentLevelConfigId, Decimal(role.CurrentExp), role.IsSandbox, role.LastLoginTime.ToString(), Decimal(role.OnlineTime));
     }
 

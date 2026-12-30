@@ -118,9 +118,9 @@ internal static class WebShopTestContext
     }
 
     /// <summary>按易支付 MD5 口径构造带正确签名的回调请求；overrideSign 用于伪造签名场景。</summary>
-    public static GameWebShopEntityBuyNotifyRequest SignedNotify(string outTradeNo, decimal money = 6.50m, string? overrideSign = null, string tradeStatus = "TRADE_SUCCESS", string tradeNo = "")
+    public static GameWebShopBuyNotifyRequest SignedNotify(string outTradeNo, decimal money = 6.50m, string? overrideSign = null, string tradeStatus = "TRADE_SUCCESS", string tradeNo = "")
     {
-        var request = new GameWebShopEntityBuyNotifyRequest
+        var request = new GameWebShopBuyNotifyRequest
         {
             Pid = 1001,
             TradeNo = tradeNo.Length == 0 ? "provider-" + outTradeNo : tradeNo,
@@ -137,7 +137,7 @@ internal static class WebShopTestContext
     }
 
     /// <summary>与 NotifyWebShop 验签侧同口径重建回传业务参数字典（money 用 invariant 无尾零格式，排除 sign/sign_type）。</summary>
-    public static Dictionary<string, string> SignParameters(GameWebShopEntityBuyNotifyRequest request)
+    public static Dictionary<string, string> SignParameters(GameWebShopBuyNotifyRequest request)
     {
         return new Dictionary<string, string>
         {

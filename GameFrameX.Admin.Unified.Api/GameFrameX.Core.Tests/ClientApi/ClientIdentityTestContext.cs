@@ -1,6 +1,6 @@
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.GameAccount;
-using GameFrameX.Client.Api.GameUser.Dto;
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Core.Enum;

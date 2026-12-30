@@ -20,7 +20,7 @@ public sealed class GameUserRewardTests
         {
             var controller = CreateController(db, 3001);
 
-            var result = await controller.ReceiveRewards(new ReceiveRewardsRequest
+            var result = await controller.ReceiveRewards(new GameUserRewardReceiveRequest
             {
                 UserId = 3001, Key = "survey_1001", Token = "tok-a", CheckExist = 0,
             });
@@ -28,7 +28,7 @@ public sealed class GameUserRewardTests
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
 
             // 存量查询能看到已创建记录（status=1 已领）
-            var query = await controller.GetUserRewards(new GetUserRewardsRequest
+            var query = await controller.GetUserRewards(new GameUserRewardListRequest
             {
                 UserId = 3001, RewardKeys = new List<string> { "survey_1001", "never_created", },
             });
@@ -46,8 +46,8 @@ public sealed class GameUserRewardTests
         {
             var controller = CreateController(db, 3002);
 
-            await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3002, Key = "mail_9", Token = "tok-replay", CheckExist = 0, });
-            var replay = await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3002, Key = "mail_9", Token = "tok-replay", CheckExist = 0, });
+            await controller.ReceiveRewards(new GameUserRewardReceiveRequest { UserId = 3002, Key = "mail_9", Token = "tok-replay", CheckExist = 0, });
+            var replay = await controller.ReceiveRewards(new GameUserRewardReceiveRequest { UserId = 3002, Key = "mail_9", Token = "tok-replay", CheckExist = 0, });
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(replay));
             // 同 token 重放必须同结果（客户端响应丢失重试补发本地奖励，返回 1 会丢奖）
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
@@ -61,8 +61,8 @@ public sealed class GameUserRewardTests
         {
             var controller = CreateController(db, 3003);
 
-            await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3003, Key = "op_cp_1_2", Token = "tok-first", CheckExist = 1, });
-            var second = await controller.ReceiveRewards(new ReceiveRewardsRequest { UserId = 3003, Key = "op_cp_1_2", Token = "tok-second", CheckExist = 1, });
+            await controller.ReceiveRewards(new GameUserRewardReceiveRequest { UserId = 3003, Key = "op_cp_1_2", Token = "tok-first", CheckExist = 1, });
+            var second = await controller.ReceiveRewards(new GameUserRewardReceiveRequest { UserId = 3003, Key = "op_cp_1_2", Token = "tok-second", CheckExist = 1, });
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(second));
             Assert.Equal(1, data.GetProperty("Rcode").GetInt64());
         }

@@ -1,5 +1,4 @@
 using GameFrameX.Client.Api.Services;
-using System.Text.Json.Serialization;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.Services.Auth;
@@ -15,26 +14,13 @@ namespace GameFrameX.Client.Api.GamePlayerOrder;
 
 public partial class GamePlayerOrderController
 {
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    internal sealed class PlayerOrderRequest
-    {
-        public long PackageId { get; init; }
-        public string Channel { get; init; } = string.Empty;
-        public string PlayerId { get; init; } = string.Empty;
-        public string AreaId { get; init; } = string.Empty;
-        public string? ExpectedEnvironment { get; init; }
-        public string? OrderId { get; init; }
-        public string? Cursor { get; init; }
-        public CreateOrderRequest? Order { get; init; }
-    }
-
     // 独立玩家路由只接受游戏登录会话。保留机器建单、查询和回调的原鉴权。
     internal static void MapPlayerOrders(WebApplication application)
     {
         foreach (var operation in new[] { nameof(Create), nameof(QueryOrder), nameof(ListPendingOrders) })
         {
             application.MapPost("/api/GamePlayerOrder/" + operation + "WithSession",
-                (HttpContext context, GameSessionLogin accounts, PlayerOrderRequest request) =>
+                (HttpContext context, GameSessionLogin accounts, GamePlayerOrderRequest request) =>
                     accounts.AuthorizePlayerAsync(context, request.PackageId, request.Channel,
                         (identity, scope) => ExecutePlayerOrderAsync(context, identity, scope, request, operation)))
                 .WithMetadata(new GameSessionLogin.LoginEndpoint());
@@ -42,7 +28,7 @@ public partial class GamePlayerOrderController
     }
 
     private static async Task<IResult> ExecutePlayerOrderAsync(HttpContext context, GameLoginIdentityEntity identity,
-        string loginScope, PlayerOrderRequest request, string operation)
+        string loginScope, GamePlayerOrderRequest request, string operation)
     {
         var services = context.RequestServices;
         var database = services.GetRequiredService<ISqlSugarClient>();

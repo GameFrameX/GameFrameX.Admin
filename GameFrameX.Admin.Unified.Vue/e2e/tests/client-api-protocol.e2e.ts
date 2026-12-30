@@ -65,13 +65,13 @@ test('Client.Api 旧作用域头被忽略', async ({ page }) => {
 
   const client = requireClientEnvironment();
 
-  // 1. 不带任何作用域头：业务信封 HTTP 200，业务码 0（成功）或 404（配置未命中）。
+  // 1. 不带任何作用域头：业务信封 HTTP 200，业务码 0（成功）或 CommonErrorCode.NotFound（配置未命中）。
   const accepted = await requestStartupEndpoint(page, client, {});
   expect(accepted.status).toBe(200);
   const acceptedBody = accepted.body as { code?: number };
   expect(
-    [0, 404],
-    '启动端点请求必须命中成功(0)或配置未命中(404)，不得是鉴权/服务器错误',
+    [0, 20000001],
+    '启动端点请求必须命中成功(0)或配置未命中(20000001)，不得是鉴权/服务器错误',
   ).toContain(acceptedBody?.code);
 
   // 2. 附带旧三头：结果与不带时完全一致（旧头被忽略，不参与解析、不改变结果）。

@@ -165,7 +165,7 @@ internal static class PurchaseOrderTestContext
         return controller;
     }
 
-    internal static CreateOrderRequest Create(
+    internal static GamePlayerOrderCreateRequest Create(
         long applicationId,
         string productId = "100121",
         string channel = "wechatminigame",
@@ -173,7 +173,7 @@ internal static class PurchaseOrderTestContext
         string areaId = "2001",
         string accountId = "1001")
     {
-        return new CreateOrderRequest
+        return new GamePlayerOrderCreateRequest
         {
             AppId = applicationId,
             AccountId = accountId,
@@ -185,7 +185,7 @@ internal static class PurchaseOrderTestContext
         };
     }
 
-    internal static string OrderIdOf(HttpJsonResultData<CreateOrderResponse> result)
+    internal static string OrderIdOf(HttpJsonResultData<GamePlayerOrderCreateResponse> result)
     {
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
         return data.GetProperty("OrderId").GetString()!;

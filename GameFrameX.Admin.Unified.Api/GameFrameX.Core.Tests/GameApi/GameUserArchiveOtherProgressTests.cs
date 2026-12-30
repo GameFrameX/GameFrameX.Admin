@@ -1,8 +1,7 @@
-using GameFrameX.Client.Api.GameUserArchive.Models;
+using GameFrameX.Client.Api.GameUserArchive.Dto;
 using GameFrameX.Client.Api.GameUserArchive;
 using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Entity.Business.Game;
-using GameFrameX.Client.Api.GameUserArchive.Dto;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Client.Api.Services;
 

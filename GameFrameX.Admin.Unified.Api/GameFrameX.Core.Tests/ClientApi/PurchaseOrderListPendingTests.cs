@@ -271,9 +271,9 @@ public sealed class PurchaseOrderListPendingTests
         return new PurchaseOrderContractOptions { CursorSigningKeys = { PurchaseOrderTestContext.CursorKey } };
     }
 
-    private static ListPendingPurchaseOrdersRequest List(int? limit = null, string? cursor = null, string playerId = "3001", string areaId = "2001")
+    private static GamePlayerOrderListPendingRequest List(int? limit = null, string? cursor = null, string playerId = "3001", string areaId = "2001")
     {
-        return new ListPendingPurchaseOrdersRequest
+        return new GamePlayerOrderListPendingRequest
         {
             PlayerId = playerId,
             AreaId = areaId,
@@ -283,7 +283,7 @@ public sealed class PurchaseOrderListPendingTests
         };
     }
 
-    private static async Task<PageView> PageAsync(GamePlayerOrderController controller, ListPendingPurchaseOrdersRequest request)
+    private static async Task<PageView> PageAsync(GamePlayerOrderController controller, GamePlayerOrderListPendingRequest request)
     {
         var root = ClientApiResultReader.Read(await controller.ListPendingOrders(request));
         Assert.Equal(0, ClientApiResultReader.Code(root));

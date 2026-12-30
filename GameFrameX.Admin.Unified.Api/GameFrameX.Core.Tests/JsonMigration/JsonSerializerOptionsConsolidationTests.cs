@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using GameFrameX.Client.Api.GrafanaLoki;
-using GameFrameX.Client.Api.Integrations.Payment.Dto;
+using GameFrameX.Client.Api.Integrations.Payment.Dto.Xsolla;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
 using GameFrameX.Core.Logging;
 using GameFrameX.Core.Service.PlatformCaptcha;
@@ -77,7 +77,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         new("08", "GoogleWebHookRequest.cs:16-19", "JsonSerializerOptionsProvider.FoundationCamelCase",
             static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, },
             static () => JsonSerializerOptionsProvider.FoundationCamelCase),
-        // #9 Client.Api/Integrations/Payment/Dto/XsollaWebHookRequest.cs:16-19
+        // #9 Client.Api/Integrations/Payment/Dto/Xsolla/XsollaWebHookRequest.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
         new("09", "XsollaWebHookRequest.cs:16-19", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
             static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, },

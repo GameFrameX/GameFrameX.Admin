@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Dto;
 using GameFrameX.Core.Localization.Errors;
 using System.Globalization;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
@@ -225,14 +226,14 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         });
     }
 
-    private async Task<List<WeChatPurchaseRoleOption>> RoleOptionsAsync(long userId, long applicationId)
+    private async Task<List<WeChatPurchaseRoleOptionResponse>> RoleOptionsAsync(long userId, long applicationId)
     {
         var db = _users.AsSugarClient();
         var roles = await db.Queryable<GameRoleEntity>().Where(role => role.UserId == userId && role.IsDeleted == false &&
                                                                        SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == role.AreaId && area.ApplicationId == applicationId &&
                                                                                                                             area.IsDeleted == false && area.IsEnabled == true).Any()).OrderBy(role => role.Id).ToListAsync();
         var policies = await db.Queryable<GamePurchaseOrderPolicyEntity>().Where(policy => policy.ApplicationId == applicationId).ToListAsync();
-        var result = new List<WeChatPurchaseRoleOption>();
+        var result = new List<WeChatPurchaseRoleOptionResponse>();
         foreach (var role in roles)
         {
             var policy = policies.FirstOrDefault(p => p.AreaId == role.AreaId) ?? policies.FirstOrDefault(p => p.AreaId == 0);
@@ -241,7 +242,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
                 continue;
             }
 
-            result.Add(new WeChatPurchaseRoleOption
+            result.Add(new WeChatPurchaseRoleOptionResponse
             {
                 IsSandbox = role.IsSandbox, PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
                 AreaId = role.AreaId.ToString(CultureInfo.InvariantCulture), CatalogVersion = policy.CatalogVersion

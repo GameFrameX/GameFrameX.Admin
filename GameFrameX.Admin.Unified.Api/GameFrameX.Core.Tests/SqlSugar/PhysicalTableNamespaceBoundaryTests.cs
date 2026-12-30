@@ -85,7 +85,7 @@ public class PhysicalTableNamespaceBoundaryTests
         {
             typeof(BaseSelectPageResponse).Assembly,
             typeof(SystemAuthService).Assembly,
-            typeof(AdvertisementPangleGlobalGameEntityRequest).Assembly,
+            typeof(AdvertisementPangleGlobalGameRequest).Assembly,
             LoadAssembly("GameFrameX.Application"),
             LoadAssembly("GameFrameX.Hub.Api"),
         }.Where(assembly => assembly != null).Distinct();

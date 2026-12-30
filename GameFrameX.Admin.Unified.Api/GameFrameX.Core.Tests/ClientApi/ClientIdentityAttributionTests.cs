@@ -1,6 +1,6 @@
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GameAccount;
-using GameFrameX.Client.Api.GameUser.Dto;
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Entity.Business.Game;
@@ -18,7 +18,7 @@ public sealed class ClientIdentityAttributionTests
         {
             db.SeedUser(41, "legacy", status: GameUserStatus.Deleted);
             var controller = Create(db);
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.ReActive(new GameUserReActiveRequest { Id = 41 }));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.ReActive(new GameAccountReactivateRequest { Id = 41 }));
             Assert.Equal(GameUserStatus.Deleted, (await db.MainDb.Queryable<GameUserEntity>().FirstAsync(x => x.Id == 41)).Status);
         }
     }
@@ -30,7 +30,7 @@ public sealed class ClientIdentityAttributionTests
         {
             db.SeedUser(41, "legacy");
             var controller = Create(db);
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Register(new GameUserGuestRegisterEntityRequest { PackageId = 101, UserName = "legacy", Password = "password" }));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Register(new GameAccountGuestRegisterRequest { PackageId = 101, UserName = "legacy", Password = "password" }));
             Assert.Equal(0, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
             Assert.Equal(0, await db.MainDb.Queryable<GameAppPlayerProfileEntity>().CountAsync());
         }
@@ -118,14 +118,14 @@ public sealed class ClientIdentityAttributionTests
             var sender = new GameFrameX.Client.Api.Services.Email.EmailSender(db.MainDb, new HttpContextAccessor { HttpContext = context });
             var controller = Create(db);
             controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = context };
-            var input = new GameFrameX.Client.Api.GameUserEmail.Dto.GameUserMailVerifyEntityRequest { Email = "player@example.test", Code = "123456" };
+            var input = new GameFrameX.Client.Api.GameAccount.Dto.GameAccountVerifyEmailRequest { Email = "player@example.test", Code = "123456" };
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             Assert.True((await db.MainDb.Queryable<GameUserEmailEntity>().InSingleAsync(51)).ExpirationTime > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 202L;
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             context.Items.Clear();
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.SendRegister(new GameFrameX.Client.Api.GameUserEmail.Dto.GameAccountEmailCodeRequest { Email = "player@example.test", Language = "zh" }, sender));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.SendRegister(new GameFrameX.Client.Api.GameAccount.Dto.GameAccountEmailCodeRequest { Email = "player@example.test", Language = "zh" }, sender));
         }
     }
 

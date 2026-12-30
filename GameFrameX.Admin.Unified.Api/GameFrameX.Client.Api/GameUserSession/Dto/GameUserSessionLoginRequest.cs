@@ -73,7 +73,7 @@ public class GameUserSessionLoginRequest
     /// <summary>
     /// 配置条目清单（P0-1 回显法上行：key→md5）
     /// </summary>
-    public List<Models.GameUserSessionConfigEntry> ConfigEntries { get; set; } = new();
+    public List<GameUserSessionConfigEntryRequest> ConfigEntries { get; set; } = new();
 
     /// <summary>
     /// 请求 id（时间戳；响应配对回显，幂等由 C4 信封 mid 承载）

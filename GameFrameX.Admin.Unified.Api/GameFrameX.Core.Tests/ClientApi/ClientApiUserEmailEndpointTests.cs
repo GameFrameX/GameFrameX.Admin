@@ -1,7 +1,7 @@
 using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Application.PlayerCenter.GameUser;
-using GameFrameX.Client.Api.GameUserEmail.Dto;
+using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Client.Api.Services.Email;
 using GameFrameX.Entity.Business.Game;
 

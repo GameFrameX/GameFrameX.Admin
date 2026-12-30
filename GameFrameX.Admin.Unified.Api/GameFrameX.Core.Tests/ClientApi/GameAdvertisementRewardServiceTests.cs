@@ -343,7 +343,7 @@ public sealed class GameAdvertisementRewardServiceTests
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             var factory = new AdvertisementCallbackFactory(new IAdvertisementCallbackHandler[] { new PangleAdvertisementCallbackHandler(db.Repository<GameRoleEntity>()) });
             var controller = CreateAdvertisementController(db, options, query, handler, factory);
-            var input = new AdvertisementPangleGlobalGameEntityRequest { TransId = "PANGLE-TX", Sign = query["Sign"], Extra = "" };
+            var input = new AdvertisementPangleGlobalGameRequest { TransId = "PANGLE-TX", Sign = query["Sign"], Extra = "" };
             Assert.True(ClientApiResultReader.Read(await controller.PangleGlobalNotify(input)).GetProperty("isValid").GetBoolean());
             controller.Request.QueryString = QueryString.Create(new Dictionary<string, string?> { ["TransId"] = "PANGLE-TX", ["Sign"] = "wrong-package-key" });
             Assert.False(ClientApiResultReader.Read(await controller.PangleGlobalNotify(input)).GetProperty("isValid").GetBoolean());

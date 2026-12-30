@@ -46,9 +46,9 @@ public sealed class PurchaseOrderContractTests
         {
             var generator = provider.GetRequiredService<Swashbuckle.AspNetCore.SwaggerGen.ISchemaGenerator>();
             var repository = new Swashbuckle.AspNetCore.SwaggerGen.SchemaRepository();
-            generator.GenerateSchema(typeof(CreateOrderRequest), repository);
-            var properties = repository.Schemas[nameof(CreateOrderRequest)].Properties!;
-            Assert.Contains(nameof(CreateOrderRequest.AccountId), properties.Keys);
+            generator.GenerateSchema(typeof(GamePlayerOrderCreateRequest), repository);
+            var properties = repository.Schemas[nameof(GamePlayerOrderCreateRequest)].Properties!;
+            Assert.Contains(nameof(GamePlayerOrderCreateRequest.AccountId), properties.Keys);
         }
     }
 
@@ -89,11 +89,11 @@ public sealed class PurchaseOrderContractTests
     public void ApplicationRequiresJsonNumberAndAccountRequiresJsonString()
     {
         var wire = JsonSerializer.SerializeToNode(PurchaseOrderTestContext.Create(1), HostJson)!.AsObject();
-        wire[nameof(CreateOrderRequest.AppId)] = "1";
-        Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
-        wire[nameof(CreateOrderRequest.AppId)] = 1;
-        wire[nameof(CreateOrderRequest.AccountId)] = 1001;
-        Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
+        wire[nameof(GamePlayerOrderCreateRequest.AppId)] = "1";
+        Assert.Throws<JsonException>(() => wire.Deserialize<GamePlayerOrderCreateRequest>(HostJson));
+        wire[nameof(GamePlayerOrderCreateRequest.AppId)] = 1;
+        wire[nameof(GamePlayerOrderCreateRequest.AccountId)] = 1001;
+        Assert.Throws<JsonException>(() => wire.Deserialize<GamePlayerOrderCreateRequest>(HostJson));
     }
 
     [Theory]
@@ -106,7 +106,7 @@ public sealed class PurchaseOrderContractTests
         var wire = JsonSerializer.SerializeToNode(PurchaseOrderTestContext.Create(1), HostJson)!.AsObject();
         Assert.False(wire.ContainsKey(field));
         wire[field] = null;
-        Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
+        Assert.Throws<JsonException>(() => wire.Deserialize<GamePlayerOrderCreateRequest>(HostJson));
     }
 
     [Fact]
@@ -115,14 +115,14 @@ public sealed class PurchaseOrderContractTests
         var wire = JsonSerializer.Serialize(PurchaseOrderTestContext.Create(1), HostJson);
         Assert.Contains("\"PlayerId\":\"3001\"", wire);
         Assert.Equal(PurchaseOrderIntentParser.Parse(PurchaseOrderTestContext.Create(1)),
-            PurchaseOrderIntentParser.Parse(JsonSerializer.Deserialize<CreateOrderRequest>(wire, HostJson)!));
+            PurchaseOrderIntentParser.Parse(JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(wire, HostJson)!));
         foreach (var json in new[] { wire.Replace("\"PlayerId\"", "\"roleId\""), wire.Insert(1, "\"RoleId\":\"3001\",") })
-            { Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CreateOrderRequest>(json, HostJson)); }
+            { Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(json, HostJson)); }
         const string old = "{\"roleId\":\"3001\"}";
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PageGameOrderEntityRequest>(old, HostJson));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PageGameOrderFulfillmentEntityRequest>(old, HostJson));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<QueryPurchaseOrderRequest>(old, HostJson));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ListPendingPurchaseOrdersRequest>(old, HostJson));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderQueryRequest>(old, HostJson));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderListPendingRequest>(old, HostJson));
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public sealed class PurchaseOrderContractTests
              ""productId"":""100122"",""channel"":""wechatminigame"",
              ""packageId"":7001}";
 
-            var request = JsonSerializer.Deserialize<CreateOrderRequest>(json, HostJson)!;
+            var request = JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(json, HostJson)!;
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(request)));
 
             Assert.Equal(19800, data.GetProperty("AmountMinor").GetInt64());
@@ -259,15 +259,15 @@ public sealed class PurchaseOrderContractTests
             var controller = PurchaseOrderTestContext.CreateController(database);
             var wire = JsonSerializer.SerializeToNode(PurchaseOrderTestContext.Create(database.TestApplication.Id), HostJson)!.AsObject();
             wire["Price"] = amountMinor;
-            var request = wire.Deserialize<CreateOrderRequest>(HostJson)!;
+            var request = wire.Deserialize<GamePlayerOrderCreateRequest>(HostJson)!;
             Assert.Equal(amountMinor, request.Price);
             PurchaseOrderTestContext.OrderIdOf(await controller.Create(request));
             Assert.Equal(12800U, (await database.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Amount);
             wire["AmountMinor"] = 1;
-            Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
+            Assert.Throws<JsonException>(() => wire.Deserialize<GamePlayerOrderCreateRequest>(HostJson));
             wire.Remove("AmountMinor");
             wire["Price"] = "100";
-            Assert.Throws<JsonException>(() => wire.Deserialize<CreateOrderRequest>(HostJson));
+            Assert.Throws<JsonException>(() => wire.Deserialize<GamePlayerOrderCreateRequest>(HostJson));
         }
     }
 
@@ -278,14 +278,14 @@ public sealed class PurchaseOrderContractTests
              ""productId"":""100121"",""channel"":""wechatminigame"",
              ""amountMinor"":1,""currency"":""USD"",""grantSpec"":{""x"":1},""accountId"":""1002"",""env"":""release""}";
 
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CreateOrderRequest>(json, HostJson));
-        var publicProperties = typeof(CreateOrderRequest).GetProperties().Select(property => property.Name).ToList();
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(json, HostJson));
+        var publicProperties = typeof(GamePlayerOrderCreateRequest).GetProperties().Select(property => property.Name).ToList();
 
         Assert.DoesNotContain("AmountMinor", publicProperties);
-        Assert.Contains(nameof(CreateOrderRequest.Price), publicProperties);
+        Assert.Contains(nameof(GamePlayerOrderCreateRequest.Price), publicProperties);
         Assert.DoesNotContain("GrantSpec", publicProperties);
-        Assert.Contains(nameof(CreateOrderRequest.AccountId), publicProperties);
-        Assert.Contains(nameof(CreateOrderRequest.AppId), publicProperties);
+        Assert.Contains(nameof(GamePlayerOrderCreateRequest.AccountId), publicProperties);
+        Assert.Contains(nameof(GamePlayerOrderCreateRequest.AppId), publicProperties);
         Assert.DoesNotContain("Env", publicProperties);
     }
 

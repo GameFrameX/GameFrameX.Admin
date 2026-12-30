@@ -4,7 +4,7 @@ using GameFrameX.Client.Api.GameWebShop.Dto;
 using GameFrameX.Client.Api.GrafanaLoki;
 using GameFrameX.Client.Api.Integrations.Advertisement.Dto;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
-using GameFrameX.Client.Api.Integrations.Payment.Dto;
+using GameFrameX.Client.Api.Integrations.Payment.Dto.Xsolla;
 using GameFrameX.Email.TencentSes;
 using GameFrameX.Hub.Api.Dto.WebHook;
 using GameFrameX.Payment.Apple.AppStoreServer.Models;
@@ -303,7 +303,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
     public async Task WebShop_zlpay_QueryBindingNames_AreLockedToNotifyContract()
     {
         // zlpay（易支付口径）notify 回传为 GET query 绑定，参数名与验签字典 key（BuildNotifySignParameters）一一对应
-        await AssertQueryBindingLocked<GameWebShopEntityBuyNotifyRequest>(new Dictionary<string, string>
+        await AssertQueryBindingLocked<GameWebShopBuyNotifyRequest>(new Dictionary<string, string>
         {
             { "Pid", "pid" },
             { "TradeNo", "trade_no" },
