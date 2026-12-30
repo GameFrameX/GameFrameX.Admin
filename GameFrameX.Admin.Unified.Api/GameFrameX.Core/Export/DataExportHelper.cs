@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using MiniExcelLibs;
 
 namespace GameFrameX.Core.Export;
@@ -8,7 +9,7 @@ namespace GameFrameX.Core.Export;
 /// <remarks>
 /// 安全规则：
 /// 1) 仅输出 <see cref="BuildExcelResultAsync{T}"/> columns 白名单中、且 T 真实存在对应属性的字段；
-/// 2) 标记 <see cref="ExportSensitiveAttribute"/> 的属性即使在白名单中也强制剔除；
+/// 2) 只导出允许的标量属性，忽略和敏感标记优先于显式授权；
 /// 3) 不解析任意 SQL / 表名，仅对已查询入参的内存对象做属性投影。
 /// </remarks>
 public static class DataExportHelper
@@ -71,18 +72,55 @@ public static class DataExportHelper
         };
     }
 
-    /// <summary>
-    /// 解析有效导出列：属性必须存在且未标记敏感。
-    /// </summary>
-    private static List<ResolvedExportColumn> ResolveColumns<T>(IReadOnlyList<ExportColumnRequest> columns)
+    // 泛型静态初始化保证每种响应类型只扫描一次。列顺序和本地化表头始终取自本次请求。
+    private static class ExportMetadata<T>
     {
-        var properties = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance);
-        var byName = new Dictionary<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in properties)
+        internal static readonly FrozenDictionary<string, PropertyInfo> Properties = Build();
+
+        private static FrozenDictionary<string, PropertyInfo> Build()
         {
-            byName[property.Name] = property;
+            var type = typeof(T);
+            var policy = type.GetCustomAttribute<ExplicitExportAttribute>();
+            return type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(property => property.GetMethod?.IsPublic == true && property.GetIndexParameters().Length == 0)
+                .GroupBy(property => property.Name, StringComparer.OrdinalIgnoreCase)
+                .Where(group => group.Count() == 1)
+                .Select(group => group.Single())
+                .Where(property => IsAllowed(property, policy))
+                .ToFrozenDictionary(property => property.Name, StringComparer.OrdinalIgnoreCase);
         }
 
+        private static bool IsAllowed(PropertyInfo property, ExplicitExportAttribute? policy)
+        {
+            if (Attribute.IsDefined(property, typeof(ExportSensitiveAttribute), true)
+                || Attribute.IsDefined(property, typeof(ExportIgnoreAttribute), true)
+                || Attribute.IsDefined(property, typeof(JsonIgnoreAttribute), true))
+            {
+                return false;
+            }
+
+            if (policy != null && !Attribute.IsDefined(property, typeof(ExportableAttribute), true)
+                && !(property.DeclaringType != typeof(T) && policy.InheritedProperties.Contains(property.Name)))
+            {
+                return false;
+            }
+
+            var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+            return type.IsEnum || type == typeof(Guid) || type == typeof(DateTimeOffset)
+                || type == typeof(DateOnly) || type == typeof(TimeOnly) || type == typeof(TimeSpan)
+                || Type.GetTypeCode(type) is >= TypeCode.Boolean and <= TypeCode.String;
+        }
+    }
+
+    internal static bool HasExportableColumn<T>(IReadOnlyList<ExportColumnRequest>? columns)
+    {
+        return columns != null && columns.Any(column => column?.Field != null
+            && ExportMetadata<T>.Properties.ContainsKey(column.Field));
+    }
+
+    private static List<ResolvedExportColumn> ResolveColumns<T>(IReadOnlyList<ExportColumnRequest> columns)
+    {
+        var byName = ExportMetadata<T>.Properties;
         var resolved = new List<ResolvedExportColumn>();
         if (columns == null)
         {
@@ -100,12 +138,6 @@ public static class DataExportHelper
             if (!byName.TryGetValue(column.Field, out var property))
             {
                 // 非白名单或属性不存在：不输出。
-                continue;
-            }
-
-            if (property.GetCustomAttribute<ExportSensitiveAttribute>() != null)
-            {
-                // 敏感字段：后端强制剔除，即便前端请求。
                 continue;
             }
 

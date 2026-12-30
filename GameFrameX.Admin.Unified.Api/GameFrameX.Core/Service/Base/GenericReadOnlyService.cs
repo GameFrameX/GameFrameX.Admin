@@ -118,6 +118,12 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         maximumRows = Math.Clamp(maximumRows, 1, DataExportHelper.MaxExportRows);
         var exportQuery = ApplyOrdering(await BuildScopedPageQueryAsync(query, CrudActionRoutes.Export), query);
 
+        // 先完成应用和动作授权，过滤后没有可导出列时不查数据、不落盘。
+        if (!DataExportHelper.HasExportableColumn<TResponse>(columns))
+        {
+            return new NoContentResult();
+        }
+
         List<TResponse> rows;
         if (range == ExportRangeEnum.CurrentPage)
         {
@@ -130,7 +136,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
             rows = await exportQuery.Take(maximumRows).ToListAsync();
         }
 
-        if (rows.Count == 0 || columns == null || columns.Count == 0)
+        if (rows.Count == 0)
         {
             return new NoContentResult();
         }

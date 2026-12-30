@@ -1,3 +1,7 @@
+using GameFrameX.Application.ClientDelivery.AdvertisementReward.Dto;
+using GameFrameX.Application.ClientDelivery.ChannelDefinition.Dto;
+using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
 using GameFrameX.Core.Export;
 using Microsoft.AspNetCore.Mvc;
 using MiniExcelLibs;
@@ -53,6 +57,73 @@ public class DataExportHelperTests
 
         var fileStreamResult = Assert.IsType<FileStreamResult>(result);
         Assert.EndsWith("空.xlsx", fileStreamResult.FileDownloadName);
+    }
+
+    [Fact]
+    public async Task AutomaticExport_RejectsForbiddenAndForgedFields_AndKeepsRequestHeadersLocal()
+    {
+        var row = new AutomaticRow();
+        var first = await ReadHeaders(row, "unknown", "privateValue", "ignored", "payload", "history",
+            "hidden", "secret", "item", "amount", "name");
+        Assert.Equal(new[] { "amount", "name" }, first);
+        Assert.Equal(new[] { "NAME", "Amount" }, await ReadHeaders(row, "NAME", "Amount"));
+    }
+
+    [Fact]
+    public async Task ExplicitExport_DenialsOverridePermission_AndNewPropertiesArePrivate()
+    {
+        var headers = await ReadHeaders(new RestrictedRow(), "secret", "approved", "ignored", "hidden", "unapproved", "payload");
+        Assert.Equal("approved", Assert.Single(headers));
+    }
+
+    [Fact]
+    public async Task BusinessResponses_KeepTheirExportContracts()
+    {
+        await AssertContract(new GameOrderResponse(),
+            "Id Status Amount AreaId PlayerId AccountId Content PayChannel ProductId Channel IsSandbox AdventureSuffix OrderId SubChannel RoleRegisterTime CreatedTime");
+        await AssertContract(new GameOrderFulfillmentResponse(),
+            "OrderId Type Status PayChannel ProviderTransactionId ProductId Amount PlayerId AreaId AccountId IdempotencyKey OperatorId CreatedTime");
+        await AssertContract(new GameAdvertisementRewardResponse(),
+            "Provider TransactionId AdvertisementUnit Status RewardItem RewardAmount RoleId UserId AreaId IdempotencyKey FailureReason CreatedTime");
+        await AssertContract(new ChannelDefinitionResponse(),
+            "Id Code Name Scope PlatformCode ChannelType IsSystemLocked Description IsDefault IsEnabled CreatedTime CreatedName UpdateTime UpdatedName RowVersion");
+    }
+
+    private static async Task AssertContract<T>(T row, string expected)
+    {
+        var requested = typeof(T).GetProperties().Select(property => property.Name).ToArray();
+        Assert.Equal(expected.Split(' ').Order(), (await ReadHeaders(row, requested)).Order());
+    }
+
+    private static async Task<string[]> ReadHeaders<T>(T row, params string[] fields)
+    {
+        var columns = fields.Select(field => new ExportColumnRequest { Field = field, Header = field }).ToList();
+        var payload = await DataExportHelper.BuildExcelPayloadAsync(new[] { row }, columns, "导出契约");
+        using (var stream = new MemoryStream(payload.Bytes))
+        {
+            return Assert.Single(MiniExcel.Query(stream, true).Cast<IDictionary<string, object>>()).Keys.ToArray();
+        }
+    }
+
+    private class AutomaticRow
+    {
+        public decimal? Amount => 3;
+        public string Name => "name";
+        public string PrivateValue { private get; set; } = "private";
+        public string this[int index] => throw new InvalidOperationException();
+        public List<string> History => throw new InvalidOperationException();
+        [Exportable] public object Payload => throw new InvalidOperationException();
+        [Exportable, ExportIgnore] public string Ignored => throw new InvalidOperationException();
+        [Exportable, global::System.Text.Json.Serialization.JsonIgnore] public string Hidden => throw new InvalidOperationException();
+        [Exportable, ExportSensitive] public virtual string Secret => throw new InvalidOperationException();
+    }
+
+    [ExplicitExport]
+    private sealed class RestrictedRow : AutomaticRow
+    {
+        [Exportable] public string Approved => "visible";
+        public string Unapproved => throw new InvalidOperationException();
+        public override string Secret => throw new InvalidOperationException();
     }
 
     public class SampleRow
