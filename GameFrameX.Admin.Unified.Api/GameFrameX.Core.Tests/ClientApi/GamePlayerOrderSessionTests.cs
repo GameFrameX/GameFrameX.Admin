@@ -93,7 +93,7 @@ public sealed class GamePlayerOrderSessionTests
                 // 玩家会话 v2 签名只对两个 MVC 查询动作解析；会话入口不是 MVC 动作，关闭时落到会话入口 401，FailClosed 由中间件以「keyId 未知」拒绝。
                 var session = await fixture.SendAsync(operation, body, signature: await fixture.SessionSignatureAsync());
                 Assert.Equal(401, session.Status);
-                Assert.Equal(enforce ? SignatureValidationMiddleware.UnknownKeyIdRejectedCode : (int)AuthErrorCode.Unauthorized, session.Code);
+                Assert.Equal(enforce ? (int)TransportRejection.SigningKeyUnknown : (int)AuthErrorCode.Unauthorized, session.Code);
             }
 
             Assert.Equal(0, await fixture.CountOrdersAsync());

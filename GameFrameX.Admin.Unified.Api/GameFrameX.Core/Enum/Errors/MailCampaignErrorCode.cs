@@ -40,4 +40,40 @@ public enum MailCampaignErrorCode
     /// </summary>
     [ErrorText("邮件发布调用服务端失败", "Failed to call the server for the mail campaign")]
     ServerCallFailed = 31400006,
+
+    /// <summary>多语言标题至少需要1项</summary>
+    [ErrorText("多语言标题至少需要1项", "Provide at least one title")]
+    TitleRequired = 31400007,
+
+    /// <summary>奖励数量必须大于0</summary>
+    [ErrorText("奖励数量必须大于0", "Reward quantity must be positive")]
+    RewardQuantityInvalid = 31400008,
+
+    /// <summary>奖励明细不能为空</summary>
+    [ErrorText("奖励明细不能为空", "Reward details required")]
+    RewardsRequired = 31400009,
+
+    /// <summary>奖励明细格式错误</summary>
+    [ErrorText("奖励明细格式错误", "Invalid reward details")]
+    RewardsInvalid = 31400010,
+
+    /// <summary>奖励模板分组不存在或已禁用</summary>
+    [ErrorText("奖励模板分组不存在或已禁用", "Reward group missing or disabled")]
+    TemplateGroupUnavailable = 31400011,
+
+    /// <summary>奖励模板分组不能为空</summary>
+    [ErrorText("奖励模板分组不能为空", "Reward group required")]
+    TemplateGroupRequired = 31400012,
+
+    /// <summary>奖励模板已禁用，不能复制快照</summary>
+    [ErrorText("奖励模板已禁用，不能复制快照", "Cannot copy a disabled template")]
+    TemplateDisabled = 31400013,
+
+    /// <summary>奖励道具Id不能为空</summary>
+    [ErrorText("奖励道具Id不能为空", "Reward item ID required")]
+    RewardItemRequired = 31400014,
+
+    /// <summary>附件数量必须大于0</summary>
+    [ErrorText("附件数量必须大于0", "Attachment quantity must be positive")]
+    AttachmentQuantityInvalid = 31400015,
 }

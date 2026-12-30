@@ -14,4 +14,8 @@ public enum SystemErrorCode
     /// 平台系统邮件测试发送失败（详情见日志 reason）
     /// </summary>
     [ErrorText("平台系统邮件测试发送失败", "Platform system email test send failed")] SystemEmailTestSendFailed = 10000002,
+
+    /// <summary>动态 C# 编译失败</summary>
+    [ErrorText("动态 C# 编译失败", "Dynamic C# compilation failed")]
+    CompilationFailed = 10000003,
 }

@@ -85,7 +85,7 @@ public class ObjectStorageConfigService
             });
             if (!tran.IsSuccess)
             {
-                throw BusinessError.Oh("保存对象存储配置失败：" + (tran.ErrorException?.Message ?? tran.ErrorMessage));
+                throw BusinessError.Oh(FileErrorCode.StorageSaveFailed);
             }
         }
         finally
@@ -107,13 +107,13 @@ public class ObjectStorageConfigService
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
         if (entity == null)
         {
-            throw BusinessError.Oh("对象存储配置不存在");
+            throw BusinessError.Oh(FileErrorCode.StorageNotFound);
         }
 
         var provider = NormalizeProvider(input.Provider);
         if (!string.Equals(provider, entity.Provider, StringComparison.OrdinalIgnoreCase))
         {
-            throw BusinessError.Oh("存储提供商不可变更，如需切换请新建配置");
+            throw BusinessError.Oh(FileErrorCode.ProviderImmutable);
         }
 
         entity.PathTemplate = input.PathTemplate;
@@ -153,7 +153,7 @@ public class ObjectStorageConfigService
             });
             if (!tran.IsSuccess)
             {
-                throw BusinessError.Oh("更新对象存储配置失败：" + (tran.ErrorException?.Message ?? tran.ErrorMessage));
+                throw BusinessError.Oh(FileErrorCode.StorageUpdateFailed);
             }
         }
         finally
@@ -164,7 +164,7 @@ public class ObjectStorageConfigService
 
     protected override void PreparePageResponse(ObjectStorageConfigResponse response) => response.ConfigJson = SensitiveFieldMask.MaskValue;
 
-    protected override ObjectStorageConfigResponse MissingDetail() => throw BusinessError.Oh("对象存储配置不存在");
+    protected override ObjectStorageConfigResponse MissingDetail() => throw BusinessError.Oh(FileErrorCode.StorageNotFound);
 
     protected override Task PrepareDetailResponseAsync(ObjectStorageConfigEntity entity, ObjectStorageConfigResponse response)
     {
@@ -203,12 +203,12 @@ public class ObjectStorageConfigService
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
         if (entity == null)
         {
-            throw BusinessError.Oh("对象存储配置不存在");
+            throw BusinessError.Oh(FileErrorCode.StorageNotFound);
         }
 
         if (!_adapterFactory.TryResolve(entity.Provider, out var adapter))
         {
-            throw BusinessError.Oh("不支持的存储提供商: " + entity.Provider);
+            throw BusinessError.Oh(FileErrorCode.ProviderUnsupported);
         }
 
         var context = _adapterFactory.BuildContext(entity.Provider, ObjectStorageConfigCrypto.DecryptConfigJson(entity.Provider, entity.ConfigJson), entity.PathTemplate);
@@ -227,7 +227,7 @@ public class ObjectStorageConfigService
     {
         if (!ObjectStorageProviderRegistry.TryGet(provider, out _))
         {
-            throw BusinessError.Oh("不支持的存储提供商: " + provider);
+            throw BusinessError.Oh(FileErrorCode.ProviderUnsupported);
         }
     }
 

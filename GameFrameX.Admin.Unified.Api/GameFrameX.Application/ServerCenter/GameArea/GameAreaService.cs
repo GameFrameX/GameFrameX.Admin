@@ -273,7 +273,7 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
                 var resultData = JsonHelper.Deserialize<RespCreateDockerContainer>(content);
                 if (resultData == null || resultData.Code != 0 || string.IsNullOrWhiteSpace(resultData.Data))
                 {
-                    throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed, new { managerCode = resultData?.Code, reason = resultData?.Message });
+                    throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
                 }
 
                 entity.ServerContainerId = resultData.Data;

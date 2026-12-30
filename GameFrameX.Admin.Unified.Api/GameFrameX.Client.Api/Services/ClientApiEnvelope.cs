@@ -31,7 +31,7 @@ internal static class ClientApiEnvelope
     /// </summary>
     public static IResult Rejected(int statusCode, global::System.Enum code)
     {
-        return Results.Json(GameApiResult.Error<BaseOperationAckResponse>(code, ErrorLocalizer.Localize(code)),
+        return Results.Json(HttpJsonResultData<BaseOperationAckResponse>.Error(Convert.ToInt32(code, global::System.Globalization.CultureInfo.InvariantCulture), ErrorLocalizer.Localize(code)),
             JsonSerializerOptions.Default, statusCode: statusCode);
     }
 

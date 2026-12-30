@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Logging;
 using GameFrameX.Client.Api.Services.Email;
 using System.ComponentModel.DataAnnotations;
@@ -121,14 +122,14 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查账号是否已被其他用户绑定
         var gameUserEntity = await PRepository.GetFirstAsync(u => u.WeChatId == input.WeChatId && u.Id != input.UserId);
         if (gameUserEntity != null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountWeChatIdByOtherUser, "该WeChat账号已被其他用户绑定");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountWeChatIdByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountWeChatIdByOtherUser));
         }
 
         // 更新用户的账号信息
@@ -144,7 +145,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     /// <summary>
@@ -160,13 +161,13 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查用户是否已绑定账号
         if (string.IsNullOrEmpty(entity.WeChatId))
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindWeChat, "用户未绑定WeChat账号");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindWeChat, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindWeChat));
         }
 
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
@@ -174,7 +175,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         {
             if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword ?? string.Empty))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountOrPasswordError, ErrorLocalizer.Localize(AccountErrorCode.AccountOrPasswordError));
             }
         }
 
@@ -191,7 +192,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     #endregion
@@ -212,14 +213,14 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查账号是否已被其他用户绑定
         var gameUserEntity = await PRepository.GetFirstAsync(u => u.QqId == input.QQId && u.Id != input.UserId);
         if (gameUserEntity != null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountQQIdByOtherUser, "该WeChat账号已被其他用户绑定");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountQQIdByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountQQIdByOtherUser));
         }
 
         // 更新用户的账号信息
@@ -235,7 +236,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
 
@@ -252,13 +253,13 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查用户是否已绑定账号
         if (string.IsNullOrEmpty(entity.QqId))
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindQQ, "用户未绑定QQ账号");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindQQ, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindQQ));
         }
 
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
@@ -266,7 +267,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         {
             if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword ?? string.Empty))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountOrPasswordError, ErrorLocalizer.Localize(AccountErrorCode.AccountOrPasswordError));
             }
         }
 
@@ -283,7 +284,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     #endregion
@@ -304,14 +305,14 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查账号是否已被其他用户绑定
         var gameUserEntity = await PRepository.GetFirstAsync(u => u.FacebookId == input.FacebookId && u.Id != input.UserId);
         if (gameUserEntity != null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountFacebookIdByOtherUser, "该FaceBook账号已被其他用户绑定");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountFacebookIdByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountFacebookIdByOtherUser));
         }
 
         // 更新用户的账号信息
@@ -327,7 +328,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
 
@@ -344,13 +345,13 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查用户是否已绑定Facebook账号
         if (string.IsNullOrEmpty(entity.FacebookId))
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindFacebook, "用户未绑定FaceBook账号");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindFacebook, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindFacebook));
         }
 
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
@@ -358,7 +359,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         {
             if (!_gameUserPasswordService.Verify(input.Password, entity.EmailPassword ?? string.Empty))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountOrPasswordError, ErrorLocalizer.Localize(AccountErrorCode.AccountOrPasswordError));
             }
         }
 
@@ -375,7 +376,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     #endregion
@@ -393,21 +394,21 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var tokenValidation = await _clientApiTokenIssuer.ValidateAsync(input.AccessToken);
         if (!tokenValidation.IsValid || tokenValidation.UserId != input.UserId)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AuthErrorCode.AuthorizeInvalid, "授权无效");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
         }
 
         // 检查用户是否存在
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查手机号是否已被其他用户绑定
         var existingUser = await PRepository.GetFirstAsync(u => u.Phone == input.Phone && u.Id != input.UserId);
         if (existingUser != null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountPhoneByOtherUser, "该手机号已被其他用户绑定");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountPhoneByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountPhoneByOtherUser));
         }
 
         // 更新用户的手机号
@@ -423,7 +424,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     /// <summary>
@@ -438,7 +439,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         // 保留历史用户名登录。新注册不得用普通入口抢占邮箱标识。
         if (new EmailAddressAttribute().IsValid(input.UserName))
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(CommonErrorCode.ParameterValidationFailed, "请使用普通用户名，邮箱请走邮箱注册");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         }
         return await RegisterAccountAsync(input, null);
     }
@@ -450,11 +451,11 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         if (!PasswordLoginProvider.IsValidCredential(identifier, emailRegistration?.Password ?? input.Password) ||
             identifier != identifier.Trim())
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(CommonErrorCode.ParameterValidationFailed, "注册标识或密码格式无效");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         }
         if (!await IsLoginPackageValidAsync(input.PackageId))
         {
-            return PackageIdentityError();
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         var database = PRepository.Context;
@@ -464,12 +465,12 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             if (await PRepository.IsAnyAsync(user => user.UserName == identifier || user.Email == identifier ||
                 user.UserName == input.UserName || user.Email == input.UserName))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountExists, "账号已存在");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountExists, ErrorLocalizer.Localize(AccountErrorCode.AccountExists));
             }
             if (emailRegistration != null && !await ConsumeEmailCodeAsync(applicationId, emailRegistration.Email,
                 emailRegistration.Code, EmailPurpose.PlayerRegisterCode))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.EmailCodeNotFoundOrExpired, "验证码错误或已过期，请重新获取验证码。");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
             }
             var entity = await RegisterIdentityAsync(PRepository, input, _gameUserPasswordService, emailRegistration);
             await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
@@ -499,13 +500,13 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var tokenValidation = await _clientApiTokenIssuer.ValidateAsync(input.AccessToken);
         if (!tokenValidation.IsValid || tokenValidation.UserId != input.Id)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AuthErrorCode.AuthorizeInvalid, "授权无效");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
         }
 
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.Id);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "账号不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         var output = CreateAccountOutput(entity);
@@ -527,14 +528,14 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查谷歌账号是否已被其他用户绑定
         var existingGoogleUser = await PRepository.GetFirstAsync(u => u.AppleId == input.AppleId && u.Id != input.UserId);
         if (existingGoogleUser != null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountAppleIdByOtherUser, "该Apple账号已被其他用户绑定");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountAppleIdByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountAppleIdByOtherUser));
         }
 
         // 更新用户的谷歌账号信息
@@ -551,7 +552,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
 
@@ -568,13 +569,13 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查用户是否已绑定谷歌账号
         if (string.IsNullOrEmpty(entity.GoogleId))
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindGoogleId, "用户未绑定Apple账号");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindGoogleId, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindGoogleId));
         }
 
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
@@ -582,7 +583,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         {
             if (!_gameUserPasswordService.Verify(input.Password, entity.Password))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountOrPasswordError, ErrorLocalizer.Localize(AccountErrorCode.AccountOrPasswordError));
             }
         }
 
@@ -600,7 +601,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     #endregion
@@ -620,14 +621,14 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查谷歌账号是否已被其他用户绑定
         var existingGoogleUser = await PRepository.GetFirstAsync(u => u.GoogleId == input.GoogleId && u.Id != input.UserId);
         if (existingGoogleUser != null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountGoogleIdByOtherUser, "该谷歌账号已被其他用户绑定");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountGoogleIdByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountGoogleIdByOtherUser));
         }
 
         // 更新用户的谷歌账号信息
@@ -644,7 +645,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     /// <summary>
@@ -660,13 +661,13 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         // 检查用户是否已绑定谷歌账号
         if (string.IsNullOrEmpty(entity.GoogleId))
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindGoogleId, "用户未绑定谷歌账号");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindGoogleId, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindGoogleId));
         }
 
         // 如果提供了密码，验证密码是否正确（可选的安全验证）
@@ -674,7 +675,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         {
             if (!_gameUserPasswordService.Verify(input.Password, entity.Password))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountOrPasswordError, "密码错误");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountOrPasswordError, ErrorLocalizer.Localize(AccountErrorCode.AccountOrPasswordError));
             }
         }
 
@@ -692,7 +693,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     #endregion
@@ -709,14 +710,14 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var tokenValidation = await _clientApiTokenIssuer.ValidateAsync(input.AccessToken);
         if (!tokenValidation.IsValid || tokenValidation.UserId != input.Id)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AuthErrorCode.AuthorizeInvalid, "授权无效");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
         }
 
         // 检查用户是否存在
         var entity = await PRepository.GetFirstAsync(u => u.Id == input.Id);
         if (entity == null)
         {
-            return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         switch (input.Type)
@@ -725,7 +726,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定谷歌账号
                 if (string.IsNullOrEmpty(entity.GoogleId))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindGoogleId, "用户未绑定谷歌账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindGoogleId, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindGoogleId));
                 }
 
                 // 清除账号信息
@@ -735,7 +736,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定账号
                 if (string.IsNullOrEmpty(entity.AppleId))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindAppleId, "用户未绑定Apple账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindAppleId, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindAppleId));
                 }
 
                 // 清除账号信息
@@ -745,7 +746,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定账号
                 if (string.IsNullOrEmpty(entity.FacebookId))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindFacebookId, "用户未绑定Facebook账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindFacebookId, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindFacebookId));
                 }
 
                 // 清除账号信息
@@ -755,7 +756,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定账号
                 if (string.IsNullOrEmpty(entity.TwitterId))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindTwitterId, "用户未绑定Twitter账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindTwitterId, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindTwitterId));
                 }
 
                 // 清除账号信息
@@ -765,7 +766,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定账号
                 if (string.IsNullOrEmpty(entity.DiscordId))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindDiscordId, "用户未绑定Discord账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindDiscordId, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindDiscordId));
                 }
 
                 // 清除账号信息
@@ -775,7 +776,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定账号
                 if (string.IsNullOrEmpty(entity.WeChatId))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindWeChat, "用户未绑定WeChat账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindWeChat, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindWeChat));
                 }
 
                 // 清除账号信息
@@ -785,7 +786,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定账号
                 if (string.IsNullOrEmpty(entity.QqId))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindQQ, "用户未绑定QQ账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindQQ, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindQQ));
                 }
 
                 // 清除账号信息
@@ -795,7 +796,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定邮箱账号
                 if (string.IsNullOrEmpty(entity.Email))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindEmail, "用户未绑定邮箱账号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindEmail, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindEmail));
                 }
 
                 // 清除邮箱与邮箱独立密码（D-29：邮箱解绑并入统一 Unbind）
@@ -806,14 +807,14 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 // 检查用户是否已绑定手机号
                 if (string.IsNullOrEmpty(entity.Phone))
                 {
-                    return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNoBindPhone, "用户未绑定手机号");
+                    return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNoBindPhone, ErrorLocalizer.Localize(AccountErrorCode.AccountNoBindPhone));
                 }
 
                 // 清除手机号
                 entity.Phone = null;
                 break;
             default:
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountUnBindNotFound, "解绑类型不存在");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountUnBindNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountUnBindNotFound));
         }
 
         // 解绑语义必须写入 null（清空绑定列）；默认 ignoreAllNullColumns=true 会跳过 null 列导致解绑不落库（存量缺陷，D-29 修复）
@@ -828,7 +829,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
         }
 
-        return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+        return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     private static bool IsGuest(GameUserEntity entity)
@@ -875,10 +876,6 @@ public partial class GameAccountController : BaseController<GameUserEntity>
     private Task<bool> IsLoginPackageValidAsync(long packageId)
         => PaymentPackageScope.IsApplicationPackageAsync(PRepository.Context, HttpContext, packageId);
 
-    /// <summary>包身份不成立时的统一拒绝信封（请求体分包缺失、不可信或与应用不一致）。</summary>
-    private static HttpJsonResultData<GetGameUserEntityResponse> PackageIdentityError()
-        => GameApiResult.Error<GetGameUserEntityResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
-
     private GetGameUserEntityResponse CreateAccountOutput(GameUserEntity entity)
     {
         var output = entity.Adapt<GetGameUserEntityResponse>();
@@ -900,23 +897,23 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var tokenValidation = await _clientApiTokenIssuer.ValidateAsync(input.AccessToken);
         if (!tokenValidation.IsValid || tokenValidation.UserId != input.Id)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(AuthErrorCode.AuthorizeInvalid, "授权无效");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
         }
 
         var entity = await PRepository.GetFirstAsync(m => m.Id == input.Id);
         if (entity == null)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.AccountNotFound, "账号不存在");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         if (entity.Status == GameUserStatus.Deleted)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.AccountDeleting, "账号处于注销状态");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
         }
 
         if (entity.Status != GameUserStatus.Active)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
         }
 
         entity.Status = GameUserStatus.Deleted;
@@ -927,7 +924,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
         }
 
-        return HttpJsonResultData<BaseOperationAckResponse>.ServerError();
+        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     /// <summary>
@@ -943,12 +940,12 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var entity = await PRepository.GetFirstAsync(m => m.Id == input.Id);
         if (entity == null)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.AccountNotFound, "账号不存在");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         if (entity.Status != GameUserStatus.Deleted)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.AccountDisabled, "账号不是禁用状态");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
         }
 
         entity.Status = GameUserStatus.Active;
@@ -959,6 +956,6 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
         }
 
-        return HttpJsonResultData<BaseOperationAckResponse>.ServerError();
+        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 }

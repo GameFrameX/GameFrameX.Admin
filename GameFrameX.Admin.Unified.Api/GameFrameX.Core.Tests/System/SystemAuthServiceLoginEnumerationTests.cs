@@ -6,7 +6,7 @@ namespace GameFrameX.Core.Tests.System;
 
 /// <summary>
 /// Admin 登录账号枚举防护单测：RecordLoginFailure 计数/锁定统一响应 + EnumerationDecoyHash 诱饵合法性。
-/// <para>user null 与密码错误共用 RecordLoginFailure，响应不可区分（ErrorCode 均为 null、Message 统一）。</para>
+/// <para>user null 与密码错误共用 RecordLoginFailure，响应不可区分（错误码相同、Message 统一）。</para>
 /// <para>耗时对齐（假 Verify）属运行时行为，由代码审查 + 登录端到端验收覆盖，不在本单测度量。</para>
 /// </summary>
 public class SystemAuthServiceLoginEnumerationTests
@@ -21,7 +21,7 @@ public class SystemAuthServiceLoginEnumerationTests
     {
         var ex = Assert.Throws<BusinessException>(() => SystemAuthService.RecordLoginFailure(Unique(), Unique()));
 
-        Assert.Null(ex.ErrorCode); // 字符串消息创建，无错误码（与密码错误一致，不暴露账号存在性）
+        Assert.Equal(AccountErrorCode.AccountOrPasswordError, ex.ErrorCode);
         Assert.Equal("账号或密码错误", ex.Message);
     }
 
@@ -40,9 +40,9 @@ public class SystemAuthServiceLoginEnumerationTests
 
         // 第 MaxLoginFailCount 次（第 5 次，failCount=5 >= 5）：抛锁定提示
         var lockoutEx = Assert.Throws<BusinessException>(() => SystemAuthService.RecordLoginFailure(failKey, lockoutKey));
-        Assert.Null(lockoutEx.ErrorCode);
+        Assert.Equal(AuthErrorCode.LoginLocked, lockoutEx.ErrorCode);
         Assert.Contains("锁定", lockoutEx.Message);
-        Assert.Contains("30", lockoutEx.Message); // LockoutDuration = 30 min
+        Assert.Equal((int)AuthErrorCode.LoginLocked, lockoutEx.Code);
     }
 
     [Fact]

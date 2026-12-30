@@ -150,7 +150,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
             || target.ConfigVersion != input.TargetVersion)
             { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
         if (target.Status == OnlineConfigRolloutStatus.Dispatching)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "目标版本结果待核对" }); }
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         await EnsureSegmentSyncedAsync(target.SegmentId, applicationId);
 
         var entity = new GameOnlineConfigRolloutEntity
@@ -191,13 +191,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     {
         if (percent < OnlineRolloutSemanticMap.PublishPercentMin || percent > OnlineRolloutSemanticMap.PublishPercentMax)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                new
-                {
-                    percent,
-                    min = OnlineRolloutSemanticMap.PublishPercentMin,
-                    max = OnlineRolloutSemanticMap.PublishPercentMax,
-                });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 
@@ -208,13 +202,12 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     {
         if (!Enum.IsDefined(typeof(OnlineConfigRolloutKind), kind))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { kind, });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (!long.TryParse(configKey.Trim(), out var businessKey) || businessKey <= 0)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                new { configKey, message = "配置业务键必须是所辖配置域实体 Id（正整数）", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         await _dispatchService.EnsureSourceExistsAsync(MapToLiveOpsSource(kind), businessKey);
@@ -231,8 +224,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
 
         if (segment.SyncStatus != OnlinePlayerSegmentSyncStatus.Synced)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                new { segmentId, syncStatus = segment.SyncStatus.ToString(), message = "分群未同步 Online，请先 syncOnline 再发布灰度", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         return segment;
@@ -258,7 +250,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
             await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, operation.ApplicationId);
             if (entity.RowVersion != original.RowVersion || entity.ServerId != original.ServerId || entity.SegmentId != original.SegmentId
                 || entity.ConfigKind != original.ConfigKind || entity.ConfigKey != original.ConfigKey || entity.Status != OnlineConfigRolloutStatus.Dispatching)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "下发结果待核对，原版本已变化" }); }
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
             await RequireSourceAsync(entity.ConfigKind, entity.ConfigKey, operation.ApplicationId);
             var previous = await RequirePublishedAsync(entity, operation.ApplicationId, track: false);
             foreach (var row in previous)
@@ -368,7 +360,7 @@ public class GameOnlineConfigRolloutService : IAdminApiController
             case OnlineConfigRolloutKind.ScheduledTask:
                 return LiveOpsSourceKind.ScheduledTask;
             default:
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { kind, });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 

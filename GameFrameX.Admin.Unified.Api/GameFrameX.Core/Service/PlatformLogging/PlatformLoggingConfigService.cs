@@ -101,7 +101,7 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
                         continue;
                     }
 
-                    throw BusinessError.Oh("平台日志配置保存冲突，请重试");
+                    throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
             }
 
@@ -109,7 +109,7 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
             return;
         }
 
-        throw BusinessError.Oh("平台日志配置保存冲突，请重试");
+        throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
     }
 
     internal static PlatformLoggingConfigResponse ToOutput(PlatformLoggingSettings settings, long? updateTime)

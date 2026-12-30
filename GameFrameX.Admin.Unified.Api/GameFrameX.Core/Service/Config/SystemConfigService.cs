@@ -291,7 +291,7 @@ public class SystemConfigService : IAdminApiController
     {
         if (!string.IsNullOrWhiteSpace(code) && ProtectedConfigCodes.Contains(code))
         {
-            throw BusinessError.Oh("该平台私有配置只能通过专用页面维护");
+            throw BusinessError.Oh(PlatformConfigErrorCode.DedicatedPageRequired);
         }
     }
 }

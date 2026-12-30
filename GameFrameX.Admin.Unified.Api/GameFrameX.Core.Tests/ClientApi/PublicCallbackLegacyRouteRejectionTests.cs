@@ -135,6 +135,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
             context.Request.RouteValues["tenantId"] = 999; // c406-keep
             context.Request.RouteValues["appId"] = 888; // c406-keep
             context.Request.RouteValues["gameAppId"] = 777; // c406-keep
+            context.Response.Body = new MemoryStream();
             var invoked = false;
             var middleware = new PublicCallbackResolutionMiddleware(request =>
             {
@@ -147,6 +148,15 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
             // 缺少可验证分包时在中间件拒绝，旧作用域字段不能补齐归属。
             Assert.False(invoked);
             Assert.Equal(StatusCodes.Status404NotFound, context.Response.StatusCode);
+            context.Response.Body.Position = 0;
+            using (var document = await JsonDocument.ParseAsync(context.Response.Body))
+            {
+                var envelope = document.RootElement;
+                Assert.Equal((int)CommonErrorCode.NotFound, envelope.GetProperty("code").GetInt32());
+                Assert.Equal(GameFrameX.Core.Localization.Errors.ErrorLocalizer.Localize(CommonErrorCode.NotFound), envelope.GetProperty("message").GetString());
+                Assert.Equal(JsonValueKind.Null, envelope.GetProperty("data").ValueKind);
+                Assert.False(envelope.TryGetProperty("Code", out _));
+            }
             Assert.False(context.Items.ContainsKey(PublicCallbackRouteContext.ItemKey));
             Assert.DoesNotContain(context.Items.Keys, key => string.Equals(key?.ToString(), "TenantId", StringComparison.OrdinalIgnoreCase)); // c406-keep
             Assert.DoesNotContain(context.Items.Keys, key => string.Equals(key?.ToString(), "AppId", StringComparison.OrdinalIgnoreCase)); // c406-keep
@@ -203,8 +213,8 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                     Assert.Equal(validSignatureStatus, valid.Status);
                     if (failClosed)
                     {
-                        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, EnvelopeCode(unsigned.Text));
-                        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, EnvelopeCode(mismatched.Text));
+                        Assert.Equal((int)TransportRejection.SignatureInvalid, EnvelopeCode(unsigned.Text));
+                        Assert.Equal((int)TransportRejection.SignatureInvalid, EnvelopeCode(mismatched.Text));
                     }
                     Assert.Equal(string.Empty, valid.Text);
                 }
@@ -235,7 +245,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                 // 建单：未签名（即使带玩家 Bearer）一律被拒且不落单；FailClosed 401，其余模式 ScopeMismatch。
                 var unsignedCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", create, bearer: bearer);
                 Assert.Equal(failClosed ? 401 : 200, unsignedCreate.Status);
-                Assert.Equal(failClosed ? SignatureValidationMiddleware.SignatureRejectedCode : (int)PurchaseOrderErrorCode.ScopeMismatch, EnvelopeCode(unsignedCreate.Text));
+                Assert.Equal(failClosed ? (int)TransportRejection.SignatureInvalid : (int)PurchaseOrderErrorCode.ScopeMismatch, EnvelopeCode(unsignedCreate.Text));
                 // 会话入口形态的请求体发给签名版 Create：签名与 Bearer 俱全也因未声明字段 400（校验失败体由 MVC 校验器给出）。
                 var sessionCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", sessionShaped,
                     Signed(key, sessionShaped, "/api/GamePlayerOrder/Create"), bearer);

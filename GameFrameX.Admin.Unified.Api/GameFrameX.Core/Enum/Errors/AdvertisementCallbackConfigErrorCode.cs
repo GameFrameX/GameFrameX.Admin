@@ -22,4 +22,20 @@ public enum AdvertisementCallbackConfigErrorCode
     /// </summary>
     [ErrorText("分包不存在或未启用", "Package does not exist or is not enabled")]
     PackageNotFound = 31800003,
+
+    /// <summary>广告回调配置JSON格式错误</summary>
+    [ErrorText("广告回调配置JSON格式错误", "Invalid callback configuration JSON")]
+    InvalidJson = 31800004,
+
+    /// <summary>广告回调配置不能为空</summary>
+    [ErrorText("广告回调配置不能为空", "Callback configuration required")]
+    ConfigurationRequired = 31800005,
+
+    /// <summary>广告回调配置必须是JSON对象</summary>
+    [ErrorText("广告回调配置必须是JSON对象", "Callback configuration must be a JSON object")]
+    ObjectRequired = 31800006,
+
+    /// <summary>不支持的广告回调提供商</summary>
+    [ErrorText("广告平台只支持 TopOn、GoogleAdMob、Pangle、UnityAds", "Supported providers are TopOn, GoogleAdMob, Pangle and UnityAds")]
+    ProviderUnsupported = 31800007,
 }

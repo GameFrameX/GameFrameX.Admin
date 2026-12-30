@@ -199,7 +199,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, replayContext.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(replayContext));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(replayContext));
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 新增：拒签码分级（60102 / 60103） ====================
@@ -409,7 +409,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.UnknownKeyIdRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SigningKeyUnknown, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -433,7 +433,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.KeyDisabledOrExpiredRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SigningKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -448,7 +448,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.KeyDisabledOrExpiredRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SigningKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -461,7 +461,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -475,7 +475,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -492,7 +492,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, replay.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(replay));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(replay));
     }
 
     // ==================== 新增：v1 兼容遍历（App 域密钥环 + 常量回退） ====================
@@ -525,7 +525,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 新增：双密钥共存与灰度分流 ====================
@@ -644,7 +644,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -675,7 +675,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(SignatureValidationMiddleware.SignatureRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 新增：租约判定纯函数 ====================

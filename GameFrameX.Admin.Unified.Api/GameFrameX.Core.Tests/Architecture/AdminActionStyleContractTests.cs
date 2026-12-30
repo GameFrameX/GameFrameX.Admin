@@ -21,7 +21,7 @@ namespace GameFrameX.Core.Tests.Architecture;
 //  禁 action 路由段 Async 后缀（起方法名 Async 由 AsyncSuffixContractTests 强制，URL 段契约独立守护）
 //  禁类级 [AllowAnonymous]（匿名写可达收口； 落地后例外清零，死条目断言强制清理）
 //  declared public action 必须带 [DisplayName]（Swagger 展示名；inherit:true 继承基类的算数）
-//  服务文件裸中文 BusinessError.Oh("…") 快照（只减不增；错误抛出唯一标准 BusinessError.Oh(XxxErrorCode.X)，见规范）
+//  服务文件禁止使用纯文本抛出业务错误（错误抛出唯一标准 BusinessError.Oh(XxxErrorCode.X)，见规范）
 //  试点 GlobalDictionaryTypeService URL 冻结端到端断言（显式模板重写前后 api/globalDictionaryType/* 路由与谓词逐条一致）
 // 双向断言：新增违规失败（防回潮）；例外清单出现死条目也失败（防僵尸例外，参照 DtoNamingConventionTests 模式）。
 // 例外清单随按模块清零批次（notes.md 批次 A1→）只减不增；试点服务 GlobalDictionaryTypeService 重写完成后即从 例外移除。
@@ -100,56 +100,6 @@ public sealed class AdminActionStyleContractTests
 
     private static readonly HashSet<string> DisplayNameLegacy = new(StringComparer.Ordinal)
     {
-    };
-
-    // ============ 裸中文 BusinessError.Oh：服务文件 → 计数快照（只减不增） ============
-
-    private static readonly Dictionary<string, int> BareChineseErrorSnapshot = new(StringComparer.Ordinal)
-    {
-        { "GameFrameX.Application/Platform/DataBase/SystemDatabaseService.cs", 3 },
-        { "GameFrameX.Application/ClientDelivery/Device/GameAppDevice/GameAppDeviceService.cs", 1 },
-        { "GameFrameX.Application/ClientDelivery/Device/DeviceGroup/DeviceGroupService.cs", 1 },
-        { "GameFrameX.Application/ClientDelivery/ChannelDefinition/ChannelDefinitionManagementServiceBase.cs", 12 },
-        { "GameFrameX.Application/Platform/Const/SystemConstService.cs", 1 },
-        { "GameFrameX.Application/GmCenter/GameAntiCheatEvent/GameAntiCheatEventService.cs", 3 },
-        { "GameFrameX.Application/PlayerCenter/GamePenalty/GamePenaltyService.cs", 3 },
-        { "GameFrameX.Application/GmCenter/GameReport/GameReportService.cs", 3 },
-        { "GameFrameX.Application/ClientDelivery/ObjectStorageConfig/ObjectStorageConfigService.cs", 8 },
-        { "GameFrameX.Application/PlayerCenter/GamePenaltyAppeal/GamePenaltyAppealService.cs", 5 },
-        { "GameFrameX.Application/NoticeCenter/GameRewardTemplate/GameRewardTemplateService.cs", 8 },
-        { "GameFrameX.Application/NoticeCenter/GameMailCampaign/GameMailCampaignService.cs", 3 },
-        { "GameFrameX.Application/ClientDelivery/Security/KeyRing/KeyRingService.cs", 5 },
-        { "GameFrameX.Application/ClientDelivery/GameAppPackage/GameAppPackageService.cs", 6 },
-        { "GameFrameX.Application/Platform/Email/SystemEmailProviderService.cs", 9 },
-        { "GameFrameX.Application/ClientDelivery/LoginTicket/GameLoginTicketKey/GameLoginTicketKeyService.cs", 2 },
-        { "GameFrameX.Application/ClientDelivery/AdvertisementCallbackConfig/AdvertisementCallbackConfigService.cs", 4 },
-        { "GameFrameX.Application/CommerceCenter/GameRedeemCodeChannel/GameRedeemCodeChannelService.cs", 1 },
-        { "GameFrameX.Application/ClientDelivery/GameAppRemoteConfigMode/GameAppRemoteConfigModeService.cs", 2 },
-        { "GameFrameX.Application/ClientDelivery/GameAppReleaseVersion/GameAppReleaseVersionService.cs", 1 },
-        { "GameFrameX.Application/ClientDelivery/GameAppAssetPackageVersion/GameAppAssetPackageVersionService.cs", 1 },
-        { "GameFrameX.Application/ClientDelivery/GameAppRemoteConfigKey/GameAppRemoteConfigKeyService.cs", 5 },
-        { "GameFrameX.Application/ClientDelivery/GameAppAssetPackage/GameAppAssetPackageService.cs", 3 },
-        { "GameFrameX.Application/ClientDelivery/AppScope/AssetPackageScopeValidator.cs", 1 },
-        { "GameFrameX.Application/ClientDelivery/AppScope/PackageScopeValidator.cs", 1 },
-        { "GameFrameX.Application/ClientDelivery/GameAppVersionDefinition/GameAppVersionDefinitionService.cs", 2 },
-        { "GameFrameX.Application/ClientDelivery/GameAppRemoteConfig/GameAppRemoteConfigService.cs", 5 },
-        { "GameFrameX.Application/ClientDelivery/GameAppServerConfig/GameAppServerConfigService.cs", 3 },
-        { "GameFrameX.Core/Service/Role/RoleService.cs", 1 },
-        { "GameFrameX.Core/Service/File/FileService.cs", 7 },
-        { "GameFrameX.Core/Service/Config/SystemConfigService.cs", 1 },
-        { "GameFrameX.Core/Service/PlatformCaptcha/PlatformCaptchaConfigProvider.cs", 18 },
-        { "GameFrameX.Core/Service/PlatformCaptcha/PlatformCaptchaConfigService.cs", 2 },
-        { "GameFrameX.Core/Service/Auth/SystemAuthService.cs", 5 },
-        { "GameFrameX.Core/Service/User/UserService.cs", 1 },
-        { "GameFrameX.Core/Service/PlatformLogging/PlatformLoggingConfigProvider.cs", 9 },
-        { "GameFrameX.Core/Service/PlatformLogging/PlatformLoggingConfigService.cs", 2 },
-        { "GameFrameX.Core/Service/PlatformPasswordPolicy/PlatformPasswordPolicyConfigProvider.cs", 6 },
-        { "GameFrameX.Core/Service/PlatformPasswordPolicy/PlatformPasswordPolicyConfigService.cs", 2 },
-        { "GameFrameX.Core/Service/PlatformJwt/PlatformJwtConfigService.cs", 1 },
-        { "GameFrameX.Core/Service/PlatformJwt/PlatformJwtRuntimeProvider.cs", 12 },
-        { "GameFrameX.Core/Service/PlatformJwt/PlatformJwtTokenService.cs", 2 },
-        { "GameFrameX.Core/Service/PlatformRateLimit/PlatformRateLimitConfigProvider.cs", 7 },
-        { "GameFrameX.Core/Service/PlatformRateLimit/PlatformRateLimitConfigService.cs", 2 },
     };
 
     private static readonly Regex BareChineseErrorRegex = new(@"BusinessError\.Oh\(\s*\$?""", RegexOptions.Compiled);
@@ -288,7 +238,7 @@ public sealed class AdminActionStyleContractTests
     }
 
     [Fact]
-    public void S6_ServiceFiles_BareChineseBusinessError_SnapshotOnlyDecreases()
+    public void S6_ServiceFiles_RequireEnumBusinessErrors()
     {
         var actual = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var file in EnumerateAdminServiceSourceFiles())
@@ -301,16 +251,7 @@ public sealed class AdminActionStyleContractTests
             }
         }
 
-        var added = actual.Where(kv => !BareChineseErrorSnapshot.TryGetValue(kv.Key, out var expected) || expected != kv.Value)
-                          .Select(kv => BareChineseErrorSnapshot.TryGetValue(kv.Key, out var expected) && expected != kv.Value
-                                            ? kv.Key + ": " + expected + " -> " + kv.Value
-                                            : kv.Key + ": 0 -> " + kv.Value)
-                          .Order(StringComparer.Ordinal)
-                          .ToList();
-        Assert.True(added.Count == 0,
-                    "S6 裸中文 BusinessError.Oh(\"…\") 快照只减不增（规范 §6 错误抛出唯一标准 BusinessError.Oh(XxxErrorCode.X)；模块错误码缺项先补枚举再抛）。变化的文件:" +
-                    Environment.NewLine + string.Join(Environment.NewLine, added) +
-                    Environment.NewLine + "若为清理，请同步更新 BareChineseErrorSnapshot。");
+        Assert.Empty(actual);
     }
 
     // ============ 试点 URL 冻结：GlobalDictionaryTypeService 显式模板重写前后路由逐条一致 ============

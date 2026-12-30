@@ -40,4 +40,8 @@ public enum AreaErrorCode
     /// </summary>
     [ErrorText("当前状态不能购买", "Purchase is not allowed in the current state")]
     AreaCannotBuy = 60300006,
+
+    /// <summary>区服不存在或未配置管理地址(HttpManageUrl)</summary>
+    [ErrorText("区服不存在或未配置管理地址(HttpManageUrl)", "Server or management address not found")]
+    ManagementAddressMissing = 60300007,
 }

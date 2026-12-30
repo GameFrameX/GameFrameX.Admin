@@ -96,13 +96,13 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
 
         if (penalty.Status != PenaltyStatusEnum.Active)
         {
-            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotActive, new { penaltyId, status = penalty.Status.ToString(), });
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotActive);
         }
 
         if (penalty.ActionType == PenaltyActionTypeEnum.RestrictTrade || penalty.ActionType == PenaltyActionTypeEnum.RestrictMatch)
         {
             // 限制交易 / 限制匹配是纯落账动作（不阻断登录，也无 Online 运行时对应物），对其发联动命令会产生「已同步」错觉。
-            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyActionNotLinkable, new { penaltyId, actionType = penalty.ActionType.ToString(), });
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyActionNotLinkable);
         }
 
         var serverIds = await ResolveLinkTargetServerIdsAsync(penalty);
@@ -140,7 +140,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
                           .ToListAsync();
         if (serverIds.Count == 0)
         {
-            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyLinkTargetMissing, new { penaltyId = penalty.Id, });
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyLinkTargetMissing);
         }
 
         return serverIds;
@@ -224,7 +224,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
             default:
             {
                 // 枚举三值硬白名单之外的成员（守护测试已锁死），运行时兜底拒绝而非放行。
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { command = command.ToString(), });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
         }
     }

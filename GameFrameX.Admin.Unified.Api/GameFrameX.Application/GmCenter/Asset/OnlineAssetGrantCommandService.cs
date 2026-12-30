@@ -70,14 +70,14 @@ public class OnlineAssetGrantCommandService : IAdminApiController
         if (input.GrantItems == null || input.GrantItems.Count == 0)
         {
             // 发放必须至少携带一条明细（DTO [Required] 之外的兜底：集合空值语义）。
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "GrantItems", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         foreach (var item in input.GrantItems)
         {
             if (item == null || string.IsNullOrWhiteSpace(item.ItemOrCurrencyType) || item.Quantity <= 0)
             {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "GrantItems.ItemOrCurrencyType/Quantity", });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
         }
 
@@ -108,7 +108,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
         ValidatePlayerId(input.PlayerId);
         if (string.IsNullOrWhiteSpace(input.TransactionId))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "TransactionId", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, $"asset-revoke:{input.TransactionId}");
@@ -130,7 +130,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "Reason", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 
@@ -141,7 +141,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     {
         if (string.IsNullOrWhiteSpace(playerId))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "PlayerId", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 

@@ -94,7 +94,7 @@ public sealed class PlatformRateLimitConfigProvider
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("平台限流配置格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitInvalid).StatusCode(500);
         }
     }
 
@@ -107,7 +107,7 @@ public sealed class PlatformRateLimitConfigProvider
         var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformRateLimitConfigConstants.MaxSerializedLength)
         {
-            throw BusinessError.Oh($"平台限流配置过长，不能超过 {PlatformRateLimitConfigConstants.MaxSerializedLength} 个字符");
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitTooLong);
         }
 
         return value;
@@ -120,27 +120,27 @@ public sealed class PlatformRateLimitConfigProvider
     {
         if (settings == null)
         {
-            throw BusinessError.Oh("平台限流配置不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitRequired).StatusCode(500);
         }
 
         if (settings.Version <= 0)
         {
-            throw BusinessError.Oh("平台限流配置版本无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitVersionInvalid).StatusCode(500);
         }
 
         if (settings.PermitLimit <= 0 || settings.PermitLimit > 100000)
         {
-            throw BusinessError.Oh("平台限流请求数必须在 1 到 100000 之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.RequestLimitInvalid).StatusCode(500);
         }
 
         if (settings.WindowSeconds <= 0 || settings.WindowSeconds > 3600)
         {
-            throw BusinessError.Oh("平台限流窗口秒数必须在 1 到 3600 之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateWindowInvalid).StatusCode(500);
         }
 
         if (settings.QueueLimit < 0 || settings.QueueLimit > 100000)
         {
-            throw BusinessError.Oh("平台限流排队数必须在 0 到 100000 之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.QueueLimitInvalid).StatusCode(500);
         }
     }
 }

@@ -1,4 +1,5 @@
-using GameFrameX.Core.Result;
+using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Core.Localization.Errors;
 
 namespace GameFrameX.Core.Filter;
 
@@ -10,8 +11,8 @@ public sealed class ApplicationRuntimeRejectionFilter : IExceptionFilter
     {
         if (context.Exception is not BadHttpRequestException rejection || rejection.StatusCode is not (403 or 404)) { return; }
         var result = rejection.StatusCode == 404
-            ? GameApiResult.Error<object>(CommonErrorCode.NotFound, "不存在")
-            : GameApiResult.Error<object>(AuthErrorCode.Unauthorized, "未授权");
+            ? HttpJsonResultData<object>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound))
+            : HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized));
         context.Result = new ObjectResult(result) { StatusCode = rejection.StatusCode };
         context.ExceptionHandled = true;
     }

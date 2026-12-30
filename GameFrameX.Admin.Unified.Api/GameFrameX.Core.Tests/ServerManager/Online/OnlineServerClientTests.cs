@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Core.Extension;
 using System.Collections.Generic;
@@ -31,19 +32,14 @@ public sealed class OnlineServerClientTests : IDisposable
     private const long App100 = 100;
     private const long Area1001 = 2001;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"online_client_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
     public OnlineServerClientTests()
     {
-        // 独占 SQLite 文件，授权守卫与业务仓储均使用 main 连接。
-        var config = new ConnectionConfig
-        {
-            ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
+        // 独占 PostgreSQL 数据库，授权守卫与业务仓储均使用 main 连接。
+        var config = _postgres.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
         _db = _scopeOwner.GetConnectionScope("main");
@@ -199,10 +195,10 @@ public sealed class OnlineServerClientTests : IDisposable
     }
 
     /// <summary>
-    /// 原始协议码透出：BusinessError Message 的 errors JSON 携带 onlineCode / messageKey / requestId（前端按数字码展示与排查）。
+    /// 只返回本地化的镜像业务错误，避免暴露上游消息及追踪信息。
     /// </summary>
     [Fact]
-    public async Task PostAsync_NonZeroCode_CarriesOriginalProtocolCodeInErrors()
+    public async Task PostAsync_NonZeroCode_ExcludesUpstreamDiagnostics()
     {
         await SeedAsync();
 
@@ -212,9 +208,10 @@ public sealed class OnlineServerClientTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(async () =>
                                                                         await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, await CreateScopeAsync()));
 
-        Assert.Contains("3005", exception.Message);
-        Assert.Contains("online.scope.denied", exception.Message);
-        Assert.Contains("req-abc-123", exception.Message);
+        Assert.Equal(OnlineErrorCode.ScopeDenied, exception.ErrorCode);
+        Assert.DoesNotContain("3005", exception.Message);
+        Assert.DoesNotContain("online.scope.denied", exception.Message);
+        Assert.DoesNotContain("req-abc-123", exception.Message);
     }
 
     /// <summary>
@@ -422,9 +419,6 @@ public sealed class OnlineServerClientTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

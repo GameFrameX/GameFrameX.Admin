@@ -63,7 +63,7 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
         var now = TimerHelper.UnixTimeSeconds();
         if (oldKeyExpireTime.HasValue && oldKeyExpireTime.Value <= now)
         {
-            throw BusinessError.Oh("旧密钥到期时间必须晚于当前时间");
+            throw BusinessError.Oh(PlatformConfigErrorCode.PreviousKeyExpiryInvalid);
         }
 
         var issued = await IssueAsync(applicationId, now, now, null, remark ?? "Admin 手动轮换生成");
@@ -105,7 +105,7 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
         var now = TimerHelper.UnixTimeSeconds();
         if (expiration.HasValue && expiration.Value <= now)
         {
-            throw BusinessError.Oh("续租到期时间必须晚于当前时间");
+            throw BusinessError.Oh(PlatformConfigErrorCode.RenewalExpiryInvalid);
         }
 
         var entity = await Repository.AsQueryable().ClearFilter()
@@ -157,7 +157,7 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
-            throw BusinessError.Oh($"{_keyName}不存在");
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         }
 
         entity.IsEnabled = enabled;
@@ -171,12 +171,12 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
     {
         if (expireTime.HasValue && expireTime.Value <= now)
         {
-            throw BusinessError.Oh("密钥到期时间必须晚于当前时间");
+            throw BusinessError.Oh(PlatformConfigErrorCode.KeyExpiryInvalid);
         }
 
         if (expireTime.HasValue && expireTime.Value <= notBefore)
         {
-            throw BusinessError.Oh("密钥到期时间必须晚于生效时间");
+            throw BusinessError.Oh(PlatformConfigErrorCode.KeyExpiryBeforeActivation);
         }
     }
 }

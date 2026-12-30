@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Core.Filter;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Authorization;
@@ -182,7 +183,7 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
         httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
         // 与 MVC 业务异常使用同一 JSON 编码，避免无授权与目标不存在暴露不同的线缆表示。
         var jsonOptions = httpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
-        await httpContext.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status404NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound), (int)CommonErrorCode.NotFound), jsonOptions);
+        await httpContext.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound)), jsonOptions);
     }
 
 

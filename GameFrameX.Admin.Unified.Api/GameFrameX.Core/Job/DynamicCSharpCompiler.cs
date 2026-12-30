@@ -37,7 +37,7 @@ public static class DynamicCSharpCompiler
                 var errors = result.Diagnostics
                                    .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
                                    .Select(diagnostic => diagnostic.ToString());
-                throw BusinessError.Oh($"动态 C# 编译失败:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+                throw BusinessError.Oh(SystemErrorCode.CompilationFailed);
             }
 
             assemblyStream.Position = 0;

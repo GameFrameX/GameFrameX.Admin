@@ -1,3 +1,5 @@
+using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Core.Localization.Errors;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -990,7 +992,7 @@ public abstract class AuthorizationPipelineTestSuite
         {
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             var business = BusinessError.Oh(CommonErrorCode.NotFound);
-            var payload = AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status404NotFound, business.Message, business.Code);
+            var payload = HttpJsonResultData<object>.Error(business.Code, business.Message);
             var options = App.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
             var expected = JsonSerializer.SerializeToNode(payload, options)!;
             var actual = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -1006,7 +1008,7 @@ public abstract class AuthorizationPipelineTestSuite
         public static async Task<string> UnauthorizedResponseAsync(HttpResponseMessage response)
         {
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-            var payload = AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status401Unauthorized, "401 登录已过期，请重新登录", (int)AuthErrorCode.TokenExpired);
+            var payload = HttpJsonResultData<object>.Error((int)AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired));
             var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = global::System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
             var expected = JsonSerializer.SerializeToNode(payload, options)!;
             var actual = await response.Content.ReadFromJsonAsync<JsonElement>();

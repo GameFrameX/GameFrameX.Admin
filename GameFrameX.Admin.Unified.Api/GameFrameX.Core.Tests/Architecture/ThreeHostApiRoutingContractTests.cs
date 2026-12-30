@@ -7,7 +7,6 @@ using GameFrameX.Client.Api.GameAccount;
 using System.Reflection;
 using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.Platform.Dictionary;
-using GameFrameX.Core.Provider;
 using GameFrameX.Core.Service.Cache;
 using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Hub.Api.Controllers;
@@ -145,8 +144,6 @@ public sealed class ThreeHostApiRoutingContractTests
     {
         // Foundation 层：三 host 共用同一信封类型
         Assert.Equal(0, HttpJsonResultData<object>.Success(new object()).Code);
-        // Admin host 成功包装链路：AdminResultFilter -> AdminResultFactory.Create -> Success
-        Assert.Equal(0, AdminResultFactory.Create(new object()).Code);
         // Client / Hub / Game：成功信封直接走 Foundation Success 出口（旧三 host ResultCode 的 Ok 成员已随 统一错误码退役）
         Assert.Equal(0, HttpJsonResultData<object>.Success().Code);
         Assert.Equal(0, HttpJsonResultData<string>.Success().Code);

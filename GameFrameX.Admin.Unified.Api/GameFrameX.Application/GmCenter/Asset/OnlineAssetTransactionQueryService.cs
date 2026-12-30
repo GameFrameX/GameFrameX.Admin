@@ -46,7 +46,7 @@ public class OnlineAssetTransactionQueryService : IAdminApiController
         if (string.IsNullOrWhiteSpace(input.TransactionId))
         {
             // DTO [Required] 之外的兜底（GET 查询对象绑定不走 ApiController 自动 400）。
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "TransactionId", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "asset-transaction-detail");

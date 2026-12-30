@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Core.Const.MenuSeed;
 using System.Net;
@@ -24,7 +25,7 @@ namespace GameFrameX.Core.Tests.ServerCenter;
 
 public sealed class GameAreaProvisionServiceTests : IDisposable
 {
-    private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"gamearea-provision-{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _owner;
     private readonly SqlSugarScopeProvider _database;
     private readonly ProvisioningHandler _handler = new();
@@ -33,10 +34,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
 
     public GameAreaProvisionServiceTests()
     {
-        var configuration = new ConnectionConfig
-        {
-            ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={_databasePath}",
-        };
+        var configuration = _postgres.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(configuration);
         _owner = new SqlSugarScope(new List<ConnectionConfig> { configuration });
         _database = _owner.GetConnectionScope("main");
@@ -96,7 +94,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
         _handler.ContainerCode = 17;
         var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 }));
         Assert.Equal(60600004, exception.Code);
-        Assert.Contains("manager unavailable", exception.Message);
+        Assert.DoesNotContain("manager unavailable", exception.Message);
         Assert.False((await _authorization.For("api/gameAreaProvision/status", _service).StatusAsync(new BaseIdRequest { Id = 200 })).IsEnabled);
         Assert.Equal(0, _handler.RegistrationCount);
         _handler.ContainerCode = 0;
@@ -249,7 +247,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
         _authorization.Dispose();
         _httpClient.Dispose();
         _owner.Dispose();
-        File.Delete(_databasePath);
+        _postgres.Dispose();
     }
 
     private sealed class ProvisioningHandler : HttpMessageHandler

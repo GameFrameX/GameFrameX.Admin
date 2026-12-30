@@ -55,7 +55,7 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
                                      .AnyAsync();
         if (exists)
         {
-            throw BusinessError.Oh($"模式编码 '{modeCode}' 已存在");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
         }
     }
 
@@ -72,7 +72,7 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
                                      .AnyAsync();
         if (exists)
         {
-            throw BusinessError.Oh($"模式编码 '{modeCode}' 已存在");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
         }
     }
 }

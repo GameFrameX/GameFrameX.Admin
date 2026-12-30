@@ -31,4 +31,12 @@ public enum AuthErrorCode
     /// </summary>
     [ErrorText("签名验证失败", "Signature verification failed")]
     SignatureVerifyFailed = 20100005,
+
+    /// <summary>AccessToken不能为空</summary>
+    [ErrorText("AccessToken不能为空", "Access token required")]
+    AccessTokenRequired = 20100006,
+
+    /// <summary>登录失败次数过多，已锁定，请稍后重试</summary>
+    [ErrorText("登录失败次数过多，已锁定，请稍后重试", "Too many failed attempts. Try again later")]
+    LoginLocked = 20100007,
 }

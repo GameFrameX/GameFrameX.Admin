@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PackageVersion;
 using GameFrameX.Entity.Business.Game.Release;
 using GameFrameX.Entity.Business.Device;
@@ -43,7 +44,7 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
 
         if (gameResourceVersion == null)
         {
-            return HttpJsonResultData<AssetPackageVersionResponse>.NotFound();
+            return HttpJsonResultData<AssetPackageVersionResponse>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
         }
 
         var response = new AssetPackageVersionResponse();
@@ -75,7 +76,7 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
         var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext);
         if (request.DeviceUniqueIdentifier.IsNullOrEmpty())
         {
-            return HttpJsonResultData<DeviceRegisterResponse>.ParamError("设备唯一标识不能为空");
+            return HttpJsonResultData<DeviceRegisterResponse>.Error((int)ProtocolErrorCode.DeviceIdentifierRequired, ErrorLocalizer.Localize(ProtocolErrorCode.DeviceIdentifierRequired));
         }
 
         var hasExist = await _deviceUniqueIdentifier.GetAsync(m => m.ApplicationId == applicationId && m.DeviceUniqueIdentifier == request.DeviceUniqueIdentifier);

@@ -1,9 +1,9 @@
+using GameFrameX.Core.Localization.Errors;
 using System.Globalization;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Core.Middleware;
-using GameFrameX.Core.Result;
 using GameFrameX.Core.Service;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;
@@ -77,7 +77,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         if (packageId <= 0)
         {
             RecordRejection("缺少有效分包");
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         try
@@ -91,28 +91,28 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             // 缺少可信应用上下文按归属不可判定；分包不可信按包身份不成立。
             if (exception.StatusCode == StatusCodes.Status403Forbidden)
             {
-                return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.ScopeMismatch, "应用归属不可判定");
+                return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)PurchaseOrderErrorCode.ScopeMismatch, ErrorLocalizer.Localize(PurchaseOrderErrorCode.ScopeMismatch));
             }
 
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         var options = _optionsProvider.FindForPackage(applicationId, packageId);
         if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
             RecordRejection("微信配置缺失或无法唯一确定");
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.NotConfigured, "微信小游戏虚拟支付未配置");
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)PurchaseOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(PurchaseOrderErrorCode.NotConfigured));
         }
 
         if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 256)
         {
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(AuthErrorCode.AuthorizeInvalid, "缺少有效微信登录凭证");
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
         }
 
         var identity = await _identityClient.CodeToSessionAsync(options, request.Code, HttpContext.RequestAborted);
         if (!identity.Success || string.IsNullOrEmpty(identity.OpenId) || string.IsNullOrEmpty(identity.SessionKey))
         {
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(AuthErrorCode.AuthorizeInvalid, "微信登录校验失败");
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
         }
 
         var db = _users.AsSugarClient();
@@ -120,7 +120,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         if (weChatApplicationId is not { Length: > 0 and <= 128 })
         {
             RecordRejection("微信应用标识无效");
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(PurchaseOrderErrorCode.NotConfigured, "微信小游戏虚拟支付未配置");
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)PurchaseOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(PurchaseOrderErrorCode.NotConfigured));
         }
 
         var payer = WeChatMiniGameSignature.PayerDigest(weChatApplicationId, identity.OpenId);
@@ -162,7 +162,7 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
             if (rejection != null)
             {
                 RecordRejection(rejection);
-                return GameApiResult.Error<WeChatMiniGameLoginResponse>(AuthErrorCode.AuthorizeInvalid, "缺少独立账号证明或绑定冲突");
+                return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
             }
 
             if (binding == null)
@@ -192,17 +192,17 @@ public sealed class GamePurchaseOrderWeChatMiniGameController : BaseController
         var user = binding == null ? null : await _users.AsQueryable().FirstAsync(row => row.Id == binding.UserId);
         if (user == null)
         {
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(AccountErrorCode.AccountNotFound, "外部身份尚无可验证的登录凭证");
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         if (user.Status == GameUserStatus.Deleted)
         {
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(AccountErrorCode.AccountDeleting, "账号处于注销状态");
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
         }
 
         if (user.Status != GameUserStatus.Active)
         {
-            return GameApiResult.Error<WeChatMiniGameLoginResponse>(AccountErrorCode.AccountDisabled, "账号已被禁用");
+            return HttpJsonResultData<WeChatMiniGameLoginResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
         }
 
         var sessionKeyId = "u2-session-" + Guid.NewGuid().ToString("N");

@@ -379,7 +379,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal(CryptoEnvelopeMiddleware.EnvelopeDecryptRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal(CryptoEnvelopeMiddleware.EnvelopeDecryptRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -414,7 +414,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal(CryptoEnvelopeMiddleware.EnvelopeDecryptRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -432,7 +432,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal(CryptoEnvelopeMiddleware.EnvelopeDecryptRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -448,7 +448,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal(CryptoEnvelopeMiddleware.EnvelopeDecryptRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -471,7 +471,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal(CryptoEnvelopeMiddleware.EnvelopeDecryptRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -488,7 +488,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal(CryptoEnvelopeMiddleware.UnknownKidRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.EnvelopeKeyUnknown, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -521,7 +521,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal(CryptoEnvelopeMiddleware.KeyDisabledOrExpiredRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SessionKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -539,7 +539,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
         }, ring);
 
         Assert.False(nextCalled);
-        Assert.Equal(CryptoEnvelopeMiddleware.KeyDisabledOrExpiredRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.SessionKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 灰度门控：开关 / 无头放行 / 遗留上下文不旁路 ====================
@@ -589,7 +589,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
             return Task.CompletedTask;
         });
         Assert.False(nextCalled);
-        Assert.Equal(CryptoEnvelopeMiddleware.EnvelopeDecryptRejectedCode, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 响应侧加密：s2c 往返（双端契约） ====================

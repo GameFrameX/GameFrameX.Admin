@@ -1,3 +1,6 @@
+using GameFrameX.Core.Middleware;
+using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Core.Localization.Errors;
 using System.Net;
 using System.Threading.RateLimiting;
 using GameFrameX.Application.Platform.Job;
@@ -18,7 +21,6 @@ using GameFrameX.Core.Filter;
 using GameFrameX.Core.Hub;
 using GameFrameX.Core.Job;
 using GameFrameX.Core.Logging;
-using GameFrameX.Core.Provider;
 using GameFrameX.Core.Service.Message;
 using GameFrameX.Core.Service.PlatformRateLimit;
 using GameFrameX.Core.Service.PlatformLogging;
@@ -183,10 +185,7 @@ public class Startup
         {
             options.InvalidModelStateResponseFactory = context =>
             {
-                var errors = context.ModelState.Where(item => item.Value?.Errors.Count > 0)
-                                    .ToDictionary(item => item.Key,
-                                                  item => item.Value!.Errors.Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? error.Exception?.Message : error.ErrorMessage).ToArray());
-                return new JsonResult(AdminResultFactory.CreateError(StatusCodes.Status400BadRequest, errors, (int)CommonErrorCode.ParameterValidationFailed))
+                return new JsonResult(HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)))
                 {
                     StatusCode = StatusCodes.Status400BadRequest,
                 };

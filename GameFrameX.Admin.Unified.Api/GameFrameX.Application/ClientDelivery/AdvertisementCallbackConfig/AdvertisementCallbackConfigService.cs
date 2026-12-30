@@ -24,7 +24,6 @@ public class AdvertisementCallbackConfigService
 {
     private readonly IAdvertisementCallbackConfigSchemaProvider _schemaProvider;
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;
-    private const string SupportedProviderMessage = "广告平台只支持 TopOn、GoogleAdMob、Pangle、UnityAds";
 
     public AdvertisementCallbackConfigService(
         SqlSugarRepository<Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity> repository,
@@ -163,7 +162,7 @@ public class AdvertisementCallbackConfigService
             return string.Empty;
         }
 
-        return value.Length > 0 ? value : throw BusinessError.Oh(SupportedProviderMessage);
+        return value.Length > 0 ? value : throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ProviderUnsupported);
     }
 
     private string NormalizeConfigJson(string provider, string configJson, string? existingConfigJson)
@@ -171,12 +170,12 @@ public class AdvertisementCallbackConfigService
         var schema = _schemaProvider.GetSchema(provider);
         if (schema == null)
         {
-            throw BusinessError.Oh(SupportedProviderMessage);
+            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ProviderUnsupported);
         }
 
         if (string.IsNullOrWhiteSpace(configJson))
         {
-            throw BusinessError.Oh("广告回调配置不能为空");
+            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ConfigurationRequired);
         }
 
         JsonObject? current;
@@ -189,14 +188,14 @@ public class AdvertisementCallbackConfigService
                 existing = JsonNode.Parse(existingConfigJson) as JsonObject;
             }
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            throw BusinessError.Oh($"广告回调配置JSON格式错误: {ex.Message}");
+            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.InvalidJson);
         }
 
         if (current == null)
         {
-            throw BusinessError.Oh("广告回调配置必须是JSON对象");
+            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ObjectRequired);
         }
 
         foreach (var field in schema.Fields)
@@ -216,7 +215,7 @@ public class AdvertisementCallbackConfigService
 
             if (field.Required && IsEmpty(value))
             {
-                throw BusinessError.Oh($"{field.Label}不能为空");
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
         }
 

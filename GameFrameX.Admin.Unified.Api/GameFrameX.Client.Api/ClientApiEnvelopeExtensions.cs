@@ -22,9 +22,8 @@ public static class ClientApiEnvelopeExtensions
                 var errors = context.ModelState
                     .Where(item => item.Value?.Errors.Count > 0)
                     .ToDictionary(item => item.Key, item => item.Value!.Errors
-                        .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? error.Exception?.Message : error.ErrorMessage).ToArray());
-                var result = GameApiResult.Error<object>(CommonErrorCode.ParameterValidationFailed,
-                    ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                        .Select(error => ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)).ToArray());
+                var result = HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 result.Extras = errors;
                 return new ObjectResult(result) { StatusCode = StatusCodes.Status400BadRequest };
             };
@@ -33,7 +32,7 @@ public static class ClientApiEnvelopeExtensions
     }
 
     /// <summary>
-    /// 未处理异常统一为 500 + 信封（code = InnerError）。仅 Development 环境在 message 末尾附堆栈，其它环境不回传异常原文；
+    /// 未处理异常统一为 500 + 信封（code = InnerError）。详细异常仅记录到日志；
     /// 须挂在请求本地化之后，使 message 按请求语言本地化。
     /// </summary>
     public static IApplicationBuilder UseClientApiEnvelopeExceptionHandler(this IApplicationBuilder application)
@@ -46,13 +45,7 @@ public static class ClientApiEnvelopeExtensions
                 var services = context.RequestServices;
                 services.GetService<ILoggerFactory>()?.CreateLogger(typeof(ClientApiEnvelopeExtensions).FullName!)
                     .LogError(error, "Client.Api 未处理异常 {Method} {Path}", context.Request.Method, context.Request.Path);
-                var result = GameApiResult.Error<object>(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
-                if (error != null && services.GetRequiredService<IHostEnvironment>().IsDevelopment())
-                {
-                    var stack = error.StackTrace ?? "<no stack>";
-                    if (stack.Length > 4000) { stack = stack[..4000] + "..."; }
-                    result.Message += "\n[STACK]\n" + stack;
-                }
+                var result = HttpJsonResultData<object>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
                 await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status500InternalServerError, result);
             });
         });

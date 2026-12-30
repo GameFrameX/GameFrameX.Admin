@@ -1,3 +1,5 @@
+using GameFrameX.Core.Enum.Errors;
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.Service;
@@ -30,11 +32,12 @@ public class PackageBuildReportController : BaseController
         {
             return await _reports.ReportAsync(applicationId, input)
                 ? HttpJsonResultData<BaseOperationAckResponse>.Success()
-                : HttpJsonResultData<BaseOperationAckResponse>.Fail("未知上报类型（asset / release）");
+                : HttpJsonResultData<BaseOperationAckResponse>.Error((int)ProtocolErrorCode.ReportTypeInvalid, ErrorLocalizer.Localize(ProtocolErrorCode.ReportTypeInvalid));
         }
         catch (Exception exception) when (exception is not VersionExceptions and not BadHttpRequestException)
         {
-            return HttpJsonResultData<BaseOperationAckResponse>.Fail(exception.Message);
+            HttpContext.RequestServices.GetRequiredService<ILogger<PackageBuildReportController>>().LogError(exception, "打包上报失败");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
         }
     }
 }

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Option;
@@ -28,7 +29,7 @@ internal sealed class AuthTestHost : IDisposable
     private const long UserId = 2001L;
 
     private readonly SqlSugarScope _client;
-    private readonly List<string> _dbPaths = new();
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
 
     public AuthTestHost()
     {
@@ -109,13 +110,8 @@ internal sealed class AuthTestHost : IDisposable
 
     public void Dispose()
     {
-        foreach (var dbPath in _dbPaths)
-        {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
-        }
+        _client.Dispose();
+        _postgres.Dispose();
     }
 
     /// <summary>
@@ -160,18 +156,7 @@ internal sealed class AuthTestHost : IDisposable
 
     private DbConnectionConfig CreateConfig(string configId)
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_auth_{configId}_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
-        var config = new DbConnectionConfig
-        {
-            ConfigId = configId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            IsAutoCloseConnection = true,
-            DbSettings = new DbSettings { EnableInitDb = true, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false, },
-        };
+        var config = _postgres.BuildDbConfig(configId, false);
         SqlSugarSetup.SetDbConfig(config);
         return config;
     }

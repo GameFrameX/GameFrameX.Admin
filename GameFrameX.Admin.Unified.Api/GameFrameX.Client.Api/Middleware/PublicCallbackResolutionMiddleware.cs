@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Client.Api.Integrations.Payment;
 
@@ -27,14 +28,16 @@ public sealed class PublicCallbackResolutionMiddleware
         var result = routeResolver.Resolve(context);
         if (!result.IsSuccess)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status404NotFound, result.ErrorMessage ?? string.Empty);
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status404NotFound,
+                HttpJsonResultData<object>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound)));
             return;
         }
 
         var routeContext = result.Context;
         if (routeContext == null)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status400BadRequest, "回调路由解析失败：缺少上下文");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
+                HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)));
             return;
         }
 

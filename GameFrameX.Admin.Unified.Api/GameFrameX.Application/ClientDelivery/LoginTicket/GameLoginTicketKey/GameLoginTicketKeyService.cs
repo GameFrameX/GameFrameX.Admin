@@ -77,12 +77,12 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
         var oldKeyExpireTime = input.OldKeyExpireTime ?? now + OldKeyDefaultExpireSeconds;
         if (oldKeyExpireTime <= now)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "旧密钥退场时间必须晚于当前时间");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (oldKeyExpireTime > now + OldKeyMaxExpireSeconds)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "旧密钥退场时间不能超过 30 天");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         using (var rsa = RSA.Create(2048))
@@ -170,7 +170,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     public async Task DeleteAsync(BaseDeleteRequest input)
     {
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/delete");
-        throw BusinessError.Oh("签名密钥不允许删除，请改用禁用或轮换");
+        throw BusinessError.Oh(PlatformConfigErrorCode.SigningKeyDeletionForbidden);
     }
 
     private async Task SetEnabledAsync(long id, bool enabled)
@@ -182,7 +182,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
-            throw BusinessError.Oh("签名密钥不存在");
+            throw BusinessError.Oh(PlatformConfigErrorCode.SigningKeyMissing);
         }
 
         entity.IsEnabled = enabled;

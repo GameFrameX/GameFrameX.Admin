@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Core.Service.PlatformJwt;
 using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.Localization.Errors;
@@ -80,7 +81,7 @@ public static class PlatformJwtAuthenticationSetup
                     }
 
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status403Forbidden, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized), (int)AuthErrorCode.Unauthorized));
+                    await context.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
                 },
             };
         });
@@ -99,6 +100,6 @@ public static class PlatformJwtAuthenticationSetup
         }
 
         httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        await httpContext.Response.WriteAsJsonAsync(AdminResultFilter.CreateStatusCodeResult(StatusCodes.Status401Unauthorized, "401 登录已过期，请重新登录", (int)AuthErrorCode.TokenExpired));
+        await httpContext.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error((int)AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired)));
     }
 }

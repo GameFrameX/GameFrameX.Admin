@@ -13,7 +13,7 @@ public static class AssetPackageScopeValidator
         var normalizedName = assetPackageName?.Trim() ?? string.Empty;
         if (normalizedName.Length == 0)
         {
-            throw BusinessError.Oh("资源包名称不能为空");
+            throw BusinessError.Oh(PlatformConfigErrorCode.PackageNameRequired);
         }
 
         var exists = await assetPackageQuery

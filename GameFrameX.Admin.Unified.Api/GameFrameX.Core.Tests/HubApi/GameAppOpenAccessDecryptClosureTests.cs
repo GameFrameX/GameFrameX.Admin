@@ -1,3 +1,5 @@
+using System.Text.Json;
+using GameFrameX.Core.Localization.Errors;
 using System.Text;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Middleware;
@@ -121,6 +123,21 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
 
         Assert.False(nextCalled);
         Assert.Equal(expectedStatus, context.Response.StatusCode);
+        var expectedCode = scenario switch
+        {
+            "scope" => AuthErrorCode.AuthorizeInvalid,
+            "tampered" => AuthErrorCode.SignatureVerifyFailed,
+            _ => AuthErrorCode.Unauthorized,
+        };
+        context.Response.Body.Position = 0;
+        using (var document = await JsonDocument.ParseAsync(context.Response.Body))
+        {
+            var envelope = document.RootElement;
+            Assert.Equal((int)expectedCode, envelope.GetProperty("code").GetInt32());
+            Assert.Equal(ErrorLocalizer.Localize(expectedCode), envelope.GetProperty("message").GetString());
+            Assert.Equal(JsonValueKind.Null, envelope.GetProperty("data").ValueKind);
+            Assert.False(envelope.TryGetProperty("Code", out _));
+        }
     }
 
     [Fact]

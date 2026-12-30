@@ -70,7 +70,7 @@ public sealed class OnlineServerClient : IOnlineServerClient
             : await _gameAreaRepository.GetFirstAsync(u => u.Id == scope.ServerId);
         if (gameArea == null)
         {
-            throw BusinessError.Oh(OnlineErrorCode.ServerScopeDenied, new { serverId = scope.ServerId, });
+            throw BusinessError.Oh(OnlineErrorCode.ServerScopeDenied);
         }
 
         return _endpointResolver.Resolve(gameArea, action);
@@ -97,9 +97,8 @@ public sealed class OnlineServerClient : IOnlineServerClient
 
         if (response.Code != 0)
         {
-            // Online 非 0 协议码 → 3xx 镜像段按段级映射抛 BusinessError；原始协议码与 MessageKey 随 errors 透出供前端按数字码展示/排查。
-            throw BusinessError.Oh(MapToMirrorCode(response.Code),
-                new { onlineCode = response.Code, messageKey = response.MessageKey, requestId = response.RequestId, });
+            // Online 非 0 协议码 → 3xx 镜像段按段级映射抛 BusinessError。
+            throw BusinessError.Oh(MapToMirrorCode(response.Code));
         }
 
         if (response.Data == null)

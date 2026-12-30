@@ -1,3 +1,5 @@
+using GameFrameX.Foundation.Http.Normalization;
+using GameFrameX.Core.Localization.Errors;
 using System.IO.Compression;
 using System.Security.Cryptography;
 
@@ -21,21 +23,6 @@ public sealed class CryptoEnvelopeMiddleware
     /// 客户端加密声明头（仅启用会话密钥时随请求发送）。
     /// </summary>
     public const string CryptoHeader = "X-Crypto";
-
-    /// <summary>
-    /// 信封 kid 在 Kid 密钥域内未找到的信封 code。
-    /// </summary>
-    public const int UnknownKidRejectedCode = 60104;
-
-    /// <summary>
-    /// 会话密钥存在但被禁用或租约未生效/已到期的信封 code。
-    /// </summary>
-    public const int KeyDisabledOrExpiredRejectedCode = 60105;
-
-    /// <summary>
-    /// 信封解密失败（格式非法 / AAD 或 tag 失配 / 压缩标记非法）的信封 code。
-    /// </summary>
-    public const int EnvelopeDecryptRejectedCode = 60106;
 
     /// <summary>压缩标记：payload 未压缩（服务端响应恒用 raw）。</summary>
     public const byte FlagRaw = 0x00;
@@ -95,20 +82,23 @@ public sealed class CryptoEnvelopeMiddleware
 
         if (!TryParseEnvelope(envelopeBytes, out var fields))
         {
-            await MiddlewareResponseWriter.WriteEnvelopeRejectedAsync(context, StatusCodes.Status400BadRequest, EnvelopeDecryptRejectedCode, "信封格式非法或字段不完整");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
+                HttpJsonResultData<object>.Error((int)TransportRejection.DecryptionFailed, ErrorLocalizer.Localize(TransportRejection.DecryptionFailed)));
             return;
         }
 
         var lookup = await keyResolver.ResolveAsync(fields.Kid);
         if (lookup.Result == SessionKeyLookupResult.NotFound)
         {
-            await MiddlewareResponseWriter.WriteEnvelopeRejectedAsync(context, StatusCodes.Status400BadRequest, UnknownKidRejectedCode, "信封 kid 未知");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
+                HttpJsonResultData<object>.Error((int)TransportRejection.EnvelopeKeyUnknown, ErrorLocalizer.Localize(TransportRejection.EnvelopeKeyUnknown)));
             return;
         }
 
         if (lookup.Result != SessionKeyLookupResult.Active || lookup.Secret == null)
         {
-            await MiddlewareResponseWriter.WriteEnvelopeRejectedAsync(context, StatusCodes.Status400BadRequest, KeyDisabledOrExpiredRejectedCode, "会话密钥已禁用或租约未生效/已到期");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
+                HttpJsonResultData<object>.Error((int)TransportRejection.SessionKeyInactive, ErrorLocalizer.Localize(TransportRejection.SessionKeyInactive)));
             return;
         }
 
@@ -126,14 +116,16 @@ public sealed class CryptoEnvelopeMiddleware
         {
             // 存储侧密钥材料损坏（非 hex / 非 32B）：数据问题而非客户端问题，按解密失败拒收并留痕
             logger.LogError("会话密钥材料非法（长度 {Length}），kid={Kid}", sessionKey.Length, fields.Kid);
-            await MiddlewareResponseWriter.WriteEnvelopeRejectedAsync(context, StatusCodes.Status400BadRequest, EnvelopeDecryptRejectedCode, "会话密钥材料非法");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
+                HttpJsonResultData<object>.Error((int)TransportRejection.DecryptionFailed, ErrorLocalizer.Localize(TransportRejection.DecryptionFailed)));
             return;
         }
 
         var requestPath = context.Request.Path.Value?.TrimEnd('/') ?? string.Empty;
         if (!TryOpenEnvelope(DeriveDirectionalKey(sessionKey, C2sInfo), fields, requestPath, out var payload))
         {
-            await MiddlewareResponseWriter.WriteEnvelopeRejectedAsync(context, StatusCodes.Status400BadRequest, EnvelopeDecryptRejectedCode, "信封解密失败（AAD 或密文校验未通过）");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
+                HttpJsonResultData<object>.Error((int)TransportRejection.DecryptionFailed, ErrorLocalizer.Localize(TransportRejection.DecryptionFailed)));
             return;
         }
 

@@ -82,7 +82,7 @@ public sealed class PlatformLoggingConfigProvider
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("平台日志配置格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.LoggingInvalid).StatusCode(500);
         }
     }
 
@@ -95,7 +95,7 @@ public sealed class PlatformLoggingConfigProvider
         var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformLoggingConfigConstants.MaxSerializedLength)
         {
-            throw BusinessError.Oh($"平台日志配置过长，不能超过 {PlatformLoggingConfigConstants.MaxSerializedLength} 个字符");
+            throw BusinessError.Oh(PlatformConfigErrorCode.LoggingTooLong);
         }
 
         return value;
@@ -108,31 +108,31 @@ public sealed class PlatformLoggingConfigProvider
     {
         if (settings == null)
         {
-            throw BusinessError.Oh("平台日志配置不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.LoggingRequired).StatusCode(500);
         }
 
         if (settings.File == null || settings.Database == null || settings.ElasticSearch == null || settings.Monitor == null)
         {
-            throw BusinessError.Oh("平台日志配置分组缺失").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.LoggingGroupMissing).StatusCode(500);
         }
 
         if (settings.File.FileSizeLimitBytes < 1024 || settings.File.FileSizeLimitBytes > 1073741824)
         {
-            throw BusinessError.Oh("日志单文件大小必须在 1024 到 1073741824 字节之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.LogFileSizeInvalid).StatusCode(500);
         }
 
         if (settings.File.MaxRollingFiles < 1 || settings.File.MaxRollingFiles > 365)
         {
-            throw BusinessError.Oh("日志滚动文件数必须在 1 到 365 之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.LogFileCountInvalid).StatusCode(500);
         }
 
         if (settings.Monitor.ReturnValueThreshold < 0 || settings.Monitor.ReturnValueThreshold > 100000)
         {
-            throw BusinessError.Oh("监控返回值阈值必须在 0 到 100000 之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.MonitorThresholdInvalid).StatusCode(500);
         }
 
-        EnsureLogLevelName(settings.Database.MinimumLevel, "数据库日志级别");
-        EnsureLogLevelName(settings.Monitor.BahLogLevel, "监控业务日志级别");
+        EnsureLogLevelName(settings.Database.MinimumLevel);
+        EnsureLogLevelName(settings.Monitor.BahLogLevel);
         EnsureJsonBehavior(settings.Monitor.JsonBehavior);
 
         if (settings.ElasticSearch.ServerUris == null)
@@ -141,11 +141,11 @@ public sealed class PlatformLoggingConfigProvider
         }
     }
 
-    private static void EnsureLogLevelName(string levelName, string fieldTitle)
+    private static void EnsureLogLevelName(string levelName)
     {
         if (string.IsNullOrWhiteSpace(levelName) || !System.Enum.TryParse<LogLevel>(levelName, true, out _))
         {
-            throw BusinessError.Oh($"{fieldTitle}必须是合法的 LogLevel 名称").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.LogLevelInvalid).StatusCode(500);
         }
     }
 
@@ -155,7 +155,7 @@ public sealed class PlatformLoggingConfigProvider
             || (!string.Equals(jsonBehavior, "None", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(jsonBehavior, "OnlyJson", StringComparison.OrdinalIgnoreCase)))
         {
-            throw BusinessError.Oh("监控 JSON 行为必须是 None 或 OnlyJson").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.MonitorJsonInvalid).StatusCode(500);
         }
     }
 

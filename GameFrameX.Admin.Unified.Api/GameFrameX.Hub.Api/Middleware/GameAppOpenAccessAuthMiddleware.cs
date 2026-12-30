@@ -1,3 +1,5 @@
+using GameFrameX.Core.Enum.Errors;
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Foundation.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -48,7 +50,8 @@ public class GameAppOpenAccessAuthMiddleware
         var signatureHeader = context.Request.Headers[SignatureSpec.SignatureHeader].FirstOrDefault();
         if (!TryParseSignatureHeader(signatureHeader, out var accessKey, out var timestamp, out var nonce, out var providedSignature))
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "缺少或非法的签名头（Signature: v2;{accessKey};{ts};{nonce};{sig}）");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed)));
             return;
         }
 
@@ -56,7 +59,8 @@ public class GameAppOpenAccessAuthMiddleware
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (timestamp < now - AllowedDriftSeconds || timestamp > now + AllowedDriftSeconds)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "timestamp 超出允许偏差范围");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
@@ -64,7 +68,8 @@ public class GameAppOpenAccessAuthMiddleware
         var credentials = await credentialRepo.AsQueryable().Where(c => c.AccessKey == accessKey).Take(2).ToListAsync();
         if (credentials.Count != 1)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "凭证无效");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
         var credential = credentials[0];
@@ -76,19 +81,22 @@ public class GameAppOpenAccessAuthMiddleware
         // 5. 生命周期校验
         if (credential.IsEnabled != true)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "凭证已禁用");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
         if (credential.RevokedTime != null)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "凭证已撤销");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
         if (credential.ExpiresTime.HasValue && credential.ExpiresTime.Value <= now)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "凭证已过期");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
@@ -109,7 +117,8 @@ public class GameAppOpenAccessAuthMiddleware
         var canonicalQuery = CanonicalRequestBuilder.CanonicalQuery(context.Request.Query);
         if (!VerifySignature(credential, method, path, canonicalQuery, timestamp, nonce, bodyBytes, providedSignature))
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "签名无效");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed)));
             return;
         }
 
@@ -117,7 +126,8 @@ public class GameAppOpenAccessAuthMiddleware
         var nonceKey = NonceCachePrefix + accessKey + "|" + nonce;
         if (cacheService.ExistKey(nonceKey))
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "重复的请求");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
@@ -126,7 +136,8 @@ public class GameAppOpenAccessAuthMiddleware
         // 8. 接口范围（Scopes）校验 —— 越界 403
         if (!IsRouteInScopes(context.Request.Path, credential.ScopesJson))
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status403Forbidden, "接口范围越权");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status403Forbidden,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid)));
             return;
         }
 
@@ -134,7 +145,8 @@ public class GameAppOpenAccessAuthMiddleware
         if (credential.ApplicationId <= 0 || !await credentialRepo.AsSugarClient().Queryable<ApplicationEntity>()
                 .AnyAsync(a => a.Id == credential.ApplicationId && a.IsEnabled == true && a.IsDeleted == false))
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status403Forbidden, "凭证应用归属无效");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status403Forbidden,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid)));
             return;
         }
 
@@ -142,7 +154,8 @@ public class GameAppOpenAccessAuthMiddleware
         var user = await userRepo.AsQueryable().FirstAsync(u => u.Id == credential.BindUserId);
         if (user == null)
         {
-            await MiddlewareResponseWriter.WriteRejectedAsync(context, StatusCodes.Status401Unauthorized, "凭证绑定用户不存在");
+            await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
+                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 

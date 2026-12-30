@@ -101,7 +101,7 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
                         continue;
                     }
 
-                    throw BusinessError.Oh("平台限流配置保存冲突，请重试");
+                    throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
             }
 
@@ -109,7 +109,7 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
             return;
         }
 
-        throw BusinessError.Oh("平台限流配置保存冲突，请重试");
+        throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
     }
 
     internal static PlatformRateLimitConfigResponse ToOutput(PlatformRateLimitSettings settings, long? updateTime)

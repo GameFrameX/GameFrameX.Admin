@@ -93,7 +93,7 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
                          : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.DeviceUniqueIdentifier == deviceUniqueIdentifier);
         if (exists)
         {
-            throw BusinessError.Oh("机器码已存在");
+            throw BusinessError.Oh(PlatformConfigErrorCode.MachineCodeDuplicate);
         }
     }
 }

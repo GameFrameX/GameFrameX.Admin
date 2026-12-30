@@ -117,7 +117,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
                     return BuildStatus(existing);
                 }
 
-                throw BusinessError.Oh(AreaProvisionErrorCode.PersistenceFailed, new { serverId = input.ServerId, reason = exception.Message });
+                throw new BusinessException(AreaProvisionErrorCode.PersistenceFailed, innerException: exception);
             }
 
             return BuildStatus(area);
@@ -164,7 +164,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
                 }
                 catch (Exception exception)
                 {
-                    throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed, new { serverId = input.Id, reason = exception.Message });
+                    throw new BusinessException(AreaProvisionErrorCode.ContainerFailed, innerException: exception);
                 }
             }
 
@@ -193,7 +193,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
                 }
                 catch (Exception exception)
                 {
-                    throw BusinessError.Oh(AreaProvisionErrorCode.RegistrationFailed, new { serverId = input.Id, reason = exception.Message });
+                    throw new BusinessException(AreaProvisionErrorCode.RegistrationFailed, innerException: exception);
                 }
             }
 
@@ -207,7 +207,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
             }
             catch (Exception exception)
             {
-                throw BusinessError.Oh(AreaProvisionErrorCode.PersistenceFailed, new { serverId = input.Id, reason = exception.Message });
+                throw new BusinessException(AreaProvisionErrorCode.PersistenceFailed, innerException: exception);
             }
 
             return BuildStatus(area, calendar);
@@ -259,7 +259,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
         }
         catch (Exception exception)
         {
-            throw BusinessError.Oh(AreaProvisionErrorCode.CalendarFailed, new { serverId = area.Id, reason = exception.Message });
+            throw new BusinessException(AreaProvisionErrorCode.CalendarFailed, innerException: exception);
         }
     }
 

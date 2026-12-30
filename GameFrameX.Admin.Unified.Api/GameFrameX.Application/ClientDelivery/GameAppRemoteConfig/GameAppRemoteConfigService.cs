@@ -110,7 +110,7 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         var rolloutPercentProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.RolloutPercent));
         if (rolloutPercentProp?.GetValue(input) is int rolloutPercent && (rolloutPercent < 0 || rolloutPercent > 100))
         {
-            throw BusinessError.Oh("灰度比例必须在 0 到 100 之间");
+            throw BusinessError.Oh(PlatformConfigErrorCode.RolloutInvalid);
         }
 
         var whitelistProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.DeviceWhitelistJson));
@@ -127,13 +127,13 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
             {
                 if (doc.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    throw BusinessError.Oh("设备白名单必须是合法 JSON 数组");
+                    throw BusinessError.Oh(PlatformConfigErrorCode.DeviceListInvalid);
                 }
             }
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("设备白名单必须是合法 JSON 数组");
+            throw BusinessError.Oh(PlatformConfigErrorCode.DeviceListInvalid);
         }
 
         whitelistProp?.SetValue(input, whitelistJson.Trim());
@@ -169,14 +169,14 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException)
         {
-            throw BusinessError.Oh("模式内容必须是合法 JSON 对象");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ModeContentInvalid);
         }
 
         if (dict?.TryGetValue(activeModeCode, out var activeContent) == true)
         {
             if (activeContent.ValueKind != JsonValueKind.Object)
             {
-                throw BusinessError.Oh("当前模式内容必须是 JSON 对象");
+                throw BusinessError.Oh(PlatformConfigErrorCode.ModeObjectRequired);
             }
 
             contentProp.SetValue(input, activeContent.GetRawText());

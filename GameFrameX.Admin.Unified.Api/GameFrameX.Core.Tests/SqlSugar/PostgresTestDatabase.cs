@@ -72,6 +72,17 @@ public sealed class PostgresTestDatabase : IDisposable
         return true;
     }
 
+    /// <summary>为必须使用独占 PostgreSQL 的测试建库，缺少连接时立即失败。</summary>
+    public static PostgresTestDatabase CreateRequired()
+    {
+        if (!TryCreate(out var database, out var reason))
+        {
+            throw new InvalidOperationException(reason);
+        }
+
+        return database!;
+    }
+
     /// <summary>
     /// 构建指向测试库的 SqlSugar 连接配置。必须经 <see cref="SqlSugarSetup.SetDbConfig"/> 装配
     /// ConfigureExternalServices（实体列名 snake_case 映射等），与生产启动链路一致，否则 ORM 读写列映射错位。

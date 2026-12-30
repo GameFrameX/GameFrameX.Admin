@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.RemoteConfig;
 using GameFrameX.Entity.Business.Game.RemoteConfig;
 using GameFrameX.Client.Api.RemoteConfig.Dto;
@@ -45,7 +46,7 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
 
         if (gameRemoteConfig == null)
         {
-            return HttpJsonResultData<RemoteConfigResponse>.NotFound();
+            return HttpJsonResultData<RemoteConfigResponse>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
         }
 
         var response = new RemoteConfigResponse();

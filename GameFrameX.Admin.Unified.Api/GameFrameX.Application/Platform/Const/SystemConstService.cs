@@ -60,7 +60,7 @@ public class SystemConstService : IAdminApiController
         if (constlist == null)
         {
             var typeList = GetConstAttributeList();
-            var type = typeList.FirstOrDefault(u => u.Name == typeName) ?? throw BusinessError.Oh("常量类型不存在");
+            var type = typeList.FirstOrDefault(u => u.Name == typeName) ?? throw BusinessError.Oh(PlatformConfigErrorCode.ConstantTypeMissing);
 
             var isEnum = type.BaseType?.Name == "Enum";
             constlist = type.GetFields()

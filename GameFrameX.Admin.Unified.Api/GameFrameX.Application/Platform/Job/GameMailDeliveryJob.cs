@@ -115,7 +115,7 @@ public class GameMailDeliveryJob : IScheduleJob
         else
         {
             _logger.LogError("发送邮件失败: {Message}", resultData.Message);
-            throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed, new { resultData.Message });
+            throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed);
         }
 
         return Task.CompletedTask;

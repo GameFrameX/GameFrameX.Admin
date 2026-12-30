@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.Tests.ClientApi;
@@ -69,6 +70,24 @@ public sealed class PackageBuildReportSingleMainTests
             var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Report(new PackageBuildReportRequest { PackageId = 1, ReportType = "asset" }));
             Assert.Equal(404, error.StatusCode);
             Assert.Equal(0, database.MainDb.Queryable<GameAppAssetPackageVersionEntity>().Count());
+        }
+    }
+
+    [Fact]
+    public async Task Report_UnknownType_ReturnsLocalizedProtocolError()
+    {
+        using (var database = new ClientApiTestDb())
+        {
+            database.SeedPackage(1, "com.example.game");
+            var result = await CreateController(database).Report(new PackageBuildReportRequest
+            {
+                PackageId = 1,
+                ReportType = "unsupported",
+            });
+
+            Assert.Equal((int)ProtocolErrorCode.ReportTypeInvalid, result.Code);
+            Assert.Equal(ErrorLocalizer.Localize(ProtocolErrorCode.ReportTypeInvalid), result.Message);
+            Assert.Null(result.Data);
         }
     }
 

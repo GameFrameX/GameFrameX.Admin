@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Text;
 using GameFrameX.Client.Api.Services;
@@ -61,14 +62,14 @@ public partial class GamePlayerOrderController
                 if (string.IsNullOrWhiteSpace(body))
                 {
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 var applePayNotification = JsonHelper.Deserialize<ResponseBodyV2>(body);
                 if (applePayNotification == null || string.IsNullOrWhiteSpace(applePayNotification.SignedPayload))
                 {
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 ApplePaymentOptionSetting? applePaymentOptionSetting = null;
@@ -111,7 +112,7 @@ public partial class GamePlayerOrderController
                 {
                     LogHelper.Error("Apple支付配置未找到或 JWS 签名验证失败。请检查后台支付配置和 Apple 环境");
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
 
@@ -119,7 +120,7 @@ public partial class GamePlayerOrderController
                 if (transactionInfo == null)
                 {
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 if (applePayNotificationPayload.NotificationType == NotificationTypeV2.ONE_TIME_CHARGE)
@@ -134,14 +135,14 @@ public partial class GamePlayerOrderController
                             string.IsNullOrWhiteSpace(transactionInfo.ProductId))
                         {
                             Response.StatusCode = 400;
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         if (!Guid.TryParse(transactionInfo.AppAccountToken, out var uuid))
                         {
                             Response.StatusCode = 400;
                             LogHelper.Warning($"Apple AppAccountToken 无效 - {transactionInfo.AppAccountToken}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var orderId = GuidToLong(uuid);
@@ -152,21 +153,21 @@ public partial class GamePlayerOrderController
                             // 订单信息找不到
                             // Response.StatusCode = 400;
                             LogHelper.InfoConsole($"订单信息找不到 -{orderId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         if (!string.Equals(gameOrderEntity.PayChannel, "apple", StringComparison.OrdinalIgnoreCase))
                         {
                             Response.StatusCode = 400;
                             LogHelper.Warning($"Apple交易订单支付渠道不匹配 - orderId:{orderId}, payChannel:{gameOrderEntity.PayChannel}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         if (gameOrderEntity.ProductId != transactionInfo.ProductId)
                         {
                             Response.StatusCode = 400;
                             LogHelper.Warning($"Apple交易商品不匹配 - orderId:{orderId}, productId:{gameOrderEntity.ProductId}, transactionProductId:{transactionInfo.ProductId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var isSandboxReceipt = transactionInfo.Environment == ApplePayEnvironment.Sandbox;
@@ -174,7 +175,7 @@ public partial class GamePlayerOrderController
                         {
                             Response.StatusCode = 400;
                             LogHelper.Warning($"Apple交易环境不匹配 - orderId:{orderId}, orderSandbox:{gameOrderEntity.IsSandbox}, receiptSandbox:{isSandboxReceipt}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var existingOrder = await PRepository.GetSingleAsync(m => m.AppleTransactionId == transactionInfo.TransactionId, cts.Token);
@@ -182,7 +183,7 @@ public partial class GamePlayerOrderController
                         {
                             Response.StatusCode = 409;
                             LogHelper.Warning($"Apple交易已绑定其他订单 - transactionId:{transactionInfo.TransactionId}, existsOrderId:{existingOrder.Id}, currentOrderId:{gameOrderEntity.Id}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
@@ -191,14 +192,14 @@ public partial class GamePlayerOrderController
                             // 用户角色ID不存在
                             // Response.StatusCode = 400;
                             LogHelper.InfoConsole($"用户角色ID不存在 -{orderId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         if (gameOrderEntity.IsSandbox != true && isSandboxReceipt)
                         {
                             Response.StatusCode = 400;
                             LogHelper.InfoConsole($"不是沙盒用户 -{orderId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         // 认领、金额、归属、状态推进与意图创建都走统一支付确认核心；适配层只保留验签、回执解析与应答契约。
@@ -207,7 +208,7 @@ public partial class GamePlayerOrderController
                         if (package == null)
                         {
                             LogHelper.Warning($"Apple回调分包无效 - orderId:{orderId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var fact = new PurchaseOrderPaymentFact
@@ -234,7 +235,7 @@ public partial class GamePlayerOrderController
                         catch (ArgumentException)
                         {
                             Response.StatusCode = 400;
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         if (outcome.Contended || (gameOrderEntity.Status == OrderStatusEnum.Unpaid && outcome.Result == ChannelTransactionResult.Duplicate))
@@ -242,14 +243,14 @@ public partial class GamePlayerOrderController
                             // 同一交易的并发通知：另一路已认领（可能在投递前中断），本次不投递，交由后续投递入口补齐。
                             Response.StatusCode = 409;
                             LogHelper.Warning($"Apple订单已被并发通知认领 - orderId:{orderId}, transactionId:{transactionInfo.TransactionId}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
                         {
                             Response.StatusCode = outcome.Result == ChannelTransactionResult.Conflict ? 409 : 400;
                             LogHelper.Warning($"Apple回调支付确认未通过 - orderId:{orderId}, result={outcome.Result}, reason={outcome.Reason}");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var confirmedOrder = outcome.Order ?? gameOrderEntity;
@@ -275,7 +276,7 @@ public partial class GamePlayerOrderController
                 {
                     var gameOrderEntity = await FindAppleOrderAsync(transactionInfo);
                     if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
-                        { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+                        { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
                     if (gameOrderEntity == null)
                     {
                         LogHelper.Warning($"Apple退款通知未找到订单 - transactionId:{transactionInfo.TransactionId}, originalTransactionId:{transactionInfo.OriginalTransactionId}");

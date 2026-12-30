@@ -176,13 +176,13 @@ public sealed class PlatformJwtTokenService : IPlatformJwtTokenService
     {
         if (string.IsNullOrWhiteSpace(accessToken))
         {
-            throw BusinessError.Oh("AccessToken不能为空");
+            throw BusinessError.Oh(AuthErrorCode.AccessTokenRequired);
         }
 
         var parts = accessToken.Split('.', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 3 || parts.Any(string.IsNullOrWhiteSpace) || parts[1].Length < 27)
         {
-            throw BusinessError.Oh("AccessToken格式无效");
+            throw BusinessError.Oh(AuthErrorCode.TokenInvalid);
         }
 
         var start = RandomNumberGenerator.GetInt32(10, parts[1].Length / 2 + 2);

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PackageVersion;
 using GameFrameX.Entity.Business.Game.Release;
 using GameFrameX.Client.Api.GameAppVersion.Dto;
@@ -38,7 +39,7 @@ public class GameAppVersionController : BaseController<GameAppReleaseVersionEnti
 
         if (gameAppVersion == null)
         {
-            return HttpJsonResultData<GameAppVersionResponse>.NotFound();
+            return HttpJsonResultData<GameAppVersionResponse>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
         }
 
         var response = new GameAppVersionResponse();

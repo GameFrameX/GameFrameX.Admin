@@ -81,19 +81,19 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
         input.SwitchKey = (input.SwitchKey ?? string.Empty).Trim();
         if (input.SwitchKey.Length == 0)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "SwitchKey", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         input.DisplayName = (input.DisplayName ?? string.Empty).Trim();
         if (input.DisplayName.Length == 0)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "DisplayName", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         input.Audience = (input.Audience ?? string.Empty).Trim().ToLowerInvariant();
         if (!FeatureSwitchAudienceValues.IsValid(input.Audience))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "Audience", expected = "client/server/both", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         // 作用域维度空值统一落 Default 哨兵：投放侧「空 = 不限」的语义靠列值本身表达，
@@ -116,7 +116,7 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     {
         if (string.IsNullOrWhiteSpace(input.ValueJson))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "ValueJson", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         try
@@ -128,7 +128,7 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "ValueJson", message = "开关参数必须是合法 JSON", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 
@@ -140,7 +140,7 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     {
         if (input.StartTime.HasValue && input.EndTime.HasValue && input.StartTime.Value >= input.EndTime.Value)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "StartTime/EndTime", message = "生效开始时间必须早于结束时间", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 
@@ -153,7 +153,7 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     {
         if (input.RolloutPercent < 0 || input.RolloutPercent > 100)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "RolloutPercent", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (string.IsNullOrWhiteSpace(input.DeviceWhitelistJson))
@@ -168,13 +168,13 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
             {
                 if (document.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "DeviceWhitelistJson", message = "设备白名单必须是 JSON 数组", });
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
             }
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "DeviceWhitelistJson", message = "设备白名单必须是 JSON 数组", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         input.DeviceWhitelistJson = input.DeviceWhitelistJson.Trim();
@@ -202,7 +202,7 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
                                          .AnyAsync();
         if (duplicated)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists, new { switchKey = input.SwitchKey, input.Platform, input.Package, input.Language, input.Channel, });
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
         }
     }
 

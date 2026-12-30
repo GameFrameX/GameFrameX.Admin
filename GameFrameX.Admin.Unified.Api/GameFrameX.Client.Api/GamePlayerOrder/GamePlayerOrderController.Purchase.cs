@@ -5,7 +5,6 @@ using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Localization.Errors;
-using GameFrameX.Core.Result;
 using GameFrameX.Core.Service;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
@@ -44,12 +43,13 @@ public partial class GamePlayerOrderController
         }
         catch (PurchaseOrderException exception)
         {
-            return exception.PaymentCode is { } code ? GameApiResult.Error<CreateOrderResponse>(code, exception.Reason ?? ErrorLocalizer.Localize(code)) : Error<CreateOrderResponse>(exception.Code);
+            var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
+            return HttpJsonResultData<CreateOrderResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
         }
 
         if (caller == null)
         {
-            return PackageIdentityError<CreateOrderResponse>();
+            return HttpJsonResultData<CreateOrderResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         return await CreateVerifiedAsync(database, service, caller, intent, _clock, _miniGame, _payloadProviders, _httpClientFactory);
@@ -63,7 +63,7 @@ public partial class GamePlayerOrderController
         var policy = await service.FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (policy == null || !policy.IsContractEnabled)
         {
-            return Error<CreateOrderResponse>(PurchaseOrderErrorCode.NotConfigured);
+            return HttpJsonResultData<CreateOrderResponse>.Error((int)PurchaseOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(PurchaseOrderErrorCode.NotConfigured));
         }
 
         GameOrderEntity order;
@@ -72,13 +72,14 @@ public partial class GamePlayerOrderController
             var item = await ResolveItemAsync(service, policy, intent);
             if (caller.WeChatPayerDigest != null && expectedPrice != item.AmountMinor)
             {
-                return Error<CreateOrderResponse>(PurchaseOrderErrorCode.InvalidRequest);
+                return HttpJsonResultData<CreateOrderResponse>.Error((int)PurchaseOrderErrorCode.InvalidRequest, ErrorLocalizer.Localize(PurchaseOrderErrorCode.InvalidRequest));
             }
             order = await service.CreateAsync(policy, intent, item, caller, miniGame);
         }
         catch (PurchaseOrderException exception)
         {
-            return exception.PaymentCode is { } code ? GameApiResult.Error<CreateOrderResponse>(code, exception.Reason ?? ErrorLocalizer.Localize(code)) : Error<CreateOrderResponse>(exception.Code);
+            var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
+            return HttpJsonResultData<CreateOrderResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
         }
 
         var snapshot = ToSnapshot<CreateOrderResponse>(order);
@@ -96,7 +97,7 @@ public partial class GamePlayerOrderController
         if (payload == null)
         {
             // 已经持久化，返回单号供调用方核对，不能假定再次提交仍是同一单。
-            var unavailable = GameApiResult.Error<CreateOrderResponse>(PurchaseOrderErrorCode.ChannelUnavailable, "支付渠道当前不可用");
+            var unavailable = HttpJsonResultData<CreateOrderResponse>.Error((int)PurchaseOrderErrorCode.ChannelUnavailable, ErrorLocalizer.Localize(PurchaseOrderErrorCode.ChannelUnavailable));
             unavailable.Data = snapshot;
             return unavailable;
         }
@@ -129,19 +130,19 @@ public partial class GamePlayerOrderController
         catch (PurchaseOrderException)
         {
             // 令牌、角色或区服不可判定与查无订单对外完全一致，避免泄露他人订单是否存在。
-            return Error(PurchaseOrderErrorCode.OrderNotFound);
+            return HttpJsonResultData<PurchaseOrderSnapshotResponse>.Error((int)PurchaseOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(PurchaseOrderErrorCode.OrderNotFound));
         }
 
         if (caller == null)
         {
-            return PackageIdentityError();
+            return HttpJsonResultData<PurchaseOrderSnapshotResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
 
         var order = await service.FindVisibleAsync(caller.WithEnvironment(string.Empty), request.OrderId);
         if (order == null)
         {
-            return Error(PurchaseOrderErrorCode.OrderNotFound);
+            return HttpJsonResultData<PurchaseOrderSnapshotResponse>.Error((int)PurchaseOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(PurchaseOrderErrorCode.OrderNotFound));
         }
 
         return HttpJsonResultData<PurchaseOrderSnapshotResponse>.Success(ToSnapshot<PurchaseOrderSnapshotResponse>(order));
@@ -176,12 +177,12 @@ public partial class GamePlayerOrderController
         }
         catch (PurchaseOrderException exception)
         {
-            return Error<PurchaseOrderPageResponse>(exception.Code);
+            return HttpJsonResultData<PurchaseOrderPageResponse>.Error((int)exception.Code, ErrorLocalizer.Localize(exception.Code));
         }
 
         if (caller == null)
         {
-            return PackageIdentityError<PurchaseOrderPageResponse>();
+            return HttpJsonResultData<PurchaseOrderPageResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
 
@@ -192,7 +193,7 @@ public partial class GamePlayerOrderController
         }
         catch (PurchaseOrderException exception)
         {
-            return Error<PurchaseOrderPageResponse>(exception.Code);
+            return HttpJsonResultData<PurchaseOrderPageResponse>.Error((int)exception.Code, ErrorLocalizer.Localize(exception.Code));
         }
     }
 
@@ -275,27 +276,5 @@ public partial class GamePlayerOrderController
             UpdatedAt = order.UpdateTime ?? order.CreatedTime,
             Status = order.Status,
         };
-    }
-
-    private static HttpJsonResultData<T> Error<T>(PurchaseOrderErrorCode code)
-    {
-        // 文案取自错误码上的双语声明，避免枚举与信封两处漂移。
-        return GameApiResult.Error<T>(code, ErrorLocalizer.Localize(code));
-    }
-
-    private HttpJsonResultData<PurchaseOrderSnapshotResponse> Error(PurchaseOrderErrorCode code)
-    {
-        return Error<PurchaseOrderSnapshotResponse>(code);
-    }
-
-    /// <summary>包身份不成立时的统一拒绝信封（请求体分包缺失、不可信或与会话绑定不一致）。</summary>
-    private static HttpJsonResultData<T> PackageIdentityError<T>()
-    {
-        return GameApiResult.Error<T>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
-    }
-
-    private HttpJsonResultData<PurchaseOrderSnapshotResponse> PackageIdentityError()
-    {
-        return PackageIdentityError<PurchaseOrderSnapshotResponse>();
     }
 }

@@ -47,7 +47,7 @@ public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.
         var entity = context.CurrentEntity;
         if (context.OriginalEntity!.IsDirectPurchase)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "直连订单不可手工修改");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
         input.Adapt(entity);
         entity.ApplicationId = applicationId;
@@ -202,13 +202,13 @@ public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.
         }
         catch (FulfillmentException exception)
         {
-            throw BusinessError.Oh(exception.Message);
+            throw new BusinessException(OrderErrorCode.OperationFailed, innerException: exception);
         }
 
         var result = await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker);
         if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue or FulfillmentOutcome.Rejected)
         {
-            throw BusinessError.Oh(result.Message);
+            throw BusinessError.Oh(OrderErrorCode.OperationFailed);
         }
     }
 

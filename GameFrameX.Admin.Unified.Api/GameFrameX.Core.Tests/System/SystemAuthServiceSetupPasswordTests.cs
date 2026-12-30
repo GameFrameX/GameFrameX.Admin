@@ -118,7 +118,7 @@ public class SystemAuthServiceSetupPasswordTests
                     ConfirmPassword = "abc123",
                 }));
 
-                Assert.Equal(PlatformPasswordPolicyConfigConstants.DefaultPasswordStrengthValidationMsg, ex.Message);
+                Assert.Equal(SystemUserErrorCode.PasswordPolicyViolation, ex.ErrorCode);
                 var superAdmin = await host.GetSuperAdminAsync();
                 Assert.False(superAdmin!.PasswordConfigured);
             }

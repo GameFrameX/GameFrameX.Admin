@@ -49,7 +49,7 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
                                      .AnyAsync();
         if (exists)
         {
-            throw BusinessError.Oh($"Key 名称 '{keyName}' 已存在");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
         }
     }
 
@@ -67,12 +67,12 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
 
         if (!string.Equals(current.KeyName, input.KeyName, StringComparison.Ordinal))
         {
-            throw BusinessError.Oh("内容元数据 Key 创建后不可修改");
+            throw BusinessError.Oh(PlatformConfigErrorCode.MetadataKeyImmutable);
         }
 
         if (!string.Equals(current.ValueType, input.ValueType, StringComparison.OrdinalIgnoreCase))
         {
-            throw BusinessError.Oh("内容元数据类型创建后不可修改");
+            throw BusinessError.Oh(PlatformConfigErrorCode.MetadataTypeImmutable);
         }
 
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
@@ -81,7 +81,7 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
                                      .AnyAsync();
         if (exists)
         {
-            throw BusinessError.Oh($"Key 名称 '{keyName}' 已存在");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
         }
     }
 
@@ -95,7 +95,7 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
 
         if (!AllowedValueTypes.Contains(normalized))
         {
-            throw BusinessError.Oh("值类型只支持 string、bool、long");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ValueTypeUnsupported);
         }
 
         return normalized;

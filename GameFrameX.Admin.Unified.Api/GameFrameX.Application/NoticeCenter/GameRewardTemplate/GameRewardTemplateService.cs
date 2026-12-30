@@ -92,7 +92,7 @@ public class GameRewardTemplateService
 
         if (entity.IsEnabled == false)
         {
-            throw BusinessError.Oh("奖励模板已禁用，不能复制快照");
+            throw BusinessError.Oh(MailCampaignErrorCode.TemplateDisabled);
         }
 
         ValidateRewardItemsJson(entity.RewardItemsJson);
@@ -130,7 +130,7 @@ public class GameRewardTemplateService
     {
         if (string.IsNullOrWhiteSpace(rewardItemsJson))
         {
-            throw BusinessError.Oh("奖励明细不能为空");
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardsRequired);
         }
 
         List<GamePropItem> items;
@@ -140,22 +140,22 @@ public class GameRewardTemplateService
         }
         catch (Exception exception)
         {
-            throw BusinessError.Oh($"奖励明细格式错误：{exception.Message}");
+            throw new BusinessException(MailCampaignErrorCode.RewardsInvalid, innerException: exception);
         }
 
         if (items == null || items.Count == 0)
         {
-            throw BusinessError.Oh("奖励明细不能为空");
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardsRequired);
         }
 
         if (items.Any(u => u.Count <= 0))
         {
-            throw BusinessError.Oh("奖励数量必须大于0");
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardQuantityInvalid);
         }
 
         if (items.Any(u => u.Id <= 0 && u.ItemId <= 0))
         {
-            throw BusinessError.Oh("奖励道具Id不能为空");
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardItemRequired);
         }
     }
 
@@ -163,13 +163,13 @@ public class GameRewardTemplateService
     {
         if (groupId <= 0)
         {
-            throw BusinessError.Oh("奖励模板分组不能为空");
+            throw BusinessError.Oh(MailCampaignErrorCode.TemplateGroupRequired);
         }
 
         var group = await _groupRepository.GetFirstAsync(u => u.Id == groupId && u.IsEnabled != false);
         if (group == null)
         {
-            throw BusinessError.Oh("奖励模板分组不存在或已禁用");
+            throw BusinessError.Oh(MailCampaignErrorCode.TemplateGroupUnavailable);
         }
     }
 }

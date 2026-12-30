@@ -63,7 +63,7 @@ public static class ErrorLocalizer
         var table = new Dictionary<int, ErrorTextAttribute>();
         foreach (var enumType in typeof(ErrorLocalizer).Assembly.GetTypes())
         {
-            if (!enumType.IsEnum || enumType.Namespace != errorsNamespace || !enumType.Name.EndsWith("ErrorCode", StringComparison.Ordinal))
+            if (!enumType.IsEnum || enumType.Namespace != errorsNamespace || (enumType != typeof(TransportRejection) && !enumType.Name.EndsWith("ErrorCode", StringComparison.Ordinal)))
             {
                 continue;
             }

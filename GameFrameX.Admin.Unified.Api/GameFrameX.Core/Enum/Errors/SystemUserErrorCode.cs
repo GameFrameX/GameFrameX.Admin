@@ -129,4 +129,8 @@ public enum SystemUserErrorCode
     /// </summary>
     [ErrorText("今日操作次数已达上限", "The daily operation limit has been reached")]
     DailyOperationLimitReached = 30000021,
+
+    /// <summary>密码不符合当前密码强度要求</summary>
+    [ErrorText("密码不符合当前密码强度要求", "Password does not meet the configured policy")]
+    PasswordPolicyViolation = 30000022,
 }

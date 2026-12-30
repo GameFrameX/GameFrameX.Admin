@@ -49,12 +49,12 @@ public class GamePenaltyService
             input.Adapt<Entity.Business.Game.GamePenaltyEntity>(), applicationId);
         if (string.IsNullOrWhiteSpace(input.TargetId))
         {
-            throw BusinessError.Oh("对象标识不能为空");
+            throw BusinessError.Oh(OnlineModerationErrorCode.TargetRequired);
         }
 
         if (string.IsNullOrWhiteSpace(input.Reason))
         {
-            throw BusinessError.Oh("处罚原因不能为空");
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyReasonRequired);
         }
 
         var entity = input.Adapt<Entity.Business.Game.GamePenaltyEntity>();
@@ -104,7 +104,7 @@ public class GamePenaltyService
 
         if (entity.Status != PenaltyStatusEnum.Active)
         {
-            throw BusinessError.Oh("处罚不是生效状态，无法撤销");
+            throw BusinessError.Oh(OnlineModerationErrorCode.RevocationRequiresActivePenalty);
         }
 
         entity.Status = PenaltyStatusEnum.Revoked;
@@ -146,7 +146,7 @@ public class GamePenaltyService
         var entity = await Repository.GetFirstAsync(p => p.Id == penaltyId);
         if (entity == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { penaltyId, });
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         }
 
         return entity.ActionType == PenaltyActionTypeEnum.Ban || entity.ActionType == PenaltyActionTypeEnum.RestrictLogin

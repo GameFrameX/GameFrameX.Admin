@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.GameAccount.Dto;
 using System.Security.Cryptography;
 using GameFrameX.Client.Api.Services.Auth;
@@ -77,7 +78,7 @@ public partial class GameAccountController
         if (gameUserEntity == null)
         {
             // 如果账号不存在，则直接返回错误
-            return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.AccountNotFound, "账号不存在");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
         }
 
         await RequireSelfAsync(gameUserEntity.Id);
@@ -86,7 +87,7 @@ public partial class GameAccountController
         {
             if (!await ConsumeEmailCodeAsync(applicationId, input.UserName, input.Code, EmailPurpose.PlayerPasswordReset))
             {
-                return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.EmailCodeNotFoundOrExpired, "验证码错误或已过期，请重新获取验证码。");
+                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
             }
             gameUserEntity.EmailPassword = _gameUserPasswordService.Hash(input.Password);
             await PRepository.Context.UpdateWithOptimisticLockAsync(gameUserEntity);
@@ -109,21 +110,21 @@ public partial class GameAccountController
             var entity = await PRepository.GetFirstAsync(u => u.Id == input.UserId);
             if (entity == null)
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountNotFound, "用户不存在");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
             }
 
             // 检查邮箱账号是否已被其他用户绑定
             var conflictingAccount = await PRepository.GetFirstAsync(u => (u.UserName == input.Email || u.Email == input.Email) && u.Id != input.UserId);
             if (conflictingAccount != null)
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.AccountEmailByOtherUser, "该邮箱账号已被其他用户绑定");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.AccountEmailByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountEmailByOtherUser));
             }
 
             // 验证邮箱验证码
             var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
             if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, EmailPurpose.PlayerRegisterCode))
             {
-                return GameApiResult.Error<GetGameUserEntityResponse>(AccountErrorCode.EmailCodeNotFoundOrExpired, "验证码错误或已过期，请重新获取验证码。");
+                return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
             }
 
             // 更新用户的邮箱账号信息
@@ -140,7 +141,7 @@ public partial class GameAccountController
                 return HttpJsonResultData<GetGameUserEntityResponse>.Success(output);
             }
 
-            return HttpJsonResultData<GetGameUserEntityResponse>.ServerError();
+            return HttpJsonResultData<GetGameUserEntityResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
         }, claimsIdentifier: true);
     }
 
@@ -167,7 +168,7 @@ public partial class GameAccountController
         var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
         if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, null))
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(AccountErrorCode.EmailCodeNotFoundOrExpired, "验证码错误或已过期，请重新获取验证码。");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
         }
         return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
     }
@@ -230,7 +231,7 @@ public partial class GameAccountController
             return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
         }
 
-        return HttpJsonResultData<BaseOperationAckResponse>.ServerError();
+        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     /// <summary>
@@ -245,7 +246,7 @@ public partial class GameAccountController
             if (elapsed < MinSendIntervalSeconds)
             {
                 var remaining = (int)(MinSendIntervalSeconds - elapsed);
-                return GameApiResult.Error<BaseOperationAckResponse>(SystemErrorCode.InnerError, $"发送太频繁，请{remaining}秒后再试");
+                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
             }
         }
 
@@ -253,7 +254,7 @@ public partial class GameAccountController
         var dailyKey = $"{email}:{DateTime.UtcNow:yyyyMMdd}";
         if (_dailySendCounter.TryGetValue(dailyKey, out var count) && count >= MaxDailySendCount)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(SystemErrorCode.InnerError, "今日发送次数已达上限");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
         }
 
         return null;

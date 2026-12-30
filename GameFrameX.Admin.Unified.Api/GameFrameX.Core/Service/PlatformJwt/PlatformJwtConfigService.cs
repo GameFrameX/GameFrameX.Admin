@@ -120,7 +120,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("平台JWT配置格式无效");
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtInvalid);
         }
     }
 }

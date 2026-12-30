@@ -118,12 +118,12 @@ public class OnlineControlledCommandService : IAdminApiController
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "Reason", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (string.IsNullOrWhiteSpace(reviewerOperatorId))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "ReviewerOperatorId", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 
@@ -143,7 +143,7 @@ public class OnlineControlledCommandService : IAdminApiController
             {
                 if (string.IsNullOrWhiteSpace(input.TicketId))
                 {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "TicketId", command = input.Command.ToString(), });
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
 
                 RejectUnexpectedDirection(input.Direction, input.Command);
@@ -155,7 +155,7 @@ public class OnlineControlledCommandService : IAdminApiController
             {
                 if (string.IsNullOrWhiteSpace(input.MatchId))
                 {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "MatchId", command = input.Command.ToString(), });
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
 
                 RejectUnexpectedDirection(input.Direction, input.Command);
@@ -168,13 +168,13 @@ public class OnlineControlledCommandService : IAdminApiController
             {
                 if (string.IsNullOrWhiteSpace(input.PlayerId))
                 {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "PlayerId", command = input.Command.ToString(), });
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
 
                 if (!input.Direction.HasValue)
                 {
                     // 开关型命令必须携带方向：同一目标「暂停」与「恢复」是两次独立命令意图。
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "Direction", command = input.Command.ToString(), });
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
 
                 RejectUnexpectedTargets(input, expectTicketId: true, expectMatchId: true, expectPlayerId: false);
@@ -185,7 +185,7 @@ public class OnlineControlledCommandService : IAdminApiController
             default:
             {
                 // 枚举四值硬白名单之外的成员（守护测试已锁死），运行时兜底拒绝而非放行。
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { command = input.Command.ToString(), });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
         }
     }
@@ -197,7 +197,7 @@ public class OnlineControlledCommandService : IAdminApiController
     {
         if (direction.HasValue)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "Direction", command = command.ToString(), reason = "单向命令不支持方向", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 
@@ -208,17 +208,17 @@ public class OnlineControlledCommandService : IAdminApiController
     {
         if (expectTicketId && !string.IsNullOrWhiteSpace(input.TicketId))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "TicketId", command = input.Command.ToString(), });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (expectMatchId && !string.IsNullOrWhiteSpace(input.MatchId))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "MatchId", command = input.Command.ToString(), });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (expectPlayerId && !string.IsNullOrWhiteSpace(input.PlayerId))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "PlayerId", command = input.Command.ToString(), });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 

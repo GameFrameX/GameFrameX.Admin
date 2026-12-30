@@ -1,7 +1,7 @@
+using GameFrameX.Core.Localization.Errors;
 using System.Text.Json;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Filter;
-using GameFrameX.Core.Provider;
 using GameFrameX.Foundation.Http.Normalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -27,42 +27,40 @@ public class AdminResultProviderErrorCodeTests
     }
 
     [Fact]
-    public void BusinessException_TextConstructor_CodeIsZero()
+    public void BusinessErrors_RequireEnumAndCannotOverrideMessage()
     {
-        var exception = BusinessError.Oh("纯文本错误");
-
-        Assert.Equal(400, exception.HttpStatusCode);
-        Assert.Equal(0, exception.Code);
-        Assert.Null(exception.ErrorCode);
-        Assert.Equal("纯文本错误", exception.Message);
+        var method = Assert.Single(typeof(BusinessError).GetMethods(global::System.Reflection.BindingFlags.Public | global::System.Reflection.BindingFlags.Static));
+        Assert.Equal(nameof(BusinessError.Oh), method.Name);
+        Assert.Equal(typeof(global::System.Enum), Assert.Single(method.GetParameters()).ParameterType);
+        var constructor = Assert.Single(typeof(BusinessException).GetConstructors());
+        Assert.Equal(typeof(global::System.Enum), constructor.GetParameters()[0].ParameterType);
+        Assert.DoesNotContain(constructor.GetParameters(), parameter => parameter.ParameterType == typeof(string));
     }
 
-    [Fact]
-    public void AdminResultFactory_CreateError_NumericCodeOverridesStatusCodeInEnvelope()
+    [Theory]
+    [InlineData(400, (int)CommonErrorCode.RecordNotFound)]
+    [InlineData(401, (int)AuthErrorCode.TokenExpired)]
+    [InlineData(500, (int)SystemErrorCode.InnerError)]
+    public async Task ExceptionFilter_SeparatesStatusAndCode_AndHidesDiagnostics(int status, int code)
     {
-        var result = AdminResultFactory.CreateError(400, "记录不存在", (int)CommonErrorCode.RecordNotFound);
-
-        Assert.Equal(20000003, result.Code);
-        Assert.Equal("记录不存在", result.Message);
+        var action = new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor());
+        var context = new ExceptionContext(action, new List<IFilterMetadata>())
+        {
+            Exception = status switch
+            {
+                400 => BusinessError.Oh(CommonErrorCode.RecordNotFound),
+                401 => BusinessError.Oh(AuthErrorCode.TokenExpired).StatusCode(401),
+                _ => new InvalidOperationException("private diagnostic"),
+            },
+        };
+        await new AdminResultFilter().OnExceptionAsync(context);
+        var json = Assert.IsType<JsonResult>(context.Result);
+        Assert.Equal(status, json.StatusCode);
+        var result = Assert.IsType<HttpJsonResultData<object>>(json.Value);
+        Assert.Equal(code, result.Code);
+        Assert.Equal(ErrorLocalizer.Localize(code), result.Message);
         Assert.Null(result.ErrorCode);
-    }
-
-    [Fact]
-    public void AdminResultFactory_CreateError_WithoutCode_FallsBackToStatusCode()
-    {
-        var result = AdminResultFactory.CreateError(401, "登录已过期");
-
-        Assert.Equal(401, result.Code);
-        Assert.Null(result.ErrorCode);
-    }
-
-    [Fact]
-    public void CreateStatusCodeResult_CarriesNumericCode()
-    {
-        var result = AdminResultFilter.CreateStatusCodeResult(401, "401 登录已过期，请重新登录", (int)AuthErrorCode.TokenExpired);
-
-        Assert.Equal(20100003, result.Code);
-        Assert.Equal("401 登录已过期，请重新登录", result.Message);
+        Assert.True(context.ExceptionHandled);
     }
 
     [Fact]
@@ -88,9 +86,9 @@ public class AdminResultProviderErrorCodeTests
     }
 
     [Fact]
-    public void AdminResultFactory_Create_ProducesSuccessEnvelopeWithZeroCode()
+    public void Foundation_ProducesSuccessEnvelopeWithZeroCode()
     {
-        var result = AdminResultFactory.Create(new SampleResponse { Name = "ok", });
+        var result = HttpJsonResultData<object>.Success(new SampleResponse { Name = "ok", });
 
         Assert.Equal(0, result.Code);
         Assert.Equal(string.Empty, result.Message);

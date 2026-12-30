@@ -33,4 +33,8 @@ public enum CommonErrorCode
     /// </summary>
     [ErrorText("数据已被其他用户修改，请刷新后重试", "The data was modified by another user; refresh and retry")]
     ConcurrencyConflict = 20000005,
+
+    /// <summary>幂等键不能为空</summary>
+    [ErrorText("幂等键不能为空", "Idempotency key required")]
+    IdempotencyKeyRequired = 20000006,
 }

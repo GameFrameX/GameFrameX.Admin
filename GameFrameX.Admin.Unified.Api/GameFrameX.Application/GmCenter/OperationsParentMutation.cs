@@ -13,7 +13,7 @@ internal static class OperationsParentMutation
         if (database.Ado.Transaction == null) { throw new InvalidOperationException("Operation claim requires a transaction."); }
         if (await database.Queryable<OperationsParentMutationEntity>().ClearFilter()
             .AnyAsync(row => row.ApplicationId == applicationId && row.TargetId == targetId && (row.Completed == false || (once && row.Route == route))))
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "该操作已执行或结果待核对，不能重复下发" }); }
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         var operation = new OperationsParentMutationEntity
         {
             ApplicationId = applicationId, TargetId = targetId, Route = route,

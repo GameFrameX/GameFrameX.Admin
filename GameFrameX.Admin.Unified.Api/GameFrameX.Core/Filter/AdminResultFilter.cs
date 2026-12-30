@@ -1,6 +1,5 @@
-using GameFrameX.Core.Provider;
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Foundation.Http.Normalization;
-using Microsoft.Extensions.Hosting;
 
 namespace GameFrameX.Core.Filter;
 
@@ -25,7 +24,7 @@ public sealed class AdminResultFilter : IAsyncActionFilter, IAsyncExceptionFilte
                 return;
             }
 
-            objectResult.Value = AdminResultFactory.Create(objectResult.Value);
+            objectResult.Value = HttpJsonResultData<object>.Success(objectResult.Value!);
             objectResult.DeclaredType = typeof(HttpJsonResultData<object>);
             objectResult.StatusCode ??= StatusCodes.Status200OK;
             return;
@@ -33,7 +32,7 @@ public sealed class AdminResultFilter : IAsyncActionFilter, IAsyncExceptionFilte
 
         if (executed.Result is EmptyResult)
         {
-            executed.Result = new JsonResult(AdminResultFactory.Create())
+            executed.Result = new JsonResult(HttpJsonResultData<object>.Success())
             {
                 StatusCode = StatusCodes.Status200OK,
             };
@@ -42,32 +41,22 @@ public sealed class AdminResultFilter : IAsyncActionFilter, IAsyncExceptionFilte
 
     public Task OnExceptionAsync(ExceptionContext context)
     {
-        var error = ResolveException(context.Exception);
-        // Development 环境把异常栈拼进响应消息并写日志（方便定位 等深堆栈 NRE）
-        var http = context.HttpContext;
-        var env = http.RequestServices.GetService(typeof(Microsoft.Extensions.Hosting.IHostEnvironment)) as Microsoft.Extensions.Hosting.IHostEnvironment;
-        if (env?.IsDevelopment() == true && context.Exception is not BusinessException and not VersionExceptions)
+        var (statusCode, code) = context.Exception switch
         {
-            var stack = context.Exception.StackTrace ?? "<no stack>";
-            if (stack.Length > 4000) { stack = stack[..4000] + "..."; }
-            error = new AdminExceptionResult(error.StatusCode, $"{error.Message}\n[STACK]\n{stack}", error.Code);
-            var lf = http.RequestServices.GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) as Microsoft.Extensions.Logging.ILoggerFactory;
-            lf?.CreateLogger("AdminResultFilter").LogError(context.Exception, "Unhandled exception");
+            VersionExceptions => (StatusCodes.Status409Conflict, (int)CommonErrorCode.ConcurrencyConflict),
+            BusinessException business => (business.HttpStatusCode, business.Code),
+            _ => (StatusCodes.Status500InternalServerError, (int)SystemErrorCode.InnerError),
+        };
+        if (context.Exception is not BusinessException and not VersionExceptions || context.Exception.InnerException != null)
+        {
+            context.HttpContext.RequestServices?.GetService<ILogger<AdminResultFilter>>()?.LogError(context.Exception, "管理端请求失败");
         }
-        context.Result = new JsonResult(AdminResultFactory.CreateError(error.StatusCode, error.Message, error.Code))
+        context.Result = new JsonResult(HttpJsonResultData<object>.Error(code, ErrorLocalizer.Localize(code)))
         {
-            StatusCode = error.StatusCode,
+            StatusCode = statusCode,
         };
         context.ExceptionHandled = true;
         return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// 创建认证和授权失败响应体。
-    /// </summary>
-    public static HttpJsonResultData<object> CreateStatusCodeResult(int statusCode, string message, int code)
-    {
-        return AdminResultFactory.CreateError(statusCode, message, code);
     }
 
     private static bool ShouldSkip(FilterContext context)
@@ -75,40 +64,5 @@ public sealed class AdminResultFilter : IAsyncActionFilter, IAsyncExceptionFilte
         return context.ActionDescriptor.EndpointMetadata.OfType<NonUnifyAttribute>().Any()
                || context.Filters.OfType<NonUnifyAttribute>().Any()
                || context.ActionDescriptor.EndpointMetadata.OfType<NonActionAttribute>().Any();
-    }
-
-    private static AdminExceptionResult ResolveException(Exception exception)
-    {
-        if (exception is VersionExceptions)
-        {
-            return new AdminExceptionResult(StatusCodes.Status409Conflict, OptimisticConcurrencyMiddleware.ConflictMessage, OptimisticConcurrencyMiddleware.ConflictErrorCode);
-        }
-
-        if (exception is BusinessException businessException)
-        {
-            // 纯文本构造路径 Code=0（无稳定错误码），出站回退为 HTTP 状态语义
-            return new AdminExceptionResult(
-                businessException.HttpStatusCode,
-                businessException.Message,
-                businessException.Code != 0 ? businessException.Code : businessException.HttpStatusCode);
-        }
-
-        return new AdminExceptionResult(StatusCodes.Status500InternalServerError, exception.Message, (int)SystemErrorCode.InnerError);
-    }
-
-    private sealed class AdminExceptionResult
-    {
-        public AdminExceptionResult(int statusCode, string message, int code)
-        {
-            StatusCode = statusCode;
-            Message = message;
-            Code = code;
-        }
-
-        public int StatusCode { get; }
-
-        public string Message { get; }
-
-        public int Code { get; }
     }
 }

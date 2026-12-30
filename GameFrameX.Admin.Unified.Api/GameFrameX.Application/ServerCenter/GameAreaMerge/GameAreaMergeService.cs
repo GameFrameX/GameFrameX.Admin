@@ -442,7 +442,7 @@ public class GameAreaMergeService : IAdminApiController
         var ids = new long[values.Length];
         for (var index = 0; index < values.Length; index++)
             { if (!long.TryParse(values[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out ids[index]) || ids[index] <= 0)
-                { throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers, new { planId = entity.Id }); } }
+                { throw BusinessError.Oh(AreaMergeErrorCode.InvalidServers); } }
         return ids;
     }
 

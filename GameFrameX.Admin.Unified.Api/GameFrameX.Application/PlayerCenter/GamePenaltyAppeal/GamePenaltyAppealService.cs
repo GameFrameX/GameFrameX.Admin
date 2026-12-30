@@ -42,12 +42,12 @@ public class GamePenaltyAppealService
         var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == input.PenaltyId);
         if (penalty == null)
         {
-            throw BusinessError.Oh("关联处罚不存在");
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotFound);
         }
 
         if (penalty.Status != PenaltyStatusEnum.Active)
         {
-            throw BusinessError.Oh("关联处罚不是生效状态，无法申诉");
+            throw BusinessError.Oh(OnlineModerationErrorCode.AppealRequiresActivePenalty);
         }
 
 
@@ -55,12 +55,12 @@ public class GamePenaltyAppealService
                                                              && a.Status == AppealStatusEnum.Pending);
         if (pendingExists)
         {
-            throw BusinessError.Oh("该处罚已存在待审核申诉，请勿重复提交");
+            throw BusinessError.Oh(OnlineModerationErrorCode.AppealPending);
         }
 
         if (string.IsNullOrWhiteSpace(input.Reason))
         {
-            throw BusinessError.Oh("申诉理由不能为空");
+            throw BusinessError.Oh(OnlineModerationErrorCode.AppealReasonRequired);
         }
 
         var entity = input.Adapt<Entity.Business.Game.GamePenaltyAppealEntity>();
@@ -104,7 +104,7 @@ public class GamePenaltyAppealService
             var appeal = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GamePenaltyAppealEntity>(Repository.Context, input.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, appeal, applicationId);
             if (appeal.Status != AppealStatusEnum.Pending)
-                { throw BusinessError.Oh("申诉已审核，不可重复审核"); }
+                { throw BusinessError.Oh(OnlineModerationErrorCode.AppealReviewed); }
             appeal.Status = approvedStatus;
             appeal.ReviewerId = reviewerId;
             appeal.ReviewRemark = input.Remark;

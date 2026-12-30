@@ -42,7 +42,7 @@ public class GameRedeemCodeChannelService
     {
         if (roleUsageLimit < 0)
         {
-            throw BusinessError.Oh("每角色可用次数必须大于等于0");
+            throw BusinessError.Oh(RedeemCodeErrorCode.RoleLimitInvalid);
         }
     }
 

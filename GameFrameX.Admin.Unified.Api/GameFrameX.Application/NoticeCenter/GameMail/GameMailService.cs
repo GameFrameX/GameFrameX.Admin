@@ -217,7 +217,7 @@ public class GameMailService
             return;
         }
 
-        throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed, new { resultData.Message });
+        throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

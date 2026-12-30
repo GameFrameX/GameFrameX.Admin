@@ -77,7 +77,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
             ParentSnapshots.Track(entity);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
             if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" }); }
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
 
             if (entity.OrderStatus)
             {
@@ -87,9 +87,9 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
             // 侧表 OrderId 即订单公开单号，应用内唯一索引保证至多一张订单；跨应用的订单不会被当前应用命中。
             var order = await Repository.Context.Queryable<Entity.Business.Game.GameOrderEntity>()
                                .FirstAsync(u => u.ApplicationId == applicationId && u.OrderId == entity.OrderId && u.IsDeleted == false)
-                           ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "关联订单不存在，请到权益发货账本页处理" });
+                           ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             var ledger = await _intents.FindPurchaseAsync(applicationId, order.Id)
-                         ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "关联订单没有采购发放账本行，请到权益发货账本页处理" });
+                         ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             return ledger.Id;
         });
         // 重做走账本页「重发」同一方法（重发语义）：结果不明的行被 70100004 拒绝，异常先于标记抛出，侧表行不会被标记为已受理。

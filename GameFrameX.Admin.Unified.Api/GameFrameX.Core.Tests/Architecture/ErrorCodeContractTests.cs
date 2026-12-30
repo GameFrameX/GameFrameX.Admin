@@ -242,7 +242,7 @@ public sealed class ErrorCodeContractTests
 
         foreach (var relative in legacyFiles)
         {
-            Assert.False(File.Exists(Path.Combine(RepositoryRoot, relative)), $"旧三 host 错误码枚举文件不得复现：{relative}（C264 已切换为 Core 模块 enum + GameApiResult 包装）");
+            Assert.False(File.Exists(Path.Combine(RepositoryRoot, relative)), $"旧三 host 错误码枚举文件不得复现：{relative}（C264 已切换为 Core 模块 enum）");
         }
 
         // 全仓不得残留旧引用：using（含别名）或裸 ResultCode 成员引用（排除本测试文件自身与 bin/obj）
@@ -308,12 +308,15 @@ public sealed class ErrorCodeContractTests
         Assert.NotEmpty(export);
     }
 
-    // E2：Core.Extension 乐观锁冲突码 int 常量与 CommonErrorCode.ConcurrencyConflict 同源锁定
-    //（Core.Extension 不引用 GameFrameX.Core，反向会成环；见 OptimisticConcurrencyMiddleware.ConflictErrorCode 注释）。
     [Fact]
-    public void OptimisticConcurrencyErrorCode_MatchesCommonErrorCodeConcurrencyConflict()
+    public void TransportRejections_KeepWireCodesAndLocalizedMessages()
     {
-        Assert.Equal(Convert.ToInt32(CommonErrorCode.ConcurrencyConflict, CultureInfo.InvariantCulture), GameFrameX.Core.Extension.OptimisticConcurrencyMiddleware.ConflictErrorCode);
+        var values = global::System.Enum.GetValues<TransportRejection>();
+        Assert.Equal(Enumerable.Range(60101, 6), values.Select(value => (int)value));
+        foreach (var value in values)
+        {
+            Assert.NotEqual(ErrorLocalizer.Localize((int)value, "zh-CN"), ErrorLocalizer.Localize((int)value, "en-US"));
+        }
     }
 
     // 框架行为：Enum 构造 message 缺省走 ErrorLocalizer（默认中文；请求语言英文走 en-US），Code 出站数值。
@@ -334,9 +337,6 @@ public sealed class ErrorCodeContractTests
             Assert.Equal(20100005, enException.Code);
             Assert.Equal("Signature verification failed", enException.Message);
 
-            var explicitException = new BusinessException(PaymentErrorCode.PayChannelNotSupported, "显式消息优先");
-            Assert.Equal(70400001, explicitException.Code);
-            Assert.Equal("显式消息优先", explicitException.Message);
         }
         finally
         {

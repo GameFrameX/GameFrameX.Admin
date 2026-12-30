@@ -112,7 +112,7 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
                         continue;
                     }
 
-                    throw BusinessError.Oh("平台图形验证码配置保存冲突，请重试");
+                    throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
             }
 
@@ -121,7 +121,7 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
             return;
         }
 
-        throw BusinessError.Oh("平台图形验证码配置保存冲突，请重试");
+        throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
     }
 
     internal static PlatformCaptchaSettings CreateDefaultSettings()

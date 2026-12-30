@@ -28,4 +28,20 @@ public enum OrderErrorCode
     /// </summary>
     [ErrorText("发货结果不明，只能核对回执，不能重新投递", "Delivery outcome is unknown; reconcile the receipt instead of resending")]
     FulfillmentOutcomeUnknown = 70100004,
+
+    /// <summary>订单操作失败</summary>
+    [ErrorText("订单操作失败", "Order operation failed")]
+    OperationFailed = 70100005,
+
+    /// <summary>订单验证超时</summary>
+    [ErrorText("订单验证超时", "Order verification timed out")]
+    VerificationTimeout = 70100006,
+
+    /// <summary>Google支付通知处理失败</summary>
+    [ErrorText("Google支付通知处理失败", "Failed to process Google payment notification")]
+    NotificationFailed = 70100007,
+
+    /// <summary>Google Play购买确认失败</summary>
+    [ErrorText("Google Play购买确认失败", "Google Play purchase confirmation failed")]
+    ConfirmationFailed = 70100008,
 }

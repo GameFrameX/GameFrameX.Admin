@@ -298,7 +298,7 @@ public class FileService : IAdminApiController
         catch (Exception ex)
         {
             _logger.LogError(ex, "删除对象存储文件失败，保留文件记录。FileId={FileId} StorageConfigId={StorageConfigId}", file.Id, file.StorageConfigId);
-            throw BusinessError.Oh("文件删除失败：" + ex.Message);
+            throw BusinessError.Oh(FileErrorCode.DeletionFailed);
         }
 
         await _systemFileRepository.DeleteAsync(file);
@@ -483,7 +483,7 @@ public class FileService : IAdminApiController
         catch (Exception ex)
         {
             _logger.LogError(ex, "上传对象存储文件失败。Provider={Provider} StorageConfigId={StorageConfigId}", config.Provider, config.Id);
-            throw BusinessError.Oh("文件上传失败：" + ex.Message);
+            throw BusinessError.Oh(FileErrorCode.UploadFailed);
         }
 
         newFile.BucketName = context.Bucket;
@@ -508,7 +508,7 @@ public class FileService : IAdminApiController
             }
 
             _logger.LogError(dbEx, "对象存储文件记录插入失败，已尝试补偿删除。objectKey={ObjectKey} StorageConfigId={StorageConfigId}", objectKey, config.Id);
-            throw BusinessError.Oh("文件上传失败：" + dbEx.Message);
+            throw BusinessError.Oh(FileErrorCode.UploadFailed);
         }
 
         return newFile;
@@ -790,12 +790,12 @@ public class FileService : IAdminApiController
     {
         if (activeConfigs == null || activeConfigs.Count == 0)
         {
-            throw BusinessError.Oh("未启用对象存储配置，请联系管理员在「对象存储配置」中启用一项");
+            throw BusinessError.Oh(FileErrorCode.StorageDisabled);
         }
 
         if (activeConfigs.Count > 1)
         {
-            throw BusinessError.Oh("对象存储配置异常：存在多个启用配置，请联系管理员仅保留一项");
+            throw BusinessError.Oh(FileErrorCode.MultipleProvidersEnabled);
         }
 
         return activeConfigs[0];
@@ -815,7 +815,7 @@ public class FileService : IAdminApiController
 
         if (Path.IsPathRooted(path))
         {
-            throw BusinessError.Oh("上传路径不能为绝对路径");
+            throw BusinessError.Oh(FileErrorCode.AbsolutePathForbidden);
         }
 
         var segments = path.Replace('\\', '/').Split(new[] { '/', }, StringSplitOptions.None);
@@ -823,7 +823,7 @@ public class FileService : IAdminApiController
         {
             if (segment == "..")
             {
-                throw BusinessError.Oh("上传路径不能包含父级引用（..）");
+                throw BusinessError.Oh(FileErrorCode.ParentPathForbidden);
             }
         }
     }

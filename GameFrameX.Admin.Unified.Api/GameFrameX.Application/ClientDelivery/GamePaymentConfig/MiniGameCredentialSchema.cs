@@ -33,9 +33,9 @@ internal static class MiniGameCredentialSchema
                 if (!fields.Remove(property.Name, out var field) ||
                     (field.Type == "bool" ? property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) :
                         property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString())))
-                    { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "小游戏凭据含有未知、重复或格式错误的字段"); }
+                    { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
             }
-            if (fields.Values.Any(f => f.Required)) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "小游戏凭据不完整"); }
+            if (fields.Values.Any(f => f.Required)) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         }
     }
 }

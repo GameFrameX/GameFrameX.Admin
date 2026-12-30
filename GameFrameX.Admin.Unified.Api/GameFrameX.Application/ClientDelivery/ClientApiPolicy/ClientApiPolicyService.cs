@@ -153,7 +153,7 @@ public class ClientApiPolicyService
                          : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false);
         if (exists)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists, "Client API 运行策略已存在");
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
         }
     }
 
@@ -170,12 +170,12 @@ public class ClientApiPolicyService
         var now = TimerHelper.UnixTimeSeconds();
         if (ticketExpireTime <= now)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "票据到期时间必须晚于当前时间");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (ticketExpireTime > now + TicketExpireSecondsMax)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "票据到期时间不能超过 30 天");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 }

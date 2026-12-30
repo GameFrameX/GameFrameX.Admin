@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Text;
@@ -36,7 +37,7 @@ public partial class GamePlayerOrderController
                 // 签名校验失败
                 Response.StatusCode = 400;
                 LogHelper.InfoConsole("签名校验失败--没有签名");
-                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
             }
 
             var signature = authorization[0]?.Replace("Signature ", string.Empty).Trim();
@@ -50,7 +51,7 @@ public partial class GamePlayerOrderController
             {
                 Response.StatusCode = 400;
                 LogHelper.InfoConsole("签名校验失败--没有可用的Xsolla支付配置或签名不匹配");
-                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
             }
 
             var xsollaWebHook = XsollaWebHookRequest.Parse<XsollaWebHookRequest>(body);
@@ -74,7 +75,7 @@ public partial class GamePlayerOrderController
                                 // 用户角色ID不存在
                                 Response.StatusCode = 400;
                                 LogHelper.InfoConsole("用户角色ID不存在");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
                         }
                         else
@@ -82,7 +83,7 @@ public partial class GamePlayerOrderController
                             // 用户角色ID不存在
                             Response.StatusCode = 400;
                             LogHelper.InfoConsole("用户角色ID不存在");
-                            return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
                     }
                         break;
@@ -99,11 +100,11 @@ public partial class GamePlayerOrderController
                                 // 用户角色ID不存在
                                 Response.StatusCode = 400;
                                 LogHelper.InfoConsole($"用户角色ID不存在 -{userId}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             if (!TryParsePaymentId(TryGetXsollaExternalId(body), out var localOrderId))
-                                { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+                                { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == localOrderId);
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity)
                                 || gameOrderEntity.PayChannel != "xsolla"
@@ -113,7 +114,7 @@ public partial class GamePlayerOrderController
                                 // 订单信息找不到
                                 Response.StatusCode = 400;
                                 LogHelper.InfoConsole($"订单信息找不到 -{xsollaWebHookOrderPaidInput.Order.Id}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             // 金额（主单位）与币种交给统一支付确认核心精确核对：小数部分非零直接拒绝，不四舍五入。
@@ -121,7 +122,7 @@ public partial class GamePlayerOrderController
                             {
                                 Response.StatusCode = 400;
                                 LogHelper.Warning($"Xsolla回调金额格式无效 - orderId:{gameOrderEntity.Id}, amount:{xsollaWebHookOrderPaidInput.Order.Amount}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
@@ -129,7 +130,7 @@ public partial class GamePlayerOrderController
                             {
                                 Response.StatusCode = 400;
                                 LogHelper.Warning($"Xsolla回调分包无效 - orderId:{gameOrderEntity.Id}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             var fact = new PurchaseOrderPaymentFact
@@ -152,14 +153,14 @@ public partial class GamePlayerOrderController
                             catch (ArgumentException)
                             {
                                 Response.StatusCode = 400;
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
                             {
                                 Response.StatusCode = 400;
                                 LogHelper.Warning($"Xsolla回调支付确认未通过 - orderId:{gameOrderEntity.Id}, result={outcome.Result}, reason={outcome.Reason}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             // 检查是否是沙盒模式 
@@ -176,7 +177,7 @@ public partial class GamePlayerOrderController
                                 // 不是沙盒用户
                                 Response.StatusCode = 400;
                                 LogHelper.InfoConsole($"不是沙盒用户 -{xsollaWebHookOrderPaidInput.Order.Id}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             // 发货
@@ -186,7 +187,7 @@ public partial class GamePlayerOrderController
                         // 用户角色ID不存在
                         Response.StatusCode = 400;
                         LogHelper.InfoConsole($"用户角色ID不存在 -{xsollaWebHookOrderPaidInput?.User.ExternalId}");
-                        return HttpJsonResultData<BaseOperationAckResponse>.ValidationError();
+                        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                     }
                     // 游戏服务 支付取消
                     case "order_canceled":
@@ -214,10 +215,10 @@ public partial class GamePlayerOrderController
                         var refundExternalId = TryGetXsollaExternalId(body);
                         if (!string.IsNullOrWhiteSpace(refundOrderId))
                         {
-                            if (!TryParsePaymentId(refundExternalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+                            if (!TryParsePaymentId(refundExternalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
                             var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == refundOrderId && m.PayChannel == "xsolla");
                             if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
-                                { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+                                { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
                             if (gameOrderEntity != null)
                             {
                                 return await RefundOrderAsync(gameOrderEntity.Id, $"Xsolla refund: externalId={refundExternalId}");
@@ -242,10 +243,10 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
-        if (!TryParsePaymentId(externalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+        if (!TryParsePaymentId(externalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
         var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == orderId && m.PayChannel == "xsolla");
         if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
-            { return HttpJsonResultData<BaseOperationAckResponse>.ValidationError(); }
+            { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
         if (gameOrderEntity == null)
         {
             LogHelper.Warning($"Xsolla取消通知未找到订单 - type:{notificationType}, orderId:{orderId}, externalId:{externalId}");

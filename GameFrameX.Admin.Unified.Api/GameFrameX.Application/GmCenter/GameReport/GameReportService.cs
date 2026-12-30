@@ -38,12 +38,12 @@ public class GameReportService
             input.Adapt<Entity.Business.Game.GameReportEntity>(), "api/gameReport/add");
         if (string.IsNullOrWhiteSpace(input.TargetId))
         {
-            throw BusinessError.Oh("被举报对象标识不能为空");
+            throw BusinessError.Oh(OnlineModerationErrorCode.ReportTargetRequired);
         }
 
         if (string.IsNullOrWhiteSpace(input.EvidenceJson))
         {
-            throw BusinessError.Oh("证据JSON不能为空");
+            throw BusinessError.Oh(OnlineModerationErrorCode.EvidenceRequired);
         }
 
         var entity = input.Adapt<Entity.Business.Game.GameReportEntity>();
@@ -93,7 +93,7 @@ public class GameReportService
 
         if (report.Status != ReportStatusEnum.Confirmed)
         {
-            throw BusinessError.Oh("举报不是已坐实状态，无法关联处罚");
+            throw BusinessError.Oh(OnlineModerationErrorCode.ReportUnconfirmed);
         }
 
         var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == input.PenaltyId && p.ApplicationId == applicationId && p.IsDeleted == false);

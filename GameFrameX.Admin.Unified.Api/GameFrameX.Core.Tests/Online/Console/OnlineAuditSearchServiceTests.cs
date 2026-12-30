@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using static GameFrameX.Core.Tests.Online.Console.OnlineAuditSearchTestData;
 using GameFrameX.Application.GmCenter.Console;
 using GameFrameX.Application.GmCenter.Console.Dto;
@@ -26,19 +27,14 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
     private const long T2 = 1700000100;
     private const long T3 = 1700000200;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"audit_search_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
     private readonly ReadServiceTestAuthorization _authorization;
 
     public OnlineAuditSearchServiceTests()
     {
-        var config = new ConnectionConfig
-        {
-            ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
+        var config = _postgres.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
         _db = _scopeOwner.GetConnectionScope("main");
@@ -206,7 +202,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
     {
         await SeedAllSourcesAsync();
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
-        fake.FailOn("query_online_audit_events", new BusinessException((global::System.Enum)OnlineErrorCode.ScopeDenied, "online source failed"));
+        fake.FailOn("query_online_audit_events", new BusinessException(OnlineErrorCode.ScopeDenied));
         var service = CreateService(fake);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAuditSearchRequest
@@ -303,9 +299,6 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

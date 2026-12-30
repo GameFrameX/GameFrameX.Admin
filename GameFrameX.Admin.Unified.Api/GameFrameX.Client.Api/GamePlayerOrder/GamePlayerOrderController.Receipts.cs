@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GameRole.Services;
@@ -18,7 +19,7 @@ public partial class GamePlayerOrderController
         var scope = await RequireScopeAsync(request.UserId, request.PackageId);
         if (scope == null)
         {
-            return GameApiResult.Error<OrderReceiptVerificationResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+            return HttpJsonResultData<OrderReceiptVerificationResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         var applicationId = scope.Value;
@@ -48,7 +49,7 @@ public partial class GamePlayerOrderController
         {
             if (!await service.RecheckReceiptAsync(order))
             {
-                return GameApiResult.Error<OrderReceiptVerificationResponse>(PaymentErrorCode.PayChannelNotSupported, "收据缺少匹配的已确认流水");
+                return HttpJsonResultData<OrderReceiptVerificationResponse>.Error((int)PaymentErrorCode.PayChannelNotSupported, ErrorLocalizer.Localize(PaymentErrorCode.PayChannelNotSupported));
             }
             return await DeliverReceiptOrderAsync(order);
         }
@@ -56,7 +57,7 @@ public partial class GamePlayerOrderController
             (request.PayChannel > 0 && order.PayChannel != request.PayChannel.ToString(CultureInfo.InvariantCulture)) ||
             (!string.IsNullOrEmpty(request.ProductId) && request.ProductId != GamePayReceiptVerifier.GetProductId(order)))
         {
-            return GameApiResult.Error<OrderReceiptVerificationResponse>(PaymentErrorCode.PayChannelNotSupported, "订单与收据不匹配");
+            return HttpJsonResultData<OrderReceiptVerificationResponse>.Error((int)PaymentErrorCode.PayChannelNotSupported, ErrorLocalizer.Localize(PaymentErrorCode.PayChannelNotSupported));
         }
         //  跨订单幂等防重：同一 Apple 渠道交易号（TransactionId）已绑定其他订单并回填 ProviderTransactionId 时拒绝，
         // 防止同一笔渠道交易经 verifyReceipt / Server API 任一路径重复验真发货
@@ -66,7 +67,7 @@ public partial class GamePlayerOrderController
             if (conflict != null)
             {
                 // 全局交易冲突仍拒绝，但不能向当前应用披露另一订单的标识。
-                return GameApiResult.Error<OrderReceiptVerificationResponse>(PaymentErrorCode.PayChannelNotSupported, "Apple 交易已绑定其他订单，拒绝重复发货");
+                return HttpJsonResultData<OrderReceiptVerificationResponse>.Error((int)PaymentErrorCode.PayChannelNotSupported, ErrorLocalizer.Localize(PaymentErrorCode.PayChannelNotSupported));
             }
         }
 
@@ -77,14 +78,14 @@ public partial class GamePlayerOrderController
         }
         if (verify.State == GamePayVerifyState.Rejected)
         {
-            return GameApiResult.Error<OrderReceiptVerificationResponse>(verify.ErrorCode, verify.Message);
+            return HttpJsonResultData<OrderReceiptVerificationResponse>.Error((int)verify.ErrorCode, ErrorLocalizer.Localize(verify.ErrorCode));
         }
 
         if (verify.State == GamePayVerifyState.Succeeded)
         {
             if (!await service.RecordReceiptAsync(order, verify))
             {
-                return GameApiResult.Error<OrderReceiptVerificationResponse>(PaymentErrorCode.PayChannelNotSupported, "交易已被占用或订单状态已改变");
+                return HttpJsonResultData<OrderReceiptVerificationResponse>.Error((int)PaymentErrorCode.PayChannelNotSupported, ErrorLocalizer.Localize(PaymentErrorCode.PayChannelNotSupported));
             }
             return await DeliverReceiptOrderAsync(order);
         }
@@ -121,12 +122,12 @@ public partial class GamePlayerOrderController
         var scope = await RequireScopeAsync(request.UserId, request.PackageId);
         if (scope == null)
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(PaymentErrorCode.PackageIdentityRequired, PaymentPackageScope.RejectedMessage);
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
         var service = new PurchaseOrderService(PRepository.AsSugarClient(), _contractOptions, _clock);
         if (!await service.RecordReportAsync(scope.Value, request))
         {
-            return GameApiResult.Error<BaseOperationAckResponse>(OrderErrorCode.NotifyOrderNotFound, "订单不存在");
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)OrderErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(OrderErrorCode.NotifyOrderNotFound));
         }
         return HttpJsonResultData<BaseOperationAckResponse>.Success();
     }

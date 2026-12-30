@@ -1,3 +1,4 @@
+using GameFrameX.Core.Middleware;
 using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Services.Auth;

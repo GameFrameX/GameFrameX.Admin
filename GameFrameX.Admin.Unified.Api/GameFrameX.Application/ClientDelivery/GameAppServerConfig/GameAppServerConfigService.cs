@@ -60,7 +60,7 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
             : await Repository.AsQueryable().ClearFilter().FirstAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Key == key && u.Id != excludeId);
         if (duplicated != null)
         {
-            throw BusinessError.Oh("配置键已存在：" + key);
+            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
         }
     }
 
@@ -73,7 +73,7 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
     {
         if (string.IsNullOrWhiteSpace(input.Config))
         {
-            throw BusinessError.Oh("配置内容不能为空");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ContentRequired);
         }
 
         try
@@ -86,7 +86,7 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("配置内容必须是合法 JSON");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ContentInvalid);
         }
 
         input.Md5 = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(input.Config))).ToLowerInvariant();

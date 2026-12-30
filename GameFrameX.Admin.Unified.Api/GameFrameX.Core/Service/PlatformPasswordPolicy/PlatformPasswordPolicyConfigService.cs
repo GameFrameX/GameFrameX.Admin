@@ -101,7 +101,7 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
                         continue;
                     }
 
-                    throw BusinessError.Oh("平台密码策略配置保存冲突，请重试");
+                    throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
             }
 
@@ -109,7 +109,7 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
             return;
         }
 
-        throw BusinessError.Oh("平台密码策略配置保存冲突，请重试");
+        throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
     }
 
     internal static PlatformPasswordPolicyConfigResponse ToOutput(PlatformPasswordPolicySettings settings, long? updateTime)

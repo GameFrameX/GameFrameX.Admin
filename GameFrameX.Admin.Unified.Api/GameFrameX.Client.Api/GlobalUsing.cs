@@ -2,7 +2,6 @@ global using GameFrameX.Core.Middleware;
 global using GameFrameX.Foundation.Http.Normalization;
 global using GameFrameX.Core.BaseInputOutput;
 global using GameFrameX.Core.Enum.Errors;
-global using GameFrameX.Core.Result;
 global using GameFrameX.Core.Extension;
 global using GameFrameX.Core.SqlSugar;
 global using Mapster;

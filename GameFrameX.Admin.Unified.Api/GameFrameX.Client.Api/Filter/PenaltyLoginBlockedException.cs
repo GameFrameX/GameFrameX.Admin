@@ -10,8 +10,8 @@ public sealed class PenaltyLoginBlockedException : Exception
     /// </summary>
     public int Code { get; }
 
-    public PenaltyLoginBlockedException(int code, string message) : base(message)
+    public PenaltyLoginBlockedException(AccountErrorCode code) : base(GameFrameX.Core.Localization.Errors.ErrorLocalizer.Localize(code))
     {
-        Code = code;
+        Code = (int)code;
     }
 }

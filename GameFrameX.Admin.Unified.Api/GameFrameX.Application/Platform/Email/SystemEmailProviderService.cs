@@ -113,18 +113,18 @@ public class SystemEmailProviderService
     {
         if (input == null)
         {
-            throw BusinessError.Oh("测试发送参数不能为空");
+            throw BusinessError.Oh(PlatformConfigErrorCode.TestEmailRequired);
         }
 
         if (input.Id <= 0)
         {
-            throw BusinessError.Oh("测试发送必须指定平台系统邮件配置 ID");
+            throw BusinessError.Oh(PlatformConfigErrorCode.EmailIdentifierRequired);
         }
 
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id && e.IsEnabled == true);
         if (entity == null)
         {
-            throw BusinessError.Oh("平台系统邮件配置不存在或未启用");
+            throw BusinessError.Oh(PlatformConfigErrorCode.EmailUnavailable);
         }
 
         EmailSendResult result;
@@ -135,14 +135,13 @@ public class SystemEmailProviderService
         catch (Exception ex)
         {
             _logger.LogError(ex, "平台系统邮件测试发送失败：purpose={Purpose}, provider={Provider}, receiver={Receiver}", entity.Purpose, entity.Provider, input.ReceiverEmail);
-            throw BusinessError.Oh($"平台系统邮件测试发送失败：{ex.Message}");
+            throw BusinessError.Oh(SystemErrorCode.SystemEmailTestSendFailed);
         }
 
         if (!result.IsSuccess)
         {
             _logger.LogError("平台系统邮件测试发送失败：purpose={Purpose}, provider={Provider}, receiver={Receiver}, reason={Reason}", entity.Purpose, entity.Provider, input.ReceiverEmail, result.FailureReason);
-            throw BusinessError.Oh(SystemErrorCode.SystemEmailTestSendFailed,
-                                   $"reason={result.FailureException?.Message ?? result.FailureReason?.ToString() ?? "未知错误"}");
+            throw BusinessError.Oh(SystemErrorCode.SystemEmailTestSendFailed);
         }
 
         return true;
@@ -183,19 +182,19 @@ public class SystemEmailProviderService
     {
         if (string.IsNullOrWhiteSpace(defaultFromEmail))
         {
-            throw BusinessError.Oh("默认发件人邮箱不能为空");
+            throw BusinessError.Oh(PlatformConfigErrorCode.SenderRequired);
         }
 
         if (string.Equals(provider, "Smtp", StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(host))
             {
-                throw BusinessError.Oh("SMTP Provider 必须提供 Host");
+                throw BusinessError.Oh(PlatformConfigErrorCode.MailHostRequired);
             }
 
             if (!port.HasValue || port.Value <= 0)
             {
-                throw BusinessError.Oh("SMTP Provider 必须提供有效端口");
+                throw BusinessError.Oh(PlatformConfigErrorCode.MailPortInvalid);
             }
         }
 
@@ -203,12 +202,12 @@ public class SystemEmailProviderService
         {
             if (string.IsNullOrWhiteSpace(secretId) || string.IsNullOrWhiteSpace(secretKey))
             {
-                throw BusinessError.Oh("腾讯云 SES Provider 必须提供 SecretId 和 SecretKey");
+                throw BusinessError.Oh(PlatformConfigErrorCode.EmailCredentialsRequired);
             }
 
             if (!templateId.HasValue || templateId.Value == 0)
             {
-                throw BusinessError.Oh("腾讯云 SES Provider 必须提供模板 ID");
+                throw BusinessError.Oh(PlatformConfigErrorCode.EmailTemplateRequired);
             }
         }
     }

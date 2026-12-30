@@ -87,7 +87,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("平台密码策略配置格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPolicyInvalid).StatusCode(500);
         }
     }
 
@@ -100,7 +100,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
         var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformPasswordPolicyConfigConstants.MaxSerializedLength)
         {
-            throw BusinessError.Oh($"平台密码策略配置过长，不能超过 {PlatformPasswordPolicyConfigConstants.MaxSerializedLength} 个字符");
+            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPolicyTooLong);
         }
 
         return value;
@@ -113,17 +113,17 @@ public sealed class PlatformPasswordPolicyConfigProvider
     {
         if (settings == null)
         {
-            throw BusinessError.Oh("平台密码策略配置不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPolicyRequired).StatusCode(500);
         }
 
         if (string.IsNullOrWhiteSpace(settings.PasswordStrengthValidation))
         {
-            throw BusinessError.Oh("密码强度正则不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPatternRequired).StatusCode(500);
         }
 
         if (string.IsNullOrWhiteSpace(settings.PasswordStrengthValidationMsg))
         {
-            throw BusinessError.Oh("密码强度提示不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordHintRequired).StatusCode(500);
         }
 
         EnsureValidRegex(settings.PasswordStrengthValidation);
@@ -137,7 +137,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
         }
         catch (ArgumentException)
         {
-            throw BusinessError.Oh("密码强度正则格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPatternInvalid).StatusCode(500);
         }
     }
 

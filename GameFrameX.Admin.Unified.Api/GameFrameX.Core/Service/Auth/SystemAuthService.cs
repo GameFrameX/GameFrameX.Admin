@@ -76,8 +76,7 @@ public class SystemAuthService : IAdminApiController
         var lockoutKey = $"lockout:pwd:{account}";
         if (_loginFailCache.Get(lockoutKey) is DateTime lockoutEnd && lockoutEnd > DateTime.UtcNow)
         {
-            var remaining = (int)(lockoutEnd - DateTime.UtcNow).TotalMinutes;
-            throw BusinessError.Oh($"登录已锁定，请 {remaining} 分钟后重试");
+            throw BusinessError.Oh(AuthErrorCode.LoginLocked);
         }
 
         var captchaSettings = await _platformCaptchaConfigProvider.GetRequiredSettingsAsync();
@@ -144,10 +143,10 @@ public class SystemAuthService : IAdminApiController
         {
             _loginFailCache.Set(lockoutKey, DateTime.UtcNow.Add(LockoutDuration), new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = LockoutDuration, });
             _loginFailCache.Remove(failKey);
-            throw BusinessError.Oh($"登录失败次数过多，已锁定 {(int)LockoutDuration.TotalMinutes} 分钟");
+            throw BusinessError.Oh(AuthErrorCode.LoginLocked);
         }
 
-        throw BusinessError.Oh("账号或密码错误");
+        throw BusinessError.Oh(AccountErrorCode.AccountOrPasswordError);
     }
 
     /// <summary>
@@ -259,7 +258,7 @@ public class SystemAuthService : IAdminApiController
     {
         if (string.IsNullOrWhiteSpace(accessToken))
         {
-            throw BusinessError.Oh("AccessToken不能为空");
+            throw BusinessError.Oh(AuthErrorCode.AccessTokenRequired);
         }
 
         var refreshTokenExpire = await _systemConfigService.GetRefreshTokenExpireAsync();
@@ -338,7 +337,7 @@ public class SystemAuthService : IAdminApiController
         var captchaSettings = await _platformCaptchaConfigProvider.GetRequiredSettingsAsync();
         if (!captchaSettings.IsEnabled)
         {
-            throw BusinessError.Oh("图形验证码未启用");
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaDisabled);
         }
 
         var codeId = SnowFlakeIdHelper.Instance.NextId().ToString();
@@ -379,7 +378,7 @@ public class SystemAuthService : IAdminApiController
         // 密码强度（与 UserService.ChangePwd 同构：平台密码策略开关控制正则校验）
         if (CryptogramUtility.StrongPassword && !Regex.IsMatch(input.Password, CryptogramUtility.PasswordStrengthValidation))
         {
-            throw BusinessError.Oh(CryptogramUtility.PasswordStrengthValidationMsg);
+            throw BusinessError.Oh(SystemUserErrorCode.PasswordPolicyViolation);
         }
 
         // 条件更新防竞速：仅当仍处于未配置窗口时生效，抢占失败即 fail-closed

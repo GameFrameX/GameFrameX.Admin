@@ -10,4 +10,12 @@ public enum ProtocolErrorCode
     /// </summary>
     [ErrorText("不是枚举类型", "Not an enum type")]
     NoEnumType = 20200001,
+
+    /// <summary>设备唯一标识不能为空</summary>
+    [ErrorText("设备唯一标识不能为空", "Device identifier required")]
+    DeviceIdentifierRequired = 20200002,
+
+    /// <summary>未知上报类型（asset / release）</summary>
+    [ErrorText("未知上报类型（asset / release）", "Report type must be asset or release")]
+    ReportTypeInvalid = 20200003,
 }

@@ -272,7 +272,7 @@ public class SystemDatabaseService : IAdminApiController
     private DbConnectionConfig GetValidConfig(string configId)
     {
         var connectionConfig = LoadMainConnectionConfig();
-        return connectionConfig != null && connectionConfig.ConfigId?.ToString() == configId ? connectionConfig : throw BusinessError.Oh("数据库连接配置不存在");
+        return connectionConfig != null && connectionConfig.ConfigId?.ToString() == configId ? connectionConfig : throw BusinessError.Oh(DatabaseErrorCode.ConnectionMissing);
     }
 
     /// <summary>
@@ -282,7 +282,7 @@ public class SystemDatabaseService : IAdminApiController
     {
         if (string.IsNullOrWhiteSpace(configId))
         {
-            throw BusinessError.Oh("数据库连接配置不存在");
+            throw BusinessError.Oh(DatabaseErrorCode.ConnectionMissing);
         }
 
         return _db.GetDatabaseScope(configId);
@@ -296,7 +296,7 @@ public class SystemDatabaseService : IAdminApiController
                                   || tableName.StartsWith(SqlSugarEntityBoundary.GlobalTablePrefix, StringComparison.Ordinal));
         if (!isPlatformTable)
         {
-            throw BusinessError.Oh($"表名 {tableName} 不符合主库 {configId} 的物理前缀边界。平台库表管理仅可操作 system_/global_ 前缀表。");
+            throw BusinessError.Oh(DatabaseErrorCode.TableScopeDenied);
         }
     }
 }

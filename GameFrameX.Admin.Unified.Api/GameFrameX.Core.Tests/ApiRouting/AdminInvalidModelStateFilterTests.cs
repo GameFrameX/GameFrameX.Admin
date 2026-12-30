@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,6 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using GameFrameX.Core.Enum.Errors;
-using GameFrameX.Core.Provider;
 using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Web.Api.ApiRouting;
 
@@ -36,10 +36,7 @@ public class AdminInvalidModelStateFilterTests
         {
             InvalidModelStateResponseFactory = context =>
             {
-                var errors = context.ModelState.Where(item => item.Value?.Errors.Count > 0)
-                                    .ToDictionary(item => item.Key,
-                                                  item => item.Value!.Errors.Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? error.Exception?.Message : error.ErrorMessage).ToArray());
-                return new JsonResult(AdminResultFactory.CreateError(StatusCodes.Status400BadRequest, errors, (int)CommonErrorCode.ParameterValidationFailed))
+                return new JsonResult(HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)))
                 {
                     StatusCode = StatusCodes.Status400BadRequest,
                 };

@@ -68,7 +68,7 @@ public sealed class PlatformJwtRuntimeProvider
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformJwtConfigConstants.ConfigCode);
         if (config == null || string.IsNullOrWhiteSpace(config.Value))
         {
-            throw BusinessError.Oh("平台JWT配置缺失，请先完成部署配置").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtMissing).StatusCode(500);
         }
 
         PlatformJwtSettings? settings;
@@ -78,12 +78,12 @@ public sealed class PlatformJwtRuntimeProvider
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("平台JWT配置格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtInvalid).StatusCode(500);
         }
 
         if (settings == null)
         {
-            throw BusinessError.Oh("平台JWT配置格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtInvalid).StatusCode(500);
         }
 
         Validate(settings, true);
@@ -126,47 +126,47 @@ public sealed class PlatformJwtRuntimeProvider
     {
         if (settings == null)
         {
-            throw BusinessError.Oh("平台JWT配置不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtRequired).StatusCode(500);
         }
 
         if (!settings.ValidateIssuerSigningKey || !settings.ValidateIssuer || !settings.ValidateAudience || !settings.ValidateLifetime)
         {
-            throw BusinessError.Oh("平台JWT配置必须启用签名、签发方、签收方和生命周期验证").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtValidationRequired).StatusCode(500);
         }
 
         if (!string.Equals(settings.Algorithm, PlatformJwtConfigConstants.Algorithm, StringComparison.Ordinal))
         {
-            throw BusinessError.Oh("平台JWT仅支持HS256算法").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtAlgorithmInvalid).StatusCode(500);
         }
 
         if (requireSigningKey && string.IsNullOrWhiteSpace(settings.IssuerSigningKey))
         {
-            throw BusinessError.Oh("平台JWT签名密钥不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtSigningKeyRequired).StatusCode(500);
         }
 
         if (!string.IsNullOrWhiteSpace(settings.IssuerSigningKey) && Encoding.UTF8.GetByteCount(settings.IssuerSigningKey) < 32)
         {
-            throw BusinessError.Oh("平台JWT签名密钥长度不足").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtSigningKeyTooShort).StatusCode(500);
         }
 
         if (string.IsNullOrWhiteSpace(settings.ValidIssuer))
         {
-            throw BusinessError.Oh("平台JWT签发方不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtIssuerRequired).StatusCode(500);
         }
 
         if (string.IsNullOrWhiteSpace(settings.ValidAudience))
         {
-            throw BusinessError.Oh("平台JWT签收方不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtAudienceRequired).StatusCode(500);
         }
 
         if (settings.ClockSkew < 0 || settings.ClockSkew > 300)
         {
-            throw BusinessError.Oh("平台JWT过期时间容错值必须在0到300秒之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtClockSkewInvalid).StatusCode(500);
         }
 
         if (settings.TokenVersion <= 0)
         {
-            throw BusinessError.Oh("平台JWT令牌版本无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtVersionInvalid).StatusCode(500);
         }
     }
 }

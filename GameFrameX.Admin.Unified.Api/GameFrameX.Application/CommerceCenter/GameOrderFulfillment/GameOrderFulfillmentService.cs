@@ -90,6 +90,7 @@ public class GameOrderFulfillmentService
     /// <summary>
     /// 按当前应用的实时查看及导出权限读取账本（上限 1000 行；生成 Excel 文件）。
     /// </summary>
+    [DisplayName("导出发货账本")]
     [HttpPost(CrudActionRoutes.Export)]
     [ApiDescriptionSettings(Name = "Export")]
     [GameFrameX.Core.Authorization.ApplicationReadAction]
@@ -118,7 +119,7 @@ public class GameOrderFulfillmentService
             var actor = _currentUserContext.UserId;
             var directReason = input.Reason?.Trim();
             if (actor <= 0 || string.IsNullOrEmpty(directReason) || directReason.Length > 512)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "须提供已登录的操作员及有效原因"); }
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
             await _refundService.RequestAsync(order, directReason, actor);
             return new FulfillmentActionResponse { OrderId = order.Id, Type = FulfillmentTypeEnum.Refund };
         }
@@ -151,7 +152,7 @@ public class GameOrderFulfillmentService
         }
         catch (FulfillmentException exception)
         {
-            throw BusinessError.Oh(exception.Message);
+            throw new BusinessException(OrderErrorCode.OperationFailed, innerException: exception);
         }
 
         EnsureAccepted(await _dispatcher.DispatchAsync(ledger.Id, FulfillmentDispatcher.InlineWorker));
@@ -206,7 +207,7 @@ public class GameOrderFulfillmentService
                 // 结果不明：请求可能已到达游戏服，再投会双发；不改任何状态。
                 throw BusinessError.Oh(OrderErrorCode.FulfillmentOutcomeUnknown);
             default:
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = ledger.Type == FulfillmentTypeEnum.Compensate ? "人工补偿行不复位，需要时另起一次补偿" : "退款冻结或订单缺失的账本行不允许补发" });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         return new FulfillmentActionResponse { OrderId = order.Id, Type = ledger.Type };
@@ -259,7 +260,7 @@ public class GameOrderFulfillmentService
         if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue
             || (rejectionIsError && result.Outcome == FulfillmentOutcome.Rejected))
         {
-            throw BusinessError.Oh(result.Message);
+            throw BusinessError.Oh(OrderErrorCode.OperationFailed);
         }
     }
 }

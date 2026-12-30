@@ -21,7 +21,7 @@ internal static class PaymentConfigRetirement
                 o.ApplicationId == applicationId && o.EffectivePackageId == packageId &&
                 o.Status != OrderStatusEnum.Completed && o.Status != OrderStatusEnum.Voided && o.Status != OrderStatusEnum.Refunded &&
                 SqlFunc.Subqueryable<GamePaymentConfigVersionEntity>().Where(v => v.Id == o.PaymentConfigVersionId && v.ConfigId == config.Id).Any());
-            if (active) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, "配置仍有未完结订单"); }
+            if (active) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
             var changed = await db.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.IsDeleted == true)
                 .Where(c => c.Id == config.Id && c.ApplicationId == applicationId && c.IsDeleted == false &&
                     c.CurrentVersionId == config.CurrentVersionId).EnableDiffLogEvent().ExecuteCommandAsync();

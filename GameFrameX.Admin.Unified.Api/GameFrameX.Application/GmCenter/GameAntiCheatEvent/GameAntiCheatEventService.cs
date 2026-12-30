@@ -90,7 +90,7 @@ public sealed class GameAntiCheatEventService
         var idempotencyKey = input.IdempotencyKey?.Trim() ?? string.Empty;
         if (idempotencyKey.Length == 0)
         {
-            throw BusinessError.Oh("幂等键不能为空");
+            throw BusinessError.Oh(CommonErrorCode.IdempotencyKeyRequired);
         }
 
         var entity = input.Adapt<GameAntiCheatEventEntity>();
@@ -134,7 +134,7 @@ public sealed class GameAntiCheatEventService
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/review");
         if (!ValidReviewTargets.Contains(input.ManualReviewState))
         {
-            throw BusinessError.Oh("目标复核状态非法，仅允许 Approved/Rejected/Escalated");
+            throw BusinessError.Oh(OnlineModerationErrorCode.ReviewStatusInvalid);
         }
 
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
@@ -145,7 +145,7 @@ public sealed class GameAntiCheatEventService
 
         if (entity.ManualReviewState != ManualReviewStateEnum.Pending)
         {
-            throw BusinessError.Oh("该事件已复核，禁止重复复核");
+            throw BusinessError.Oh(OnlineModerationErrorCode.EventReviewed);
         }
 
         entity.RowVersion = input.RowVersion;

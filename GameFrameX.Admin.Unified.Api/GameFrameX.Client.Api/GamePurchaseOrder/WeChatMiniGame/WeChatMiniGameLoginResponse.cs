@@ -7,7 +7,6 @@ using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Core.Middleware;
-using GameFrameX.Core.Result;
 using GameFrameX.Core.Service;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game;

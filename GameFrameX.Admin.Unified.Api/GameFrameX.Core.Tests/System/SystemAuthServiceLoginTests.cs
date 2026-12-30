@@ -45,7 +45,7 @@ public class SystemAuthServiceLoginTests
                 Password = "whatever",
             }));
 
-            Assert.Null(ex.ErrorCode);
+            Assert.Equal(AccountErrorCode.AccountOrPasswordError, ex.ErrorCode);
             Assert.Equal("账号或密码错误", ex.Message);
         }
     }
@@ -64,7 +64,7 @@ public class SystemAuthServiceLoginTests
                 Password = "wrong-password",
             }));
 
-            Assert.Null(ex.ErrorCode);
+            Assert.Equal(AccountErrorCode.AccountOrPasswordError, ex.ErrorCode);
             Assert.Equal("账号或密码错误", ex.Message);
         }
     }

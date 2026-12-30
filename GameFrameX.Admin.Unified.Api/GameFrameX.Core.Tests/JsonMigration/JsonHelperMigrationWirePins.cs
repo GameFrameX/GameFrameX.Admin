@@ -364,10 +364,9 @@ internal static class JsonHelperMigrationWirePins
 
     private static async Task CaptureMiddlewareRejectionsAsync(IDictionary<string, string> values)
     {
-        values["middleware.rejected"] = await WriteResponseAsync(context => MiddlewareResponseWriter.WriteRejectedAsync(context, 403, "签名无效<中文>\"'&"));
         // 拒绝体是完整 Foundation 信封，带秒级时间戳；钉形态时只把 time 归一化，其余字节原样比较
         values["middleware.envelopeRejected"] = Regex.Replace(
-            await WriteResponseAsync(context => MiddlewareResponseWriter.WriteEnvelopeRejectedAsync(context, 401, 60101, "缺少签名&<b>")),
+            await WriteResponseAsync(context => MiddlewareResponseWriter.WriteEnvelopeAsync(context, 401, GameFrameX.Foundation.Http.Normalization.HttpJsonResultData<object>.Error((int)TransportRejection.SignatureInvalid, "缺少签名&<b>"))),
             "\"time\":\\d+", "\"time\":<time>");
     }
 

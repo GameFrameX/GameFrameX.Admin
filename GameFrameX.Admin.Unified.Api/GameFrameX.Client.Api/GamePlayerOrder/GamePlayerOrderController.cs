@@ -1,3 +1,4 @@
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Payment.WechatMiniGame;
@@ -89,7 +90,7 @@ public partial class GamePlayerOrderController : BaseController<GameOrderEntity>
     {
         return result.IsSettled
             ? HttpJsonResultData<BaseOperationAckResponse>.Success()
-            : HttpJsonResultData<BaseOperationAckResponse>.Fail(result.Message);
+            : HttpJsonResultData<BaseOperationAckResponse>.Error((int)OrderErrorCode.OperationFailed, ErrorLocalizer.Localize(OrderErrorCode.OperationFailed));
     }
 
 }

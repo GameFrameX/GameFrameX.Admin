@@ -118,7 +118,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
             if (request is PlayerSetSandBoxRequest sandbox) { sandbox.PlayerId = role.Id; }
             else { ((PlayerGetInfoRequest)request).PlayerId = role.Id; }
             if (input.RowVersion.HasValue && input.RowVersion != role.RowVersion)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "记录版本已变化" }); }
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
             var area = await Repository.Context.Queryable<Entity.Business.Game.GameAreaEntity>().InSingleAsync(role.AreaId);
             var address = GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, command);
             var operation = await GameFrameX.Application.GmCenter.OperationsParentMutation.ClaimAsync(Repository.Context,
@@ -136,7 +136,7 @@ public class GameRoleService : GenericCrudSelectService<Entity.Business.Game.Gam
             var role = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameRoleEntity>(Repository.Context, original.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, role, operation.ApplicationId);
             if (role.AreaId != original.AreaId || role.RowVersion != original.RowVersion)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "远端结果待核对，原记录已变化" }); }
+                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
             apply(role);
             GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(role)
                 .Where(row => row.Id == original.Id && row.AreaId == original.AreaId && row.IsDeleted == false)

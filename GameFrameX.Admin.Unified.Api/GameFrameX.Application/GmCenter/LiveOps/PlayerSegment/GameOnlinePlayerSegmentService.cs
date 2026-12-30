@@ -100,8 +100,7 @@ public class GameOnlinePlayerSegmentService
         var referenced = await _rolloutRepository.GetFirstAsync(u => u.SegmentId == input.Id);
         if (referenced != null)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                new { message = "分群已被灰度版本行引用，不可删除（版本行为不可变审计历史）", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         await base.DeleteAsync(input);
@@ -127,7 +126,7 @@ public class GameOnlinePlayerSegmentService
 
         if (string.IsNullOrWhiteSpace(input.Reason))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { reason = input.Reason, });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         try
@@ -201,26 +200,24 @@ public class GameOnlinePlayerSegmentService
         }
         catch (Exception ex)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { message = "分群条件不是合法的 JSON 数组：" + ex.Message, });
+            throw new BusinessException(CommonErrorCode.ParameterValidationFailed, innerException: ex);
         }
 
         foreach (var condition in conditions)
         {
             if (!OnlineRolloutSemanticMap.SegmentConditionFields.Contains(condition.Field))
             {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                    new { field = condition.Field, allowed = string.Join("/", OnlineRolloutSemanticMap.SegmentConditionFields), });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
 
             if (!OnlineRolloutSemanticMap.SegmentConditionOperators.Contains(condition.Op))
             {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                    new { op = condition.Op, allowed = string.Join("/", OnlineRolloutSemanticMap.SegmentConditionOperators), });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
 
             if (string.IsNullOrWhiteSpace(condition.Value))
             {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = condition.Field, message = "条件值不能为空", });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
         }
     }

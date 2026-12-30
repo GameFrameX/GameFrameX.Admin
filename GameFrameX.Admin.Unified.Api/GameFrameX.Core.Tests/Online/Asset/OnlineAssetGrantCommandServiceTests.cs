@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Asset;
 using GameFrameX.Application.GmCenter.Asset.Dto;
@@ -18,18 +19,13 @@ namespace GameFrameX.Core.Tests.Online.Asset;
 public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
 {
     private readonly ReadServiceTestAuthorization _authorization;
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"asset_grant_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
     public OnlineAssetGrantCommandServiceTests()
     {
-        var config = new ConnectionConfig
-        {
-            ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
+        var config = _postgres.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
         _db = _scopeOwner.GetConnectionScope("main");
@@ -243,7 +239,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
     {
         await OnlineAssetTestSupport.SeedScopeAsync(_db);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
-        fake.FailOn("grant_asset", new BusinessException((global::System.Enum)OnlineErrorCode.DuplicateRequest, "duplicate request"));
+        fake.FailOn("grant_asset", new BusinessException(OnlineErrorCode.DuplicateRequest));
         var service = CreateService(fake);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
@@ -298,9 +294,6 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

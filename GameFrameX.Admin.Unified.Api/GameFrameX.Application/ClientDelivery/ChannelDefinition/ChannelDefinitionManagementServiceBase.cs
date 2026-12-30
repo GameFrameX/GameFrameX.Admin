@@ -107,12 +107,12 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         var existing = context.OriginalEntity!;
         if (existing.Scope != ManagedScope)
         {
-            throw BusinessError.Oh("渠道不属于当前管理入口");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeMismatch);
         }
 
         if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin)
         {
-            throw BusinessError.Oh("业务侧不能编辑系统渠道");
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelEditingForbidden);
         }
 
         EnsureScopePermission();
@@ -121,12 +121,12 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         var referenced = await IsPackageReferencedAsync(input.Id);
         if (referenced && !string.Equals(existing.Code, input.Code, StringComparison.OrdinalIgnoreCase))
         {
-            throw BusinessError.Oh("渠道已被分包引用，不能修改编码");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeLocked);
         }
 
         if (referenced && existing.Scope != input.Scope)
         {
-            throw BusinessError.Oh("渠道已被分包引用，不能修改作用域");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeLocked);
         }
     }
 
@@ -212,18 +212,18 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
             { ApplicationMutationGuard.RequireSameApplication(applicationId.Value, (entity as GameFrameX.Entity.Business.ChannelDefinitionEntity)?.ApplicationId); }
         if (entity.Scope != ManagedScope)
         {
-            throw BusinessError.Oh("渠道不属于当前管理入口");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeMismatch);
         }
 
         if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin)
         {
-            throw BusinessError.Oh("业务侧不能删除系统渠道");
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelDeletionForbidden);
         }
 
         var referenced = await IsPackageReferencedAsync(input.Id);
         if (referenced)
         {
-            throw BusinessError.Oh("渠道已被分包引用，不能删除，请停用");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelInUse);
         }
 
         await Repository.FakeDeleteAsync(entity);
@@ -233,7 +233,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
     {
         if (string.IsNullOrWhiteSpace(code))
         {
-            throw BusinessError.Oh("渠道编码不能为空");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeRequired);
         }
 
         bool existsSystemCode;
@@ -262,7 +262,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         {
             if (existsSystemCode)
             {
-                throw BusinessError.Oh("系统渠道编码已存在");
+                throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelDuplicate);
             }
 
             return;
@@ -270,7 +270,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
 
         if (existsSystemCode)
         {
-            throw BusinessError.Oh("业务渠道编码不能与系统渠道重复");
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelCodeReserved);
         }
 
         var applicationId = context.RequiredApplicationId;
@@ -279,7 +279,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
             .WhereIF(excludeId.HasValue, u => u.Id != excludeId!.Value).AnyAsync();
         if (existsCode)
         {
-            throw BusinessError.Oh("业务渠道编码已存在");
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeDuplicate);
         }
     }
 
@@ -287,7 +287,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
     {
         if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin)
         {
-            throw BusinessError.Oh("只有超级管理员可以维护系统渠道");
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelRestricted);
         }
     }
 

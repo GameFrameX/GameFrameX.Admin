@@ -2,7 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Service.Base;
-using GameFrameX.Core.Extension;
+using GameFrameX.Core.Middleware;
+using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
@@ -70,7 +71,11 @@ public sealed class OptimisticConcurrencyTests : IDisposable
         context.Response.Body.Position = 0;
         var body = await new StreamReader(context.Response.Body).ReadToEndAsync();
         Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
-        Assert.Contains(OptimisticConcurrencyMiddleware.ConflictMessage, body);
+        using (var document = global::System.Text.Json.JsonDocument.Parse(body))
+        {
+            Assert.Equal((int)CommonErrorCode.ConcurrencyConflict, document.RootElement.GetProperty("code").GetInt32());
+            Assert.Equal(ErrorLocalizer.Localize(CommonErrorCode.ConcurrencyConflict), document.RootElement.GetProperty("message").GetString());
+        }
     }
 
     [Fact]

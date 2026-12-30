@@ -181,7 +181,7 @@ public class OnlineReportCaseService : IAdminApiController
         if (!input.DurationMinutes.HasValue)
         {
             // Mute / Ban 必带时长（DTO Range 校验不覆盖「必填」语义，服务端兜底）。
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { field = "DurationMinutes", });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         return await _penaltyEntityService.AddForApplicationAsync(new AddGamePenaltyEntityRequest

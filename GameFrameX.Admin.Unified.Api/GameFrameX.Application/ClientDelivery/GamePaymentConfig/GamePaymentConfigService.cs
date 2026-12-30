@@ -40,7 +40,7 @@ public class GamePaymentConfigService
     }
 
     /// <summary>支付配置写入事务：分包主行快照在提交前以版本条件确认，版本冲突时回滚重试；重试后仍失败按原语义折算为并发冲突提示。</summary>
-    private async Task RunConfigTransactionAsync(Func<Task> action, string failureMessage)
+    private async Task RunConfigTransactionAsync(Func<Task> action)
     {
         try
         {
@@ -48,7 +48,7 @@ public class GamePaymentConfigService
         }
         catch (Exception)
         {
-            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict, failureMessage);
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
         }
     }
 
@@ -93,7 +93,7 @@ public class GamePaymentConfigService
         ValidateConfigJson(input.ConfigJson);
         var payChannel = NormalizeChannel(input.PayChannel);
         if (payChannel == MiniGameCredentialSchema.Channel) { MiniGameCredentialSchema.Validate(input.ConfigJson); }
-        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包"); }
+        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox);
@@ -121,7 +121,7 @@ public class GamePaymentConfigService
                     .Where(c => c.Id == retired.Id && c.IsDeleted == true).ExecuteCommandAsync();
             }
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
-        }, "支付配置发布失败，请核对商户身份及分包");
+        });
         var response = entity.Adapt<GamePaymentConfigResponse>();
         PrepareAddResponse(response);
         return response;
@@ -138,18 +138,18 @@ public class GamePaymentConfigService
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
         if (entity == null)
         {
-            throw BusinessError.Oh(CommonErrorCode.NotFound, "支付配置不存在");
+            throw BusinessError.Oh(CommonErrorCode.NotFound);
         }
 
         var payChannel = NormalizeChannel(input.PayChannel);
         if (payChannel == MiniGameCredentialSchema.Channel) { MiniGameCredentialSchema.Validate(input.ConfigJson); }
-        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "必须指定有效分包"); }
+        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox, input.Id);
 
         if (entity.PackageId != scope.PackageId || entity.PayChannel != payChannel || entity.IsSandbox != input.IsSandbox)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "分包、渠道和环境不可修改，请新增支付配置"); }
+            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
         ApplyScope(entity, scope);
         entity.PayChannel = payChannel;
         entity.IsSandbox = input.IsSandbox;
@@ -175,7 +175,7 @@ public class GamePaymentConfigService
                         })
                         .ExecuteCommandWithOptLockAsync(true);
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
-        }, "版本发布失败，请刷新并核对配置维度");
+        });
     }
 
     protected override void PreparePageResponse(GamePaymentConfigResponse response) => response.ConfigJson = SensitiveFieldMask.MaskValue;
@@ -241,7 +241,7 @@ public class GamePaymentConfigService
                                      .AnyAsync();
         if (exists)
         {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists, "同一配置范围、支付渠道和沙盒标记下的支付配置已存在");
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
         }
     }
 
@@ -268,7 +268,7 @@ public class GamePaymentConfigService
     {
         if (string.IsNullOrWhiteSpace(configJson))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "支付配置不能为空");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         try
@@ -277,13 +277,13 @@ public class GamePaymentConfigService
             {
                 if (document.RootElement.ValueKind != JsonValueKind.Object)
                 {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "支付配置必须是JSON对象");
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
             }
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, "支付配置格式错误");
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 }

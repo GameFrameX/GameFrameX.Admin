@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using System.Collections.Generic;
 using System.Globalization;
@@ -30,20 +31,15 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
 {
     private const long Area1001 = 2001;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"online_liveops_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
     private readonly RecordingOnlineClient _client = new RecordingOnlineClient();
 
     public OnlineLiveOpsDispatchServiceTests()
     {
-        // 独占 SQLite 文件，使用生产授权查询要求的 main 连接。
-        var config = new ConnectionConfig
-        {
-            ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
+        // 独占 PostgreSQL 数据库，使用生产授权查询要求的 main 连接。
+        var config = _postgres.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
         _db = _scopeOwner.GetConnectionScope("main");
@@ -164,7 +160,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(
             () => service.DispatchAsync(NewRequest(LiveOpsSourceKind.MailCampaign, 9102)));
 
-        Assert.Contains("publish", exception.Message); // 指引文案
+        Assert.Equal(MailCampaignErrorCode.StateOperationForbidden, exception.ErrorCode);
         Assert.Empty(_client.Calls);
     }
 
@@ -357,9 +353,6 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

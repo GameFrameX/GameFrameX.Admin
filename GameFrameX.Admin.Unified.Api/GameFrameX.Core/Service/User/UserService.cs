@@ -293,7 +293,7 @@ public class UserService : BaseSystemService
         {
             user.Password = Regex.IsMatch(input.PasswordNew, CryptogramUtility.PasswordStrengthValidation)
                                 ? CryptogramUtility.HashPassword(input.PasswordNew)
-                                : throw BusinessError.Oh(CryptogramUtility.PasswordStrengthValidationMsg);
+                                : throw BusinessError.Oh(SystemUserErrorCode.PasswordPolicyViolation);
         }
         else
         {

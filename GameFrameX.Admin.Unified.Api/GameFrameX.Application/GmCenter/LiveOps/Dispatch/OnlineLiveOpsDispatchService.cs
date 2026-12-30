@@ -124,12 +124,12 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
         if (!Enum.IsDefined(typeof(LiveOpsSourceKind), input.Source))
         {
             // 枚举值越界（如伪造 99）：ASP.NET 绑定不拒绝未知数值，入口显式拦截，杜绝落到 default 分支被静默路由。
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { source = input.Source, });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (string.IsNullOrWhiteSpace(input.Reason))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { reason = input.Reason, });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         string channel;
@@ -178,19 +178,17 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
                 // 本入口只收 Published：同目标（ServerId == AreaId）合并返回首次发布回执，其余状态拒绝并指引走既有链路。
                 channel = ChannelPublishMailCampaign;
                 var campaign = await _mailCampaignRepository.GetFirstAsync(u => u.Id == input.BusinessKey)
-                               ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { input.BusinessKey, });
+                               ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
                 GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, campaign.ApplicationId);
 
                 if (campaign.PublishStatus != MailCampaignPublishStatus.Published)
                 {
-                    throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden,
-                        new { status = campaign.PublishStatus.ToString(), guidance = "请先经 Campaign 发布链路（publish）发布成功后再统一下发", });
+                    throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
                 }
 
                 if (input.ServerId != campaign.AreaId)
                 {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                        new { input.ServerId, campaign.AreaId, message = "邮件Campaign 已发布到其归属区服，下发 ServerId 必须与 AreaId 一致", });
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
 
                 merged = true;
@@ -201,7 +199,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
 
             default:
                 // Enum.IsDefined 前置拦截后理论不可达；保留兜底拒绝（不静默、不误判成功）。
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { source = input.Source, });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         if (ack != null)
@@ -301,7 +299,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
         var applicationId = await RequireCurrentApplicationAsync();
         if (!Enum.IsDefined(typeof(LiveOpsSourceKind), source))
         {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { source, });
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         switch (source)
@@ -309,7 +307,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             case LiveOpsSourceKind.RemoteConfig:
             {
                 var entity = await _remoteConfigRepository.GetFirstAsync(u => u.Id == businessKey)
-                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
                 GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
@@ -317,7 +315,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             case LiveOpsSourceKind.DeviceGroup:
             {
                 var entity = await _deviceGroupRepository.GetFirstAsync(u => u.Id == businessKey)
-                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
                 GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
@@ -325,7 +323,7 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             case LiveOpsSourceKind.ScheduledTask:
             {
                 var entity = await _timeJobRepository.GetFirstAsync(u => u.Id == businessKey)
-                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
                 GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
@@ -333,18 +331,17 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
             case LiveOpsSourceKind.Announcement:
             {
                 var entity = await _announcementRepository.GetFirstAsync(u => u.Id == businessKey)
-                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound, new { businessKey, });
+                             ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
                 GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
                 break;
             }
 
             case LiveOpsSourceKind.MailCampaign:
                 // 邮件走既有 Campaign 链路（publish_mail_campaign），不参与灰度编排（OnlineConfigRolloutKind 无 Mail 成员）。
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed,
-                    new { source, message = "邮件来源不参与灰度编排，请经统一下发或既有 Campaign 发布链路", });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
             default:
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed, new { source, });
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 

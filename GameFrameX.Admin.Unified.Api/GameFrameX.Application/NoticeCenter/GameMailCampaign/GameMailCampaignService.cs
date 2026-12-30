@@ -202,7 +202,7 @@ public class GameMailCampaignService
                             .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
                             .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage, })
                             .ExecuteCommandAsync());
-            throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed, new { Message = ex.Message, });
+            throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed);
         }
 
         entity.LastServerCode = response.Code;
@@ -231,7 +231,7 @@ public class GameMailCampaignService
                             .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
                             .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage, })
                             .ExecuteCommandAsync());
-            throw BusinessError.Oh(MapServerCodeToErrorCode(response.Code), new { response.Message, });
+            throw BusinessError.Oh(MapServerCodeToErrorCode(response.Code));
         }
 
         return new PublishMailCampaignEntityResponse
@@ -289,7 +289,7 @@ public class GameMailCampaignService
                 .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Revoking)
                 .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage })
                 .ExecuteCommandAsync());
-            throw BusinessError.Oh(MapServerCodeToErrorCode(response.Code), new { response.Message, });
+            throw BusinessError.Oh(MapServerCodeToErrorCode(response.Code));
         }
 
         return new RevokeMailCampaignEntityResponse
@@ -359,7 +359,7 @@ public class GameMailCampaignService
         var area = await _gameAreaRepository.GetFirstAsync(u => u.Id == areaId);
         if (area == null || string.IsNullOrWhiteSpace(area.HttpManageUrl))
         {
-            throw BusinessError.Oh("区服不存在或未配置管理地址(HttpManageUrl)");
+            throw BusinessError.Oh(AreaErrorCode.ManagementAddressMissing);
         }
 
         return area;
@@ -406,7 +406,7 @@ public class GameMailCampaignService
                          : JsonHelper.Deserialize<List<MailLocalizedContent>>(titlesJson);
         if (titles.Count == 0)
         {
-            throw BusinessError.Oh("多语言标题至少需要1项");
+            throw BusinessError.Oh(MailCampaignErrorCode.TitleRequired);
         }
 
         if (!string.IsNullOrWhiteSpace(attachmentsJson))
@@ -414,7 +414,7 @@ public class GameMailCampaignService
             var attachments = JsonHelper.Deserialize<List<MailCampaignAttachment>>(attachmentsJson);
             if (attachments.Any(a => a.Amount <= 0))
             {
-                throw BusinessError.Oh("附件数量必须大于0");
+                throw BusinessError.Oh(MailCampaignErrorCode.AttachmentQuantityInvalid);
             }
         }
     }

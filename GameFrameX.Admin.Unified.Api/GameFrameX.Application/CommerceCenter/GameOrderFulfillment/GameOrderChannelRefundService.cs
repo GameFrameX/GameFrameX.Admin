@@ -43,20 +43,20 @@ public class GameOrderChannelRefundService
 
         if (!refundManager.SupportsProactiveRefund)
         {
-            throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported, $"channel={channel}");
+            throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported);
         }
 
         var optionSetting = ResolveOptionSetting(channel, order);
         if (optionSetting == null)
         {
-            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing, $"channel={channel}, isSandbox={order.IsSandbox ?? false}");
+            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
         }
 
         var context = BuildContext(channel, order, reason);
         var result = await refundManager.RefundAsync(context, optionSetting, _httpClientFactory.CreateClient());
         if (!result.IsSuccess)
         {
-            throw BusinessError.Oh(PaymentErrorCode.RefundChannelFailed, result.ErrorMessage);
+            throw BusinessError.Oh(PaymentErrorCode.RefundChannelFailed);
         }
     }
 
@@ -71,7 +71,7 @@ public class GameOrderChannelRefundService
         var optionSetting = ResolveOptionSetting(channel, order);
         if (optionSetting == null)
         {
-            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing, $"channel={channel}, isSandbox={order.IsSandbox ?? false}");
+            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
         }
 
         var context = BuildContext(channel, order, string.Empty);
@@ -85,7 +85,7 @@ public class GameOrderChannelRefundService
         // 渠道注册表按已加载程序集建立。微信没有管理器，能力判定不应依赖主机加载顺序。
         var code = channel == "wechat" || PaymentChannelRegistry.TryGet(channel, out _)
             ? PaymentErrorCode.RefundNotSupported : PaymentErrorCode.PayChannelNotSupported;
-        throw BusinessError.Oh(code, $"channel={channel}");
+        throw BusinessError.Oh(code);
     }
 
     /// <summary>

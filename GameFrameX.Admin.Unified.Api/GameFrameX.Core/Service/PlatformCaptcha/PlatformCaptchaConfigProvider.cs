@@ -58,7 +58,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
     {
         if (config == null || string.IsNullOrWhiteSpace(config.Value))
         {
-            throw BusinessError.Oh("平台图形验证码配置缺失，请先完成部署配置").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaMissing).StatusCode(500);
         }
 
         var settings = Deserialize(config.Value);
@@ -87,7 +87,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
         }
         catch (JsonException)
         {
-            throw BusinessError.Oh("平台图形验证码配置格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaInvalid).StatusCode(500);
         }
     }
 
@@ -100,7 +100,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
         var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
         if (value.Length > PlatformCaptchaConfigConstants.MaxSerializedLength)
         {
-            throw BusinessError.Oh($"平台图形验证码配置过长，不能超过 {PlatformCaptchaConfigConstants.MaxSerializedLength} 个字符");
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaTooLong);
         }
 
         return value;
@@ -113,27 +113,27 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
     {
         if (settings == null)
         {
-            throw BusinessError.Oh("平台图形验证码配置不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaRequired).StatusCode(500);
         }
 
         if (!global::System.Enum.IsDefined(typeof(CaptchaType), settings.CaptchaType))
         {
-            throw BusinessError.Oh("平台图形验证码类型无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaTypeInvalid).StatusCode(500);
         }
 
         if (settings.Version <= 0)
         {
-            throw BusinessError.Oh("平台图形验证码配置版本无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaVersionInvalid).StatusCode(500);
         }
 
         if (settings.CodeLength <= 0 || settings.CodeLength > 8)
         {
-            throw BusinessError.Oh("平台图形验证码长度必须在 1 到 8 之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaLengthInvalid).StatusCode(500);
         }
 
         if (settings.ExpirySeconds < 10 || settings.ExpirySeconds > 600)
         {
-            throw BusinessError.Oh("平台图形验证码有效期必须在 10 到 600 秒之间").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaLifetimeInvalid).StatusCode(500);
         }
 
         ValidateImage(settings.ImageOption);
@@ -143,42 +143,42 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
     {
         if (image == null)
         {
-            throw BusinessError.Oh("平台图形验证码图像配置不能为空").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaImageRequired).StatusCode(500);
         }
 
         if (image.Width < 80 || image.Width > 400 || image.Height < 30 || image.Height > 180)
         {
-            throw BusinessError.Oh("平台图形验证码图片尺寸无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaDimensionsInvalid).StatusCode(500);
         }
 
         if (image.FontSize < 12 || image.FontSize > 96)
         {
-            throw BusinessError.Oh("平台图形验证码字号无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaFontSizeInvalid).StatusCode(500);
         }
 
         if (image.BubbleMinRadius < 0 || image.BubbleMaxRadius < 0 || image.BubbleMinRadius > image.BubbleMaxRadius)
         {
-            throw BusinessError.Oh("平台图形验证码气泡半径无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaRadiusInvalid).StatusCode(500);
         }
 
         if (image.BubbleCount < 0 || image.BubbleCount > 30 || image.InterferenceLineCount < 0 || image.InterferenceLineCount > 30)
         {
-            throw BusinessError.Oh("平台图形验证码干扰参数无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaNoiseInvalid).StatusCode(500);
         }
 
         if (image.BubbleThickness < 0 || image.BubbleThickness > 10)
         {
-            throw BusinessError.Oh("平台图形验证码气泡线条厚度无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaThicknessInvalid).StatusCode(500);
         }
 
         if (image.FrameDelay < 50 || image.FrameDelay > 2000 || image.Quality < 1 || image.Quality > 100)
         {
-            throw BusinessError.Oh("平台图形验证码动画或质量参数无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaAnimationInvalid).StatusCode(500);
         }
 
         if (string.IsNullOrWhiteSpace(image.FontFamily) || image.FontFamily.Length > 32)
         {
-            throw BusinessError.Oh("平台图形验证码字体无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaFontInvalid).StatusCode(500);
         }
 
         ValidateColor(image.BackgroundColor, true);
@@ -201,7 +201,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
         {
             if (required)
             {
-                throw BusinessError.Oh("平台图形验证码颜色不能为空").StatusCode(500);
+                throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaColorRequired).StatusCode(500);
             }
 
             return;
@@ -209,7 +209,7 @@ public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvid
 
         if (!Regex.IsMatch(color, "^#?([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"))
         {
-            throw BusinessError.Oh("平台图形验证码颜色格式无效").StatusCode(500);
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaColorInvalid).StatusCode(500);
         }
     }
 }
