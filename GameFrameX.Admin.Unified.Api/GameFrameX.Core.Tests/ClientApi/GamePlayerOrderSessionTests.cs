@@ -69,73 +69,77 @@ public sealed class GamePlayerOrderSessionTests
     [MemberData(nameof(Operations))]
     public async Task WithoutBearer_IsUnauthorized_AndNoSignatureSubstitutes(string operation)
     {
-        await using var fixture = await Fixture.StartAsync();
-        var body = Fixture.Body(operation);
-
-        // 关闭：验签中间件对带签名请求仍校验，但失败也放行，不建立可信归属；FailClosed：失败直接 401。
-        foreach (var enforce in new[] { false, true })
+        await using (var fixture = await Fixture.StartAsync())
         {
-            fixture.Signature.IsEnabled = enforce;
-            var missing = await fixture.SendAsync(operation, body);
-            Assert.Equal(401, missing.Status);
-            Assert.Equal((int)AuthErrorCode.Unauthorized, missing.Code);
+            var body = Fixture.Body(operation);
 
-            var garbage = await fixture.SendAsync(operation, body, "not-a-token");
-            Assert.Equal(401, garbage.Status);
-            Assert.Equal((int)AuthErrorCode.Unauthorized, garbage.Code);
+            // 关闭：验签中间件对带签名请求仍校验，但失败也放行，不建立可信归属；FailClosed：失败直接 401。
+            foreach (var enforce in new[] { false, true })
+            {
+                fixture.Signature.IsEnabled = enforce;
+                var missing = await fixture.SendAsync(operation, body);
+                Assert.Equal(401, missing.Status);
+                Assert.Equal((int)AuthErrorCode.Unauthorized, missing.Code);
 
-            // 应用密钥签名通过传输验签，但会话入口在验签之前就要求 Bearer：拒绝码来自会话入口，不是 6010x。
-            var signed = await fixture.SendAsync(operation, body, signature: fixture.ApplicationSignature());
-            Assert.Equal(401, signed.Status);
-            Assert.Equal((int)AuthErrorCode.Unauthorized, signed.Code);
+                var garbage = await fixture.SendAsync(operation, body, "not-a-token");
+                Assert.Equal(401, garbage.Status);
+                Assert.Equal((int)AuthErrorCode.Unauthorized, garbage.Code);
 
-            // 玩家会话 v2 签名只对两个 MVC 查询动作解析；会话入口不是 MVC 动作，关闭时落到会话入口 401，FailClosed 由中间件以「keyId 未知」拒绝。
-            var session = await fixture.SendAsync(operation, body, signature: await fixture.SessionSignatureAsync());
-            Assert.Equal(401, session.Status);
-            Assert.Equal(enforce ? SignatureValidationMiddleware.UnknownKeyIdRejectedCode : (int)AuthErrorCode.Unauthorized, session.Code);
+                // 应用密钥签名通过传输验签，但会话入口在验签之前就要求 Bearer：拒绝码来自会话入口，不是 6010x。
+                var signed = await fixture.SendAsync(operation, body, signature: fixture.ApplicationSignature());
+                Assert.Equal(401, signed.Status);
+                Assert.Equal((int)AuthErrorCode.Unauthorized, signed.Code);
+
+                // 玩家会话 v2 签名只对两个 MVC 查询动作解析；会话入口不是 MVC 动作，关闭时落到会话入口 401，FailClosed 由中间件以「keyId 未知」拒绝。
+                var session = await fixture.SendAsync(operation, body, signature: await fixture.SessionSignatureAsync());
+                Assert.Equal(401, session.Status);
+                Assert.Equal(enforce ? SignatureValidationMiddleware.UnknownKeyIdRejectedCode : (int)AuthErrorCode.Unauthorized, session.Code);
+            }
+
+            Assert.Equal(0, await fixture.CountOrdersAsync());
         }
-
-        Assert.Equal(0, await fixture.CountOrdersAsync());
     }
 
     [Theory]
     [MemberData(nameof(Operations))]
     public async Task BearerSucceeds_AndApplicationSignatureIsToleratedNotRequired(string operation)
     {
-        await using var fixture = await Fixture.StartAsync();
-        fixture.Signature.IsEnabled = true;
-        var owner = await fixture.LoginAsync("owner");
-        string? existing = operation == "Create" ? null : await fixture.CreateOrderAsync(owner);
-
-        var body = Fixture.Body(operation, orderId: existing, account: owner.AccountId);
-        var plain = await fixture.SendAsync(operation, body, owner.AccessToken);
-        Assert.Equal(200, plain.Status);
-        Assert.Equal(0, plain.Code);
-        // 同一玩家同一商品只允许一笔在途单：首单结清后第二次建单才成功，签名既不替代也不妨碍会话。
-        if (operation == "Create") { await fixture.SettleAsync(plain.Data.GetProperty("OrderId").GetString()!); }
-        var signed = await fixture.SendAsync(operation, body, owner.AccessToken, fixture.ApplicationSignature());
-        Assert.Equal(200, signed.Status);
-        Assert.Equal(0, signed.Code);
-
-        switch (operation)
+        await using (var fixture = await Fixture.StartAsync())
         {
-            case "Create":
-                Assert.NotEqual(plain.Data.GetProperty("OrderId").GetString(), signed.Data.GetProperty("OrderId").GetString());
-                Assert.Equal(2, await fixture.CountOrdersAsync());
-                break;
-            case "QueryOrder":
-                foreach (var reply in new[] { plain, signed })
-                {
-                    Assert.Equal(existing, reply.Data.GetProperty("OrderId").GetString());
-                    Assert.Equal(JsonValueKind.Null, reply.Data.GetProperty("PayPayload").ValueKind);
-                }
-                break;
-            default:
-                foreach (var reply in new[] { plain, signed })
-                {
-                    Assert.Equal(existing, Assert.Single(reply.Data.GetProperty("Items").EnumerateArray()).GetProperty("OrderId").GetString());
-                }
-                break;
+            fixture.Signature.IsEnabled = true;
+            var owner = await fixture.LoginAsync("owner");
+            string? existing = operation == "Create" ? null : await fixture.CreateOrderAsync(owner);
+
+            var body = Fixture.Body(operation, orderId: existing, account: owner.AccountId);
+            var plain = await fixture.SendAsync(operation, body, owner.AccessToken);
+            Assert.Equal(200, plain.Status);
+            Assert.Equal(0, plain.Code);
+            // 同一玩家同一商品只允许一笔在途单：首单结清后第二次建单才成功，签名既不替代也不妨碍会话。
+            if (operation == "Create") { await fixture.SettleAsync(plain.Data.GetProperty("OrderId").GetString()!); }
+            var signed = await fixture.SendAsync(operation, body, owner.AccessToken, fixture.ApplicationSignature());
+            Assert.Equal(200, signed.Status);
+            Assert.Equal(0, signed.Code);
+
+            switch (operation)
+            {
+                case "Create":
+                    Assert.NotEqual(plain.Data.GetProperty("OrderId").GetString(), signed.Data.GetProperty("OrderId").GetString());
+                    Assert.Equal(2, await fixture.CountOrdersAsync());
+                    break;
+                case "QueryOrder":
+                    foreach (var reply in new[] { plain, signed })
+                    {
+                        Assert.Equal(existing, reply.Data.GetProperty("OrderId").GetString());
+                        Assert.Equal(JsonValueKind.Null, reply.Data.GetProperty("PayPayload").ValueKind);
+                    }
+                    break;
+                default:
+                    foreach (var reply in new[] { plain, signed })
+                    {
+                        Assert.Equal(existing, Assert.Single(reply.Data.GetProperty("Items").EnumerateArray()).GetProperty("OrderId").GetString());
+                    }
+                    break;
+            }
         }
     }
 
@@ -143,65 +147,69 @@ public sealed class GamePlayerOrderSessionTests
     [MemberData(nameof(Operations))]
     public async Task ForeignScope_IsForbidden_AndForeignOrdersAreInvisible(string operation)
     {
-        await using var fixture = await Fixture.StartAsync();
-        var owner = await fixture.LoginAsync("owner");
-        var fresh = await fixture.LoginAsync("fresh");
-        fixture.Database.SeedRole(long.Parse(FreshRole), long.Parse(fresh.AccountId), Area);
-        var existing = await fixture.CreateOrderAsync(owner);
-
-        foreach (var foreign in Fixture.ForeignBodies(operation, owner.AccountId))
+        await using (var fixture = await Fixture.StartAsync())
         {
-            var reply = await fixture.SendAsync(operation, foreign.Body, owner.AccessToken);
-            Assert.True(foreign.Status == reply.Status && foreign.Code == reply.Code, $"{foreign.Label}: {reply.Status} {reply.Body}");
-        }
+            var owner = await fixture.LoginAsync("owner");
+            var fresh = await fixture.LoginAsync("fresh");
+            fixture.Database.SeedRole(long.Parse(FreshRole), long.Parse(fresh.AccountId), Area);
+            var existing = await fixture.CreateOrderAsync(owner);
 
-        switch (operation)
-        {
-            case "QueryOrder":
-                // 本人的角色 + 他人的订单号：与不存在对外等价。
-                var foreign = await fixture.CreateOrderAsync(fresh, FreshRole);
-                var invisible = await fixture.SendAsync(operation, Fixture.Body(operation, orderId: foreign), owner.AccessToken);
-                Assert.Equal(404, invisible.Status);
-                Assert.Equal((int)CommonErrorCode.NotFound, invisible.Code);
-                break;
-            case "ListPendingOrders":
-                Assert.Empty((await fixture.SendAsync(operation, Fixture.Body(operation, role: FreshRole), fresh.AccessToken)).Data.GetProperty("Items").EnumerateArray());
-                break;
-        }
+            foreach (var foreign in Fixture.ForeignBodies(operation, owner.AccountId))
+            {
+                var reply = await fixture.SendAsync(operation, foreign.Body, owner.AccessToken);
+                Assert.True(foreign.Status == reply.Status && foreign.Code == reply.Code, $"{foreign.Label}: {reply.Status} {reply.Body}");
+            }
 
-        Assert.Equal(operation == "QueryOrder" ? 2 : 1, await fixture.CountOrdersAsync());
+            switch (operation)
+            {
+                case "QueryOrder":
+                    // 本人的角色 + 他人的订单号：与不存在对外等价。
+                    var foreign = await fixture.CreateOrderAsync(fresh, FreshRole);
+                    var invisible = await fixture.SendAsync(operation, Fixture.Body(operation, orderId: foreign), owner.AccessToken);
+                    Assert.Equal(404, invisible.Status);
+                    Assert.Equal((int)CommonErrorCode.NotFound, invisible.Code);
+                    break;
+                case "ListPendingOrders":
+                    Assert.Empty((await fixture.SendAsync(operation, Fixture.Body(operation, role: FreshRole), fresh.AccessToken)).Data.GetProperty("Items").EnumerateArray());
+                    break;
+            }
+
+            Assert.Equal(operation == "QueryOrder" ? 2 : 1, await fixture.CountOrdersAsync());
+        }
     }
 
     [Theory]
     [MemberData(nameof(Operations))]
     public async Task ExpiredOrRevokedBearer_IsUnauthorized(string operation)
     {
-        await using var fixture = await Fixture.StartAsync();
-        var owner = await fixture.LoginAsync("owner");
-        var ownerId = long.Parse(owner.AccountId);
-        var body = Fixture.Body(operation);
+        await using (var fixture = await Fixture.StartAsync())
+        {
+            var owner = await fixture.LoginAsync("owner");
+            var ownerId = long.Parse(owner.AccountId);
+            var body = Fixture.Body(operation);
 
-        var expired = await fixture.SendAsync(operation, body, fixture.ExpiredToken(owner.AccessToken));
-        Assert.Equal(401, expired.Status);
-        Assert.Equal((int)AuthErrorCode.TokenExpired, expired.Code);
+            var expired = await fixture.SendAsync(operation, body, fixture.ExpiredToken(owner.AccessToken));
+            Assert.Equal(401, expired.Status);
+            Assert.Equal((int)AuthErrorCode.TokenExpired, expired.Code);
 
-        // 吊销一：登录身份停用。
-        await fixture.Database.MainDb.Updateable<GameLoginIdentityEntity>().SetColumns(row => row.IsEnabled == false)
-            .Where(row => row.UserId == ownerId).ExecuteCommandAsync();
-        var revoked = await fixture.SendAsync(operation, body, owner.AccessToken);
-        Assert.Equal(401, revoked.Status);
-        Assert.Equal((int)AuthErrorCode.Unauthorized, revoked.Code);
-        await fixture.Database.MainDb.Updateable<GameLoginIdentityEntity>().SetColumns(row => row.IsEnabled == true)
-            .Where(row => row.UserId == ownerId).ExecuteCommandAsync();
+            // 吊销一：登录身份停用。
+            await fixture.Database.MainDb.Updateable<GameLoginIdentityEntity>().SetColumns(row => row.IsEnabled == false)
+                .Where(row => row.UserId == ownerId).ExecuteCommandAsync();
+            var revoked = await fixture.SendAsync(operation, body, owner.AccessToken);
+            Assert.Equal(401, revoked.Status);
+            Assert.Equal((int)AuthErrorCode.Unauthorized, revoked.Code);
+            await fixture.Database.MainDb.Updateable<GameLoginIdentityEntity>().SetColumns(row => row.IsEnabled == true)
+                .Where(row => row.UserId == ownerId).ExecuteCommandAsync();
 
-        // 吊销二：账号封禁。
-        await fixture.Database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.Status == GameUserStatus.Banned)
-            .Where(row => row.Id == ownerId).ExecuteCommandAsync();
-        var banned = await fixture.SendAsync(operation, body, owner.AccessToken);
-        Assert.Equal(401, banned.Status);
-        Assert.Equal((int)AuthErrorCode.Unauthorized, banned.Code);
+            // 吊销二：账号封禁。
+            await fixture.Database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.Status == GameUserStatus.Banned)
+                .Where(row => row.Id == ownerId).ExecuteCommandAsync();
+            var banned = await fixture.SendAsync(operation, body, owner.AccessToken);
+            Assert.Equal(401, banned.Status);
+            Assert.Equal((int)AuthErrorCode.Unauthorized, banned.Code);
 
-        Assert.Equal(0, await fixture.CountOrdersAsync());
+            Assert.Equal(0, await fixture.CountOrdersAsync());
+        }
     }
 
     private static long _nonce;
@@ -376,13 +384,17 @@ public sealed class GamePlayerOrderSessionTests
 
         public async Task<GameSessionLogin.LoginResponse> LoginAsync(string code)
         {
-            using var response = await Client.PostAsJsonAsync("/api/GameAccount/Login", new
+            using (var response = await Client.PostAsJsonAsync("/api/GameAccount/Login", new
             {
                 PackageId = Package.ToString(), Channel = "wechatminigame", Provider = "wechatminigame", Credential = new { Code = code }
-            }, new JsonSerializerOptions());
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync());
-            return document.RootElement.GetProperty("data").Deserialize<GameSessionLogin.LoginResponse>()!;
+            }, new JsonSerializerOptions()))
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                using (var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync()))
+                {
+                    return document.RootElement.GetProperty("data").Deserialize<GameSessionLogin.LoginResponse>()!;
+                }
+            }
         }
 
         /// <summary>会话入口请求体；越权用例按字段替换。</summary>
@@ -438,21 +450,27 @@ public sealed class GamePlayerOrderSessionTests
         {
             var path = "/api/GamePlayerOrder/" + operation + "WithSession";
             var bytes = JsonSerializer.SerializeToUtf8Bytes(body, new JsonSerializerOptions());
-            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(bytes) };
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-            if (bearer != null) { request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer); }
-            if (signature != null)
+            using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(bytes) })
             {
-                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                var nonce = Interlocked.Increment(ref _nonce).ToString();
-                var message = CanonicalRequestBuilder.BuildV2Message("POST", path, "", signature.Kid, timestamp, nonce, bytes);
-                request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader,
-                    $"v2;{signature.Kid};{timestamp};{nonce};{Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(signature.Key), message))}");
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                if (bearer != null) { request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer); }
+                if (signature != null)
+                {
+                    var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    var nonce = Interlocked.Increment(ref _nonce).ToString();
+                    var message = CanonicalRequestBuilder.BuildV2Message("POST", path, "", signature.Kid, timestamp, nonce, bytes);
+                    request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader,
+                        $"v2;{signature.Kid};{timestamp};{nonce};{Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(signature.Key), message))}");
+                }
+                using (var response = await Client.SendAsync(request))
+                {
+                    var text = await response.Content.ReadAsStringAsync();
+                    using (var document = JsonDocument.Parse(text.Length == 0 ? "{}" : text))
+                    {
+                        return new Reply((int)response.StatusCode, document.RootElement.Clone());
+                    }
+                }
             }
-            using var response = await Client.SendAsync(request);
-            var text = await response.Content.ReadAsStringAsync();
-            using var document = JsonDocument.Parse(text.Length == 0 ? "{}" : text);
-            return new Reply((int)response.StatusCode, document.RootElement.Clone());
         }
 
         /// <summary>应用密钥签名：机器入口的凭证，可代任意账号建单。</summary>

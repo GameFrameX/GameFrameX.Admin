@@ -307,22 +307,28 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
 
     private static async Task<Reply> PostAsync(HttpClient client, string path, byte[] body, string? signature = null, string? bearer = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) };
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        if (signature != null) { request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, signature); }
-        if (bearer != null) { request.Headers.Add("Authorization", bearer); }
-        using var response = await client.SendAsync(request);
-        return new Reply((int)response.StatusCode, await response.Content.ReadAsStringAsync());
+        using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) })
+        {
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            if (signature != null) { request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, signature); }
+            if (bearer != null) { request.Headers.Add("Authorization", bearer); }
+            using (var response = await client.SendAsync(request))
+            {
+                return new Reply((int)response.StatusCode, await response.Content.ReadAsStringAsync());
+            }
+        }
     }
 
     /// <summary>信封 code；空体（路由 404）或非信封体返回 -1。</summary>
     private static int EnvelopeCode(string text)
     {
         if (text.Length == 0) { return -1; }
-        using var document = JsonDocument.Parse(text);
-        var root = document.RootElement;
-        return root.ValueKind == JsonValueKind.Object && (root.TryGetProperty("Code", out var code) || root.TryGetProperty("code", out code))
-            ? code.GetInt32()
-            : -1;
+        using (var document = JsonDocument.Parse(text))
+        {
+            var root = document.RootElement;
+            return root.ValueKind == JsonValueKind.Object && (root.TryGetProperty("Code", out var code) || root.TryGetProperty("code", out code))
+                ? code.GetInt32()
+                : -1;
+        }
     }
 }
