@@ -104,15 +104,18 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     /// <param name="columns">前端可见列白名单；非白名单或标记 <see cref="ExportSensitiveAttribute"/> 的字段一律不输出。</param>
     /// <param name="range">导出范围：全量（受 <see cref="DataExportHelper.MaxExportRows"/> 上限保护）或仅当前页。</param>
     /// <param name="fileSuffix">导出文件名后缀（业务名）。</param>
+    /// <param name="maximumRows">业务行数上限，同时约束当前页和全量导出。</param>
     /// <returns>.xlsx <see cref="IActionResult"/>，可直接从控制器方法返回。</returns>
     protected virtual async Task<IActionResult> ExportCoreAsync(
         TPageRequest query,
         List<ExportColumnRequest> columns,
         ExportRangeEnum range,
-        string fileSuffix)
+        string fileSuffix,
+        int maximumRows = DataExportHelper.MaxExportRows)
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        maximumRows = Math.Clamp(maximumRows, 1, DataExportHelper.MaxExportRows);
         var exportQuery = ApplyOrdering(await BuildScopedPageQueryAsync(query, CrudActionRoutes.Export), query);
 
         List<TResponse> rows;
@@ -120,15 +123,20 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         {
             var page = query.Page <= 0 ? 1 : query.Page;
             var pageSize = query.PageSize <= 0 ? 20 : query.PageSize;
-            rows = await exportQuery.Skip(SqlSugarPagedExtensions.GetPageOffset(page, pageSize)).Take(pageSize).ToListAsync();
+            rows = await exportQuery.Skip(SqlSugarPagedExtensions.GetPageOffset(page, pageSize)).Take(Math.Min(pageSize, maximumRows)).ToListAsync();
         }
         else
         {
-            rows = await exportQuery.Take(DataExportHelper.MaxExportRows).ToListAsync();
+            rows = await exportQuery.Take(maximumRows).ToListAsync();
+        }
+
+        if (rows.Count == 0 || columns == null || columns.Count == 0)
+        {
+            return new NoContentResult();
         }
 
         foreach (var item in rows) { PrepareExportResponse(item); }
-        var payload = await DataExportHelper.BuildExcelPayloadAsync(rows, columns ?? new List<ExportColumnRequest>(), fileSuffix);
+        var payload = await DataExportHelper.BuildExcelPayloadAsync(rows, columns, fileSuffix);
         await ExportFilePersistence.TryPersistAsync(Repository.Context, AdminApiRouteNaming.ControllerRouteSegment(GetType()), payload);
         return DataExportHelper.BuildFileStreamResult(payload);
     }

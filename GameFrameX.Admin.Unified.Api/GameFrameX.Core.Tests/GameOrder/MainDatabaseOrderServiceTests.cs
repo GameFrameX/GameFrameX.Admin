@@ -109,13 +109,27 @@ public sealed class MainDatabaseOrderServiceTests
                     null!, null!, null!, null!, new CurrentUserContext(new HttpContextAccessor()));
                 var page = await authorization.For("api/gameOrderFulfillment/page", service).PageAsync(new() { AreaId = 10 });
                 var detail = await authorization.For("api/gameOrderFulfillment/detail", service).GetAsync(new() { Id = 301 });
-                var exported = await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 10 });
-                foreach (var row in new[] { Assert.Single(page.Items), detail, Assert.Single(exported) })
+                foreach (var row in new[] { Assert.Single(page.Items), detail })
                 {
                     Assert.Equal(expected, row.Disposition);
                     Assert.DoesNotContain("legacy-history", global::System.Text.Json.JsonSerializer.Serialize(row));
                 }
-                Assert.Empty(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new() { AreaId = 11 }));
+                var exported = await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new()
+                {
+                    Query = new() { AreaId = 10 },
+                    Columns = new() { new() { Field = "OrderId" }, new() { Field = "ItemsJson" } },
+                });
+                using (var stream = Assert.IsType<Microsoft.AspNetCore.Mvc.FileStreamResult>(exported).FileStream)
+                {
+                    var cells = Assert.Single(MiniExcelLibs.MiniExcel.Query(stream, true).Cast<IDictionary<string, object>>());
+                    Assert.Equal("101", Assert.Single(cells).Value.ToString());
+                    Assert.Contains("OrderId", cells.Keys);
+                }
+                Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(await authorization.For("api/gameOrderFulfillment/export", service).ExportAsync(new()
+                {
+                    Query = new() { AreaId = 11 },
+                    Columns = new() { new() { Field = "OrderId" } },
+                }));
             }
         }
     }

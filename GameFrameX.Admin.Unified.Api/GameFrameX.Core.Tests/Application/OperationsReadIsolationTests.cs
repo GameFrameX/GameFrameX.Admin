@@ -200,9 +200,17 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             {
                 Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
                 await Grant(role, "api/gameOrderFulfillment/export");
-                var rows = await Read(client, "gameOrderFulfillment/export", new { }, Member);
-                Assert.Contains(rows.EnumerateArray(), row => row.GetProperty("id").ToString() == own.Id.ToString());
-                Assert.DoesNotContain(foreign.Id.ToString(), rows.GetRawText());
+                var request = new { Columns = new[] { new { Field = "idempotencyKey", Header = "Key" } } };
+                using (var exported = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, request, applicationId: _host.ApplicationA))
+                {
+                    Assert.Equal(HttpStatusCode.OK, exported.StatusCode);
+                    using (var stream = new MemoryStream(await exported.Content.ReadAsByteArrayAsync()))
+                    {
+                        var keys = MiniExcelLibs.MiniExcel.Query(stream, true).Cast<IDictionary<string, object>>().Select(row => row["Key"].ToString()).ToList();
+                        Assert.Contains(own.IdempotencyKey, keys);
+                        Assert.DoesNotContain(foreign.IdempotencyKey, keys);
+                    }
+                }
                 await _host.Database.Db.Deleteable<ApplicationMemberEntity>().Where(m => m.ApplicationId == _host.ApplicationA && m.UserId == Member && m.RoleId == role).ExecuteCommandAsync();
                 using (var revoked = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA))
                 {

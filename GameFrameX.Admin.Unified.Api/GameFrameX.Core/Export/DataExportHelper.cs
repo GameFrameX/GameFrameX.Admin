@@ -149,13 +149,18 @@ public static class DataExportHelper
     }
 
     /// <summary>
-    /// 规范化单元格值：枚举导出为名称字符串，其它原样输出。
+    /// 规范化单元格值：枚举导出名称，超出 Excel 15 位有效数字的整数按文本保存。
     /// </summary>
     private static object? NormalizeValue(object? value)
     {
         if (value == null)
         {
             return null;
+        }
+
+        if (value is long number && (number >= 1_000_000_000_000_000L || number <= -1_000_000_000_000_000L))
+        {
+            return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         var type = value.GetType();

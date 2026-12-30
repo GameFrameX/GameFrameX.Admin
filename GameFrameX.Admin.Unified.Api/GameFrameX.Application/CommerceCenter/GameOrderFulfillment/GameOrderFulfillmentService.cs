@@ -1,3 +1,4 @@
+using GameFrameX.Core.Export;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
@@ -26,6 +27,23 @@ public class GameOrderFulfillmentService
     private readonly GameOrderChannelRefundService _channelRefundService;
     private readonly SqlSugarRepository<Entity.Business.Game.GameOrderEntity> _orderRepository;
     private readonly CurrentUserContext _currentUserContext;
+
+    private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(GameOrderFulfillmentResponse.OrderId),
+        nameof(GameOrderFulfillmentResponse.Type),
+        nameof(GameOrderFulfillmentResponse.Status),
+        nameof(GameOrderFulfillmentResponse.PayChannel),
+        nameof(GameOrderFulfillmentResponse.ProviderTransactionId),
+        nameof(GameOrderFulfillmentResponse.ProductId),
+        nameof(GameOrderFulfillmentResponse.Amount),
+        nameof(GameOrderFulfillmentResponse.PlayerId),
+        nameof(GameOrderFulfillmentResponse.AreaId),
+        nameof(GameOrderFulfillmentResponse.AccountId),
+        nameof(GameOrderFulfillmentResponse.IdempotencyKey),
+        nameof(GameOrderFulfillmentResponse.OperatorId),
+        nameof(GameOrderFulfillmentResponse.CreatedTime),
+    };
 
     public GameOrderFulfillmentService(
         SqlSugarRepository<Entity.Business.Game.GameOrderFulfillmentEntity> repository,
@@ -87,19 +105,20 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 按当前应用的实时查看及导出权限读取账本（上限 1000 行；文件化由前端处理）。
+    /// 按当前应用的实时查看及导出权限读取账本（上限 1000 行；生成 Excel 文件）。
     /// </summary>
-    [HttpPost]
+    [HttpPost(CrudActionRoutes.Export)]
     [ApiDescriptionSettings(Name = "Export")]
     [GameFrameX.Core.Authorization.ApplicationReadAction]
-    public async Task<List<GameOrderFulfillmentResponse>> ExportAsync(PageGameOrderFulfillmentEntityRequest input)
+    [NonUnify]
+    public async Task<IActionResult> ExportAsync(DataExportRequest<PageGameOrderFulfillmentEntityRequest> input)
     {
+        EnsureInputNotNull(input);
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/export");
         if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrderFulfillment/page"))
             { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
-        // 导出权限不隐含查看权限，且范围在取数上限前进入 SQL。
-        return await BuildPageQuery(input).Where(row => SqlFunc.Subqueryable<Entity.Business.Game.GameOrderFulfillmentEntity>()
-            .Where(item => item.Id == row.Id && item.ApplicationId == applicationId && item.IsDeleted == false).Any()).Take(1000).ToListAsync();
+        var columns = input.Columns.Where(column => column != null && ExportFields.Contains(column.Field)).ToList();
+        return await ExportCoreAsync(input.Query, columns, input.Range, "权益发货账本", maximumRows: 1000);
     }
 
     /// <summary>

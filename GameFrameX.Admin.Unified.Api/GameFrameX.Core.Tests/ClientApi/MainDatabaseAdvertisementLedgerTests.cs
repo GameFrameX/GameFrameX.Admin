@@ -28,8 +28,42 @@ public sealed class MainDatabaseAdvertisementLedgerTests
                 authorization.Enter("api/gameAdvertisementReward/page");
                 Assert.Equal(100, Assert.Single((await service.PageAsync(new() { Provider = "TopOn", AreaId = 10 })).Items).Id);
                 authorization.Enter("api/gameAdvertisementReward/export");
-                Assert.Empty(await service.ExportAsync(new() { Provider = "UnityAds" }));
-                Assert.Single(await service.ExportAsync(new() { TransactionId = "transaction-100" }));
+                var exported = await service.ExportAsync(new()
+                {
+                    Query = new() { TransactionId = "transaction-100" },
+                    Columns = new() { new() { Field = "TransactionId" }, new() { Field = "IsSandbox" } },
+                });
+                using (var stream = Assert.IsType<Microsoft.AspNetCore.Mvc.FileStreamResult>(exported).FileStream)
+                {
+                    var cells = Assert.Single(MiniExcelLibs.MiniExcel.Query(stream, true).Cast<IDictionary<string, object>>());
+                    Assert.Equal("transaction-100", Assert.Single(cells).Value.ToString());
+                    Assert.Contains("TransactionId", cells.Keys);
+                }
+                Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(await service.ExportAsync(new()
+                {
+                    Query = new() { Provider = "UnityAds" },
+                    Columns = new() { new() { Field = "TransactionId" } },
+                }));
+
+                var additional = Enumerable.Range(101, 1000).Select(identifier => new GameAdvertisementRewardEntity
+                {
+                    Id = identifier, Provider = "TopOn", TransactionId = $"transaction-{identifier}", RoleId = "role-100",
+                    IdempotencyKey = $"adreward:topon:transaction-{identifier}", AreaId = 10, PackageId = 6001,
+                }).ToList();
+                database.MainDb.Insertable(additional).ExecuteCommand();
+                foreach (var range in new[] { GameFrameX.Core.Export.ExportRangeEnum.All, GameFrameX.Core.Export.ExportRangeEnum.CurrentPage })
+                {
+                    var limited = await service.ExportAsync(new()
+                    {
+                        Query = new() { Page = 1, PageSize = 1000 },
+                        Range = range,
+                        Columns = new() { new() { Field = "transactionId" } },
+                    });
+                    using (var stream = Assert.IsType<Microsoft.AspNetCore.Mvc.FileStreamResult>(limited).FileStream)
+                    {
+                        Assert.Equal(1000, MiniExcelLibs.MiniExcel.Query(stream, true).Count());
+                    }
+                }
             }
         }
     }

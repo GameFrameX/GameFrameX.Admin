@@ -104,7 +104,7 @@ public sealed class DeliveryReadIsolationTests
     {
         public readonly global::System.Collections.Concurrent.ConcurrentQueue<QuerySample> Queries = new();
 
-        public Fixture(bool postgres) : base(postgres, "c412_delivery_reads") { }
+        public Fixture() : base(usePostgres: true, databasePrefix: "c412_delivery_reads") { }
 
         protected override void ConfigureServices(IServiceCollection services)
         {
@@ -180,12 +180,10 @@ public sealed class DeliveryReadIsolationTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task EveryRead_RequiresOwnActionAndApplication_AndFiltersBeforeCount(bool postgres)
+    [SkippableFact]
+    public async Task EveryRead_RequiresOwnActionAndApplication_AndFiltersBeforeCount()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();
@@ -198,8 +196,8 @@ public sealed class DeliveryReadIsolationTests
                     {
                         var path = route.Path;
                         if (route.Verb == "GET") { path += $"?id={id}&provider=TopOn&payChannel=GooglePay"; }
-                        object body = route.Action == "export" && route.Group == "channelDefinition"
-                            ? new { query = new { }, columns = new[] { new { field = "Name", header = "名称" } }, range = 0 }
+                        object body = route.Action == "export"
+                            ? new { query = new { }, columns = new[] { new { field = route.Group == "channelDefinition" ? "Name" : "TransactionId", header = "导出字段" } }, range = 0 }
                             : new { id, page, pageSize = route.Action == "page" ? 1 : 100, appPackageId = First };
                         return await fixture.SendAsync(client, new HttpMethod(route.Verb), path, user, body, applicationId: app);
                     }
@@ -215,7 +213,7 @@ public sealed class DeliveryReadIsolationTests
                                 using (var success = await Send(Member, fixture.ApplicationA))
                                 {
                                     Assert.True(success.StatusCode == HttpStatusCode.OK, route.Path + " positive: " + await success.Content.ReadAsStringAsync());
-                                    if (route.Group == "channelDefinition" && route.Action == "export")
+                                    if (route.Action == "export")
                                     {
                                         using (var archive = new global::System.IO.Compression.ZipArchive(await success.Content.ReadAsStreamAsync()))
                                         {
@@ -266,7 +264,7 @@ public sealed class DeliveryReadIsolationTests
                                                 }
                                             }
                                         }
-                                        else { if (route.Action is "select" or "selectString" or "list" or "templates" or "available" or "export")
+                                        else { if (route.Action is "select" or "selectString" or "list" or "templates" or "available")
                                         {
                                             Assert.True(data.ValueKind == JsonValueKind.Array && data.GetArrayLength() == 2, route.Path + " both local rows: " + text);
                                             foreach (var row in data.EnumerateArray()) { Assert.NotEqual(Other.ToString(), Field(row, "id").ToString()); }
@@ -318,7 +316,7 @@ public sealed class DeliveryReadIsolationTests
                 foreach (var query in queryEvidence.DistinctBy(query => query.Sql))
                 {
                     _output.WriteLine("SQL " + query.Sql);
-                    var plan = await fixture.Database.Db.Ado.SqlQueryAsync<dynamic>((postgres ? "EXPLAIN " : "EXPLAIN QUERY PLAN ") + query.Sql, query.Parameters);
+                    var plan = await fixture.Database.Db.Ado.SqlQueryAsync<dynamic>("EXPLAIN " + query.Sql, query.Parameters);
                     _output.WriteLine("PLAN " + JsonSerializer.Serialize(plan));
                 }
             }
