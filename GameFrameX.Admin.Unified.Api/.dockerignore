@@ -26,7 +26,6 @@
 LICENSE
 README.md
 GameFrameX.Core.Tests
-GameFrameX.MutationGenerator
 .sonarqube
 .claude
 docs
