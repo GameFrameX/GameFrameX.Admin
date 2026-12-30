@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 代码生成数据库表错误码（段 312，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(312, "Database", "Admin 代码生成数据库表")]
 public enum DatabaseErrorCode
 {
     /// <summary>

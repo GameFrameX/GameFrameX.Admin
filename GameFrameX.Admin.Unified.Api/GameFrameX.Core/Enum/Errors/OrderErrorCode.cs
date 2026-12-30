@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 游戏交易域订单错误码（段 701，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(701, "Order", "游戏交易域：订单与商城")]
 public enum OrderErrorCode
 {
     /// <summary>

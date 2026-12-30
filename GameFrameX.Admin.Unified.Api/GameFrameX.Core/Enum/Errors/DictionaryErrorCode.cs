@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 字典错误码（段 302，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(302, "Dictionary", "Admin 字典")]
 public enum DictionaryErrorCode
 {
     /// <summary>

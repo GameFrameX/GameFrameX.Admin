@@ -1,6 +1,7 @@
 namespace GameFrameX.Core.Enum.Errors;
 
 /// <summary>开服向导错误码，606 号段。</summary>
+[ErrorSegment(606, "AreaProvision", "开服向导")]
 public enum AreaProvisionErrorCode
 {
     /// <summary>开服参数无效。</summary>

@@ -6,6 +6,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <remarks>
 /// Error codes of the player-direct purchase order contract in the game trade domain (segment 702, see <see cref="ErrorSegmentRegistry"/>).
 /// </remarks>
+[ErrorSegment(702, "PurchaseOrder", "游戏交易域：玩家直连订单契约")]
 public enum PurchaseOrderErrorCode
 {
     /// <summary>

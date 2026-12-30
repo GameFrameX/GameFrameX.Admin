@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 游戏交易域兑换码错误码（段 703，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(703, "RedeemCode", "游戏交易域：兑换码")]
 public enum RedeemCodeErrorCode
 {
     /// <summary>

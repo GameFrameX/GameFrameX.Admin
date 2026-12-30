@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 协议域通用错误码（段 200，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(200, "Common", "协议域：通用错误（资源不存在、参数校验失败）")]
 public enum CommonErrorCode
 {
     /// <summary>

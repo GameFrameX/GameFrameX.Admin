@@ -5,6 +5,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// 旧段位 6020xxxx（Client.Api/Hub.Api ResultCode 把账号与角色挤在同一 602 段）
 /// 按 ADR 根治重排为 601 段，成员序号沿用旧码尾号便于映射。
 /// </summary>
+[ErrorSegment(601, "Account", "游戏数据域：账号")]
 public enum AccountErrorCode
 {
     /// <summary>

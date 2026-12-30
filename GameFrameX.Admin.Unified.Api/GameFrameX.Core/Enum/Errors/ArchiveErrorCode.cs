@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 游戏数据域存档错误码（段 604，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(604, "Archive", "游戏数据域：存档")]
 public enum ArchiveErrorCode
 {
     /// <summary>

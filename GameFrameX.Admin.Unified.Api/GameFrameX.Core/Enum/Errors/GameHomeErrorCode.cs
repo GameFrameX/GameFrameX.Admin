@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 游戏数据域首页错误码（段 605，见 <see cref="ErrorSegmentRegistry"/>； /）。
 /// </summary>
+[ErrorSegment(605, "GameHome", "游戏数据域：首页运营驾驶舱")]
 public enum GameHomeErrorCode
 {
     /// <summary>

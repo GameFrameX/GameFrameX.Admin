@@ -17,6 +17,14 @@ namespace GameFrameX.Core.Enum.Errors;
 /// 映射关系不可手改数值，调整须回 vault 评审后同步三端。
 /// </para>
 /// </summary>
+[ErrorSegment(320, "OnlineSystem", "Online 镜像：系统与网络（vault 1xxx）")]
+[ErrorSegment(321, "OnlineSession", "Online 镜像：鉴权与 Session（vault 2xxx）")]
+[ErrorSegment(322, "OnlineScope", "Online 镜像：租户/App/Server 作用域（vault 3xxx）")]
+[ErrorSegment(323, "OnlineParam", "Online 镜像：参数与资源（vault 4xxx）")]
+[ErrorSegment(324, "OnlineBusiness", "Online 镜像：业务状态（vault 5xxx）")]
+[ErrorSegment(325, "OnlineIdempotency", "Online 镜像：幂等与冲突（vault 6xxx）")]
+[ErrorSegment(326, "OnlineRateLimit", "Online 镜像：限流与风控（vault 7xxx）")]
+[ErrorSegment(327, "OnlineTransient", "Online 镜像：临时失败与可重试（vault 8xxx）")]
 public enum OnlineErrorCode
 {
     // ---- 段 320：镜像 vault 1xxx 系统与网络 ----

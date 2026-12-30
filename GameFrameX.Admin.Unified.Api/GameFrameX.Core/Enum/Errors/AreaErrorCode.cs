@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 游戏数据域区服错误码（段 603，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(603, "Area", "游戏数据域：区服")]
 public enum AreaErrorCode
 {
     /// <summary>

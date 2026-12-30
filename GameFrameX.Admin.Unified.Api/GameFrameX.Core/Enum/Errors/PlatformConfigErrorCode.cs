@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 平台配置错误码（段 305，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(305, "PlatformConfig", "Admin 平台配置")]
 public enum PlatformConfigErrorCode
 {
     /// <summary>

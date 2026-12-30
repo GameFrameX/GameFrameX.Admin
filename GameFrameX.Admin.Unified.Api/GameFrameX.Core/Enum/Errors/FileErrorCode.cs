@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 文件错误码（段 310，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(310, "File", "Admin 文件")]
 public enum FileErrorCode
 {
     /// <summary>

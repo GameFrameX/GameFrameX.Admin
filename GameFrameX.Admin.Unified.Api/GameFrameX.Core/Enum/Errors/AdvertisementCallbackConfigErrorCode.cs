@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 广告回调配置错误码（段 318）。
 /// </summary>
+[ErrorSegment(318, "AdvertisementCallbackConfig", "Admin 广告回调配置")]
 public enum AdvertisementCallbackConfigErrorCode
 {
     /// <summary>

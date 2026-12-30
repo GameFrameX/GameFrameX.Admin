@@ -1,3 +1,4 @@
+using GameFrameX.Core.DependencyInjection;
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -8,21 +9,9 @@ using GameFrameX.Core.Localization.Errors;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
-//  / ：统一错误码体系 契约守护。
-// 权威依据：gfx-doc/decisions/2026-08-20-unified-error-code-segment-system.md（ADR 分段表）
-// 与 gfx-doc/dev/global-config/changes/-unified-error-code-system/change.md（父 change）。
-// 五类断言：
-//  全局数值唯一（0 保留给信封成功码，任何成员不得为 0；8 位取值域）
-//  每成员前 3 位段命中 ErrorSegmentRegistry 且 EnumTypeName 与所属模块 enum 匹配（含 pending 段不可承载成员）
-//  登记表自洽：段首位落在所属大域区间；已实现段必须存在对应 enum 且成员全部落在本段
-//  L1 全部枚举成员挂载非空 [ErrorText]（中英双语文案声明即数据，单一事实来源）
-//  源码扫描禁 (XxxErrorCode)数字 强转字面量（杜绝魔法数字；扫描排除本测试文件自身与 bin/obj）
-//  R1 旧枚举防回潮：三 host Result/ResultCode.cs 不复存在，全仓无旧 using / 裸 ResultCode 成员引用
-// 另含 BusinessException 新构造行为测试（message 缺省走 ErrorLocalizer + int Code 出站）。
+/// <summary>验证错误码、号段自动注册、双语文案和出站契约。</summary>
 public sealed class ErrorCodeContractTests
 {
-    private const string ErrorsNamespace = "GameFrameX.Core.Enum.Errors";
-
     private static string RepositoryRoot
     {
         get
@@ -37,16 +26,20 @@ public sealed class ErrorCodeContractTests
         }
     }
 
-    private static List<Type> ErrorCodeEnums
+    private static List<Type> ErrorCodeEnums => ProjectTypeCatalog.EffectiveTypes
+        .Where(type => type.IsEnum && type.IsDefined(typeof(ErrorSegmentAttribute)))
+        .OrderBy(type => type.Name, StringComparer.Ordinal)
+        .ToList();
+
+    [Fact]
+    public void ErrorTextMembers_RequireSegmentDeclaration()
     {
-        get
-        {
-            return typeof(ErrorSegmentRegistry).Assembly
-                                               .GetTypes()
-                                               .Where(t => t.IsEnum && t.Namespace == ErrorsNamespace && t.Name.EndsWith("ErrorCode", StringComparison.Ordinal))
-                                               .OrderBy(t => t.Name, StringComparer.Ordinal)
-                                               .ToList();
-        }
+        var missing = ProjectTypeCatalog.EffectiveTypes
+            .Where(type => type.IsEnum && type.Assembly != typeof(ErrorCodeContractTests).Assembly)
+            .Where(type => !type.IsDefined(typeof(ErrorSegmentAttribute)))
+            .Where(type => type.GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Any(field => field.IsDefined(typeof(ErrorTextAttribute))));
+        Assert.Empty(missing);
     }
 
     /// <summary>
@@ -101,78 +94,104 @@ public sealed class ErrorCodeContractTests
         }
     }
 
-    // ：每成员前 3 位命中段登记，且登记条目 EnumTypeName 与所属枚举名一致；pending 段不可承载成员。
     [Fact]
     public void EveryMember_SegmentIsRegistered_AndMatchesModuleEnum()
     {
-        var problems = new List<string>();
+        var declared = new List<int>();
+        foreach (var type in ErrorCodeEnums)
+        {
+            var attributes = type.GetCustomAttributes<ErrorSegmentAttribute>().ToArray();
+            Assert.NotEmpty(attributes);
+            foreach (var attribute in attributes)
+            {
+                declared.Add(attribute.Segment);
+                var entry = ErrorSegmentRegistry.Find(attribute.Segment);
+                Assert.NotNull(entry);
+                Assert.Equal(type, entry.EnumType);
+                Assert.Equal(attribute.Module, entry.Module);
+                Assert.Equal(attribute.Description, entry.Description);
+                Assert.Equal((int)entry.Domain, entry.Segment / 100 is 4 or 5 ? 3 : entry.Segment / 100);
+            }
+        }
+
+        Assert.Equal(declared.Order(), ErrorSegmentRegistry.Segments.Keys.Order());
         foreach (var member in AllMembers())
         {
-            var segment = member.Value / 100000;
-            var entry = ErrorSegmentRegistry.Find(segment);
-            if (entry is null)
-            {
-                problems.Add($"{member.EnumType.Name}.{member.Member}={member.Value}：段 {segment} 未在 ErrorSegmentRegistry 登记（新模块必须先登记段再写码）");
-                continue;
-            }
-
-            if (entry.PendingImplementation)
-            {
-                problems.Add($"{member.EnumType.Name}.{member.Member}={member.Value}：段 {segment} 登记为 PendingImplementation（{entry.EnumTypeName} 成员平移归 C262 T3），本阶段不得承载成员");
-            }
-
-            if (entry.EnumTypeName != member.EnumType.Name)
-            {
-                problems.Add($"{member.EnumType.Name}.{member.Member}={member.Value}：段 {segment} 登记模块为 {entry.EnumTypeName}，与枚举名 {member.EnumType.Name} 不匹配");
-            }
+            Assert.Equal(member.EnumType, ErrorSegmentRegistry.Find(member.Value / 100000)?.EnumType);
         }
-
-        Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
-    // ：登记表自洽 —— 段首位落在所属大域区间；已实现段必须有对应 enum 且其成员全部落在该枚举登记的段集合内。
-    // 段集合按 EnumTypeName 分组（起 OnlineErrorCode 一枚举跨 320～327 八段为合法形态；枚举成员仍不得漂出自己登记的段集合）。
     [Fact]
-    public void RegistryEntries_AreConsistent_WithDomainAndImplementedEnums()
+    public void OnlineSegments_HaveDistinctModules()
     {
-        var problems = new List<string>();
-        var enumTypesByName = ErrorCodeEnums.ToDictionary(t => t.Name, t => t, StringComparer.Ordinal);
+        var online = ErrorSegmentRegistry.Segments.Values.Where(entry => entry.EnumType == typeof(OnlineErrorCode)).ToArray();
+        Assert.Equal(Enumerable.Range(320, 8), online.Select(entry => entry.Segment).Order());
+        Assert.Equal(8, online.Select(entry => entry.Module).Distinct().Count());
+    }
 
-        foreach (var entry in ErrorSegmentRegistry.Entries)
-        {
-            Assert.InRange(entry.Segment, 0, 999);
-            Assert.True(ErrorSegmentRegistry.IsLeadingDigitInDomain(entry.Segment, entry.Domain),
-                        $"段 {entry.Segment}（{entry.Module}）首位不在 {entry.Domain} 域区间");
+    [Fact]
+    public void ReservedSegments_AreNotRegistered()
+    {
+        var reserved = global::System.Enum.GetValues<ReservedErrorSegment>().Select(value => (int)value).ToArray();
+        Assert.Equal(new[] { 101, 303, 304, 306, 307, 308, 309, 315, 316 }, reserved);
+        Assert.All(reserved, segment => Assert.Null(ErrorSegmentRegistry.Find(segment)));
+    }
 
-            if (entry.EnumTypeName is null || entry.PendingImplementation)
-            {
-                continue;
-            }
+    [Theory]
+    [InlineData(101, "预留或退役")]
+    [InlineData(306, "预留或退役")]
+    [InlineData(800, "允许的业务号段")]
+    [InlineData(200, "本枚举声明号段")]
+    public void Registration_RejectsInvalidSegment(int segment, string reason)
+    {
+        AssertInvalidDeclaration(typeof(SystemErrorCode), reason, new ErrorSegmentAttribute(segment, "Test", "测试"));
+    }
 
-            if (!enumTypesByName.TryGetValue(entry.EnumTypeName, out var enumType))
-            {
-                problems.Add($"段 {entry.Segment} 登记 EnumTypeName={entry.EnumTypeName} 且非 pending，但对应枚举不存在");
-            }
-        }
+    [Fact]
+    public void Registration_RejectsInvalidMetadata()
+    {
+        var attribute = new ErrorSegmentAttribute(100, "Test", "测试");
+        AssertInvalidDeclaration(typeof(SystemErrorCode), "重复登记", attribute, attribute);
+        AssertInvalidDeclaration(typeof(SystemErrorCode), "缺少模块名或说明", new ErrorSegmentAttribute(100, "Test", " "));
+        AssertInvalidDeclaration(typeof(SystemErrorCode), "缺少模块名或说明", new ErrorSegmentAttribute(100, " ", "测试"));
+    }
 
-        var segmentsByEnum = ErrorSegmentRegistry.Entries
-                                                 .Where(e => e.EnumTypeName is not null && !e.PendingImplementation)
-                                                 .GroupBy(e => e.EnumTypeName!, StringComparer.Ordinal)
-                                                 .ToDictionary(g => g.Key, g => g.Select(e => e.Segment).ToHashSet(), StringComparer.Ordinal);
-        foreach (var pair in segmentsByEnum)
-        {
-            var enumType = enumTypesByName[pair.Key];
-            foreach (var value in global::System.Enum.GetValues(enumType).Cast<object>())
-            {
-                var numeric = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-                if (!pair.Value.Contains(numeric / 100000))
-                {
-                    problems.Add($"{enumType.Name}.{value}={numeric} 不在该枚举登记的段集合（{string.Join("/", segmentsByEnum[pair.Key].Order())}）内");
-                }
-            }
-        }
+    [Theory]
+    [InlineData(typeof(InvalidUnderlyingType), "int 枚举")]
+    [InlineData(typeof(ZeroValue), "八位数字")]
+    [InlineData(typeof(MissingText), "缺少中英文")]
+    [InlineData(typeof(EmptyText), "缺少中英文")]
+    [InlineData(typeof(DuplicateValue), "重复使用错误码")]
+    public void Registration_RejectsInvalidMembers(Type type, string reason)
+    {
+        AssertInvalidDeclaration(type, reason, new ErrorSegmentAttribute(100, "Test", "测试"));
+    }
 
-        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    private static void AssertInvalidDeclaration(Type type, string reason, params ErrorSegmentAttribute[] attributes)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => ErrorSegmentRegistry.Build(new[] { (type, attributes) }));
+        Assert.Contains(reason, exception.Message);
+    }
+
+    private enum InvalidUnderlyingType : long { Invalid = 10000001 }
+
+    private enum ZeroValue { Invalid = 0 }
+
+    private enum MissingText { Invalid = 10000001 }
+
+    private enum EmptyText
+    {
+        [ErrorText("中文", " ")]
+        Invalid = 10000001,
+    }
+
+    private enum DuplicateValue
+    {
+        [ErrorText("第一项", "First")]
+        First = 10000001,
+
+        [ErrorText("第二项", "Second")]
+        Second = 10000001,
     }
 
     // L1：全部枚举成员挂载非空 [ErrorText]（中英双语文案声明即数据，杜绝枚举与外部码表两处事实漂移）。

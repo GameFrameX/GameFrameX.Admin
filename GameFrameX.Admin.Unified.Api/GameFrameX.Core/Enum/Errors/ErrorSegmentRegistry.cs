@@ -1,94 +1,94 @@
+using System.Collections.Frozen;
+using GameFrameX.Core.DependencyInjection;
+
 namespace GameFrameX.Core.Enum.Errors;
 
-/// <summary>
-/// 错误码段登记表：ADR 2026-08-20「统一错误码体系」分段表的可执行形态。
-/// 新模块必须先在此登记段，再写错误码成员（ErrorCodeContractTests 强制守护）。
-/// </summary>
+/// <summary>首次访问时一次性扫描项目中标记了号段的枚举。全部校验通过后才发布号段及文案。</summary>
 public static class ErrorSegmentRegistry
 {
-    public static readonly IReadOnlyList<ErrorSegment> Entries = new ErrorSegment[]
-    {
-        new(0, ErrorDomain.None, "Envelope", null, false, "信封保留：成功码恒为 0，任何枚举成员不得使用"),
-        new(100, ErrorDomain.System, "System", nameof(SystemErrorCode), false, "系统域：内部错误"),
-        new(101, ErrorDomain.System, "RateLimit", null, false, "系统域预留：限流降级"),
-        new(200, ErrorDomain.Protocol, "Common", nameof(CommonErrorCode), false, "协议域：通用错误（资源不存在、参数校验失败）"),
-        new(201, ErrorDomain.Protocol, "Auth", nameof(AuthErrorCode), false, "协议域：认证授权（令牌、未授权、签名验证）"),
-        new(202, ErrorDomain.Protocol, "Protocol", nameof(ProtocolErrorCode), false, "协议域：协议解析错误"),
-        new(203, ErrorDomain.Protocol, "Transport", nameof(TransportErrorCode), false, "协议域：传输签名与信封解密"),
-        // Admin 业务域 3xx-5xx（自旧体系 121 个 D 码按服务域归段平移，一段一模块）。
-        new(300, ErrorDomain.AdminBusiness, "SystemUser", nameof(SystemUserErrorCode), false, "Admin 系统用户与认证"),
-        new(301, ErrorDomain.AdminBusiness, "RoleMenu", nameof(RoleMenuErrorCode), false, "Admin 角色与菜单"),
-        new(302, ErrorDomain.AdminBusiness, "Dictionary", nameof(DictionaryErrorCode), false, "Admin 字典"),
-        new(303, ErrorDomain.AdminBusiness, "PayConfig", null, false, "Admin 支付配置（预留：暂无错误码成员）"),
-        new(304, ErrorDomain.AdminBusiness, "Wechat", null, false, "Admin 微信生态配置（预留：暂无错误码成员）"),
-        new(305, ErrorDomain.AdminBusiness, "PlatformConfig", nameof(PlatformConfigErrorCode), false, "Admin 平台配置"),
-        new(306, ErrorDomain.AdminBusiness, "Business", null, false, "Admin 租户管理（已退役，号段永久保留，禁止复用）"),
-        new(307, ErrorDomain.AdminBusiness, "Organization", null, false, "Admin 组织架构（已退役，号段永久保留，禁止复用）"),
-        new(308, ErrorDomain.AdminBusiness, "Region", null, false, "Admin 区域（已退役，号段永久保留，禁止复用）"),
-        new(309, ErrorDomain.AdminBusiness, "Position", null, false, "Admin 职位（已退役，号段永久保留，禁止复用）"),
-        new(310, ErrorDomain.AdminBusiness, "File", nameof(FileErrorCode), false, "Admin 文件"),
-        new(311, ErrorDomain.AdminBusiness, "Job", nameof(JobErrorCode), false, "Admin 任务调度"),
-        new(312, ErrorDomain.AdminBusiness, "Database", nameof(DatabaseErrorCode), false, "Admin 代码生成数据库表"),
-        new(313, ErrorDomain.AdminBusiness, "OpenAccess", nameof(OpenAccessErrorCode), false, "Admin 开放访问"),
-        new(314, ErrorDomain.AdminBusiness, "MailCampaign", nameof(MailCampaignErrorCode), false, "Admin 运营邮件 Campaign"),
-        new(315, ErrorDomain.AdminBusiness, "Print", null, false, "Admin 打印模板（已退役，号段永久保留，禁止复用）"),
-        new(316, ErrorDomain.AdminBusiness, "Plugin", null, false, "Admin 动态插件（已退役，号段永久保留，禁止复用）"),
-        new(317, ErrorDomain.AdminBusiness, "OnlineModeration", nameof(OnlineModerationErrorCode), false, "Admin Online 社交治理（消息审计/举报处置/处罚联动，C350）"),
-        new(318, ErrorDomain.AdminBusiness, "AdvertisementCallbackConfig", nameof(AdvertisementCallbackConfigErrorCode), false, "Admin 广告回调配置"),
-        // Online 平台 8 子段（vault: .3，一一镜像 vault 1xxx～8xxx 八段；协议段 Nxxx ↔ 镜像段 32(N-1)）。
-        new(320, ErrorDomain.AdminBusiness, "OnlineSystem", nameof(OnlineErrorCode), false, "Online 镜像：系统与网络（vault 1xxx）"),
-        new(321, ErrorDomain.AdminBusiness, "OnlineSession", nameof(OnlineErrorCode), false, "Online 镜像：鉴权与 Session（vault 2xxx）"),
-        new(322, ErrorDomain.AdminBusiness, "OnlineScope", nameof(OnlineErrorCode), false, "Online 镜像：租户/App/Server 作用域（vault 3xxx）"),
-        new(323, ErrorDomain.AdminBusiness, "OnlineParam", nameof(OnlineErrorCode), false, "Online 镜像：参数与资源（vault 4xxx）"),
-        new(324, ErrorDomain.AdminBusiness, "OnlineBusiness", nameof(OnlineErrorCode), false, "Online 镜像：业务状态（vault 5xxx）"),
-        new(325, ErrorDomain.AdminBusiness, "OnlineIdempotency", nameof(OnlineErrorCode), false, "Online 镜像：幂等与冲突（vault 6xxx）"),
-        new(326, ErrorDomain.AdminBusiness, "OnlineRateLimit", nameof(OnlineErrorCode), false, "Online 镜像：限流与风控（vault 7xxx）"),
-        new(327, ErrorDomain.AdminBusiness, "OnlineTransient", nameof(OnlineErrorCode), false, "Online 镜像：临时失败与可重试（vault 8xxx）"),
-        new(601, ErrorDomain.GameData, "Account", nameof(AccountErrorCode), false, "游戏数据域：账号"),
-        new(602, ErrorDomain.GameData, "GameRole", nameof(GameRoleErrorCode), false, "游戏数据域：角色"),
-        new(606, ErrorDomain.GameData, "AreaProvision", nameof(AreaProvisionErrorCode), false, "开服向导"),
-        new(603, ErrorDomain.GameData, "Area", nameof(AreaErrorCode), false, "游戏数据域：区服"),
-        new(604, ErrorDomain.GameData, "Archive", nameof(ArchiveErrorCode), false, "游戏数据域：存档"),
-        new(605, ErrorDomain.GameData, "GameHome", nameof(GameHomeErrorCode), false, "游戏数据域：首页运营驾驶舱"),
-        new(607, ErrorDomain.GameData, "AreaMerge", nameof(AreaMergeErrorCode), false, "游戏数据域：合服编排"),
-        new(701, ErrorDomain.GameTrade, "Order", nameof(OrderErrorCode), false, "游戏交易域：订单与商城"),
-        new(702, ErrorDomain.GameTrade, "PurchaseOrder", nameof(PurchaseOrderErrorCode), false, "游戏交易域：玩家直连订单契约"),
-        new(703, ErrorDomain.GameTrade, "RedeemCode", nameof(RedeemCodeErrorCode), false, "游戏交易域：兑换码"),
-        new(704, ErrorDomain.GameTrade, "Payment", nameof(PaymentErrorCode), false, "游戏交易域：支付渠道"),
-    };
+    public static FrozenDictionary<int, ErrorSegment> Segments { get; }
 
-    /// <summary>
-    /// 按段号查找登记条目；未登记返回 null（契约测试据此判定违规）。
-    /// </summary>
-    public static ErrorSegment? Find(int segment)
+    internal static FrozenDictionary<int, ErrorTextAttribute> Texts { get; }
+
+    static ErrorSegmentRegistry()
     {
-        foreach (var entry in Entries)
+        var declarations = ProjectTypeCatalog.EffectiveTypes
+            .Where(type => type.IsEnum)
+            .Select(type => (Type: type, Attributes: type.GetCustomAttributes<ErrorSegmentAttribute>().ToArray()))
+            .Where(item => item.Attributes.Length > 0);
+        (Segments, Texts) = Build(declarations);
+    }
+
+    /// <summary>查找已注册的业务号段，未分配及保留号段返回 null。</summary>
+    public static ErrorSegment? Find(int segment) => Segments.GetValueOrDefault(segment);
+
+    internal static (FrozenDictionary<int, ErrorSegment> Segments, FrozenDictionary<int, ErrorTextAttribute> Texts)
+        Build(IEnumerable<(Type Type, ErrorSegmentAttribute[] Attributes)> declarations)
+    {
+        var segments = new Dictionary<int, ErrorSegment>();
+        var texts = new Dictionary<int, ErrorTextAttribute>();
+        foreach (var (type, attributes) in declarations)
         {
-            if (entry.Segment == segment)
+            if (global::System.Enum.GetUnderlyingType(type) != typeof(int))
             {
-                return entry;
+                throw new InvalidOperationException($"{type.Name} 必须是 int 枚举。");
+            }
+
+            foreach (var attribute in attributes)
+            {
+                var segment = attribute.Segment;
+                var module = attribute.Module;
+                if (string.IsNullOrWhiteSpace(module) || string.IsNullOrWhiteSpace(attribute.Description))
+                {
+                    throw new InvalidOperationException($"{type.Name} 的号段 {segment} 缺少模块名或说明。");
+                }
+
+                var entry = new ErrorSegment(segment, ResolveDomain(segment), module, type, attribute.Description);
+                if (!segments.TryAdd(segment, entry))
+                {
+                    throw new InvalidOperationException($"号段 {segment} 重复登记于 {segments[segment].EnumType.Name} 和 {type.Name}。");
+                }
+            }
+
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                var code = (int)field.GetRawConstantValue()!;
+                if (code is < 10000000 or > 99999999 || !segments.TryGetValue(code / 100000, out var owner) || owner.EnumType != type)
+                {
+                    throw new InvalidOperationException($"{type.Name}.{field.Name} 的错误码 {code} 必须为本枚举声明号段内的八位数字。");
+                }
+
+                var text = field.GetCustomAttribute<ErrorTextAttribute>();
+                if (text == null || string.IsNullOrWhiteSpace(text.ZhCN) || string.IsNullOrWhiteSpace(text.EnUS))
+                {
+                    throw new InvalidOperationException($"{type.Name}.{field.Name} 缺少中英文错误文案。");
+                }
+
+                if (!texts.TryAdd(code, text))
+                {
+                    throw new InvalidOperationException($"{type.Name}.{field.Name} 重复使用错误码 {code}。");
+                }
             }
         }
 
-        return null;
+        return (segments.ToFrozenDictionary(), texts.ToFrozenDictionary());
     }
 
-    /// <summary>
-    /// 判断段号首位数字是否落在指定大域的合法首位区间。
-    /// </summary>
-    public static bool IsLeadingDigitInDomain(int segment, ErrorDomain domain)
+    private static ErrorDomain ResolveDomain(int segment)
     {
-        var leading = segment / 100;
-        return domain switch
+        if (global::System.Enum.IsDefined((ReservedErrorSegment)segment))
         {
-            ErrorDomain.None          => leading == 0,
-            ErrorDomain.System        => leading == 1,
-            ErrorDomain.Protocol      => leading == 2,
-            ErrorDomain.AdminBusiness => leading >= 3 && leading <= 5,
-            ErrorDomain.GameData      => leading == 6,
-            ErrorDomain.GameTrade     => leading == 7,
-            ErrorDomain.Reserved      => leading == 8 || leading == 9,
-            _                         => false,
+            throw new InvalidOperationException($"号段 {segment} 已预留或退役。");
+        }
+
+        return segment switch
+        {
+            >= 100 and < 200 => ErrorDomain.System,
+            >= 200 and < 300 => ErrorDomain.Protocol,
+            >= 300 and < 600 => ErrorDomain.AdminBusiness,
+            >= 600 and < 700 => ErrorDomain.GameData,
+            >= 700 and < 800 => ErrorDomain.GameTrade,
+            _ => throw new InvalidOperationException($"号段 {segment} 不在允许的业务号段范围内。"),
         };
     }
 }

@@ -4,6 +4,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// 游戏数据域角色错误码（段 602，见 <see cref="ErrorSegmentRegistry"/>）。
 /// 旧段位 6021xxxx（Client.Api/Hub.Api ResultCode）按 ADR 根治重排为 602 段。
 /// </summary>
+[ErrorSegment(602, "GameRole", "游戏数据域：角色")]
 public enum GameRoleErrorCode
 {
     /// <summary>

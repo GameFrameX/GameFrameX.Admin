@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 任务调度错误码（段 311，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(311, "Job", "Admin 任务调度")]
 public enum JobErrorCode
 {
     /// <summary>

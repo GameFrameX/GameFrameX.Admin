@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 角色与菜单错误码（段 301，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(301, "RoleMenu", "Admin 角色与菜单")]
 public enum RoleMenuErrorCode
 {
     /// <summary>

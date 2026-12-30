@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 系统用户与认证错误码（段 300，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(300, "SystemUser", "Admin 系统用户与认证")]
 public enum SystemUserErrorCode
 {
     /// <summary>

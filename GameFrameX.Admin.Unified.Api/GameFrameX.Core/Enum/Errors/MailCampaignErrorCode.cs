@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 运营邮件 Campaign错误码（段 314，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(314, "MailCampaign", "Admin 运营邮件 Campaign")]
 public enum MailCampaignErrorCode
 {
     /// <summary>

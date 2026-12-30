@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 协议域认证授权错误码（段 201，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(201, "Auth", "协议域：认证授权（令牌、未授权、签名验证）")]
 public enum AuthErrorCode
 {
     /// <summary>

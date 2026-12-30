@@ -1,6 +1,7 @@
 namespace GameFrameX.Core.Enum.Errors;
 
 /// <summary>传输协议拒绝码（段 203），用于区分签名校验与信封解密错误。</summary>
+[ErrorSegment(203, "Transport", "协议域：传输签名与信封解密")]
 public enum TransportErrorCode
 {
     [ErrorText("签名验证失败", "Signature verification failed")]

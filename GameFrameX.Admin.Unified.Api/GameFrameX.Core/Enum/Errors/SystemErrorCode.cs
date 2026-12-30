@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 系统域错误码（段 100，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(100, "System", "系统域：内部错误")]
 public enum SystemErrorCode
 {
     /// <summary>

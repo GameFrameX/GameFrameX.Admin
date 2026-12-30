@@ -8,6 +8,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// 不映射 Online 协议码，不可与镜像段混用。
 /// </para>
 /// </summary>
+[ErrorSegment(317, "OnlineModeration", "Admin Online 社交治理（消息审计/举报处置/处罚联动，C350）")]
 public enum OnlineModerationErrorCode
 {
     /// <summary>

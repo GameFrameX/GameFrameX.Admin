@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// 游戏交易域支付错误码（段 704，见 <see cref="ErrorSegmentRegistry"/>）。
 /// </summary>
+[ErrorSegment(704, "Payment", "游戏交易域：支付渠道")]
 public enum PaymentErrorCode
 {
     /// <summary>

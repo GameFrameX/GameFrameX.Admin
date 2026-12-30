@@ -1,6 +1,7 @@
 namespace GameFrameX.Core.Enum.Errors;
 
 /// <summary>合服编排错误码，607 号段。</summary>
+[ErrorSegment(607, "AreaMerge", "游戏数据域：合服编排")]
 public enum AreaMergeErrorCode
 {
     /// <summary>合服计划不存在。</summary>

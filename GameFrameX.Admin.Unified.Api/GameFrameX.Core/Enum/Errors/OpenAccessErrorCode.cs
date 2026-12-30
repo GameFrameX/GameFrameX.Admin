@@ -3,6 +3,7 @@ namespace GameFrameX.Core.Enum.Errors;
 /// <summary>
 /// Admin 开放访问错误码（段 313，见 <see cref="ErrorSegmentRegistry"/>；C265 自旧 D 码体系平移）。
 /// </summary>
+[ErrorSegment(313, "OpenAccess", "Admin 开放访问")]
 public enum OpenAccessErrorCode
 {
     /// <summary>
