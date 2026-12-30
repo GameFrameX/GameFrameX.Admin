@@ -337,7 +337,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     {
                         ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
                         Status = OrderStatusEnum.NotShipped, PlayerId = roleB.Id.ToString(), AccountId = "9001", IsSandbox = true,
-                        Content = snapshot, GrantDigest = snapshotDigest,
+                        Content = snapshot, GrantDigest = snapshotDigest, ProductId = "941500501",
                     });
 
                     var operatorRole = await _fixture.Database.SeedRoleAsync($"order-exp-ship-{marker}", RoleUsageEnum.ApplicationTemplate, false);

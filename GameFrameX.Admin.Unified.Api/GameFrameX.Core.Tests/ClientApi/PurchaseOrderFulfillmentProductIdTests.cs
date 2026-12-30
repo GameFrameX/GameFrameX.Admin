@@ -153,6 +153,7 @@ public sealed class PurchaseOrderFulfillmentProductIdTests
         {
             db.Aop.DataExecuting = SqlSugarAopHelper.HandleBaseAudit;
             db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameOrderEntity, GameOrderFulfillmentEntity, GameOrderChannelTransactionEntity>();
+            db.CodeFirst.InitTables<ApplicationEntity>();
             ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = ReadServiceTestAuthorization.ApplicationId, Name = "product-id", Code = "product-id", IsEnabled = true });
             var clock = new MutableTimeProvider(1_800_000_000);
             var gameServer = new FakeGameServerHandler(clock);
