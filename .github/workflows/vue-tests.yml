@@ -52,6 +52,15 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Verify generated API and application headers
+        run: |
+          pnpm run gen:api
+          if [ -n "$(git status --porcelain --untracked-files=all -- src/api)" ]; then
+            git status --short -- src/api
+            echo "OpenAPI 与生成客户端不一致，请执行 pnpm run gen:api 并提交生成结果"
+            exit 1
+          fi
+
       - name: Lint
         run: pnpm run lint
 

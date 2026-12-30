@@ -355,7 +355,7 @@ Vite 起動時にこれらの値が `public/config/config.js` の `window.__env_
 生成 API（`getAPI`）と手書きリクエスト（`axiosInstance`）は `src/utils/request.ts` の Axios インスタンスを共有します。タイムアウトは通常 30 秒、表のエクスポートと本人の署名のダウンロードは 50 秒です。
 
 - `Authorization`, `X-Authorization`, `Accept-Language`
-- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- アプリのリクエストには生成メソッドを使用します。OpenAPI の `X-Application-Id` の定義（必須・任意・未定義）に従って `applicationHeader` を生成します。必須の場合、アプリ未選択のリクエストは送信前にキャンセルされます。
 - GET → `axiosInstance.get(url, { params })`
 
 **レスポンスインターセプター**（4 ステップ）：

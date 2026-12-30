@@ -42,6 +42,7 @@ export class OnlineOverviewQuery<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

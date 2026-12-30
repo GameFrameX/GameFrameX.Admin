@@ -55,6 +55,7 @@ export class GamePenalty<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -74,6 +75,7 @@ export class GamePenalty<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -100,6 +102,7 @@ export class GamePenalty<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -120,6 +123,7 @@ export class GamePenalty<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -139,6 +143,7 @@ export class GamePenalty<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -159,6 +164,7 @@ export class GamePenalty<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -178,6 +184,7 @@ export class GamePenalty<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

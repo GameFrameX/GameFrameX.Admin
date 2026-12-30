@@ -55,6 +55,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -74,6 +75,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -98,6 +100,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -116,6 +119,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -135,6 +139,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -154,6 +159,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -169,6 +175,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -184,6 +191,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -203,6 +211,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -222,6 +231,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

@@ -39,7 +39,7 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
    *
    * @tags advertisementCallbackConfig
    * @name AdvertisementCallbackConfigAddPost
-   * @summary 新增广告回调配置（同一分组的 (PackageId, Provider) 唯一）。
+   * @summary 新增
    * @request POST:/api/advertisementCallbackConfig/add
    */
   advertisementCallbackConfigAddPost = (
@@ -53,6 +53,7 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -72,13 +73,14 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags advertisementCallbackConfig
    * @name AdvertisementCallbackConfigDetailGet
-   * @summary 详情（敏感字段脱敏）。
+   * @summary 详情
    * @request GET:/api/advertisementCallbackConfig/detail
    */
   advertisementCallbackConfigDetailGet = (
@@ -98,13 +100,14 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags advertisementCallbackConfig
    * @name AdvertisementCallbackConfigPagePost
-   * @summary 分页查询（敏感字段脱敏）。
+   * @summary 分页查询
    * @request POST:/api/advertisementCallbackConfig/page
    */
   advertisementCallbackConfigPagePost = (
@@ -118,13 +121,14 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags advertisementCallbackConfig
    * @name AdvertisementCallbackConfigProvidersGet
-   * @summary 获取首批支持的广告 Provider 清单。
+   * @summary 取得广告 Provider 清单；平台身份不能代替当前应用的清单动作授权。
    * @request GET:/api/advertisementCallbackConfig/providers
    */
   advertisementCallbackConfigProvidersGet = (params: RequestParams = {}) =>
@@ -133,13 +137,14 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags advertisementCallbackConfig
    * @name AdvertisementCallbackConfigSchemaGet
-   * @summary 获取指定广告 Provider 的动态配置字段 schema。
+   * @summary 取得当前应用已授权广告配置动作的字段描述，返回元数据前实时验证该独立入口权限。
    * @request GET:/api/advertisementCallbackConfig/schema
    */
   advertisementCallbackConfigSchemaGet = (
@@ -154,13 +159,14 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags advertisementCallbackConfig
    * @name AdvertisementCallbackConfigUpdatePost
-   * @summary 更新广告回调配置。敏感字段回传 `******` 时保留原值。
+   * @summary 更新
    * @request POST:/api/advertisementCallbackConfig/update
    */
   advertisementCallbackConfigUpdatePost = (
@@ -173,6 +179,7 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

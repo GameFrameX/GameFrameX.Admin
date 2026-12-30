@@ -31,7 +31,7 @@ export class SystemCache<SecurityDataType = unknown> {
    *
    * @tags systemCache
    * @name SystemCacheDeletePost
-   * @summary 删除缓存
+   * @summary 管理端只允许显式应用及来源模块命名空间，不暴露会话、授权和未知历史缓存。
    * @request POST:/api/systemCache/delete
    */
   systemCacheDeletePost = (
@@ -46,18 +46,18 @@ export class SystemCache<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags systemCache
    * @name SystemCacheDeleteByPreKeyPost
-   * @summary 根据键名前缀删除缓存
+   * @summary 前缀清理仅删除当前应用仍有来源读权的缓存，不能越过应用边界。
    * @request POST:/api/systemCache/deleteByPreKey
    */
   systemCacheDeleteByPreKeyPost = (
     query?: {
-      /** 键名前缀 */
       prefixKey?: string;
     },
     params: RequestParams = {},
@@ -68,6 +68,7 @@ export class SystemCache<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -83,6 +84,7 @@ export class SystemCache<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -101,6 +103,7 @@ export class SystemCache<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -114,7 +117,9 @@ export class SystemCache<SecurityDataType = unknown> {
     this.http.request<SystemCacheValueGetData, any>({
       path: `/api/systemCache/value/${key}`,
       method: "GET",
+      format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

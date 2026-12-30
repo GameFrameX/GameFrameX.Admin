@@ -355,7 +355,7 @@ Vite 启动时会把这些值写入 `public/config/config.js` 的 `window.__env_
 生成接口（`getAPI`）和手写请求（`axiosInstance`）共用 `src/utils/request.ts` 的唯一 Axios 实例。默认超时 30 秒，表格导出和本人签名下载 50 秒。
 
 - `Authorization`, `X-Authorization`, `Accept-Language`
-- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- 应用请求使用生成方法。OpenAPI 将 `X-Application-Id` 声明为必填、可选或不声明。生成器写入 `applicationHeader`，拦截器按需注入当前应用 ID。未选应用时，必填请求在发送前取消。
 - GET → `axiosInstance.get(url, { params })`
 
 **响应拦截**（4 步）：

@@ -53,6 +53,7 @@ export class GameMail<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -69,13 +70,14 @@ export class GameMail<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameMail
    * @name GameMailDetailGet
-   * @summary 详情
+   * @summary 邮件详情与列表采用一致的有效区服归属约束：跨应用、无归属或父区服损坏的历史邮件统一返回不存在， 防止通过直查详情探测其他应用或遗留数据是否存在。
    * @request GET:/api/gameMail/detail
    */
   gameMailDetailGet = (
@@ -95,6 +97,7 @@ export class GameMail<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -115,6 +118,7 @@ export class GameMail<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -131,6 +135,7 @@ export class GameMail<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -150,6 +155,7 @@ export class GameMail<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

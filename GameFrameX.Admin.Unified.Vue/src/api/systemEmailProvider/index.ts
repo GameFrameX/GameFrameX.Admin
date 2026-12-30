@@ -39,7 +39,7 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
    *
    * @tags systemEmailProvider
    * @name SystemEmailProviderAddPost
-   * @summary 新增平台系统邮件 Provider 配置。 缺 Provider / 发件人邮箱 / Provider 必填凭据会直接拒绝；同一 Purpose 可保留多条配置并交给 Priority 决定选择顺序。
+   * @summary 新增
    * @request POST:/api/systemEmailProvider/add
    */
   systemEmailProviderAddPost = (
@@ -53,6 +53,7 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -72,13 +73,14 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags systemEmailProvider
    * @name SystemEmailProviderDetailGet
-   * @summary 详情（敏感字段脱敏）。
+   * @summary 详情
    * @request GET:/api/systemEmailProvider/detail
    */
   systemEmailProviderDetailGet = (
@@ -98,13 +100,14 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags systemEmailProvider
    * @name SystemEmailProviderPagePost
-   * @summary 分页查询（敏感字段脱敏）。
+   * @summary 分页查询
    * @request POST:/api/systemEmailProvider/page
    */
   systemEmailProviderPagePost = (
@@ -118,6 +121,7 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -138,13 +142,14 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags systemEmailProvider
    * @name SystemEmailProviderUpdatePost
-   * @summary 更新平台系统邮件 Provider 配置。 敏感字段回传 `******` 时保留数据库原值。
+   * @summary 更新
    * @request POST:/api/systemEmailProvider/update
    */
   systemEmailProviderUpdatePost = (
@@ -157,6 +162,7 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

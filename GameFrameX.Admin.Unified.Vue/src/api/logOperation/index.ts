@@ -33,7 +33,7 @@ export class LogOperation<SecurityDataType = unknown> {
    *
    * @tags logOperation
    * @name LogOperationClearPost
-   * @summary 清空主库新日志和历史日志。
+   * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
    * @request POST:/api/logOperation/clear
    */
   logOperationClearPost = (params: RequestParams = {}) =>
@@ -42,6 +42,7 @@ export class LogOperation<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -58,6 +59,7 @@ export class LogOperation<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -75,6 +77,7 @@ export class LogOperation<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

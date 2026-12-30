@@ -32,7 +32,7 @@ export class GameOnlineConfigRollout<SecurityDataType = unknown> {
    *
    * @tags gameOnlineConfigRollout
    * @name GameOnlineConfigRolloutPagePost
-   * @summary 分页查询版本行：按 ConfigKind / ConfigKey / Status / ServerId 过滤，新版本在前。
+   * @summary 校验版本读取动作，先由有效父区服限定应用，再按版本条件筛选和分页计数。
    * @request POST:/api/gameOnlineConfigRollout/page
    */
   gameOnlineConfigRolloutPagePost = (
@@ -46,13 +46,14 @@ export class GameOnlineConfigRollout<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameOnlineConfigRollout
    * @name GameOnlineConfigRolloutPublishPost
-   * @summary 灰度发布：校验（Percent 边界 / 来源存在 / 分群已同步）→ 分配 ConfigVersion → 落版本行 → 经单一入口下发 Online → 回写确认版本并替代旧生效行。 下发失败（Online 非 0 协议码 / 作用域拒绝）时删除刚插入的版本行后原样抛出——Online 未确认即无生效事实，不留半生效审计行，可整重试。
+   * @summary 灰度发布：校验（Percent 边界 / 来源存在 / 分群已同步）→ 分配 ConfigVersion → 落版本行 → 经单一入口下发 Online → 回写确认版本并替代旧生效行。 短事务保存已授权父链及下发占位；远端结果不明保留待核对状态，禁止删除记录后盲重试。
    * @request POST:/api/gameOnlineConfigRollout/publish
    */
   gameOnlineConfigRolloutPublishPost = (
@@ -66,6 +67,7 @@ export class GameOnlineConfigRollout<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -86,6 +88,7 @@ export class GameOnlineConfigRollout<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

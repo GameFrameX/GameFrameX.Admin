@@ -38,6 +38,7 @@ export class GameHome<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -53,13 +54,14 @@ export class GameHome<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameHome
    * @name GameHomeOverviewPost
-   * @summary 首页运营驾驶舱聚合读数：在线人数、今日订单（待发货/退款中细分）、玩家总数/今日新增、区服计数
+   * @summary 首页运营驾驶舱仅读取当前应用，各订单、玩家与区服卡片分别检查来源模块读取权限。
    * @request POST:/api/gameHome/overview
    */
   gameHomeOverviewPost = (params: RequestParams = {}) =>
@@ -68,6 +70,7 @@ export class GameHome<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

@@ -37,6 +37,7 @@ export class SystemConst<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -52,6 +53,7 @@ export class SystemConst<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
 }
 

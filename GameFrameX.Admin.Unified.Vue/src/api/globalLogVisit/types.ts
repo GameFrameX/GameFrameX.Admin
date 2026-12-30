@@ -1,7 +1,7 @@
 /* eslint-disable */
 /* tslint:disable */
 
-import type { LogVisitFieldsSqlSugarPagedList } from "../logVisit/types";
+import type { LogVisitFieldsSqlSugarPagedList } from "../_shared/data-contracts";
 
 export interface GlobalLogVisitClearPostData {
   /**

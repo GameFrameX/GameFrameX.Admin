@@ -44,7 +44,7 @@ export class GameUser<SecurityDataType = unknown> {
    *
    * @tags gameUser
    * @name GameUserAddPost
-   * @summary 新增
+   * @summary 应用运营不得创建或枚举共享玩家身份；身份注册由可信登录入口处理。
    * @request POST:/api/gameUser/add
    */
   gameUserAddPost = (
@@ -58,6 +58,7 @@ export class GameUser<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -78,13 +79,14 @@ export class GameUser<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameUser
    * @name GameUserBanPost
-   * @summary 封禁游戏账号
+   * @summary 封禁仅修改目标应用玩家档案，不改写共享账号状态。
    * @request POST:/api/gameUser/ban
    */
   gameUserBanPost = (
@@ -97,13 +99,14 @@ export class GameUser<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameUser
    * @name GameUserDeletePost
-   * @summary 删除
+   * @summary 原子停用当前应用档案，保留唯一关联与封禁证据；仅首次停用记录时间和主体。
    * @request POST:/api/gameUser/delete
    */
   gameUserDeletePost = (data: BaseDeleteRequest, params: RequestParams = {}) =>
@@ -113,13 +116,14 @@ export class GameUser<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameUser
    * @name GameUserDetailGet
-   * @summary 详情
+   * @summary 按当前应用的有效档案读取共享身份展示字段，停用档案按不存在处理。
    * @request GET:/api/gameUser/detail
    */
   gameUserDetailGet = (
@@ -139,6 +143,7 @@ export class GameUser<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -159,13 +164,14 @@ export class GameUser<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameUser
    * @name GameUserSelectPost
-   * @summary 获取选择器列表
+   * @summary 玩家选择器只提供当前应用未停用的已有档案。
    * @request POST:/api/gameUser/select
    */
   gameUserSelectPost = (
@@ -179,13 +185,14 @@ export class GameUser<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameUser
    * @name GameUserSelectStringPost
-   * @summary 获取选择器列表（字符串 ID）
+   * @summary 字符串玩家选择器沿用当前应用有效档案集合。
    * @request POST:/api/gameUser/selectString
    */
   gameUserSelectStringPost = (
@@ -199,13 +206,14 @@ export class GameUser<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameUser
    * @name GameUserUnsealPost
-   * @summary 解除封禁游戏账号
+   * @summary 解除目标应用档案的运营封禁，不解除其他应用或全局身份限制。
    * @request POST:/api/gameUser/unseal
    */
   gameUserUnsealPost = (
@@ -218,13 +226,14 @@ export class GameUser<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameUser
    * @name GameUserUpdatePost
-   * @summary 更新
+   * @summary 共享凭证、绑定与全局状态不允许经应用运营整行更新。
    * @request POST:/api/gameUser/update
    */
   gameUserUpdatePost = (
@@ -237,6 +246,7 @@ export class GameUser<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

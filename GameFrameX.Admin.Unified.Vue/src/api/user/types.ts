@@ -208,6 +208,105 @@ export interface ResetPwdUserRequest {
   id: string;
 }
 
+/**
+ * 更新本人基本信息请求。字段形状与账号实体一致以保持既有请求体兼容；
+ * Id、账号、凭证、启用状态等服务端列一律以当前登录账号为准，不接受入参。
+ */
+export interface UpdateBaseInfoRequest {
+  /** 创建人Id */
+  createdId?: string | null;
+  /**
+   * 创建时间
+   * @format int64
+   */
+  createdTime?: number;
+  /**
+   * 创建人姓名
+   * @maxLength 512
+   */
+  createdName?: string | null;
+  /**
+   * 更新次数
+   * @format int32
+   */
+  updateCount?: number | null;
+  /**
+   * 更新时间
+   * @format int64
+   */
+  updateTime?: number | null;
+  /** 更新人Id */
+  updatedId?: string | null;
+  /**
+   * 更新人姓名
+   * @maxLength 512
+   */
+  updatedName?: string | null;
+  /** 软删除标记,true:删除,false:未删除,null:未设置(未删除) */
+  isDeleted?: boolean | null;
+  /**
+   * 删除时间
+   * @format int64
+   */
+  deleteTime?: number | null;
+  /** 删除人Id */
+  deletedId?: string | null;
+  /**
+   * 删除人姓名
+   * @maxLength 512
+   */
+  deletedName?: string | null;
+  /** 行版本号（用于乐观锁） */
+  rowVersion?: string | null;
+  /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
+  isEnabled?: boolean | null;
+  account?: string | null;
+  realName?: string | null;
+  nickName?: string | null;
+  avatar?: string | null;
+  sex?: GenderEnum;
+  /** @format int32 */
+  age?: number;
+  /** @format int64 */
+  birthdayTime?: number | null;
+  nation?: string | null;
+  phone?: string | null;
+  cardType?: CardTypeEnum;
+  idCardNum?: string | null;
+  email?: string | null;
+  address?: string | null;
+  cultureLevel?: CultureLevelEnum;
+  politicalOutlook?: string | null;
+  college?: string | null;
+  officePhone?: string | null;
+  emergencyContact?: string | null;
+  emergencyPhone?: string | null;
+  emergencyAddress?: string | null;
+  introduction?: string | null;
+  /** @format int32 */
+  orderNo?: number;
+  remark?: string | null;
+  accountType?: AccountTypeEnum;
+  managerUserId?: string | null;
+  managerUser?: UserEntity;
+  jobNum?: string | null;
+  posLevel?: string | null;
+  posTitle?: string | null;
+  expertise?: string | null;
+  officeZone?: string | null;
+  office?: string | null;
+  /** @format int64 */
+  joinTime?: number | null;
+  lastLoginIp?: string | null;
+  lastLoginAddress?: string | null;
+  /** @format int64 */
+  lastLoginTime?: number | null;
+  lastLoginDevice?: string | null;
+  signature?: string | null;
+  /** 入参中的账号Id不生效，服务端强制使用当前登录账号。 */
+  id?: string;
+}
+
 export interface UpdateUserRequest {
   /** 主键Id（新增为 0，编辑由前端回填） */
   id?: string;

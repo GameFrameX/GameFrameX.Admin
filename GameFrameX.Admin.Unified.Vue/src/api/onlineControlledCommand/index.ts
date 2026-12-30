@@ -42,6 +42,7 @@ export class OnlineControlledCommand<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

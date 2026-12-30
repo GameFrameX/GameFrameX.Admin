@@ -31,7 +31,7 @@ export class LogDiff<SecurityDataType = unknown> {
    *
    * @tags logDiff
    * @name LogDiffClearPost
-   * @summary 清空主库新日志和历史日志。
+   * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
    * @request POST:/api/logDiff/clear
    */
   logDiffClearPost = (params: RequestParams = {}) =>
@@ -40,6 +40,7 @@ export class LogDiff<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -57,6 +58,7 @@ export class LogDiff<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

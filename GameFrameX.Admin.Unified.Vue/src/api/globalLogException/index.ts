@@ -42,6 +42,7 @@ export class GlobalLogException<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -61,6 +62,7 @@ export class GlobalLogException<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -81,6 +83,7 @@ export class GlobalLogException<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
 }
 

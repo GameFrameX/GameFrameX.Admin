@@ -29,7 +29,7 @@ export class Application<SecurityDataType = unknown> {
    *
    * @tags application
    * @name ApplicationAddPost
-   * @summary 创建应用。创建者是后台级权限，当前操作者只取登录态；创建应用与授予创建者应用管理员角色在同一事务内完成。
+   * @summary 创建事务先按登录身份锁定并复核创建者账号，再锁定并复核内置管理员模板。创建者是后台级权限，当前操作者只取登录态；创建应用与授予创建者应用管理员角色在同一事务内完成。
    * @request POST:/api/application/add
    */
   applicationAddPost = (
@@ -43,6 +43,7 @@ export class Application<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * @description Lists the applications the current account is authorized for. An account without any grant gets an empty list and a zero total; no fallback application is provided.
@@ -58,6 +59,7 @@ export class Application<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
 }
 

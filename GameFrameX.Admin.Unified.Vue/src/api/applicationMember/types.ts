@@ -13,7 +13,7 @@ export interface ApplicationMemberChangeRequest {
   applicationId: string;
   /** 被授权的后台账号Id。 */
   userId: string;
-  /** 应用角色模板Id集合。 */
+  /** 应用角色模板 Id 均须为正数，重复项按一个角色处理。必须显式传入集合。授予至少指定一个角色；仅显式空数组表示撤销全部。 */
   roleIds: number[];
 }
 

@@ -33,7 +33,7 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
    *
    * @tags gameAntiCheatEvent
    * @name GameAntiCheatEventDetailGet
-   * @summary 详情。
+   * @summary 逐次验证详情动作；跨应用、未知归属与不存在的事件统一按不存在处理。
    * @request GET:/api/gameAntiCheatEvent/detail
    */
   gameAntiCheatEventDetailGet = (
@@ -53,13 +53,14 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameAntiCheatEvent
    * @name GameAntiCheatEventPagePost
-   * @summary 分页查询反作弊事件（按 Provider / RiskLevel / ManualReviewState / TargetType / TargetId 过滤）。
+   * @summary 逐次验证事件读取动作，在分页计数前限定当前应用与业务筛选条件。
    * @request POST:/api/gameAntiCheatEvent/page
    */
   gameAntiCheatEventPagePost = (
@@ -73,6 +74,7 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -92,6 +94,7 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -112,6 +115,7 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

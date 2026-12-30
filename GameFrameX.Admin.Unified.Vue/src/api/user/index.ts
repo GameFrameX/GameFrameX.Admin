@@ -15,13 +15,13 @@ import {
   DeleteUserRequest,
   PageUserRequest,
   ResetPwdUserRequest,
+  UpdateBaseInfoRequest,
   UpdateUserRequest,
   UserAddPostData,
   UserBaseInfoGetData,
   UserBaseInfoPostData,
   UserChangePwdPostData,
   UserDeletePostData,
-  UserEntity,
   UserGrantRolePostData,
   UserOwnRoleListGetData,
   UserPagePostData,
@@ -57,13 +57,14 @@ export class User<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags user
    * @name UserBaseInfoGet
-   * @summary 查看用户基本信息
+   * @summary 查看用户基本信息。仅作用于当前登录账号本人。
    * @request GET:/api/user/baseInfo
    */
   userBaseInfoGet = (params: RequestParams = {}) =>
@@ -72,16 +73,20 @@ export class User<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags user
    * @name UserBaseInfoPost
-   * @summary 更新用户基本信息
+   * @summary 更新用户基本信息。仅允许修改当前登录账号本人的资料，目标账号、启用状态与凭证列不接受入参。
    * @request POST:/api/user/baseInfo
    */
-  userBaseInfoPost = (data: UserEntity, params: RequestParams = {}) =>
+  userBaseInfoPost = (
+    data: UpdateBaseInfoRequest,
+    params: RequestParams = {},
+  ) =>
     this.http.request<UserBaseInfoPostData, any>({
       path: `/api/user/baseInfo`,
       method: "POST",
@@ -89,6 +94,7 @@ export class User<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -106,13 +112,14 @@ export class User<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
-   * No description
+   * @description Deletes a back-office account. The account row, its platform roles, every active application membership of the account and the domain-separated audit trail are written in one transaction; any failure rolls everything back, so a partial revocation cannot remain. 留痕分域：全局操作日志只记一条最小删除事件（不含应用名称与成员关系）；该账号曾有授权的每个应用各记一条仅含本应用被作废角色的撤权记录。
    *
    * @tags user
    * @name UserDeletePost
-   * @summary 删除用户
+   * @summary 删除后台账号。账号本体、平台角色、该账号在全部应用的有效成员授权及分域留痕在同一事务内完成，任一步失败整体回滚，不存在部分撤权。
    * @request POST:/api/user/delete
    */
   userDeletePost = (data: DeleteUserRequest, params: RequestParams = {}) =>
@@ -122,6 +129,7 @@ export class User<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -138,6 +146,7 @@ export class User<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -153,6 +162,7 @@ export class User<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -170,6 +180,7 @@ export class User<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -187,6 +198,7 @@ export class User<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -204,6 +216,7 @@ export class User<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -220,6 +233,7 @@ export class User<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

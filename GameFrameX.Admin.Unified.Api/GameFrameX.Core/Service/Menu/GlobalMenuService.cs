@@ -50,7 +50,7 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="roleUsage">角色用途；省略时只返回导航，不返回按钮。</param>
     /// <returns></returns>
-    [AuthenticatedOnly]
+    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
     [HttpGet("loginMenuTree")]
     [DisplayName("获取登录菜单树")]
     [ApiDescriptionSettings(Name = "GetLoginMenuTree")]
@@ -254,7 +254,7 @@ public class GlobalMenuService : IAdminApiController
     /// 获取当前应用与平台的实时按钮集合，不跨应用复用账号缓存。
     /// </summary>
     /// <returns></returns>
-    [AuthenticatedOnly]
+    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
     [DisplayName("获取按钮权限集合")]
     [ApiDescriptionSettings(Name = "GetOwnButtonPermList")]
     public async Task<List<string>> GetOwnButtonPermListAsync()
@@ -270,7 +270,7 @@ public class GlobalMenuService : IAdminApiController
     /// 获取本人当前应用及平台的实时合法菜单Id集合；成员撤权在下一次请求生效。
     /// </summary>
     /// <returns>含目录、页面与显式动作的菜单Id。</returns>
-    [AuthenticatedOnly]
+    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
     [DisplayName("获取已授权菜单Id集合")]
     [ApiDescriptionSettings(Name = "GetOwnMenuIdList")]
     public async Task<List<long>> GetOwnMenuIdListAsync()

@@ -10,6 +10,12 @@ const baseURL = 'http://127.0.0.1:29992';
 
 vi.stubGlobal('__env__', { VITE_API_URL: baseURL });
 const { axiosInstance, sharedHttpClient } = await import('../request');
+const { gameOrderPagePost, gameOrderExportPost } = await import('../../api/gameOrder');
+const { globalLogOperationPagePost } = await import('../../api/globalLogOperation');
+const { systemAuthUserInfoGet } = await import('../../api/systemAuth');
+const { applicationMyListPost } = await import('../../api/application');
+const { fileSelfSignatureGet, fileExportDownloadGet } = await import('../../api/file');
+const { systemCacheValueGet } = await import('../../api/systemCache');
 
 beforeEach(() => {
     setApplicationRequestContext('101');
@@ -30,14 +36,35 @@ describe('application request isolation', () => {
         expect((await axiosInstance.get('/api/application/myList', { adapter, timeout: 50_000 })).config.timeout).toBe(50_000);
     });
 
-    it('scopes business reads and the explicit self permission projection, leaving platform and self actions independent', () => {
-        for (const path of ['/api/gameArea/page', '/api/gameOrder/export', '/api/logOperation/page', '/api/globalMenu/loginMenuTree', '/api/systemAuth/userInfo']) {
-            const config = applyApplicationRequestContext({ url: path, baseURL, headers: new AxiosHeaders() } as InternalAxiosRequestConfig);
-            expect(config.headers.get('X-Application-Id'), path).toBe('101');
+    it('uses generated metadata for required, optional, and independent operations', async () => {
+        const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => ({
+            data: { code: 0 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '',
+        }));
+        const options = { adapter, headers: { 'X-Application-Id': 'forged' } };
+        for (const response of [
+            await gameOrderPagePost({}, options), await systemCacheValueGet('example', options),
+            await systemAuthUserInfoGet(options), await fileExportDownloadGet({ id: 1 }, options),
+        ]) {
+            expect(response.config.headers.get('X-Application-Id')).toBe('101');
         }
-        for (const path of ['/api/application/myList', '/api/applicationMember/grant', '/api/user/baseInfo', '/api/systemAuth/logout', '/api/file/uploadAvatar', '/api/file/uploadSignature', '/api/file/selfSignature', '/api/globalLogOperation/page', '/api/file/platformDownload', '/api/globalCache/keyList', '/api/systemJob/jobClusterList', 'https://storage.example/api/file/download']) {
-            const config = applyApplicationRequestContext({ url: path, baseURL, headers: new AxiosHeaders({ 'X-Application-Id': 'forged' }) } as InternalAxiosRequestConfig);
-            expect(config.headers.has('X-Application-Id'), path).toBe(false);
+        for (const response of [await applicationMyListPost(options), await fileSelfSignatureGet(options)]) {
+            expect(response.config.headers.has('X-Application-Id')).toBe(false);
+            expect(response.config.signal).toBeUndefined();
+        }
+        setApplicationRequestContext('');
+        expect((await systemAuthUserInfoGet(options)).config.headers.has('X-Application-Id')).toBe(false);
+        adapter.mockClear();
+        await expect(gameOrderPagePost({}, options)).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+        expect(adapter).not.toHaveBeenCalled();
+    });
+
+    it('strips forged headers on unmarked requests and external origins', () => {
+        for (const options of [{}, { url: 'https://storage.example/file', applicationHeader: 'required' },
+            { baseURL: 'https://storage.example', applicationHeader: 'optional' }]) {
+            const config = applyApplicationRequestContext({
+                baseURL, url: '/example', ...options, headers: new AxiosHeaders({ 'X-Application-Id': 'forged' }),
+            } as InternalAxiosRequestConfig);
+            expect(config.headers.has('X-Application-Id')).toBe(false);
         }
     });
 
@@ -46,7 +73,7 @@ describe('application request isolation', () => {
         let sent!: InternalAxiosRequestConfig;
         const denied = vi.fn();
         onApplicationAccessDenied(denied);
-        const response = axiosInstance.post('/api/gameOrder/export', {}, { adapter: config => {
+        const response = gameOrderExportPost({}, { adapter: config => {
             sent = config;
             return new Promise(resolve => { finish = resolve; });
         } });
@@ -57,7 +84,7 @@ describe('application request isolation', () => {
         await assertion;
         await expect(response.catch(ignoreObsoleteApplicationRead)).resolves.toBeUndefined();
         expect(denied).not.toHaveBeenCalled();
-        const next = applyApplicationRequestContext({ url: '/api/gameOrder/page', baseURL, headers: new AxiosHeaders() } as InternalAxiosRequestConfig);
+        const next = applyApplicationRequestContext({ applicationHeader: 'required', baseURL, headers: new AxiosHeaders() } as InternalAxiosRequestConfig);
         expect(next.headers.get('X-Application-Id')).toBe('202');
     });
 
@@ -71,9 +98,9 @@ describe('application request isolation', () => {
         const denied = vi.fn();
         onApplicationAccessDenied(denied);
         const adapter = async (config: InternalAxiosRequestConfig) => ({ data: { code: 20100004 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '' });
-        await expect(axiosInstance.post('/api/globalLogOperation/page', {}, { adapter })).rejects.toMatchObject({ code: 20100004 });
+        await expect(globalLogOperationPagePost({}, { adapter })).rejects.toMatchObject({ code: 20100004 });
         expect(denied).not.toHaveBeenCalled();
-        await expect(axiosInstance.post('/api/gameOrder/page', {}, { adapter })).rejects.toMatchObject({ code: 20100004 });
+        await expect(gameOrderPagePost({}, { adapter })).rejects.toMatchObject({ code: 20100004 });
         expect(denied).toHaveBeenCalledTimes(1);
     });
 });

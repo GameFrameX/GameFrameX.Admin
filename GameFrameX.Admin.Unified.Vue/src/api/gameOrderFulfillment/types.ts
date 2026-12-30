@@ -39,7 +39,10 @@ export interface FulfillmentActionRequest {
   id: string;
   /** 操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。 */
   reason?: string | null;
-  /** ResendAsync 专用：true 表示只核对回执（无论账本行处于什么状态都只按键查询、绝不投递）；缺省 false 为重发语义，遇结果不明的账本行返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改变任何状态。 */
+  /**
+   * ResendAsync 专用：true 表示只核对回执（无论账本行处于什么状态都只按键查询、绝不投递）；缺省 false 为重发语义，
+   * 遇结果不明的账本行返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改变任何状态。
+   */
   reconcileOnly?: boolean;
 }
 
@@ -88,7 +91,7 @@ export interface GameOrderFulfillmentResponse {
   /** 最近一次失败或转人工的原因；成功结算后为空。 */
   failureReason?: string | null;
   /** 账本处置，由服务端统一判定。 */
-  readonly disposition?: 'redeliverable' | 'reconcile-only' | 'blocked' | 'settled';
+  disposition?: string | null;
   /**
    * 已投递次数。初次加三次重投仍未发出即转人工。
    * @format int32

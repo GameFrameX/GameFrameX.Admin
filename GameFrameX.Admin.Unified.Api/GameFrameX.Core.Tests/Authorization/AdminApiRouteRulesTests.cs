@@ -1,3 +1,7 @@
+using GameFrameX.Core.Authorization;
+using GameFrameX.Core.Service.File;
+using GameFrameX.Core.Service.Menu;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using GameFrameX.Application.Dashboard.GameHome;
 using GameFrameX.Core.Service.Auth;
 using GameFrameX.Web.Api.ApiRouting;
@@ -8,6 +12,23 @@ namespace GameFrameX.Core.Tests.Authorization;
 
 public sealed class AdminApiRouteRulesTests
 {
+    [Theory]
+    [InlineData(typeof(SystemAuthService), nameof(SystemAuthService.LoginAsync), ApplicationHeaderRequirement.None)]
+    [InlineData(typeof(SystemAuthService), nameof(SystemAuthService.GetUserInfoAsync), ApplicationHeaderRequirement.Optional)]
+    [InlineData(typeof(GlobalMenuService), nameof(GlobalMenuService.GetLoginMenuTreeAsync), ApplicationHeaderRequirement.Optional)]
+    [InlineData(typeof(GlobalMenuService), nameof(GlobalMenuService.GetOwnButtonPermListAsync), ApplicationHeaderRequirement.Optional)]
+    [InlineData(typeof(GlobalMenuService), nameof(GlobalMenuService.GetOwnMenuIdListAsync), ApplicationHeaderRequirement.Optional)]
+    [InlineData(typeof(FileService), nameof(FileService.UploadAvatarAsync), ApplicationHeaderRequirement.None)]
+    [InlineData(typeof(FileService), nameof(FileService.PlatformPageAsync), ApplicationHeaderRequirement.None)]
+    [InlineData(typeof(FileService), nameof(FileService.UploadFileAsync), ApplicationHeaderRequirement.Optional)]
+    [InlineData(typeof(FileService), nameof(FileService.PageAsync), ApplicationHeaderRequirement.Required)]
+    [InlineData(typeof(FileService), nameof(FileService.ExportDownloadAsync), ApplicationHeaderRequirement.Required)]
+    public void ApplicationHeader_FollowsAuthorizationMetadata(Type service, string method, ApplicationHeaderRequirement expected)
+    {
+        var action = new ControllerActionDescriptor { MethodInfo = service.GetMethod(method)! };
+        Assert.Equal(expected, AdminApiEndpointMetadata.GetAuthorization(action).ApplicationHeader);
+    }
+
     [Fact]
     public void ServiceName_BecomesLowerCamelControllerRoute()
     {

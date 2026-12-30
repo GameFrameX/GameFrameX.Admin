@@ -103,7 +103,6 @@
 
 <script lang="ts" setup name="systemFile">
 import {auth} from '../../../utils/authFunction'
-import {platformUploadFile, platformUploadFileFromBase64, platformUploadFiles} from '../../../api/file/platformUploads'
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
 import SearchForm from '/@/components/search-form/index.vue'
@@ -117,7 +116,7 @@ import {useCrudTable} from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 import EditSysFile from '/@/views/system/file/component/EditSysFile.vue'
 import {downloadByData} from '../../../utils/download.ts'
-import {filePagePost, fileDeletePost, fileDownloadFilePost, fileUploadFilePost, fileUploadFilesPost, fileUploadFileFromBase64Post} from '../../../api/file';
+import {filePlatformUploadFilePost, filePlatformUploadFileFromBase64Post, filePlatformUploadFilesPost, filePagePost, fileDeletePost, fileDownloadFilePost, fileUploadFilePost, fileUploadFilesPost, fileUploadFileFromBase64Post} from '../../../api/file';
 import {FileEntity} from '../../../api/_shared/data-contracts.ts'
 import type {CrudAction, CrudColumnConfig} from '../../../components/crud-data-table/types.ts'
 import {formatUnix} from '../../../utils/formatTime.ts'
@@ -236,13 +235,13 @@ const uploadFile = async () => {
       reader.onerror = () => reject(reader.error)
       reader.readAsDataURL(file)
     })
-    const upload = action === 'uploadFileFromBase64' ? fileUploadFileFromBase64Post : platformUploadFileFromBase64
+    const upload = action === 'uploadFileFromBase64' ? fileUploadFileFromBase64Post : filePlatformUploadFileFromBase64Post
     await upload({fileName: file.name, contentType: file.type, fileDataBase64: data})
   } else if (batchUpload.value) {
-    const upload = action === 'uploadFiles' ? fileUploadFilesPost : platformUploadFiles
+    const upload = action === 'uploadFiles' ? fileUploadFilesPost : filePlatformUploadFilesPost
     await upload({files: selectedFiles.value})
   } else {
-    const upload = action === 'uploadFile' ? fileUploadFilePost : platformUploadFile
+    const upload = action === 'uploadFile' ? fileUploadFilePost : filePlatformUploadFilePost
     await upload({file})
   }
   if (auth('systemFile:page') && !action.startsWith('platform')) onQuery()

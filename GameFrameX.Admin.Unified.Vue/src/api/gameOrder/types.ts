@@ -1,6 +1,8 @@
 /* eslint-disable */
 /* tslint:disable */
 
+import type { ExportColumnRequest, ExportRangeEnum } from "../_shared/data-contracts";
+
 /** @format int32 */
 export enum OrderStatusEnum {
   /** 未付款 */
@@ -32,6 +34,24 @@ export interface AddGameOrderEntityRequest {
 /** 支付渠道汇总 */
 export interface GameOrderChannelBreakdownResponse {
   payChannel?: string | null;
+  /** @format int64 */
+  amount?: number | null;
+  /** @format int32 */
+  count?: number | null;
+}
+
+/** 按订单生效包统计金额与笔数。 */
+export interface GameOrderEffectivePackageBreakdownResponse {
+  effectivePackageId?: string;
+  /** @format int64 */
+  amount?: number | null;
+  /** @format int32 */
+  count?: number | null;
+}
+
+/** 按订单来源包统计金额与笔数。 */
+export interface GameOrderPackageBreakdownResponse {
+  sourcePackageId?: string;
   /** @format int64 */
   amount?: number | null;
   /** @format int32 */
@@ -127,6 +147,37 @@ export interface GameOrderResponse {
   /** @format int32 */
   level?: number | null;
   strScene?: string | null;
+  qualificationKey?: string | null;
+  /** @format int64 */
+  channelConfigRevision?: number | null;
+  environment?: string | null;
+  isDirectPurchase?: boolean;
+  catalogVersion?: string | null;
+  offerKey?: string | null;
+  productType?: string | null;
+  seasonId?: string | null;
+  /** @format int64 */
+  seasonStartAt?: number | null;
+  /** @format int64 */
+  seasonEndAt?: number | null;
+  /** @format int64 */
+  paymentObservedAt?: number | null;
+  selectionJson?: string | null;
+  exclusivityGroup?: string | null;
+  grantDigest?: string | null;
+  merchantScope?: string | null;
+  channelPayerDigest?: string | null;
+  /** @format int64 */
+  lastChannelQueryAt?: number | null;
+  channelQueryObservation?: string | null;
+  observedChannelTransactionId?: string | null;
+  /** @format int64 */
+  observedChannelPaidAt?: number | null;
+  paymentReviewOwner?: string | null;
+  /** @format int64 */
+  paymentReviewDueAt?: number | null;
+  /** @format int64 */
+  paidAt?: number | null;
 }
 
 export interface GameOrderResponseSqlSugarPagedList {
@@ -239,6 +290,20 @@ export interface PageGameOrderEntityRequest {
   accountId?: string | null;
 }
 
+/**
+ * 通用数据导出请求。实体标识由各业务 Service 的 Admin API 路由隐含
+ * （URL = 实体），本 DTO 不携带 tableName 或任意表直查参数，
+ * 以规避「任意表 + 自由 SQL」的越权攻击面。
+ */
+export interface PageGameOrderEntityRequestDataExportRequest {
+  /** 游戏支付订单分页查询输入参数 */
+  query?: PageGameOrderEntityRequest;
+  /** 可见列白名单。仅这些字段会被导出；非白名单或敏感字段一律不输出。 */
+  columns?: ExportColumnRequest[] | null;
+  /** 导出范围枚举。 */
+  range?: ExportRangeEnum;
+}
+
 /** 游戏支付订单更新输入参数 */
 export interface UpdateGameOrderEntityRequest {
   /**
@@ -278,6 +343,8 @@ export interface GameOrderDetailGetData {
   time: number;
   extras: object | null;
 }
+
+export type GameOrderExportPostData = any;
 
 export interface GameOrderPagePostData {
   /**
@@ -329,19 +396,3 @@ export interface GameOrderSummaryPostData {
 }
 
 export type GameOrderUpdatePostData = any;
-
-export interface GameOrderPackageBreakdownResponse {
-  sourcePackageId?: string;
-  /** @format int64 */
-  amount?: number | null;
-  /** @format int32 */
-  count?: number | null;
-}
-
-export interface GameOrderEffectivePackageBreakdownResponse {
-  effectivePackageId?: string;
-  /** @format int64 */
-  amount?: number | null;
-  /** @format int32 */
-  count?: number | null;
-}

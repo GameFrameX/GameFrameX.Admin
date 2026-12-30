@@ -1,7 +1,7 @@
 /* eslint-disable */
 /* tslint:disable */
 
-import type { LogDiffFieldsSqlSugarPagedList } from "../logDiff/types";
+import type { LogDiffFieldsSqlSugarPagedList } from "../_shared/data-contracts";
 
 export interface GlobalLogDiffClearPostData {
   /**

@@ -46,6 +46,7 @@ export class ApplicationMember<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * @description 按请求体的应用校验有效管理员身份；平台身份不扩大模板委派权限。候选与授予使用相同的模板有效性规则，授予时再次校验。
@@ -66,6 +67,7 @@ export class ApplicationMember<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * @description Pages the members of an application. Only administrators of the target application may view them; members of other applications stay invisible. 统计口径：只统计仍然有效的成员关系——账号已删除或停用、角色模板已删除或停用的条目不出现在列表和总数中。
@@ -86,6 +88,7 @@ export class ApplicationMember<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * @description Revokes application member roles. Only the account's memberships in the specified application are deleted; the account itself and its grants in other applications are untouched. An empty role set revokes every role. 归属判定：操作者必须是目标应用的应用管理员，平台身份（含超级管理员）不授予成员管理权。
@@ -105,6 +108,7 @@ export class ApplicationMember<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

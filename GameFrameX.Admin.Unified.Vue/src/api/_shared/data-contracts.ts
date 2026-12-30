@@ -4,6 +4,26 @@
 // 多 tag 共享类型 + barrel（re-export 各 tag 独占类型，保持统一入口；业务可按需从 <tag>/types 精确 import）
 
 /** @format int32 */
+export enum TriggerStatus {
+  /** Ready */
+  Ready = 0,
+  /** Running */
+  Running = 1,
+  /** Pause */
+  Pause = 2,
+  /** Completed */
+  Completed = 3,
+}
+
+/** @format int32 */
+export enum RoleUsageEnum {
+  /** Platform */
+  Platform = 0,
+  /** ApplicationTemplate */
+  ApplicationTemplate = 1,
+}
+
+/** @format int32 */
 export enum PenaltyTargetTypeEnum {
   /** 账号 */
   Account = 1,
@@ -55,6 +75,16 @@ export enum LiveOpsSourceKind {
   Announcement = 4,
   /** 邮件 Campaign */
   MailCampaign = 5,
+}
+
+/** @format int32 */
+export enum JobCreateTypeEnum {
+  /** 内置 */
+  BuiltIn = 0,
+  /** 脚本 */
+  Script = 1,
+  /** HTTP请求 */
+  Http = 2,
 }
 
 /** @format int32 */
@@ -206,6 +236,12 @@ export interface BaseSelectPageStringResponse {
   id?: string | null;
   value?: string | null;
   label?: string | null;
+}
+
+/** 诊断响应以明确 JSON 字段承载缓存值，不授予缓存所属业务的访问权。 */
+export interface CacheEntryResponse {
+  key?: string | null;
+  value?: any;
 }
 
 /** 渠道输出参数 */
@@ -434,6 +470,104 @@ export interface GlobalDictionaryTypeEntity {
   children?: GlobalDictionaryDataEntity[] | null;
 }
 
+export interface JobResponse {
+  jobDetail?: SystemJobDetailEntity;
+  /** 触发器集合 */
+  jobTriggers?: SystemJobTriggerEntity[] | null;
+}
+
+export interface JobResponseSqlSugarPagedList {
+  /** @format int32 */
+  page?: number;
+  /** @format int32 */
+  pageSize?: number;
+  /** @format int32 */
+  total?: number;
+  /** @format int32 */
+  totalPages?: number;
+  items?: JobResponse[] | null;
+  hasPrevPage?: boolean;
+  hasNextPage?: boolean;
+}
+
+export interface LogDiffFields {
+  /** 主键Id */
+  id: string;
+  /** 创建人Id */
+  createdId?: string | null;
+  /**
+   * 创建时间
+   * @format int64
+   */
+  createdTime?: number;
+  /**
+   * 创建人姓名
+   * @maxLength 512
+   */
+  createdName?: string | null;
+  /**
+   * 更新次数
+   * @format int32
+   */
+  updateCount?: number | null;
+  /**
+   * 更新时间
+   * @format int64
+   */
+  updateTime?: number | null;
+  /** 更新人Id */
+  updatedId?: string | null;
+  /**
+   * 更新人姓名
+   * @maxLength 512
+   */
+  updatedName?: string | null;
+  /** 软删除标记,true:删除,false:未删除,null:未设置(未删除) */
+  isDeleted?: boolean | null;
+  /**
+   * 删除时间
+   * @format int64
+   */
+  deleteTime?: number | null;
+  /** 删除人Id */
+  deletedId?: string | null;
+  /**
+   * 删除人姓名
+   * @maxLength 512
+   */
+  deletedName?: string | null;
+  /** 行版本号（用于乐观锁） */
+  rowVersion?: string | null;
+  /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
+  isEnabled?: boolean | null;
+  applicationId?: string | null;
+  sourceModule?: string | null;
+  eventScope?: string | null;
+  beforeData?: string | null;
+  afterData?: string | null;
+  snapshot?: string | null;
+  sql?: string | null;
+  parameters?: string | null;
+  businessData?: string | null;
+  diffType?: string | null;
+  /** @format int64 */
+  elapsed?: number | null;
+}
+
+export interface LogDiffFieldsSqlSugarPagedList {
+  /** @format int32 */
+  page?: number;
+  /** @format int32 */
+  pageSize?: number;
+  /** @format int32 */
+  total?: number;
+  /** @format int32 */
+  totalPages?: number;
+  items?: LogDiffFields[] | null;
+  hasPrevPage?: boolean;
+  hasNextPage?: boolean;
+}
+
 export interface LogOperationFields {
   /** 主键Id */
   id: string;
@@ -484,6 +618,9 @@ export interface LogOperationFields {
   rowVersion?: string | null;
   /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
   isEnabled?: boolean | null;
+  applicationId?: string | null;
+  sourceModule?: string | null;
+  eventScope?: string | null;
   controllerName?: string | null;
   actionName?: string | null;
   displayTitle?: string | null;
@@ -541,6 +678,94 @@ export interface LogRequest {
    * @format int64
    */
   endTime?: number | null;
+}
+
+export interface LogVisitFields {
+  /** 主键Id */
+  id: string;
+  /** 创建人Id */
+  createdId?: string | null;
+  /**
+   * 创建时间
+   * @format int64
+   */
+  createdTime?: number;
+  /**
+   * 创建人姓名
+   * @maxLength 512
+   */
+  createdName?: string | null;
+  /**
+   * 更新次数
+   * @format int32
+   */
+  updateCount?: number | null;
+  /**
+   * 更新时间
+   * @format int64
+   */
+  updateTime?: number | null;
+  /** 更新人Id */
+  updatedId?: string | null;
+  /**
+   * 更新人姓名
+   * @maxLength 512
+   */
+  updatedName?: string | null;
+  /** 软删除标记,true:删除,false:未删除,null:未设置(未删除) */
+  isDeleted?: boolean | null;
+  /**
+   * 删除时间
+   * @format int64
+   */
+  deleteTime?: number | null;
+  /** 删除人Id */
+  deletedId?: string | null;
+  /**
+   * 删除人姓名
+   * @maxLength 512
+   */
+  deletedName?: string | null;
+  /** 行版本号（用于乐观锁） */
+  rowVersion?: string | null;
+  /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
+  isEnabled?: boolean | null;
+  applicationId?: string | null;
+  sourceModule?: string | null;
+  eventScope?: string | null;
+  controllerName?: string | null;
+  actionName?: string | null;
+  displayTitle?: string | null;
+  status?: string | null;
+  remoteIp?: string | null;
+  location?: string | null;
+  /** @format double */
+  longitude?: number | null;
+  /** @format double */
+  latitude?: number | null;
+  browser?: string | null;
+  os?: string | null;
+  /** @format int64 */
+  elapsed?: number | null;
+  /** @format int64 */
+  logDateTime?: number | null;
+  logLevel?: LogLevel;
+  account?: string | null;
+  realName?: string | null;
+}
+
+export interface LogVisitFieldsSqlSugarPagedList {
+  /** @format int32 */
+  page?: number;
+  /** @format int32 */
+  pageSize?: number;
+  /** @format int32 */
+  total?: number;
+  /** @format int32 */
+  totalPages?: number;
+  items?: LogVisitFields[] | null;
+  hasPrevPage?: boolean;
+  hasNextPage?: boolean;
 }
 
 /**
@@ -664,6 +889,28 @@ export interface PageChannelDefinitionRequest {
   isEnabled?: boolean | null;
 }
 
+export interface PageJobRequest {
+  searchKey?: string | null;
+  /**
+   * @format int32
+   * @min 1
+   * @max 2147483647
+   */
+  page?: number;
+  /**
+   * @format int32
+   * @min 1
+   * @max 100
+   */
+  pageSize?: number;
+  orderBy?: string | null;
+  isDescending?: boolean;
+  /** 作业Id */
+  jobId?: string | null;
+  /** 描述信息 */
+  description?: string | null;
+}
+
 export interface PageLogRequest {
   /**
    * @format int32
@@ -695,6 +942,254 @@ export interface PageLogRequest {
    * @format int64
    */
   endTime?: number | null;
+}
+
+export interface SystemJobDetailEntity {
+  /** 主键Id */
+  id: string;
+  /** 创建人Id */
+  createdId?: string | null;
+  /**
+   * 创建时间
+   * @format int64
+   */
+  createdTime?: number;
+  /**
+   * 创建人姓名
+   * @maxLength 512
+   */
+  createdName?: string | null;
+  /**
+   * 更新次数
+   * @format int32
+   */
+  updateCount?: number | null;
+  /**
+   * 更新时间
+   * @format int64
+   */
+  updateTime?: number | null;
+  /** 更新人Id */
+  updatedId?: string | null;
+  /**
+   * 更新人姓名
+   * @maxLength 512
+   */
+  updatedName?: string | null;
+  /** 软删除标记,true:删除,false:未删除,null:未设置(未删除) */
+  isDeleted?: boolean | null;
+  /**
+   * 删除时间
+   * @format int64
+   */
+  deleteTime?: number | null;
+  /** 删除人Id */
+  deletedId?: string | null;
+  /**
+   * 删除人姓名
+   * @maxLength 512
+   */
+  deletedName?: string | null;
+  /** 行版本号（用于乐观锁） */
+  rowVersion?: string | null;
+  /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
+  isEnabled?: boolean | null;
+  applicationId?: string | null;
+  jobScope?: string | null;
+  jobId?: string | null;
+  groupName?: string | null;
+  jobType?: string | null;
+  assemblyName?: string | null;
+  description?: string | null;
+  concurrent?: boolean;
+  includeAnnotations?: boolean;
+  properties?: string | null;
+  /** @format int64 */
+  updatedTime?: number | null;
+  createType?: JobCreateTypeEnum;
+  scriptCode?: string | null;
+}
+
+export interface SystemJobTriggerEntity {
+  /** 主键Id */
+  id: string;
+  /** 创建人Id */
+  createdId?: string | null;
+  /**
+   * 创建时间
+   * @format int64
+   */
+  createdTime?: number;
+  /**
+   * 创建人姓名
+   * @maxLength 512
+   */
+  createdName?: string | null;
+  /**
+   * 更新次数
+   * @format int32
+   */
+  updateCount?: number | null;
+  /**
+   * 更新时间
+   * @format int64
+   */
+  updateTime?: number | null;
+  /** 更新人Id */
+  updatedId?: string | null;
+  /**
+   * 更新人姓名
+   * @maxLength 512
+   */
+  updatedName?: string | null;
+  /** 软删除标记,true:删除,false:未删除,null:未设置(未删除) */
+  isDeleted?: boolean | null;
+  /**
+   * 删除时间
+   * @format int64
+   */
+  deleteTime?: number | null;
+  /** 删除人Id */
+  deletedId?: string | null;
+  /**
+   * 删除人姓名
+   * @maxLength 512
+   */
+  deletedName?: string | null;
+  /** 行版本号（用于乐观锁） */
+  rowVersion?: string | null;
+  /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
+  isEnabled?: boolean | null;
+  triggerId?: string | null;
+  jobId?: string | null;
+  triggerType?: string | null;
+  assemblyName?: string | null;
+  args?: string | null;
+  description?: string | null;
+  status?: TriggerStatus;
+  /** @format int64 */
+  startTime?: number | null;
+  /** @format int64 */
+  endTime?: number | null;
+  /** @format int64 */
+  lastRunTime?: number | null;
+  /** @format int64 */
+  nextRunTime?: number | null;
+  /** @format int64 */
+  numberOfRuns?: number;
+  /** @format int64 */
+  maxNumberOfRuns?: number;
+  /** @format int64 */
+  numberOfErrors?: number;
+  /** @format int64 */
+  maxNumberOfErrors?: number;
+  /** @format int32 */
+  numRetries?: number;
+  /** @format int32 */
+  retryTimeout?: number;
+  startNow?: boolean;
+  runOnStart?: boolean;
+  resetOnlyOnce?: boolean;
+  /** @format int64 */
+  updatedTime?: number | null;
+}
+
+/** 系统作业触发器输出参数 */
+export interface SystemJobTriggerResponse {
+  /** Id */
+  id?: string;
+  /** 触发器Id */
+  triggerId?: string | null;
+  /** 作业Id */
+  jobId?: string | null;
+  /** 触发器类型FullName */
+  triggerType?: string | null;
+  /** 程序集Name */
+  assemblyName?: string | null;
+  /** 参数 */
+  args?: string | null;
+  /** 描述信息 */
+  description?: string | null;
+  status?: TriggerStatus;
+  /**
+   * 起始时间
+   * @format int64
+   */
+  startTime?: number | null;
+  /**
+   * 结束时间
+   * @format int64
+   */
+  endTime?: number | null;
+  /**
+   * 最近运行时间
+   * @format int64
+   */
+  lastRunTime?: number | null;
+  /**
+   * 下一次运行时间
+   * @format int64
+   */
+  nextRunTime?: number | null;
+  /**
+   * 触发次数
+   * @format int64
+   */
+  numberOfRuns?: number;
+  /**
+   * 最大触发次数（0:不限制，n:N次）
+   * @format int64
+   */
+  maxNumberOfRuns?: number;
+  /**
+   * 出错次数
+   * @format int64
+   */
+  numberOfErrors?: number;
+  /**
+   * 最大出错次数（0:不限制，n:N次）
+   * @format int64
+   */
+  maxNumberOfErrors?: number;
+  /**
+   * 重试次数
+   * @format int32
+   */
+  numRetries?: number;
+  /**
+   * 重试间隔时间（ms）
+   * @format int32
+   */
+  retryTimeout?: number;
+  /** 是否立即启动 */
+  startNow?: boolean;
+  /** 是否启动时执行一次 */
+  runOnStart?: boolean;
+  /** 是否在启动时重置最大触发次数等于一次的作业 */
+  resetOnlyOnce?: boolean;
+  /**
+   * 更新时间
+   * @format int64
+   */
+  updatedTime?: number | null;
+  /** 是否启用 */
+  isEnabled?: boolean | null;
+  /**
+   * 创建时间
+   * @format int64
+   */
+  createdTime?: number;
+  /** 创建人 */
+  createdName?: string | null;
+  /**
+   * 更新时间
+   * @format int64
+   */
+  updateTime?: number | null;
+  /** 更新人 */
+  updatedName?: string | null;
+  /** 行版本号（乐观锁） */
+  rowVersion?: string | null;
 }
 
 /** 渠道更新输入参数 */
@@ -733,6 +1228,8 @@ export interface UpdateChannelDefinitionRequest {
 
 export * from "../advertisementCallbackConfig/types";
 export * from "../appSignatureKey/types";
+export * from "../application/types";
+export * from "../applicationMember/types";
 export * from "../channelDefinition/types";
 export * from "../clientApiPolicy/types";
 export * from "../deviceGroup/types";
@@ -786,12 +1283,18 @@ export * from "../gameTimeJob/types";
 export * from "../gameUser/types";
 export * from "../gameWebShop/types";
 export * from "../gameWebShopOrder/types";
+export * from "../globalCache/types";
 export * from "../globalChannelDefinition/types";
 export * from "../globalDictionaryData/types";
 export * from "../globalDictionaryType/types";
 export * from "../globalLanguage/types";
+export * from "../globalLogDiff/types";
+export * from "../globalLogException/types";
+export * from "../globalLogOperation/types";
+export * from "../globalLogVisit/types";
 export * from "../globalMenu/types";
 export * from "../globalPlatform/types";
+export * from "../globalSystemJob/types";
 export * from "../logDiff/types";
 export * from "../logException/types";
 export * from "../logOperation/types";

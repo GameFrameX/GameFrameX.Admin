@@ -123,7 +123,7 @@ import {
   systemJobUpdateJobDetailPost,
   systemJobAddJobDetailPost,
 } from '../../../../api/systemJob';
-import {JobCreateTypeEnum, UpdateJobDetailInput} from '../../../../api/_shared/data-contracts.ts';
+import {JobCreateTypeEnum, UpdateJobDetailRequest} from '../../../../api/_shared/data-contracts.ts';
 
 const httpMethodDef = {
   get: '{"Method":"GET"}',
@@ -140,7 +140,7 @@ const monacoEditorRef = ref();
 const state = reactive({
   dialogVisible: false,
   selectedTabName: '0',
-  ruleForm: {} as UpdateJobDetailInput,
+  ruleForm: {} as UpdateJobDetailRequest,
   httpJobMessage: {requestUri: '', httpMethod: httpMethodDef.get, body: ''} as HttpJobMessage,
 });
 

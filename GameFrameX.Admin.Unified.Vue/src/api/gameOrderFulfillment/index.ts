@@ -49,6 +49,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -75,6 +76,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -94,6 +96,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -114,6 +117,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -134,13 +138,14 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameOrderFulfillment
    * @name GameOrderFulfillmentResendPost
-   * @summary 重新发货（高风险）。重试耗尽转人工的发放意图复位后立即投递一次；待核对或投递中租约过期的意图立即按键核对回执。 动作结果由账本行状态决定，不按订单来源分流。
+   * @summary 重发 / 核对（高风险）。缺省为重发：只对可重投的待人工行（投递前置门失败、发送前失败耗尽）复位原意图并投递一次； 结果不明的行（待核对、投递中、超时未查到回执、回执不符）返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改任何状态。 input.ReconcileOnly 为 true 时只按键查询回执、绝不投递，无论账本行处于什么状态。 动作结果由账本行状态决定，不按订单来源分流。
    * @request POST:/api/gameOrderFulfillment/resend
    */
   gameOrderFulfillmentResendPost = (
@@ -154,6 +159,7 @@ export class GameOrderFulfillment<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

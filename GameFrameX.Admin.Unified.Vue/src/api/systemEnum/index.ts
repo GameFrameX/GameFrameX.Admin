@@ -48,6 +48,7 @@ export class SystemEnum<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -78,6 +79,7 @@ export class SystemEnum<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -93,6 +95,7 @@ export class SystemEnum<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
 }
 

@@ -579,7 +579,7 @@ public class FileService : IAdminApiController
     /// <c>ApplicationId</c> 为空或跨应用、<c>SourceModule</c> 缺失或非业务导出源）的历史文件一律按不存在拒绝，禁止 fallback 放行。
     /// 仅撤销导出权限时返回 403 且不影响发货等其他动作；撤销应用授权返回 404；账号失效返回 401。</para>
     /// </summary>
-    [AuthenticatedOnly]
+    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Required)]
     [NonUnify]
     [DisplayName("下载导出文件")]
     [HttpGet("exportDownload")]

@@ -53,13 +53,14 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gamePaymentConfig
    * @name GamePaymentConfigChannelsGet
-   * @summary 获取所有支持渠道的清单
+   * @summary 取得支持的支付渠道；渠道清单使用独立应用动作授权。
    * @request GET:/api/gamePaymentConfig/channels
    */
   gamePaymentConfigChannelsGet = (params: RequestParams = {}) =>
@@ -68,13 +69,14 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gamePaymentConfig
    * @name GamePaymentConfigDeletePost
-   * @summary 删除
+   * @summary 移除前复核所有版本的订单引用，和分包模式变更串行化。
    * @request POST:/api/gamePaymentConfig/delete
    */
   gamePaymentConfigDeletePost = (
@@ -87,13 +89,14 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gamePaymentConfig
    * @name GamePaymentConfigDetailGet
-   * @summary 详情（配置脱敏）
+   * @summary 详情
    * @request GET:/api/gamePaymentConfig/detail
    */
   gamePaymentConfigDetailGet = (
@@ -113,13 +116,14 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gamePaymentConfig
    * @name GamePaymentConfigPagePost
-   * @summary 分页查询（配置脱敏）
+   * @summary 分页查询
    * @request POST:/api/gamePaymentConfig/page
    */
   gamePaymentConfigPagePost = (
@@ -133,13 +137,14 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gamePaymentConfig
    * @name GamePaymentConfigSchemaGet
-   * @summary 获取指定支付渠道的字段 schema
+   * @summary 取得支付渠道字段描述，返回元数据前实时验证当前应用和本入口动作权限。
    * @request GET:/api/gamePaymentConfig/schema
    */
   gamePaymentConfigSchemaGet = (
@@ -154,6 +159,7 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -173,6 +179,7 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

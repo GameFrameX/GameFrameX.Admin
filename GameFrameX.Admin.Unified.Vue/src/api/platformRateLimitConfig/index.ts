@@ -38,6 +38,7 @@ export class PlatformRateLimitConfig<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -57,6 +58,7 @@ export class PlatformRateLimitConfig<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

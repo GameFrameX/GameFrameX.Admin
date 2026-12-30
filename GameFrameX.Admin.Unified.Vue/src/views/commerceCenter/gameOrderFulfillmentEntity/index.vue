@@ -24,7 +24,7 @@
                        :actions="{ detail: (row) => onDetail(row) }"
                        :customActions="customActions"
                        :columns="columns"
-                       showExport exportService="gameOrderFulfillment"
+                       :exportRequest="gameOrderFulfillmentExportPost"
                        :exportConfirmation="t('message.gameBusiness.orderFulfillment.exportConfirm')"
                        :exportQuery="queryParams"
                        @page="onPage" showIdColumn :idColumnHeader="t('message.gameBusiness.orderFulfillment.entityId')" idColumnWidth="140px">
@@ -74,7 +74,7 @@ import { createAction } from '../../../components/crud-data-table'
 import {parseRewardItems} from '../../../components/reward-items-editor/rewardItems.ts'
 import detailDialog from '/@/views/commerceCenter/gameOrderFulfillmentEntity/component/DetailDialog.vue'
 import actionDialog from '/@/views/commerceCenter/gameOrderFulfillmentEntity/component/ActionDialog.vue'
-import { gameOrderFulfillmentPagePost } from '../../../api/gameOrderFulfillment'
+import { gameOrderFulfillmentExportPost, gameOrderFulfillmentPagePost } from '../../../api/gameOrderFulfillment'
 import { gameAreaSelectStringPost } from '../../../api/gameArea'
 import {MAX_SELECT_SIZE} from '../../../constants/pagination.ts'
 import { useCrudTable } from '../../../composables/useCrudTable.ts'

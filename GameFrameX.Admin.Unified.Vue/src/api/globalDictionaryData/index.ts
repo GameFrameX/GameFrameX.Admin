@@ -53,6 +53,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -76,6 +77,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -96,6 +98,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -115,6 +118,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -143,6 +147,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -170,6 +175,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -190,6 +196,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -209,6 +216,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -228,6 +236,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

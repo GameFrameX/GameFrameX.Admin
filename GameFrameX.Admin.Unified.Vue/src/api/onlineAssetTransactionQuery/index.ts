@@ -53,6 +53,7 @@ export class OnlineAssetTransactionQuery<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

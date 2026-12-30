@@ -40,7 +40,7 @@ export class GameTimeJob<SecurityDataType = unknown> {
    *
    * @tags gameTimeJob
    * @name GameTimeJobAddPost
-   * @summary 新增
+   * @summary 手动任务显式写入已授权应用与发起账号，关联邮件必须同应用。
    * @request POST:/api/gameTimeJob/add
    */
   gameTimeJobAddPost = (
@@ -54,13 +54,14 @@ export class GameTimeJob<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameTimeJob
    * @name GameTimeJobDeletePost
-   * @summary 删除
+   * @summary 删除前核对持久化归属，跨应用不会影响调度行。
    * @request POST:/api/gameTimeJob/delete
    */
   gameTimeJobDeletePost = (
@@ -73,6 +74,7 @@ export class GameTimeJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -99,6 +101,7 @@ export class GameTimeJob<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -119,6 +122,7 @@ export class GameTimeJob<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -139,6 +143,7 @@ export class GameTimeJob<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -159,13 +164,14 @@ export class GameTimeJob<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameTimeJob
    * @name GameTimeJobUpdatePost
-   * @summary 更新
+   * @summary 修改仅限已授权应用；指令行按乐观锁更新，递增版本以更新后的最新行为准随新指令一起提交。
    * @request POST:/api/gameTimeJob/update
    */
   gameTimeJobUpdatePost = (
@@ -178,6 +184,7 @@ export class GameTimeJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

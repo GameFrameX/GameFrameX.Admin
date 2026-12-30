@@ -54,7 +54,7 @@
             <template #body="{ data }">
               <div style="display: flex; align-items: center">
                 <i class="fa-solid fa-clock mr-1"></i>
-                <span>{{ (data as JobOutput).jobDetail?.jobId }}</span>
+                <span>{{ (data as JobResponse).jobDetail?.jobId }}</span>
               </div>
             </template>
           </Column>
@@ -63,31 +63,31 @@
           <Column field="jobDetail.description" :header="t('common.label.description')"/>
           <Column field="jobDetail.concurrent" :header="t('system.job.executeMode')" style="width: 90px" align="center">
             <template #body="{ data }">
-              <Tag v-if="(data as JobOutput).jobDetail?.concurrent == true" severity="success" :value="t('system.job.parallel')"/>
+              <Tag v-if="(data as JobResponse).jobDetail?.concurrent == true" severity="success" :value="t('system.job.parallel')"/>
               <Tag v-else severity="warn" :value="t('system.job.serial')"/>
             </template>
           </Column>
           <Column field="jobDetail.createType" :header="t('message.system.job.createType')" style="width: 110px"
                   align="center">
             <template #body="{ data }">
-              <Tag v-if="(data as JobOutput).jobDetail?.createType == JobCreateTypeEnum.Value0" severity="info"
+              <Tag v-if="(data as JobResponse).jobDetail?.createType == JobCreateTypeEnum.Value0" severity="info"
                    :value="t('system.job.builtIn')"/>
-              <Tag v-if="(data as JobOutput).jobDetail?.createType == JobCreateTypeEnum.Value1" severity="warn"
+              <Tag v-if="(data as JobResponse).jobDetail?.createType == JobCreateTypeEnum.Value1" severity="warn"
                    :value="t('system.job.script')"/>
-              <Tag v-if="(data as JobOutput).jobDetail?.createType == JobCreateTypeEnum.Value2" severity="success"
+              <Tag v-if="(data as JobResponse).jobDetail?.createType == JobCreateTypeEnum.Value2" severity="success"
                    :value="t('system.job.httpRequest')"/>
             </template>
           </Column>
           <Column field="jobDetail.updatedTime" :header="t('message.common.label.updateTime')" style="width: 130px"
                   align="center">
             <template #body="{ data }">
-              {{ formatUnix((data as JobOutput).jobDetail?.updatedTime) }}
+              {{ formatUnix((data as JobResponse).jobDetail?.updatedTime) }}
             </template>
           </Column>
           <Column field="jobDetail.properties" :header="t('system.job.extraData')">
             <template #body="{ data }">
-              <span v-if="(data as JobOutput).jobDetail?.createType != JobCreateTypeEnum.Value2">
-                {{ (data as JobOutput).jobDetail?.properties }}
+              <span v-if="(data as JobResponse).jobDetail?.createType != JobCreateTypeEnum.Value2">
+                {{ (data as JobResponse).jobDetail?.properties }}
               </span>
               <div v-else style="text-align: center">
                 <OverlayPanel ref="op">
@@ -97,15 +97,15 @@
                       <tbody>
                       <tr>
                         <td class="font-semibold pr-4 py-1" style="width: 80px">{{ t('system.job.requestUrl') }}</td>
-                        <td>{{ getHttpJobMessage((data as JobOutput).jobDetail?.properties).requestUri }}</td>
+                        <td>{{ getHttpJobMessage((data as JobResponse).jobDetail?.properties).requestUri }}</td>
                       </tr>
                       <tr>
                         <td class="font-semibold pr-4 py-1">{{ t('system.job.requestMethod') }}</td>
-                        <td>{{ getHttpMethodDesc(getHttpJobMessage((data as JobOutput).jobDetail?.properties).httpMethod) }}</td>
+                        <td>{{ getHttpMethodDesc(getHttpJobMessage((data as JobResponse).jobDetail?.properties).httpMethod) }}</td>
                       </tr>
                       <tr>
                         <td class="font-semibold pr-4 py-1">{{ t('system.job.requestBody') }}</td>
-                        <td>{{ getHttpJobMessage((data as JobOutput).jobDetail?.properties).body }}</td>
+                        <td>{{ getHttpJobMessage((data as JobResponse).jobDetail?.properties).body }}</td>
                       </tr>
                       </tbody>
                     </table>
@@ -140,7 +140,7 @@
             </template>
           </Column>
           <template #expansion="{ data }">
-            <DataTable :value="(data as JobOutput).jobTriggers" showGridlines style="margin-left: 48px; width: calc(100% - 48px)"
+            <DataTable :value="(data as JobResponse).jobTriggers" showGridlines style="margin-left: 48px; width: calc(100% - 48px)"
                        size="small">
               <Column field="id" :header="t('common.label.id')" style="width: 180px" align="center"/>
               <Column field="triggerId" :header="t('system.job.triggerId')" style="width: 120px"/>
@@ -234,8 +234,7 @@ import {showConfirm, showSuccess} from '../../../utils/message.ts';
 import {useRouter} from 'vue-router';
 import {useUserInfoStore} from '../../../stores/userInfo';
 import {auth} from '../../../utils/authFunction';
-import {axiosInstance} from '../../../utils/request';
-import type {SystemJobPageJobDetailPostData} from '../../../api/systemJob/types';
+import {globalSystemJobPagePost} from '../../../api/globalSystemJob';
 
 import EditJobDetail from '/@/views/system/job/component/EditJobDetail.vue';
 import EditJobTrigger from '/@/views/system/job/component/EditJobTrigger.vue';
@@ -255,7 +254,7 @@ import {
   systemJobCancelSleepPost,
   systemJobPersistAllPost,
 } from '../../../api/systemJob';
-import {JobCreateTypeEnum, JobOutput, SystemJobTriggerEntity} from '../../../api/_shared/data-contracts.ts';
+import {JobCreateTypeEnum, JobResponse, SystemJobTriggerEntity} from '../../../api/_shared/data-contracts.ts';
 
 import CrudDataTable from '/@/components/crud-data-table/index.vue';
 import SearchForm from '/@/components/search-form/index.vue';
@@ -282,11 +281,11 @@ const router = useRouter();
 const editJobDetailRef = ref<InstanceType<typeof EditJobDetail>>();
 const editJobTriggerRef = ref<InstanceType<typeof EditJobTrigger>>();
 const editJobClusterRef = ref<InstanceType<typeof JobCluster>>();
-const expandedRows = ref<JobOutput[]>([]);
+const expandedRows = ref<JobResponse[]>([]);
 const op = ref();
 const state = reactive({
   loading: false,
-  jobData: [] as Array<JobOutput>,
+  jobData: [] as Array<JobResponse>,
   queryParams: {
     jobId: undefined as string | undefined,
     description: undefined as string | undefined,
@@ -312,7 +311,7 @@ const onQuery = async () => {
   try {
     const params = {...state.queryParams, ...tableParams.value};
     const res = platformJobs.value
-      ? await axiosInstance.post<SystemJobPageJobDetailPostData>('/api/globalSystemJob/page', params)
+      ? await globalSystemJobPagePost(params)
       : await systemJobPageJobDetailPost(params);
     if (sequence !== querySequence) return;
     state.jobData = res.data.data?.items ?? [];
@@ -346,12 +345,12 @@ const openAddJobDetail = () => {
   });
 };
 
-const openEditJobDetail = (row: JobOutput) => {
+const openEditJobDetail = (row: JobResponse) => {
   state.editJobDetailTitle = t('system.job.jobInfo');
   editJobDetailRef.value?.openDialog(row.jobDetail);
 };
 
-const delJobDetail = async (row: JobOutput) => {
+const delJobDetail = async (row: JobResponse) => {
   const confirmed = await showConfirm(t('system.job.deleteJobConfirm') + `：【${row.jobDetail?.jobId}】?`, t('common.message.tip'), {type: 'danger'})
   if (!confirmed) return
   await systemJobDeleteJobDetailPost({jobId: row.jobDetail?.jobId});
@@ -359,7 +358,7 @@ const delJobDetail = async (row: JobOutput) => {
   showSuccess(t('common.message.deleteSuccess'));
 };
 
-const openAddJobTrigger = (row: JobOutput) => {
+const openAddJobTrigger = (row: JobResponse) => {
   state.editJobTriggerTitle = t('system.job.triggerId');
   editJobTriggerRef.value?.openDialog({
     jobId: row.jobDetail?.jobId,
@@ -399,17 +398,17 @@ const pauseAllJob = async () => {
   showSuccess(t('system.job.pauseAllJobsSuccess'));
 };
 
-const runJob = async (row: JobOutput) => {
+const runJob = async (row: JobResponse) => {
   await systemJobRunJobPost({jobId: row.jobDetail?.jobId});
   showSuccess(t('system.job.runJobSuccess'));
 };
 
-const startJob = async (row: JobOutput) => {
+const startJob = async (row: JobResponse) => {
   await systemJobStartJobPost({jobId: row.jobDetail?.jobId});
   showSuccess(t('system.job.startJobSuccess'));
 };
 
-const pauseJob = async (row: JobOutput) => {
+const pauseJob = async (row: JobResponse) => {
   await systemJobPauseJobPost({jobId: row.jobDetail?.jobId});
   showSuccess(t('system.job.pauseJobSuccess'));
 };

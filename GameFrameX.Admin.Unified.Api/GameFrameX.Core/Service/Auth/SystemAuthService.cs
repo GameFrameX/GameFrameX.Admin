@@ -215,7 +215,7 @@ public class SystemAuthService : IAdminApiController
     /// 获取登录账号
     /// </summary>
     /// <returns></returns>
-    [AuthenticatedOnly]
+    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
     [DisplayName("获取登录账号")]
     [ApiDescriptionSettings(Name = "GetUserInfo")]
     public async Task<LoginUserResponse> GetUserInfoAsync()

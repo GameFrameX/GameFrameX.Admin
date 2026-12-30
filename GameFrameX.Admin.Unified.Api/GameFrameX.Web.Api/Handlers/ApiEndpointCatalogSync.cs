@@ -8,7 +8,6 @@ using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
 using GameFrameX.Web.Api.ApiRouting;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -117,15 +116,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 continue;
             }
 
-            var isPublic = cad.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any()
-                           || cad.MethodInfo.GetCustomAttribute<AllowAnonymousAttribute>() != null;
-            // 「仅需登录」档与匿名档同源判定：直接扫 [AuthenticatedOnly] 特性（声明即登记），
-            // 不再经由手写路由清单 → 中转表 → HashSet 三跳，routePath 由 ActionDescriptor 现算，登记侧与路由侧不可能漂移。
-            var isAuthenticatedOnly = cad.EndpointMetadata.OfType<AuthenticatedOnlyAttribute>().Any()
-                                      || cad.MethodInfo.GetCustomAttribute<AuthenticatedOnlyAttribute>() != null;
-            // 平台级操作按 [PlatformScoped] 特性登记；未登记的非公开、非仅需登录端点一律按目标应用的成员授权判定。
-            var isPlatformScoped = cad.EndpointMetadata.OfType<PlatformScopedAttribute>().Any()
-                                   || cad.MethodInfo.GetCustomAttribute<PlatformScopedAttribute>() != null;
+            var (isPublic, isAuthenticatedOnly, isPlatformScoped, _) = AdminApiEndpointMetadata.GetAuthorization(cad);
             var httpMethods = AdminApiEndpointMetadata.GetHttpMethods(cad.EndpointMetadata);
 
             var display = routePath.Split('/').Last() switch

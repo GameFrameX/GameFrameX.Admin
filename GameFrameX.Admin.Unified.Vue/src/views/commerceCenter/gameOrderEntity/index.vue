@@ -91,7 +91,7 @@
                        :customActions="customActions"
                        :columns="columns"
                        actionColumnWidth="180px"
-                       showExport exportService="gameOrder"
+                       :exportRequest="gameOrderExportPost"
                        :exportQuery="queryParams"
                        @page="onPage" showIdColumn :idColumnHeader="t('message.gameBusiness.order.orderId')" idColumnWidth="160px">
           <template #body-status="{ data }">
@@ -136,7 +136,7 @@ import { formatUnix } from '../../../utils/formatTime.ts'
 import { createAction } from '../../../components/crud-data-table'
 import {parseRewardItems} from '../../../components/reward-items-editor/rewardItems.ts'
 import detailDialog from '/@/views/commerceCenter/gameOrderEntity/component/DetailDialog.vue'
-import { gameOrderPagePost, gameOrderSendPost, gameOrderSummaryPost } from '../../../api/gameOrder'
+import { gameOrderExportPost, gameOrderPagePost, gameOrderSendPost, gameOrderSummaryPost } from '../../../api/gameOrder'
 import { systemEnumEnumDataListGet } from '../../../api/systemEnum';
 import commonFunction from '../../../utils/commonFunction.ts'
 import { gameAreaSelectStringPost } from '../../../api/gameArea'

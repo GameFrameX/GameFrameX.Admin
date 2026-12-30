@@ -55,8 +55,7 @@ export interface SessionKeyRenewRequest {
 /**
  * App 会话密钥输出参数（列表/详情，密钥脱敏）。
  *
- * GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyResponse.Secret 为固定脱敏占位值 ******：AES-GCM 对称密钥解密必需明文落库（见实体注释），
- * 但任何列表/详情查询都不得回显明文；明文仅在 AddAsync/RotateAsync 响应（GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyRevealResponse）一次性回显。
+ * GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyResponse.Secret 为固定脱敏占位值 ******。明文仅在 AddAsync/RotateAsync 响应（GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyRevealResponse）一次性回显。
  */
 export interface SessionKeyResponse {
   /** 主键 ID。 */
@@ -182,8 +181,7 @@ export interface SessionKeyDetailGetData {
   /**
    * App 会话密钥输出参数（列表/详情，密钥脱敏）。
    *
-   * GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyResponse.Secret 为固定脱敏占位值 ******：AES-GCM 对称密钥解密必需明文落库（见实体注释），
-   * 但任何列表/详情查询都不得回显明文；明文仅在 AddAsync/RotateAsync 响应（GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyRevealResponse）一次性回显。
+   * GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyResponse.Secret 为固定脱敏占位值 ******。明文仅在 AddAsync/RotateAsync 响应（GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyRevealResponse）一次性回显。
    */
   data: SessionKeyResponse;
   /** 链路追踪标识，未启用追踪时为 null */

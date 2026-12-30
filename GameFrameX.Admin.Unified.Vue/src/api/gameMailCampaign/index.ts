@@ -59,6 +59,7 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -78,13 +79,14 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameMailCampaign
    * @name GameMailCampaignDetailGet
-   * @summary 详情
+   * @summary 运营邮件活动详情与列表共享有效区服归属判定，跨应用、无归属或父区服已跨应用/软删的记录均按不存在返回 404。
    * @request GET:/api/gameMailCampaign/detail
    */
   gameMailCampaignDetailGet = (
@@ -104,6 +106,7 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -124,6 +127,7 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -144,13 +148,14 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameMailCampaign
    * @name GameMailCampaignPreviewPost
-   * @summary 预览 / 校验 Campaign：调用 Server preview，不落库、不改状态。预估命中数一期为 -1（未知）。
+   * @summary 预览前校验当前应用、独立预览动作及全部收件关联；调用 Server preview，不落库、不改状态。
    * @request POST:/api/gameMailCampaign/preview
    */
   gameMailCampaignPreviewPost = (
@@ -164,13 +169,14 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameMailCampaign
    * @name GameMailCampaignPublishPost
-   * @summary 发布 Campaign：调用 Server publish。Ok 时回写 ServerCampaignId/PublishVersion/PublishedTime 并置 Published；非 Ok 时置 Failed 并记录 LastServerCode/Message，抛出友好错误。 仅 Draft/Failed 可发布（Published/Revoked 主体不可重复发布）。
+   * @summary 发布前原子占位；成功保留游戏服回执，明确参数拒绝可修正重试，网络或未知结果保留 Publishing 待核对。 仅 Draft/Failed 可发布；进程中断或本地回写失败不释放发送权。
    * @request POST:/api/gameMailCampaign/publish
    */
   gameMailCampaignPublishPost = (
@@ -184,6 +190,7 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -204,6 +211,7 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -223,6 +231,7 @@ export class GameMailCampaign<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

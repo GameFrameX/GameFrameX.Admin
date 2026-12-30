@@ -42,6 +42,7 @@ export class OnlinePenaltyLinkCommand<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

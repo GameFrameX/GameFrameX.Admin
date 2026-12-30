@@ -40,6 +40,7 @@ export class GlobalLogDiff<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -57,6 +58,7 @@ export class GlobalLogDiff<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
 }
 

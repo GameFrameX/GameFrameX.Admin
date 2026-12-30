@@ -1,27 +1,5 @@
 import { CanceledError, type AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 
-// 这些入口只处理平台或本人数据。混合服务按动作区分，不能按 system/file 前缀放行。
-const independentServices: Record<string, true | undefined> = {
-    systemauth: true, systemconst: true, user: true, role: true, globalmenu: true,
-    globaldictionarydata: true, globaldictionarytype: true, globallanguage: true,
-    globalplatform: true, globalchanneldefinition: true, platformcaptchaconfig: true,
-    platformjwtconfig: true, platformloggingconfig: true, platformpasswordpolicyconfig: true,
-    platformratelimitconfig: true, systemconfig: true, systememailprovider: true,
-    systemopenaccess: true, systemdatabase: true, objectstorageconfig: true,
-    systemmessage: true, application: true, applicationmember: true, globalcache: true,
-    globalsystemjob: true, globallogoperation: true, globallogexception: true,
-    globallogvisit: true, globallogdiff: true,
-};
-const contextualSelf: Record<string, true | undefined> = {
-    'globalmenu/loginmenutree': true, 'globalmenu/ownbuttonpermlist': true,
-    'globalmenu/ownmenuidlist': true, 'systemauth/userinfo': true,
-};
-const independentActions: Record<string, true | undefined> = {
-    'systemjob/cancelsleep': true, 'systemjob/jobclusterlist': true, 'systemjob/persistall': true,
-    'file/platformpage': true, 'file/platformdownload': true, 'file/selfdownload': true,
-    'file/uploadavatar': true, 'file/uploadsignature': true, 'file/selfsignature': true,
-};
-
 let applicationId = '';
 let generation = 0;
 let authorizationVersion = '';
@@ -62,18 +40,16 @@ export function onApplicationAccessDenied(callback: () => void): void {
 }
 
 export function applyApplicationRequestContext(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
-    const url = new URL(config.url ?? '', config.baseURL || window.location.origin);
-    // 应用头不能被带到对象存储或其他外部地址。
-    const apiOrigin = new URL(config.baseURL || window.location.origin, window.location.origin).origin;
     config.headers.delete('X-Application-Id');
-    if (url.origin !== apiOrigin) return config;
-    const segments = url.pathname.toLowerCase().split('/').filter(Boolean);
-    const apiIndex = segments.indexOf('api');
-    if (apiIndex < 0) return config;
-    const service = segments[apiIndex + 1] ?? '';
-    const action = `${service}/${segments[apiIndex + 2] ?? ''}`;
-    const contextual = contextualSelf[action];
-    if (!contextual && (independentServices[service] || independentActions[action])) return config;
+    if (config.applicationHeader !== 'required' && config.applicationHeader !== 'optional') return config;
+
+    const admin = new URL(window.__env__.VITE_API_URL || window.location.origin, window.location.origin);
+    const base = new URL(config.baseURL || admin.href, window.location.origin);
+    const url = new URL(config.url ?? '', base);
+    if (url.origin !== admin.origin || base.origin !== admin.origin) return config;
+    if (!applicationId && config.applicationHeader === 'required') {
+        throw new CanceledError('Application context required');
+    }
     if (applicationId) config.headers.set('X-Application-Id', applicationId);
     requests.set(config, generation);
     const signal = config.signal;

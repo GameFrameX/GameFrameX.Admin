@@ -54,6 +54,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -73,13 +74,14 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags objectStorageConfig
    * @name ObjectStorageConfigDetailGet
-   * @summary 详情，ConfigJson 字段级脱敏（仅敏感字段替换为 ******）。
+   * @summary 详情
    * @request GET:/api/objectStorageConfig/detail
    */
   objectStorageConfigDetailGet = (
@@ -99,13 +101,14 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags objectStorageConfig
    * @name ObjectStorageConfigPagePost
-   * @summary 分页查询，ConfigJson 整体脱敏。
+   * @summary 分页查询
    * @request POST:/api/objectStorageConfig/page
    */
   objectStorageConfigPagePost = (
@@ -119,6 +122,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -134,6 +138,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -155,6 +160,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -181,6 +187,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -200,6 +207,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

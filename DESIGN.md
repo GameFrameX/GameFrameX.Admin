@@ -397,7 +397,7 @@ motion:
 - **长文本溢出**：描述、JSON、失败原因等长字段须设合理列宽并控制换行或省略（配详情弹窗/Tooltip 查看全文），禁止把整表横向撑爆。
 
 ### 8.3 工具栏、排序、批量操作栏与行内操作
-- **表头工具栏**：右侧默认提供列显隐与顺序配置 `GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/ColumnConfigPanel.vue`（偏好键 `crud-table:columns:${authPrefix}`）和按需导出的 Excel 按钮（`showExport` + `${authPrefix}:export`，自动排除 `sensitive: true` 列）；左侧 `#toolbar-left` 承载业务上下文动作或批量操作条。
+- **表头工具栏**：右侧默认提供列显隐与顺序配置 `GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/ColumnConfigPanel.vue`（偏好键 `crud-table:columns:${authPrefix}`）和按需导出的 Excel 按钮（`exportRequest` 传入生成的导出方法 + `${authPrefix}:export`，自动排除 `sensitive: true` 列）；左侧 `#toolbar-left` 承载业务上下文动作或批量操作条。
 - **排序**：可排序列显式标 `sortable: true`，三态清晰（未排序 / 升序 / 降序），分页请求体同步透传排序字段与方向。
 - **上下文批量操作栏（新增规范）**：
   - 支持多选的表格（`#extra-columns` 放 `selectionMode="multiple"`），复选框列显隐必须经 `auth('<entity>:<batchAction>')` 配合 `v-if` 控制挂载，批量按钮同时受 `v-auth` 或 `v-if` 权限门禁保护；

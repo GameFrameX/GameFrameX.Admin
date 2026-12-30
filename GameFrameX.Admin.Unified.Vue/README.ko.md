@@ -355,7 +355,7 @@ Vite 시작 시 이 값들을 `public/config/config.js`의 `window.__env__`에 �
 생성 API(`getAPI`)와 수동 요청(`axiosInstance`)은 `src/utils/request.ts`의 Axios 인스턴스 하나를 공유합니다. 기본 제한 시간은 30초이며 표 내보내기와 본인 서명 다운로드는 50초입니다.
 
 - `Authorization`, `X-Authorization`, `Accept-Language`
-- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- 애플리케이션 요청은 생성된 메서드를 사용합니다. OpenAPI의 `X-Application-Id` 선언(필수, 선택, 미선언)에 따라 `applicationHeader`가 생성됩니다. 필수인 경우 애플리케이션을 선택하지 않으면 전송 전에 요청이 취소됩니다.
 - GET → `axiosInstance.get(url, { params })`
 
 **응답 인터셉트** (4단계):

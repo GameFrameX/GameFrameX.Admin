@@ -73,6 +73,7 @@ export interface GameAnnouncementResponse {
   rowVersion?: string | null;
   /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
   isEnabled?: boolean | null;
+  applicationId?: string;
   language?: string | null;
   areaId?: string | null;
   title?: string | null;

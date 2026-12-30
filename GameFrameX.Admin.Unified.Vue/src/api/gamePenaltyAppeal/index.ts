@@ -39,7 +39,7 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
    *
    * @tags gamePenaltyAppeal
    * @name GamePenaltyAppealAddPost
-   * @summary 提交申诉：校验处罚生效中、同一处罚无待审申诉；Status 服务端强制为 Pending。
+   * @summary 提交申诉：在已授权应用的处罚父链快照确认内校验生效状态和待审重复（并发新增同一处罚的申诉在提交时冲突重试，重试后复查到重复即拒绝）；Status 服务端强制为 Pending。
    * @request POST:/api/gamePenaltyAppeal/add
    */
   gamePenaltyAppealAddPost = (
@@ -53,6 +53,7 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -72,6 +73,7 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -98,6 +100,7 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -118,13 +121,14 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gamePenaltyAppeal
    * @name GamePenaltyAppealReviewPost
-   * @summary 审核申诉。仅 Pending 可审核。通过→撤销关联处罚并写 SourceAppealId 审计；驳回→Rejected。审核人/备注/时间服务端写。
+   * @summary 同事务读取原申诉与已授权应用的处罚父链，以版本条件确认未被并发修改后审核；仅 Pending 可审核。通过时同步撤销关联处罚并写 SourceAppealId，驳回时写 Rejected；审核人和时间取服务端。
    * @request POST:/api/gamePenaltyAppeal/review
    */
   gamePenaltyAppealReviewPost = (
@@ -137,6 +141,7 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -156,6 +161,7 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

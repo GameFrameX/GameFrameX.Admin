@@ -9,11 +9,12 @@
  * 2. restructure：扁平 <Tag>.ts/<Tag>.types.ts → <tag-camel>/{index,types}.ts（class 放 index.ts）
  * 3. 改写 import 路径：./data-contracts → ../_shared/data-contracts 或 ./types；./http-client → ../_shared/http-client
  *
- * 清理：每次删 src/api/_shared/ + 含 stc 生成标记的 tag 目录（精确，不碰手写层其他文件）。
+ * 清理：每次删 src/api/_shared/ + 含 stc 生成标记的 tag 目录内的生成文件（精确，不碰手写层其他文件）。
  * 由 gen-api.mjs 在 generateApi 之后调用；也可单独执行。
  *
  * 归属规则：类型被恰好 1 个 tag 的依赖闭包引用 → 独占；≥2 或无人引用 → 共享。
  */
+import { extractApplicationHeaders } from './application-header.mjs';
 import { readFileSync, writeFileSync, readdirSync, rmSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,6 +111,21 @@ for (const name of order) {
   } else { shared.push(name); sharedSet.add(name); }
 }
 
+// 根据生成方法的原始 OpenAPI 路由匹配，动态路径仍使用模板。在清理前验证完整性。
+const requirements = extractApplicationHeaders(JSON.parse(readFileSync(resolve(projectRoot, 'openapi.json'), 'utf8')));
+const configuredSources = new Map();
+for (const file of tagFiles) {
+  const source = readFileSync(resolve(genDir, file), 'utf8');
+  const configured = source.replace(/@request (\S+)([\s\S]*?\.\.\.params,)/g, (text, key, body) => {
+    const requirement = requirements.get(key);
+    if (!requirement || body.includes('@request ')) throw new Error('无法匹配应用头声明 ' + key);
+    requirements.delete(key);
+    return text + '\n      applicationHeader: "' + requirement + '",';
+  });
+  configuredSources.set(file, configured);
+}
+if (requirements.size) throw new Error('未生成操作 ' + [...requirements.keys()].join(', '));
+
 // --- 4. 清理旧生成产物（_shared/ + 含 stc 标记的 tag 目录），不碰手写层 ---
 if (existsSync(sharedDir)) rmSync(sharedDir, { recursive: true, force: true });
 for (const entry of readdirSync(apiDir)) {
@@ -117,7 +133,10 @@ for (const entry of readdirSync(apiDir)) {
   if (!isDir(d)) continue;
   const idx = resolve(d, 'index.ts');
   if (!existsSync(idx)) continue;
-  if (readFileSync(idx, 'utf8').includes(GEN_MARK)) rmSync(d, { recursive: true, force: true });
+  if (readFileSync(idx, 'utf8').includes(GEN_MARK)) {
+    rmSync(idx);
+    rmSync(resolve(d, 'types.ts'), { force: true });
+  }
 }
 mkdirSync(sharedDir, { recursive: true });
 
@@ -150,7 +169,7 @@ for (const [tag, names] of tagOwned) {
   writeFileSync(resolve(dir, 'types.ts'), `${HEADER}\n${tImports}${tDefs}\n`);
 
   // index.ts：原始 <Tag>.ts 改写 import 路径（并剥掉 stc 自带的 @ts-nocheck）
-  let content = stripTsNoCheck(readFileSync(resolve(genDir, `${tag}.ts`), 'utf8'));
+  let content = stripTsNoCheck(configuredSources.get(tag + '.ts'));
   const owned = new Set(names);
   const allNames = tagDirectImports.get(tag);
   const fromTypes = allNames.filter(n => owned.has(n));

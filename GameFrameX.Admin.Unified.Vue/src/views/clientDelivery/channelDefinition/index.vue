@@ -21,7 +21,7 @@
                        authPrefix="channelDefinition"
                        :actions="actions"
                        :columns="columns"
-                       showExport
+                       :exportRequest="channelDefinitionExportPost"
                        :exportQuery="queryParams"
                        @page="onPage">
           <template #body-scope="{ data }">
@@ -53,7 +53,7 @@ import {useCrudTable} from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 import {createdNameColumn, descriptionColumn, nameColumn, updatedNameColumn} from '../../../utils/crudConfig.ts'
 import editDialog from '/@/views/clientDelivery/channelDefinition/component/EditDialog.vue'
-import { channelDefinitionPagePost, channelDefinitionDeletePost } from '../../../api/channelDefinition'
+import { channelDefinitionExportPost, channelDefinitionPagePost, channelDefinitionDeletePost } from '../../../api/channelDefinition'
 import type {CrudColumnConfig} from '../../../components/crud-data-table/types.ts'
 
 const editDialogRef = ref()

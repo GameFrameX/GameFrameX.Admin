@@ -49,6 +49,7 @@ export class GameAppAssetPackageVersionHistory<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -69,6 +70,7 @@ export class GameAppAssetPackageVersionHistory<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

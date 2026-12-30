@@ -44,6 +44,7 @@ export class OnlineMatchTicketQuery<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -64,6 +65,7 @@ export class OnlineMatchTicketQuery<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
 }
 

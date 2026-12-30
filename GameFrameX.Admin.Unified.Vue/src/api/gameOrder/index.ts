@@ -13,11 +13,13 @@ import {
   AddGameOrderEntityRequest,
   GameOrderDeletePostData,
   GameOrderDetailGetData,
+  GameOrderExportPostData,
   GameOrderPagePostData,
   GameOrderSendPostData,
   GameOrderSummaryPostData,
   GameOrderUpdatePostData,
   PageGameOrderEntityRequest,
+  PageGameOrderEntityRequestDataExportRequest,
   UpdateGameOrderEntityRequest,
 } from "./types";
 import {
@@ -48,13 +50,14 @@ export class GameOrder<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameOrder
    * @name GameOrderDetailGet
-   * @summary 详情
+   * @summary 详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。
    * @request GET:/api/gameOrder/detail
    */
   gameOrderDetailGet = (
@@ -74,6 +77,27 @@ export class GameOrder<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
+    });
+  /**
+   * No description
+   *
+   * @tags gameOrder
+   * @name GameOrderExportPost
+   * @summary 按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。
+   * @request POST:/api/gameOrder/export
+   */
+  gameOrderExportPost = (
+    data: PageGameOrderEntityRequestDataExportRequest,
+    params: RequestParams = {},
+  ) =>
+    this.http.request<GameOrderExportPostData, any>({
+      path: `/api/gameOrder/export`,
+      method: "POST",
+      body: data,
+      type: ContentType.Json,
+      ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -94,13 +118,14 @@ export class GameOrder<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameOrder
    * @name GameOrderSendPost
-   * @summary 游戏支付订单人工补发（高风险）。走 M:GameFrameX.Application.CommerceCenter.GameOrder.GameOrderShipService.CompensateAsync(System.Int64,System.String,System.Int64) 审计路径： 必须带操作人（当前登录 Admin），独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。
+   * @summary 游戏支付订单人工补发（高风险）。在订单上新建一条独立的补偿意图并立即投递，必须带操作人（当前登录 Admin）： 独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。采购意图在途或重试耗尽时拒绝。
    * @request POST:/api/gameOrder/send
    */
   gameOrderSendPost = (
@@ -113,13 +138,14 @@ export class GameOrder<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameOrder
    * @name GameOrderSummaryPost
-   * @summary 订单统计汇总
+   * @summary 独立校验统计动作后，仅汇总当前应用有效区服的订单；区服筛选不扩大应用范围。
    * @request POST:/api/gameOrder/summary
    */
   gameOrderSummaryPost = (
@@ -133,6 +159,7 @@ export class GameOrder<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -152,11 +179,13 @@ export class GameOrder<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 
 export const gameOrderDeletePost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderDeletePost']>) => getAPI(GameOrder).gameOrderDeletePost(...args);
 export const gameOrderDetailGet = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderDetailGet']>) => getAPI(GameOrder).gameOrderDetailGet(...args);
+export const gameOrderExportPost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderExportPost']>) => getAPI(GameOrder).gameOrderExportPost(...args);
 export const gameOrderPagePost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderPagePost']>) => getAPI(GameOrder).gameOrderPagePost(...args);
 export const gameOrderSendPost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderSendPost']>) => getAPI(GameOrder).gameOrderSendPost(...args);
 export const gameOrderSummaryPost = (...args: Parameters<InstanceType<typeof GameOrder>['gameOrderSummaryPost']>) => getAPI(GameOrder).gameOrderSummaryPost(...args);

@@ -12,6 +12,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {extractApplicationHeaders} from './application-header.mjs';
 import {generateApi} from 'swagger-typescript-api';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -22,7 +23,9 @@ const schemaPath = resolve(projectRoot, 'openapi.json');
 
 const spec = JSON.parse(readFileSync(schemaPath, 'utf8'));
 
-// ：字段名归一化。后端 System.Text.Json PropertyNamingPolicy=null → JSON 字段为 PascalCase，
+extractApplicationHeaders(spec);
+
+// 字段名归一化。后端 System.Text.Json PropertyNamingPolicy=null → JSON 字段为 PascalCase，
 // 前端 axios 响应拦截器（src/utils/http/shared.ts 的 normalizeResponseKeys/toCamelCaseKey）
 // 会把所有响应键递归转 camelCase 后才交给业务代码。故生成类型必须用 camelCase 才与运行时一致。
 // 在 spec 传给 generateApi 之前，递归把每个 JSON Schema 的 properties 键 + required 数组转 camelCase。

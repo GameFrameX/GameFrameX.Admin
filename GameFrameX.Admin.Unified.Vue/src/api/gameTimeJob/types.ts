@@ -5,6 +5,8 @@ import type { BaseSelectPageResponse, BaseSelectPageStringResponse } from "../_s
 
 /** 游戏定时任务增加输入参数 */
 export interface AddGameTimeJobEntityRequest {
+  /** 待投递邮件；非零时必须与任务同属当前应用。 */
+  mailId?: string;
   /** 主键Id */
   id: string;
   /**
@@ -109,6 +111,8 @@ export interface UpdateGameTimeJobEntityRequest {
    * @max 9223372036854776000
    */
   rowVersion: string;
+  /** 待投递邮件；未提交时保留原关联，非零时必须与任务同属当前应用。 */
+  mailId?: string | null;
   /**
    * 名称。此前 UpdateRequest 缺此声明：编辑提交的 name 被绑定丢弃，Adapt 后实体 Name=null，
    * 又被 IgnoreColumns(true)（忽略 null 列）跳过 —— update 200 但名称静默不更新（与兑换码渠道问题同模式）。

@@ -48,6 +48,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * @description 用户名/密码：superadmin/密码首次安装时随机生成并打印于控制台
@@ -65,6 +66,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -80,6 +82,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -94,6 +97,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       path: `/api/systemAuth/logout`,
       method: "POST",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -115,6 +119,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -135,6 +140,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -150,6 +156,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -165,6 +172,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -180,6 +188,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       method: "POST",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -200,6 +209,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       type: ContentType.FormData,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
 }
 

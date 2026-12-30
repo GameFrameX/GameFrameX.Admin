@@ -1,6 +1,8 @@
 /* eslint-disable */
 /* tslint:disable */
 
+import type { RoleUsageEnum } from "../_shared/data-contracts";
+
 /** @format int32 */
 export enum DataScopeEnum {
   /** 全部数据 */
@@ -65,6 +67,8 @@ export interface AddRoleRequest {
   rowVersion?: string | null;
   /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
   isEnabled?: boolean | null;
+  usage?: RoleUsageEnum;
+  isApplicationAdministrator?: boolean;
   code?: string | null;
   /** @format int32 */
   orderNo?: number;
@@ -138,6 +142,9 @@ export interface RoleResponse {
   name?: string | null;
   /** 编码 */
   code?: string | null;
+  usage?: RoleUsageEnum;
+  /** 是否为应用管理员模板。持有该模板的成员可以在所属应用内管理成员并执行全部应用内动作；平台角色恒为 false */
+  isApplicationAdministrator?: boolean;
 }
 
 export interface RoleResponseSqlSugarPagedList {
@@ -154,67 +161,32 @@ export interface RoleResponseSqlSugarPagedList {
   hasNextPage?: boolean;
 }
 
+/** 更新角色入参。用途与应用管理员标识为可空：未传表示保持原值，显式传入才变更。 */
 export interface UpdateRoleRequest {
   /** 主键Id */
   id: string;
-  /** 创建人Id */
-  createdId?: string | null;
-  /**
-   * 创建时间
-   * @format int64
-   */
-  createdTime?: number;
-  /**
-   * 创建人姓名
-   * @maxLength 512
-   */
-  createdName?: string | null;
-  /**
-   * 更新次数
-   * @format int32
-   */
-  updateCount?: number | null;
-  /**
-   * 更新时间
-   * @format int64
-   */
-  updateTime?: number | null;
-  /** 更新人Id */
-  updatedId?: string | null;
-  /**
-   * 更新人姓名
-   * @maxLength 512
-   */
-  updatedName?: string | null;
-  /** 软删除标记,true:删除,false:未删除,null:未设置(未删除) */
-  isDeleted?: boolean | null;
-  /**
-   * 删除时间
-   * @format int64
-   */
-  deleteTime?: number | null;
-  /** 删除人Id */
-  deletedId?: string | null;
-  /**
-   * 删除人姓名
-   * @maxLength 512
-   */
-  deletedName?: string | null;
-  /** 行版本号（用于乐观锁） */
+  /** 行版本号，用于乐观锁；未传时不做版本校验 */
   rowVersion?: string | null;
-  /** 是否启用,true:启用，false:禁用，null:未设置(启用) */
-  isEnabled?: boolean | null;
-  code?: string | null;
-  /** @format int32 */
-  orderNo?: number;
-  dataScope?: DataScopeEnum;
-  remark?: string | null;
   /**
    * 名称
    * @minLength 1
    */
   name: string;
-  /** 菜单Id集合 */
+  /** 编码 */
+  code?: string | null;
+  /**
+   * 排序
+   * @format int32
+   */
+  orderNo?: number;
+  /** 是否启用 */
+  isEnabled?: boolean;
+  /** 备注 */
+  remark?: string | null;
+  usage?: RoleUsageEnum;
+  /** 是否为应用管理员模板；未传保持原值。只对应用角色模板有意义 */
+  isApplicationAdministrator?: boolean | null;
+  /** 菜单Id集合；未传或为空表示不改动已绑定的菜单 */
   menuIdList?: number[] | null;
 }
 

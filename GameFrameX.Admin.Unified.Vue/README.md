@@ -356,7 +356,7 @@ Button permissions work similarly: for `<Button v-auth="'systemUser:add'">`, the
 Generated APIs (`getAPI`) and handwritten requests (`axiosInstance`) use one Axios instance from `src/utils/request.ts`. The default timeout is 30 seconds. Table exports and signature downloads use 50 seconds.
 
 - `Authorization`, `X-Authorization`, `Accept-Language`
-- `X-Application-Id` → `src/utils/http/applicationContext.ts`
+- Use generated methods for application requests. OpenAPI declares `X-Application-Id` as required, optional or absent. The generator sets `applicationHeader` and the interceptor supplies the selected ID. A required request without a selection is canceled before sending.
 - GET → `axiosInstance.get(url, { params })`
 
 **Response interception** (4 steps):

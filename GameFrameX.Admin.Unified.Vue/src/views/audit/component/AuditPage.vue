@@ -55,8 +55,7 @@ import { globalLogOperationPagePost, globalLogOperationExportPost, globalLogOper
 import { globalLogExceptionPagePost, globalLogExceptionExportPost, globalLogExceptionClearPost } from '/@/api/globalLogException';
 import { globalLogVisitPagePost, globalLogVisitClearPost } from '/@/api/globalLogVisit';
 import { globalLogDiffPagePost, globalLogDiffClearPost } from '/@/api/globalLogDiff';
-import type { LogOperationFields } from '/@/api/_shared/data-contracts';
-import type { LogDiffFields } from '/@/api/logDiff/types';
+import type { LogDiffFields, LogOperationFields } from '/@/api/_shared/data-contracts';
 
 type Kind = 'operation' | 'visit' | 'exception' | 'diff';
 type AuditRow = Partial<LogOperationFields & LogDiffFields>;

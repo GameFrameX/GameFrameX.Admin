@@ -26,9 +26,9 @@
           @move-down="onMoveDown"
           @reset="onReset"
         />
-        <!-- 导出：受 showExport + `${authPrefix}:export` 权限码双重控制（功能开关层） -->
+        <!-- 导出：受 exportRequest + `${authPrefix}:export` 权限码双重控制（功能开关层） -->
         <Button
-          v-if="showExport && authPrefix"
+          v-if="exportRequest && authPrefix"
           v-auth="`${authPrefix}:export`"
           text
           size="small"
@@ -154,7 +154,9 @@ import Button from 'primevue/button'
 import { hasAnyAuth } from '../../utils/authFunction'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, MAX_PAGE_SIZE } from '../../constants/pagination'
 import { downloadByData, getFileName } from '../../utils/download'
-import { axiosInstance } from '../../utils/request'
+import type { AxiosResponse } from 'axios'
+import type { ExportColumnRequest } from '../../api/_shared/data-contracts'
+import type { RequestParams } from '../../api/_shared/http-client'
 import { normalizeQueryParams } from '../../composables/useCrudTable'
 import { showConfirm, showSuccess, showWarning } from '../../utils/message'
 import { useTableColumnPersistence } from '../../composables/useTableColumnPersistence'
@@ -194,12 +196,9 @@ const props = withDefaults(defineProps<{
   storageKey?: string
   /** 是否显示列设置齿轮按钮，默认 true（仅 columns 模式生效） */
   showColumnConfig?: boolean
-  /** 是否显示导出按钮，默认 false（显式 opt-in——后端 Export 端点是逐服务显式提供的，
-   *  未提供端点的页面显示按钮只会得到 404 死按钮；叠加 `${authPrefix}:export` 权限码） */
-  showExport?: boolean
+  /** 由调用方提供生成的导出方法，沿用该操作的应用头契约。 */
+  exportRequest?: (input: { columns: ExportColumnRequest[], query: Record<string, unknown> }, options: RequestParams) => Promise<AxiosResponse<Blob>>
   exportConfirmation?: string
-  /** 仅当导出服务名与动作权限前缀不同时指定。 */
-  exportService?: string
   /** 导出时携带的查询条件，应与 pageApi 入参一致（命中数据范围） */
   exportQuery?: any
 }>(), {
@@ -216,7 +215,6 @@ const props = withDefaults(defineProps<{
   actionColumnWidth: '140px',
   actionColumnHeader: '',
   showColumnConfig: true,
-  showExport: false,
 })
 
 const emit = defineEmits<{
@@ -274,18 +272,18 @@ function onReset() {
 const exporting = ref(false)
 
 /** 工具栏整体显隐：任一按钮需要显示即渲染 */
-const showToolbar = computed(() => (hasColumns.value && props.showColumnConfig) || (props.showExport && !!props.authPrefix))
+const showToolbar = computed(() => (hasColumns.value && props.showColumnConfig) || (props.exportRequest && !!props.authPrefix))
 
 /**
  * 导出：收集可见非敏感列（field + header）+ 查询条件，请求后端通用导出端点
- * （动态路由 `${authPrefix}/export`），Blob 下载。
+ * 由生成的 API 返回 Blob 下载。
  *
  * 安全约束：sensitive 列在收集阶段即剔除（字段级数据权限），即便用户在列设置
  * 面板将其纳入可见集合也不会导出；导出列白名单由前端可见列决定，后端
  * 再做一次白名单投影兜底。
  */
 async function onExport() {
-  if (!props.authPrefix) return
+  if (!props.authPrefix || !props.exportRequest) return
   // 导出列基于无视口过滤的可见列（visibleColumns）：移动端隐藏的次要列不随导出丢失
   const exportColumns = visibleColumns.value
     .filter((c) => !c.sensitive && c.exportable !== false)
@@ -302,8 +300,8 @@ async function onExport() {
       columns: exportColumns,
       query: normalizeQueryParams(props.exportQuery ?? {}),
     }
-    const res = await axiosInstance.post(`/api/${props.exportService || props.authPrefix}/export`, input, {
-      responseType: 'blob',
+    const res = await props.exportRequest(input, {
+      format: 'blob',
       timeout: 50_000,
       headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
     })

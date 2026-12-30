@@ -13,4 +13,6 @@ namespace GameFrameX.Core.Authorization;
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
 public sealed class AuthenticatedOnlyAttribute : Attribute, IFilterMetadata
 {
+    /// <summary>本人权限投影或服务内另行授权的读取可以声明目标应用。</summary>
+    public ApplicationHeaderRequirement ApplicationHeader { get; init; }
 }

@@ -39,7 +39,7 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
    *
    * @tags clientApiPolicy
    * @name ClientApiPolicyAddPost
-   * @summary 新增主库唯一运行策略。SigningKey 空白时服务端生成 64 位十六进制密钥。
+   * @summary 新增
    * @request POST:/api/clientApiPolicy/add
    */
   clientApiPolicyAddPost = (
@@ -53,6 +53,7 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -72,13 +73,14 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags clientApiPolicy
    * @name ClientApiPolicyDetailGet
-   * @summary 详情（敏感字段脱敏）。
+   * @summary 详情
    * @request GET:/api/clientApiPolicy/detail
    */
   clientApiPolicyDetailGet = (
@@ -98,13 +100,14 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags clientApiPolicy
    * @name ClientApiPolicyPagePost
-   * @summary 分页查询（敏感字段脱敏）。
+   * @summary 分页查询
    * @request POST:/api/clientApiPolicy/page
    */
   clientApiPolicyPagePost = (
@@ -118,6 +121,7 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -137,13 +141,14 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags clientApiPolicy
    * @name ClientApiPolicyUpdatePost
-   * @summary 更新运行策略。SigningKey 回传 `******` 或留空均保留原值（空白与掩码同义），新明文加密落库。
+   * @summary 更新
    * @request POST:/api/clientApiPolicy/update
    */
   clientApiPolicyUpdatePost = (
@@ -156,6 +161,7 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

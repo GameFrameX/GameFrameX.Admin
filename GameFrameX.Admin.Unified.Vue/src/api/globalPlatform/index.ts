@@ -45,6 +45,7 @@ export class GlobalPlatform<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -65,6 +66,7 @@ export class GlobalPlatform<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
 }
 

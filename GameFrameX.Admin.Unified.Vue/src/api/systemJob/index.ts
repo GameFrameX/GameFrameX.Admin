@@ -16,7 +16,6 @@ import {
   DeleteJobTriggerRequest,
   JobDetailRequest,
   JobTriggerRequest,
-  PageJobRequest,
   SystemJobAddJobDetailPostData,
   SystemJobAddJobTriggerPostData,
   SystemJobCancelSleepPostData,
@@ -38,6 +37,9 @@ import {
   UpdateJobDetailRequest,
   UpdateJobTriggerRequest,
 } from "./types";
+import {
+  PageJobRequest,
+} from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/request";
 
@@ -66,6 +68,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -85,6 +88,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -99,6 +103,7 @@ export class SystemJob<SecurityDataType = unknown> {
       path: `/api/systemJob/cancelSleep`,
       method: "POST",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -118,6 +123,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -137,6 +143,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -152,6 +159,7 @@ export class SystemJob<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -174,6 +182,7 @@ export class SystemJob<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -194,6 +203,7 @@ export class SystemJob<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -208,6 +218,7 @@ export class SystemJob<SecurityDataType = unknown> {
       path: `/api/systemJob/pauseAllJob`,
       method: "POST",
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -227,6 +238,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -246,6 +258,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -260,6 +273,7 @@ export class SystemJob<SecurityDataType = unknown> {
       path: `/api/systemJob/persistAll`,
       method: "POST",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -276,6 +290,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -290,6 +305,7 @@ export class SystemJob<SecurityDataType = unknown> {
       path: `/api/systemJob/startAllJob`,
       method: "POST",
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -309,6 +325,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -328,6 +345,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -347,6 +365,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -366,6 +385,7 @@ export class SystemJob<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "optional",
     });
 }
 

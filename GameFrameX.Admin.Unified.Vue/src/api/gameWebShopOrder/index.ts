@@ -56,6 +56,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -75,6 +76,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -101,6 +103,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -121,13 +124,14 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameWebShopOrder
    * @name GameWebShopOrderRedoPost
-   * @summary 重新发送订单
+   * @summary 失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 `OrderId`（订单公开单号，应用内唯一）找到关联订单及其 采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误， 指向权益发货账本页处理。本方法不直接请求游戏服。
    * @request POST:/api/gameWebShopOrder/redo
    */
   gameWebShopOrderRedoPost = (
@@ -140,6 +144,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -160,6 +165,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -180,6 +186,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -199,6 +206,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

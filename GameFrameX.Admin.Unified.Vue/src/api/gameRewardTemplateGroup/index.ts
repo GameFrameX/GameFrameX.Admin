@@ -54,6 +54,7 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -73,6 +74,7 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -99,6 +101,7 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -119,13 +122,13 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
    *
    * @tags gameRewardTemplateGroup
    * @name GameRewardTemplateGroupSelectPost
-   * @summary 获取主库中启用的奖励模板分组。
    * @request POST:/api/gameRewardTemplateGroup/select
    */
   gameRewardTemplateGroupSelectPost = (
@@ -139,6 +142,7 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -159,6 +163,7 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
       type: ContentType.Json,
       format: "json",
       ...params,
+      applicationHeader: "required",
     });
   /**
    * No description
@@ -178,6 +183,7 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "required",
     });
 }
 

@@ -3,7 +3,7 @@
 
 /** 游戏支付配置新增输入参数 */
 export interface AddGamePaymentConfigRequest {
-  /** 分包ID。 */
+  /** 分包ID。空表示默认配置。 */
   packageId?: string | null;
   /**
    * 支付渠道
@@ -127,6 +127,16 @@ export interface PaymentConfigSchema {
   fields?: PaymentConfigField[] | null;
 }
 
+/** 支付配置版本的非敏感元数据。 */
+export interface PaymentVersionSummaryResponse {
+  /** @format int64 */
+  versionNumber?: number;
+  /** @format int64 */
+  supersededTime?: number | null;
+  /** @format int64 */
+  revokedTime?: number | null;
+}
+
 /** 游戏支付配置更新输入参数 */
 export interface UpdateGamePaymentConfigRequest {
   /**
@@ -139,7 +149,7 @@ export interface UpdateGamePaymentConfigRequest {
    * @max 9223372036854776000
    */
   rowVersion: string;
-  /** 分包ID。 */
+  /** 分包ID。空表示默认配置。 */
   packageId?: string | null;
   /**
    * 支付渠道
@@ -277,12 +287,3 @@ export interface GamePaymentConfigSchemaGetData {
 }
 
 export type GamePaymentConfigUpdatePostData = any;
-
-export interface PaymentVersionSummaryResponse {
-  /** @format int64 */
-  versionNumber?: number;
-  /** @format int64 */
-  supersededTime?: number | null;
-  /** @format int64 */
-  revokedTime?: number | null;
-}

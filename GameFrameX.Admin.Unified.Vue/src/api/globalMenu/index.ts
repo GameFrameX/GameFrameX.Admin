@@ -23,6 +23,9 @@ import {
   MenuTypeEnum,
   UpdateMenuRequest,
 } from "./types";
+import {
+  RoleUsageEnum,
+} from "../_shared/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/request";
 
@@ -48,6 +51,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -67,6 +71,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -82,6 +87,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
@@ -106,29 +112,37 @@ export class GlobalMenu<SecurityDataType = unknown> {
       query: query,
       format: "json",
       ...params,
+      applicationHeader: "none",
     });
   /**
    * No description
    *
    * @tags globalMenu
    * @name GlobalMenuLoginMenuTreeGet
-   * @summary 获取登录菜单树
+   * @summary 获取登录菜单树；角色编辑器可请求指定用途下本人已持有的动作。
    * @request GET:/api/globalMenu/loginMenuTree
    */
-  globalMenuLoginMenuTreeGet = (params: RequestParams = {}, roleUsage?: number) =>
+  globalMenuLoginMenuTreeGet = (
+    query?: {
+      /** 角色用途；省略时只返回导航，不返回按钮。 */
+      roleUsage?: RoleUsageEnum;
+    },
+    params: RequestParams = {},
+  ) =>
     this.http.request<GlobalMenuLoginMenuTreeGetData, any>({
       path: `/api/globalMenu/loginMenuTree`,
-      query: roleUsage === undefined ? undefined : { roleUsage },
       method: "GET",
+      query: query,
       format: "json",
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
    *
    * @tags globalMenu
    * @name GlobalMenuOwnButtonPermListGet
-   * @summary 获取用户拥有按钮权限集合（缓存）
+   * @summary 获取当前应用与平台的实时按钮集合，不跨应用复用账号缓存。
    * @request GET:/api/globalMenu/ownButtonPermList
    */
   globalMenuOwnButtonPermListGet = (params: RequestParams = {}) =>
@@ -137,13 +151,14 @@ export class GlobalMenu<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
    *
    * @tags globalMenu
    * @name GlobalMenuOwnMenuIdListGet
-   * @summary 获取当前用户已授权的菜单Id集合（缓存，含目录/菜单/按钮，来自 RoleMenuEntity）。 供基于稳定身份（Key）的鉴权使用：M:GameFrameX.Core.Const.MenuSeed.StableSeedId.Menu(System.String) 由 Key 派生的 Id 与本集合比对。
+   * @summary 获取本人当前应用及平台的实时合法菜单Id集合；成员撤权在下一次请求生效。
    * @request GET:/api/globalMenu/ownMenuIdList
    */
   globalMenuOwnMenuIdListGet = (params: RequestParams = {}) =>
@@ -152,6 +167,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
       method: "GET",
       format: "json",
       ...params,
+      applicationHeader: "optional",
     });
   /**
    * No description
@@ -171,6 +187,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
       body: data,
       type: ContentType.Json,
       ...params,
+      applicationHeader: "none",
     });
 }
 

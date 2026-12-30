@@ -160,7 +160,7 @@ import {
   systemJobUpdateJobTriggerPost,
   systemJobAddJobTriggerPost,
 } from '../../../../api/systemJob';
-import {UpdateJobTriggerInput} from '../../../../api/_shared/data-contracts.ts';
+import {UpdateJobTriggerRequest} from '../../../../api/_shared/data-contracts.ts';
 
 interface MacroData {
   key: string;
@@ -173,7 +173,7 @@ const props = defineProps({
 const emits = defineEmits(['query']);
 const state = reactive({
   dialogVisible: false,
-  ruleForm: {} as UpdateJobTriggerInput,
+  ruleForm: {} as UpdateJobTriggerRequest,
   showCronDialog: false,
 });
 
