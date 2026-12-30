@@ -560,7 +560,7 @@ test('运营员从权益发货账本核对未知采购并保持零新发放', as
   }
 });
 
-test('WebShop 订单进账本并发货：真实回调后账本出现网页支付行并恰一发放，明确拒绝耗尽的待人工行经页面重发恰好发放一次', async ({ page }) => {
+test('WebShop 订单进账本并发货：真实回调后账本出现网页支付行并恰一发放，未发送重试耗尽的待人工行经页面重发恰好发放一次', async ({ page }) => {
   test.skip(process.env.E2E_BUSINESS_CLIENT_API !== '1', '需独占栈启动 Client.Api（E2E_BUSINESS_CLIENT_API=1）承接真实回调');
   control('grant', 'reconcile');
   try {
@@ -597,7 +597,7 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     }
     expect(rejected.fulfillments.find(row => row.order_id === 941500423)).toMatchObject({ status: 8, failure_reason: 'grant-spec-unverified' });
     expect(grants(rejected)).toBe(grants(settled));
-    // ② 明确拒绝耗尽的待人工行（retry-exhausted，可重投）：账本页可见，页面「重发」复位原意图并恰好发放一次。
+    // ② 未发送重试耗尽的待人工行（not-sent-exhausted，可重投）：账本页可见，页面「重发」复位原意图并恰好发放一次。
     control('seed-webshop-review');
     // 不复用 orders()：它断言 B 只有 1 笔订单，而本用例为 B 追加了两笔网页商城订单。
     await navigateByMenu(page, '游戏订单', '商业化');
@@ -681,7 +681,7 @@ test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => 
   }
 });
 
-test('结果不明禁止再投：overdue 行在账本页只能核对、重发接口被 70100004 拒绝且不改状态，核对后结算一次；明确拒绝耗尽的行重发恰一次（无去重替身）', async ({ page }) => {
+test('结果不明禁止再投：overdue 行在账本页只能核对、重发接口被 70100004 拒绝且不改状态，核对后结算一次；未发送重试耗尽的行重发恰一次（无去重替身）', async ({ page }) => {
   control('grant', 'reconcile');
   try {
     await login(page, 'B');
@@ -746,7 +746,7 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     await shot(page, 'unknown-no-receipt-reconcile-prompt');
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    // 明确拒绝耗尽的行仍可重发：重发请求不带 reconcileOnly，恰好再发放一次。待人工行用变体 2（同一独占栈里上一条用例已消费变体 1）。
+    // 未发送重试耗尽的行仍可重发：重发请求不带 reconcileOnly，恰好再发放一次。待人工行用变体 2（同一独占栈里上一条用例已消费变体 1）。
     control('seed-webshop-review', '2');
     await requery(page);
     const exhausted = page.getByRole('row').filter({ hasText: '941500410' });
@@ -754,17 +754,17 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     const resend = response(page, 'gameOrderFulfillment/resend');
     await exhausted.getByRole('button', { name: '重发', exact: true }).click();
     const resendDialog = page.getByRole('dialog', { name: '重发发货', exact: true });
-    await resendDialog.locator('textarea').fill('明确拒绝耗尽后人工补发');
+    await resendDialog.locator('textarea').fill('未发送重试耗尽后人工补发');
     await resendDialog.getByRole('button', { name: '重发', exact: true }).click();
     const resent = await resend;
-    expect(resent.request().postDataJSON()).toMatchObject({ reason: '明确拒绝耗尽后人工补发', reconcileOnly: false });
+    expect(resent.request().postDataJSON()).toMatchObject({ reason: '未发送重试耗尽后人工补发', reconcileOnly: false });
     await success(resent);
     await expect.poll(() => snapshot().fulfillments.find(row => row.order_id === 941500410)?.status).toBe(2);
     const afterResend = snapshot();
     expect(afterResend.fulfillments.find(row => row.order_id === 941500410)).toMatchObject({ status: 2, failure_reason: null, attempt_count: 5 });
     expect(grants(afterResend)).toBe(grants(before) + 2);
     expect(afterResend.deliveries.at(-1)).toMatchObject({ path: '/B/game/api/req_player_send_item', roles: [941500102] });
-    await shot(page, 'retry-exhausted-resent-once');
+    await shot(page, 'not-sent-exhausted-resent-once');
     await test.info().attach('unknown-redelivery-proof', { body: JSON.stringify({ before: grants(before), after: afterResend.fulfillments.filter(row => [941500408, 941500409, 941500410].includes(row.order_id)), deliveries: afterResend.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item') }), contentType: 'application/json' });
   } finally {
     control('revoke', 'reconcile');

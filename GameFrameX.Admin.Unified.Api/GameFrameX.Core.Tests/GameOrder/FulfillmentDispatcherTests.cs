@@ -197,18 +197,18 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     }
 
     [Fact]
-    public async Task DeliverAsync_ExplicitRejection_BacksOffThenReviewsAfterFourthAttempt()
+    public async Task DeliverAsync_PreSendFailure_BacksOffThenReviewsAfterFourthAttempt()
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
 
-        _gameServer.NextBusinessCode = 1001;
+        _gameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
         var rejected = await _dispatcher.DeliverAsync(OrderId);
         Assert.Equal(FulfillmentOutcome.Rejected, rejected.Outcome);
         var pending = await PurchaseAsync();
         Assert.Equal(FulfillmentStatusEnum.Pending, pending.Status);
-        Assert.Equal(FulfillmentReasons.Rejected, pending.FailureReason);
-        Assert.StartsWith("游戏服明确拒绝：", rejected.Message);
-        Assert.Contains("injected", pending.ReceiverReceipt);
+        Assert.Equal(FulfillmentReasons.NotSent, pending.FailureReason);
+        Assert.StartsWith("请求未发出：", rejected.Message);
+        Assert.Null(pending.ReceiverReceipt);
         Assert.Equal(1, pending.AttemptCount);
         Assert.Equal(_clock.UnixSeconds + 5, pending.NextRetryAt);
         Assert.Equal(_clock.UnixSeconds, pending.FirstAttemptAt);
@@ -218,23 +218,23 @@ public sealed class FulfillmentDispatcherTests : IDisposable
         Assert.Equal(1, _gameServer.GrantCalls);
 
         _clock.AdvanceSeconds(5);
-        _gameServer.NextBusinessCode = 1002;
+        _gameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
         Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
         Assert.Equal(2, (await PurchaseAsync()).AttemptCount);
         Assert.Equal(_clock.UnixSeconds + 30, (await PurchaseAsync()).NextRetryAt);
 
         _clock.AdvanceSeconds(30);
-        _gameServer.NextBusinessCode = 1003;
+        _gameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
         Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
         Assert.Equal(3, (await PurchaseAsync()).AttemptCount);
         Assert.Equal(_clock.UnixSeconds + 120, (await PurchaseAsync()).NextRetryAt);
 
         _clock.AdvanceSeconds(120);
-        _gameServer.NextBusinessCode = 1004;
+        _gameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
         Assert.Equal(1, await _dispatcher.DispatchDueAsync("worker"));
         var exhausted = await PurchaseAsync();
         Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-        Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
+        Assert.Equal(FulfillmentReasons.NotSentExhausted, exhausted.FailureReason);
         Assert.Equal(4, exhausted.AttemptCount);
         Assert.Null(exhausted.NextRetryAt);
         Assert.Equal(OrderStatusEnum.NotShipped, (await OrderAsync()).Status);
@@ -250,19 +250,19 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     public async Task RetryManuallyAsync_ResetsExhaustedPurchaseRow_AndDeliversOnce()
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
-        _gameServer.NextBusinessCode = 1;
+        _gameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
         await _dispatcher.DeliverAsync(OrderId);
         var ledger = await PurchaseAsync();
         await _db.Updateable<GameOrderFulfillmentEntity>()
-            .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.Review, FailureReason = "retry-exhausted", NextRetryAt = null, AttemptCount = 4 })
+            .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.Review, FailureReason = "not-sent-exhausted", NextRetryAt = null, AttemptCount = 4 })
             .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
 
-        _gameServer.NextBusinessCode = 2;
+        _gameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
         var rejected = await _dispatcher.RetryManuallyAsync(ledger.Id);
         Assert.Equal(FulfillmentOutcome.Review, rejected.Outcome);
         var again = await PurchaseAsync();
         Assert.Equal(FulfillmentStatusEnum.Review, again.Status);
-        Assert.Equal(FulfillmentReasons.RetryExhausted, again.FailureReason);
+        Assert.Equal(FulfillmentReasons.NotSentExhausted, again.FailureReason);
         Assert.Equal(5, again.AttemptCount);
 
         var settled = await _dispatcher.RetryManuallyAsync(ledger.Id);
@@ -305,7 +305,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     [InlineData("target-invalid")]
     [InlineData("grant-spec-invalid")]
     [InlineData("grant-spec-unverified")]
-    [InlineData("retry-exhausted")]
+    [InlineData("not-sent-exhausted")]
     public async Task RetryManuallyAsync_OnRedeliverableReviewReasons_RetriesOriginalIntentAfterCauseFixed(string reason)
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId, providerTransactionId: "");
@@ -401,7 +401,7 @@ public sealed class FulfillmentDispatcherTests : IDisposable
     [Theory]
     [InlineData(FulfillmentStatusEnum.InFlight, null, "purchase-in-progress")]
     [InlineData(FulfillmentStatusEnum.AwaitingReceipt, "receipt-unconfirmed", "purchase-in-progress")]
-    [InlineData(FulfillmentStatusEnum.Review, "retry-exhausted", "purchase-review")]
+    [InlineData(FulfillmentStatusEnum.Review, "not-sent-exhausted", "purchase-review")]
     public async Task CompensateIntent_WhilePurchaseRowActiveOrExhausted_IsRejected(FulfillmentStatusEnum status, string? reason, string code)
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);

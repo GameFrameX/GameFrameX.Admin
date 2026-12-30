@@ -14,7 +14,7 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 
 /// <summary>
 /// 发货线协议客户端：把发放、核对、扣除请求按游戏服框架 <c>HttpSignVersion=2</c> 签名后发到订单所属区服的游戏服，并把统一信封解析成回执。
-/// 传输失败或信封不可读一律视为结果未知，由投递器按原意图核对，绝不换键或新发。
+/// 无法证明未发送的传输失败或信封不可读视为结果未知，由投递器按原意图核对，绝不换键或新发。
 /// 签名密钥未配置时不发送任何请求（fail closed），返回 <see cref="SignNotConfigured"/>。
 /// </summary>
 public sealed class FulfillmentClient
@@ -43,6 +43,13 @@ public sealed class FulfillmentClient
         _options = options;
     }
 
+    /// <summary>禁止跟随重定向，避免首跳已投递、下一跳解析失败被误判为未发送。</summary>
+    public static void RegisterTransport(IServiceCollection services)
+    {
+        services.AddHttpClient(nameof(FulfillmentClient))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    }
+
     /// <summary>向区服游戏服发放道具。</summary>
     public Task<FulfillmentResponse> GrantAsync(GameAreaEntity area, PlayerSendItemRequest request, CancellationToken cancellationToken)
     {
@@ -66,8 +73,8 @@ public sealed class FulfillmentClient
         var secret = _options.HttpSignSecret?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(secret))
         {
-            // 未配置密钥不得发送无签名请求：游戏服一律拒绝，结果按未知由投递器核对，不换键不新发。
-            return new FulfillmentResponse { Error = SignNotConfigured };
+            // 未配置密钥时请求尚未发出，可以在配置修复后按原键重试。
+            return new FulfillmentResponse { NotSent = true, Error = SignNotConfigured };
         }
 
         string raw;
@@ -76,12 +83,19 @@ public sealed class FulfillmentClient
             var body = SignBody(route, JsonHelper.Serialize(request, JsonHelper.DefaultOptions), secret);
             using (var content = new StringContent(body, Encoding.UTF8, "application/json"))
             using (var message = new HttpRequestMessage(HttpMethod.Post, GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, route)) { Content = content })
-            using (var client = _httpClientFactory.CreateClient())
+            using (var client = _httpClientFactory.CreateClient(nameof(FulfillmentClient)))
             {
                 using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 raw = await response.Content.ReadAsStringAsync(cancellationToken);
             }
+        }
+        catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.NameResolutionError ||
+            (exception.HttpRequestError == HttpRequestError.ConnectionError &&
+             exception.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused }))
+        {
+            // 仅解析失败和建立连接被拒可以确认未发送。连接重置、超时和普通网络异常均不在此列。
+            return new FulfillmentResponse { NotSent = true, Error = "transport:" + exception.HttpRequestError };
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or TimeoutException or InvalidOperationException)
         {
@@ -157,7 +171,7 @@ public sealed class FulfillmentClient
     }
 
     /// <summary>
-    /// 解析统一信封：成功码且 data 可读为回执才算拿到结果；带数字业务码的失败是明确拒绝；
+    /// 解析统一信封：成功码且 data 可读为回执才算拿到结果；非零业务码不能证明未发放；
     /// 其余（空体、非 JSON、无数字码、data 不可解析）都是未知。
     /// </summary>
     internal static FulfillmentResponse Parse(string? raw)

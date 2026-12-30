@@ -78,7 +78,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// </summary>
     public string FailureReason { get; set; } = null!;
 
-    /// <summary>已投递次数。初次加三次重投仍被明确拒绝即转人工。</summary>
+    /// <summary>已投递次数。初次加三次重投仍未发出即转人工。</summary>
     public int AttemptCount { get; set; }
 
     /// <summary>首次投递时刻（Unix 秒），未投递为 0。</summary>

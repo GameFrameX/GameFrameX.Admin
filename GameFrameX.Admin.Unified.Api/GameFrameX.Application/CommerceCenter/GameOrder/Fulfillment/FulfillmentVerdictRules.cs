@@ -5,7 +5,7 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 
 /// <summary>
 /// 回执分类的唯一规则。只有订单号、意图键与道具摘要都与账本行全等的终局已发放回执才允许结算；
-/// 只有字段完整、摘要匹配、明确 final 且 granted=false 的回执才允许判定「明确未发放」并解锁一次重发；
+/// 只有本端能证明请求未发出时才允许重试。终局否定也可能已经写入权益；
 /// 其余（查无记录、未终局、摘要不符、业务码失败）一律按未知处理，只核对不重投。
 /// </summary>
 public static class FulfillmentVerdictRules
@@ -21,26 +21,16 @@ public static class FulfillmentVerdictRules
     public static FulfillmentVerdict Classify(FulfillmentResponse response, GameOrderFulfillmentEntity ledger, GameOrderEntity order,
         FulfillmentOperation operation, string? expectedDigest)
     {
-        if (!response.TransportSucceeded || (operation == FulfillmentOperation.Query && response.BusinessCode != FulfillmentEnvelope.SuccessCode))
+        if (operation != FulfillmentOperation.Query && response.NotSent)
+        {
+            return FulfillmentVerdict.Rejected;
+        }
+        if (!response.TransportSucceeded || response.BusinessCode != FulfillmentEnvelope.SuccessCode || response.Receipt == null)
         {
             return FulfillmentVerdict.Retry;
         }
 
         var receipt = response.Receipt;
-        if (receipt == null)
-        {
-            // 发放 / 扣除：游戏服在本次请求上明确拒绝（业务失败码）才算明确未发放；信封不可读、空回执都算未知。
-            // 按键核对：应答里的业务码不证明是否发放（可能是查询失败），一律按未知处理，绝不解锁重发。
-            if (operation == FulfillmentOperation.Query)
-            {
-                return FulfillmentVerdict.Retry;
-            }
-
-            return response.BusinessCode is { } businessCode && businessCode != FulfillmentEnvelope.SuccessCode
-                ? FulfillmentVerdict.Rejected
-                : FulfillmentVerdict.Retry;
-        }
-
         if (!string.Equals(receipt.IdempotencyKey, ledger.IdempotencyKey, StringComparison.Ordinal)
             || !string.Equals(receipt.OrderId, order.OrderId, StringComparison.Ordinal))
         {
@@ -59,12 +49,12 @@ public static class FulfillmentVerdictRules
             return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
         }
 
-        // 终局未发放也必须是持久化的决定，不能用默认编号或零时间解锁重投。
+        // 缺少编号或提交时间时不承认终局，否定回执无论时间和编号都不授权重投。
         if (receipt.CommittedAt <= 0 || string.IsNullOrWhiteSpace(receipt.ReceiptId))
         {
             return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
         }
 
-        return receipt.Granted ? FulfillmentVerdict.Settle : FulfillmentVerdict.Rejected;
+        return receipt.Granted ? FulfillmentVerdict.Settle : FulfillmentVerdict.Negative;
     }
 }

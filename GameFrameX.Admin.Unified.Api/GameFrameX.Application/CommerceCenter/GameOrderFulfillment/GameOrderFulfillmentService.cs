@@ -158,7 +158,7 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 重发 / 核对（高风险）。缺省为重发：只对可重投的待人工行（投递前置门失败、明确拒绝耗尽）复位原意图并投递一次；
+    /// 重发 / 核对（高风险）。缺省为重发：只对可重投的待人工行（投递前置门失败、发送前失败耗尽）复位原意图并投递一次；
     /// 结果不明的行（待核对、投递中、超时未查到回执、回执不符）返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改任何状态。
     /// <paramref name="input"/>.ReconcileOnly 为 true 时只按键查询回执、绝不投递，无论账本行处于什么状态。
     /// 动作结果由账本行状态决定，不按订单来源分流。
@@ -249,9 +249,9 @@ public class GameOrderFulfillmentService
     }
 
     /// <summary>
-    /// 人工动作只要账本行已被接续（入账、作废或安排核对）即视为受理；游戏服明确拒绝、转人工、
+    /// 人工动作只要账本行已被接续（入账、作废或安排核对）即视为受理；发送前失败、转人工、
     /// 被其他持有者占用或未到重试时间按业务错误返回，账本行本身仍按投递结果留在原状态。
-    /// 渠道退款已成功的退款登记例外：本地扣除被拒绝只表示稍后重试，不能把已完成的渠道退款报成失败。
+    /// 渠道退款已成功的退款登记例外：扣除请求未发出只表示稍后重试，不能把已完成的渠道退款报成失败。
     /// </summary>
     private static void EnsureAccepted(FulfillmentResult result, bool rejectionIsError = true)
     {

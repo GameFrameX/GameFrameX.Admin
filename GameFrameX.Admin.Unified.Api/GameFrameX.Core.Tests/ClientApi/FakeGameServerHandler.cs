@@ -81,6 +81,8 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
 
     public bool DenyNextGrant { get; set; }
 
+    public bool RepeatDenial { get; set; }
+
     public bool NextNotGrantedFinal { get; set; }
 
     /// <summary>将否定回执中的指定字段替换为空白编号或零时间。</summary>
@@ -97,6 +99,17 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     public int ReceiptCount => _receipts.Count;
 
     public IReadOnlyDictionary<string, Receipt> Receipts => _receipts;
+
+    public HttpRequestError? BeforeSendFailure { get; set; }
+
+    public void CompleteDelayedGrant(string key)
+    {
+        if (!DeduplicateByKey || !_receipts.ContainsKey(key))
+        {
+            GrantsDelivered++;
+            PersistReceipt(key);
+        }
+    }
 
     public void FailNext()
     {
@@ -141,10 +154,10 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                 if (NextQueryBusinessCode)
                 {
                     NextQueryBusinessCode = false;
-                    return Envelope(400, "query failed", null);
+                    return Envelope(404, "receipt not found", null);
                 }
 
-                if (NextNotGrantedFinal)
+                if (NextNotGrantedFinal || RepeatDenial)
                 {
                     NextNotGrantedFinal = false;
                     var negative = new Dictionary<string, object?>
@@ -188,6 +201,13 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             {
                 return Envelope(404, "unknown path", null);
             } }
+
+            if (BeforeSendFailure is { } failure)
+            {
+                BeforeSendFailure = null;
+                throw new HttpRequestException(failure, "injected before send",
+                    new global::System.Net.Sockets.SocketException((int)global::System.Net.Sockets.SocketError.ConnectionRefused));
+            }
 
             if (FailNextTransport)
             {

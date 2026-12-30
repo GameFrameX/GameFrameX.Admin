@@ -92,7 +92,7 @@ public sealed class PurchaseRecoveryPostgresTests
                 }
                 else if (fault == "reject")
                 {
-                    gameServer.NextBusinessCode = 1;
+                    gameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
                     Assert.Equal(FulfillmentOutcome.Rejected, (await dispatcher.DeliverAsync(orderId)).Outcome);
                     var pending = await db.Queryable<GameOrderFulfillmentEntity>().SingleAsync();
                     Assert.Equal(FulfillmentStatusEnum.Pending, pending.Status);

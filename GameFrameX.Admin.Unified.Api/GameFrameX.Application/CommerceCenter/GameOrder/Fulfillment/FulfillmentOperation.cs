@@ -1,6 +1,6 @@
 namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 
-/// <summary>游戏服调用的类型：回执分类据此区分「本次请求被明确拒绝」与「按键核对查到的权威答复」。</summary>
+/// <summary>游戏服调用的类型：回执分类据此区分「本次请求未发出」与「按键核对查到的权威答复」。</summary>
 public enum FulfillmentOperation
 {
     /// <summary>发放道具（req_player_send_item）。</summary>

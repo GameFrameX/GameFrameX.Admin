@@ -43,7 +43,7 @@ public sealed class FulfillmentOptions
     /// </summary>
     public int[] RetrySeconds { get; set; } = { 5, 30, 120 };
 
-    /// <summary>允许的最大投递次数：初次加三次重投。第 4 次仍被明确拒绝即转人工，之后只允许人工补发。</summary>
+    /// <summary>允许的最大投递次数：初次加三次重投。第 4 次仍无法发出即转人工，之后只允许人工补发。</summary>
     public int MaxAttempts => 4;
 
     /// <summary>实际生效的租约秒数。</summary>

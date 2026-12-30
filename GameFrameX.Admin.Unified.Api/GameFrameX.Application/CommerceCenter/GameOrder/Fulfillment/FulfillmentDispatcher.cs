@@ -1,4 +1,3 @@
-using GameFrameX.Foundation.Json;
 using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Foundation.Logger;
@@ -177,8 +176,8 @@ public sealed class FulfillmentDispatcher
     }
 
     /// <summary>
-    /// 人工补发：只对「可重投」的待人工行（投递前置门失败、或游戏服明确拒绝且未发放）复位为待投递并立即投递一次，投递次数不清零，
-    /// 因此补发后再次被明确拒绝会重新转人工，每次人工补发只换取一次投递。结果不明的行（待核对、投递中、超时未查到回执、回执不符）
+    /// 人工补发：只对「可重投」的待人工行（投递前置门失败、或本地确认未发送）复位为待投递并立即投递一次，投递次数不清零，
+    /// 因此补发后再次发送前失败会重新转人工，每次人工补发只换取一次投递。结果不明的行（待核对、投递中、超时未查到回执、回执不符）
     /// 绝不重投，只返回原因；退款冻结与订单缺失由退款流程或订单侧处理；人工补偿行不在此复位，需要时另起一次补偿。
     /// 再投判定只看账本事实（<see cref="FulfillmentReasons.Classify"/> 是唯一判定处）；并发 resend 由条件更新仲裁，至多一方把行复位。
     /// </summary>
@@ -210,7 +209,7 @@ public sealed class FulfillmentDispatcher
         var now = Now();
         var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
             .SetColumns(row => new GameOrderFulfillmentEntity { Status = FulfillmentStatusEnum.Pending, NextRetryAt = now, LeaseOwner = null, LeaseUntil = 0 })
-            .Where(row => row.Id == ledgerId && row.Status == FulfillmentStatusEnum.Review && row.FailureReason == current.FailureReason && row.AttemptCount == current.AttemptCount && row.LeaseUntil <= now)
+            .Where(row => row.Id == ledgerId && row.Status == FulfillmentStatusEnum.Review && row.ConsumedNegativeReceipts == null && row.FailureReason == current.FailureReason && row.AttemptCount == current.AttemptCount && row.LeaseUntil <= now)
             .ExecuteCommandAsync();
         if (changed != 1)
         {
@@ -223,7 +222,7 @@ public sealed class FulfillmentDispatcher
     /// <summary>
     /// 人工核对：只按意图键查询回执，绝不投递。已落定的行幂等回放；待核对与投递中的行立即查询并按回执推进；
     /// 其余行（发放意图、待人工）查询后若未落定则还原原状态与原因，不改变它的可操作性——结果不明的行核对后仍然只能核对，
-    /// 可重投的行核对后仍可重发。只有查到字段全等的终局回执才结算，迟到回执由此恰好入账一次；游戏服明确答复未发放的行转为可重发。
+    /// 可重投的行核对后仍可重发。只有查到字段全等的终局回执才结算，迟到回执由此恰好入账一次；否定回执转为只核对。
     /// </summary>
     public async Task<FulfillmentResult> ReconcileAsync(long ledgerId, string workerId, CancellationToken cancellationToken = default)
     {
@@ -245,7 +244,9 @@ public sealed class FulfillmentDispatcher
 
         var now = Now();
         // 发放意图与待人工行查询后要还原，先记下原状态；待人工行由条件更新转为待核对并取得租约，其余行直接取租约。
-        var restore = new LedgerState(ledger.Status, ledger.FailureReason, ledger.NextRetryAt);
+        var restore = ledger.Status == FulfillmentStatusEnum.Pending && FulfillmentReasons.Classify(ledger) == FulfillmentReasons.Disposition.ReconcileOnly
+            ? new LedgerState(FulfillmentStatusEnum.Review, FulfillmentReasons.OutcomeUnknown, null)
+            : new LedgerState(ledger.Status, ledger.FailureReason, ledger.NextRetryAt);
         if (!await TryLeaseForReconcileAsync(ledger, workerId, now))
         {
             return new FulfillmentResult(FulfillmentOutcome.Busy, "账本行正被其他持有者处理");
@@ -312,6 +313,12 @@ public sealed class FulfillmentDispatcher
             return await ReviewAsync(ledger, workerId, FulfillmentReasons.OrderMissing, null);
         }
 
+        // 旧版可能按否定回执授权了补发。先隔离历史不明的排期，再处理前置门，避免改写成可重试原因。
+        if (ledger.Status == FulfillmentStatusEnum.Pending && FulfillmentReasons.Classify(ledger) == FulfillmentReasons.Disposition.ReconcileOnly)
+        {
+            return await ReviewAsync(ledger, workerId, FulfillmentReasons.OutcomeUnknown, ledger.ReceiverReceipt);
+        }
+
         var preparation = await PrepareAsync(ledger, order, workerId, FulfillmentReasons.Classify(ledger) == FulfillmentReasons.Disposition.ReconcileOnly);
         if (preparation.Blocked != null)
         {
@@ -338,7 +345,8 @@ public sealed class FulfillmentDispatcher
                 FirstAttemptAt = row.FirstAttemptAt == 0 ? now : row.FirstAttemptAt,
                 Status = FulfillmentStatusEnum.InFlight,
             })
-            .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId && row.Status == FulfillmentStatusEnum.Pending && row.LeaseUntil > now)
+            .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId && row.Status == FulfillmentStatusEnum.Pending && row.LeaseUntil > now
+                && row.AttemptCount == ledger.AttemptCount && row.FailureReason == ledger.FailureReason && row.ConsumedNegativeReceipts == null)
             .ExecuteCommandAsync();
         if (claimed != 1)
         {
@@ -437,7 +445,7 @@ public sealed class FulfillmentDispatcher
 
     /// <summary>
     /// 按键查询回执并按分类推进，绝不投递。后台接管（restore 为空）时沿用退避与超时规则；
-    /// 人工核对（restore 非空）时不改变可操作性：终局回执入账、回执不符还原、游戏服明确未发放转为可重发、未查到回执则还原原状态。
+    /// 人工核对（restore 非空）时不改变可操作性：终局回执入账、回执不符还原、否定回执转为只核对、未查到回执则还原原状态。
     /// </summary>
     private async Task<FulfillmentResult> QueryAndApplyAsync(GameOrderFulfillmentEntity ledger, GameOrderEntity order, GameAreaEntity area, long roleId, string workerId, long now,
         LedgerState? restore, CancellationToken cancellationToken)
@@ -445,9 +453,9 @@ public sealed class FulfillmentDispatcher
         var query = new PlayerSendItemQueryRequest { IdempotencyKey = ledger.IdempotencyKey, OrderId = order.OrderId ?? string.Empty, PlayerId = roleId, GrantDigest = IntentDigest(ledger) };
         var response = await _client.QueryAsync(area, query, cancellationToken);
         var verdict = FulfillmentVerdictRules.Classify(response, ledger, order, FulfillmentOperation.Query, IntentDigest(ledger));
-        if (verdict == FulfillmentVerdict.Rejected)
+        if (verdict == FulfillmentVerdict.Negative)
         {
-            return await ConsumeNegativeAsync(ledger, workerId, now, response, restore != null);
+            return await ReviewAsync(ledger, workerId, FulfillmentReasons.OutcomeUnknown, response.RawBody);
         }
         if (restore == null)
         {
@@ -463,48 +471,6 @@ public sealed class FulfillmentDispatcher
             default:
                 return await RestoreAsync(ledger.Id, workerId, restore, response.RawBody);
         }
-    }
-
-    /// <summary>消费和解锁由同一条条件更新提交。历史满时不淘汰旧凭据，避免重放。</summary>
-    private async Task<FulfillmentResult> ConsumeNegativeAsync(GameOrderFulfillmentEntity ledger, string workerId, long now,
-        FulfillmentResponse response, bool manual)
-    {
-        var receipt = response.Receipt!;
-        var history = ledger.ConsumedNegativeReceipts == null
-            ? new Dictionary<string, string>()
-            : JsonHelper.Deserialize<Dictionary<string, string>>(ledger.ConsumedNegativeReceipts);
-        var attempt = $"{ledger.AttemptCount}:{ledger.LastAttemptLease}:";
-        var valid = ledger.LastAttemptAt > 0 && ledger.AttemptCount > 0 && !string.IsNullOrWhiteSpace(ledger.LastAttemptLease)
-            && ledger.LastAttemptCompletedAt >= ledger.LastAttemptAt
-            && receipt.CommittedAt > ledger.LastAttemptCompletedAt && receipt.CommittedAt <= Now()
-            && receipt.ReceiptId.Length <= 256
-            && history != null && history.Count < 64 && !history.ContainsKey(receipt.ReceiptId)
-            && !history.Values.Any(value => value.StartsWith(attempt, StringComparison.Ordinal));
-        if (!valid)
-        {
-            LogHelper.Warning($"否定回执过期、已消费或无法核实，保持只核对 ledger={ledger.Id}, attempt={ledger.AttemptCount}");
-            return await ReviewAsync(ledger, workerId, FulfillmentReasons.OutcomeUnknown, response.RawBody);
-        }
-
-        history!.Add(receipt.ReceiptId, attempt + receipt.CommittedAt);
-        var serialized = JsonHelper.Serialize(history);
-        var review = manual || ledger.AttemptCount >= MaxAttemptsFor(ledger.Type);
-        var status = review ? FulfillmentStatusEnum.Review : FulfillmentStatusEnum.Pending;
-        var reason = review ? FulfillmentReasons.RetryExhausted : FulfillmentReasons.Rejected;
-        long? retryAt = review ? null : now + _options.BackoffFor(ledger.AttemptCount);
-        var currentTime = Now();
-        var changed = await _db.Updateable<GameOrderFulfillmentEntity>()
-            .SetColumns(row => new GameOrderFulfillmentEntity
-            {
-                Status = status, FailureReason = reason, NextRetryAt = retryAt, ConsumedNegativeReceipts = serialized,
-                ReceiverReceipt = response.RawBody, LeaseOwner = null, LeaseUntil = 0,
-            })
-            .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId && row.LeaseUntil > currentTime
-                && row.Status == ledger.Status && row.AttemptCount == ledger.AttemptCount && row.LastAttemptLease == ledger.LastAttemptLease
-                && row.LastAttemptCompletedAt == ledger.LastAttemptCompletedAt && row.ConsumedNegativeReceipts == ledger.ConsumedNegativeReceipts)
-            .ExecuteCommandAsync();
-        if (changed != 1) { return new FulfillmentResult(FulfillmentOutcome.Busy, "核对期间账本已变化"); }
-        return new FulfillmentResult(review ? FulfillmentOutcome.Review : FulfillmentOutcome.Rejected, "已核实本次未发放，允许一次重投");
     }
 
     /// <summary>人工核对未落定：还原查询前的状态、原因与重试时刻并释放租约，账本行的可操作性不变。</summary>
@@ -610,8 +576,8 @@ public sealed class FulfillmentDispatcher
         {
             case FulfillmentVerdict.Settle:
                 return await SettleAsync(ledger, order, response.Receipt!, response.RawBody ?? string.Empty, workerId);
-            case FulfillmentVerdict.Rejected when response.Receipt != null:
-                return await ConsumeNegativeAsync(ledger, workerId, now, response, false);
+            case FulfillmentVerdict.Negative:
+                return await ReviewAsync(ledger, workerId, FulfillmentReasons.OutcomeUnknown, response.RawBody);
             case FulfillmentVerdict.Rejected:
                 return await RejectAsync(ledger, workerId, response, now);
             case FulfillmentVerdict.Review:
@@ -627,32 +593,22 @@ public sealed class FulfillmentDispatcher
         }
     }
 
-    /// <summary>
-    /// 游戏服明确拒绝且未发放：未达上限按退避回到待投递（rejected），达到上限转人工（retry-exhausted）；
-    /// 人工补偿被明确拒绝立即转人工、不自动重投。游戏服说明只进回执原文与日志，不进失败原因。
-    /// </summary>
+    /// <summary>仅发送前失败能到达这里。未发送的尝试累积至上限后由人工复位。</summary>
     private async Task<FulfillmentResult> RejectAsync(GameOrderFulfillmentEntity ledger, string workerId, FulfillmentResponse response, long now)
     {
-        var message = RejectionMessage(response);
-        LogHelper.Warning($"游戏服明确拒绝发放：ledger={ledger.Id}, attempt={ledger.AttemptCount}, reason={message}");
+        var message = "请求未发出：" + response.Error;
         if (ledger.AttemptCount >= MaxAttemptsFor(ledger.Type))
         {
-            return await ReviewAsync(ledger, workerId, FulfillmentReasons.RetryExhausted, response.RawBody, "游戏服明确拒绝：" + message);
+            return await ReviewAsync(ledger, workerId, FulfillmentReasons.NotSentExhausted, null, message);
         }
 
-        return await ScheduleAsync(ledger, workerId, FulfillmentStatusEnum.Pending, FulfillmentReasons.Rejected, response, now + _options.BackoffFor(ledger.AttemptCount),
-            FulfillmentOutcome.Rejected, "游戏服明确拒绝：" + message);
+        return await ScheduleAsync(ledger, workerId, FulfillmentStatusEnum.Pending, FulfillmentReasons.NotSent, response,
+            now + _options.BackoffFor(ledger.AttemptCount), FulfillmentOutcome.Rejected, message);
     }
 
-    /// <summary>明确拒绝的投递上限：采购与退款扣除为初次加三次重投，人工补偿只有初次一次。</summary>
     private int MaxAttemptsFor(FulfillmentTypeEnum type)
     {
         return type == FulfillmentTypeEnum.Compensate ? 1 : _options.MaxAttempts;
-    }
-
-    private static string RejectionMessage(FulfillmentResponse response)
-    {
-        return string.IsNullOrWhiteSpace(response.Message) ? "游戏服明确拒绝" : response.Message;
     }
 
     private async Task<FulfillmentResult> ScheduleAsync(GameOrderFulfillmentEntity ledger, string workerId, FulfillmentStatusEnum status, string reason,

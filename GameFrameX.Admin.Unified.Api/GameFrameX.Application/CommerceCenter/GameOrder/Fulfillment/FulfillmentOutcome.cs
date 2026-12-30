@@ -9,7 +9,7 @@ public enum FulfillmentOutcome
     /// <summary>无需发放，已作废。</summary>
     Voided,
 
-    /// <summary>游戏服明确未发放，已安排退避重投。</summary>
+    /// <summary>请求确认未发出，已安排退避重投。</summary>
     Rejected,
 
     /// <summary>结果未知，已安排核对。</summary>

@@ -6,8 +6,11 @@ public enum FulfillmentVerdict
     /// <summary>字段全等的终局已发放回执。</summary>
     Settle,
 
-    /// <summary>游戏服明确未发放（终局未发或业务失败），允许退避后重投。</summary>
+    /// <summary>本地确认未发送，可以退避重试。</summary>
     Rejected,
+
+    /// <summary>对端要求核查，可能已写入权益，禁止再次投递。</summary>
+    Negative,
 
     /// <summary>结果未知：传输失败、信封不可读或尚无记录。</summary>
     Retry,

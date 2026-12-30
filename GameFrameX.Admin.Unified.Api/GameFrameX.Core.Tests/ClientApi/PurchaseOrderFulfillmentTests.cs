@@ -351,20 +351,20 @@ public sealed class PurchaseOrderFulfillmentTests
     }
 
     [Fact]
-    public async Task ExplicitRejection_BacksOffWithSameKey_ThenRetries()
+    public async Task PreSendFailure_BacksOffWithSameKey_ThenRetries()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
             var key = (await fixture.LedgerAsync(order)).IdempotencyKey;
-            fixture.GameServer.NextBusinessCode = 4001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
 
             var result = await fixture.Dispatcher.DeliverAsync(order.Id);
 
             Assert.Equal(FulfillmentOutcome.Rejected, result.Outcome);
             var pending = await fixture.LedgerAsync(order);
             Assert.Equal(FulfillmentStatusEnum.Pending, pending.Status);
-            Assert.Contains("rejected", pending.FailureReason);
+            Assert.Equal(FulfillmentReasons.NotSent, pending.FailureReason);
             Assert.Equal(fixture.Clock.UnixSeconds + 5, pending.NextRetryAt);
             Assert.Equal(1, pending.AttemptCount);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.ReloadAsync(order)).Status);
@@ -389,24 +389,24 @@ public sealed class PurchaseOrderFulfillmentTests
             var attempts = 0;
             foreach (var delay in new[] { 5, 30, 120 })
             {
-                fixture.GameServer.NextBusinessCode = 4001;
+                fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
                 Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
                 attempts++;
                 var ledger = await fixture.LedgerAsync(order);
                 Assert.Equal(attempts, fixture.GameServer.GrantCalls);
                 Assert.Equal(attempts, ledger.AttemptCount);
                 Assert.Equal(FulfillmentStatusEnum.Pending, ledger.Status);
-                Assert.Equal(FulfillmentReasons.Rejected, ledger.FailureReason);
-                Assert.Contains("injected", ledger.ReceiverReceipt);
+                Assert.Equal(FulfillmentReasons.NotSent, ledger.FailureReason);
+                Assert.Null(ledger.ReceiverReceipt);
                 Assert.Equal(fixture.Clock.UnixSeconds + delay, ledger.NextRetryAt);
                 fixture.Clock.AdvanceSeconds(delay);
             }
-            fixture.GameServer.NextBusinessCode = 4001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             var exhausted = await fixture.LedgerAsync(order);
             Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-            Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
-            Assert.Contains("injected", exhausted.ReceiverReceipt);
+            Assert.Equal(FulfillmentReasons.NotSentExhausted, exhausted.FailureReason);
+            Assert.Null(exhausted.ReceiverReceipt);
             Assert.Equal(4, exhausted.AttemptCount);
             Assert.Null(exhausted.NextRetryAt);
             Assert.Equal(4, fixture.GameServer.GrantCalls);
@@ -416,14 +416,14 @@ public sealed class PurchaseOrderFulfillmentTests
             Assert.Equal(4, fixture.GameServer.GrantCalls);
 
             // 人工补发只换取一次投递且次数不清零：已耗尽的行再次被拒立即回到人工，不安排自动重投。
-            fixture.GameServer.NextBusinessCode = 4001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             var rejected = await fixture.Dispatcher.RetryManuallyAsync(exhausted.Id);
             Assert.Equal(FulfillmentOutcome.Review, rejected.Outcome);
-            Assert.Contains("injected", rejected.Message);
+            Assert.Contains("NameResolutionError", rejected.Message);
             var onceMore = await fixture.LedgerAsync(order);
             Assert.Equal(5, onceMore.AttemptCount);
             Assert.Equal(FulfillmentStatusEnum.Review, onceMore.Status);
-            Assert.Equal(FulfillmentReasons.RetryExhausted, onceMore.FailureReason);
+            Assert.Equal(FulfillmentReasons.NotSentExhausted, onceMore.FailureReason);
             Assert.Null(onceMore.NextRetryAt);
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             Assert.Equal(5, fixture.GameServer.GrantCalls);
@@ -488,17 +488,17 @@ public sealed class PurchaseOrderFulfillmentTests
             var order = await fixture.CreatePaidOrderAsync();
             await fixture.Dispatcher.DispatchDueAsync("worker-a");
             var compensate = await fixture.Intents.CreateCompensateIntentAsync(order, 9);
-            fixture.GameServer.NextBusinessCode = 4001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
 
             var result = await fixture.Dispatcher.DispatchAsync(compensate.Id, "worker-a");
 
-            // 人工补偿没有自动重投：一次明确拒绝即转人工。
+            // 人工补偿没有自动重投：一次发送前失败即转人工。
             Assert.Equal(FulfillmentOutcome.Review, result.Outcome);
-            Assert.StartsWith("游戏服明确拒绝：", result.Message);
-            Assert.Contains("injected", result.Message);
+            Assert.StartsWith("请求未发出：", result.Message);
+            Assert.Contains("NameResolutionError", result.Message);
             var ledger = await fixture.Db.MainDb.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == compensate.Id);
             Assert.Equal(FulfillmentStatusEnum.Review, ledger.Status);
-            Assert.Equal(FulfillmentReasons.RetryExhausted, ledger.FailureReason);
+            Assert.Equal(FulfillmentReasons.NotSentExhausted, ledger.FailureReason);
             Assert.Equal(1, ledger.AttemptCount);
             Assert.Null(ledger.NextRetryAt);
             Assert.Equal(2, fixture.GameServer.GrantCalls);

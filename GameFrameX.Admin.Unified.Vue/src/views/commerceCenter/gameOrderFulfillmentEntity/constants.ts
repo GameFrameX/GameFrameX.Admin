@@ -41,7 +41,7 @@ export const FULFILLMENT_STATUS_OPTIONS = [
  * 在真实游戏服的按键幂等与回执查询落地前，结果不明的行禁止再投，否则会双发（2026-12-28 返修）。
  */
 export const FULFILLMENT_REASONS = {
-  /** 可重投：请求从未发往游戏服（投递前置门失败），或游戏服明确拒绝且未发放（耗尽转人工）。 */
+  /** 可重投：请求从未发往游戏服（投递前置门失败），或确认未发出（耗尽转人工）。 */
   redeliverable: [
     'payment-unverified',
     'target-invalid',
@@ -50,14 +50,14 @@ export const FULFILLMENT_REASONS = {
     'order-not-paid',
     'refund-state-changed',
     'invalid-product-id',
-    'retry-exhausted',
+    'not-sent-exhausted',
   ],
   /** 只核对：请求可能已到达游戏服，结果不明。 */
-  reconcileOnly: ['overdue', 'outcome-unknown', 'receipt-mismatch'],
+  reconcileOnly: ['retry-exhausted', 'rejected', 'overdue', 'outcome-unknown', 'receipt-mismatch'],
   /** 不可操作：由退款流程或订单侧处理。 */
   blocked: ['refund-freeze', 'order-missing'],
-  /** 非待人工状态携带的原因：退避中的明确拒绝、待核对的回执未确认、作废原因。 */
-  transient: ['rejected', 'receipt-unconfirmed', 'order-already-shipped'],
+  /** 非待人工状态携带的原因：退避中的未发送请求、待核对的回执未确认、作废原因。 */
+  transient: ['not-sent', 'receipt-unconfirmed', 'order-already-shipped'],
 } as const
 
 /** 原因码到 i18n 键（message.gameBusiness.orderFulfillment.reasons.*）的映射；未登记的原因码原样显示。 */
@@ -69,6 +69,8 @@ export const FULFILLMENT_REASON_I18N_KEYS: Record<string, string> = {
   'order-not-paid': 'orderNotPaid',
   'refund-state-changed': 'refundStateChanged',
   'invalid-product-id': 'invalidProductId',
+  'not-sent': 'notSent',
+  'not-sent-exhausted': 'notSentExhausted',
   rejected: 'rejected',
   'retry-exhausted': 'retryExhausted',
   'receipt-unconfirmed': 'receiptUnconfirmed',

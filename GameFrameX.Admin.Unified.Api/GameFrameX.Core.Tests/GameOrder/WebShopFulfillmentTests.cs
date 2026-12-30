@@ -24,7 +24,7 @@ public sealed class WebShopFulfillmentTests
         {
             var order = await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db);
             var server = fixture.GameServer;
-            server.FailNext();
+            server.DropNextAckAfterPersist = true;
             await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(order.OrderId));
             var ledger = await fixture.LedgerAsync();
             server.NextNotGrantedFinal = true;
@@ -34,13 +34,12 @@ public sealed class WebShopFulfillmentTests
             fixture.Clock.AdvanceSeconds(1);
             server.NextNotGrantedFinal = true;
             await fixture.Dispatcher.ReconcileAsync(ledger.Id, "later");
-            server.DropNextAckAfterPersist = true;
             await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
             server.NextNotGrantedFinal = true;
             server.NegativeReceiptId = "different";
             await fixture.Dispatcher.ReconcileAsync(ledger.Id, "replay");
             await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
-            Assert.Equal((2, 1), (server.GrantCalls, server.GrantsDelivered));
+            Assert.Equal((1, 1), (server.GrantCalls, server.GrantsDelivered));
             Assert.Equal(ledger.IdempotencyKey, Assert.Single(server.SeenKeys.Distinct()));
             Assert.Equal(FulfillmentReasons.OutcomeUnknown, (await fixture.LedgerAsync()).FailureReason);
         }
@@ -49,7 +48,7 @@ public sealed class WebShopFulfillmentTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task OnlyFinalNegativeReceipt_AllowsOneRedelivery(bool deduplicate)
+    public async Task OnlyFinalNegativeReceipt_NeverUnlocksRedelivery(bool deduplicate)
     {
         using var fixture = await Fixture.CreateAsync(deduplicate);
         var order = await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db);
@@ -94,23 +93,11 @@ public sealed class WebShopFulfillmentTests
         server.NextNotGrantedFinal = true;
         await Task.WhenAll(FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "first")),
             FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "second")));
-        server.DropNextAckAfterPersist = true;
         await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
             FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.RetryManuallyAsync(ledger.Id))));
-        Assert.Equal(2, server.GrantCalls);
-        Assert.Equal(1, server.GrantsDelivered);
-        // 编号已消费，即使时间更新也不得再次解锁。
-        fixture.Clock.AdvanceSeconds(1);
-        server.NextNotGrantedFinal = true;
-        using var fresh = fixture.Db.MainDb.CopyNew();
-        var persisted = await fresh.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == ledger.Id);
-        Assert.Single(JsonHelper.Deserialize<Dictionary<string, string>>(persisted.ConsumedNegativeReceipts!)!);
-        var restarted = new FulfillmentDispatcher(fresh, new FulfillmentClient(new ClientApiTestHttpClientFactory(server), FulfillmentTestOptions.Signed),
-            new FulfillmentOptions(), fixture.Clock, new FulfillmentIntentService(fresh, fixture.Clock));
-        await restarted.ReconcileAsync(ledger.Id, "replay");
-        await dispatcher.RetryManuallyAsync(ledger.Id);
-        Assert.Equal(2, server.GrantCalls);
-        Assert.Equal(1, server.GrantsDelivered);
+        Assert.Equal(1, server.GrantCalls);
+        Assert.Equal(0, server.GrantsDelivered);
+        server.CompleteDelayedGrant(ledger.IdempotencyKey);
         await dispatcher.ReconcileAsync(ledger.Id, "late");
         Assert.Equal(FulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
     }
@@ -186,44 +173,44 @@ public sealed class WebShopFulfillmentTests
     }
 
     /// <summary>
-    /// d. 明确拒绝：退避重投三次（5 / 30 / 120 秒）后转人工 retry-exhausted，AttemptCount 与 NextRetryAt 符合 FulfillmentOptions；
+    /// d. 发送前失败：退避重投三次（5 / 30 / 120 秒）后转人工 not-sent-exhausted，AttemptCount 与 NextRetryAt 符合 FulfillmentOptions；
     /// 回调本身应答成功；人工补发复位原意图恰再投一次。
     /// </summary>
     [Fact]
-    public async Task ExplicitRejection_BacksOffThreeTimes_ThenReviews_AndManualResendSettlesOnce()
+    public async Task PreSendFailure_BacksOffThreeTimes_ThenReviews_AndManualResendSettlesOnce()
     {
         var fixture = await Fixture.CreateAsync();
         try
         {
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
-            fixture.GameServer.NextBusinessCode = 1001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             var callback = ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)));
 
             Assert.Equal(0, ClientApiResultReader.Code(callback));
             var pending = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.Pending, pending.Status);
-            Assert.Equal(FulfillmentReasons.Rejected, pending.FailureReason);
+            Assert.Equal(FulfillmentReasons.NotSent, pending.FailureReason);
             Assert.Equal(1, pending.AttemptCount);
             Assert.Equal(fixture.Clock.UnixSeconds + 5, pending.NextRetryAt);
             Assert.Equal(FulfillmentOutcome.NotDue, (await fixture.Dispatcher.DeliverAsync(await fixture.OrderIdOf(orderId))).Outcome);
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker"));
 
-            foreach (var rejection in new[] { new Rejection(1002, 30), new Rejection(1003, 120), new Rejection(1004, 0) })
+            foreach (var backoff in new[] { 30, 120, 0 })
             {
                 fixture.Clock.AdvanceSeconds(fixture.Options.BackoffFor((await fixture.LedgerAsync()).AttemptCount));
-                fixture.GameServer.NextBusinessCode = rejection.Code;
+                fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
                 Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker"));
-                if (rejection.Backoff > 0)
+                if (backoff > 0)
                 {
                     var row = await fixture.LedgerAsync();
                     Assert.Equal(FulfillmentStatusEnum.Pending, row.Status);
-                    Assert.Equal(fixture.Clock.UnixSeconds + rejection.Backoff, row.NextRetryAt);
+                    Assert.Equal(fixture.Clock.UnixSeconds + backoff, row.NextRetryAt);
                 }
             }
 
             var exhausted = await fixture.LedgerAsync();
             Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-            Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
+            Assert.Equal(FulfillmentReasons.NotSentExhausted, exhausted.FailureReason);
             Assert.Equal(4, exhausted.AttemptCount);
             Assert.Null(exhausted.NextRetryAt);
             Assert.Equal(OrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
@@ -365,7 +352,7 @@ public sealed class WebShopFulfillmentTests
         try
         {
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
-            fixture.GameServer.NextBusinessCode = 1001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)))));
             if (mismatch == "role-deleted")
             {
@@ -494,11 +481,9 @@ public sealed class WebShopFulfillmentTests
         }
     }
 
-    /// <summary>明确拒绝重投序列中的一次：注入的业务码与期望的退避秒数（0 表示转人工）。</summary>
-    private sealed record Rejection(int Code, int Backoff);
 
     /// <summary>网页商城履约夹具：可控时钟、投递配置、假游戏服（可切换按键去重）与账本表；回调内联投递与后台领取共用同一投递器。</summary>
-    private sealed class Fixture : IDisposable
+    internal sealed class Fixture : IDisposable
     {
         private Fixture()
         {

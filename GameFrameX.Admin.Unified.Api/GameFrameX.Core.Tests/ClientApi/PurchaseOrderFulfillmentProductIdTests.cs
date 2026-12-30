@@ -89,19 +89,19 @@ public sealed class PurchaseOrderFulfillmentProductIdTests
     }
 
     [Fact]
-    public async Task RedeliveryAfterExplicitRejection_KeepsSameProductIdAndIdempotencyKey()
+    public async Task RedeliveryAfterPreSendFailure_KeepsSameProductIdAndIdempotencyKey()
     {
         using (var fixture = await PurchaseOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync(amountMinor: 600, productId: "100001");
             var key = FulfillmentKeys.Purchase(fixture.ApplicationId, order.OrderId);
-            fixture.GameServer.NextBusinessCode = 4001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
 
             await fixture.Dispatcher.DeliverAsync(order.Id);
 
             var rejected = await fixture.LedgerAsync(order);
             Assert.Equal(FulfillmentStatusEnum.Pending, rejected.Status);
-            Assert.Equal(FulfillmentReasons.Rejected, rejected.FailureReason);
+            Assert.Equal(FulfillmentReasons.NotSent, rejected.FailureReason);
             fixture.Clock.AdvanceSeconds(5);
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
 

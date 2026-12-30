@@ -116,7 +116,7 @@ public sealed class PurchaseOrderProcessTests
         }
     }
 
-    /// <summary>独立新单：四次明确拒绝转人工后，另一节点人工补发只换取一次投递并沿用原意图键。</summary>
+    /// <summary>独立新单：四次发送前失败转人工后，另一节点人工补发只换取一次投递并沿用原意图键。</summary>
     private static async Task VerifyManualRetryAsync(PurchaseOrderFulfillmentFixture fixture, FulfillmentDispatcher survivor)
     {
         var manual = await CreatePaidAsync(fixture, 600, "100001");
@@ -124,14 +124,14 @@ public sealed class PurchaseOrderProcessTests
         var before = fixture.GameServer.GrantCalls;
         for (var attempt = 1; attempt <= 4; attempt++)
         {
-            fixture.GameServer.NextBusinessCode = 4001;
+            fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("explicit-rejection"));
-            // 明确拒绝后的退避为 5 / 30 / 120 秒，推进到下一次允许投递的时刻。
+            // 发送前失败后的退避为 5 / 30 / 120 秒，推进到下一次允许投递的时刻。
             fixture.Clock.AdvanceSeconds(new[] { 5, 30, 120 }[Math.Min(attempt - 1, 2)]);
         }
         var exhausted = await fixture.LedgerAsync(manual);
         Assert.Equal(FulfillmentStatusEnum.Review, exhausted.Status);
-        Assert.Equal(FulfillmentReasons.RetryExhausted, exhausted.FailureReason);
+        Assert.Equal(FulfillmentReasons.NotSentExhausted, exhausted.FailureReason);
         Assert.Equal(before + 4, fixture.GameServer.GrantCalls);
         Assert.Equal(0, await survivor.DispatchDueAsync("node-b"));
         Assert.Equal(FulfillmentOutcome.Review, (await survivor.DeliverAsync(manual.Id)).Outcome);

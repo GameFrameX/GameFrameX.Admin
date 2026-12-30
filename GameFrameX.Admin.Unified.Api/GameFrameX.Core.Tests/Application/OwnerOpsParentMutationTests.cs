@@ -207,7 +207,7 @@ public sealed class OwnerOpsParentMutationTests
                 var db = fixture.Database.Db;
                 var a = await Parents(db, fixture.ApplicationA, remote.Url);
                 var shop = await Insert(db, new GameWebShopEntity { ApplicationId = fixture.ApplicationA, Name = "shop", ItemJson = "[]" });
-                // 关联订单：已认领未发货的网页商城订单，采购账本行「明确拒绝耗尽」转人工（可重投），等待人工补发。
+                // 关联订单：已认领未发货的网页商城订单，采购账本行「发送前失败耗尽」转人工（可重投），等待人工补发。
                 var paid = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop);
                 var order = paid.Order;
                 var ledger = paid.Ledger;
@@ -230,7 +230,7 @@ public sealed class OwnerOpsParentMutationTests
                     using (var success = await Redo(orderRow))
                     {
                         await Success(success);
-                        // 与账本页「重发」同一服务方法：明确拒绝耗尽的采购行复位重投恰一次，订单已发货、累充入账、失败单标记已补发。
+                        // 与账本页「重发」同一服务方法：发送前失败耗尽的采购行复位重投恰一次，订单已发货、累充入账、失败单标记已补发。
                         Assert.Equal(1, remote.Calls);
                         Assert.Equal(FulfillmentStatusEnum.Success, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(ledger.Id)).Status);
                         Assert.Equal(OrderStatusEnum.Shipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(order.Id)).Status);
@@ -318,8 +318,8 @@ public sealed class OwnerOpsParentMutationTests
         return JsonSerializer.Serialize(new { RewardsItem = new[] { new { Id = 1, Count = 1 } } });
     }
 
-    /// <summary>网页商城已认领未发货订单及其转人工的采购账本行（账本键沿用公开单号）；原因缺省为明确拒绝耗尽（可重传）。</summary>
-    private static async Task<PaidShopOrder> InsertPaidShopOrder(ISqlSugarClient db, long application, AreaAndRole parents, GameWebShopEntity shop, string reason = "retry-exhausted")
+    /// <summary>网页商城已认领未发货订单及其转人工的采购账本行（账本键沿用公开单号）；原因缺省为发送前失败耗尽（可重传）。</summary>
+    private static async Task<PaidShopOrder> InsertPaidShopOrder(ISqlSugarClient db, long application, AreaAndRole parents, GameWebShopEntity shop, string reason = "not-sent-exhausted")
     {
         var publicId = "shop-" + Guid.NewGuid().ToString("N");
         // PostgreSQL 上订单的分包列有正数 CHECK 与 (application_id, 分包) 组合外键：按应用登记一张真实分包。
@@ -578,7 +578,9 @@ public sealed class OwnerOpsParentMutationTests
 
     private static async Task<T> Insert<T>(ISqlSugarClient db, T entity) where T : class, new()
     {
-        foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
+        // 保留账本 NULL 历史，与首次创建的未投递行一致。
+        foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)
+                     && (typeof(T) != typeof(GameOrderFulfillmentEntity) || property.Name != nameof(GameOrderFulfillmentEntity.ConsumedNegativeReceipts))))
             { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
         await db.Insertable(entity).ExecuteCommandAsync(); return entity;
     }

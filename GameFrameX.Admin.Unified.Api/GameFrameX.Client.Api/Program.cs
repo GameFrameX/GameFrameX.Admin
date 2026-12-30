@@ -83,6 +83,7 @@ internal static class Program
         builder.Services.AddSingleton<LauncherOptions>(launcherOptions);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddHttpClient();
+        GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentClient.RegisterTransport(builder.Services);
         builder.Services.AddGameLoginProviders();
         builder.Services.AddScoped<GameSessionLogin>();
         builder.Services.AddScoped<GamePlayerService>();

@@ -6,7 +6,7 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 /// <summary>
 /// 账本行失败原因的封闭清单与再投判定（唯一事实来源）。<see cref="GameOrderFulfillmentEntity.FailureReason"/> 只允许取本清单的稳定码，
 /// 游戏服说明只进 <see cref="GameOrderFulfillmentEntity.ReceiverReceipt"/> 与日志。每个原因码按「请求是否可能已到达游戏服」归入三类：
-/// 可重投（请求从未发出，或游戏服明确拒绝且未发放）、只核对（结果不明）、不可操作（由退款流程或订单侧处理）。
+/// 可重投（请求从未发出）、只核对（结果不明）、不可操作（由退款流程或订单侧处理）。
 /// 在真实游戏服的按键幂等与回执查询（FUL-DERIVE-05）验证落地前，结果不明的行一律禁止再投，否则会双发。
 /// 后端谓词、账本页按钮可用性、i18n、spec 与 handbook 都从这份清单取值。
 /// </summary>
@@ -33,11 +33,17 @@ public static class FulfillmentReasons
     /// <summary>投递前置门失败：订单商品编号不是规范正整数，无法无损转换为数字游戏服协议的正 long ProductId，意图在占位时即落为待人工，请求从未发往游戏服。可重投（修正订单商品编号后）。</summary>
     public const string InvalidProductId = "invalid-product-id";
 
-    /// <summary>游戏服明确拒绝且未发放，处于退避重投中（Pending）。可重投。</summary>
+    /// <summary>旧版已解锁行，可能已经到账。</summary>
     public const string Rejected = "rejected";
 
-    /// <summary>游戏服明确拒绝且投递次数已达上限，转人工（Review）。可重投：人工补发只换取一次投递。</summary>
+    /// <summary>旧版耗尽行，无法证明每次尝试均未发送。</summary>
     public const string RetryExhausted = "retry-exhausted";
+
+    /// <summary>所有尝试都已证明未发出，等待退避。</summary>
+    public const string NotSent = "not-sent";
+
+    /// <summary>仅有未发送记录，自动重试耗尽。</summary>
+    public const string NotSentExhausted = "not-sent-exhausted";
 
     /// <summary>应答丢失、传输失败或回执未终局，结果不明（AwaitingReceipt）。只核对。</summary>
     public const string ReceiptUnconfirmed = "receipt-unconfirmed";
@@ -45,7 +51,7 @@ public static class FulfillmentReasons
     /// <summary>首次投递后超过核对时限仍未查到回执，结果不明（Review）。只核对。</summary>
     public const string Overdue = "overdue";
 
-    /// <summary>结果不明的行在核对阶段前置门失败（例如角色被删），仍无法确认是否已发放（Review）。只核对。</summary>
+    /// <summary>结果不明的行在核对阶段遇到否定回执、旧版重发资格或前置门失败，仍无法确认是否已发放（Review）。只核对。</summary>
     public const string OutcomeUnknown = "outcome-unknown";
 
     /// <summary>游戏服回执的订单号或意图键与账本行不符（Review）。只核对。</summary>
@@ -63,16 +69,16 @@ public static class FulfillmentReasons
     /// <summary>支付确认时订单币种为空，无法与渠道事实币种核对；订单未被认领，由订单侧补齐币种并经原渠道重发回调或作废。不可操作。</summary>
     public const string CurrencyMissing = "currency-missing";
 
-    /// <summary>待人工（Review）且允许人工补发的原因：投递前置门失败与明确拒绝耗尽。</summary>
+    /// <summary>待人工（Review）且允许人工补发的原因：投递前置门失败与未发送重试耗尽。</summary>
     public static readonly IReadOnlySet<string> RedeliverableReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        PaymentUnverified, TargetInvalid, GrantSpecInvalid, GrantSpecUnverified, OrderNotPaid, RefundStateChanged, InvalidProductId, RetryExhausted,
+        PaymentUnverified, TargetInvalid, GrantSpecInvalid, GrantSpecUnverified, OrderNotPaid, RefundStateChanged, InvalidProductId, NotSentExhausted,
     };
 
     /// <summary>待人工（Review）且结果不明、只允许核对的原因。</summary>
     public static readonly IReadOnlySet<string> ReconcileOnlyReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        Overdue, OutcomeUnknown, ReceiptMismatch,
+        Overdue, OutcomeUnknown, ReceiptMismatch, Rejected, RetryExhausted,
     };
 
     /// <summary>待人工（Review）且不可人工操作的原因。</summary>
@@ -87,7 +93,7 @@ public static class FulfillmentReasons
         /// <summary>已入账或已作废，人工动作幂等回放。</summary>
         Settled,
 
-        /// <summary>可重投：请求从未发出，或游戏服明确拒绝且未发放。</summary>
+        /// <summary>可重投：请求从未发出。</summary>
         Redeliverable,
 
         /// <summary>结果不明：请求可能已到达游戏服，只能核对回执，禁止再投。</summary>
@@ -99,7 +105,7 @@ public static class FulfillmentReasons
 
     /// <summary>
     /// 再投判定。只看账本事实：待核对与投递中一律只核对；待人工按原因码归类，未登记的原因按只核对处理（宁可少发不可双发）；
-    /// 发放意图只会由「尚未投递」或「明确拒绝后的退避」产生，可再投。
+    /// 只认可从未发送的尝试链。旧版否定解锁历史不得因升级、重启或时钟推进恢复投递资格。
     /// </summary>
     public static Disposition Classify(GameOrderFulfillmentEntity ledger)
     {
@@ -112,15 +118,23 @@ public static class FulfillmentReasons
             case FulfillmentStatusEnum.InFlight:
                 return Disposition.ReconcileOnly;
             case FulfillmentStatusEnum.Pending:
-                return Disposition.Redeliverable;
+                return HasOnlyUnsentAttempts(ledger) && ledger.FailureReason is not (Rejected or RetryExhausted)
+                    ? Disposition.Redeliverable : Disposition.ReconcileOnly;
             default:
                 var reason = ledger.FailureReason ?? string.Empty;
-                if (RedeliverableReviewReasons.Contains(reason))
+                if (RedeliverableReviewReasons.Contains(reason) && HasOnlyUnsentAttempts(ledger))
                 {
                     return Disposition.Redeliverable;
                 }
 
                 return BlockedReviewReasons.Contains(reason) ? Disposition.Blocked : Disposition.ReconcileOnly;
         }
+    }
+
+    // 未发送标记只能由本端发送前失败写入。旧行即使被人工复位过也不能依靠空原因重新取得资格。
+    private static bool HasOnlyUnsentAttempts(GameOrderFulfillmentEntity ledger)
+    {
+        return ledger.ConsumedNegativeReceipts == null &&
+            (ledger.AttemptCount == 0 || ledger.FailureReason is NotSent or NotSentExhausted);
     }
 }

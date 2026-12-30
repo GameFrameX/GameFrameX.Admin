@@ -54,6 +54,7 @@ public static class ProjectDependencyInjectionSetup
 
         // 发货投递器依赖 FulfillmentOptions：宿主在 Startup 以配置节显式注册；未显式注册的宿主（如测试宿主）回退到默认值。
         services.TryAddSingleton(new FulfillmentOptions());
+        FulfillmentClient.RegisterTransport(services);
 
         return services;
     }

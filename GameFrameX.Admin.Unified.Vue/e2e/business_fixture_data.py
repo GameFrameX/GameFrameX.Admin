@@ -63,7 +63,7 @@ WEB_SHOP_SIGN = 'isolated-webshop-sign'
 
 def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
     """Create a web-shop order in an isolated fixture: an unpaid order awaiting the gateway callback, or a paid order whose
-    purchase row went to manual review after four explicit rejections (status 8, reason retry-exhausted: resendable).
+    purchase row went to manual review after four pre-send failures (status 8, reason not-sent-exhausted: resendable).
     variant numbers the review order so several cases in one stack each get their own row (unique application + public id)."""
     if not review and not scenario:
         # 分包与分包支付配置：回调按分包验签（易支付 MD5，key 复用 web_shop_params.Sign）。
@@ -89,9 +89,9 @@ def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
         is_direct_purchase=scenario == 'channel', pay_channel='apple' if scenario == 'channel' else '网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
         provider_transaction_id=transaction, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     if review:
-        # 明确拒绝四次后转人工（可重投）：账本页「重发」复位原意图并立即投递一次。
+        # 发送前失败四次后转人工（可重投）：账本页「重发」复位原意图并立即投递一次。
         insert_row('game_order_fulfillment_entity', dict(id=941500906 if variant == 1 else 941500910 + variant - 2, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
-            account_id='941500202', amount=100, type=1, status=8, idempotency_key=f'purchase:{app}:{public_id}', failure_reason='retry-exhausted',
+            account_id='941500202', amount=100, type=1, status=8, idempotency_key=f'purchase:{app}:{public_id}', failure_reason='not-sent-exhausted',
             next_retry_at=None, attempt_count=4, first_attempt_at=1700000000, pay_channel='网页支付', provider_transaction_id=transaction,
             items_json='[]', is_deleted=0))
     return dict(order=order, orderId=public_id)

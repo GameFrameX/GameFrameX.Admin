@@ -170,17 +170,19 @@ const onResend = (row: any) => {
 
 // 退款：仅成功购买的账本可退（Purchase + Success）
 const canRefund = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase && row.status === FULFILLMENT_STATUS_VALUES.Success
-// 补发：只有「可重投」的待人工采购行允许复位原意图（投递前置门失败、明确拒绝耗尽），每次补发只换取一次投递；
+// 补发：只有「可重投」的待人工采购行允许复位原意图（投递前置门失败、未发送重试耗尽），每次补发只换取一次投递；
 // 结果不明的行禁止重投（后端对重发请求返回 70100004 兜底），按钮可用性与后端 FulfillmentReasons 清单同源。
+const hasUnsentHistory = (row: any) => Number(row.attemptCount) === 0 || row.failureReason === 'not-sent-exhausted'
 const canResend = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
-  row.status === FULFILLMENT_STATUS_VALUES.Review && FULFILLMENT_REASONS.redeliverable.includes(row.failureReason)
+  row.status === FULFILLMENT_STATUS_VALUES.Review && hasUnsentHistory(row) && FULFILLMENT_REASONS.redeliverable.includes(row.failureReason)
 // 补偿：订单已有成功或待人工的采购事实，且没有在途的发放时才允许另起独立补偿；服务端会再次校验
 const canCompensate = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
   [FULFILLMENT_STATUS_VALUES.Success, FULFILLMENT_STATUS_VALUES.Review].includes(row.status)
 // 核对：结果不明的行只按键查回执、绝不重投——待核对、投递中租约过期，以及超时未查到回执 / 回执不符 / 核对阶段前置门失败的待人工行
 const canReconcile = (row: any) => row.type === FULFILLMENT_TYPE_VALUES.Purchase &&
   ([FULFILLMENT_STATUS_VALUES.AwaitingReceipt, FULFILLMENT_STATUS_VALUES.InFlight].includes(row.status) ||
-    (row.status === FULFILLMENT_STATUS_VALUES.Review && FULFILLMENT_REASONS.reconcileOnly.includes(row.failureReason)))
+    (row.status === FULFILLMENT_STATUS_VALUES.Review && (FULFILLMENT_REASONS.reconcileOnly.includes(row.failureReason) ||
+      (!hasUnsentHistory(row) && FULFILLMENT_REASONS.redeliverable.includes(row.failureReason)))))
 // 失败原因显示稳定原因码的本地化文案；未登记的原因码原样显示
 const reasonLabel = (code: string) => {
   const key = FULFILLMENT_REASON_I18N_KEYS[code]
