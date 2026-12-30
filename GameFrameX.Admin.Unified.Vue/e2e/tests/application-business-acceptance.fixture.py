@@ -62,6 +62,24 @@ def command():
         print(json.dumps(snapshot(config)))
         return
     action = sys.argv[1]
+    if action in ('seed-ledgers', 'clear-ledgers'):
+        with database(config) as db:
+            for index, label in enumerate(('A', 'B')):
+                identifier = 941501701 + index
+                if action == 'clear-ledgers':
+                    db.execute('delete from game_order_fulfillment_entity where id=%s and idempotency_key=%s',
+                               [identifier, 'delivery-ledger-' + label])
+                    db.execute('delete from game_advertisement_reward_entity where id=%s and idempotency_key=%s',
+                               [identifier, 'reward-ledger-' + label])
+                    continue
+                common = dict(id=identifier, area_id=941500001 + index, is_deleted=False, created_time=1700000000)
+                insert(db, 'game_order_fulfillment_entity', dict(**common, application_id=int(config['applications'][label]),
+                    order_id=941500401 + index, player_id='941500102', account_id=str(941500201 + index),
+                    type=1, status=1, pay_channel='ledger', items_json='[]', idempotency_key='delivery-ledger-' + label))
+                insert(db, 'game_advertisement_reward_entity', dict(**common, package_id=941500801 + index,
+                    provider='TopOn', transaction_id='transaction-' + label, role_id='941500102',
+                    user_id=9007199254740992 + index, idempotency_key='reward-ledger-' + label))
+        return
     if action == 'seed-reconciliation':
         with database(config) as db:
             receipt = seed_reconciliation(lambda table, values: insert(db, table, values), int(config['applications']['B']))

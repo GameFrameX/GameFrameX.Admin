@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx-js-style';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -803,3 +804,73 @@ async function requery(page: Page) {
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await success(await listed);
 }
+
+test('账本导出仅包含当前应用的授权列并保留长标识', async ({ page }, info) => {
+  control('seed-ledgers');
+  try {
+    await page.goto('/#/login');
+    await page.locator('#login-account').fill(process.env.E2E_BUSINESS_OWNER!);
+    await page.locator('#login-password').fill(process.env.E2E_BUSINESS_OWNER_PASSWORD!);
+    const logged = response(page, 'systemAuth/login');
+    await page.locator('.login-submit').click();
+    expect((await (await logged).json()).code).toBe(0);
+    await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Business B');
+    await orders(page);
+    for (const [service, marker, count] of [['gameOrderFulfillment', 'delivery-ledger-', 13], ['gameAdvertisementReward', 'reward-ledger-', 12]] as const) {
+      const listed = response(page, service + '/page');
+      if (service === 'gameOrderFulfillment') {
+        await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+      } else {
+        // 广告奖励账本是隐藏路由，无侧栏菜单。
+        await page.goto('/#/clientDelivery/gameAdvertisementRewardEntity');
+      }
+      await success(await listed);
+      await expect(page.getByRole('row').filter({ hasText: marker + 'B' })).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: marker + 'A' })).toHaveCount(0);
+      const role = page.getByPlaceholder('请输入角色ID', { exact: true });
+      const search = page.getByRole('button', { name: /^(查询|搜索)$/ });
+      await role.fill('941500102');
+      const filtered = response(page, service + '/page');
+      await search.click();
+      await success(await filtered);
+      const button = page.getByRole('button', { name: '导出', exact: true });
+      await button.click();
+      await expect(page.locator('.p-confirmdialog')).toContainText('1000');
+      const exported = response(page, service + '/export');
+      const download = page.waitForEvent('download');
+      await confirm(page);
+      const result = await exported;
+      expect(result.status()).toBe(200);
+      expect(result.headers()['x-export-file-id']).toMatch(/^\d+$/);
+      const request = result.request().postDataJSON();
+      expect(request.columns).toHaveLength(count);
+      expect(request.query[service === 'gameOrderFulfillment' ? 'playerId' : 'roleId']).toBe('941500102');
+      const file = info.outputPath(service + '.xlsx');
+      await (await download).saveAs(file);
+      const workbook = XLSX.read(readFileSync(file), { type: 'buffer' });
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+      expect(rows[0]).toEqual(request.columns.map((column: { header: string }) => column.header));
+      expect(rows.flat()).toContain(marker + 'B');
+      expect(rows.flat()).not.toContain(marker + 'A');
+      if (service === 'gameAdvertisementReward') expect(rows.flat()).toContain('9007199254740993');
+      await shot(page, service + '-export');
+      await role.fill('941599999');
+      const empty = response(page, service + '/page');
+      await search.click();
+      await success(await empty);
+      await button.click();
+      const emptyExport = response(page, service + '/export');
+      await confirm(page);
+      expect((await emptyExport).status()).toBe(204);
+      await expect(page.getByText('没有数据可以导出', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: '深色模式', exact: true }).click();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(button).toBeInViewport();
+      await shot(page, service + '-compact');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.getByRole('button', { name: '深色模式', exact: true }).click();
+    }
+  } finally {
+    control('clear-ledgers');
+  }
+});
