@@ -124,6 +124,20 @@ public sealed class ThreeHostApiRoutingContractTests
         Assert.Equal(expectedTemplate, attribute.Template);
     }
 
+    [Fact]
+    public void Client_PlayerOrderSessionEntry_IsMinimalApiOnly_SignedRoutesStayMachineEntry()
+    {
+        // 玩家三接口（{Create,QueryOrder,ListPendingOrders}WithSession）只由 GameSessionLogin 以最小 API 映射；MVC 上没有任何
+        // *WithSession 动作，签名版三条因此不是会话入口的别名。运行时端点清单与旧路径 404 由 PublicCallbackLegacyRouteRejectionTests 钉住。
+        var mvcActions = typeof(GamePlayerOrderController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(method => method.IsDefined(typeof(HttpMethodAttribute), true))
+            .Select(method => method.Name)
+            .ToArray();
+        Assert.DoesNotContain(mvcActions, action => action.EndsWith("WithSession", StringComparison.Ordinal));
+        Assert.All(new[] { nameof(GamePlayerOrderController.Create), nameof(GamePlayerOrderController.QueryOrder), nameof(GamePlayerOrderController.ListPendingOrders) },
+            action => Assert.Contains(action, mvcActions));
+    }
+
     // ============ 信封成功语义三边一致（契约） ============
 
     [Fact]

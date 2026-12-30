@@ -71,3 +71,4 @@ GameFrameX.Admin.Unified.Vue/e2e/tests/e2e-integration-checks.e2e.ts	Tenant	D12 
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/Architecture/LegacyScopeResidualGuardTests.cs	AsTenant|ITenant|TenantTable|GameAppId|gameAppId|AppId|appId|app_id|tenant_|Tenant|tenant	D13 阻断测试自身（扫描正则与机制说明，文件名已按 R4 去 tenant）
 GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/Services/Auth/WeChatMiniGameLoginProvider.cs	AppId	微信小游戏原生 AppId 协议字段（WeChatMiniGameSettings.AppId 与会话存储键），D2.5 保留
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/GameSessionLoginTests.cs	appId	微信小游戏会话存储接口原生参数名（IWeChatMiniGameSessionStore），测试夹具按接口命名，D2.5 保留
+GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/GamePlayerOrderSessionTests.cs	AppId	微信小游戏原生 AppId 协议字段（WeChatMiniGameOptions.AppId 与建单请求 Order.AppId 线缆属性），会话入口鉴权矩阵夹具按契约命名，D2.5 保留
