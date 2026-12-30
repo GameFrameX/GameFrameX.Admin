@@ -333,6 +333,7 @@ public sealed class FulfillmentDispatcher
                 ItemsJson = itemsJson,
                 AttemptCount = row.AttemptCount + 1,
                 LastAttemptAt = now,
+                LastAttemptCompletedAt = 0,
                 LastAttemptLease = attemptLease,
                 FirstAttemptAt = row.FirstAttemptAt == 0 ? now : row.FirstAttemptAt,
                 Status = FulfillmentStatusEnum.InFlight,
@@ -354,7 +355,21 @@ public sealed class FulfillmentDispatcher
         var response = isRefund
             ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.RoleId, preparation.ProductId, preparation.Items), cancellationToken)
             : await _client.GrantAsync(preparation.Area!, await BuildGrantRequestAsync(ledger, order, preparation.RoleId, preparation.ProductId, preparation.Items), cancellationToken);
-        return await ApplyVerdictAsync(ledger, order, response, workerId, now, isRefund ? FulfillmentOperation.Revoke : FulfillmentOperation.Grant);
+
+        // 请求期间崩溃、失租或被接管时保留零值。查询不能替投递补记完成时间。
+        var completedAt = Now();
+        var recorded = await _db.Updateable<GameOrderFulfillmentEntity>()
+            .SetColumns(row => new GameOrderFulfillmentEntity { LastAttemptCompletedAt = completedAt })
+            .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId && row.LeaseUntil > completedAt
+                && row.Status == FulfillmentStatusEnum.InFlight && row.LastAttemptLease == attemptLease
+                && row.AttemptCount == ledger.AttemptCount && row.LastAttemptCompletedAt == 0)
+            .ExecuteCommandAsync();
+        if (recorded != 1)
+        {
+            return new FulfillmentResult(FulfillmentOutcome.Busy, "投递期间账本已变化");
+        }
+        ledger.LastAttemptCompletedAt = completedAt;
+        return await ApplyVerdictAsync(ledger, order, response, workerId, completedAt, isRefund ? FulfillmentOperation.Revoke : FulfillmentOperation.Grant);
     }
 
     /// <summary>
@@ -460,7 +475,9 @@ public sealed class FulfillmentDispatcher
             : JsonHelper.Deserialize<Dictionary<string, string>>(ledger.ConsumedNegativeReceipts);
         var attempt = $"{ledger.AttemptCount}:{ledger.LastAttemptLease}:";
         var valid = ledger.LastAttemptAt > 0 && ledger.AttemptCount > 0 && !string.IsNullOrWhiteSpace(ledger.LastAttemptLease)
-            && receipt.CommittedAt >= ledger.LastAttemptAt && receipt.ReceiptId.Length <= 256
+            && ledger.LastAttemptCompletedAt >= ledger.LastAttemptAt
+            && receipt.CommittedAt > ledger.LastAttemptCompletedAt && receipt.CommittedAt <= Now()
+            && receipt.ReceiptId.Length <= 256
             && history != null && history.Count < 64 && !history.ContainsKey(receipt.ReceiptId)
             && !history.Values.Any(value => value.StartsWith(attempt, StringComparison.Ordinal));
         if (!valid)
@@ -484,7 +501,7 @@ public sealed class FulfillmentDispatcher
             })
             .Where(row => row.Id == ledger.Id && row.LeaseOwner == workerId && row.LeaseUntil > currentTime
                 && row.Status == ledger.Status && row.AttemptCount == ledger.AttemptCount && row.LastAttemptLease == ledger.LastAttemptLease
-                && row.ConsumedNegativeReceipts == ledger.ConsumedNegativeReceipts)
+                && row.LastAttemptCompletedAt == ledger.LastAttemptCompletedAt && row.ConsumedNegativeReceipts == ledger.ConsumedNegativeReceipts)
             .ExecuteCommandAsync();
         if (changed != 1) { return new FulfillmentResult(FulfillmentOutcome.Busy, "核对期间账本已变化"); }
         return new FulfillmentResult(review ? FulfillmentOutcome.Review : FulfillmentOutcome.Rejected, "已核实本次未发放，允许一次重投");

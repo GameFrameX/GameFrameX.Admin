@@ -552,7 +552,7 @@ public sealed class CommerceApplicationIsolationTests
         }
     }
 
-    private static ClientApiTestDb Graph()
+    internal static ClientApiTestDb Graph()
     {
         var db = ClientApiTestDb.CreatePostgres();
         db.SeedApplication(OtherApplication, "commerce-other");
@@ -569,7 +569,7 @@ public sealed class CommerceApplicationIsolationTests
         return db;
     }
 
-    private static GamePlayerOrderController Pay(ClientApiTestDb db, long app, long package) =>
+    internal static GamePlayerOrderController Pay(ClientApiTestDb db, long app, long package) =>
         PlayerBusinessTestContext.Attach(CreatePayController(db), db, User, app, package);
 
     /// <summary>
@@ -628,7 +628,7 @@ public sealed class CommerceApplicationIsolationTests
         return result;
     }
 
-    private static string SeedReceiptOrder(ClientApiTestDb database, long packageId, int channel = 7)
+    internal static string SeedReceiptOrder(ClientApiTestDb database, long packageId, int channel = 7)
     {
         var own = packageId == OwnPackage;
         var order = database.SeedOrder(packageId, own ? 3001 : 3002, own ? 2001 : 2002, channel.ToString(),

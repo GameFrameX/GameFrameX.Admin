@@ -12,7 +12,7 @@ namespace GameFrameX.Client.Api.Services.PayVerification;
 
 /// <summary>
 /// 默认验真实现：按 PayChannel 取渠道 handler 调其 VerifyReceiptAsync（原生实现 Pay.Apple / Pay.Google）。
-/// <para> Apple 双形态路由：receiptData 形态（StoreKit 1）走 verifyReceipt 旧路径；
+/// <para> Apple 的 receiptData（StoreKit 1）缺少可信价格，拒绝确认；
 /// 仅 transactionId 形态（StoreKit 2）走 App Store Server API v2 新路径（前置 fail-closed 检查）。</para>
 /// <para>渠道不支持 / 支付配置未加载 / 必要凭证缺失 → Rejected（明确错误码拒绝，绝不静默放行）；
 /// 渠道验真失败（收据无效等）→ Pending（Rcode=7，可疑不记账）。</para>
@@ -80,9 +80,13 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         {
             if (!string.IsNullOrEmpty(request.ReceiptData))
             {
+                if (string.IsNullOrWhiteSpace(request.TransactionId))
+                {
+                    return GamePayVerifyResponse.Rejected("Apple 交易ID不能为空");
+                }
                 return GamePayVerifyResponse.Rejected("StoreKit 1 缺少可信实付金额与币种");
             }
-            else { if (!string.IsNullOrEmpty(request.TransactionId))
+            if (!string.IsNullOrWhiteSpace(request.TransactionId))
             {
                 // 新路径前置（fail-closed）：开关未启用 / Server API 凭证缺失即拒绝，绝不静默回退旧路径
                 if (optionSetting is not ApplePaymentOptionSetting appleSetting)
@@ -92,7 +96,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
 
                 if (!appleSetting.ApplePaymentUseServerApiV2)
                 {
-                    return GamePayVerifyResponse.Rejected("Apple Server API v2 验证未启用（ApplePaymentUseServerApiV2=false），请改用收据（receiptData）上报");
+                    return GamePayVerifyResponse.Rejected("Apple Server API v2 验证未启用（ApplePaymentUseServerApiV2=false）");
                 }
 
                 var missing = GetMissingServerApiCredentials(appleSetting);
@@ -114,8 +118,8 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             }
             else
             {
-                return GamePayVerifyResponse.Rejected("Apple 需提供收据数据（StoreKit 1 receiptData）或交易ID（StoreKit 2 transactionId）");
-            } }
+                return GamePayVerifyResponse.Rejected("Apple 交易ID不能为空");
+            }
         }
         else
         {

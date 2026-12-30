@@ -75,6 +75,8 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     /// <summary>
     /// 下一次核对应答「权威未发放」：final 且 granted=false 并回显意图摘要——只有这种回执才允许投递器解锁一次重发。
     /// </summary>
+    public string? NegativeReceiptId { get; set; }
+
     public long? NegativeCommittedAt { get; set; }
 
     public bool DenyNextGrant { get; set; }
@@ -149,7 +151,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                     {
                         ["granted"] = false,
                         ["final"] = true,
-                        ["receiptId"] = InvalidNegativeReceiptField == "receiptId" ? " " : $"denied-{key}",
+                        ["receiptId"] = InvalidNegativeReceiptField == "receiptId" ? " " : NegativeReceiptId ?? $"denied-{key}",
                         ["committedAt"] = InvalidNegativeReceiptField == "committedAt" ? 0 : NegativeCommittedAt ?? _clock.GetUtcNow().ToUnixTimeSeconds(),
                         ["orderId"] = orderId,
                         ["idempotencyKey"] = key,

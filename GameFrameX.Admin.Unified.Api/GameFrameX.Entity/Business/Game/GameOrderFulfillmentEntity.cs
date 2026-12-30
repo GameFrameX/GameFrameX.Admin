@@ -130,6 +130,10 @@ public class GameOrderFulfillmentEntity : EntityBasic
     [SugarColumn(ColumnDescription = "最近投递开始时刻", DefaultValue = "0")]
     public long LastAttemptAt { get; set; }
 
+    /// <summary>最近一次投递返回时刻（Unix 秒）。零表示未观测到完成，禁止据否定回执再投。</summary>
+    [SugarColumn(ColumnDescription = "最近投递完成时刻", DefaultValue = "0")]
+    public long LastAttemptCompletedAt { get; set; }
+
     /// <summary>最近一次投递租约的唯一标识，区别于可复用的工作进程名称。</summary>
     [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256, ColumnDescription = "最近投递租约标识")]
     public string? LastAttemptLease { get; set; }

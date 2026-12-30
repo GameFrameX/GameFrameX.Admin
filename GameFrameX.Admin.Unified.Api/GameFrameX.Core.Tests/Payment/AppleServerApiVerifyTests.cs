@@ -35,6 +35,78 @@ public sealed class AppleServerApiVerifyTests
     // ---------- Handler 层：Server API 新路径 ----------
 
     [Fact]
+    public async Task LegacyReceipt_LeavesOrderUnpaid_ThenSignedTransactionSettlesOnce()
+    {
+        const long package = 6001;
+        using (var database = CommerceApplicationIsolationTests.Graph())
+        using (var material = AppleJwsTestMaterial.Create())
+        using (var handler = new RecordingServerApiHandler())
+        {
+            var controller = CommerceApplicationIsolationTests.Pay(database, database.TestApplication.Id, package);
+            var orderId = CommerceApplicationIsolationTests.SeedReceiptOrder(database, package, 100);
+            await database.MainDb.Updateable<GameOrderEntity>()
+                .SetColumns(row => new GameOrderEntity { Currency = "USD", Amount = 990 })
+                .Where(row => row.OrderId == orderId).ExecuteCommandAsync();
+            handler.SetTransactionInfoResponse("t-271", material.Sign(MakePayload(productId: "9001")));
+            var verifier = new GamePayReceiptVerifier(new StubPaymentChannelFactory(new ApplePaymentHandler(), MakeSetting(material)),
+                new ClientApiTestHttpClientFactory(handler));
+            var request = new OrderReceiptVerificationRequest
+            {
+                UserId = 1001, PackageId = package, OrderId = orderId, PayChannel = 100,
+                TransactionId = "t-271", ProductId = "9001", ReceiptData = "legacy",
+            };
+            var rejected = await controller.Verify(request, verifier);
+            Assert.Equal(70400001, ClientApiResultReader.Code(ClientApiResultReader.Read(rejected)));
+            Assert.Empty(handler.RequestUrls);
+            Assert.Equal(OrderStatusEnum.Unpaid, database.MainDb.Queryable<GameOrderEntity>().Single().Status);
+            Assert.Empty(database.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
+            Assert.Empty(database.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+
+            request.ReceiptData = string.Empty;
+            Assert.Equal(0, (await controller.Verify(request, verifier)).Data!.Rcode);
+            Assert.Single(handler.RequestUrls);
+            Assert.Equal(OrderStatusEnum.Shipped, database.MainDb.Queryable<GameOrderEntity>().Single().Status);
+            var transaction = database.MainDb.Queryable<GameOrderChannelTransactionEntity>().Single();
+            Assert.Equal(990, transaction.AmountMinor);
+            Assert.Equal("USD", transaction.Currency);
+            Assert.Equal("t-271", transaction.ProviderTransactionId);
+            Assert.Equal(FulfillmentStatusEnum.Success, database.MainDb.Queryable<GameOrderFulfillmentEntity>().Single().Status);
+        }
+    }
+
+    [Fact]
+    public void RepeatedVerification_UsesLiveLeafKeys()
+    {
+        using (var material = AppleJwsTestMaterial.Create())
+        {
+            foreach (var transaction in new[] { "first", "second" })
+            {
+                var signed = material.Sign(MakePayload(transaction));
+                Assert.Contains(transaction, AppleJwsVerifier.VerifyAndDecode(signed, material.RootCertificatePem));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RepeatedServerCalls_UseLiveSigningKeys()
+    {
+        using (var material = AppleJwsTestMaterial.Create())
+        using (var handler = new RecordingServerApiHandler())
+        using (var client = new HttpClient(handler))
+        {
+            var setting = MakeSetting(material);
+            handler.SetTransactionInfoResponse("t-271", material.Sign(MakePayload()));
+            for (var iteration = 0; iteration < 2; iteration++)
+            {
+                var result = await new ApplePaymentHandler().VerifyReceiptAsync(
+                    MakeOrderEntity(), MakeTransactionData(), client, setting);
+                Assert.True(result.IsSuccess, result.ErrorMessage);
+            }
+            Assert.Equal(2, handler.RequestUrls.Count);
+        }
+    }
+
+    [Fact]
     public async Task ServerApi_TransactionIdForm_Succeeds_And_MapsUnifiedResult()
     {
         using (var material = AppleJwsTestMaterial.Create())
@@ -243,7 +315,10 @@ public sealed class AppleServerApiVerifyTests
                 ProductId = "gold.premium",
             });
 
-            Assert.Equal(GamePayVerifyState.Succeeded, result.State);
+            Assert.True(result.State == GamePayVerifyState.Succeeded, result.Message);
+            Assert.Equal(9.90m, result.PaidAmount);
+            Assert.Equal(990m, result.PaidAmount * 100);
+            Assert.Equal("USD", result.Currency);
             Assert.Equal("t-271", result.ProviderTransactionId);
             Assert.Equal("gold.premium", result.ProductId);
             using (var receipt = global::System.Text.Json.JsonDocument.Parse(result.ReceiptJson))
@@ -338,7 +413,7 @@ public sealed class AppleServerApiVerifyTests
             });
 
             Assert.Equal(GamePayVerifyState.Rejected, result.State);
-            Assert.Contains("或交易ID", result.Message);
+            Assert.Equal("Apple 交易ID不能为空", result.Message);
             Assert.Empty(handler.RequestUrls);
         }
     }
@@ -362,6 +437,7 @@ public sealed class AppleServerApiVerifyTests
             // 旧路径双必填校验保留：receiptData 形态仍要求 TransactionId
             Assert.Equal(GamePayVerifyState.Rejected, result.State);
             Assert.Equal("Apple 交易ID不能为空", result.Message);
+            Assert.Empty(handler.RequestUrls);
         }
     }
 
@@ -375,6 +451,7 @@ public sealed class AppleServerApiVerifyTests
             var client = new AppStoreServerApiClient(
                 MakeTestP8Key(), "key-271", "issuer-271", "com.gameframex.c271", ApplePayEnvironment.Sandbox, new HttpClient(handler, false));
 
+            client.CreateBearerToken();
             var token = client.CreateBearerToken();
             var jwt = new JsonWebTokenHandler().ReadJsonWebToken(token);
 
@@ -415,6 +492,7 @@ public sealed class AppleServerApiVerifyTests
             OfferIdentifier = "offer-271",
             Environment = environment,
             Storefront = "USA",
+            Price = 9900,
             Currency = "USD",
             SignedDate = 1717171718000,
         };

@@ -154,28 +154,33 @@ public static class AppleJwsVerifier
         // 4. 使用叶子证书公钥验证 JWS 签名
         try
         {
-            var ecdsa = leafCert.GetECDsaPublicKey();
-            if (ecdsa == null)
+            using (var ecdsa = leafCert.GetECDsaPublicKey())
             {
-                throw new SecurityException("Leaf certificate does not contain an ECDSA public key");
-            }
+                if (ecdsa == null)
+                {
+                    throw new SecurityException("Leaf certificate does not contain an ECDSA public key");
+                }
 
-            var securityKey = new ECDsaSecurityKey(ecdsa);
-            var parameters = new TokenValidationParameters
-            {
-                ValidateIssuer = false,
-                ValidateAudience = false,
-                ValidateLifetime = false,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = securityKey,
-            };
+                var securityKey = new ECDsaSecurityKey(ecdsa)
+                {
+                    CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false },
+                };
+                var parameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = false,
+                    ValidateAudience = false,
+                    ValidateLifetime = false,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = securityKey,
+                };
 
-            var handler = new JsonWebTokenHandler();
-            var result = handler.ValidateToken(jws, parameters);
+                var handler = new JsonWebTokenHandler();
+                var result = handler.ValidateToken(jws, parameters);
 
-            if (!result.IsValid)
-            {
-                throw new SecurityException("JWS signature verification failed", result.Exception);
+                if (!result.IsValid)
+                {
+                    throw new SecurityException("JWS signature verification failed", result.Exception);
+                }
             }
         }
         finally

@@ -204,7 +204,7 @@ def run():
                     self.end_headers()
                     receipt = receipts[body.get('idempotencyKey')]
                     if body.get('orderId') == 'Business webshop replay':
-                        receipt = dict(granted=False, final=True, committedAt=1700000000, receiptId='stale-denial',
+                        receipt = dict(granted=False, final=True, committedAt=1700000000, receiptId='different-denial',
                                        orderId=body['orderId'], idempotencyKey=body['idempotencyKey'], grantDigest=body['grantDigest'])
                     self.wfile.write(json.dumps({'code': 0, 'data': json.dumps(receipt)}).encode())
                     return
@@ -248,7 +248,9 @@ def run():
         host = ROOT.parent / 'GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/bin/Debug/net10.0'
         config['binarySha256'] = hashlib.sha256((host / 'GameFrameX.Application.dll').read_bytes()).hexdigest()
         env = dict(os.environ, GFX_SUPERADMIN_INITIAL_PASSWORD=password, GFX_DISABLE_SCHEDULE='1', ASPNETCORE_ENVIRONMENT='Development', DOTNET_PROCESSOR_COUNT='2', CORS_ORIGINS=config['ui'])
-        processes.append(subprocess.Popen(['dotnet', str(host / 'GameFrameX.Web.Api.dll'), '--DbType', 'PostgreSQL', '--ConnectionString', connection, '--urls', config['api']], cwd=host, env=env, stdout=(work / 'Web.private.log').open('w'), stderr=subprocess.STDOUT))
+        # 两个 API 宿主共用本栈临时签名配置，缺密钥时生产客户端会在发送前拒绝。
+        api_environment = dict(env, GAMEFRAMEX_GAME_HTTP_SIGN_SECRET=secrets.token_hex(32))
+        processes.append(subprocess.Popen(['dotnet', str(host / 'GameFrameX.Web.Api.dll'), '--DbType', 'PostgreSQL', '--ConnectionString', connection, '--urls', config['api']], cwd=host, env=api_environment, stdout=(work / 'Web.private.log').open('w'), stderr=subprocess.STDOUT))
         wait_port(processes[-1], api_port)
         config['token'] = lower(api(config, 'systemAuth/login', {'account': 'superadmin', 'password': password}))['accessToken']
         config['applications'] = {}
@@ -307,7 +309,7 @@ def run():
             client = ROOT.parent / 'GameFrameX.Admin.Unified.Api/GameFrameX.Client.Api/bin/Debug/net10.0'
             client_port = port()
             config['client'] = f'http://127.0.0.1:{client_port}'
-            processes.append(subprocess.Popen(['dotnet', str(client / 'GameFrameX.Client.Api.dll'), '--DbType', 'PostgreSQL', '--ConnectionString', connection, '--urls', config['client']], cwd=client, env=env, stdout=(work / 'Client.private.log').open('w'), stderr=subprocess.STDOUT))
+            processes.append(subprocess.Popen(['dotnet', str(client / 'GameFrameX.Client.Api.dll'), '--DbType', 'PostgreSQL', '--ConnectionString', connection, '--urls', config['client']], cwd=client, env=api_environment, stdout=(work / 'Client.private.log').open('w'), stderr=subprocess.STDOUT))
             wait_port(processes[-1], client_port)
         private.write_text(json.dumps(config))
         private.chmod(0o600)

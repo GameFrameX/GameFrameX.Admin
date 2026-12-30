@@ -111,7 +111,8 @@ def seed_webshop_unknown(insert_row, app, lost_ack, replay=False):
         provider_transaction_id='webshop-unknown-txn' + suffix, currency='CNY', is_sandbox=1, is_deleted=False, created_time=1700000000))
     insert_row('game_order_fulfillment_entity', dict(id=ledger, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
         account_id='941500202', amount=100, type=1, status=8, idempotency_key=key, failure_reason='overdue',
-        next_retry_at=None, attempt_count=2 if replay else 1, first_attempt_at=1700000000, last_attempt_at=1700000000,
+        next_retry_at=None, attempt_count=2 if replay else 1, first_attempt_at=1699999998, last_attempt_at=1700000000,
+        last_attempt_completed_at=1700000000,
         last_attempt_lease='99999999999999999999999999999999' if replay else None,
         consumed_negative_receipts='{"stale-denial":"1:88888888888888888888888888888888:1700000000"}' if replay else None,
         pay_channel='网页支付', provider_transaction_id='webshop-unknown-txn' + suffix,

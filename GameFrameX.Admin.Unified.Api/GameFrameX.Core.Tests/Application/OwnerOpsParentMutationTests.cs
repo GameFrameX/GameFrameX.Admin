@@ -17,6 +17,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using GameFrameX.Core.Tests.ClientApi;
 using Microsoft.Extensions.Logging;
 using SqlSugar;
 
@@ -32,6 +34,8 @@ public sealed class OwnerOpsParentMutationTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
+        public bool? UseSigningSection { get; init; }
+
         public Fixture(bool postgres) : base(postgres, "c411_owner_ops") { }
         public async Task Prepare()
         {
@@ -71,6 +75,17 @@ public sealed class OwnerOpsParentMutationTests
                     .SetColumns(row => row.Key == "authorizationProbe:createApplication")
                     .Where(row => row.Id == AuthorizationPipelineDatabase.CreateApplicationButton && row.Key == "application:add")
                     .ExecuteCommand(); }
+            if (UseSigningSection is bool useSection)
+            {
+                var key = useSection
+                    ? $"{FulfillmentOptions.SectionName}:{nameof(FulfillmentOptions.HttpSignSecret)}"
+                    : FulfillmentOptions.HttpSignSecretEnvironmentVariable;
+                var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [key] = FulfillmentTestOptions.SignSecret,
+                }).Build();
+                services.AddSingleton(FulfillmentOptions.FromConfiguration(configuration));
+            }
             services.AddHttpClient();
             services.AddScoped<IOnlineServerEndpointResolver, OnlineServerEndpointResolver>();
             services.AddHttpClient<IOnlineServerClient, OnlineServerClient>();
@@ -182,7 +197,8 @@ public sealed class OwnerOpsParentMutationTests
     [InlineData(true)]
     public async Task AuthorizedShopRedo_ResendsThroughLedgerOnce_AndRejectsRepeatedOrUnlinkedRequests(bool postgres)
     {
-        var fixture = new Fixture(postgres);
+        // 两组数据均使用独占 PostgreSQL。第二组覆盖显式配置节，第一组覆盖环境变量回退。
+        var fixture = new Fixture(true) { UseSigningSection = postgres };
         try
         {
             await fixture.Prepare();

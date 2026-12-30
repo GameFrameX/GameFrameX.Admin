@@ -18,6 +18,37 @@ public sealed class WebShopFulfillmentTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task RoundFive_WebShopDifferentReceiptFromSameSecondCannotUnlock(bool deduplicate)
+    {
+        using (var fixture = await Fixture.CreateAsync(deduplicate))
+        {
+            var order = await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db);
+            var server = fixture.GameServer;
+            server.FailNext();
+            await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(order.OrderId));
+            var ledger = await fixture.LedgerAsync();
+            server.NextNotGrantedFinal = true;
+            await fixture.Dispatcher.ReconcileAsync(ledger.Id, "same");
+            await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal(1, server.GrantCalls);
+            fixture.Clock.AdvanceSeconds(1);
+            server.NextNotGrantedFinal = true;
+            await fixture.Dispatcher.ReconcileAsync(ledger.Id, "later");
+            server.DropNextAckAfterPersist = true;
+            await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
+            server.NextNotGrantedFinal = true;
+            server.NegativeReceiptId = "different";
+            await fixture.Dispatcher.ReconcileAsync(ledger.Id, "replay");
+            await fixture.Dispatcher.RetryManuallyAsync(ledger.Id);
+            Assert.Equal((2, 1), (server.GrantCalls, server.GrantsDelivered));
+            Assert.Equal(ledger.IdempotencyKey, Assert.Single(server.SeenKeys.Distinct()));
+            Assert.Equal(FulfillmentReasons.OutcomeUnknown, (await fixture.LedgerAsync()).FailureReason);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task OnlyFinalNegativeReceipt_AllowsOneRedelivery(bool deduplicate)
     {
         using var fixture = await Fixture.CreateAsync(deduplicate);
@@ -58,6 +89,7 @@ public sealed class WebShopFulfillmentTests
         await dispatcher.ReconcileAsync(ledger.Id, "stale");
         await dispatcher.RetryManuallyAsync(ledger.Id);
         Assert.Equal(1, server.GrantCalls);
+        fixture.Clock.AdvanceSeconds(1);
         server.NegativeCommittedAt = null;
         server.NextNotGrantedFinal = true;
         await Task.WhenAll(FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.ReconcileAsync(ledger.Id, "first")),
@@ -67,7 +99,8 @@ public sealed class WebShopFulfillmentTests
             FulfillmentTestDatabase.SeparateRequestAsync(() => dispatcher.RetryManuallyAsync(ledger.Id))));
         Assert.Equal(2, server.GrantCalls);
         Assert.Equal(1, server.GrantsDelivered);
-        // 已到账但应答丢失，重放同一否定回执不能再次解锁。
+        // 编号已消费，即使时间更新也不得再次解锁。
+        fixture.Clock.AdvanceSeconds(1);
         server.NextNotGrantedFinal = true;
         using var fresh = fixture.Db.MainDb.CopyNew();
         var persisted = await fresh.Queryable<GameOrderFulfillmentEntity>().SingleAsync(row => row.Id == ledger.Id);

@@ -763,7 +763,12 @@ public sealed class AppStoreServerApiClient
                 TokenType = "JWT",
             };
 
-            var securityKey = new ECDsaSecurityKey(prvKey) { KeyId = _keyId, };
+            var securityKey = new ECDsaSecurityKey(prvKey)
+            {
+                KeyId = _keyId,
+                // 私钥仅存活于本次调用，缓存签名提供者会跨调用引用已释放的句柄。
+                CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false },
+            };
 
             securityDescriptor.SigningCredentials = new SigningCredentials(securityKey, SecurityAlgorithms.EcdsaSha256);
 
