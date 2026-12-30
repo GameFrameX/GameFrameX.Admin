@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { test, expect } from '@playwright/test';
 import { SUPERADMIN_ROOTS, SUPERADMIN_STATE, signIn, shot, selectTestApplication, expectOverview } from './helpers';
 import { renderedMenuGroups } from './module-coverage';
@@ -5,7 +6,7 @@ import { createTestApplication, findAccountId, grantTestApplicationAdministrator
 
 test('sign in as superadmin', async ({ page }) => {
   isolatedAdminOrigin();
-  const pendingApplications = page.waitForResponse(response => response.url().includes('/api/application/myList'));
+  const pendingApplications = waitForApiResponse(page, 'application/myList');
   await signIn(page, process.env.E2E_SUPERADMIN_ACCOUNT ?? 'superadmin', process.env.E2E_SUPERADMIN_PASSWORD ?? '123456');
   const initialApplications = await (await pendingApplications).json();
   expect(initialApplications.code).toBe(0);

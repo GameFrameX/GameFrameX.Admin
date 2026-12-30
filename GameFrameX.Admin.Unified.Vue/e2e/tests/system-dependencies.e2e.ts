@@ -1,7 +1,9 @@
+import { verifySignatureUpload } from './signature';
+import { waitForApiResponse } from './api-response';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
 import { readField } from './admin-stack';
-import { anonPage, navigateByMenu, shot, signIn, superadminPage, userMenuButton } from './helpers';
+import { anonPage, navigateByMenu, shot, signIn, superadminPage, expectOverview } from './helpers';
 
 // 密码重置和重新登录使用同一临时口令，测试报告通过显式截图留证。
 test.use({ trace: 'off' });
@@ -11,14 +13,6 @@ const button = (scope: Page | Locator, name: string) => scope.getByRole('button'
 const tableRow = (scope: Page | Locator, text: string) => scope.locator('.p-datatable-tbody tr').filter({ hasText: text });
 const confirmation = (page: Page) => page.locator('.p-confirmdialog:visible');
 
-function responseFor(page: Page, path: string, method = 'POST', matches?: (response: Response) => boolean) {
-  return page.waitForResponse(response =>
-    new URL(response.url()).pathname === `/api/${path}`
-    && response.request().method() === method
-    && (!matches || matches(response)),
-  );
-}
-
 async function success(response: Response): Promise<unknown> {
   expect(response.ok(), new URL(response.url()).pathname).toBe(true);
   const body: unknown = await response.json();
@@ -27,7 +21,7 @@ async function success(response: Response): Promise<unknown> {
 }
 
 async function submit(page: Page, path: string, scope = visibleDialog(page)) {
-  const [result] = await Promise.all([responseFor(page, path), button(scope, '确定').click()]);
+  const [result] = await Promise.all([waitForApiResponse(page, path), button(scope, '确定').click()]);
   const data = await success(result);
   return { data, payload: result.request().postDataJSON() as unknown };
 }
@@ -51,7 +45,7 @@ test('字典类型隔离子项，同一类型刷新后读回修改值', async ({
     };
     const findType = async (code: string) => {
       await page.locator('.search-form').getByPlaceholder('字典编码').fill(code);
-      const response = responseFor(page, 'globalDictionaryType/page', 'POST',
+      const response = waitForApiResponse(page, 'globalDictionaryType/page', 'POST',
         record => readField(record.request().postDataJSON(), 'code') === code);
       await button(page.locator('.search-form'), '查询').click();
       const items = readField(await success(await response), 'items') as unknown[];
@@ -60,7 +54,7 @@ test('字典类型隔离子项，同一类型刷新后读回修改值', async ({
       return String(id);
     };
     const openValues = async (code: string, id: string) => {
-      const response = responseFor(page, 'globalDictionaryData/page');
+      const response = waitForApiResponse(page, 'globalDictionaryData/page');
       await button(tableRow(page, code), '字典值列表').click();
       const result = await response;
       expect(String(readField(result.request().postDataJSON(), 'dictionaryTypeId'))).toBe(id);
@@ -105,27 +99,27 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
   const account = `gfxuser${marker}`;
   await page.goto('/');
   await navigateByMenu(page, '角色管理', '系统');
-  const catalog = responseFor(page, 'globalMenu/loginMenuTree', 'GET', r => new URL(r.url()).searchParams.get('roleUsage') === '0');
+  const catalog = waitForApiResponse(page, 'globalMenu/loginMenuTree', 'GET', r => new URL(r.url()).searchParams.get('roleUsage') === '0');
   await button(page, '新增').click();
   await success(await catalog);
   await visibleDialog(page).getByPlaceholder('角色名称').fill(roleName);
   await visibleDialog(page).getByPlaceholder('角色编码').fill(`gfx_role_${marker}`);
   const systemRoles = visibleDialog(page).getByRole('treeitem', { name: '角色管理', exact: true });
   await systemRoles.getByText('角色菜单列表', { exact: true }).click();
-  const visitLog = visibleDialog(page).getByRole('treeitem', { name: 'globalLogVisit:page', exact: true });
-  await visitLog.locator('.p-tree-node-label').getByText('globalLogVisit:page', { exact: true }).click();
+  const visitLog = visibleDialog(page).getByRole('treeitem', { name: '查询访问日志', exact: true });
+  await visitLog.locator('.p-tree-node-label').getByText('查询访问日志', { exact: true }).click();
   const created = await submit(page, 'role/add');
   const selected = (readField(created.payload, 'menuIdList') as unknown[]).map(String);
   expect(selected.length).toBeGreaterThan(1);
   await expect(visibleDialog(page)).toBeHidden();
   await page.getByPlaceholder('角色名称').fill(roleName);
-  const searchRole = responseFor(page, 'role/page', 'POST',
+  const searchRole = waitForApiResponse(page, 'role/page', 'POST',
     record => readField(record.request().postDataJSON(), 'name') === roleName);
   await button(page, '查询').click();
   await success(await searchRole);
   const roleRow = tableRow(page, roleName);
   await expect(roleRow).toBeVisible();
-  const roleMenus = responseFor(page, 'role/ownMenuList', 'GET');
+  const roleMenus = waitForApiResponse(page, 'role/ownMenuList', 'GET');
   const [menuResponse] = await Promise.all([roleMenus, button(roleRow, '编辑').click()]);
   const grants = (await success(menuResponse) as unknown[]).map(String);
   expect(grants.length).toBeGreaterThan(1);
@@ -150,7 +144,7 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
 
   const findAccount = async () => {
     await page.locator('label:has-text("账号")').locator('..').locator('input').fill(account);
-    const response = responseFor(page, 'user/page', 'POST',
+    const response = waitForApiResponse(page, 'user/page', 'POST',
       record => readField(record.request().postDataJSON(), 'account') === account);
     await button(page, '查询').click();
     const items = readField(await success(await response), 'items') as unknown[];
@@ -175,7 +169,7 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
   expect(typeof password).toBe('string');
 
   const switchStatus = async (enabled: boolean) => {
-    const response = responseFor(page, 'user/setStatus');
+    const response = waitForApiResponse(page, 'user/setStatus');
     await userRow.getByRole('switch').click();
     const result = await response;
     expect(readField(result.request().postDataJSON(), 'isEnabled')).toBe(enabled);
@@ -189,7 +183,7 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
     await restricted.goto('/#/login');
     await restricted.locator('#login-account').fill(account);
     await restricted.locator('#login-password').fill(String(password));
-    const login = responseFor(restricted, 'systemAuth/login');
+    const login = waitForApiResponse(restricted, 'systemAuth/login');
     await restricted.locator('.login-submit').click();
     expect(readField(await (await login).json(), 'code')).not.toBe(0);
     await expect(restricted).toHaveURL(/#\/login/);
@@ -198,7 +192,7 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
 
     await switchStatus(true);
     await signIn(restricted, account, String(password));
-    const visits = responseFor(restricted, 'globalLogVisit/page');
+    const visits = waitForApiResponse(restricted, 'globalLogVisit/page');
     await navigateByMenu(restricted, '全局审计', '审计');
     await success(await visits);
     await expect(restricted.locator('.p-datatable')).toBeVisible();
@@ -214,7 +208,7 @@ test('角色授权正确回显，账号停用后可查回并重新启用', async
 
 test('默认存储配置用于文件上传，预览与下载读回原文件', async ({ page }, testInfo) => {
   await page.goto('/');
-  const storage = responseFor(page, 'objectStorageConfig/page');
+  const storage = waitForApiResponse(page, 'objectStorageConfig/page');
   await navigateByMenu(page, '对象存储配置', '系统');
   const configurations = readField(await success(await storage), 'items') as unknown[];
   const local = configurations.find(row => readField(row, 'provider') === 'local' && readField(row, 'isEnabled') === true);
@@ -223,8 +217,8 @@ test('默认存储配置用于文件上传，预览与下载读回原文件', as
   const storageRow = tableRow(page, String(configId));
   await expect(storageRow).toContainText('默认本地存储');
 
-  const configDetail = responseFor(page, 'objectStorageConfig/detail', 'GET');
-  const configSchema = responseFor(page, 'objectStorageConfig/schema', 'GET');
+  const configDetail = waitForApiResponse(page, 'objectStorageConfig/detail', 'GET');
+  const configSchema = waitForApiResponse(page, 'objectStorageConfig/schema', 'GET');
   await button(storageRow, '编辑').click();
   const detailResponse = await configDetail;
   expect(new URL(detailResponse.url()).searchParams.get('id')).toBe(String(configId));
@@ -236,7 +230,7 @@ test('默认存储配置用于文件上传，预览与下载读回原文件', as
   await shot(page, 'storage-config-edit-readback');
   await button(visibleDialog(page), '取消').click();
 
-  const connection = responseFor(page, 'objectStorageConfig/testConnection', 'GET');
+  const connection = waitForApiResponse(page, 'objectStorageConfig/testConnection', 'GET');
   await button(storageRow, '测试连接').click();
   const connectionResponse = await connection;
   expect(new URL(connectionResponse.url()).searchParams.get('id')).toBe(String(configId));
@@ -258,14 +252,14 @@ test('默认存储配置用于文件上传，预览与下载读回原文件', as
   await expect(visibleDialog(page)).toBeHidden();
   await page.reload();
   await page.getByPlaceholder('文件名称').fill(fileName);
-  const listing = responseFor(page, 'file/page', 'POST',
+  const listing = waitForApiResponse(page, 'file/page', 'POST',
     record => readField(record.request().postDataJSON(), 'fileName') === fileName);
   await button(page, '查询').click();
   const files = readField(await success(await listing), 'items') as unknown[];
   expect(files).toHaveLength(1);
   expect(String(readField(files[0], 'storageConfigId'))).toBe(String(configId));
   const fileRow = tableRow(page, fileName);
-  const preview = responseFor(page, 'file/downloadFile');
+  const preview = waitForApiResponse(page, 'file/downloadFile');
   await button(fileRow, '预览').click();
   const previewResponse = await preview;
   expect(previewResponse.ok()).toBe(true);
@@ -277,7 +271,7 @@ test('默认存储配置用于文件上传，预览与下载读回原文件', as
   await shot(page, 'stored-file-preview');
   await button(visibleDialog(page), '关闭').click();
 
-  const response = responseFor(page, 'file/downloadFile');
+  const response = waitForApiResponse(page, 'file/downloadFile');
   const download = page.waitForEvent('download');
   await button(fileRow, '下载').click();
   expect((await response).ok()).toBe(true);
@@ -293,17 +287,8 @@ test('超管上传签名后刷新仍能显示原图', async ({ browser }) => {
   const page = await superadminPage(browser);
   try {
     await page.goto('/');
-    await userMenuButton(page).click();
-    await page.locator('.p-menu-overlay').getByText('个人中心', { exact: true }).click();
-    await expect(page).toHaveURL(/#\/system\/userCenter/);
-    const upload = responseFor(page, 'file/uploadSignature');
-    await page.locator('.sys-userCenter-container input[type=file][accept=".png"]').setInputFiles('e2e/tests/fixtures/signature-source.png');
-    await success(await upload);
-    const image = page.locator('.image-signature img');
-    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
-    await page.reload();
-    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
-    await shot(page, 'superadmin-signature-after-reload');
+    await expectOverview(page);
+    await verifySignatureUpload(page, 'superadmin-signature-upload', 'superadmin-signature-after-reload');
   } finally {
     await page.context().close();
   }
@@ -314,14 +299,14 @@ test('验证码开关保存后影响新登录页，关闭后撤下验证码', as
   const loginPage = await anonPage(browser);
   try {
     await page.goto('/');
-    const detail = responseFor(page, 'platformCaptchaConfig/detail');
+    const detail = waitForApiResponse(page, 'platformCaptchaConfig/detail');
     await navigateByMenu(page, '图形验证码配置', '系统');
     await success(await detail);
     const enabled = page.locator('.platform-captcha-config-container').getByRole('switch').first();
     const initial = await enabled.isChecked();
     const setEnabled = async (value: boolean) => {
       if (await enabled.isChecked() !== value) await enabled.click();
-      const response = responseFor(page, 'platformCaptchaConfig/update');
+      const response = waitForApiResponse(page, 'platformCaptchaConfig/update');
       await button(page, '保存').click();
       const result = await response;
       await success(result);
@@ -330,8 +315,8 @@ test('验证码开关保存后影响新登录页，关闭后撤下验证码', as
       else await expect(enabled).not.toBeChecked();
     };
     const checkLogin = async (value: boolean) => {
-      const config = responseFor(loginPage, 'systemAuth/loginConfig', 'GET');
-      const captcha = value ? responseFor(loginPage, 'systemAuth/captcha', 'GET') : undefined;
+      const config = waitForApiResponse(loginPage, 'systemAuth/loginConfig', 'GET');
+      const captcha = value ? waitForApiResponse(loginPage, 'systemAuth/captcha', 'GET') : undefined;
       if (loginPage.url().includes('#/login')) await loginPage.reload();
       else await loginPage.goto('/#/login');
       expect(readField(await success(await config), 'captchaEnabled')).toBe(value);
@@ -383,14 +368,14 @@ test('文件管理按应用与平台动作分别上传，批量与 Base64 保留
       });
       await visibleDialog(current).locator('input[type=file]').setInputFiles(files);
       await expect(visibleDialog(current)).toContainText(files[0].name);
-      const [response] = await Promise.all([responseFor(current, 'file/' + action), button(visibleDialog(current), '确定').click()]);
+      const [response] = await Promise.all([waitForApiResponse(current, 'file/' + action), button(visibleDialog(current), '确定').click()]);
       const result = await success(response);
       const rows = Array.isArray(result) ? result : [result];
       expect(rows.map(row => readField(row, 'fileName'))).toEqual(files.map(file => file.name.slice(0, -4)));
       await expect(visibleDialog(current)).toBeHidden();
     }
     await page.getByPlaceholder('文件名称').fill(marker);
-    const listing = responseFor(page, 'file/page');
+    const listing = waitForApiResponse(page, 'file/page');
     await button(page, '查询').click();
     expect(readField(await success(await listing), 'total')).toBe(3);
     await expect(page.locator('.p-datatable-tbody tr').filter({hasText: marker})).toHaveCount(3);

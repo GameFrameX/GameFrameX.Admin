@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
 import { anonPage, navigateByMenu, openPlatformJobs, shot, superadminPage } from './helpers';
 import { pageServerSelector, selectServerOption } from './server-selection';
@@ -341,7 +342,7 @@ async function assertProviderMarkers(dialog: Locator, response: Response) {
 test('广告、支付和对象存储按真实字段定义显示必填星标', async ({ page }) => {
   await page.goto('/');
   await navigateByMenu(page, '广告回调验签', 'C 端交付');
-  let response = page.waitForResponse(result => new URL(result.url()).pathname === '/api/advertisementCallbackConfig/schema');
+  let response = waitForApiResponse(page, 'advertisementCallbackConfig/schema', 'GET');
   await page.getByRole('button', { name: '新增', exact: true }).click();
   let dialog = formDialog(page);
   await assertProviderMarkers(dialog, await response);
@@ -351,15 +352,15 @@ test('广告、支付和对象存储按真实字段定义显示必填星标', as
   await navigateByMenu(page, '支付配置', 'C 端交付');
   await page.getByRole('button', { name: '新增', exact: true }).click();
   dialog = formDialog(page);
-  await dialog.getByRole('combobox').first().click();
-  response = page.waitForResponse(result => new URL(result.url()).pathname === '/api/gamePaymentConfig/schema');
+  await dialog.getByRole('combobox', { name: '请选择支付渠道', exact: true }).click();
+  response = waitForApiResponse(page, 'gamePaymentConfig/schema', 'GET');
   await page.getByRole('option').first().click();
   await assertProviderMarkers(dialog, await response);
   await shot(page, 'payment-provider-required-fields');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
 
   await navigateByMenu(page, '对象存储配置', '系统');
-  response = page.waitForResponse(result => new URL(result.url()).pathname === '/api/objectStorageConfig/schema');
+  response = waitForApiResponse(page, 'objectStorageConfig/schema', 'GET');
   await page.locator('.p-datatable-tbody tr').filter({ hasText: '默认本地存储' })
     .getByRole('button', { name: '编辑', exact: true }).click();
   dialog = formDialog(page);
@@ -371,10 +372,8 @@ test('广告、支付和对象存储按真实字段定义显示必填星标', as
   await page.getByRole('button', { name: '新增', exact: true }).click();
   dialog = formDialog(page);
   await dialog.getByRole('combobox').first().click();
-  response = page.waitForResponse(result => {
-    const url = new URL(result.url());
-    return url.pathname === '/api/objectStorageConfig/schema' && url.searchParams.get('provider') === 'qiniu';
-  });
+  response = waitForApiResponse(page, 'objectStorageConfig/schema', 'GET',
+    result => new URL(result.url()).searchParams.get('provider') === 'qiniu');
   await page.getByRole('option', { name: /七牛|Qiniu/i }).click();
   await assertProviderMarkers(dialog, await response);
   await shot(page, 'object-storage-cloud-provider-required-fields');

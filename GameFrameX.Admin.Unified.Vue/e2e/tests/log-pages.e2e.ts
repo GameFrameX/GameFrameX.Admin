@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { test, expect } from '@playwright/test';
 import { shot, navigateApplicationAudit, expectOverview } from './helpers';
 
@@ -48,7 +49,7 @@ test('操作日志导出可下载 Excel 工作簿', async ({page}, testInfo) => 
   await expectOverview(page);
   await navigateApplicationAudit(page, '操作日志');
   await expect(page.locator('.p-datatable-tbody')).toContainText('admin');
-  const response = page.waitForResponse(value => value.url().includes('/api/logOperation/export'));
+  const response = waitForApiResponse(page, 'logOperation/export');
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: /导出/}).click();
   expect((await response).ok()).toBe(true);

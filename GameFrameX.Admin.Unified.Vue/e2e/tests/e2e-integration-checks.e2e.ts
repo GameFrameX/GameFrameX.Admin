@@ -1,3 +1,5 @@
+import { test as anonymousTest } from './anonymous';
+import { waitForApiResponse } from './api-response';
 import { readField } from './admin-stack';
 import { pageServerSelector, selectServerOption } from './server-selection';
 import { createHmac, createHash } from 'node:crypto';
@@ -16,9 +18,7 @@ const FIXTURE_PACKAGE_A = { id: Number(process.env.E2E_PACKAGE_A_ID), label: 'co
 const FIXTURE_PACKAGE_B = { id: Number(process.env.E2E_PACKAGE_B_ID), label: 'com.e2e.pkg.beta' };
 
 // —— (a) 登录页没有租户字段，admin 与超管都能通过表单登录 ——
-test('a 登录表单无租户字段且双身份表单登录', async ({ browser }) => {
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-  const page = await context.newPage();
+anonymousTest('a 登录表单无租户字段且双身份表单登录', async ({ page }) => {
   await page.goto('/#/login');
   await expect(page.locator('#login-account')).toBeVisible();
   await expect(page.locator('#login-password')).toBeVisible();
@@ -40,7 +40,6 @@ test('a 登录表单无租户字段且双身份表单登录', async ({ browser }
   await selectTestApplication(page);
   await expectOverview(page);
   await shot(page, 'c406-a-superadmin-landed');
-  await context.close();
 });
 
 // —— (c) 改名后的 8 个页面经真实菜单打开、请求改名后的接口、表格渲染 ——
@@ -239,7 +238,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
       await expect(page.getByText(packageName, { exact: true }).first()).toBeVisible();
     }
   }
-  const loaded = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/page') && r.ok());
+  const loaded = waitForApiResponse(page, 'gamePaymentConfig/page', 'POST', response => response.ok());
   await navigateByMenu(page, '支付配置', 'C 端交付');
   await expect(page).toHaveURL(/#\/clientDelivery\/gamePaymentConfigEntity/);
   await expect(page.locator('.p-datatable')).toBeVisible();
@@ -269,7 +268,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   await page.waitForTimeout(300);
   await shot(page, 'c424-payment-dialog');
   await checkPaymentWidths(page, 'c424-payment-dialog', '.p-dialog:visible');
-  const created = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/add') && r.ok());
+  const created = waitForApiResponse(page, 'gamePaymentConfig/add', 'POST', response => response.ok());
   await page.locator('.p-dialog-footer button', { hasText: '确定' }).first().click();
   await expect(paymentDialog).toBeHidden({ timeout: 20_000 });
   await expect(page.locator('.p-datatable-tbody tr:not(:has-text("暂无数据"))').first()).toBeVisible({ timeout: 20_000 });
@@ -302,7 +301,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   await checkPaymentWidths(page, 'c424-payment-matrix', '.payment-matrix');
   await page.keyboard.press('Escape');
   await expect(matrix).toBeHidden();
-  const detail = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/detail') && r.ok());
+  const detail = waitForApiResponse(page, 'gamePaymentConfig/detail', 'GET', response => response.ok());
   await page.locator('.p-datatable-tbody tr').first().getByText('编辑', {exact: true}).click();
   const metadata = (await (await detail).json()).data;
   expect(readField(metadata, 'configJson')).toMatch(/^\*+$/);
@@ -319,7 +318,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   if (process.env.E2E_C424_ROLE_FIXTURES) {
     await page.getByRole('button', { name: '新增' }).first().click();
     await paymentDialog.getByRole('combobox').nth(1).click();
-    const schema = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/schema') && r.ok());
+    const schema = waitForApiResponse(page, 'gamePaymentConfig/schema', 'GET', response => response.ok());
     await page.getByRole('option', { name: '微信小游戏', exact: true }).click();
     await schema;
     const secrets = paymentDialog.locator('input[type="password"]:visible');
@@ -335,7 +334,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
     };
     await fillMini('one');
     await shot(page, 'c424-mini-credentials');
-    const saved = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/add') && r.ok());
+    const saved = waitForApiResponse(page, 'gamePaymentConfig/add', 'POST', response => response.ok());
     await submit.click();
     expect(JSON.stringify(await (await saved).json())).not.toContain('test-secret');
     await expect(paymentDialog).toBeHidden();
@@ -344,7 +343,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
     await expect(paymentDialog).toContainText('V1');
     await expect(secrets.first()).toHaveValue('');
     await fillMini('two');
-    const updated = page.waitForResponse(r => r.url().includes('/gamePaymentConfig/update') && r.ok());
+    const updated = waitForApiResponse(page, 'gamePaymentConfig/update', 'POST', response => response.ok());
     await submit.click();
     await updated;
     await expect(paymentDialog).toBeHidden();
@@ -450,17 +449,14 @@ test('g Hub 机器通道 HMAC 鉴权与旧租户头被忽略', async ({ page }) 
 });
 
 // 引导仅建立平台身份，业务根集合须经正式成员授权和显式选择验证。
-test('h 显式授权业务管理员选择应用后九根齐全', async ({ browser }) => {
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-  const page = await context.newPage();
+anonymousTest('h 显式授权业务管理员选择应用后九根齐全', async ({ page }) => {
   // setup 通过应用成员页面显式授予本应用管理员模板，不依赖 seed 默认应用。
   await signIn(page, process.env.E2E_ACCOUNT ?? 'admin', process.env.E2E_PASSWORD ?? '123456');
   await selectTestApplication(page);
   await expectOverview(page);
   expect((await renderedMenuGroups(page)).map(group => group.group)).toEqual([...ADMIN_ROOTS]);
   await shot(page, 'c406-h-bootstrap-admin-first-login-nine-roots');
-  await context.storageState({ path: ADMIN_STATE });
-  await context.close();
+  await page.context().storageState({ path: ADMIN_STATE });
 });
 
 // 清理夹具分包上遗留的广告回调配置（历史失败运行的残留），保证唯一约束可重跑
@@ -616,7 +612,7 @@ test('j 广告回调跨包密钥被拒且缺分包 404', async ({ page, request 
 paymentTest('C424 游戏订单按来源分包汇总，在明暗主题保留数字对齐', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
-  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrder/summary') && r.ok());
+  const pending = waitForApiResponse(page, 'gameOrder/summary', 'POST', response => response.ok());
   await navigateByMenu(page, '游戏订单', '商业化');
   const summary = (await (await pending).json()).data;
   const rows = readField(summary, 'packageBreakdown') as unknown[];
@@ -657,7 +653,7 @@ paymentTest('C424 窄屏从抽屉菜单进入游戏订单', async ({ page }) => 
   const drawer = page.locator('.mobile-menu-drawer');
   await expect(drawer).toBeVisible();
   await shot(page, 'c424-menu-768');
-  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrder/page') && r.ok());
+  const pending = waitForApiResponse(page, 'gameOrder/page', 'POST', response => response.ok());
   await navigateByMenu(page, '游戏订单', '商业化');
   const orders = page.locator('.gameOrderEntity-container');
   const result = await (await pending).json();
@@ -674,7 +670,7 @@ paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) 
   test.skip(!process.env.E2E_C424_ROLE_FIXTURES, '需同一区服两个角色 C424-visible 和 C424-release，分别为沙盒与正式');
   await page.goto('/');
   await expectOverview(page);
-  const pending = page.waitForResponse(r => r.url().includes('/api/gameRole/page') && r.ok());
+  const pending = waitForApiResponse(page, 'gameRole/page', 'POST', response => response.ok());
   await navigateByMenu(page, '游戏角色', '玩家');
   const result = (await (await pending).json()).data;
   const items = readField(result, 'items') as unknown[];
@@ -694,14 +690,14 @@ paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) 
 paymentTest('游戏订单和权益发货账本只展示允许的写入入口', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
-  const orders = page.waitForResponse(response => response.url().endsWith('/api/gameOrder/page'));
+  const orders = waitForApiResponse(page, 'gameOrder/page');
   await navigateByMenu(page, '游戏订单', '商业化');
   expect((await (await orders).json()).code).toBe(0);
   const orderPage = page.locator('.gameOrderEntity-container');
   await expect(orderPage).toBeVisible();
   await expect(orderPage.getByRole('button', { name: /新增|创建订单/ })).toHaveCount(0);
 
-  const ledger = page.waitForResponse(response => response.url().endsWith('/api/gameOrderFulfillment/page'));
+  const ledger = waitForApiResponse(page, 'gameOrderFulfillment/page');
   await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
   const result = await (await ledger).json();
   expect(result.code).toBe(0);
@@ -718,7 +714,7 @@ paymentTest('C424 权益发货仅重试耗尽后允许重发，未知只核对',
   await page.goto('/');
   await expectOverview(page);
   await navigateByMenu(page, '游戏订单', '商业化');
-  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrderFulfillment/page'));
+  const pending = waitForApiResponse(page, 'gameOrderFulfillment/page');
   await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
   const listed = await pending;
   expect(listed.status(), listed.request().postData() ?? '').toBe(200);
@@ -748,7 +744,7 @@ paymentTest('C424 分包整包继承须确认删除自有配置，取消不写�
   test.skip(!process.env.E2E_C424_MATRIX_FIXTURES, '需隔离母包和冲突子包');
   await page.goto('/');
   await expectOverview(page);
-  const loaded = page.waitForResponse(r => r.url().includes('/gameAppPackage/page') && r.ok());
+  const loaded = waitForApiResponse(page, 'gameAppPackage/page', 'POST', response => response.ok());
   await navigateByMenu(page, '分包管理', 'C 端交付');
   await loaded;
   await page.getByRole('textbox', { name: '包名', exact: true }).fill('c424.conflict');
@@ -803,7 +799,7 @@ paymentTest('C424 切换应用丢弃游戏订单迟到响应', async ({ page }) 
   } finally {
     release();
   }
-  const pending = page.waitForResponse(r => r.url().includes('/api/gameOrder/page') && r.ok()
+  const pending = waitForApiResponse(page, 'gameOrder/page', 'POST', r => r.ok()
     && r.request().headers()['x-application-id'] !== original);
   await navigateByMenu(page, '游戏订单', '商业化');
   const current = await pending;

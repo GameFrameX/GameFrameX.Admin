@@ -1,13 +1,14 @@
+import { waitForApiResponse, expectApiSuccess } from './api-response';
 import * as XLSX from 'xlsx-js-style';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test, expect, type APIResponse, type Page, type Response } from '@playwright/test';
+import { expect, type APIResponse, type Page, type Response } from '@playwright/test';
+import { test, type CreateAnonymousPage } from './anonymous';
 import { readField } from './admin-stack';
-import { navigateByMenu, renderedMenuLeaves, shot } from './helpers';
+import { navigateByMenu, renderedMenuLeaves, shot, signIn, selectTestApplication } from './helpers';
 
-test.use({ storageState: { cookies: [], origins: [] } });
 test.setTimeout(90_000);
 
 const pageApis = new WeakMap<Page, { path: string; status: number; application?: string }[]>();
@@ -38,34 +39,36 @@ interface Snapshot {
   webshopNotify: { status: number; body: string } | null;
 }
 const snapshot = (): Snapshot => JSON.parse(control('snapshot'));
-function response(page: Page, path: string) {
-  return page.waitForResponse(value => new URL(value.url()).pathname.toLowerCase() === `/api/${path}`.toLowerCase(), { timeout: 15_000 });
+function response(page: Page, path: string, method = 'POST') {
+  return waitForApiResponse(page, path, method, undefined, 15_000);
 }
 async function success(value: Response) {
-  expect(value.status()).toBe(200);
-  expect((await value.json()).code).toBe(0);
+  await expectApiSuccess(value);
   expect(value.request().headers()['x-application-id']).toMatch(/^\d+$/);
   await test.info().attach('page-api', { body: JSON.stringify({ path: new URL(value.url()).pathname, status: value.status(), application: value.request().headers()['x-application-id'] }), contentType: 'application/json' });
 }
-async function login(page: Page, application: 'A' | 'B') {
-  expect(process.env.E2E_BUSINESS_PRIVATE, '必须运行同前缀 fixture 创建独占栈，禁止复用现有服务').toBeTruthy();
-  await page.goto('/#/login');
-  await page.locator('#login-account').fill(process.env.E2E_BUSINESS_ACCOUNT!);
-  await page.locator('#login-password').fill(process.env.E2E_BUSINESS_PASSWORD!);
-  const pending = response(page, 'systemAuth/login');
-  await page.locator('.login-submit').click();
-  expect((await (await pending).json()).code).toBe(0);
-  await select(page, application);
-}
-async function select(page: Page, application: 'A' | 'B') {
-  const selector = page.getByRole('combobox', { name: '选择应用', exact: true });
-  await expect(selector).toBeVisible();
-  await selector.click();
-  const buttons = response(page, 'globalMenu/ownButtonPermList');
-  await page.getByRole('option', { name: `Business ${application}`, exact: true }).click();
-  await success(await buttons);
-  await expect(selector).toContainText(`Business ${application}`);
-  await expect(selector).toBeEnabled();
+async function selectBusinessApplication(page: Page, application: 'A' | 'B', identity?: 'operator' | 'owner') {
+  // 默认应用的按钮权限在登录时已经加载。只取本次操作范围内最后一份权限响应。
+  const permissions: Response[] = [];
+  const capture = (value: Response) => {
+    if (value.request().method() === 'GET' && new URL(value.url()).pathname === '/api/globalMenu/ownButtonPermList') {
+      permissions.push(value);
+    }
+  };
+  page.on('response', capture);
+  try {
+    if (identity) {
+      expect(process.env.E2E_BUSINESS_PRIVATE, '必须运行同前缀 fixture 创建独占栈，禁止复用现有服务').toBeTruthy();
+      const account = identity === 'owner' ? process.env.E2E_BUSINESS_OWNER : process.env.E2E_BUSINESS_ACCOUNT;
+      const password = identity === 'owner' ? process.env.E2E_BUSINESS_OWNER_PASSWORD : process.env.E2E_BUSINESS_PASSWORD;
+      await signIn(page, account!, password!, 'application');
+    }
+    await selectTestApplication(page, `Business ${application}`);
+    expect(permissions.length, '本次登录或切换必须加载应用按钮权限').toBeGreaterThan(0);
+    await success(permissions[permissions.length - 1]);
+  } finally {
+    page.off('response', capture);
+  }
 }
 async function mail(page: Page) {
   const pending = response(page, 'gameMail/page');
@@ -86,17 +89,10 @@ async function orders(page: Page) {
   await expect(page.getByRole('row').filter({ hasText: 'Business order B' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Business order A' })).toHaveCount(0);
 }
-async function withMembershipOwner(browser: import('@playwright/test').Browser, run: (revoke: (role: string) => Promise<void>) => Promise<void>) {
-  const context = await browser.newContext({ baseURL: process.env.E2E_APP_URL, storageState: { cookies: [], origins: [] } });
+async function withMembershipOwner(createAnonymousPage: CreateAnonymousPage, run: (revoke: (role: string) => Promise<void>) => Promise<void>) {
+  const owner = await createAnonymousPage();
   try {
-    const owner = await context.newPage();
-    await owner.goto('/#/login');
-    await owner.locator('#login-account').fill(process.env.E2E_BUSINESS_OWNER!);
-    await owner.locator('#login-password').fill(process.env.E2E_BUSINESS_OWNER_PASSWORD!);
-    const logged = response(owner, 'systemAuth/login');
-    await owner.locator('.login-submit').click();
-    expect((await (await logged).json()).code).toBe(0);
-    await select(owner, 'B');
+    await selectBusinessApplication(owner, 'B', 'owner');
     const row = owner.getByRole('row').filter({ hasText: process.env.E2E_BUSINESS_ACCOUNT! });
     await run(async roleName => {
       await navigateByMenu(owner, '应用成员', '系统');
@@ -105,19 +101,18 @@ async function withMembershipOwner(browser: import('@playwright/test').Browser, 
       const refreshed = response(owner, 'application/myList');
       await confirm(owner);
       const result = await revoked;
-      expect(result.status()).toBe(200);
-      expect((await result.json()).code).toBe(0);
+      await expectApiSuccess(result);
       expect((await refreshed).status()).toBe(200);
       await expect(owner.getByRole('combobox', { name: '选择应用', exact: true })).toBeEnabled();
       await shot(owner, 'member-role-revoked');
     });
   } finally {
-    await context.close();
+    await owner.context().close();
   }
 }
 
-async function revokeInSecondSession(browser: import('@playwright/test').Browser, roleName: string) {
-  await withMembershipOwner(browser, revoke => revoke(roleName));
+async function revokeInSecondSession(createAnonymousPage: CreateAnonymousPage, roleName: string) {
+  await withMembershipOwner(createAnonymousPage, revoke => revoke(roleName));
 }
 
 async function confirm(page: Page) {
@@ -147,8 +142,8 @@ async function detailBoundary(page: Page, detail: Response, application: 'A' | '
     expect(forbidden.status()).toBe(403);
     expect((await forbidden.json()).code).toBe(20100004);
     await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).last().click();
-    await select(page, application === 'A' ? 'B' : 'A');
-    await select(page, application);
+    await selectBusinessApplication(page, application === 'A' ? 'B' : 'A');
+    await selectBusinessApplication(page, application);
     if (application === 'A') await mail(page);
     else await orders(page);
     await expect(page.getByRole('button', { name: '详情', exact: true })).toHaveCount(0);
@@ -190,14 +185,14 @@ with ZipFile(sys.argv[1]) as workbook:
 
 test('业务矩阵：同一账号 A 仅邮件，B 仅订单，切换后无残留菜单和危险按钮', async ({ page }) => {
   const initial = snapshot();
-  await login(page, 'A');
+  await selectBusinessApplication(page, 'A', 'operator');
   expect(await renderedMenuLeaves(page)).not.toContain('游戏订单');
   expect((await renderedMenuLeaves(page)).filter(title => /收入|营收/.test(title))).toEqual([]);
   await mail(page);
   await expect(page.getByRole('row').filter({ hasText: 'Business mail A' }).getByRole('button', { name: '发送', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
   await shot(page, 'A-mail-only');
-  await select(page, 'B');
+  await selectBusinessApplication(page, 'B');
   expect(await renderedMenuLeaves(page)).not.toContain('邮件');
   await orders(page);
   await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
@@ -207,10 +202,10 @@ test('业务矩阵：同一账号 A 仅邮件，B 仅订单，切换后无残留
 });
 
 test('邮件查看含详情：无删除权限仍应可通过真实行按钮打开详情', async ({ page }) => {
-  await login(page, 'A');
+  await selectBusinessApplication(page, 'A', 'operator');
   await mail(page);
   await shot(page, 'A-mail-detail-permission');
-  const detailResp = response(page, 'gameMail/detail');
+  const detailResp = response(page, 'gameMail/detail', 'GET');
   const row = page.getByRole('row').filter({ hasText: 'Business mail A' });
   await row.getByRole('button', { name: '详情', exact: true }).click();
   const detail = await detailResp;
@@ -225,7 +220,7 @@ test('邮件查看含详情：无删除权限仍应可通过真实行按钮打�
 });
 
 test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不占发送权', async ({ page }) => {
-  await login(page, 'A');
+  await selectBusinessApplication(page, 'A', 'operator');
   await mail(page);
   const before = snapshot();
   const sent = response(page, 'gameMail/send');
@@ -238,7 +233,7 @@ test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不
   expect(delivered.deliveries.filter(row => row.path === '/A/game/api/post_mail')).toEqual([{ path: '/A/game/api/post_mail', roles: [941500101], title: 'Business mail A' }]);
   await shot(page, 'A-mail-sent');
   const originalUrl = page.url();
-  const refreshed = response(page, 'globalMenu/ownButtonPermList');
+  const refreshed = response(page, 'globalMenu/ownButtonPermList', 'GET');
   const refused = response(page, 'gameMail/send');
   await page.getByRole('row').filter({ hasText: 'Business cross recipient' }).getByRole('button', { name: '发送', exact: true }).click();
   await confirm(page);
@@ -266,10 +261,10 @@ test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不
 });
 
 test('B 仅订单查看：表格与详情不依赖区服管理、渠道或平台动作', async ({ page }) => {
-  await login(page, 'B');
+  await selectBusinessApplication(page, 'B', 'operator');
   await orders(page);
   await shot(page, 'B-order-table');
-  const pending = response(page, 'gameOrder/detail');
+  const pending = response(page, 'gameOrder/detail', 'GET');
   await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '详情', exact: true }).click();
   const detail = await pending;
   await success(detail);
@@ -285,7 +280,7 @@ test('B 仅订单查看：表格与详情不依赖区服管理、渠道或平台
 test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游戏服收件', async ({ page }) => {
   control('grant', 'send');
   try {
-    await login(page, 'B');
+    await selectBusinessApplication(page, 'B', 'operator');
     await orders(page);
     await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
     const initial = snapshot();
@@ -322,11 +317,11 @@ test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游
   }
 });
 
-test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话发货仍成功', async ({ page, browser }) => {
+test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话发货仍成功', async ({ page, createAnonymousPage }) => {
   control('grant', 'export');
   control('grant', 'send');
   try {
-    await login(page, 'B');
+    await selectBusinessApplication(page, 'B', 'operator');
     await orders(page);
     await shot(page, 'B-export-granted');
     const download = page.waitForEvent('download');
@@ -365,7 +360,7 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     expect(legacyBefore.status()).toBe(200);
     expect(await legacyBefore.text()).toBe('order\r\nHistorical Business order B\r\n');
     await rejectedFile(await page.request.get(new URL(`/Export/gameOrder/${exportFileId}.xlsx`, downloadUrl).href), 404);
-    await revokeInSecondSession(browser, 'business_export');
+    await revokeInSecondSession(createAnonymousPage, 'business_export');
     const rejected = [];
     for (const [url, status] of [[downloadUrl, 403], [legacyUrl, 403], [staticUrl, 404]] as const) {
       rejected.push(await rejectedFile(await page.request.get(url, { headers }), status));
@@ -373,7 +368,7 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     const legacyFileRoute = new URL('/api/file/downloadFile', exportResp.url()).href;
     rejected.push(await rejectedFile(await page.request.post(legacyFileRoute, { headers, data: { id: legacy.id } }), 403));
     const originalUrl = page.url();
-    const refreshed = response(page, 'globalMenu/loginMenuTree');
+    const refreshed = response(page, 'globalMenu/loginMenuTree', 'GET');
     const listed = response(page, 'gameOrder/page');
     await page.getByRole('button', { name: '查询', exact: true }).click();
     const legal = await listed;
@@ -418,17 +413,17 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
 });
 
 for (const first of ['business_order', 'business_export'] as const) {
-  test(`B 连续撤权：先撤 ${first}，按钮与菜单按第二次提交重新同步`, async ({ page, browser }) => {
+  test(`B 连续撤权：先撤 ${first}，按钮与菜单按第二次提交重新同步`, async ({ page, createAnonymousPage }) => {
     control('grant', 'orderPage');
     control('grant', 'send');
     control('grant', 'export');
     const events: { path: string; version: string; status: number }[] = [];
     try {
-      await login(page, 'B');
+      await selectBusinessApplication(page, 'B', 'operator');
       await orders(page);
       const row = page.getByRole('row').filter({ hasText: 'Business order B' });
       await expect(page.getByRole('button', { name: '导出', exact: true })).toBeVisible();
-      const details = response(page, 'gameOrder/detail');
+      const details = response(page, 'gameOrder/detail', 'GET');
       await row.getByRole('button', { name: '详情', exact: true }).click();
       const detail = await details;
       await success(detail);
@@ -437,7 +432,7 @@ for (const first of ['business_order', 'business_export'] as const) {
         const path = new URL(res.url()).pathname.toLowerCase();
         if (path.startsWith('/api/')) events.push({ path, status: res.status(), version: res.headers()['x-authorization-version'] || '' });
       });
-      await withMembershipOwner(browser, async revoke => {
+      await withMembershipOwner(createAnonymousPage, async revoke => {
         await revoke(first);
         // 只延后菜单请求的发起，按钮与菜单仍分别读取真实宿主返回的授权快照。
         let menuRequested!: () => void;
@@ -492,18 +487,18 @@ for (const first of ['business_order', 'business_export'] as const) {
 }
 
 for (const closeFirst of [false, true]) {
-  test(`B 详情撤权：${closeFirst ? '手动关闭详情后' : '详情仍打开时'}首个合法列表同步按钮、详情和选择器`, async ({ page, browser }) => {
+  test(`B 详情撤权：${closeFirst ? '手动关闭详情后' : '详情仍打开时'}首个合法列表同步按钮、详情和选择器`, async ({ page, createAnonymousPage }) => {
   control('grant', 'orderPage');
   try {
-    await login(page, 'B');
+    await selectBusinessApplication(page, 'B', 'operator');
     await orders(page);
     const row = page.getByRole('row').filter({ hasText: 'Business order B' });
-    const detail = response(page, 'gameOrder/detail');
+    const detail = response(page, 'gameOrder/detail', 'GET');
     await row.getByRole('button', { name: '详情', exact: true }).click();
     const detailResult = await detail;
     await success(detailResult);
     await expect(page.getByRole('dialog')).toBeVisible();
-    await revokeInSecondSession(browser, 'business_order');
+    await revokeInSecondSession(createAnonymousPage, 'business_order');
     if (closeFirst) await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).last().click();
     const listed = response(page, 'gameOrder/page');
     // 模态详情遮住后台列表；触发同一已挂载查询按钮的原生点击，保留抽屉直至授权刷新。
@@ -519,7 +514,7 @@ for (const closeFirst of [false, true]) {
     const denied = await page.request.get(detailResult.url(), { headers: sessionHeaders(detailResult) });
     expect(denied.status()).toBe(403);
     expect((await denied.json()).data).toBeNull();
-    await select(page, 'A');
+    await selectBusinessApplication(page, 'A');
     await mail(page);
     await expect(page.getByRole('row').filter({ hasText: 'Business mail A' }).getByRole('button', { name: '详情', exact: true })).toBeVisible();
   } finally {
@@ -533,7 +528,7 @@ test('运营员从权益发货账本核对未知采购并保持零新发放', as
   control('grant', 'reconcile');
   try {
     const before = snapshot();
-    await login(page, 'B');
+    await selectBusinessApplication(page, 'B', 'operator');
     await orders(page);
     control('seed-reconciliation');
     const listed = response(page, 'gameOrderFulfillment/page');
@@ -566,7 +561,7 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
   test.skip(process.env.E2E_BUSINESS_CLIENT_API !== '1', '需独占栈启动 Client.Api（E2E_BUSINESS_CLIENT_API=1）承接真实回调');
   control('grant', 'reconcile');
   try {
-    await login(page, 'B');
+    await selectBusinessApplication(page, 'B', 'operator');
     const before = snapshot();
     const grants = (state: Snapshot) => state.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item').length;
     expect(before.fulfillments.filter(row => row.order_id === 941500406 || row.order_id === 941500407)).toEqual([]);
@@ -642,7 +637,7 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
 test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => {
   control('grant', 'reconcile');
   try {
-    await login(page, 'B');
+    await selectBusinessApplication(page, 'B', 'operator');
     const before = snapshot();
     const grants = (state: Snapshot) => state.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item').length;
     control('seed-webshop-unknown', 'replay');
@@ -696,7 +691,7 @@ test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => 
 test('结果不明禁止再投：overdue 行在账本页只能核对、重发接口被 70100004 拒绝且不改状态，核对后结算一次；未发送重试耗尽的行重发恰一次（无去重替身）', async ({ page }) => {
   control('grant', 'reconcile');
   try {
-    await login(page, 'B');
+    await selectBusinessApplication(page, 'B', 'operator');
     const before = snapshot();
     const grants = (state: Snapshot) => state.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item').length;
     // 丢回执的那次发放直接打到替身（无去重：记录收件并保存回执）；账本行是 overdue（只核对）。
@@ -806,12 +801,7 @@ async function requery(page: Page) {
 }
 
 async function loginBusinessOwner(page: Page) {
-  await page.goto('/#/login');
-  await page.locator('#login-account').fill(process.env.E2E_BUSINESS_OWNER!);
-  await page.locator('#login-password').fill(process.env.E2E_BUSINESS_OWNER_PASSWORD!);
-  const logged = response(page, 'systemAuth/login');
-  await page.locator('.login-submit').click();
-  expect((await (await logged).json()).code).toBe(0);
+  await signIn(page, process.env.E2E_BUSINESS_OWNER!, process.env.E2E_BUSINESS_OWNER_PASSWORD!, 'application');
   await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Business B');
 }
 

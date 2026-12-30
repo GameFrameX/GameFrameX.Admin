@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
-import { navigateByMenu, shot } from './helpers';
-
-test.use({ storageState: { cookies: [], origins: [] } });
+import { waitForApiResponse } from './api-response';
+import { expect } from '@playwright/test';
+import { test } from './anonymous';
+import { navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 
 // 与实际前端响应转换一致；透传的 Foundation 信封保留 DTO 的 PascalCase 字段。
 const dataOf = (body: { data: Record<string, unknown> }) => Object.fromEntries(Object.entries(body.data).map(([key, value]) => [key[0].toLowerCase() + key.slice(1), value]));
@@ -11,19 +11,12 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   const applicationId = process.env.E2E_OPERATIONS_APPLICATION_ID!;
   const visible = process.env.E2E_OPERATIONS_VISIBLE_MARKER!;
   const hidden = process.env.E2E_OPERATIONS_HIDDEN_MARKER!;
-  await page.context().setExtraHTTPHeaders({ 'X-Application-Id': applicationId });
-  await page.goto('/#/login');
-  await page.locator('#login-account').fill(process.env.E2E_ACCOUNT!);
-  await page.locator('#login-password').fill(process.env.E2E_PASSWORD!);
-  const login = page.waitForResponse(response => response.url().includes('/api/systemAuth/login') && response.request().method() === 'POST');
-  await page.locator('.login-submit').click();
-  expect((await (await login).json()).code).toBe(0);
-  await expect(page.getByRole('combobox', { name: '选择应用' })).toBeVisible();
-  const overview = page.waitForResponse(response => response.url().includes('/api/gameHome/overview') && response.request().method() === 'POST');
-  await page.getByRole('combobox', { name: '选择应用' }).click();
-  await page.getByRole('option', { name: 'operations-edge-A', exact: true }).click();
+  await signIn(page, process.env.E2E_ACCOUNT!, process.env.E2E_PASSWORD!, 'application');
+  const overview = waitForApiResponse(page, 'gameHome/overview');
+  await selectTestApplication(page, 'operations-edge-A', applicationId);
   await navigateByMenu(page, '运营首页', '总览');
   const overviewResponse = await overview;
+  expect(overviewResponse.request().headers()['x-application-id']).toBe(applicationId);
   expect(overviewResponse.status()).toBe(200);
   const home = await overviewResponse.json();
   expect(dataOf(home).pendingShipmentCount).toBe(2);
@@ -31,7 +24,7 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   await expect(page.locator('.home-kpi').filter({ hasText: '应用区服' }).locator('.kpi-value')).toHaveText('2');
   await expect(page.locator('.home-kpi').filter({ hasText: '今日订单' }).locator('.kpi-foot')).toContainText('待发货 2');
   await shot(page, 'operations-home-application-counts');
-  const request = page.waitForResponse(response => response.url().includes('/api/gameMailTemplateCategory/page') && response.request().method() === 'POST');
+  const request = waitForApiResponse(page, 'gameMailTemplateCategory/page');
   await navigateByMenu(page, '模板分类', '内容运营');
   const response = await request;
   expect(response.status()).toBe(200);
@@ -43,8 +36,8 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   await expect(page.locator('.p-datatable-tbody tr').filter({ hasText: visible })).toBeVisible();
   await expect(page.locator('.p-datatable-tbody tr').filter({ hasText: hidden })).toHaveCount(0);
   await shot(page, 'operations-application-read-isolation');
-  const summaryRequest = page.waitForResponse(response => response.url().includes('/api/gameOrder/summary') && response.request().method() === 'POST');
-  const orderPage = page.waitForResponse(response => response.url().includes('/api/gameOrder/page') && response.request().method() === 'POST');
+  const summaryRequest = waitForApiResponse(page, 'gameOrder/summary');
+  const orderPage = waitForApiResponse(page, 'gameOrder/page');
   await navigateByMenu(page, '游戏订单', '商业化');
   const summaryResponse = await summaryRequest;
   expect(summaryResponse.status()).toBe(200);

@@ -1,3 +1,4 @@
+import { waitForApiResponse, expectApiSuccess } from './api-response';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 // 会话态文件由 setup 项目（auth.setup / superadmin.setup）真实登录后写入。
@@ -169,7 +170,6 @@ export async function navigateByMenu(page: Page, leafTitle: string, rootGroup?: 
   await sleep(250);
 }
 
-
 export const ADMIN_ROOTS = ['总览', '区服', '内容运营', '在线运维', '玩家', '商业化', 'C 端交付', '审计', '系统'] as const;
 // 九根只用于已明确授予本应用管理员模板及平台动作的回归身份；零成员身份另验不可见。
 export const SUPERADMIN_ROOTS = ADMIN_ROOTS;
@@ -210,36 +210,38 @@ export async function logoutByMenu(page: Page): Promise<void> {
 }
 
 // C400 单实例账号直接登录；身份与菜单必须由真实表单登录建立。
-export async function signIn(page: Page, account: string, password: string): Promise<string> {
+export async function signIn(page: Page, account: string, password: string, landing: 'menu' | 'application' = 'menu'): Promise<string> {
   await page.goto('/#/login');
   await page.locator('#login-account').fill(account);
   await page.locator('#login-password').fill(password);
-  const responsePromise = page.waitForResponse(response =>
-    /\/api\/systemAuth\/login(?:\?|$)/.test(response.url()) && response.request().method() === 'POST');
+  const pending = waitForApiResponse(page, 'systemAuth/login');
   await page.locator('.login-submit').click();
-  const response = await responsePromise;
-  expect(response.ok(), '真实登录 POST 成功').toBe(true);
-  const envelope = await response.json();
-  expect(envelope.code).toBe(0);
+  const envelope = await expectApiSuccess(await pending);
   const token: unknown = envelope.data?.accessToken ?? envelope.data?.AccessToken;
   expect(typeof token).toBe('string');
-  await expect(page.locator('.p-panelmenu')).toBeVisible({ timeout: 30_000 });
+  await expect(page).not.toHaveURL(/#\/login/);
+  const target = landing === 'menu' ? page.locator('.p-panelmenu') : applicationSelector(page);
+  await expect(target).toBeVisible({ timeout: 30_000 });
   return token as string;
 }
 
+function applicationSelector(page: Page) {
+  return page.locator('.application-selector').getByRole('combobox', { name: '选择应用', exact: true });
+}
+
 // 仅通过正式顶栏选择；调用者明确要求业务入口，登录本身不产生应用授权。
-export async function selectTestApplication(page: Page, name = process.env.E2E_APPLICATION_NAME): Promise<void> {
+export async function selectTestApplication(page: Page, name = process.env.E2E_APPLICATION_NAME, applicationId?: string): Promise<void> {
   if (!name) throw new Error('E2E_APPLICATION_NAME 必须指定显式授权的回归应用');
-  const selector = page.locator('.application-selector').getByRole('combobox');
+  const selector = applicationSelector(page);
   await expect(selector).toBeEnabled({ timeout: 30_000 });
   if ((await selector.innerText()).trim() !== name) {
     await selector.click();
-    const pending = page.waitForResponse(async response => response.url().includes('/api/globalMenu/loginMenuTree')
-      && !!(await response.request().headerValue('x-application-id')));
+    const pending = waitForApiResponse(page, 'globalMenu/loginMenuTree', 'GET', async response =>
+      !!(await response.request().headerValue('x-application-id')));
     await page.getByRole('option', { name, exact: true }).click();
     const response = await pending;
-    expect(response.ok()).toBe(true);
-    expect((await response.json()).code).toBe(0);
+    if (applicationId) expect(await response.request().headerValue('x-application-id')).toBe(applicationId);
+    await expectApiSuccess(response);
   }
   await expect(selector).toHaveText(name);
   await expect(selector).toBeEnabled({ timeout: 30_000 });
@@ -254,7 +256,7 @@ export async function navigateApplicationAudit(page: Page, kind: string): Promis
 export async function openPlatformJobs(page: Page): Promise<void> {
   await navigateByMenu(page, '任务调度', '系统');
   const platform = page.getByRole('button', { name: '查看平台作业', exact: true });
-  const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/globalSystemJob/page');
+  const response = waitForApiResponse(page, 'globalSystemJob/page');
   await platform.click();
   const result = await response;
   expect(result.status()).toBe(200);

@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { test, expect, type Route } from '@playwright/test';
 import { ADMIN_STATE, SUPERADMIN_STATE, expectOverview, navigateByMenu, shot } from './helpers';
 import { installApiRecorder, readApiRecords, apiAnomalies } from './module-coverage';
@@ -100,8 +101,8 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
   await expect.poll(() => Boolean(delayedRoute)).toBe(true);
   await selectServerOption(page, refreshedLocalSelector, second[1]);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('102');
-  const oldResponse = page.waitForResponse(response => response.url().includes('/onlineOverviewQuery/snapshot')
-    && String(response.request().postDataJSON()?.serverId) === first[0]);
+  const oldResponse = waitForApiResponse(page, 'onlineOverviewQuery/snapshot', 'POST',
+    response => String(response.request().postDataJSON()?.serverId) === first[0]);
   await delayedRoute!.fulfill({ json: { code: 0, data: { onlinePlayerCount: 999, sessionCount: 0,
     matchCount: 0, reconnectRate: 0, queueSummaries: [], serverTime: 1793808000 } } });
   await (await oldResponse).finished();
@@ -118,7 +119,7 @@ for (const role of ['admin', 'superadmin'] as const) {
       const page = await context.newPage();
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.message));
-      const areas = page.waitForResponse(r => new URL(r.url()).pathname === '/api/gameArea/page' && r.request().method() === 'POST');
+      const areas = waitForApiResponse(page, 'gameArea/page');
       await page.goto('/');
       const result = await (await areas).json();
       expect(result.code).toBe(0);

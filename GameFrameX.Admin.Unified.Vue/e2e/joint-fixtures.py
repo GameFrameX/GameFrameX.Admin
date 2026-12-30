@@ -208,15 +208,17 @@ class Fixture:
 
     def operations(self):
         apps = {label: self.app('operations-edge-' + label, 'OPERATIONS_' + label) for label in ['A', 'B']}
-        role = self.role('operations_read', 1, ['permission:auto:gamehome:overview', 'gameAreaEntity:page', 'gameMailTemplateCategoryEntity:page', 'gameOrderEntity:page', 'gameOrderEntity:detail', 'gameOrderEntity:summary'])
+        role = self.role('operations_read', 1, ['gameHome:overview', 'gameHome:onlineTrend', 'gameAreaEntity:page', 'gameMailTemplateCategoryEntity:page', 'gameOrderEntity:page', 'gameOrderEntity:detail', 'gameOrderEntity:summary'])
         user, password = self.account('operations_read')
         self.grant(apps['A'], user, [role])
         for label in ['A', 'B']:
             self.areas(apps[label], 'Operations '+label, 2 if label == 'A' else 1)
             self.api('gameMailTemplateCategory/add', {'name': 'operations-'+label+'-marker', 'description': 'Isolated acceptance', 'isEnabled': True}, apps[label])
             areas = self.rows('SELECT id FROM game_area_entity WHERE application_id='+str(apps[label])+' ORDER BY id')
+            package_id = 941600801 if label == 'A' else 941600802
+            self.insert('game_app_package_entity', dict(id=package_id, application_id=apps[label], name=label, package_name='operations.base.'+label, is_enabled=True, is_deleted=False))
             for n in range(2 if label == 'A' else 1):
-                self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], player_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
+                self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], source_package_id=package_id, effective_package_id=package_id, currency='CNY', player_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         # 独立历史回归账号，沿用真实只读角色，避免影响原 operations_read 的单应用断言。
         env = dict(E2E_ACCOUNT='operations_read', E2E_PASSWORD=password, E2E_OPERATIONS_APPLICATION_ID=str(apps['A']), E2E_OPERATIONS_VISIBLE_MARKER='operations-A-marker', E2E_OPERATIONS_HIDDEN_MARKER='operations-B-marker')
         for scenario in ['back', 'forward', 'tab', 'reload', 'navigate', 'allowed', 'failure']:

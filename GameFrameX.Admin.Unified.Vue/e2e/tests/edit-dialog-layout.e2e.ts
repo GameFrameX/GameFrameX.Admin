@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readField } from './admin-stack';
 import { navigateByMenu, shot } from './helpers';
@@ -5,7 +6,7 @@ import { navigateByMenu, shot } from './helpers';
 const dialogFor = (page: Page) => page.locator('.base-edit-dialog:visible');
 
 async function openList(page: Page, menu: string, group: string, endpoint: string) {
-  const loaded = page.waitForResponse(response => new URL(response.url()).pathname === `/api/${endpoint}/page`);
+  const loaded = waitForApiResponse(page, `${endpoint}/page`);
   await navigateByMenu(page, menu, group);
   const response = await loaded;
   expect(response.ok()).toBe(true);

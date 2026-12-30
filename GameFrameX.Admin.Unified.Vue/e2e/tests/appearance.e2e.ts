@@ -1,5 +1,6 @@
+import { test as anonymousTest } from './anonymous';
 import { test, expect, type Page } from '@playwright/test';
-import { anonPage, expectOverview, sleep } from './helpers';
+import { expectOverview, sleep } from './helpers';
 
 // 外观功能回归：深色模式切换（html.dark 类翻转）+ 登录页语言切换（i18n 重渲染）。
 test('顶栏深色模式开关翻转 html.dark', async ({ page }) => {
@@ -16,9 +17,8 @@ test('顶栏深色模式开关翻转 html.dark', async ({ page }) => {
   expect(darkAfterOff).toBe(darkBefore);
 });
 
-test('登录页语言切换渲染英文表单', async ({ browser }) => {
+anonymousTest('登录页语言切换渲染英文表单', async ({ page }) => {
   // 登录页路径：匿名上下文，不注入 admin 会话态
-  const page = await anonPage(browser);
   await page.goto('/#/login');
   await expect(page.locator('#login-account')).toBeVisible();
 
@@ -31,8 +31,6 @@ test('登录页语言切换渲染英文表单', async ({ browser }) => {
   await page.locator('role=combobox >> nth=0').click();
   await page.locator('role=option[name="简体中文"]').click();
   await expect(page.locator('role=textbox[name="账号"]')).toBeVisible({ timeout: 10_000 });
-
-  await page.close();
 });
 
 async function readDarkClass(page: Page): Promise<boolean> {

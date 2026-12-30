@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { waitForApiResponse } from './api-response';
+import { expect } from '@playwright/test';
+import { test } from './anonymous';
 import { navigateByMenu, selectTestApplication, shot, signIn } from './helpers';
 import { isolatedAdminOrigin } from './admin-stack';
 
 // 一次性回显不进入 trace 或截图。
-test.use({ trace: 'off', storageState: { cookies: [], origins: [] } });
+test.use({ trace: 'off' });
 
 for (const [menu, route, prefix] of [
   ['传输签名密钥', 'appSignatureKey', 'signature-'],
@@ -13,8 +15,7 @@ for (const [menu, route, prefix] of [
     isolatedAdminOrigin();
     await signIn(page, process.env.E2E_ACCOUNT!, process.env.E2E_PASSWORD!);
     await selectTestApplication(page);
-    const responseFor = (action: string) => page.waitForResponse(response =>
-      response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/' + route + '/' + action);
+    const responseFor = (action: string) => waitForApiResponse(page, route + '/' + action);
     const initial = responseFor('page');
     await navigateByMenu(page, menu, 'C 端交付');
     expect((await (await initial).json()).code).toBe(0);

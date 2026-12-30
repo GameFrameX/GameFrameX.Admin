@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { expect, test } from '@playwright/test';
 import { navigateByMenu, shot, superadminPage } from './helpers';
 
@@ -5,8 +6,7 @@ test('菜单管理显示业务权限，旧自动权限在树和搜索中均已�
   const page = await superadminPage(browser);
   try {
     await page.goto('/');
-    const menuResponse = () => page.waitForResponse(response =>
-      new URL(response.url()).pathname.toLowerCase() === '/api/globalmenu/list' && response.request().method() === 'GET');
+    const menuResponse = () => waitForApiResponse(page, 'globalMenu/list', 'GET');
     const tree = menuResponse();
     await navigateByMenu(page, '菜单管理', '系统');
     const payload = await (await tree).json();

@@ -1,23 +1,16 @@
-import { test, expect } from '@playwright/test';
-import { navigateByMenu, shot } from './helpers';
+import { waitForApiResponse } from './api-response';
+import { expect } from '@playwright/test';
+import { test } from './anonymous';
+import { navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 import { readField } from './admin-stack';
 
 // 仅供新建的独立验收栈运行；真实表单登录，夹具通过正式业务 API 创建，菜单与页面不打桩。
-test.use({ storageState: { cookies: [], origins: [] } });
 
 test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录与总数', async ({ page }) => {
   test.skip(process.env.E2E_QUERY_ISOLATED !== '1', '需要显式提供独立验收栈');
   const api = process.env.E2E_ADMIN_API_URL!;
   expect(new URL(api).hostname).toBe('127.0.0.1');
-  await page.goto('/#/login');
-  await page.locator('#login-account').fill(process.env.E2E_SUPERADMIN_ACCOUNT!);
-  await page.locator('#login-password').fill(process.env.E2E_SUPERADMIN_PASSWORD!);
-  const loginReply = page.waitForResponse(response => response.url().endsWith('/api/systemAuth/login') && response.request().method() === 'POST');
-  await page.locator('.login-submit').click();
-  const login = await (await loginReply).json();
-  expect(login.code).toBe(0);
-  const token: string = login.data.accessToken ?? login.data.AccessToken;
-  expect(typeof token).toBe('string');
+  const token = await signIn(page, process.env.E2E_SUPERADMIN_ACCOUNT!, process.env.E2E_SUPERADMIN_PASSWORD!, 'application');
   await expect(page).toHaveURL(/#\/application-context/);
   await expect(page.getByRole('status').getByText('暂无已授权应用', { exact: true })).toBeVisible();
   const suffix = Date.now().toString(36);
@@ -42,9 +35,8 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
   }
   await post('gameMailTemplateCategory/add', { name: secret, description: '其他应用不可见', icon: 'mail', isEnabled: true }, otherId);
   await page.reload();
-  await page.getByRole('combobox', { name: '选择应用', exact: true }).click();
-  await page.getByRole('option', { name: `query-A-${suffix}`, exact: true }).click();
-  const requested = page.waitForResponse(response => response.url().endsWith('/api/gameMailTemplateCategory/page') && response.request().method() === 'POST');
+  await selectTestApplication(page, `query-A-${suffix}`, String(ownId));
+  const requested = waitForApiResponse(page, 'gameMailTemplateCategory/page');
   await navigateByMenu(page, '模板分类', '内容运营');
   const response = await requested;
   expect(response.request().headers()['x-application-id']).toBe(String(ownId));
@@ -75,8 +67,7 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
   await channel(secret, otherId, false);
   const removed = await channel('removed-' + suffix, ownId, true);
   await post('channelDefinition/delete', { id: readField(removed, 'id'), rowVersion: readField(removed, 'rowVersion') }, ownId);
-  const channelReply = (action: string) => page.waitForResponse(r =>
-    new URL(r.url()).pathname === '/api/channelDefinition/' + action && r.request().method() === 'POST');
+  const channelReply = (action: string) => waitForApiResponse(page, 'channelDefinition/' + action);
   const readChannels = async (reply: ReturnType<typeof channelReply>) => {
     const response = await reply;
     expect(response.status()).toBe(200);

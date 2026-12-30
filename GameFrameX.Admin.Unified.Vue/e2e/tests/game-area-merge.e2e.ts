@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { test, expect } from '@playwright/test';
 import { ADMIN_STATE, anonPage, navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
 import { installApiRecorder, readApiRecords } from './module-coverage';
@@ -96,7 +97,7 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
     }
     await applicant.getByRole('dialog').getByText('源服执行成功后退场。请先确认范围，再生成计划。').click();
     await applicant.locator('#merge-create-reason').fill('C404 合服浏览器演练');
-    const createdResponse = applicant.waitForResponse(response => response.url().includes('/api/gameAreaMerge/add') && response.request().method() === 'POST');
+    const createdResponse = waitForApiResponse(applicant, 'gameAreaMerge/add');
     await applicant.getByRole('button', { name: '生成计划', exact: true }).click();
     const created = readField(await (await createdResponse).json(), 'data');
     const planId = String(readField(created, 'planId'));

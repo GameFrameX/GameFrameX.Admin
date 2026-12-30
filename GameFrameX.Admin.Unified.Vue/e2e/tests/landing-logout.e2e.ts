@@ -1,5 +1,6 @@
+import { verifySignatureUpload } from './signature';
 import { test, expect } from '@playwright/test';
-import { shot, expectOverview, userMenuButton, logoutByMenu, signIn, ADMIN_STATE, selectTestApplication } from './helpers';
+import { shot, expectOverview, logoutByMenu, signIn, ADMIN_STATE, selectTestApplication } from './helpers';
 
 // 单 shell 登录后直达总览首页，旧选择卡片/工作台入口退场。
 test('登录落地页渲染总览首页', async ({ page }) => {
@@ -30,32 +31,8 @@ test('登录后顶栏头像真实加载', async ({ page }) => {
 // 真实路径：用户菜单 → 个人中心 → FileUpload 选择 PNG → 真实 POST uploadSignature。
 test('个人中心签名上传后真实加载', async ({ page }) => {
   await page.goto('/');
-  await userMenuButton(page).click();
-  await page.locator('.p-menu-overlay').getByText('个人中心').click();
-  await page.waitForURL(/#\/system\/userCenter/);
-
-  const uploadResponse = page.waitForResponse(
-    (r) => /\/api\/file\/uploadSignature/.test(r.url()) && r.request().method() === 'POST',
-    { timeout: 30_000 },
-  );
-  await page.locator('.sys-userCenter-container input[type="file"][accept=".png"]').setInputFiles('e2e/tests/fixtures/signature-source.png');
-  await uploadResponse;
-  await expect(page.locator('.image-signature img')).toBeVisible();
-
-  const assertSignatureLoaded = async (label: string) => {
-    const signatureImage = page.locator('.image-signature img').first();
-    const loaded = await signatureImage.evaluate((img: HTMLImageElement) => img.naturalWidth > 0);
-    expect(loaded, `${label} signature src=${await signatureImage.evaluate((img: HTMLImageElement) => img.src)}`).toBe(true);
-  };
-  await assertSignatureLoaded('after-upload');
-  await shot(page, 'usercenter-signature-after-upload');
-
-  // 刷新 = 登录 hydrate 路径（store 从 /api/systemAuth/userInfo 重新取签名）
-  await page.reload();
-  await page.waitForSelector('.image-signature img', { timeout: 30_000 });
-  await page.waitForTimeout(1_000);
-  await assertSignatureLoaded('after-reload');
-  await shot(page, 'usercenter-signature-after-reload');
+  await expectOverview(page);
+  await verifySignatureUpload(page, 'usercenter-signature-after-upload', 'usercenter-signature-after-reload');
 });
 
 test('用户菜单退出登录回到登录页', async ({ page }) => {

@@ -1,13 +1,12 @@
-import { test, expect } from '@playwright/test';
-import { anonPage } from './helpers';
+import { expect } from '@playwright/test';
+import { test } from './anonymous';
 
 // 登录失败路径：错误密码 → 停留在登录页，登录按钮 loading 态清除（响应已被应用处理）
 const ACCOUNT = process.env.E2E_ACCOUNT ?? 'admin';
 const WRONG_PASSWORD = process.env.E2E_WRONG_PASSWORD ?? 'wrong-password';
 
-test('错误密码登录失败并停留在登录页', async ({ browser }) => {
+test('错误密码登录失败并停留在登录页', async ({ page }) => {
   // 登录失败路径需要匿名上下文，不能带 admin 会话态
-  const page = await anonPage(browser);
   await page.goto('/#/login');
 
   await page.locator('#login-account').fill(ACCOUNT);
@@ -31,5 +30,4 @@ test('错误密码登录失败并停留在登录页', async ({ browser }) => {
   }
   await expect(page.locator('#login-account')).toBeVisible();
 
-  await page.close();
 });

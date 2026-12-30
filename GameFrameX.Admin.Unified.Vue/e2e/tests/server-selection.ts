@@ -1,3 +1,4 @@
+import { waitForApiResponse } from './api-response';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export function pageServerSelector(page: Page): Locator {
@@ -26,8 +27,8 @@ export async function restoreServerPreference(page: Page, serverId: string, appl
     localStorage.setItem(key, JSON.stringify(serverId));
     return key;
   }, { serverId, applicationId });
-  const authorized = page.waitForResponse(r => new URL(r.url()).pathname === '/api/gameArea/page'
-    && r.request().method() === 'POST' && r.request().headers()['x-application-id'] === applicationId);
+  const authorized = waitForApiResponse(page, 'gameArea/page', 'POST',
+    response => response.request().headers()['x-application-id'] === applicationId);
   await page.reload();
   expect((await (await authorized).json()).code).toBe(0);
   return key;
