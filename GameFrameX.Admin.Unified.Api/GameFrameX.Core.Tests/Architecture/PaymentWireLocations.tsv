@@ -30,7 +30,7 @@ GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiPaymentCal
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/ClientApiPaymentCallbackEndpointTests.cs	524	app_id	1	支付宝原始通知 app_id 读取或模拟原始通知，msg_fc8c1764707c	["app_id"] = "fixture",
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/WeChatMiniGameDeliveryTests.cs	40	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	AppId = "wxba5fad812f8e6fb9",
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/WeChatPurchaseSessionTests.cs	38	AppId	2	C424 D10 微信小游戏原生应用字段及其凭据序列化	Assert.Equal(sandbox.AppId, shared.AppId);
-GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/WeChatPurchaseSessionTests.cs	125	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	Assert.Equal(packagePolicy.AppId, session.WechatApplicationId);
+GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/ClientApi/WeChatPurchaseSessionTests.cs	127	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	Assert.Equal(packagePolicy.AppId, session.WechatApplicationId);
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/JsonMigration/JsonHelperMigrationWirePins.cs	117	AppId	1	C424 D10 微信小游戏原生应用字段及其凭据序列化	            AppId = "wx-中文\"<b>&",
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/SqlSugar/ApplicationReferencesTests.cs	95	app_id	1	C424 D10 已有会话 app_id 数据库列及唯一索引	Unique("game_purchase_order_we_chat_session_entity", "ux_game_purchase_order_wechat_session", "application_id, package_id, app_id, open_id");
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/SqlSugar/ApplicationReferencesTests.cs	126	app_id	1	C424 D10 已有会话 app_id 数据库列及唯一索引	Assert.Equal(2, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_purchase_order_we_chat_session_entity' and column_name in ('package_id','app_id')"));
