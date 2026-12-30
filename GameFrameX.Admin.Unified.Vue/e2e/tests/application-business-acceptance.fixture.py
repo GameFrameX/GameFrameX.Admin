@@ -62,6 +62,17 @@ def command():
         print(json.dumps(snapshot(config)))
         return
     action = sys.argv[1]
+    if action in ('seed-export-channels', 'clear-export-channels'):
+        with database(config) as db:
+            for index, label in enumerate(('A', 'B')):
+                identifier = 941501801 + index
+                code = 'export-channel-' + label
+                if action == 'clear-export-channels':
+                    db.execute('delete from channel_definition_entity where id=%s and code=%s', [identifier, code])
+                else:
+                    insert(db, 'channel_definition_entity', dict(id=identifier, application_id=int(config['applications'][label]),
+                        name='Export channel ' + label, code=code, scope=2, platform_code='all', is_enabled=True, is_deleted=False))
+        return
     if action in ('seed-ledgers', 'clear-ledgers'):
         with database(config) as db:
             for index, label in enumerate(('A', 'B')):

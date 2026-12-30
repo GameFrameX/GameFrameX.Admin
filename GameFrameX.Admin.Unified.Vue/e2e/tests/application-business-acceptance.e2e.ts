@@ -805,16 +805,20 @@ async function requery(page: Page) {
   await success(await listed);
 }
 
+async function loginBusinessOwner(page: Page) {
+  await page.goto('/#/login');
+  await page.locator('#login-account').fill(process.env.E2E_BUSINESS_OWNER!);
+  await page.locator('#login-password').fill(process.env.E2E_BUSINESS_OWNER_PASSWORD!);
+  const logged = response(page, 'systemAuth/login');
+  await page.locator('.login-submit').click();
+  expect((await (await logged).json()).code).toBe(0);
+  await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Business B');
+}
+
 test('账本导出仅包含当前应用的授权列并保留长标识', async ({ page }, info) => {
   control('seed-ledgers');
   try {
-    await page.goto('/#/login');
-    await page.locator('#login-account').fill(process.env.E2E_BUSINESS_OWNER!);
-    await page.locator('#login-password').fill(process.env.E2E_BUSINESS_OWNER_PASSWORD!);
-    const logged = response(page, 'systemAuth/login');
-    await page.locator('.login-submit').click();
-    expect((await (await logged).json()).code).toBe(0);
-    await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Business B');
+    await loginBusinessOwner(page);
     await orders(page);
     for (const [service, marker, count] of [['gameOrderFulfillment', 'delivery-ledger-', 13], ['gameAdvertisementReward', 'reward-ledger-', 12]] as const) {
       const listed = response(page, service + '/page');
@@ -872,5 +876,38 @@ test('账本导出仅包含当前应用的授权列并保留长标识', async ({
     }
   } finally {
     control('clear-ledgers');
+  }
+});
+
+test('订单与渠道导出按服务端授权过滤并保留客户端列序', async ({ page }, info) => {
+  control('seed-export-channels');
+  try {
+    await loginBusinessOwner(page);
+    await orders(page);
+    for (const [service, marker] of [['gameOrder', 'Business order '], ['channelDefinition', 'Export channel ']] as const) {
+      if (service === 'channelDefinition') {
+        const listed = response(page, 'channelDefinition/page');
+        await navigateByMenu(page, '渠道定义', 'C 端交付');
+        await success(await listed);
+      }
+      await expect(page.getByRole('row').filter({ hasText: marker + 'B' })).toBeVisible();
+      const exported = response(page, service + '/export');
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: '导出', exact: true }).click();
+      const result = await exported;
+      expect(result.status()).toBe(200);
+      const file = info.outputPath(service + '.xlsx');
+      await (await download).saveAs(file);
+      const workbook = XLSX.read(readFileSync(file), { type: 'buffer' });
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+      const requested: { field: string; header: string }[] = result.request().postDataJSON().columns;
+      const excluded = service === 'gameOrder' ? ['sourcePackageId', 'effectivePackageId', 'platform'] : [];
+      expect(rows[0]).toEqual(requested.filter(column => !excluded.includes(column.field)).map(column => column.header));
+      expect(rows.flat()).toContain(marker + 'B');
+      expect(rows.flat()).not.toContain(marker + 'A');
+      await shot(page, service + '-export');
+    }
+  } finally {
+    control('clear-export-channels');
   }
 });
