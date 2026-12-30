@@ -1,3 +1,4 @@
+using GameFrameX.Core.Export;
 using GameFrameX.Entity.Enum;
 
 namespace GameFrameX.Application.ClientDelivery.AdvertisementReward.Dto;
@@ -11,6 +12,7 @@ public class GameAdvertisementRewardResponse : IBasePageResponse<Entity.Business
     /// <summary>
     /// Id
     /// </summary>
+    [ExportIgnore]
     public long Id { get; set; }
 
     /// <summary>
@@ -71,6 +73,7 @@ public class GameAdvertisementRewardResponse : IBasePageResponse<Entity.Business
     /// <summary>
     /// 是否沙箱/测试回调。
     /// </summary>
+    [ExportIgnore]
     public bool IsSandbox { get; set; }
 
     /// <summary>
@@ -81,20 +84,24 @@ public class GameAdvertisementRewardResponse : IBasePageResponse<Entity.Business
     /// <summary>
     /// 创建人
     /// </summary>
+    [ExportIgnore]
     public string? CreatedName { get; set; }
 
     /// <summary>
     /// 更新时间
     /// </summary>
+    [ExportIgnore]
     public long? UpdateTime { get; set; }
 
     /// <summary>
     /// 更新人
     /// </summary>
+    [ExportIgnore]
     public string? UpdatedName { get; set; }
 
     /// <summary>
     /// 行版本号（乐观锁）
     /// </summary>
+    [ExportIgnore]
     public long? RowVersion { get; set; }
 }

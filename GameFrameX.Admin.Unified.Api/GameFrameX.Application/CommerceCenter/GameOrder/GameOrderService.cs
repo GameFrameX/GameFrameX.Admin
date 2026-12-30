@@ -13,13 +13,6 @@ namespace GameFrameX.Application.CommerceCenter.GameOrder;
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.GameOrderEntity, UpdateGameOrderEntityRequest, GameOrderResponse, PageGameOrderEntityRequest>
 {
-    // 订单导出只提供运营页面展示的字段，支付回执与内部交易载荷不进入工作簿。
-    private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Id", "Status", "Amount", "AreaId", "PlayerId", "AccountId", "Content", "PayChannel",
-        "ProductId", "Channel", "IsSandbox", "AdventureSuffix", "OrderId", "SubChannel", "RoleRegisterTime", "CreatedTime",
-    };
-
     private readonly FulfillmentIntentService _intents;
     private readonly FulfillmentDispatcher _dispatcher;
     private readonly CurrentUserContext _currentUserContext;
@@ -44,7 +37,7 @@ public class GameOrderService : GenericUpdateDeleteService<Entity.Business.Game.
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrder/export");
         if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrder/page"))
             { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
-        return await ExportCoreAsync(input.Query, input.Columns.Where(column => ExportFields.Contains(column.Field)).ToList(), input.Range, "游戏订单");
+        return await ExportCoreAsync(input.Query, input.Columns, input.Range, "游戏订单");
     }
 
     /// <summary>订单编辑保留持久化应用，并校验更改后的区服与角色关联。</summary>

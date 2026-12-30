@@ -1,3 +1,4 @@
+using GameFrameX.Core.Export;
 using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
 
@@ -12,6 +13,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// <summary>
     /// Id
     /// </summary>
+    [ExportIgnore]
     public long Id { get; set; }
 
     /// <summary>
@@ -57,6 +59,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// <summary>
     /// 道具明细 JSON（PropertyItemResponse[] 序列化），来自订单 Content 反序列化的 RewardsItem。
     /// </summary>
+    [ExportIgnore]
     public string ItemsJson { get; set; } = null!;
 
     /// <summary>
@@ -77,6 +80,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// <summary>
     /// 最近一次失败或转人工的原因；成功结算后为空。
     /// </summary>
+    [ExportIgnore]
     public string FailureReason { get; set; } = null!;
 
     /// <summary>仅供列表和详情投影判定，禁止输出历史内容。</summary>
@@ -85,6 +89,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
 
     /// <summary>账本处置，由服务端统一判定。</summary>
     [SugarColumn(IsIgnore = true)]
+    [ExportIgnore]
     public string Disposition => FulfillmentReasons.Classify(new Entity.Business.Game.GameOrderFulfillmentEntity
     {
         Status = Status,
@@ -100,18 +105,23 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     };
 
     /// <summary>已投递次数。初次加三次重投仍未发出即转人工。</summary>
+    [ExportIgnore]
     public int AttemptCount { get; set; }
 
     /// <summary>首次投递时刻（Unix 秒），未投递为 0。</summary>
+    [ExportIgnore]
     public long FirstAttemptAt { get; set; }
 
     /// <summary>下一次允许投递或核对的 Unix 秒；仅发放意图与待核对状态非空。</summary>
+    [ExportIgnore]
     public long? NextRetryAt { get; set; }
 
     /// <summary>游戏服持久回执编号；只有字段全等的终局回执才填写。</summary>
+    [ExportSensitive]
     public string? ReceiptId { get; set; }
 
     /// <summary>游戏服确认发放或扣除已持久化的时刻（Unix 秒）。</summary>
+    [ExportIgnore]
     public long? CommittedAt { get; set; }
 
     /// <summary>
@@ -122,6 +132,7 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// <summary>
     /// 是否启用
     /// </summary>
+    [ExportIgnore]
     public bool? IsEnabled { get; set; }
 
     /// <summary>
@@ -132,20 +143,24 @@ public class GameOrderFulfillmentResponse : IBasePageResponse<Entity.Business.Ga
     /// <summary>
     /// 创建人
     /// </summary>
+    [ExportIgnore]
     public string? CreatedName { get; set; }
 
     /// <summary>
     /// 更新时间
     /// </summary>
+    [ExportIgnore]
     public long? UpdateTime { get; set; }
 
     /// <summary>
     /// 更新人
     /// </summary>
+    [ExportIgnore]
     public string? UpdatedName { get; set; }
 
     /// <summary>
     /// 行版本号（乐观锁）
     /// </summary>
+    [ExportIgnore]
     public long? RowVersion { get; set; }
 }

@@ -17,22 +17,6 @@ public class GameAdvertisementRewardService
     : GenericReadOnlyService<Entity.Business.Game.GameAdvertisementRewardEntity,
         GameAdvertisementRewardResponse, PageGameAdvertisementRewardEntityRequest>
 {
-    private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
-    {
-        nameof(GameAdvertisementRewardResponse.Provider),
-        nameof(GameAdvertisementRewardResponse.TransactionId),
-        nameof(GameAdvertisementRewardResponse.AdvertisementUnit),
-        nameof(GameAdvertisementRewardResponse.Status),
-        nameof(GameAdvertisementRewardResponse.RewardItem),
-        nameof(GameAdvertisementRewardResponse.RewardAmount),
-        nameof(GameAdvertisementRewardResponse.RoleId),
-        nameof(GameAdvertisementRewardResponse.UserId),
-        nameof(GameAdvertisementRewardResponse.AreaId),
-        nameof(GameAdvertisementRewardResponse.IdempotencyKey),
-        nameof(GameAdvertisementRewardResponse.FailureReason),
-        nameof(GameAdvertisementRewardResponse.CreatedTime),
-    };
-
     public GameAdvertisementRewardService(
         SqlSugarRepository<Entity.Business.Game.GameAdvertisementRewardEntity> repository)
         : base(repository)
@@ -71,8 +55,7 @@ public class GameAdvertisementRewardService
     public async Task<IActionResult> ExportAsync(DataExportRequest<PageGameAdvertisementRewardEntityRequest> input)
     {
         EnsureInputNotNull(input);
-        var columns = input.Columns.Where(column => column != null && ExportFields.Contains(column.Field)).ToList();
-        return await ExportCoreAsync(input.Query, columns, input.Range, "广告奖励发放账本", maximumRows: 1000);
+        return await ExportCoreAsync(input.Query, input.Columns, input.Range, "广告奖励发放账本", maximumRows: 1000);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

@@ -28,23 +28,6 @@ public class GameOrderFulfillmentService
     private readonly SqlSugarRepository<Entity.Business.Game.GameOrderEntity> _orderRepository;
     private readonly CurrentUserContext _currentUserContext;
 
-    private static readonly HashSet<string> ExportFields = new(StringComparer.OrdinalIgnoreCase)
-    {
-        nameof(GameOrderFulfillmentResponse.OrderId),
-        nameof(GameOrderFulfillmentResponse.Type),
-        nameof(GameOrderFulfillmentResponse.Status),
-        nameof(GameOrderFulfillmentResponse.PayChannel),
-        nameof(GameOrderFulfillmentResponse.ProviderTransactionId),
-        nameof(GameOrderFulfillmentResponse.ProductId),
-        nameof(GameOrderFulfillmentResponse.Amount),
-        nameof(GameOrderFulfillmentResponse.PlayerId),
-        nameof(GameOrderFulfillmentResponse.AreaId),
-        nameof(GameOrderFulfillmentResponse.AccountId),
-        nameof(GameOrderFulfillmentResponse.IdempotencyKey),
-        nameof(GameOrderFulfillmentResponse.OperatorId),
-        nameof(GameOrderFulfillmentResponse.CreatedTime),
-    };
-
     public GameOrderFulfillmentService(
         SqlSugarRepository<Entity.Business.Game.GameOrderFulfillmentEntity> repository,
         SqlSugarRepository<Entity.Business.Game.GameOrderEntity> orderRepository,
@@ -117,8 +100,7 @@ public class GameOrderFulfillmentService
         var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameOrderFulfillment/export");
         if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gameOrderFulfillment/page"))
             { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
-        var columns = input.Columns.Where(column => column != null && ExportFields.Contains(column.Field)).ToList();
-        return await ExportCoreAsync(input.Query, columns, input.Range, "权益发货账本", maximumRows: 1000);
+        return await ExportCoreAsync(input.Query, input.Columns, input.Range, "权益发货账本", maximumRows: 1000);
     }
 
     /// <summary>
