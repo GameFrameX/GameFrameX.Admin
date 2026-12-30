@@ -34,9 +34,6 @@ public sealed class FulfillmentClient
     /// <summary>不参与规范串的三个签名字段。</summary>
     private static readonly HashSet<string> ExcludedFromCanonical = new(StringComparer.Ordinal) { "sign", "timestamp", "nonce" };
 
-    /// <summary>两次序列化共用的写出选项：与 <see cref="JsonHelper.DefaultOptions"/> 同一编码器，保证占位签名与最终签名之外的字节逐字相同。</summary>
-    private static readonly JsonSerializerOptions WireOptions = new() { Encoder = JsonHelper.DefaultOptions.Encoder };
-
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly FulfillmentOptions _options;
 
@@ -114,7 +111,8 @@ public sealed class FulfillmentClient
         var canonical = BuildCanonical(command, JsonDocument.Parse(bodyWithPlaceholderSign).RootElement);
         var node = JsonNode.Parse(bodyWithPlaceholderSign) as JsonObject ?? throw new InvalidOperationException("发货请求体必须是 JSON 对象");
         node["sign"] = CanonicalRequestBuilder.HmacSha256Base64(Encoding.UTF8.GetBytes(secret), canonical);
-        return node.ToJsonString(WireOptions);
+        // 与首次序列化同一份集中管理的选项（同一编码器），保证占位签名体与最终签名体除 sign 外逐字节相同。
+        return node.ToJsonString(JsonHelper.DefaultOptions);
     }
 
     /// <summary>规范串：<c>{command}\n{timestamp}\n{nonce}</c> 后接除 sign/timestamp/nonce 外的顶层键，按 Ordinal 排序，每项 <c>\n{k}={v}</c>；v 取 <see cref="JsonElement.ToString()"/>（字符串原文、数字原文、布尔为 True / False、数组与对象为原始 JSON 文本，null 为空串）。</summary>
@@ -148,7 +146,7 @@ public sealed class FulfillmentClient
         node["timestamp"] = timestamp;
         node["nonce"] = nonce;
         node["sign"] = sign;
-        return node.ToJsonString(WireOptions);
+        return node.ToJsonString(JsonHelper.DefaultOptions);
     }
 
     private static string RequiredString(JsonElement root, string name)
