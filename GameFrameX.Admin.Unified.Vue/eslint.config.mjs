@@ -76,7 +76,6 @@ const frozenMultiWordComponentFiles = [
     'src/components/reward-items-editor/index.vue',
     'src/components/search-form/index.vue',
     'src/components/svg-icon/index.vue',
-    'src/components/simple-table/index.vue',
     'src/components/time-column/index.vue',
     'src/layout/footer/index.vue',
     'src/layout/index.vue',
