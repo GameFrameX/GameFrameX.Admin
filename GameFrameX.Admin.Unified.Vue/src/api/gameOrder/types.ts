@@ -103,10 +103,6 @@ export interface GameOrderResponse {
   areaId?: string;
   orderId?: string | null;
   reportKey?: string | null;
-  /**
-   * 商品编号：业务唯一编号，与目录 productId 一致，写作十进制字符串。
-   * 无商品号的订单写空串；列保持可空以兼容存量库。
-   */
   productId?: string | null;
   payChannel?: string | null;
   channel?: string | null;
