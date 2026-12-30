@@ -7,9 +7,9 @@ import { isolatedAdminOrigin } from './admin-stack';
 // 一次性回显不进入 trace 或截图。
 test.use({ trace: 'off' });
 
-for (const [menu, route, prefix] of [
-  ['传输签名密钥', 'appSignatureKey', 'signature-'],
-  ['会话密钥', 'sessionKey', 'session-'],
+for (const [menu, route, prefix, rejectionCode] of [
+  ['传输签名密钥', 'appSignatureKey', 'signature-', '20300003'],
+  ['会话密钥', 'sessionKey', 'session-', '20300005'],
 ]) {
   test(menu + '管理与一次性回显', async ({ page }) => {
     isolatedAdminOrigin();
@@ -82,6 +82,8 @@ for (const [menu, route, prefix] of [
     await submit('renew');
     await row.getByRole('button', { name: '禁用' }).click();
     await expect(page.locator('.p-confirmdialog')).toContainText(prefix);
+    await expect(page.locator('.p-confirmdialog')).toContainText(rejectionCode);
+    await shot(page, route + '-disable-error-code');
     const disabled = responseFor('disable');
     await page.locator('.p-confirmdialog').getByRole('button', { name: '确定' }).click();
     expect((await (await disabled).json()).code).toBe(0);

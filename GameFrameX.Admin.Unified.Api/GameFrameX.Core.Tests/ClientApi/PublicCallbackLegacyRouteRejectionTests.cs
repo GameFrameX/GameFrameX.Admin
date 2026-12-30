@@ -169,7 +169,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
     /// <summary>
     /// `/api/GameOrder/{Create,QueryOrder,ListPendingOrders}` 已随 1599d491 迁至 GamePlayerOrder，端点清单里不再存在。
     /// 验签关闭、放行（FailOpen / AuditOnly）、FailClosed 三种模式的实际行为：关闭与放行一律 404；FailClosed 下未签名或
-    /// 签名不符先被中间件 401（60101），签名有效则到达路由后 404。同一管线里签名版三条仍可达，且不是会话入口的别名。
+    /// 签名不符先被中间件 401（20300001），签名有效则到达路由后 404。同一管线里签名版三条仍可达，且不是会话入口的别名。
     /// </summary>
     [Theory]
     [InlineData(false, RiskEnforcementModeEnum.FailClosed, 404, 404, 404)]
@@ -213,8 +213,8 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                     Assert.Equal(validSignatureStatus, valid.Status);
                     if (failClosed)
                     {
-                        Assert.Equal((int)TransportRejection.SignatureInvalid, EnvelopeCode(unsigned.Text));
-                        Assert.Equal((int)TransportRejection.SignatureInvalid, EnvelopeCode(mismatched.Text));
+                        Assert.Equal((int)TransportErrorCode.SignatureInvalid, EnvelopeCode(unsigned.Text));
+                        Assert.Equal((int)TransportErrorCode.SignatureInvalid, EnvelopeCode(mismatched.Text));
                     }
                     Assert.Equal(string.Empty, valid.Text);
                 }
@@ -245,7 +245,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                 // 建单：未签名（即使带玩家 Bearer）一律被拒且不落单；FailClosed 401，其余模式 ScopeMismatch。
                 var unsignedCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", create, bearer: bearer);
                 Assert.Equal(failClosed ? 401 : 200, unsignedCreate.Status);
-                Assert.Equal(failClosed ? (int)TransportRejection.SignatureInvalid : (int)PurchaseOrderErrorCode.ScopeMismatch, EnvelopeCode(unsignedCreate.Text));
+                Assert.Equal(failClosed ? (int)TransportErrorCode.SignatureInvalid : (int)PurchaseOrderErrorCode.ScopeMismatch, EnvelopeCode(unsignedCreate.Text));
                 // 会话入口形态的请求体发给签名版 Create：签名与 Bearer 俱全也因未声明字段 400（校验失败体由 MVC 校验器给出）。
                 var sessionCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", sessionShaped,
                     Signed(key, sessionShaped, "/api/GamePlayerOrder/Create"), bearer);

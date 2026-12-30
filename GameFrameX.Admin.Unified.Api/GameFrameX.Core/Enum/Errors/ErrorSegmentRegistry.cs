@@ -14,6 +14,7 @@ public static class ErrorSegmentRegistry
         new(200, ErrorDomain.Protocol, "Common", nameof(CommonErrorCode), false, "协议域：通用错误（资源不存在、参数校验失败）"),
         new(201, ErrorDomain.Protocol, "Auth", nameof(AuthErrorCode), false, "协议域：认证授权（令牌、未授权、签名验证）"),
         new(202, ErrorDomain.Protocol, "Protocol", nameof(ProtocolErrorCode), false, "协议域：协议解析错误"),
+        new(203, ErrorDomain.Protocol, "Transport", nameof(TransportErrorCode), false, "协议域：传输签名与信封解密"),
         // Admin 业务域 3xx-5xx（自旧体系 121 个 D 码按服务域归段平移，一段一模块）。
         new(300, ErrorDomain.AdminBusiness, "SystemUser", nameof(SystemUserErrorCode), false, "Admin 系统用户与认证"),
         new(301, ErrorDomain.AdminBusiness, "RoleMenu", nameof(RoleMenuErrorCode), false, "Admin 角色与菜单"),

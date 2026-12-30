@@ -1,12 +1,6 @@
 export default {
     errors: {
         codes: {
-            '60101': 'Signature verification failed',
-            '60102': 'Unknown signing key',
-            '60103': 'Signing key is inactive or expired',
-            '60104': 'Unknown envelope key',
-            '60105': 'Session key is inactive or expired',
-            '60106': 'Envelope decryption failed',
             '10000001': 'Internal error',
             '10000002': 'Platform system email test send failed',
             '10000003': 'Dynamic C# compilation failed',
@@ -26,6 +20,12 @@ export default {
             '20200001': 'Not an enum type',
             '20200002': 'Device identifier required',
             '20200003': 'Report type must be asset or release',
+            '20300001': 'Signature verification failed',
+            '20300002': 'Unknown signing key',
+            '20300003': 'Signing key is inactive or expired',
+            '20300004': 'Unknown envelope key',
+            '20300005': 'Session key is inactive or expired',
+            '20300006': 'Envelope decryption failed',
             '30000001': 'Captcha is incorrect',
             '30000002': 'Account does not exist',
             '30000003': 'Illegal operation: deleting yourself is forbidden',

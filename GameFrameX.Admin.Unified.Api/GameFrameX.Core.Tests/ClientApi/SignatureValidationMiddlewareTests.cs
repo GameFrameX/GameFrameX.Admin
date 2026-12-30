@@ -190,7 +190,7 @@ public sealed class SignatureValidationMiddlewareTests
     }
 
     [Fact]
-    public async Task TamperedBody_RejectedWith60101()
+    public async Task TamperedBody_RejectedWith20300001()
     {
         var nextCalled = false;
         var context = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature, "{\"hello\":\"tampered\"}");
@@ -199,11 +199,11 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task ReplayedMessageId_RejectedWith60101()
+    public async Task ReplayedMessageId_RejectedWith20300001()
     {
         var cache = new MemoryCacheService();
         var context = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature);
@@ -215,11 +215,11 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, replayContext.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(replayContext));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(replayContext));
     }
 
     [Fact]
-    public async Task TimestampOutOfRange_RejectedWith60101()
+    public async Task TimestampOutOfRange_RejectedWith20300001()
     {
         // 默认 300s 窗口 + 固定历史时间戳（V1Ts），必然超窗
         var nextCalled = false;
@@ -229,11 +229,11 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task MissingHeader_RejectedWith60101()
+    public async Task MissingHeader_RejectedWith20300001()
     {
         var nextCalled = false;
         var context = CreateContext(null);
@@ -242,7 +242,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -394,13 +394,13 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
-    // ==================== 新增：拒签码分级（60102 / 60103） ====================
+    // ==================== 新增：拒签码分级（20300002 / 20300003） ====================
 
     [Fact]
-    public async Task V2_UnknownKeyId_RejectedWith60102()
+    public async Task V2_UnknownKeyId_RejectedWith20300002()
     {
         var nextCalled = false;
         var context = CreateV2Context("sk-not-exist", 1755244800, 1, W1Signature);
@@ -409,7 +409,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SigningKeyUnknown, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SigningKeyUnknown, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public sealed class SignatureValidationMiddlewareTests
     }
 
     [Fact]
-    public async Task V2_DisabledKey_RejectedWith60103()
+    public async Task V2_DisabledKey_RejectedWith20300003()
     {
         var ring = CreateDualKeyRing();
         ring.AddKey(KeyAId, KeyA, false, 0, null); // keyA 禁用（同 Kid 覆写）
@@ -433,11 +433,11 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SigningKeyInactive, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SigningKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task V2_ExpiredKey_RejectedWith60103()
+    public async Task V2_ExpiredKey_RejectedWith20300003()
     {
         var ring = CreateDualKeyRing();
         ring.AddKey(KeyAId, KeyA, true, 0, 1755244800); // 到期时刻 = 向量 ts（已过）
@@ -448,11 +448,11 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SigningKeyInactive, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SigningKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task V2_TamperedBody_RejectedWith60101()
+    public async Task V2_TamperedBody_RejectedWith20300001()
     {
         var nextCalled = false;
         var context = CreateV2Context(KeyAId, 1755244800, 1, W1Signature, body: Encoding.UTF8.GetBytes("{\"hello\":\"tampered\"}"));
@@ -461,11 +461,11 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task V2_SignatureMovedToOtherKeyId_RejectedWith60101()
+    public async Task V2_SignatureMovedToOtherKeyId_RejectedWith20300001()
     {
         // keyId 进 message 防挪用：keyB 的签名配 keyA 的 keyId —— keyId 段不匹配必然验签失败（而非借用成功）
         var nextCalled = false;
@@ -475,11 +475,11 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task V2_ReplayedMid_RejectedWith60101()
+    public async Task V2_ReplayedMid_RejectedWith20300001()
     {
         var cache = new MemoryCacheService();
         var ring = CreateDualKeyRing();
@@ -492,7 +492,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, replay.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(replay));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(replay));
     }
 
     // ==================== 新增：v1 兼容遍历（App 域密钥环 + 常量回退） ====================
@@ -515,7 +515,7 @@ public sealed class SignatureValidationMiddlewareTests
     [Fact]
     public async Task V1_UnknownKey_FallsBackToConstantAndFails()
     {
-        // ring 内没有能验过这把签名的 key，也不匹配 常量 → 60101（常量回退不豁免失败签名）
+        // ring 内没有能验过这把签名的 key，也不匹配 常量 → 20300001（常量回退不豁免失败签名）
         var signature = SignV1("GFX-UNKNOWN-KEY", "POST", "/cola", "op=BLLogin&userid=10086", 1755244800, 21, V1Body);
         var nextCalled = false;
         var context = CreateContext("v1;1755244800;21;" + signature, V1Body);
@@ -525,7 +525,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 新增：双密钥共存与灰度分流 ====================
@@ -633,10 +633,10 @@ public sealed class SignatureValidationMiddlewareTests
     }
 
     [Fact]
-    public async Task UnmarkedEndpoint_FailClosedMissingHeader_RejectedWith60101()
+    public async Task UnmarkedEndpoint_FailClosedMissingHeader_RejectedWith20300001()
     {
-        // ② 同条件未标记端点缺签名头 → 401 + 60101（签名语义零变化）；
-        //  GetEndpoint() 为 null 的安全降级（不豁免）由既有 MissingHeader_RejectedWith60101 等用例覆盖（未 SetEndpoint 即 null）
+        // ② 同条件未标记端点缺签名头 → 401 + 20300001（签名语义零变化）；
+        //  GetEndpoint() 为 null 的安全降级（不豁免）由既有 MissingHeader_RejectedWith20300001 等用例覆盖（未 SetEndpoint 即 null）
         var nextCalled = false;
         var context = CreateUnmarkedContext(null);
 
@@ -644,7 +644,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -661,7 +661,7 @@ public sealed class SignatureValidationMiddlewareTests
     }
 
     [Fact]
-    public async Task RegisterDeviceAction_FailClosedMissingHeader_RejectedWith60101()
+    public async Task RegisterDeviceAction_FailClosedMissingHeader_RejectedWith20300001()
     {
         // ④ RegisterDevice 归 Tier 1（写副作用，不打标）：用真实 action 的反射元数据构造 endpoint metadata，
         //  证明生产端点真实携带的特性集合不触发豁免，走正常验签（缺头 401）
@@ -675,7 +675,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 新增：租约判定纯函数 ====================

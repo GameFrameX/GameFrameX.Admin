@@ -1215,7 +1215,7 @@
         "tags": [
           "appSignatureKey"
         ],
-        "summary": "禁用密钥：立即拒签该 key 的请求（60103），不影响同应用其余 key（单 key 失效不殃及全应用，R5）。",
+        "summary": "禁用密钥：立即拒签该 key 的请求（20300003），不影响同应用其余 key（单 key 失效不殃及全应用，R5）。",
         "operationId": "AppSignatureKeyDisablePost",
         "requestBody": {
           "content": {
@@ -62487,7 +62487,7 @@
         "tags": [
           "sessionKey"
         ],
-        "summary": "禁用密钥：立即拒用该 key 的信封（60105），不影响同应用其余 key（单 key 失效不殃及全应用）。",
+        "summary": "禁用密钥：立即拒用该 key 的信封（20300005），不影响同应用其余 key（单 key 失效不殃及全应用）。",
         "operationId": "SessionKeyDisablePost",
         "requestBody": {
           "content": {

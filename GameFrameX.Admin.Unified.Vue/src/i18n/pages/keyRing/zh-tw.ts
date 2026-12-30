@@ -17,8 +17,8 @@ export default {
     copy: '複製',
     copied: '已複製',
     failed: '複製失敗，請手動複製',
-    signatureWarning: '停用 {kid} 後，使用它簽名的請求將立即被拒絕（60103）。',
-    sessionWarning: '停用 {kid} 後，使用它加密的信封將立即被拒絕（60105）。',
+    signatureWarning: '停用 {kid} 後，使用它簽名的請求將立即被拒絕（20300003）。',
+    sessionWarning: '停用 {kid} 後，使用它加密的信封將立即被拒絕（20300005）。',
     automatic: '會話密鑰通常在登入時自動簽發。',
   },
 }

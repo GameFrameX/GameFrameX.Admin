@@ -17,8 +17,8 @@ export default {
     copy: '复制',
     copied: '已复制',
     failed: '复制失败，请手动复制',
-    signatureWarning: '禁用 {kid} 后，使用它签名的请求将立即被拒绝（60103）。',
-    sessionWarning: '禁用 {kid} 后，使用它加密的信封将立即被拒绝（60105）。',
+    signatureWarning: '禁用 {kid} 后，使用它签名的请求将立即被拒绝（20300003）。',
+    sessionWarning: '禁用 {kid} 后，使用它加密的信封将立即被拒绝（20300005）。',
     automatic: '会话密钥通常在登录时自动签发。',
   },
 }

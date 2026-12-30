@@ -13,7 +13,7 @@ namespace GameFrameX.Core.Middleware;
 /// 响应信封 AAD 的 path 用<b>请求 path</b>、mid 回显<b>请求信封 mid</b>、ts/iv 现生成、ct 前加压缩标记 0x00（raw，
 /// 服务端响应不压缩）——客户端按「其请求 path + 信封自报 mid/ts」构 AAD 解密，双端契约，错一个字段客户端解不开。</para>
 /// <para>拒收信封码（HTTP 400 + camelCase 小写信封，与 SignatureValidation 401 信封同形态）：
-/// 60104 kid 未知 / 60105 key 禁用或租约到期 / 60106 信封解密失败（格式/AAD/tag）。</para>
+/// 20300004 kid 未知 / 20300005 key 禁用或租约到期 / 20300006 信封解密失败（格式/AAD/tag）。</para>
 /// <para>挂载点在 <see cref="SignatureValidationMiddleware"/> 之后：签名覆盖线上信封字节（sha256(envelope)），
 /// 验签先于解密。双端测试向量：canting 仓 gfx-doc/dev/crypto-envelope/archived/C4-client-crypto-envelope/test-vectors.json。</para>
 /// </summary>
@@ -83,7 +83,7 @@ public sealed class CryptoEnvelopeMiddleware
         if (!TryParseEnvelope(envelopeBytes, out var fields))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportRejection.DecryptionFailed, ErrorLocalizer.Localize(TransportRejection.DecryptionFailed)));
+                HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
             return;
         }
 
@@ -91,14 +91,14 @@ public sealed class CryptoEnvelopeMiddleware
         if (lookup.Result == SessionKeyLookupResult.NotFound)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportRejection.EnvelopeKeyUnknown, ErrorLocalizer.Localize(TransportRejection.EnvelopeKeyUnknown)));
+                HttpJsonResultData<object>.Error((int)TransportErrorCode.EnvelopeKeyUnknown, ErrorLocalizer.Localize(TransportErrorCode.EnvelopeKeyUnknown)));
             return;
         }
 
         if (lookup.Result != SessionKeyLookupResult.Active || lookup.Secret == null)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportRejection.SessionKeyInactive, ErrorLocalizer.Localize(TransportRejection.SessionKeyInactive)));
+                HttpJsonResultData<object>.Error((int)TransportErrorCode.SessionKeyInactive, ErrorLocalizer.Localize(TransportErrorCode.SessionKeyInactive)));
             return;
         }
 
@@ -117,7 +117,7 @@ public sealed class CryptoEnvelopeMiddleware
             // 存储侧密钥材料损坏（非 hex / 非 32B）：数据问题而非客户端问题，按解密失败拒收并留痕
             logger.LogError("会话密钥材料非法（长度 {Length}），kid={Kid}", sessionKey.Length, fields.Kid);
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportRejection.DecryptionFailed, ErrorLocalizer.Localize(TransportRejection.DecryptionFailed)));
+                HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
             return;
         }
 
@@ -125,7 +125,7 @@ public sealed class CryptoEnvelopeMiddleware
         if (!TryOpenEnvelope(DeriveDirectionalKey(sessionKey, C2sInfo), fields, requestPath, out var payload))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportRejection.DecryptionFailed, ErrorLocalizer.Localize(TransportRejection.DecryptionFailed)));
+                HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
             return;
         }
 
@@ -305,7 +305,7 @@ public sealed class CryptoEnvelopeMiddleware
 
     /// <summary>
     /// 解密信封取业务字节：AAD 绑 path/ts/mid → GCM 开封 → 按压缩标记解压（0x00 直取 / 0x01 raw inflate）。
-    /// flag 非法或 GCM 校验失败返回 false（调用方按 60106 拒收）。
+    /// flag 非法或 GCM 校验失败返回 false（调用方按 20300006 拒收）。
     /// </summary>
     internal static bool TryOpenEnvelope(byte[] directionalKey, EnvelopeFields fields, string path, out byte[] payload)
     {

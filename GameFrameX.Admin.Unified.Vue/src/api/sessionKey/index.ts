@@ -86,7 +86,7 @@ export class SessionKey<SecurityDataType = unknown> {
    *
    * @tags sessionKey
    * @name SessionKeyDisablePost
-   * @summary 禁用密钥：立即拒用该 key 的信封（60105），不影响同应用其余 key（单 key 失效不殃及全应用）。
+   * @summary 禁用密钥：立即拒用该 key 的信封（20300005），不影响同应用其余 key（单 key 失效不殃及全应用）。
    * @request POST:/api/sessionKey/disable
    */
   sessionKeyDisablePost = (data: BaseIdRequest, params: RequestParams = {}) =>

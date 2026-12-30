@@ -33,13 +33,13 @@ public class AppSignatureKeyEntity : EntityBasic, IKeyRingEntity
 
     /// <summary>
     /// 租约生效时间（Unix 秒）。null 表示无生效下限；生效条件为 NotBefore ≤ now 且 now &lt; Expire。
-    /// <para>新 key 可预设未来生效时间实现定时切换；未到 NotBefore 的 key 拒签（60103），防止提前泄出的密钥被使用。</para>
+    /// <para>新 key 可预设未来生效时间实现定时切换；未到 NotBefore 的 key 拒签（20300003），防止提前泄出的密钥被使用。</para>
     /// </summary>
     [SugarColumn(ColumnDescription = "生效时间", IsNullable = true)]
     public long? NotBeforeTime { get; set; }
 
     /// <summary>
-    /// 租约到期时间（Unix 秒）。null 表示永不过期；到期后 key 被查询自然排除，拒签（60103）。
+    /// 租约到期时间（Unix 秒）。null 表示永不过期；到期后 key 被查询自然排除，拒签（20300003）。
     /// <para>到期退场是 Rotate 轮换的主要路径：新 key 插入时给旧 key 设一个到期日，到点自动失活，无需人工干预。</para>
     /// </summary>
     [SugarColumn(ColumnDescription = "过期时间", IsNullable = true)]

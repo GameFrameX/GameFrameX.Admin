@@ -59,7 +59,7 @@ export class AppSignatureKey<SecurityDataType = unknown> {
    *
    * @tags appSignatureKey
    * @name AppSignatureKeyDisablePost
-   * @summary 禁用密钥：立即拒签该 key 的请求（60103），不影响同应用其余 key（单 key 失效不殃及全应用，R5）。
+   * @summary 禁用密钥：立即拒签该 key 的请求（20300003），不影响同应用其余 key（单 key 失效不殃及全应用，R5）。
    * @request POST:/api/appSignatureKey/disable
    */
   appSignatureKeyDisablePost = (

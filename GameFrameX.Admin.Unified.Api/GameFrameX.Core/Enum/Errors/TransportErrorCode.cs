@@ -1,23 +1,23 @@
 namespace GameFrameX.Core.Enum.Errors;
 
-/// <summary>传输协议固定的五位拒绝码，客户端按原值区分重新签名和换钥。</summary>
-public enum TransportRejection
+/// <summary>传输协议拒绝码（段 203），用于区分签名校验与信封解密错误。</summary>
+public enum TransportErrorCode
 {
     [ErrorText("签名验证失败", "Signature verification failed")]
-    SignatureInvalid = 60101,
+    SignatureInvalid = 20300001,
 
     [ErrorText("签名密钥未知", "Unknown signing key")]
-    SigningKeyUnknown = 60102,
+    SigningKeyUnknown = 20300002,
 
     [ErrorText("签名密钥未生效、已禁用或已过期", "Signing key is inactive or expired")]
-    SigningKeyInactive = 60103,
+    SigningKeyInactive = 20300003,
 
     [ErrorText("信封密钥未知", "Unknown envelope key")]
-    EnvelopeKeyUnknown = 60104,
+    EnvelopeKeyUnknown = 20300004,
 
     [ErrorText("会话密钥未生效、已禁用或已过期", "Session key is inactive or expired")]
-    SessionKeyInactive = 60105,
+    SessionKeyInactive = 20300005,
 
     [ErrorText("信封解密失败", "Envelope decryption failed")]
-    DecryptionFailed = 60106,
+    DecryptionFailed = 20300006,
 }

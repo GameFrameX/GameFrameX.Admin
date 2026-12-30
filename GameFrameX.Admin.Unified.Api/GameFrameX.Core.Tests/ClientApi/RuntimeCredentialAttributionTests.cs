@@ -21,12 +21,12 @@ namespace GameFrameX.Core.Tests.ClientApi;
 [Collection("MenuSeedCatalog")]
 public sealed class RuntimeCredentialAttributionTests
 {
-    [SkippableTheory]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task OptionalAndStartupCredentials_SwitchApplications_WithoutTrustingFailures(bool postgres)
+    public async Task OptionalAndStartupCredentials_SwitchApplications_WithoutTrustingFailures(bool initializeSchema)
     {
-        using (var fixture = new Database(postgres))
+        using (var fixture = new Database(initializeSchema))
         {
             var db = fixture.Db;
             Seed(db, new ApplicationEntity { Id = 101, Code = "a", Name = "a" }, new ApplicationEntity { Id = 202, Code = "b", Name = "b" });
@@ -57,21 +57,21 @@ public sealed class RuntimeCredentialAttributionTests
             await Reject(resolver, open, 403);
             var closed = await Validate(db, "a", "wrong", enabled: true);
             Assert.Equal(401, closed.Response.StatusCode);
-            Assert.Contains("60101", ReadResponse(closed));
+            Assert.Equal((int)TransportErrorCode.SignatureInvalid, ReadResponseCode(closed));
             var unknown = await Validate(db, "missing", "secret-a", enabled: true);
-            Assert.Contains("60102", ReadResponse(unknown));
+            Assert.Equal((int)TransportErrorCode.SigningKeyUnknown, ReadResponseCode(unknown));
             await db.Updateable<AppSignatureKeyEntity>().SetColumns(x => x.IsEnabled == false).Where(x => x.Id == 11).ExecuteCommandAsync();
             var disabled = await Validate(db, "a", "secret-a", enabled: true);
-            Assert.Contains("60103", ReadResponse(disabled));
+            Assert.Equal((int)TransportErrorCode.SigningKeyInactive, ReadResponseCode(disabled));
         }
     }
 
-    [SkippableTheory]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task VerifiedRecord_RechecksPrimaryKeyOriginalApplicationKidAndLease(bool postgres)
+    public async Task VerifiedRecord_RechecksPrimaryKeyOriginalApplicationKidAndLease(bool initializeSchema)
     {
-        using (var fixture = new Database(postgres))
+        using (var fixture = new Database(initializeSchema))
         {
             var db = fixture.Db;
             Seed(db, new ApplicationEntity { Id = 101, Code = "a", Name = "a" }, new ApplicationEntity { Id = 202, Code = "b", Name = "b" });
@@ -159,7 +159,14 @@ public sealed class RuntimeCredentialAttributionTests
         }
     }
 
-    private static string ReadResponse(HttpContext context) => Encoding.UTF8.GetString(((MemoryStream)context.Response.Body).ToArray());
+    private static int ReadResponseCode(HttpContext context)
+    {
+        using (var document = global::System.Text.Json.JsonDocument.Parse(((MemoryStream)context.Response.Body).ToArray()))
+        {
+            return document.RootElement.GetProperty("code").GetInt32();
+        }
+    }
+
     private sealed class Mode : IGameAppRiskEnforcementModeResolver
     {
         private readonly RiskEnforcementModeEnum mode;
@@ -182,28 +189,29 @@ public sealed class RuntimeCredentialAttributionTests
     private sealed class Database : IDisposable
     {
         private readonly PostgresTestDatabase? postgres;
-        private readonly ClientApiTestDb? sqlite;
+        private readonly ClientApiTestDb? clientDatabase;
         public ISqlSugarClient Db { get; }
         public ICache Cache { get; } = new MemoryCacheService();
-        public Database(bool usePostgres)
+        public Database(bool initializeSchema)
         {
-            if (usePostgres)
+            if (initializeSchema)
             {
-                Skip.IfNot(PostgresTestDatabase.TryCreate(out postgres, out var reason), reason);
-                var config = postgres!.BuildDbConfig("main", false);
+                postgres = PostgresTestDatabase.CreateRequired();
+                SqlSugarCache.Configure(Cache);
+                var config = postgres.BuildDbConfig("main", false);
                 Db = new SqlSugarScope(new List<ConnectionConfig> { config });
                 SqlSugarSetup.InitDatabase((SqlSugarScope)Db, config, new[] { typeof(ApplicationEntity), typeof(AppSignatureKeyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity) });
             }
             else
             {
-                sqlite = new ClientApiTestDb();
-                sqlite.InitBusinessTables(typeof(ApplicationEntity), typeof(AppSignatureKeyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity));
-                Db = sqlite.MainDb;
+                clientDatabase = new ClientApiTestDb();
+                clientDatabase.InitBusinessTables(typeof(ApplicationEntity), typeof(AppSignatureKeyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity));
+                Db = clientDatabase.MainDb;
             }
         }
         public void Dispose()
         {
-            if (sqlite != null) { sqlite.Dispose(); }
+            if (clientDatabase != null) { clientDatabase.Dispose(); }
             else { Db.Dispose(); postgres?.Dispose(); }
         }
     }

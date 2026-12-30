@@ -22,8 +22,8 @@ namespace GameFrameX.Core.Middleware;
 /// <para>启用语义：<see cref="SignatureValidationOptions.IsEnabled"/> 降级为灰度总开关 ——
 /// false = 不强制拒签，但仍验证已提供的凭证；true = 验签失败后按运行配置
 /// <see cref="RiskEnforcementModeEnum"/> 分流：FailClosed 拒绝（默认安全），AuditOnly/FailOpen 记录后放行。</para>
-/// <para>拒签信封码分级（HTTP 401 + camelCase 小写信封，与 同形态）：60101 签名不符（含缺头/格式/时间窗/重放）、
-/// 60102 keyId 未知、60103 key 禁用或租约到期。</para>
+/// <para>拒签信封码分级（HTTP 401 + camelCase 小写信封，与 同形态）：20300001 签名不符（含缺头/格式/时间窗/重放）、
+/// 20300002 keyId 未知、20300003 key 禁用或租约到期。</para>
 /// <para>双端测试向量：canting 仓 gfx-doc/dev/hmac-signature/changes/-sig-keyring-server/test-vectors.json。</para>
 /// </summary>
 public sealed class SignatureValidationMiddleware
@@ -98,7 +98,7 @@ public sealed class SignatureValidationMiddleware
         var headerValue = context.Request.Headers[ColaSignatureHeader].FirstOrDefault();
         if (string.IsNullOrEmpty(headerValue))
         {
-            return new SignatureRejection(TransportRejection.SignatureInvalid, "缺少签名头");
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "缺少签名头");
         }
 
         var parts = headerValue.Split(';');
@@ -109,7 +109,7 @@ public sealed class SignatureValidationMiddleware
         {
             if (!long.TryParse(parts[1], out ts) || !ulong.TryParse(parts[2], out mid))
             {
-                return new SignatureRejection(TransportRejection.SignatureInvalid, "签名头格式非法");
+                return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名头格式非法");
             }
         }
         else { if (parts.Length == 5 && parts[0] == "v2")
@@ -117,18 +117,18 @@ public sealed class SignatureValidationMiddleware
             keyId = parts[1];
             if (string.IsNullOrEmpty(keyId) || !long.TryParse(parts[2], out ts) || !ulong.TryParse(parts[3], out mid))
             {
-                return new SignatureRejection(TransportRejection.SignatureInvalid, "签名头格式非法");
+                return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名头格式非法");
             }
         }
         else
         {
-            return new SignatureRejection(TransportRejection.SignatureInvalid, "签名头格式非法");
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名头格式非法");
         } }
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (Math.Abs(now - ts) > options.TimestampToleranceSeconds)
         {
-            return new SignatureRejection(TransportRejection.SignatureInvalid, "签名时间戳超出容忍窗口");
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名时间戳超出容忍窗口");
         }
 
         // 字节级读取 body（EnableBuffering 后回卷，供下游 MVC 重新绑定）
@@ -150,7 +150,7 @@ public sealed class SignatureValidationMiddleware
         }
         catch (FormatException)
         {
-            return new SignatureRejection(TransportRejection.SignatureInvalid, "签名 Base64 非法");
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名 Base64 非法");
         }
 
         var method = context.Request.Method;
@@ -169,35 +169,35 @@ public sealed class SignatureValidationMiddleware
             var matches = activeKeys.Where(key => VerifyHmac(Encoding.UTF8.GetBytes(key.Secret), message, provided)).ToArray();
             if (matches.Length == 1)
             {
-                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, TransportRejection.SignatureInvalid);
+                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, TransportErrorCode.SignatureInvalid);
                 if (replay == null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(matches[0].KeyId, matches[0].ApplicationId, matches[0].Kid); }
                 return replay;
             }
             if (matches.Length > 1)
-                { return new SignatureRejection(TransportRejection.SignatureInvalid, "签名归属不唯一"); }
+                { return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名归属不唯一"); }
 
             if (VerifyHmac(Encoding.UTF8.GetBytes(options.Secret), message, provided))
             {
-                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, TransportRejection.SignatureInvalid);
+                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, TransportErrorCode.SignatureInvalid);
                 if (replay == null) { context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true; }
                 return replay;
             }
-            return new SignatureRejection(TransportRejection.SignatureInvalid, "签名不匹配或归属不唯一");
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名不匹配或归属不唯一");
         }
 
         var lookup = await keyResolver.ResolveAsync(keyId);
         if (lookup.Result == SignatureKeyLookupResult.NotFound)
-            { return new SignatureRejection(TransportRejection.SigningKeyUnknown, "签名 keyId 未知"); }
+            { return new SignatureRejection(TransportErrorCode.SigningKeyUnknown, "签名 keyId 未知"); }
 
         if (lookup.Result != SignatureKeyLookupResult.Active || lookup.Secret == null)
         {
-            return new SignatureRejection(TransportRejection.SigningKeyInactive, "签名密钥已禁用或租约未生效/已到期");
+            return new SignatureRejection(TransportErrorCode.SigningKeyInactive, "签名密钥已禁用或租约未生效/已到期");
         }
 
         var v2Message = CanonicalRequestBuilder.BuildV2Message(method, path, canonicalQuery, keyId, ts, mid.ToString(), bodyBytes);
         if (!VerifyHmac(Encoding.UTF8.GetBytes(lookup.Secret), v2Message, provided))
         {
-            return new SignatureRejection(TransportRejection.SignatureInvalid, "签名不匹配");
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名不匹配");
         }
 
         var replayKey = "sig:mid:v2:" + keyId + ":" + mid.ToString();
@@ -207,8 +207,8 @@ public sealed class SignatureValidationMiddleware
         var rejection = claim switch
         {
             true => null,
-            false => new SignatureRejection(TransportRejection.SignatureInvalid, "消息 ID 已使用"),
-            null => RegisterReplayGuard(cache, replayKey, options, TransportRejection.SignatureInvalid),
+            false => new SignatureRejection(TransportErrorCode.SignatureInvalid, "消息 ID 已使用"),
+            null => RegisterReplayGuard(cache, replayKey, options, TransportErrorCode.SignatureInvalid),
         };
         if (rejection == null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid) { IsPlayerSession = lookup.IsPlayerSession }; }
         return rejection;
@@ -221,7 +221,7 @@ public sealed class SignatureValidationMiddleware
     /// <para>ponytail: ContainsKey+Set 非原子（微秒级竞态窗口）且为进程内缓存，多实例部署不共享；
     /// 纵深防御由恒时 HMAC 比较兜底。</para>
     /// </summary>
-    private static SignatureRejection? RegisterReplayGuard(ICache cache, string replayKey, SignatureValidationOptions options, TransportRejection rejectedCode)
+    private static SignatureRejection? RegisterReplayGuard(ICache cache, string replayKey, SignatureValidationOptions options, TransportErrorCode rejectedCode)
     {
         if (cache.ContainsKey(replayKey))
         {
@@ -272,5 +272,5 @@ public sealed class SignatureValidationMiddleware
     /// <summary>
     /// 验签拒绝结论（信封 code + 原因）；null 表示验签通过。
     /// </summary>
-    private sealed record SignatureRejection(TransportRejection Code, string Message);
+    private sealed record SignatureRejection(TransportErrorCode Code, string Message);
 }

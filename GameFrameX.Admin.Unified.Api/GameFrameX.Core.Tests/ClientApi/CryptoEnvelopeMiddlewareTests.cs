@@ -366,7 +366,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
     // ==================== 负例：AAD/ct/v/kid/flag 篡改必败 + 拒收码分级 ====================
 
     [Fact]
-    public async Task AadPathMismatch_RejectedWith60106()
+    public async Task AadPathMismatch_RejectedWith20300006()
     {
         var nextCalled = false;
         var context = CreateEnvelopeContext(BuildEnvelopeJson(E1Path, E1Mid, E1Ts, HexToBytes(E1PayloadHex), false), "/other");
@@ -379,11 +379,11 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task TamperedTs_RejectedWith60106()
+    public async Task TamperedTs_RejectedWith20300006()
     {
         var envelope = BuildEnvelopeJson(E1Path, E1Mid, E1Ts, HexToBytes(E1PayloadHex), false).Replace("1755244800", "1755244809");
         var nextCalled = false;
@@ -397,11 +397,11 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task TamperedMid_RejectedWith60106()
+    public async Task TamperedMid_RejectedWith20300006()
     {
         var envelope = BuildEnvelopeJson(E1Path, E1Mid, E1Ts, HexToBytes(E1PayloadHex), false).Replace("\"mid\":1", "\"mid\":9");
         var nextCalled = false;
@@ -414,11 +414,11 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task TamperedCt_RejectedWith60106()
+    public async Task TamperedCt_RejectedWith20300006()
     {
         // ct 篡改一字节（首字符替换，仍为合法 base64）→ tag 验证必败
         var envelope = BuildEnvelopeJson(E1Path, E1Mid, E1Ts, HexToBytes(E1PayloadHex), false);
@@ -432,11 +432,11 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task Version2_RejectedWith60106()
+    public async Task Version2_RejectedWith20300006()
     {
         var nextCalled = false;
         var context = CreateEnvelopeContext(E1EnvelopeJson.Replace("\"v\":1", "\"v\":2"));
@@ -448,11 +448,11 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task IllegalFlag_RejectedWith60106()
+    public async Task IllegalFlag_RejectedWith20300006()
     {
         // flag ∉ {0x00, 0x01}：解密成功但压缩标记非法必须拒收
         var c2s = CryptoEnvelopeMiddleware.DeriveDirectionalKey(HexToBytes(DeriveSessionKeyHex), "c2s");
@@ -471,11 +471,11 @@ public sealed class CryptoEnvelopeMiddlewareTests
         });
 
         Assert.False(nextCalled);
-        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task UnknownKid_RejectedWith60104()
+    public async Task UnknownKid_RejectedWith20300004()
     {
         var nextCalled = false;
         var context = CreateEnvelopeContext(BuildEnvelopeJson(E1Path, E1Mid, E1Ts, HexToBytes(E1PayloadHex), false).Replace(VectorKid, "sk-not-exist"));
@@ -488,7 +488,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.EnvelopeKeyUnknown, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.EnvelopeKeyUnknown, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
@@ -506,7 +506,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
     }
 
     [Fact]
-    public async Task DisabledKey_RejectedWith60105()
+    public async Task DisabledKey_RejectedWith20300005()
     {
         var ring = CreateKeyRing();
         ring.AddKey(VectorKid, DeriveSessionKeyHex, false, 0, null);
@@ -521,11 +521,11 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         Assert.False(nextCalled);
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Equal((int)TransportRejection.SessionKeyInactive, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SessionKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     [Fact]
-    public async Task ExpiredKey_RejectedWith60105()
+    public async Task ExpiredKey_RejectedWith20300005()
     {
         var ring = CreateKeyRing();
         ring.AddKey(VectorKid, DeriveSessionKeyHex, true, 0, 1755244800); // 到期时刻 = 向量 ts（已过）
@@ -539,7 +539,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
         }, ring);
 
         Assert.False(nextCalled);
-        Assert.Equal((int)TransportRejection.SessionKeyInactive, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.SessionKeyInactive, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 灰度门控：开关 / 无头放行 / 遗留上下文不旁路 ====================
@@ -589,7 +589,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
             return Task.CompletedTask;
         });
         Assert.False(nextCalled);
-        Assert.Equal((int)TransportRejection.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
+        Assert.Equal((int)TransportErrorCode.DecryptionFailed, await ReadEnvelopeCodeAsync(context));
     }
 
     // ==================== 响应侧加密：s2c 往返（双端契约） ====================

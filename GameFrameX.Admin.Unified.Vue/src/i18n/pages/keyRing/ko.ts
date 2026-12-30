@@ -17,8 +17,8 @@ export default {
     copy: '복사',
     copied: '복사됨',
     failed: '복사하지 못했습니다. 직접 복사하세요.',
-    signatureWarning: '{kid} 비활성화 즉시 해당 서명 요청이 거부됩니다(60103).',
-    sessionWarning: '{kid} 비활성화 즉시 해당 키로 암호화한 봉투가 거부됩니다(60105).',
+    signatureWarning: '{kid} 비활성화 즉시 해당 서명 요청이 거부됩니다(20300003).',
+    sessionWarning: '{kid} 비활성화 즉시 해당 키로 암호화한 봉투가 거부됩니다(20300005).',
     automatic: '세션 키는 일반적으로 로그인 시 발급됩니다.',
   },
 }

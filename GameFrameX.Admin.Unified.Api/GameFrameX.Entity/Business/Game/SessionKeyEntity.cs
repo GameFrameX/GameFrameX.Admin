@@ -40,13 +40,13 @@ public class SessionKeyEntity : EntityBasic, IKeyRingEntity
 
     /// <summary>
     /// 租约生效时间（Unix 秒）。null 表示无生效下限；生效条件为 NotBefore ≤ now 且 now &lt; Expire。
-    /// <para>未到 NotBefore 的 key 拒用（60105），防止提前泄出的密钥被使用。</para>
+    /// <para>未到 NotBefore 的 key 拒用（20300005），防止提前泄出的密钥被使用。</para>
     /// </summary>
     [SugarColumn(ColumnDescription = "生效时间", IsNullable = true)]
     public long? NotBeforeTime { get; set; }
 
     /// <summary>
-    /// 租约到期时间（Unix 秒）。null 表示永不过期；到期后 key 被查询排除，信封解密拒收（60105）。
+    /// 租约到期时间（Unix 秒）。null 表示永不过期；到期后 key 被查询排除，信封解密拒收（20300005）。
     /// <para>到期退场是 Rotate 轮换的主要路径：新 key 插入时给旧 key 设到期日，到点自动失活。</para>
     /// </summary>
     [SugarColumn(ColumnDescription = "过期时间", IsNullable = true)]

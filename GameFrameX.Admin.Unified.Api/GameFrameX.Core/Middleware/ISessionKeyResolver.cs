@@ -9,7 +9,7 @@ public interface ISessionKeyResolver
 {
     /// <summary>
     /// 按 Kid 精确查找会话密钥，返回含租约/启用判定结果的查找结果
-    /// （区分 60104 未知与 60105 禁用/租约外）。
+    /// （区分 20300004 未知与 20300005 禁用/租约外）。
     /// </summary>
     /// <param name="kid">信封 JSON kid 字段。</param>
     Task<SessionKeyLookup> ResolveAsync(string kid);

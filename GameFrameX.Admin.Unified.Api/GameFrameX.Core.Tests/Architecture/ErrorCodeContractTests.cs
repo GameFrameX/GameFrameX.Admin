@@ -283,6 +283,9 @@ public sealed class ErrorCodeContractTests
 
         // 双表同源于同一 ErrorText 集合（条目数一致为导出输入自洽的最小断言）
         Assert.NotEmpty(zh);
+        var declaredCodes = AllMembers().Select(member => member.Value.ToString(CultureInfo.InvariantCulture)).Order(StringComparer.Ordinal);
+        Assert.Equal(declaredCodes, zh.Keys.Order(StringComparer.Ordinal));
+        Assert.All(zh.Keys, code => Assert.Matches("^[1-9][0-9]{7}$", code));
         Assert.Equal(zh.Count, en.Count);
         Assert.True(zh.Keys.All(k => en.ContainsKey(k)));
 
@@ -309,10 +312,15 @@ public sealed class ErrorCodeContractTests
     }
 
     [Fact]
-    public void TransportRejections_KeepWireCodesAndLocalizedMessages()
+    public void TransportErrorCodes_UseRegisteredSegmentAndLocalizedMessages()
     {
-        var values = global::System.Enum.GetValues<TransportRejection>();
-        Assert.Equal(Enumerable.Range(60101, 6), values.Select(value => (int)value));
+        var values = global::System.Enum.GetValues<TransportErrorCode>();
+        Assert.Equal(20300001, (int)TransportErrorCode.SignatureInvalid);
+        Assert.Equal(20300002, (int)TransportErrorCode.SigningKeyUnknown);
+        Assert.Equal(20300003, (int)TransportErrorCode.SigningKeyInactive);
+        Assert.Equal(20300004, (int)TransportErrorCode.EnvelopeKeyUnknown);
+        Assert.Equal(20300005, (int)TransportErrorCode.SessionKeyInactive);
+        Assert.Equal(20300006, (int)TransportErrorCode.DecryptionFailed);
         foreach (var value in values)
         {
             Assert.NotEqual(ErrorLocalizer.Localize((int)value, "zh-CN"), ErrorLocalizer.Localize((int)value, "en-US"));

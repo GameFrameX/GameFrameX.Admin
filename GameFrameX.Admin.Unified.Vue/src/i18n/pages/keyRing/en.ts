@@ -17,8 +17,8 @@ export default {
     copy: 'Copy',
     copied: 'Copied',
     failed: 'Copy failed. Copy manually.',
-    signatureWarning: 'Disabling {kid} immediately rejects requests signed with it (60103).',
-    sessionWarning: 'Disabling {kid} immediately rejects envelopes encrypted with it (60105).',
+    signatureWarning: 'Disabling {kid} immediately rejects requests signed with it (20300003).',
+    sessionWarning: 'Disabling {kid} immediately rejects envelopes encrypted with it (20300005).',
     automatic: 'Session keys are normally issued at login.',
   },
 }
