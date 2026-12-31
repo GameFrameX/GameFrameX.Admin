@@ -1,10 +1,7 @@
 namespace GameFrameX.Client.Api.GamePlayerOrder.Dto;
 
-/// <summary>
-/// 支付验真请求（支付域 Verify；凭证按 PayChannel：Apple=ReceiptData 或 TransactionId 二选一 / Google=PurchaseToken）
-/// <para> Apple 双形态：StoreKit 1 客户端上报 ReceiptData+TransactionId 走 verifyReceipt 旧路径；
-/// StoreKit 2 客户端仅上报 TransactionId 走 App Store Server API v2 新路径（双轨向后兼容，老字段不删不改名）。</para>
-/// </summary>
+/// <summary>Apple 使用 StoreKit 2 交易号，Google 使用购买令牌。拒绝已退役的收据字段。</summary>
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public class GamePlayerOrderVerifyRequest
 {
     /// <summary>
@@ -28,17 +25,12 @@ public class GamePlayerOrderVerifyRequest
     public int PayChannel { get; set; }
 
     /// <summary>
-    /// Apple 收据数据（Base64；PayChannel=100 时与 TransactionId 二选一：StoreKit 1 上报本字段走 verifyReceipt 旧路径）
-    /// </summary>
-    public string? ReceiptData { get; set; }
-
-    /// <summary>
     /// Google 购买令牌（PayChannel=7 时必填）
     /// </summary>
     public string? PurchaseToken { get; set; }
 
     /// <summary>
-    /// 渠道交易号（Apple：StoreKit 1 必填 / StoreKit 2 仅凭本字段走 Server API v2 新路径；Google orderId）
+    /// 渠道交易号（Apple：StoreKit 2 必填；Google orderId）
     /// </summary>
     public string? TransactionId { get; set; }
 

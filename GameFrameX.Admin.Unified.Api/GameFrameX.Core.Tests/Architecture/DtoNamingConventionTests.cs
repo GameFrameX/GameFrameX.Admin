@@ -20,11 +20,8 @@ public sealed class DtoNamingConventionTests
 
     private static readonly HashSet<string> LegacyViolations = new(StringComparer.Ordinal)
     {
-        // R5 官方 JSON 镜像豁免：Apple verifyReceipt / App Store Server API 与 Xsolla webhook / payment/token
+        // R5 官方 JSON 镜像豁免：App Store Server API 与 Xsolla webhook / payment/token
         // API 的官方字段镜像类，类型名跟随第三方原始命名（snake_case 属性同源），不套自家 Request/Response 后缀。
-        "R5|Payment/GameFrameX.Payment.Apple/Models/Receipt/AppleReceiptInfo.cs|AppleReceiptInfo",
-        "R5|Payment/GameFrameX.Payment.Apple/Models/Receipt/AppleReceiptVerificationInfo.cs|AppleReceiptVerificationInfo",
-        "R5|Payment/GameFrameX.Payment.Apple/Models/Verification/AppleVerificationTransactionInfo.cs|AppleVerificationTransactionInfo",
         "R5|Payment/GameFrameX.Payment.Xsolla/Models/XsollaTransactionItem.cs|XsollaTransactionItem",
         "R5|Payment/GameFrameX.Payment.Xsolla/Models/XsollaVerifyReceiptItem.cs|XsollaVerifyReceiptItem",
         "R5|Payment/GameFrameX.Payment.Xsolla/Order/OrderManager.cs|OrderParamsCreateItem",

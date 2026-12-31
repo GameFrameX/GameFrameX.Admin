@@ -2,12 +2,6 @@ using GameFrameX.Payment.Abstract.Interface;
 
 namespace GameFrameX.Payment.Apple.Models;
 
-/// <summary>
-/// Apple 支付交易数据，即客户端上报的验证凭据。带收据数据时按 StoreKit 1 收据验证，只带交易号时按 StoreKit 2 交易验证。
-/// </summary>
-/// <remarks>
-/// Apple payment transaction data, that is the verification credential reported by the client. With receipt data it is verified as a StoreKit 1 receipt; with only a transaction ID it is verified as a StoreKit 2 transaction.
-/// </remarks>
 public sealed class AppleTransactionData : ITransactionData
 {
     /// <summary>
@@ -36,16 +30,6 @@ public sealed class AppleTransactionData : ITransactionData
     /// </remarks>
     /// <value>订单 ID / Order ID</value>
     public string OrderId { get; set; } = string.Empty;
-
-    /// <summary>
-    /// 获取或设置 Base64 编码的收据数据（StoreKit 1）。不为空时走 verifyReceipt 验证路径；
-    /// 为空时凭 <see cref="TransactionId"/> 走 App Store Server API 验证路径，两者同时为空则验证失败。
-    /// </summary>
-    /// <remarks>
-    /// Gets or sets the Base64-encoded receipt data (StoreKit 1). When it is not empty the verifyReceipt path is used; when it is empty the App Store Server API path is used with <see cref="TransactionId"/>, and verification fails when both are empty.
-    /// </remarks>
-    /// <value>收据数据 / Receipt data</value>
-    public string ReceiptData { get; set; } = string.Empty;
 
     /// <summary>
     /// 获取或设置 Apple 交易号。收据路径用它定位收据中的应用内购买记录，Server API 路径用它拉取交易，两条路径都以它作为幂等键。

@@ -60,7 +60,7 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<GamePlayerOrderVerifyResponse>.Error((int)PaymentErrorCode.PayChannelNotSupported, ErrorLocalizer.Localize(PaymentErrorCode.PayChannelNotSupported));
         }
         //  跨订单幂等防重：同一 Apple 渠道交易号（TransactionId）已绑定其他订单并回填 ProviderTransactionId 时拒绝，
-        // 防止同一笔渠道交易经 verifyReceipt / Server API 任一路径重复验真发货
+        // 防止同一笔渠道交易重复验真发货
         if (GamePayReceiptVerifier.MapChannelName(order.PayChannel) == "apple" && !string.IsNullOrEmpty(request.TransactionId))
         {
             var conflict = await PRepository.GetFirstAsync(x => x.ProviderTransactionId == request.TransactionId && x.Id != order.Id);

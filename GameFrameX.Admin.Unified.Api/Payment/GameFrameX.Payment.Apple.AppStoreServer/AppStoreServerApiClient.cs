@@ -564,23 +564,6 @@ public sealed class AppStoreServerApiClient
     }
 
     /// <summary>
-    /// 已废弃：发送消耗型数据（V1 版本）。
-    /// 请使用 SendConsumptionInformation 替代。
-    /// </summary>
-    /// <remarks>
-    /// Obsolete: sends consumption information (version 1) via PUT /inApps/v1/transactions/consumption/{transactionId}.
-    /// Use SendConsumptionInformation instead.
-    /// </remarks>
-    /// <param name="transactionId">原始交易 ID / Original transaction ID</param>
-    /// <param name="consumptionRequest">V1 版本消耗型数据请求体 / Version 1 consumption request body</param>
-    /// <exception cref="ApiException">当 Apple 返回非成功状态码时抛出 / Thrown when Apple returns a non-success status code</exception>
-    [Obsolete("Use SendConsumptionInformation instead")]
-    public async Task SendConsumptionData(string transactionId, ConsumptionRequestV1 consumptionRequest)
-    {
-        await MakeRequest<object>("/inApps/v1/transactions/consumption/" + transactionId, "PUT", null, consumptionRequest);
-    }
-
-    /// <summary>
     /// 发送消耗型数据（V2 版本）。
     /// </summary>
     /// <remarks>

@@ -12,8 +12,7 @@ namespace GameFrameX.Client.Api.Services.PayVerification;
 
 /// <summary>
 /// 默认验真实现：按 PayChannel 取渠道 handler 调其 VerifyReceiptAsync（原生实现 Pay.Apple / Pay.Google）。
-/// <para> Apple 的 receiptData（StoreKit 1）缺少可信价格，拒绝确认；
-/// 仅 transactionId 形态（StoreKit 2）走 App Store Server API v2 新路径（前置 fail-closed 检查）。</para>
+/// <para>Apple 仅通过 transactionId 调用 App Store Server API 验真。</para>
 /// <para>渠道不支持 / 支付配置未加载 / 必要凭证缺失 → Rejected（明确错误码拒绝，绝不静默放行）；
 /// 渠道验真失败（收据无效等）→ Pending（Rcode=7，可疑不记账）。</para>
 /// </summary>
@@ -78,14 +77,6 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         Payment.Abstract.Interface.ITransactionData transactionData; // ponytail: 完全限定——本 host 引 Sentry，其同名 ITransactionData 与 Pay.Abstract 歧义
         if (channelName == "apple")
         {
-            if (!string.IsNullOrEmpty(request.ReceiptData))
-            {
-                if (string.IsNullOrWhiteSpace(request.TransactionId))
-                {
-                    return GamePayVerifyResponse.Rejected("Apple 交易ID不能为空");
-                }
-                return GamePayVerifyResponse.Rejected("StoreKit 1 缺少可信实付金额与币种");
-            }
             if (!string.IsNullOrWhiteSpace(request.TransactionId))
             {
                 // 新路径前置（fail-closed）：开关未启用 / Server API 凭证缺失即拒绝，绝不静默回退旧路径
@@ -110,7 +101,6 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                     UserId = order.PlayerId,
                     ProductId = productId,
                     OrderId = order.OrderId,
-                    ReceiptData = string.Empty,
                     TransactionId = request.TransactionId,
                     ExpectedProductId = string.IsNullOrWhiteSpace(request.ProductId) ? null : request.ProductId,
                     IsSandbox = order.IsSandbox == true,

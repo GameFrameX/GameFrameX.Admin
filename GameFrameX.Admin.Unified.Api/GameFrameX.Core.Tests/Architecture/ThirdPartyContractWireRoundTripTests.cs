@@ -9,7 +9,6 @@ using GameFrameX.Email.TencentSes;
 using GameFrameX.Hub.Api.Dto.WebHook;
 using GameFrameX.Payment.Apple.AppStoreServer.Models;
 using GameFrameX.Payment.Apple.AppStoreServer;
-using GameFrameX.Payment.Apple.Models.Receipt;
 using GameFrameX.Payment.Xsolla.Option;
 using GameFrameX.Payment.Xsolla.Order;
 using GameFrameX.Payment.Xsolla.Reports.Transactions;
@@ -82,19 +81,6 @@ public sealed class ThirdPartyContractWireRoundTripTests
                 }
             }
         }
-    }
-
-    [Fact]
-    public void Apple_Receipt_PreservesNestedIdentifiersAndNull()
-    {
-        var receipt = AppleReceipt.Parse("{\"bundle_id\":\"game\",\"application_version\":null,\"in_app\":[{\"product_id\":\"sku\",\"transaction_id\":\"tx\",\"original_transaction_id\":\"original\",\"purchase_date_ms\":\"1734537180000\"}]}")!;
-        Assert.Equal("game", receipt.BundleId);
-        Assert.Null(receipt.ApplicationVersion);
-        var item = Assert.Single(receipt.InApp!);
-        Assert.Equal("sku", item.ProductId);
-        Assert.Equal("tx", item.TransactionId);
-        Assert.Equal("original", item.OriginalTransactionId);
-        Assert.Equal("1734537180000", item.PurchaseDateMs);
     }
 
     [Fact]

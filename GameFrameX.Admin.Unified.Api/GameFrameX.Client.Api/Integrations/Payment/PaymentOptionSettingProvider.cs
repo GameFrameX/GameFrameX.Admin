@@ -294,8 +294,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     {
         if (context == null) { return null; }
         long? applicationId = null;
-        if (context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem)
-            || context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedLegacySignatureItem))
+        if (context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem))
         {
             try { applicationId = new ApplicationRuntimeResolver(db).RequireAsync(context).GetAwaiter().GetResult(); }
             catch (BadHttpRequestException) { return null; }

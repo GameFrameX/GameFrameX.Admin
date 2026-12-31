@@ -31,10 +31,8 @@ using GameFrameX.Email.TencentSes;
 using GameFrameX.Entity.Business.Game.FeatureSwitch;
 using GameFrameX.Entity.Business.ObjectStorage;
 using GameFrameX.Payment.Abstract;
-using GameFrameX.Payment.Apple;
 using GameFrameX.Payment.Apple.AppStoreServer;
 using GameFrameX.Payment.Apple.AppStoreServer.Models;
-using GameFrameX.Payment.Apple.Option;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Payment.Xsolla.Models;
 using GameFrameX.Payment.Xsolla.Option;
@@ -154,34 +152,6 @@ internal static class JsonHelperMigrationWirePins
 
     private static async Task CaptureAppleAsync(IDictionary<string, string> values)
     {
-        var handler = new ClientApiRecordingHttpHandler();
-        // 旧代码用大小写敏感的 System.Text.Json 默认读响应：Apple 的 status 是蛇形小写，不会被绑定；
-        // 这里在生产响应里额外放一个 PascalCase 的 Status 触发 21007 沙盒回退，覆盖两处响应解析。
-        handler.SetJson("https://buy.itunes.apple.com/verifyReceipt",
-            "{\"status\":21007,\"Status\":21007,\"environment\":\"Production\"}");
-        handler.SetJson("https://sandbox.itunes.apple.com/verifyReceipt",
-            "{\"status\":0,\"Status\":0,\"environment\":\"Sandbox\",\"Environment\":\"Sandbox\",\"receipt\":{\"bundle_id\":\"com.example.game\",\"BundleId\":\"com.example.bundle\",\"application_version\":\"1.0\",\"ApplicationVersion\":\"1.0\",\"receipt_creation_date_ms\":\"1790000000000\"},\"LatestReceiptInfo\":[{\"transaction_id\":\"tx-1\",\"TransactionId\":\"tx-Pascal\",\"original_transaction_id\":\"otx-1\",\"product_id\":\"sku-中文\",\"purchase_date_ms\":\"1790000000000\"}],\"unknown_field\":1}");
-        var manager = new AppleReceiptVerificationManager(new ApplePaymentOptionSetting { ApplePaymentEnvironment = "production", ApplePaymentSharedSecret = "shared-中文\"<secret>", });
-        var response = await manager.VerifyReceiptAsync("receipt-data-base64==", new HttpClient(handler, false));
-        values["apple.verifyReceiptBody"] = handler.RequestBodies[0];
-        values["apple.verifyReceiptBodySandbox"] = handler.RequestBodies[1];
-        values["apple.verifyReceiptUris"] = string.Join("|", handler.RequestUris);
-        values["apple.verifyReceiptParse"] = string.Join("|", response!.Status.ToString(CultureInfo.InvariantCulture), response.Environment,
-            response.IsSandboxReceipt.ToString(), response.Receipt?.BundleId, response.Receipt?.ApplicationVersion,
-            response.Receipt?.ReceiptCreationDate, response.Receipt?.ReceiptCreationDateMs, response.LatestReceiptInfo.Count.ToString(CultureInfo.InvariantCulture),
-            response.LatestReceiptInfo[0].TransactionId, response.LatestReceiptInfo[0].OriginalTransactionId, response.LatestReceiptInfo[0].ProductId,
-            response.LatestReceiptInfo[0].PurchaseDateMs, response.LatestReceiptInfo[0].ExpiresDateMs);
-        var snakeCaseHandler = new ClientApiRecordingHttpHandler();
-        snakeCaseHandler.SetJson("https://sandbox.itunes.apple.com/verifyReceipt",
-            "{\"status\":21002,\"environment\":\"Sandbox\",\"receipt\":{\"bundle_id\":\"com.example.game\"}}");
-        var snakeCaseResponse = await new AppleReceiptVerificationManager(new ApplePaymentOptionSetting
-        {
-            ApplePaymentEnvironment = "sandbox", ApplePaymentSharedSecret = "shared", ApplePaymentBundleId = "com.example.game",
-        }).VerifyReceiptAsync("receipt-data-base64==", new HttpClient(snakeCaseHandler, false));
-        values["apple.verifyReceiptSnakeCaseParse"] = string.Join("|", snakeCaseResponse!.Status.ToString(CultureInfo.InvariantCulture),
-            snakeCaseResponse.Environment, snakeCaseResponse.Receipt?.BundleId, new AppleReceiptVerificationManager(new ApplePaymentOptionSetting()).IsVerificationSuccessful(snakeCaseResponse).ToString(),
-            new AppleReceiptVerificationManager(new ApplePaymentOptionSetting { ApplePaymentBundleId = "com.example.game", }).ValidateBundleId(snakeCaseResponse).ToString());
-
         // 每次调用换一把新私钥：App Store Server API 客户端签发 Bearer 令牌时，同一私钥材料的第二次签发会命中
         // IdentityModel 的签名提供程序缓存并抛 ObjectDisposedException（既有缺陷，不属于本迁移范围，见报告“既有问题”），这里不与它耦合。
         var serverHandler = new ClientApiRecordingHttpHandler();

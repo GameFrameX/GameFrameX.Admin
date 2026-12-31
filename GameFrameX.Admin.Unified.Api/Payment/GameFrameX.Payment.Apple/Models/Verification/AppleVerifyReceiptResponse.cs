@@ -219,10 +219,10 @@ public class AppleVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     public bool IsSandbox { get; set; }
 
     /// <summary>
-    /// 获取或设置验证状态码。收据路径为 Apple verifyReceipt 的状态码（成功时为 0）；Server API 路径固定为 0。
+    /// 获取或设置 Server API 验证状态码，成功时为 0。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the verification status code. The receipt path uses the Apple verifyReceipt status code (0 on success); the Server API path always uses 0.
+    /// Gets or sets the Server API verification status code. Zero indicates success.
     /// </remarks>
     /// <value>验证状态码 / Verification status code</value>
     public int Status { get; set; }

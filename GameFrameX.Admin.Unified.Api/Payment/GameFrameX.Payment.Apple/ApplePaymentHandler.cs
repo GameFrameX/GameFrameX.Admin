@@ -12,13 +12,7 @@ namespace GameFrameX.Payment.Apple;
 
 /// <summary>
 /// Apple 支付渠道处理器。
-/// <para>收据校验按交易数据形态分两条路径：带 <c>ReceiptData</c>（StoreKit 1 收据）时调用 verifyReceipt 接口；
-/// 只带 <c>TransactionId</c>（StoreKit 2 交易号）时通过 App Store Server API 拉取交易并对 JWS 验签。两条路径映射为同一验证结果。</para>
 /// </summary>
-/// <remarks>
-/// <para>Apple payment channel handler.</para>
-/// <para>Receipt verification takes one of two paths depending on the shape of the transaction data: with <c>ReceiptData</c> (a StoreKit 1 receipt) it calls the verifyReceipt endpoint; with only <c>TransactionId</c> (a StoreKit 2 transaction ID) it fetches the transaction through the App Store Server API and verifies the JWS signature. Both paths map to the same verification result.</para>
-/// </remarks>
 public class ApplePaymentHandler : IPaymentChannelHandler
 {
     /// <summary>
@@ -65,21 +59,6 @@ public class ApplePaymentHandler : IPaymentChannelHandler
         }
     }
 
-    /// <summary>
-    /// 验证支付回执。按交易数据形态路由：带 <c>ReceiptData</c> 时调用 Apple verifyReceipt 接口并校验收据中的应用内购买记录；
-    /// 只带 <c>TransactionId</c> 时通过 App Store Server API 拉取交易、用 x5c 证书链验证 JWS 签名后校验交易内容。
-    /// 两条路径都要求交易号、Bundle ID、产品 ID、用户、订单与环境之一致，幂等键为 Apple 交易号。
-    /// 参数类型不符、配置缺失或任一校验不通过均返回失败结果，不抛出异常。
-    /// </summary>
-    /// <remarks>
-    /// <para>Verifies a payment receipt. The request is routed by the shape of the transaction data: with <c>ReceiptData</c> it calls the Apple verifyReceipt endpoint and checks the in-app purchase record inside the receipt; with only <c>TransactionId</c> it fetches the transaction through the App Store Server API, verifies the JWS signature with the x5c certificate chain and then checks the transaction content.</para>
-    /// <para>Both paths require the transaction ID, bundle ID, product ID, user, order and environment to match; the idempotency key is the Apple transaction ID. A wrong parameter type, missing option settings or any failed check returns a failed result instead of throwing.</para>
-    /// </remarks>
-    /// <param name="entity">订单实体 / Order entity</param>
-    /// <param name="transactionData">交易数据，必须是 <see cref="AppleTransactionData"/> / Transaction data; must be an <see cref="AppleTransactionData"/></param>
-    /// <param name="httpClient">用于调用 Apple 接口的 HTTP 客户端 / HTTP client used to call Apple endpoints</param>
-    /// <param name="optionSetting">支付配置，必须是 <see cref="Option.ApplePaymentOptionSetting"/> / Option setting; must be an <see cref="Option.ApplePaymentOptionSetting"/></param>
-    /// <returns>验证成功时为携带 <see cref="AppleVerifyReceiptResponse"/> 的成功结果；否则为带失败原因的失败结果 / A successful result carrying a <see cref="AppleVerifyReceiptResponse"/> when verified; otherwise a failed result with the failure reason</returns>
     public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
@@ -99,207 +78,22 @@ public class ApplePaymentHandler : IPaymentChannelHandler
                 return PaymentChannelVerifyReceiptResponse.Fail("Apple交易数据类型错误");
             }
 
-            // 收据为空时按 StoreKit 2 处理：只凭交易号走 App Store Server API，不回退到 verifyReceipt
-            if (string.IsNullOrEmpty(appleTransactionData.ReceiptData))
-            {
-                if (string.IsNullOrEmpty(appleTransactionData.TransactionId))
-                {
-                    return PaymentChannelVerifyReceiptResponse.Fail("收据数据与交易ID不能同时为空");
-                }
-
-                return await VerifyViaServerApiAsync(entity, appleTransactionData, httpClient, applePayOptionSetting);
-            }
-
-            // StoreKit 1 收据路径：交易号必填，用于在收据的应用内购买记录中定位本次交易
-            if (string.IsNullOrEmpty(appleTransactionData.TransactionId))
+            if (string.IsNullOrWhiteSpace(appleTransactionData.TransactionId))
             {
                 return PaymentChannelVerifyReceiptResponse.Fail("交易ID不能为空");
             }
 
-            var verificationManager = new AppleReceiptVerificationManager(applePayOptionSetting);
-
-            var verificationResponse = await verificationManager.VerifyReceiptAsync(appleTransactionData.ReceiptData, httpClient);
-
-            if (verificationResponse == null)
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail("收据验证响应为空");
-            }
-
-            if (!verificationManager.IsVerificationSuccessful(verificationResponse))
-            {
-                var errorMessage = GetAppleErrorMessage(verificationResponse.Status);
-                return PaymentChannelVerifyReceiptResponse.Fail($"收据验证失败，状态码: {verificationResponse.Status}, 错误: {errorMessage}");
-            }
-
-            if (!verificationManager.ValidateBundleId(verificationResponse))
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail($"Bundle ID不匹配，期望: {applePayOptionSetting.ApplePaymentBundleId}, 实际: {verificationResponse.Receipt?.BundleId}");
-            }
-
-            var transactionInfo = verificationManager.ExtractTransactionInfo(verificationResponse, appleTransactionData.TransactionId);
-            if (transactionInfo == null)
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail($"未找到交易ID为 {appleTransactionData.TransactionId} 的交易记录");
-            }
-
-            // 产品 ID 优先取交易数据声明的期望值，否则取订单商品编号；两者都为空时跳过校验
-            var expectedProductId = !string.IsNullOrWhiteSpace(appleTransactionData.ExpectedProductId)
-                                        ? appleTransactionData.ExpectedProductId
-                                        : entity.ProductId;
-            if (!string.IsNullOrWhiteSpace(expectedProductId) &&
-                !transactionInfo.ProductId.Equals(expectedProductId, StringComparison.OrdinalIgnoreCase))
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail($"产品ID不匹配，期望: {expectedProductId}, 实际: {transactionInfo.ProductId}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(appleTransactionData.UserId) &&
-                !string.Equals(entity.PlayerId, appleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.PlayerId}, 实际: {appleTransactionData.UserId}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(appleTransactionData.OrderId) &&
-                !string.Equals(entity.OrderId, appleTransactionData.OrderId, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(entity.Id.ToString(), appleTransactionData.OrderId, StringComparison.OrdinalIgnoreCase))
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail($"订单不匹配，期望: {entity.OrderId}, 实际: {appleTransactionData.OrderId}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(appleTransactionData.OriginalTransactionId) &&
-                !string.Equals(transactionInfo.OriginalTransactionId, appleTransactionData.OriginalTransactionId, StringComparison.OrdinalIgnoreCase))
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail($"原始交易ID不匹配，期望: {appleTransactionData.OriginalTransactionId}, 实际: {transactionInfo.OriginalTransactionId}");
-            }
-
-            var isSandboxReceipt = verificationResponse.IsSandboxReceipt || string.Equals(verificationResponse.Environment, "Sandbox", StringComparison.OrdinalIgnoreCase);
-            if (entity.IsSandbox != isSandboxReceipt)
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail($"收据环境不匹配，订单沙盒: {entity.IsSandbox}, 收据沙盒: {isSandboxReceipt}");
-            }
-
-            var purchaseDate = ParseAppleDate(transactionInfo.PurchaseDate, transactionInfo.PurchaseDateMs);
-            var originalPurchaseDate = ParseAppleDate(transactionInfo.OriginalPurchaseDate, transactionInfo.OriginalPurchaseDateMs);
-            var receiptCreationDate = ParseAppleDate(verificationResponse.Receipt?.ReceiptCreationDate, verificationResponse.Receipt?.ReceiptCreationDateMs);
-            var requestDate = ParseAppleDate(verificationResponse.Receipt?.RequestDate, verificationResponse.Receipt?.RequestDateMs);
-
-            var verificationResult = new AppleVerifyReceiptResponse
-            {
-                IsSuccess = true,
-                // 边界映射：Apple 外部字段 product_id（transactionInfo.ProductId）→ 内部商品编号 ProductId。
-                ProductId = transactionInfo.ProductId,
-                PlayerId = appleTransactionData.UserId,
-                OrderId = transactionInfo.TransactionId,
-                ChannelTransactionId = transactionInfo.TransactionId,
-                MerchantOrderId = entity.OrderId,
-                AccountId = entity.AccountId,
-                // StoreKit 1 不提供可信价格，验票适配层拒绝用于支付确认。
-                Amount = 0,
-                Currency = string.Empty,
-                OrderStatus = "PURCHASED",
-                IdempotencyKey = transactionInfo.TransactionId,
-                TransactionId = transactionInfo.TransactionId,
-                OriginalTransactionId = transactionInfo.OriginalTransactionId,
-                PurchaseDate = purchaseDate,
-                PurchaseDateMs = long.TryParse(transactionInfo.PurchaseDateMs, out var purchaseDateMs) ? purchaseDateMs : 0,
-                OriginalPurchaseDate = originalPurchaseDate,
-                OriginalPurchaseDateMs = long.TryParse(transactionInfo.OriginalPurchaseDateMs, out var originalPurchaseDateMs) ? originalPurchaseDateMs : 0,
-                ExpiresDate = ParseAppleDate(transactionInfo.ExpiresDate, transactionInfo.ExpiresDateMs),
-                ExpiresDateMs = long.TryParse(transactionInfo.ExpiresDateMs ?? "0", out var expiresDateMs) ? expiresDateMs : null,
-                Quantity = int.TryParse(transactionInfo.Quantity, out var quantity) ? quantity : 1,
-                BundleId = verificationResponse.Receipt?.BundleId ?? string.Empty,
-                ApplicationVersion = verificationResponse.Receipt?.ApplicationVersion ?? string.Empty,
-                IsSandbox = verificationResponse.IsSandboxReceipt || appleTransactionData.IsSandbox,
-                Status = verificationResponse.Status,
-                IsTrialPeriod = transactionInfo.IsTrialPeriod == "true",
-                IsInIntroOfferPeriod = transactionInfo.IsInIntroOfferPeriod == "true",
-                CancellationDate = ParseAppleDate(transactionInfo.CancellationDate, null),
-                CancellationReason = transactionInfo.CancellationReason ?? string.Empty,
-                WebOrderLineItemId = transactionInfo.WebOrderLineItemId ?? string.Empty,
-                PromotionalOfferId = transactionInfo.PromotionalOfferId ?? string.Empty,
-                SubscriptionGroupIdentifier = transactionInfo.SubscriptionGroupIdentifier ?? string.Empty,
-                Environment = verificationResponse.Environment,
-                ReceiptCreationDate = receiptCreationDate,
-                ReceiptCreationDateMs = long.TryParse(verificationResponse.Receipt?.ReceiptCreationDateMs ?? "0", out var receiptCreationDateMs) ? receiptCreationDateMs : 0,
-                RequestDate = requestDate,
-                RequestDateMs = long.TryParse(verificationResponse.Receipt?.RequestDateMs ?? "0", out var requestDateMs) ? requestDateMs : 0,
-            };
-
-            return PaymentChannelVerifyReceiptResponse.Success(entity, verificationResult);
+            return await VerifyViaServerApiAsync(entity, appleTransactionData, httpClient, applePayOptionSetting);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            return PaymentChannelVerifyReceiptResponse.Fail($"验证Apple支付收据时发生错误: {ex.Message}");
+            return PaymentChannelVerifyReceiptResponse.Fail($"验证Apple支付交易时发生错误: {exception.Message}");
         }
     }
 
-    /// <summary>
-    /// 解析 Apple 返回的日期：优先按毫秒时间戳换算，其次按日期字符串解析，都无法解析时返回 <see cref="DateTime.MinValue"/>。
-    /// </summary>
-    /// <remarks>
-    /// Parses a date returned by Apple: the millisecond timestamp is converted first, then the date string is parsed; <see cref="DateTime.MinValue"/> is returned when neither can be parsed.
-    /// </remarks>
-    /// <param name="dateString">Apple 日期字符串，可为 null / Apple date string; may be null</param>
-    /// <param name="dateMs">UNIX 毫秒时间戳字符串，可为 null / UNIX millisecond timestamp string; may be null</param>
-    /// <returns>解析后的日期；无法解析时为 <see cref="DateTime.MinValue"/> / The parsed date; <see cref="DateTime.MinValue"/> when it cannot be parsed</returns>
-    private DateTime ParseAppleDate(string? dateString, string? dateMs)
-    {
-        if (!string.IsNullOrEmpty(dateMs) && long.TryParse(dateMs, out var ms))
-        {
-            return DateTimeOffset.FromUnixTimeMilliseconds(ms).DateTime;
-        }
-
-        if (!string.IsNullOrEmpty(dateString) && DateTime.TryParse(dateString, out var date))
-        {
-            return date;
-        }
-
-        return DateTime.MinValue;
-    }
-
-    /// <summary>
-    /// 获取 Apple verifyReceipt 状态码对应的说明文字。
-    /// </summary>
-    /// <remarks>
-    /// Gets the description text for an Apple verifyReceipt status code.
-    /// </remarks>
-    /// <param name="status">Apple verifyReceipt 状态码 / Apple verifyReceipt status code</param>
-    /// <returns>状态码的中文说明；未知状态码返回包含该状态码的提示 / The Chinese description of the status code; for an unknown status code, a message containing the code</returns>
-    private string GetAppleErrorMessage(int status)
-    {
-        return status switch
-        {
-            0     => "成功",
-            21000 => "App Store无法读取提供的JSON对象",
-            21002 => "收据数据属性中的数据格式错误或缺失",
-            21003 => "收据无法通过验证",
-            21004 => "提供的共享密钥与您账户中的共享密钥不匹配",
-            21005 => "收据服务器当前不可用",
-            21006 => "此收据有效但订阅已过期",
-            21007 => "此收据来自测试环境，但已发送到生产环境进行验证",
-            21008 => "此收据来自生产环境，但已发送到测试环境进行验证",
-            21009 => "内部数据访问错误",
-            21010 => "找不到或删除了用户账户",
-            _     => $"未知错误码: {status}",
-        };
-    }
-
-    /// <summary>
-    /// 通过 App Store Server API 验证 StoreKit 2 交易：拉取 Apple 签名的交易 JWS，用配置的 Root CA 验证 x5c 证书链并解码，
-    /// 再校验交易号、Bundle ID、产品 ID、用户、订单与环境，映射为与收据路径相同的验证结果，幂等键为 Apple 交易号。
-    /// Server API 所需配置任一缺失、验签失败或校验不通过都返回失败结果，不会回退到 verifyReceipt。
-    /// </summary>
-    /// <remarks>
-    /// <para>Verifies a StoreKit 2 transaction through the App Store Server API: fetches the JWS-signed transaction from Apple, verifies the x5c certificate chain against the configured root CA and decodes it, then checks the transaction ID, bundle ID, product ID, user, order and environment, and maps the result to the same verification result as the receipt path, with the Apple transaction ID as the idempotency key.</para>
-    /// <para>A missing Server API setting, a failed signature verification or a failed check returns a failed result; it never falls back to verifyReceipt.</para>
-    /// </remarks>
-    /// <param name="entity">订单实体 / Order entity</param>
-    /// <param name="appleTransactionData">交易数据，其 <c>ReceiptData</c> 为空且 <c>TransactionId</c> 必填 / Transaction data whose <c>ReceiptData</c> is empty and whose <c>TransactionId</c> is required</param>
-    /// <param name="httpClient">HTTP 客户端 / HTTP client</param>
-    /// <param name="applePayOptionSetting">Apple 支付配置 / Apple option setting</param>
-    /// <returns>验证成功时为携带 <see cref="AppleVerifyReceiptResponse"/> 的成功结果；否则为失败结果 / A successful result carrying an <see cref="AppleVerifyReceiptResponse"/> when verified; otherwise a failed result</returns>
     private static async Task<PaymentChannelVerifyReceiptResponse> VerifyViaServerApiAsync(IGamePlayerOrderBase entity, AppleTransactionData appleTransactionData, HttpClient httpClient, ApplePaymentOptionSetting applePayOptionSetting)
     {
-        // fail-closed：Server API 所需配置任一缺失即失败，不回退 verifyReceipt 旧路径
+        // fail-closed：Server API 所需配置任一缺失即失败
         var missingConfig = GetMissingServerApiConfig(applePayOptionSetting);
         if (missingConfig.Length > 0)
         {

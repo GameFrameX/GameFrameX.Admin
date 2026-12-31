@@ -15,11 +15,6 @@ public sealed class JsonHelperMigrationWirePinTests
     private static readonly IReadOnlyDictionary<string, string> Expected = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["advertisement.parameterPurpose"] = "{\"provider\":\"admob-\\u003C\\u6E20\\u9053\\u003E\",\"callbackHandling\":\"clientApiPublicCallback\",\"source\":\"schema\"}",
-        ["apple.verifyReceiptBody"] = "{\"receipt_data\":\"receipt-data-base64==\",\"password\":\"shared-\\u4E2D\\u6587\\u0022\\u003Csecret\\u003E\",\"exclude_old_transactions\":true}",
-        ["apple.verifyReceiptBodySandbox"] = "{\"receipt_data\":\"receipt-data-base64==\",\"password\":\"shared-\\u4E2D\\u6587\\u0022\\u003Csecret\\u003E\",\"exclude_old_transactions\":true}",
-        ["apple.verifyReceiptParse"] = "0|Sandbox|True|||||1|tx-Pascal||||",
-        ["apple.verifyReceiptSnakeCaseParse"] = "0|||True|False",
-        ["apple.verifyReceiptUris"] = "https://buy.itunes.apple.com/verifyReceipt|https://sandbox.itunes.apple.com/verifyReceipt",
         ["appstore.history"] = "rev-1|True|com.example.game|9007199254740993|Sandbox|jws-1",
         ["appstore.orderLookup"] = "VALID|jws-a,jws-b",
         ["appstore.uris"] = "/inApps/v1/lookup/o-1|/inApps/v1/history/t-1",
@@ -42,7 +37,7 @@ public sealed class JsonHelperMigrationWirePinTests
         ["logRedactor.nestedChinese"] = "\"\\u5BC6\\u7801password=******\"",
         ["logRedactor.nestedSecret"] = "\"password=******\"",
         ["logRedactor.nestedUntouched"] = "\"用户名<玩家>\"",
-        ["middleware.envelopeRejected"] = "{\"code\":20300001,\"message\":\"\\u7F3A\\u5C11\\u7B7E\\u540D\\u0026\\u003Cb\\u003E\",\"data\":null,\"trackId\":null,\"errorCode\":null,\"type\":null,\"time\":<time>,\"extras\":null}",
+        ["middleware.envelopeRejected"] = "{\"code\":20300001,\"message\":\"\\u7F3A\\u5C11\\u7B7E\\u540D\\u0026\\u003Cb\\u003E\",\"data\":null,\"trackId\":null,\"type\":null,\"time\":<time>,\"extras\":null}",
         ["minigame.deliveryFailure"] = "{\"ErrCode\":99999,\"ErrMsg\":\"\\u8BA2\\u5355\\u4E0D\\u5B58\\u5728\\u003C\\u4E2D\\u6587\\u003E\\u0022\\u0027\"}",
         ["minigame.merchantScope"] = "AB60170DC166DBF0D327F259955F03994DC63DC2B6DF57AEF3C7671ABF4CFD6F",
         ["minigame.queryBody"] = "{\"openid\":\"openid-\\u4E2D\\u6587\\u0022\\u003C\",\"ts\":<ts>,\"env\":1,\"out_trade_no\":\"PO-\\u4E2D\\u6587\\u0022\\u003Cb\\u003E\",\"offer_id\":\"offer-123\",\"zone_id\":\"1\",\"biz_id\":2}",
@@ -101,9 +96,8 @@ public sealed class JsonHelperMigrationWirePinTests
     }
 
     [Fact]
-    public async Task Apple_WireIsPinned()
+    public async Task AppleServerApi_WireIsPinned()
     {
-        await AssertPinnedAsync("apple.");
         await AssertPinnedAsync("appstore.");
     }
 

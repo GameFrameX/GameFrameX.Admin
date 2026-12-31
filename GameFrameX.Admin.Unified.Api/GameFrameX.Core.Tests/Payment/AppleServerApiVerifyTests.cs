@@ -35,7 +35,7 @@ public sealed class AppleServerApiVerifyTests
     // ---------- Handler 层：Server API 新路径 ----------
 
     [Fact]
-    public async Task LegacyReceipt_LeavesOrderUnpaid_ThenSignedTransactionSettlesOnce()
+    public async Task MissingTransaction_LeavesOrderUnpaid_ThenSignedTransactionSettlesOnce()
     {
         const long package = 6001;
         using (var database = CommerceApplicationIsolationTests.Graph())
@@ -53,7 +53,7 @@ public sealed class AppleServerApiVerifyTests
             var request = new GamePlayerOrderVerifyRequest
             {
                 UserId = 1001, PackageId = package, OrderId = orderId, PayChannel = 100,
-                TransactionId = "t-271", ProductId = "9001", ReceiptData = "legacy",
+                ProductId = "9001",
             };
             var rejected = await controller.Verify(request, verifier);
             Assert.Equal(70400001, ClientApiResultReader.Code(ClientApiResultReader.Read(rejected)));
@@ -62,7 +62,7 @@ public sealed class AppleServerApiVerifyTests
             Assert.Empty(database.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
             Assert.Empty(database.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
 
-            request.ReceiptData = string.Empty;
+            request.TransactionId = "t-271";
             Assert.Equal(0, (await controller.Verify(request, verifier)).Data!.Rcode);
             Assert.Single(handler.RequestUrls);
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, database.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
@@ -272,28 +272,6 @@ public sealed class AppleServerApiVerifyTests
         }
     }
 
-    [Fact]
-    public async Task LegacyPath_ReceiptDataForm_DoesNotCallServerApi()
-    {
-        using (var material = AppleJwsTestMaterial.Create())
-        {
-            var handler = new RecordingServerApiHandler();
-            using (var httpClient = new HttpClient(handler, false))
-            {
-                var transactionData = MakeTransactionData();
-                transactionData.ReceiptData = "legacy-receipt-base64";
-                var result = await new ApplePaymentHandler().VerifyReceiptAsync(MakeOrderEntity(), transactionData, httpClient, MakeSetting(material));
-
-                // 路由判定：receiptData 形态走 verifyReceipt 旧路径（本地桩响应必然验证失败 → 非成功），
-                // 绝不触发 Server API（无 /inApps/ 请求）
-                Assert.False(result.IsSuccess);
-                Assert.DoesNotContain(handler.RequestUrls, url => url.Contains("/inApps/", StringComparison.Ordinal));
-                Assert.Contains(handler.RequestUrls, url => url.Contains("/verifyReceipt", StringComparison.Ordinal));
-            }
-        }
-    }
-
-    // ---------- Verifier 层：双形态路由 + fail-closed 前置 ----------
 
     [Fact]
     public async Task Verifier_TransactionIdOnly_RoutesToServerApiPath_AndSucceeds()
@@ -419,7 +397,7 @@ public sealed class AppleServerApiVerifyTests
     }
 
     [Fact]
-    public async Task Verifier_LegacyForm_StillRequiresTransactionId()
+    public async Task Verifier_RequiresTransactionId()
     {
         using (var material = AppleJwsTestMaterial.Create())
         {
@@ -431,14 +409,21 @@ public sealed class AppleServerApiVerifyTests
                 UserId = 7001,
                 OrderId = "pay-271",
                 PayChannel = 100,
-                ReceiptData = "legacy-receipt-base64",
             });
 
-            // 旧路径双必填校验保留：receiptData 形态仍要求 TransactionId
             Assert.Equal(GamePayVerifyState.Rejected, result.State);
             Assert.Equal("Apple 交易ID不能为空", result.Message);
             Assert.Empty(handler.RequestUrls);
         }
+    }
+
+    [Theory]
+    [InlineData("receiptData")]
+    [InlineData("ReceiptData")]
+    public void RetiredReceiptFieldIsRejected(string field)
+    {
+        var json = global::System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["TransactionId"] = "t-271", [field] = "legacy" });
+        Assert.Throws<global::System.Text.Json.JsonException>(() => global::System.Text.Json.JsonSerializer.Deserialize<GamePlayerOrderVerifyRequest>(json));
     }
 
     // ---------- CreateBearerToken 前置修复回归 ----------
@@ -505,7 +490,6 @@ public sealed class AppleServerApiVerifyTests
             UserId = "7001",
             ProductId = "gold.premium",
             OrderId = "pay-271",
-            ReceiptData = string.Empty,
             TransactionId = "t-271",
             ExpectedProductId = "gold.premium",
             IsSandbox = false,

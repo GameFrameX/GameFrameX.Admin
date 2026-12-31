@@ -39,7 +39,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         context.Request.Headers["GameFrameX-Payment-Env"] = environment;
         context.Items[PaymentOptionSettingProvider.PaymentIsSandboxKey] = !sandbox;
         var setting = Assert.Single(Provider(context).GetOptionSettings<ApplePaymentOptionSetting>("apple"));
-        Assert.Equal(!sandbox ? "sandbox" : "production", setting.ApplePaymentSharedSecret);
+        Assert.Equal(!sandbox ? "sandbox" : "production", setting.ApplePaymentBundleId);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         Seed(3, false, 30, "other");
         var context = new DefaultHttpContext();
         context.Items[PaymentOptionSettingProvider.PackageIdKey] = 20L;
-        Assert.Equal("package", Provider(context).GetOptionSetting<ApplePaymentOptionSetting>("apple").ApplePaymentSharedSecret);
+        Assert.Equal("package", Provider(context).GetOptionSetting<ApplePaymentOptionSetting>("apple").ApplePaymentBundleId);
 
         package.IsEnabled = false;
         _database.MainDb.Updateable(package).ExecuteCommand();
@@ -77,9 +77,9 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         Seed(1, false, 20, "application-a");
         Seed(2, false, 30, "application-b", 8_000_000_002);
         var context = _database.CreateHttpContext(20);
-        Assert.Equal("application-a", Assert.Single(Provider(context).GetOptionSettings<ApplePaymentOptionSetting>("apple")).ApplePaymentSharedSecret);
+        Assert.Equal("application-a", Assert.Single(Provider(context).GetOptionSettings<ApplePaymentOptionSetting>("apple")).ApplePaymentBundleId);
         context.Items[PaymentOptionSettingProvider.PackageIdKey] = 30L;
-        Assert.Equal("application-b", Assert.Single(Provider(context).GetOptionSettings<ApplePaymentOptionSetting>("apple")).ApplePaymentSharedSecret);
+        Assert.Equal("application-b", Assert.Single(Provider(context).GetOptionSettings<ApplePaymentOptionSetting>("apple")).ApplePaymentBundleId);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         {
             ApplicationId = applicationId ?? _database.TestApplication.Id,
             Id = id, PayChannel = "apple", IsSandbox = sandbox, PackageId = packageId,
-            ConfigJson = "{\"ApplePaymentSharedSecret\":\"" + secret + "\"}", IsEnabled = true,
+            ConfigJson = "{\"ApplePaymentBundleId\":\"" + secret + "\"}", IsEnabled = true,
         }).ExecuteCommand();
     }
 

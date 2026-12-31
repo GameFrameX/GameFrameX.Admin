@@ -74,7 +74,7 @@ public class PaymentConfigSchemaTests
 
         Assert.NotNull(apple);
         Assert.NotNull(xsolla);
-        Assert.Equal("secret", Field(apple, "ApplePaymentSharedSecret").Type);
+        Assert.DoesNotContain(apple.Fields, field => field.Key == "ApplePaymentSharedSecret");
         Assert.Equal("multiline", Field(apple, "ApplePaymentRootCertificate").Type);
         Assert.Equal("bool", Field(apple, "ApplePaymentUseServerApiV2").Type);
         Assert.Equal("select", Field(apple, "ApplePaymentEnvironment").Type);
