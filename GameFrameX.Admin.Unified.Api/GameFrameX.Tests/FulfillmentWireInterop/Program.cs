@@ -10,10 +10,7 @@ using FulfillmentWireInterop;
 // `--self-check` 用内存模拟宿主跑同一套场景与断言，不访问网络。
 const string DefaultCatalogPath = "/Users/blank/Documents/UnityWorks/A/jizhanluoma/gfx-doc/dev/payment-order/changes/C58-unified-fulfillment-wire/catalog/purchase-catalog.json";
 
-if (args.Contains("--self-check"))
-{
-    return SelfCheck();
-}
+if (args.Contains("--self-check")) return SelfCheck();
 
 return await RunInteropAsync();
 
@@ -61,7 +58,10 @@ static int SelfCheck()
     }
 }
 
-static string CatalogPath() => Environment.GetEnvironmentVariable("GFX_GAME_WIRE_CATALOG") is { Length: > 0 } path ? path : DefaultCatalogPath;
+static string CatalogPath()
+{
+    return Environment.GetEnvironmentVariable("GFX_GAME_WIRE_CATALOG") is { Length: > 0 } path ? path : DefaultCatalogPath;
+}
 
 /// <summary>自检第一步：证明请求构造与 harness 约定一致（幂等键、目标、空明细摘要、目录金额）。</summary>
 static void CheckConstruction(WireTarget target, CatalogProduct gem2)

@@ -17,66 +17,84 @@ internal sealed class WireBodies
 
     private readonly WireTarget _target;
 
-    public WireBodies(WireTarget target) { _target = target; }
+    public WireBodies(WireTarget target)
+    {
+        _target = target;
+    }
 
     /// <summary>空道具明细的意图摘要：sha256("[]")，小写十六进制。</summary>
     public static string EmptyItemsDigest => FulfillmentItems.Sha256Hex("[]");
 
     public static string WrongDigest => FulfillmentItems.Sha256Hex("[1]");
 
-    public static string PurchaseKey(string orderId) => $"purchase:12001:{orderId}";
-
-    public static string RefundKey(string orderId) => $"refund:12001:{orderId}";
-
-    public GamePlayerOrderSendItemRequest Grant(string orderId, long productId, long amountMinor, string grantSpec, string transactionReference, string? digest = null) => new()
+    public static string PurchaseKey(string orderId)
     {
-        IdempotencyKey = PurchaseKey(orderId),
-        ApplicationId = _target.ApplicationId,
-        AreaId = _target.AreaId,
-        AccountId = AccountId,
-        PlayerId = PlayerId,
-        IsRecharge = true,
-        OrderId = orderId,
-        ProductId = productId,
-        Items = new List<PropertyItemResponse>(),
-        GrantDigest = digest ?? EmptyItemsDigest,
-        Amount = (uint)amountMinor,
-        Channel = Channel,
-        PayChannel = Channel,
-        Platform = Platform,
-        IsSandbox = _target.IsSandbox,
-        GrantSpec = grantSpec,
-        PaidAt = PaidAt,
-        TransactionReference = transactionReference,
-    };
+        return $"purchase:12001:{orderId}";
+    }
 
-    public GamePlayerOrderQueryDeliveryRequest Query(string orderId, string? digest = null) => new()
+    public static string RefundKey(string orderId)
     {
-        IdempotencyKey = PurchaseKey(orderId),
-        OrderId = orderId,
-        PlayerId = PlayerId,
-        GrantDigest = digest ?? EmptyItemsDigest,
-    };
+        return $"refund:12001:{orderId}";
+    }
 
-    public GamePlayerOrderRefundRequest Refund(string orderId, long productId, long amountMinor, string grantSpec) => new()
+    public GamePlayerOrderSendItemRequest Grant(string orderId, long productId, long amountMinor, string grantSpec, string transactionReference, string? digest = null)
     {
-        IdempotencyKey = RefundKey(orderId),
-        ApplicationId = _target.ApplicationId,
-        AreaId = _target.AreaId,
-        AccountId = AccountId,
-        PlayerId = PlayerId,
-        IsRecharge = true,
-        ProductId = productId,
-        OrderId = orderId,
-        Items = new List<PropertyItemResponse>(),
-        GrantDigest = EmptyItemsDigest,
-        Amount = (uint)amountMinor,
-        Channel = Channel,
-        PayChannel = Channel,
-        Platform = Platform,
-        IsSandbox = _target.IsSandbox,
-        Reason = "interop",
-    };
+        return new GamePlayerOrderSendItemRequest
+        {
+            IdempotencyKey = PurchaseKey(orderId),
+            ApplicationId = _target.ApplicationId,
+            AreaId = _target.AreaId,
+            AccountId = AccountId,
+            PlayerId = PlayerId,
+            IsRecharge = true,
+            OrderId = orderId,
+            ProductId = productId,
+            Items = new List<PropertyItemResponse>(),
+            GrantDigest = digest ?? EmptyItemsDigest,
+            Amount = (uint)amountMinor,
+            Channel = Channel,
+            PayChannel = Channel,
+            Platform = Platform,
+            IsSandbox = _target.IsSandbox,
+            GrantSpec = grantSpec,
+            PaidAt = PaidAt,
+            TransactionReference = transactionReference
+        };
+    }
+
+    public GamePlayerOrderQueryDeliveryRequest Query(string orderId, string? digest = null)
+    {
+        return new GamePlayerOrderQueryDeliveryRequest
+        {
+            IdempotencyKey = PurchaseKey(orderId),
+            OrderId = orderId,
+            PlayerId = PlayerId,
+            GrantDigest = digest ?? EmptyItemsDigest
+        };
+    }
+
+    public GamePlayerOrderRefundRequest Refund(string orderId, long productId, long amountMinor, string grantSpec)
+    {
+        return new GamePlayerOrderRefundRequest
+        {
+            IdempotencyKey = RefundKey(orderId),
+            ApplicationId = _target.ApplicationId,
+            AreaId = _target.AreaId,
+            AccountId = AccountId,
+            PlayerId = PlayerId,
+            IsRecharge = true,
+            ProductId = productId,
+            OrderId = orderId,
+            Items = new List<PropertyItemResponse>(),
+            GrantDigest = EmptyItemsDigest,
+            Amount = (uint)amountMinor,
+            Channel = Channel,
+            PayChannel = Channel,
+            Platform = Platform,
+            IsSandbox = _target.IsSandbox,
+            Reason = "interop"
+        };
+    }
 
     public static FulfillmentVerdict Classify(FulfillmentResponse response, string idempotencyKey, string orderId, FulfillmentOperation operation, string expectedDigest)
     {

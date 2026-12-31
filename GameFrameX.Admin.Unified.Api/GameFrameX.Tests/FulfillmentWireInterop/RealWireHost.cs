@@ -21,12 +21,20 @@ internal sealed class RealWireHost : IWireHost
 
     private GameAreaEntity Area { get; }
 
-    public Task<FulfillmentResponse> GrantAsync(GamePlayerOrderSendItemRequest request, bool wrongSecret = false) =>
-        (wrongSecret ? _bad : _good).GrantAsync(Area, request, CancellationToken.None);
+    public Task<FulfillmentResponse> GrantAsync(GamePlayerOrderSendItemRequest request, bool wrongSecret = false)
+    {
+        return (wrongSecret ? _bad : _good).GrantAsync(Area, request, CancellationToken.None);
+    }
 
-    public Task<FulfillmentResponse> QueryAsync(GamePlayerOrderQueryDeliveryRequest request) => _good.QueryAsync(Area, request, CancellationToken.None);
+    public Task<FulfillmentResponse> QueryAsync(GamePlayerOrderQueryDeliveryRequest request)
+    {
+        return _good.QueryAsync(Area, request, CancellationToken.None);
+    }
 
-    public Task<FulfillmentResponse> RevokeAsync(GamePlayerOrderRefundRequest request) => _good.RevokeAsync(Area, request, CancellationToken.None);
+    public Task<FulfillmentResponse> RevokeAsync(GamePlayerOrderRefundRequest request)
+    {
+        return _good.RevokeAsync(Area, request, CancellationToken.None);
+    }
 
     public async Task<JsonObject> FixtureStateAsync(string orderId)
     {

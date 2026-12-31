@@ -115,7 +115,7 @@ internal static class Scenario
             new("wrong secret", async () =>
             {
                 var request = bodies.Grant(order3, 100003, 600, WireBodies.GemCurrencyGrantSpec, "interop-4");
-                var response = await host.GrantAsync(request, wrongSecret: true);
+                var response = await host.GrantAsync(request, true);
                 Check.That(response.Error?.StartsWith("transport:", StringComparison.Ordinal) == true, Describe("Error starting with transport:", response));
                 Check.Equal(FulfillmentVerdict.Retry, WireBodies.Classify(response, request.IdempotencyKey, order3, FulfillmentOperation.Grant, request.GrantDigest), "Classify(Grant)");
                 var state = await host.FixtureStateAsync(order3);
@@ -132,7 +132,7 @@ internal static class Scenario
                 Check.That(response.Receipt == null || !response.Receipt.Final, "Receipt must be absent or not final");
                 Check.Equal(FulfillmentVerdict.Retry, WireBodies.Classify(response, request.IdempotencyKey, request.OrderId, FulfillmentOperation.Query, request.GrantDigest), "Classify(Query)");
                 return response.Receipt == null ? "receipt=null" : "receipt not final";
-            }),
+            })
         };
 
         for (var index = 0; index < steps.Length; index++)
@@ -165,8 +165,11 @@ internal static class Scenario
         return response.Receipt;
     }
 
-    private static string Describe(string expectation, FulfillmentResponse response) =>
-        $"expected {expectation}; got transport={response.TransportSucceeded} code={response.BusinessCode} message='{response.Message}' error='{response.Error}'" +
-        (response.Receipt == null ? " receipt=null"
-            : $" receipt(granted={response.Receipt.Granted} final={response.Receipt.Final} id={response.Receipt.ReceiptId} committedAt={response.Receipt.CommittedAt} key={response.Receipt.IdempotencyKey} order={response.Receipt.OrderId} digest={response.Receipt.GrantDigest})");
+    private static string Describe(string expectation, FulfillmentResponse response)
+    {
+        return $"expected {expectation}; got transport={response.TransportSucceeded} code={response.BusinessCode} message='{response.Message}' error='{response.Error}'" +
+               (response.Receipt == null
+                   ? " receipt=null"
+                   : $" receipt(granted={response.Receipt.Granted} final={response.Receipt.Final} id={response.Receipt.ReceiptId} committedAt={response.Receipt.CommittedAt} key={response.Receipt.IdempotencyKey} order={response.Receipt.OrderId} digest={response.Receipt.GrantDigest})");
+    }
 }
