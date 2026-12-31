@@ -44,9 +44,9 @@ public class FeatureSwitchSyncController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<FeatureSwitchSyncResponse>> Sync([FromBody] FeatureSwitchSyncRequest request)
     {
-        if (!HttpContext.Items.TryGetValue(GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem, out var owner)
+        if (!HttpContext.Items.TryGetValue(Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem, out var owner)
             || owner is not long applicationId || applicationId <= 0)
-            { throw new BadHttpRequestException("缺少可信机器应用归属", StatusCodes.Status403Forbidden); }
+            throw new BadHttpRequestException("缺少可信机器应用归属", StatusCodes.Status403Forbidden);
         var result = await _deliveryResolver.ResolveAsync(new FeatureSwitchDeliveryQuery
         {
             ApplicationId = applicationId,
@@ -56,7 +56,7 @@ public class FeatureSwitchSyncController : BaseController
             Language = null,
             Channel = null,
             DeviceId = null,
-            NowUtc = DateTime.UtcNow,
+            NowUtc = DateTime.UtcNow
         });
 
         var response = new FeatureSwitchSyncResponse
@@ -65,21 +65,19 @@ public class FeatureSwitchSyncController : BaseController
             // 同版本短路：Switches 置空数组省流量，Version 仍返回供消费方续传
             Unchanged = !string.IsNullOrEmpty(request.Version) && string.Equals(request.Version, result.Version, StringComparison.Ordinal),
             Switches = new List<FeatureSwitchSyncItemResponse>(),
-            ServerTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            ServerTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
         };
 
         if (!response.Unchanged)
-        {
             response.Switches = result.Switches
-                                        .Select(item => new FeatureSwitchSyncItemResponse
-                                        {
-                                            SwitchKey = item.SwitchKey,
-                                            ValueJson = item.ValueJson,
-                                            StartTime = ToUnixSeconds(item.StartTime),
-                                            EndTime = ToUnixSeconds(item.EndTime),
-                                        })
-                                        .ToList();
-        }
+                .Select(item => new FeatureSwitchSyncItemResponse
+                {
+                    SwitchKey = item.SwitchKey,
+                    ValueJson = item.ValueJson,
+                    StartTime = ToUnixSeconds(item.StartTime),
+                    EndTime = ToUnixSeconds(item.EndTime)
+                })
+                .ToList();
 
         return HttpJsonResultData<FeatureSwitchSyncResponse>.Success(response);
     }

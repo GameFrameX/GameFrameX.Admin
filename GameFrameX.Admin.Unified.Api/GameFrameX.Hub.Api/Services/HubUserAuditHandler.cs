@@ -30,19 +30,16 @@ public static class HubUserAuditHandler
                 if (user != null && entityInfo.PropertyName == nameof(EntityBasic.CreatedId))
                 {
                     var createdId = ((dynamic)entityInfo.EntityValue).CreatedId;
-                    if (createdId == 0 || createdId == null)
+                    if (createdId == 0 || createdId == null) entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
+                }
+                else
+                {
+                    if (user != null && entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
                     {
-                        entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
+                        var createdName = ((dynamic)entityInfo.EntityValue).CreatedName;
+                        if (string.IsNullOrEmpty(createdName)) entityInfo.SetValue(user.FindFirst(ClaimConst.RealName)?.Value ?? user.FindFirst(ClaimConst.Account)?.Value);
                     }
                 }
-                else { if (user != null && entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
-                {
-                    var createdName = ((dynamic)entityInfo.EntityValue).CreatedName;
-                    if (string.IsNullOrEmpty(createdName))
-                    {
-                        entityInfo.SetValue(user.FindFirst(ClaimConst.RealName)?.Value ?? user.FindFirst(ClaimConst.Account)?.Value);
-                    }
-                } }
             }
 
             if (entityInfo.OperationType == DataFilterType.UpdateByObject)
@@ -51,10 +48,10 @@ public static class HubUserAuditHandler
                 {
                     entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
                 }
-                else { if (user != null && entityInfo.PropertyName == nameof(EntityBasic.UpdatedName))
+                else
                 {
-                    entityInfo.SetValue(user.FindFirst(ClaimConst.RealName)?.Value ?? user.FindFirst(ClaimConst.Account)?.Value);
-                } }
+                    if (user != null && entityInfo.PropertyName == nameof(EntityBasic.UpdatedName)) entityInfo.SetValue(user.FindFirst(ClaimConst.RealName)?.Value ?? user.FindFirst(ClaimConst.Account)?.Value);
+                }
             }
         };
     }

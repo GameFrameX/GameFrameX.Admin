@@ -58,7 +58,7 @@ internal static class Program
         builder.Services.AddScoped<PackageBuildReportService>();
         builder.Services.AddScoped<ApplicationPlayerProfileService>();
         // 活动/功能开关投放解析器（共享实现，依赖 Scoped 仓储，FeatureSwitchSync 端点消费）
-        builder.Services.AddScoped<GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResolver>();
+        builder.Services.AddScoped<Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResolver>();
         // OpenAccess 机器凭证中间件 nonce 去重依赖链（与 Client.Api 同款注册）：ICache + SystemCacheService（仅依赖 ICache + IOptions<CacheOptions>）
         builder.Services.AddCache();
         builder.Services.AddSingleton<SystemCacheService>();
@@ -66,10 +66,7 @@ internal static class Program
 
         // Swagger 注册与暴露统一用配置开关（与 Web.Api 一致）：开发环境默认开，生产/Docker 用 Swagger:Enabled（环境变量 Swagger__Enabled）开启。
         var enableSwagger = builder.Environment.IsHostSwaggerEnabled(builder.Configuration);
-        if (enableSwagger)
-        {
-            builder.Services.AddHostSwaggerGen();
-        }
+        if (enableSwagger) builder.Services.AddHostSwaggerGen();
 
         var app = builder.Build();
 
@@ -80,10 +77,7 @@ internal static class Program
 
         app.UseMiddleware<OptimisticConcurrencyMiddleware>();
 
-        if (enableSwagger)
-        {
-            app.UseHostSwaggerUi();
-        }
+        if (enableSwagger) app.UseHostSwaggerUi();
 
         // 设置跨域
         app.UseHostCors();
@@ -94,11 +88,11 @@ internal static class Program
         app.UseAuthorization();
         // 机器凭证、签名和授权范围校验。
         app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/PackageBuildReport", StringComparison.OrdinalIgnoreCase),
-                    branch => branch.UseMiddleware<GameAppOpenAccessAuthMiddleware>());
+            branch => branch.UseMiddleware<GameAppOpenAccessAuthMiddleware>());
 
         // 功能开关服务器同步：游戏服务器机器凭证同步通道，同一 OpenAccess 中间件鉴权（scope = FeatureSwitchSync 路由前缀）
-        app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/" + GameFrameX.Hub.Api.Const.OpenAccessScopeConst.FeatureSwitchSync, StringComparison.OrdinalIgnoreCase),
-                    branch => branch.UseMiddleware<GameAppOpenAccessAuthMiddleware>());
+        app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/" + Const.OpenAccessScopeConst.FeatureSwitchSync, StringComparison.OrdinalIgnoreCase),
+            branch => branch.UseMiddleware<GameAppOpenAccessAuthMiddleware>());
 
         ConfigureEndpoints(app);
 

@@ -72,6 +72,7 @@ public class GameAppOpenAccessAuthMiddleware
                 HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
+
         var credential = credentials[0];
 
         // ：开放访问凭证读取边界解密（起库内密文；无前缀明文直通兼容存量行）。
@@ -185,18 +186,13 @@ public class GameAppOpenAccessAuthMiddleware
         timestamp = 0;
         nonce = string.Empty;
         providedSignature = Array.Empty<byte>();
-        if (string.IsNullOrEmpty(headerValue))
-        {
-            return false;
-        }
+        if (string.IsNullOrEmpty(headerValue)) return false;
 
         var parts = headerValue.Split(';');
         if (parts.Length != 5 || parts[0] != SignatureSpec.ProtocolPrefix
                               || string.IsNullOrEmpty(parts[1]) || !long.TryParse(parts[2], out timestamp)
                               || string.IsNullOrEmpty(parts[3]))
-        {
             return false;
-        }
 
         try
         {
@@ -233,10 +229,7 @@ public class GameAppOpenAccessAuthMiddleware
     /// <returns>命中返回 true。</returns>
     internal static bool IsRouteInScopes(PathString path, string scopesJson)
     {
-        if (string.IsNullOrWhiteSpace(scopesJson))
-        {
-            return false;
-        }
+        if (string.IsNullOrWhiteSpace(scopesJson)) return false;
 
         List<string> scopes;
         try
