@@ -10,5 +10,5 @@ public enum FulfillmentOperation
     Revoke,
 
     /// <summary>按键核对回执（query_player_send_item）：只读，业务码不证明是否发放。</summary>
-    Query,
+    Query
 }

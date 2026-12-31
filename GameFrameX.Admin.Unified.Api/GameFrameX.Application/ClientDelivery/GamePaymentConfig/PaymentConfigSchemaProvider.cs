@@ -39,16 +39,10 @@ public class PaymentConfigSchemaProvider : IPaymentConfigSchemaProvider
         var fields = new List<PaymentConfigField>();
         foreach (var property in binding.OptionType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!property.CanWrite || property.GetIndexParameters().Length > 0)
-            {
-                continue;
-            }
+            if (!property.CanWrite || property.GetIndexParameters().Length > 0) continue;
 
             var attr = property.GetCustomAttribute<PaymentFieldAttribute>();
-            if (attr != null && attr.Ignore)
-            {
-                continue;
-            }
+            if (attr != null && attr.Ignore) continue;
 
             fields.Add(BuildField(property, attr, instance));
         }
@@ -57,7 +51,7 @@ public class PaymentConfigSchemaProvider : IPaymentConfigSchemaProvider
         {
             Channel = channel,
             Label = binding.Label,
-            Fields = fields,
+            Fields = fields
         };
     }
 
@@ -80,35 +74,21 @@ public class PaymentConfigSchemaProvider : IPaymentConfigSchemaProvider
 
     private static string ResolveType(PropertyInfo property, PaymentFieldAttribute attr)
     {
-        if (attr.Options != null && attr.Options.Length > 0)
-        {
-            return "select";
-        }
+        if (attr.Options != null && attr.Options.Length > 0) return "select";
 
         var propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
         var typeCode = Type.GetTypeCode(propertyType);
-        if (typeCode == TypeCode.Boolean)
-        {
-            return "bool";
-        }
+        if (typeCode == TypeCode.Boolean) return "bool";
 
         if (typeCode == TypeCode.Int32 || typeCode == TypeCode.Int64 ||
             typeCode == TypeCode.Double || typeCode == TypeCode.Decimal)
-        {
             return "number";
-        }
 
         if (propertyType == typeof(string))
         {
-            if (attr.Multiline)
-            {
-                return "multiline";
-            }
+            if (attr.Multiline) return "multiline";
 
-            if (attr.Sensitive)
-            {
-                return "secret";
-            }
+            if (attr.Sensitive) return "secret";
 
             return "text";
         }
@@ -118,10 +98,7 @@ public class PaymentConfigSchemaProvider : IPaymentConfigSchemaProvider
 
     private static object? ReadDefault(PropertyInfo property, object? instance)
     {
-        if (instance == null)
-        {
-            return null;
-        }
+        if (instance == null) return null;
 
         try
         {
@@ -135,14 +112,11 @@ public class PaymentConfigSchemaProvider : IPaymentConfigSchemaProvider
 
     private static List<PaymentConfigOption>? BuildOptions(string[] options)
     {
-        if (options == null || options.Length == 0)
-        {
-            return null;
-        }
+        if (options == null || options.Length == 0) return null;
 
         return options
-               .Select(value => new PaymentConfigOption { Value = value, Label = value, })
-               .ToList();
+            .Select(value => new PaymentConfigOption { Value = value, Label = value })
+            .ToList();
     }
 
     private static object? CreateInstance(Type optionType)

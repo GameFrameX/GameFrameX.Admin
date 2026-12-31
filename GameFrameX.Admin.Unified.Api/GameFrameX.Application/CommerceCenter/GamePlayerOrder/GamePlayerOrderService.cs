@@ -11,13 +11,13 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 /// 游戏支付订单服务
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
-public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business.Game.GamePlayerOrderEntity, GamePlayerOrderUpdateRequest, GamePlayerOrderDetailResponse, GamePlayerOrderPageRequest>
+public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrderEntity, GamePlayerOrderUpdateRequest, GamePlayerOrderDetailResponse, GamePlayerOrderPageRequest>
 {
     private readonly GamePlayerOrderFulfillmentIntentService _intents;
     private readonly GamePlayerOrderFulfillmentDispatcher _dispatcher;
     private readonly CurrentUserContext _currentUserContext;
 
-    public GamePlayerOrderService(SqlSugarRepository<Entity.Business.Game.GamePlayerOrderEntity> repository, GamePlayerOrderFulfillmentIntentService intents,
+    public GamePlayerOrderService(SqlSugarRepository<GamePlayerOrderEntity> repository, GamePlayerOrderFulfillmentIntentService intents,
         GamePlayerOrderFulfillmentDispatcher dispatcher, CurrentUserContext currentUserContext) : base(repository)
     {
         _intents = intents;
@@ -34,9 +34,8 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business
     [DisplayName("导出玩家订单")]
     public async Task<IActionResult> ExportAsync(DataExportRequest<GamePlayerOrderPageRequest> input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/export");
-        if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrder/page"))
-            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/export");
+        if (!await GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrder/page")) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         return await ExportCoreAsync(input.Query, input.Columns, input.Range, "玩家订单");
     }
 
@@ -45,25 +44,22 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business
     {
         var applicationId = context.RequiredApplicationId;
         var entity = context.CurrentEntity;
-        if (context.OriginalEntity!.IsDirectPurchase)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (context.OriginalEntity!.IsDirectPurchase) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         input.Adapt(entity);
         entity.ApplicationId = applicationId;
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, entity, applicationId);
+        await GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, entity, applicationId);
     }
 
     /// <summary>详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。</summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [DisplayName("获取玩家订单详情")]
     public override async Task<GamePlayerOrderDetailResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/detail", "GET");
-        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
-            .Where(order => order.Id == input.Id && SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/detail", "GET");
+        return await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Where(order => order.Id == input.Id && SqlFunc.Subqueryable<GameAreaEntity>()
                 .Where(area => area.Id == order.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any())
             .Select<GamePlayerOrderDetailResponse>().FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
@@ -71,25 +67,25 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business
     protected override ISugarQueryable<GamePlayerOrderDetailResponse> BuildPageQuery(GamePlayerOrderPageRequest input)
     {
         return Repository.AsQueryable()
-                         // 列表与报表使用同一有效父区服集合，损坏的跨应用关联不计入分页总数。
-                         .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
-                             .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
-                         .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
-                         .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
-                         .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
-                         .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Channel), u => u.Channel.Contains(input.Channel.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Platform), u => u.Platform.Contains(input.Platform.Trim()))
-                         .WhereIF(input.IsSandbox.HasValue, u => u.IsSandbox == input.IsSandbox)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.AccountId), u => u.AccountId == input.AccountId)
-                         .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
-                                  u => u.CreatedTime >= input.CreateTimeRange[0]
-                                       && u.CreatedTime <= input.CreateTimeRange[1])
-                         .Select<GamePlayerOrderDetailResponse>();
+            // 列表与报表使用同一有效父区服集合，损坏的跨应用关联不计入分页总数。
+            .Where(u => SqlFunc.Subqueryable<GameAreaEntity>()
+                .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
+            .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
+            .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
+            .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
+            .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Channel), u => u.Channel.Contains(input.Channel.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Platform), u => u.Platform.Contains(input.Platform.Trim()))
+            .WhereIF(input.IsSandbox.HasValue, u => u.IsSandbox == input.IsSandbox)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.AccountId), u => u.AccountId == input.AccountId)
+            .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
+                u => u.CreatedTime >= input.CreateTimeRange[0]
+                     && u.CreatedTime <= input.CreateTimeRange[1])
+            .Select<GamePlayerOrderDetailResponse>();
     }
 
     /// <summary>
@@ -97,77 +93,77 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Summary")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<GamePlayerOrderSummaryResponse> SummaryAsync(GamePlayerOrderPageRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/summary");
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/summary");
         // 范围先于金额和数量聚合，全部区服也只包含当前应用的有效区服。
         var baseQuery = Repository.AsQueryable()
-                                  .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
-                                  .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
-                                      .Where(area => area.Id == u.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any())
-                                  .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
-                                  .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
-                                  .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
-                         .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.Channel), u => u.Channel.Contains(input.Channel.Trim()))
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.Platform), u => u.Platform.Contains(input.Platform.Trim()))
-                                  .WhereIF(input.IsSandbox.HasValue, u => u.IsSandbox == input.IsSandbox)
-                                  .WhereIF(!string.IsNullOrWhiteSpace(input.AccountId), u => u.AccountId == input.AccountId)
-                                  .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
-                                           u => u.CreatedTime >= input.CreateTimeRange[0]
-                                                && u.CreatedTime <= input.CreateTimeRange[1]);
+            .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
+            .Where(u => SqlFunc.Subqueryable<GameAreaEntity>()
+                .Where(area => area.Id == u.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any())
+            .WhereIF(input.Status.HasValue, u => u.Status == input.Status)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
+            .WhereIF(input.Amount > 0, u => u.Amount == input.Amount)
+            .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
+            .WhereIF(input.SourcePackageId.HasValue, u => u.SourcePackageId == input.SourcePackageId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.OrderId), u => u.OrderId == input.OrderId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Channel), u => u.Channel.Contains(input.Channel.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Platform), u => u.Platform.Contains(input.Platform.Trim()))
+            .WhereIF(input.IsSandbox.HasValue, u => u.IsSandbox == input.IsSandbox)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.AccountId), u => u.AccountId == input.AccountId)
+            .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
+                u => u.CreatedTime >= input.CreateTimeRange[0]
+                     && u.CreatedTime <= input.CreateTimeRange[1]);
 
-        var paidStatuses = new[] { GamePlayerOrderStatusEnum.NotShipped, GamePlayerOrderStatusEnum.Shipped, GamePlayerOrderStatusEnum.InitiateRefund, GamePlayerOrderStatusEnum.RefundRefused, GamePlayerOrderStatusEnum.Completed, };
+        var paidStatuses = new[] { GamePlayerOrderStatusEnum.NotShipped, GamePlayerOrderStatusEnum.Shipped, GamePlayerOrderStatusEnum.InitiateRefund, GamePlayerOrderStatusEnum.RefundRefused, GamePlayerOrderStatusEnum.Completed };
 
         var totalStats = await baseQuery.Clone()
-                               .Select(u => new AggregateRow { Amount = SqlFunc.AggregateSum(u.Amount), Count = SqlFunc.AggregateCount(u.Id), })
-                               .FirstAsync();
+            .Select(u => new AggregateRow { Amount = SqlFunc.AggregateSum(u.Amount), Count = SqlFunc.AggregateCount(u.Id) })
+            .FirstAsync();
 
         var paidQuery = baseQuery.Clone().Where(u => paidStatuses.Contains(u.Status));
         var paidStats = await paidQuery
-                              .Select(u => new AggregateRow { Amount = SqlFunc.AggregateSum(u.Amount), Count = SqlFunc.AggregateCount(u.Id), })
-                              .FirstAsync();
+            .Select(u => new AggregateRow { Amount = SqlFunc.AggregateSum(u.Amount), Count = SqlFunc.AggregateCount(u.Id) })
+            .FirstAsync();
 
         var channelBreakdown = await baseQuery.Clone().GroupBy(u => u.PayChannel)
-                                              .Select(u => new GamePlayerOrderChannelBreakdownResponse
-                                              {
-                                                  PayChannel = u.PayChannel,
-                                                  Amount = SqlFunc.AggregateSum(u.Amount),
-                                                  Count = SqlFunc.AggregateCount(u.Id),
-                                              })
-                                              .ToListAsync();
+            .Select(u => new GamePlayerOrderChannelBreakdownResponse
+            {
+                PayChannel = u.PayChannel,
+                Amount = SqlFunc.AggregateSum(u.Amount),
+                Count = SqlFunc.AggregateCount(u.Id)
+            })
+            .ToListAsync();
 
         var packageBreakdown = await baseQuery.Clone().GroupBy(u => u.SourcePackageId)
-                                              .Select(u => new GamePlayerOrderPackageBreakdownResponse
-                                              {
-                                                  SourcePackageId = u.SourcePackageId,
-                                                  Amount = SqlFunc.AggregateSum(u.Amount),
-                                                  Count = SqlFunc.AggregateCount(u.Id),
-                                              })
-                                              .ToListAsync();
+            .Select(u => new GamePlayerOrderPackageBreakdownResponse
+            {
+                SourcePackageId = u.SourcePackageId,
+                Amount = SqlFunc.AggregateSum(u.Amount),
+                Count = SqlFunc.AggregateCount(u.Id)
+            })
+            .ToListAsync();
 
         var effectivePackageBreakdown = await baseQuery.Clone().GroupBy(u => u.EffectivePackageId)
-                                              .Select(u => new GamePlayerOrderEffectivePackageBreakdownResponse
-                                              {
-                                                  EffectivePackageId = u.EffectivePackageId,
-                                                  Amount = SqlFunc.AggregateSum(u.Amount),
-                                                  Count = SqlFunc.AggregateCount(u.Id),
-                                              })
-                                              .ToListAsync();
+            .Select(u => new GamePlayerOrderEffectivePackageBreakdownResponse
+            {
+                EffectivePackageId = u.EffectivePackageId,
+                Amount = SqlFunc.AggregateSum(u.Amount),
+                Count = SqlFunc.AggregateCount(u.Id)
+            })
+            .ToListAsync();
 
         var statusBreakdown = await baseQuery.Clone().GroupBy(u => u.Status)
-                                             .Select(u => new GamePlayerOrderStatusBreakdownResponse
-                                             {
-                                                 Status = u.Status,
-                                                 Amount = SqlFunc.AggregateSum(u.Amount),
-                                                 Count = SqlFunc.AggregateCount(u.Id),
-                                             })
-                                             .ToListAsync();
+            .Select(u => new GamePlayerOrderStatusBreakdownResponse
+            {
+                Status = u.Status,
+                Amount = SqlFunc.AggregateSum(u.Amount),
+                Count = SqlFunc.AggregateCount(u.Id)
+            })
+            .ToListAsync();
 
         return new GamePlayerOrderSummaryResponse
         {
@@ -178,7 +174,7 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business
             PayChannelBreakdown = channelBreakdown,
             PackageBreakdown = packageBreakdown,
             EffectivePackageBreakdown = effectivePackageBreakdown,
-            StatusBreakdown = statusBreakdown,
+            StatusBreakdown = statusBreakdown
         };
     }
 
@@ -190,11 +186,11 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business
     [ApiDescriptionSettings(Name = "Send")]
     public async Task SendAsync(GamePlayerOrderSendRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/send");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/send");
         var order = await Repository.GetFirstAsync(u => u.Id == input.Id && u.IsDeleted == false)
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
+        Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
+        await GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
         GamePlayerOrderFulfillmentEntity ledger;
         try
         {
@@ -206,10 +202,7 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<Entity.Business
         }
 
         var result = await _dispatcher.DispatchAsync(ledger.Id, GamePlayerOrderFulfillmentDispatcher.InlineWorker);
-        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue or FulfillmentOutcome.Rejected)
-        {
-            throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.OperationFailed);
-        }
+        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue or FulfillmentOutcome.Rejected) throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.OperationFailed);
     }
 
     private class AggregateRow

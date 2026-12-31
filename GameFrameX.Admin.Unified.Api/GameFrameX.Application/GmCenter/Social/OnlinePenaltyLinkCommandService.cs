@@ -85,33 +85,24 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
     [NonAction]
     public async Task<OnlinePenaltyLinkResponse> ExecuteLinkAsync(long penaltyId, OnlinePenaltyCommandKind command)
     {
-        var route = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext?.Request.Path.Value
+        var route = new HttpContextAccessor().HttpContext?.Request.Path.Value
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_penaltyRepository.Context, route);
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(_penaltyRepository.Context, route);
         var penalty = await _penaltyRepository.GetFirstAsync(u => u.Id == penaltyId && u.ApplicationId == applicationId && u.IsDeleted == false);
-        if (penalty == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (penalty == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
-        if (penalty.Status != PenaltyStatusEnum.Active)
-        {
-            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotActive);
-        }
+        if (penalty.Status != PenaltyStatusEnum.Active) throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotActive);
 
         if (penalty.ActionType == PenaltyActionTypeEnum.RestrictTrade || penalty.ActionType == PenaltyActionTypeEnum.RestrictMatch)
-        {
             // 限制交易 / 限制匹配是纯落账动作（不阻断登录，也无 Online 运行时对应物），对其发联动命令会产生「已同步」错觉。
             throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyActionNotLinkable);
-        }
 
         var serverIds = await ResolveLinkTargetServerIdsAsync(penalty);
-        foreach (var serverId in serverIds)
-            { await OperationsApplicationReferences.AreaAsync(_penaltyRepository.Context, serverId, applicationId); }
+        foreach (var serverId in serverIds) await OperationsApplicationReferences.AreaAsync(_penaltyRepository.Context, serverId, applicationId);
         var results = new List<OnlinePenaltyLinkResultResponse>();
         foreach (var serverId in serverIds)
         {
-            await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_penaltyRepository.Context, route, applicationId);
+            await Core.Service.Application.ApplicationMutationGuard.RequireAsync(_penaltyRepository.Context, route, applicationId);
             results.Add(await ExecuteForServerAsync(penalty, command, serverId));
         }
 
@@ -120,7 +111,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
             PenaltyId = penalty.Id,
             Command = command,
             Results = results,
-            AllSucceeded = results.All(u => u.Success),
+            AllSucceeded = results.All(u => u.Success)
         };
     }
 
@@ -129,19 +120,13 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
     /// </summary>
     private async Task<List<long>> ResolveLinkTargetServerIdsAsync(GamePenaltyEntity penalty)
     {
-        if (penalty.AreaId.HasValue)
-        {
-            return new List<long> { penalty.AreaId.Value, };
-        }
+        if (penalty.AreaId.HasValue) return new List<long> { penalty.AreaId.Value };
 
         var serverIds = await _gameAreaRepository.AsQueryable()
-                          .Where(u => u.ApplicationId == penalty.ApplicationId && u.IsDeleted == false)
-                          .Select(u => u.Id)
-                          .ToListAsync();
-        if (serverIds.Count == 0)
-        {
-            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyLinkTargetMissing);
-        }
+            .Where(u => u.ApplicationId == penalty.ApplicationId && u.IsDeleted == false)
+            .Select(u => u.Id)
+            .ToListAsync();
+        if (serverIds.Count == 0) throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyLinkTargetMissing);
 
         return serverIds;
     }
@@ -160,7 +145,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
             {
                 PenaltyId = penalty.Id,
                 PlayerId = penalty.TargetId,
-                IdempotencyKey = BuildLinkCommandIdempotencyKey(penalty.Id, command, serverId),
+                IdempotencyKey = BuildLinkCommandIdempotencyKey(penalty.Id, command, serverId)
             }, scope);
 
             return new OnlinePenaltyLinkResultResponse
@@ -169,7 +154,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
                 Success = true,
                 OnlineCode = null,
                 FailureMessage = null,
-                TokenRevokedConfirmed = data?.TokenRevokedConfirmed ?? false,
+                TokenRevokedConfirmed = data?.TokenRevokedConfirmed ?? false
             };
         }
         catch (BusinessException exception)
@@ -181,7 +166,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
                 Success = false,
                 OnlineCode = exception.Code,
                 FailureMessage = exception.Message,
-                TokenRevokedConfirmed = false,
+                TokenRevokedConfirmed = false
             };
         }
         catch (Exception exception) when (exception is InvalidOperationException or HttpRequestException)
@@ -193,7 +178,7 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
                 Success = false,
                 OnlineCode = null,
                 FailureMessage = exception.Message,
-                TokenRevokedConfirmed = false,
+                TokenRevokedConfirmed = false
             };
         }
     }

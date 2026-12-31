@@ -12,15 +12,15 @@ namespace GameFrameX.Application.PlayerCenter.GamePenalty;
 /// </summary>
 public class GamePenaltyEnforcementService : IGamePenaltyEnforcementService
 {
-    private readonly SqlSugarRepository<Entity.Business.Game.GamePenaltyEntity> _penaltyRepository;
+    private readonly SqlSugarRepository<GamePenaltyEntity> _penaltyRepository;
 
-    public GamePenaltyEnforcementService(SqlSugarRepository<Entity.Business.Game.GamePenaltyEntity> penaltyRepository)
+    public GamePenaltyEnforcementService(SqlSugarRepository<GamePenaltyEntity> penaltyRepository)
     {
         _penaltyRepository = penaltyRepository;
     }
 
     /// <inheritdoc />
-    public async Task<Entity.Business.Game.GamePenaltyEntity> GetLoginBlockingPenaltyAsync(
+    public async Task<GamePenaltyEntity> GetLoginBlockingPenaltyAsync(
         PenaltyTargetTypeEnum targetType, string targetId, long? areaId = null)
     {
         if (string.IsNullOrEmpty(targetId))
@@ -32,14 +32,14 @@ public class GamePenaltyEnforcementService : IGamePenaltyEnforcementService
 
         var now = TimerHelper.UnixTimeSeconds();
         return await _penaltyRepository.AsQueryable()
-                                       .Where(p => p.TargetType == targetType)
-                                       .Where(p => p.TargetId == targetId)
-                                       .Where(p => p.Status == PenaltyStatusEnum.Active)
-                                       .Where(p => p.ExpireTime == null || p.ExpireTime > now)
-                                       .Where(p => p.ActionType == PenaltyActionTypeEnum.Ban
-                                                   || p.ActionType == PenaltyActionTypeEnum.RestrictLogin)
-                                       .Where(p => p.AreaId == null || p.AreaId == areaId)
-                                       .OrderBy(p => p.Id)
-                                       .FirstAsync();
+            .Where(p => p.TargetType == targetType)
+            .Where(p => p.TargetId == targetId)
+            .Where(p => p.Status == PenaltyStatusEnum.Active)
+            .Where(p => p.ExpireTime == null || p.ExpireTime > now)
+            .Where(p => p.ActionType == PenaltyActionTypeEnum.Ban
+                        || p.ActionType == PenaltyActionTypeEnum.RestrictLogin)
+            .Where(p => p.AreaId == null || p.AreaId == areaId)
+            .OrderBy(p => p.Id)
+            .FirstAsync();
     }
 }

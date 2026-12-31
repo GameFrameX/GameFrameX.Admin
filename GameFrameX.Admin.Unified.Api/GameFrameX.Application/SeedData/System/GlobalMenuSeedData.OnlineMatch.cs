@@ -48,7 +48,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789344000,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -76,7 +76,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789344000,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -104,7 +104,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789344000,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -132,7 +132,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789344000,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -160,7 +160,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789344000,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -188,8 +188,8 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789344000,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
-            },
+                IsDeleted = false
+            }
         };
     }
 }

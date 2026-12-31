@@ -29,7 +29,7 @@ public class OnlineOverviewQueryResultResponse
     /// <summary>
     /// 匹配队列概况（按 Mode/Region 维度）。
     /// </summary>
-    public List<OnlineOverviewQueueSummaryResponse> QueueSummaries { get; set; } = new List<OnlineOverviewQueueSummaryResponse>();
+    public List<OnlineOverviewQueueSummaryResponse> QueueSummaries { get; set; } = new();
 
     /// <summary>
     /// Online 侧快照时间（Unix 秒）。

@@ -8,11 +8,11 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeChannel;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameRedeemCodeChannelService
-    : GenericCrudSelectService<Entity.Business.Game.GameRedeemCodeChannelEntity,
+    : GenericCrudSelectService<GameRedeemCodeChannelEntity,
         AddGameRedeemCodeChannelEntityRequest, UpdateGameRedeemCodeChannelEntityRequest,
         GameRedeemCodeChannelResponse, PageGameRedeemCodeChannelEntityRequest>
 {
-    public GameRedeemCodeChannelService(SqlSugarRepository<Entity.Business.Game.GameRedeemCodeChannelEntity> repository)
+    public GameRedeemCodeChannelService(SqlSugarRepository<GameRedeemCodeChannelEntity> repository)
         : base(repository)
     {
     }
@@ -40,17 +40,14 @@ public class GameRedeemCodeChannelService
     /// </summary>
     private static void EnsureValidPlayerUsageLimit(int playerUsageLimit)
     {
-        if (playerUsageLimit < 0)
-        {
-            throw BusinessError.Oh(RedeemCodeErrorCode.PlayerLimitInvalid);
-        }
+        if (playerUsageLimit < 0) throw BusinessError.Oh(RedeemCodeErrorCode.PlayerLimitInvalid);
     }
 
     protected override ISugarQueryable<GameRedeemCodeChannelResponse> BuildPageQuery(PageGameRedeemCodeChannelEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .Select<GameRedeemCodeChannelResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .Select<GameRedeemCodeChannelResponse>();
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

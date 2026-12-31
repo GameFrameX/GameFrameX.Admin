@@ -39,8 +39,8 @@ public class GameAppRemoteConfigSeedData : ISqlSugarEntitySeedData<GameAppRemote
                 UpdatedId = 1300000000101,
                 UpdatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31858697374789,
-            },
+                Id = 31858697374789
+            }
         };
 
         #region 处理 JsonIgnore 的Property
@@ -49,7 +49,7 @@ public class GameAppRemoteConfigSeedData : ISqlSugarEntitySeedData<GameAppRemote
         {
             record.ModeContents = JsonHelper.Serialize(new Dictionary<string, object>
             {
-                { "formal", new { } },
+                { "formal", new { } }
             }, JsonSerializerOptions.Default);
             record.ActiveModeCode = "formal";
         }

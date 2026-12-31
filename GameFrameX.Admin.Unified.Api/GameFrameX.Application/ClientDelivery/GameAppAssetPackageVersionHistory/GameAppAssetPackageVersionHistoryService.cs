@@ -19,7 +19,7 @@ public class GameAppAssetPackageVersionHistoryService : GenericReadOnlyService<E
     protected override ISugarQueryable<GameAppAssetPackageVersionHistoryResponse> BuildPageQuery(PageGameAppAssetPackageVersionHistoryRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(input.VersionId > 0, u => u.VersionId == input.VersionId)
-                         .Select<GameAppAssetPackageVersionHistoryResponse>();
+            .WhereIF(input.VersionId > 0, u => u.VersionId == input.VersionId)
+            .Select<GameAppAssetPackageVersionHistoryResponse>();
     }
 }

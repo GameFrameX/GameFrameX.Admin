@@ -10,7 +10,11 @@ namespace GameFrameX.Application.Platform.Job;
 public sealed class GlobalSystemJobService : IAdminApiController
 {
     private readonly ISqlSugarClient _database;
-    public GlobalSystemJobService(ISqlSugarClient database) => _database = database;
+
+    public GlobalSystemJobService(ISqlSugarClient database)
+    {
+        _database = database;
+    }
 
     /// <summary>平台任务的检索和总数均在明确归属内计算。</summary>
     [DisplayName("查询平台作业")]
@@ -25,11 +29,10 @@ public sealed class GlobalSystemJobService : IAdminApiController
             .WhereIF(!string.IsNullOrWhiteSpace(input.Description), job => job.Description!.Contains(input.Description!))
             .Select(job => new JobResponse { JobDetail = job }).ToPagedListAsync(input.Page, input.PageSize);
         var ids = page.Items.Select(row => row.JobDetail.JobId).Distinct().ToArray();
-        if (ids.Length == 0) { return page; }
+        if (ids.Length == 0) return page;
         var triggers = await PlatformTriggers().Where(trigger => ids.Contains(trigger.JobId)).ToListAsync();
         var byJob = triggers.ToLookup(trigger => trigger.JobId);
-        foreach (var row in page.Items)
-            { row.JobTriggers = byJob[row.JobDetail.JobId].ToList(); }
+        foreach (var row in page.Items) row.JobTriggers = byJob[row.JobDetail.JobId].ToList();
         return page;
     }
 
@@ -49,9 +52,9 @@ public sealed class GlobalSystemJobService : IAdminApiController
     private ISugarQueryable<SystemJobTriggerEntity> PlatformTriggers()
     {
         return _database.Queryable<SystemJobTriggerEntity>().Where(trigger => trigger.IsDeleted == false
-            && SqlFunc.Subqueryable<SystemJobDetailEntity>().Where(job => job.JobId == trigger.JobId
-                && job.IsDeleted == false && job.JobScope == "Platform" && job.ApplicationId == null).Any()
-            && !SqlFunc.Subqueryable<SystemJobDetailEntity>().Where(job => job.JobId == trigger.JobId && job.IsDeleted == false
-                && (job.JobScope == null || job.JobScope != "Platform" || job.ApplicationId != null)).Any());
+                                                                              && SqlFunc.Subqueryable<SystemJobDetailEntity>().Where(job => job.JobId == trigger.JobId
+                                                                                                                                            && job.IsDeleted == false && job.JobScope == "Platform" && job.ApplicationId == null).Any()
+                                                                              && !SqlFunc.Subqueryable<SystemJobDetailEntity>().Where(job => job.JobId == trigger.JobId && job.IsDeleted == false
+                                                                                                                                                                        && (job.JobScope == null || job.JobScope != "Platform" || job.ApplicationId != null)).Any());
     }
 }

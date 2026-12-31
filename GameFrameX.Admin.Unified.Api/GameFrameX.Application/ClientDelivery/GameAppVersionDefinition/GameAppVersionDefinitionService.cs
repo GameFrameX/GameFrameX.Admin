@@ -23,9 +23,9 @@ public class GameAppVersionDefinitionService
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         return Repository.AsQueryable()
-                         .Where(u => u.IsDeleted == false)
-                         .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
-                         .Select<GameAppVersionDefinitionPageResponse>();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
+            .Select<GameAppVersionDefinitionPageResponse>();
     }
 
     protected override async Task OnAddingAsync(AddGameAppVersionDefinitionRequest input, MutationContext context)
@@ -50,25 +50,21 @@ public class GameAppVersionDefinitionService
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await Repository.AsQueryable()
-                                    .Where(u => u.ApplicationId == applicationId)
-                                    .Where(u => u.IsDeleted == false)
-                                    .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
-                                    .Take(pageSize)
-                                    .ToListAsync();
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
+            .Take(pageSize)
+            .ToListAsync();
         var list = new List<BaseSelectPageResponse>(query.Count);
-        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name, Label = ts.Description, }));
+        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name, Label = ts.Description }));
         return list;
     }
 
     private async Task CheckNameUniqueAsync(long applicationId, string name, long? excludeId = null)
     {
         var exists = excludeId.HasValue
-                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name && x.Id != excludeId.Value)
-                         : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name);
-        if (exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
+            ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name && x.Id != excludeId.Value)
+            : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name);
+        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
     }
-
 }

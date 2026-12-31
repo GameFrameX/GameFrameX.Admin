@@ -28,7 +28,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// <summary>
     /// 分页查询签名密钥（仅公钥与元数据，私钥永不回显）。
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [HttpPost("page")]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("分页查询登录票据密钥")]
@@ -36,12 +36,12 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/page");
         return await Repository.AsQueryable()
-                               .Where(u => u.ApplicationId == applicationId)
-                               .Where(u => u.IsDeleted == false)
-                               .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
-                               .OrderBy(u => u.CreatedTime, OrderByType.Desc)
-                               .Select<GameLoginTicketKeyResponse>()
-                               .ToPagedListAsync(input.Page, input.PageSize);
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
+            .OrderBy(u => u.CreatedTime, OrderByType.Desc)
+            .Select<GameLoginTicketKeyResponse>()
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -54,10 +54,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/detail", "GET");
         var entity = await Repository.AsQueryable().FirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         return entity.Adapt<GameLoginTicketKeyResponse>();
     }
@@ -75,15 +72,9 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/rotate");
         var now = TimerHelper.UnixTimeSeconds();
         var oldKeyExpireTime = input.OldKeyExpireTime ?? now + OldKeyDefaultExpireSeconds;
-        if (oldKeyExpireTime <= now)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (oldKeyExpireTime <= now) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
-        if (oldKeyExpireTime > now + OldKeyMaxExpireSeconds)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (oldKeyExpireTime > now + OldKeyMaxExpireSeconds) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
         using (var rsa = RSA.Create(2048))
         {
@@ -97,7 +88,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
                 NotBeforeTime = now,
                 ExpireTime = input.ExpireTime,
                 IsEnabled = true,
-                Remark = "Admin 手动轮换生成",
+                Remark = "Admin 手动轮换生成"
             };
             await Repository.InsertAsync(entity);
             await MarkOldKeyRotatedAsync(applicationId, entity.Id, now, oldKeyExpireTime);
@@ -123,20 +114,17 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     private async Task MarkOldKeyRotatedAsync(long applicationId, long newKeyId, long now, long oldKeyExpireTime)
     {
         var oldKey = await Repository.AsQueryable()
-                                     .Where(e => e.ApplicationId == applicationId)
-                                     .Where(e => e.Id != newKeyId && e.IsDeleted == false && e.IsEnabled == true && e.RotatedTime == null
-                                                 && (e.ExpireTime == null || e.ExpireTime > now))
-                                     .OrderByDescending(e => e.CreatedTime)
-                                     .OrderByDescending(e => e.Id)
-                                     .FirstAsync();
-        if (oldKey == null)
-        {
-            return;
-        }
+            .Where(e => e.ApplicationId == applicationId)
+            .Where(e => e.Id != newKeyId && e.IsDeleted == false && e.IsEnabled == true && e.RotatedTime == null
+                        && (e.ExpireTime == null || e.ExpireTime > now))
+            .OrderByDescending(e => e.CreatedTime)
+            .OrderByDescending(e => e.Id)
+            .FirstAsync();
+        if (oldKey == null) return;
 
         oldKey.RotatedTime = now;
         oldKey.ExpireTime = oldKeyExpireTime;
-        await Repository.AsUpdateable(oldKey).UpdateColumns(e => new { e.RotatedTime, e.ExpireTime, }).ExecuteCommandAsync();
+        await Repository.AsUpdateable(oldKey).UpdateColumns(e => new { e.RotatedTime, e.ExpireTime }).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -180,13 +168,10 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
         var entity = await Repository.AsQueryable().ClearFilter()
             .FirstAsync(e => e.Id == id && e.ApplicationId == applicationId && e.IsDeleted == false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.SigningKeyMissing);
-        }
+        if (entity == null) throw BusinessError.Oh(PlatformConfigErrorCode.SigningKeyMissing);
 
         entity.IsEnabled = enabled;
-        await Repository.AsUpdateable(entity).UpdateColumns(e => new { e.IsEnabled, }).ExecuteCommandAsync();
+        await Repository.AsUpdateable(entity).UpdateColumns(e => new { e.IsEnabled }).ExecuteCommandAsync();
     }
 }
 #pragma warning restore CS8629

@@ -24,8 +24,8 @@ public class GameWebShopSeedData : ISqlSugarEntitySeedData<GameWebShopEntity>
                 Id = GameBusinessSeedIds.GoodsId,
                 ItemId = GameBusinessSeedIds.GoodsConfigId,
                 Count = 1,
-                Star = 0,
-            },
+                Star = 0
+            }
         }, JsonSerializerOptionsProvider.Embedded);
 
         var records = new List<GameWebShopEntity>
@@ -47,8 +47,8 @@ public class GameWebShopSeedData : ISqlSugarEntitySeedData<GameWebShopEntity>
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.WebShopId,
-            },
+                Id = GameBusinessSeedIds.WebShopId
+            }
         };
 
         return records;

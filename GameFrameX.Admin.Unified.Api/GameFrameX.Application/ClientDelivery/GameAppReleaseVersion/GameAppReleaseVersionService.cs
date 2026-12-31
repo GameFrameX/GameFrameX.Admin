@@ -32,17 +32,16 @@ public class GameAppReleaseVersionService : GenericCrudService<Entity.Business.G
         var language = input.Language?.Trim() ?? string.Empty;
         var description = input.Description?.Trim() ?? string.Empty;
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrEmpty(searchKey), u =>
-                                      u.Description.Contains(searchKey)
-                         )
-                         .WhereIF(!string.IsNullOrEmpty(channel), u => u.Channel == channel)
-                         .WhereIF(!string.IsNullOrEmpty(platform), u => u.Platform == platform)
-                         .WhereIF(!string.IsNullOrEmpty(appVersion), u => u.AppVersion == appVersion)
-                         .WhereIF(!string.IsNullOrEmpty(package), u => u.Package == package)
-                         .WhereIF(!string.IsNullOrEmpty(language), u => u.Language == language)
-                         .WhereIF(!string.IsNullOrEmpty(description), u => u.Description.Contains(description))
-
-                         .Select<GameAppReleaseVersionResponse>();
+            .WhereIF(!string.IsNullOrEmpty(searchKey), u =>
+                u.Description.Contains(searchKey)
+            )
+            .WhereIF(!string.IsNullOrEmpty(channel), u => u.Channel == channel)
+            .WhereIF(!string.IsNullOrEmpty(platform), u => u.Platform == platform)
+            .WhereIF(!string.IsNullOrEmpty(appVersion), u => u.AppVersion == appVersion)
+            .WhereIF(!string.IsNullOrEmpty(package), u => u.Package == package)
+            .WhereIF(!string.IsNullOrEmpty(language), u => u.Language == language)
+            .WhereIF(!string.IsNullOrEmpty(description), u => u.Description.Contains(description))
+            .Select<GameAppReleaseVersionResponse>();
     }
 
     /// <summary>
@@ -66,7 +65,6 @@ public class GameAppReleaseVersionService : GenericCrudService<Entity.Business.G
     }
 
 
-
     private async Task CheckReleaseVersionUniqueAsync(long applicationId, string? channel, string? platform, string? oldVersion, string? appVersion, string? package, string? language, long? excludeId = null)
     {
         var normalizedChannel = channel?.Trim() ?? string.Empty;
@@ -85,9 +83,6 @@ public class GameAppReleaseVersionService : GenericCrudService<Entity.Business.G
         }
 
         var exists = await query.AnyAsync();
-        if (exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
+        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
     }
 }

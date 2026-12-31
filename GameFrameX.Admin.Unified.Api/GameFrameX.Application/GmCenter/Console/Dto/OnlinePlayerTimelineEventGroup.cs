@@ -25,5 +25,5 @@ public enum OnlinePlayerTimelineEventGroup
     Penalty = 5,
 
     /// <summary>运营域（配置命中/LiveOps）。</summary>
-    LiveOps = 6,
+    LiveOps = 6
 }

@@ -8,7 +8,6 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShop.Dto;
 // 导致新增报 {"Version":["版本号不能为空"]}。业务字段在此直接声明，与 B1 约定一致。
 public class AddGameWebShopEntityRequest : BaseAddRequest
 {
-
     /// <summary>
     /// 商品名称
     /// </summary>

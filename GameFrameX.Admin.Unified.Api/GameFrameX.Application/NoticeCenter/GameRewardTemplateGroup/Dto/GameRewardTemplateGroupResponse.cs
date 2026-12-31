@@ -3,7 +3,7 @@ namespace GameFrameX.Application.NoticeCenter.GameRewardTemplateGroup.Dto;
 /// <summary>
 /// 奖励模板分组输出参数。
 /// </summary>
-public class GameRewardTemplateGroupResponse : IBasePageResponse<Entity.Business.Game.GameRewardTemplateGroupEntity>
+public class GameRewardTemplateGroupResponse : IBasePageResponse<GameRewardTemplateGroupEntity>
 {
     /// <summary>
     /// Id

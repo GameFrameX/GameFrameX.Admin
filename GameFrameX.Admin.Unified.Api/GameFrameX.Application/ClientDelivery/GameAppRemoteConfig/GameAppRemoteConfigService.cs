@@ -45,32 +45,31 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         var updateUserName = input.UpdatedName?.Trim() ?? string.Empty;
         var description = input.Description?.Trim() ?? string.Empty;
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrEmpty(searchKey), u =>
-                                      u.Channel.Contains(searchKey)
-                                      || u.Content.Contains(searchKey)
-                                      || u.CheckResourceUrl.Contains(searchKey)
-                                      || u.CheckAppVersionUrl.Contains(searchKey)
-                                      || u.Platform.Contains(searchKey)
-                                      || u.AppVersion.Contains(searchKey)
-                                      || u.Package.Contains(searchKey)
-                                      || u.Language.Contains(searchKey)
-                                      || (u.CreatedName ?? string.Empty).Contains(searchKey)
-                                      || (u.UpdatedName ?? string.Empty).Contains(searchKey)
-                                      || u.Description.Contains(searchKey)
-                         )
-                         .WhereIF(!string.IsNullOrEmpty(channel), u => u.Channel.Contains(channel))
-                         .WhereIF(!string.IsNullOrEmpty(content), u => u.Content.Contains(content))
-                         .WhereIF(!string.IsNullOrEmpty(checkResourceUrl), u => u.CheckResourceUrl.Contains(checkResourceUrl))
-                         .WhereIF(!string.IsNullOrEmpty(checkAppVersionUrl), u => u.CheckAppVersionUrl.Contains(checkAppVersionUrl))
-                         .WhereIF(!string.IsNullOrEmpty(platform), u => u.Platform.Contains(platform))
-                         .WhereIF(!string.IsNullOrEmpty(appVersion), u => u.AppVersion.Contains(appVersion))
-                         .WhereIF(!string.IsNullOrEmpty(package), u => u.Package == package)
-                         .WhereIF(!string.IsNullOrEmpty(language), u => u.Language.Contains(language))
-                         .WhereIF(!string.IsNullOrEmpty(createUserName), u => (u.CreatedName ?? string.Empty).Contains(createUserName))
-                         .WhereIF(!string.IsNullOrEmpty(updateUserName), u => (u.UpdatedName ?? string.Empty).Contains(updateUserName))
-                         .WhereIF(!string.IsNullOrEmpty(description), u => u.Description.Contains(description))
-
-                         .Select<GameAppRemoteConfigResponse>();
+            .WhereIF(!string.IsNullOrEmpty(searchKey), u =>
+                u.Channel.Contains(searchKey)
+                || u.Content.Contains(searchKey)
+                || u.CheckResourceUrl.Contains(searchKey)
+                || u.CheckAppVersionUrl.Contains(searchKey)
+                || u.Platform.Contains(searchKey)
+                || u.AppVersion.Contains(searchKey)
+                || u.Package.Contains(searchKey)
+                || u.Language.Contains(searchKey)
+                || (u.CreatedName ?? string.Empty).Contains(searchKey)
+                || (u.UpdatedName ?? string.Empty).Contains(searchKey)
+                || u.Description.Contains(searchKey)
+            )
+            .WhereIF(!string.IsNullOrEmpty(channel), u => u.Channel.Contains(channel))
+            .WhereIF(!string.IsNullOrEmpty(content), u => u.Content.Contains(content))
+            .WhereIF(!string.IsNullOrEmpty(checkResourceUrl), u => u.CheckResourceUrl.Contains(checkResourceUrl))
+            .WhereIF(!string.IsNullOrEmpty(checkAppVersionUrl), u => u.CheckAppVersionUrl.Contains(checkAppVersionUrl))
+            .WhereIF(!string.IsNullOrEmpty(platform), u => u.Platform.Contains(platform))
+            .WhereIF(!string.IsNullOrEmpty(appVersion), u => u.AppVersion.Contains(appVersion))
+            .WhereIF(!string.IsNullOrEmpty(package), u => u.Package == package)
+            .WhereIF(!string.IsNullOrEmpty(language), u => u.Language.Contains(language))
+            .WhereIF(!string.IsNullOrEmpty(createUserName), u => (u.CreatedName ?? string.Empty).Contains(createUserName))
+            .WhereIF(!string.IsNullOrEmpty(updateUserName), u => (u.UpdatedName ?? string.Empty).Contains(updateUserName))
+            .WhereIF(!string.IsNullOrEmpty(description), u => u.Description.Contains(description))
+            .Select<GameAppRemoteConfigResponse>();
     }
 
     /// <summary>
@@ -86,7 +85,7 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         if (input.Channel == null || input.Platform == null || input.AppVersion == null || input.Package == null
             || input.Language == null || input.CheckResourceUrl == null || input.CheckAppVersionUrl == null
             || input.Content == null || input.AotCodeList == null || input.Description == null)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>
@@ -101,17 +100,13 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     }
 
 
-
     /// <summary>
     /// 校验记录级投放字段，避免非法灰度比例或白名单 JSON 写入配置事实源。
     /// </summary>
     private static void ValidateDeliveryFields<T>(T input) where T : class
     {
         var rolloutPercentProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.RolloutPercent));
-        if (rolloutPercentProp?.GetValue(input) is int rolloutPercent && (rolloutPercent < 0 || rolloutPercent > 100))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.RolloutInvalid);
-        }
+        if (rolloutPercentProp?.GetValue(input) is int rolloutPercent && (rolloutPercent < 0 || rolloutPercent > 100)) throw BusinessError.Oh(PlatformConfigErrorCode.RolloutInvalid);
 
         var whitelistProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.DeviceWhitelistJson));
         var whitelistJson = whitelistProp?.GetValue(input) as string;
@@ -125,10 +120,7 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         {
             using (var doc = JsonDocument.Parse(whitelistJson))
             {
-                if (doc.RootElement.ValueKind != JsonValueKind.Array)
-                {
-                    throw BusinessError.Oh(PlatformConfigErrorCode.DeviceListInvalid);
-                }
+                if (doc.RootElement.ValueKind != JsonValueKind.Array) throw BusinessError.Oh(PlatformConfigErrorCode.DeviceListInvalid);
             }
         }
         catch (JsonException)
@@ -148,16 +140,10 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         var activeModeCodeProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.ActiveModeCode));
         var contentProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.Content));
 
-        if (modeContentsProp == null || activeModeCodeProp == null || contentProp == null)
-        {
-            return;
-        }
+        if (modeContentsProp == null || activeModeCodeProp == null || contentProp == null) return;
 
         var modeContents = modeContentsProp.GetValue(input) as string;
-        if (string.IsNullOrEmpty(modeContents))
-        {
-            return;
-        }
+        if (string.IsNullOrEmpty(modeContents)) return;
 
         var activeModeCode = activeModeCodeProp.GetValue(input) as string ?? "formal";
         activeModeCodeProp.SetValue(input, activeModeCode);
@@ -174,10 +160,7 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
 
         if (dict?.TryGetValue(activeModeCode, out var activeContent) == true)
         {
-            if (activeContent.ValueKind != JsonValueKind.Object)
-            {
-                throw BusinessError.Oh(PlatformConfigErrorCode.ModeObjectRequired);
-            }
+            if (activeContent.ValueKind != JsonValueKind.Object) throw BusinessError.Oh(PlatformConfigErrorCode.ModeObjectRequired);
 
             contentProp.SetValue(input, activeContent.GetRawText());
         }
@@ -199,7 +182,7 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
             BusinessKey = input.BusinessKey,
             ServerId = input.ServerId,
             SegmentId = input.SegmentId,
-            Reason = input.Reason,
+            Reason = input.Reason
         });
     }
 }

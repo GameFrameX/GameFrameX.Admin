@@ -18,5 +18,5 @@ public enum OnlineAuditSourceKind
     /// <summary>
     /// 各域命令记录（处罚落账 / 灰度发布记录等 Admin 侧事实源表）。
     /// </summary>
-    DomainCommandRecord = 3,
+    DomainCommandRecord = 3
 }

@@ -16,5 +16,5 @@ public enum FulfillmentVerdict
     Retry,
 
     /// <summary>回执与账本行不匹配，禁止结算也禁止重投。</summary>
-    Review,
+    Review
 }

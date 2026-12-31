@@ -32,10 +32,10 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
         var hasLanguage = !string.IsNullOrWhiteSpace(language);
         var isDefaultLanguage = language == DefaultLanguage;
         var query = Repository.AsQueryable()
-                              .WhereIF(hasLanguage && !isDefaultLanguage, u => u.Language == language)
-                              .WhereIF(hasLanguage && isDefaultLanguage, u => u.Language == language || u.Language == null || u.Language == string.Empty)
-                              .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
-                              .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Title.Contains(input.Title.Trim()));
+            .WhereIF(hasLanguage && !isDefaultLanguage, u => u.Language == language)
+            .WhereIF(hasLanguage && isDefaultLanguage, u => u.Language == language || u.Language == null || u.Language == string.Empty)
+            .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Title.Contains(input.Title.Trim()));
 
         // 日期条件必须落在实体列上：投影 DTO 的列名不映射物理列，投影后的 WHERE 不能回指 start_time / end_time
         query = ApplyDateRangeFilter(query, input.StartTimeRange, row => row.StartTime);
@@ -50,7 +50,7 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
     protected override async Task OnAddingAsync(AddGameAnnouncementEntityRequest input, MutationContext context)
     {
         NormalizeInput(input);
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
             input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), context.RequiredApplicationId);
     }
 
@@ -59,7 +59,7 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameAnnouncementEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
             input.Adapt<Entity.Business.Game.Announcement.GameAnnouncementEntity>(), context.RequiredApplicationId);
 
 
@@ -69,8 +69,8 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
     private static void NormalizeInput(IGameAnnouncementRequest input)
     {
         input.Language = string.IsNullOrWhiteSpace(input.Language)
-                             ? DefaultLanguage
-                             : input.Language.Trim();
+            ? DefaultLanguage
+            : input.Language.Trim();
         input.TitleLocalizationKey = input.TitleLocalizationKey?.Trim() ?? string.Empty;
         input.ContentLocalizationKey = input.ContentLocalizationKey?.Trim() ?? string.Empty;
     }
@@ -90,7 +90,7 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
             BusinessKey = input.BusinessKey,
             ServerId = input.ServerId,
             SegmentId = input.SegmentId,
-            Reason = input.Reason,
+            Reason = input.Reason
         });
     }
 }

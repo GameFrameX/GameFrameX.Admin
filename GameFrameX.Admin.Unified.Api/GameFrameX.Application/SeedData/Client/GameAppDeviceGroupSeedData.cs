@@ -13,8 +13,8 @@ public sealed class GameAppDeviceGroupSeedData : ISqlSugarEntitySeedData<GameApp
             new GameAppDeviceGroupEntity
             {
                 Id = 31950207082437, Name = "default", Description = "默认缺省分组", IsEnabled = true,
-                CreatedTime = 1745836800, CreatedId = 1300000000101, CreatedName = "超级管理员",
-            },
+                CreatedTime = 1745836800, CreatedId = 1300000000101, CreatedName = "超级管理员"
+            }
         };
     }
 }

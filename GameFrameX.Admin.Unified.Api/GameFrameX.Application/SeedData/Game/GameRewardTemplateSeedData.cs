@@ -25,8 +25,8 @@ public class GameRewardTemplateSeedData : ISqlSugarEntitySeedData<GameRewardTemp
                 Id = GameBusinessSeedIds.GoodsId,
                 ItemId = GameBusinessSeedIds.GoodsConfigId,
                 Count = 1,
-                Star = 0,
-            },
+                Star = 0
+            }
         }, JsonSerializerOptionsProvider.Embedded);
 
         var records = new List<GameRewardTemplateEntity>
@@ -44,8 +44,8 @@ public class GameRewardTemplateSeedData : ISqlSugarEntitySeedData<GameRewardTemp
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.RewardTemplateId,
-            },
+                Id = GameBusinessSeedIds.RewardTemplateId
+            }
         };
 
         return records;

@@ -7,7 +7,6 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShop.Dto;
 /// </summary>
 public class PageGameWebShopEntityRequest : BaseAreaPageRequest
 {
-
     /// <summary>
     /// 标题
     /// </summary>

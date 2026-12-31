@@ -8,11 +8,11 @@ namespace GameFrameX.Application.CommerceCenter.GameCommodity;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameCommodityService
-    : GenericCrudService<Entity.Business.Game.GameCommodityEntity,
+    : GenericCrudService<GameCommodityEntity,
         AddGameCommodityEntityRequest, UpdateGameCommodityEntityRequest,
         GameCommodityResponse, PageGameCommodityEntityRequest>
 {
-    public GameCommodityService(SqlSugarRepository<Entity.Business.Game.GameCommodityEntity> repository)
+    public GameCommodityService(SqlSugarRepository<GameCommodityEntity> repository)
         : base(repository)
     {
     }
@@ -20,8 +20,8 @@ public class GameCommodityService
     /// <summary>商品分类必须属于当前已授权应用。</summary>
     protected override async Task OnAddingAsync(AddGameCommodityEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), context.RequiredApplicationId);
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GameCommodityEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>
@@ -29,23 +29,23 @@ public class GameCommodityService
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameCommodityEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameCommodityEntity>(), context.RequiredApplicationId);
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GameCommodityEntity>(), context.RequiredApplicationId);
     }
 
     protected override ISugarQueryable<GameCommodityResponse> BuildPageQuery(PageGameCommodityEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u =>
-                                      u.Status.Contains(input.SearchKey.Trim())
-                                      || u.CreatedName.Contains(input.SearchKey.Trim())
-                                      || u.UpdatedName.Contains(input.SearchKey.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Status), u => u.Status.Contains(input.Status.Trim()))
-                         .WhereIF(input.CategoryId > 0, u => u.CategoryId == input.CategoryId)
-                         .WhereIF(input.Number > 0, u => u.Number == input.Number)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.CreatedName), u => u.CreatedName.Contains(input.CreatedName.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.UpdatedName), u => u.UpdatedName.Contains(input.UpdatedName.Trim()))
-                         .Select<GameCommodityResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u =>
+                u.Status.Contains(input.SearchKey.Trim())
+                || u.CreatedName.Contains(input.SearchKey.Trim())
+                || u.UpdatedName.Contains(input.SearchKey.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Status), u => u.Status.Contains(input.Status.Trim()))
+            .WhereIF(input.CategoryId > 0, u => u.CategoryId == input.CategoryId)
+            .WhereIF(input.Number > 0, u => u.Number == input.Number)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.CreatedName), u => u.CreatedName.Contains(input.CreatedName.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.UpdatedName), u => u.UpdatedName.Contains(input.UpdatedName.Trim()))
+            .Select<GameCommodityResponse>();
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

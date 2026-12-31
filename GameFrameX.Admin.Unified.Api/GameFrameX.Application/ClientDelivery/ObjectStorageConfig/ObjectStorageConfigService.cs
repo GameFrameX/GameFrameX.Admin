@@ -46,12 +46,12 @@ public class ObjectStorageConfigService
         var searchKey = input.SearchKey?.Trim();
         var provider = NormalizeProvider(input.Provider);
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                      (u.Provider ?? string.Empty).Contains(searchKey) ||
-                                      (u.Remark ?? string.Empty).Contains(searchKey))
-                         .WhereIF(!string.IsNullOrWhiteSpace(provider), u => u.Provider == provider)
-                         .WhereIF(input.IsEnabled.HasValue, u => (u.IsEnabled ?? false) == input.IsEnabled.Value)
-                         .Select<ObjectStorageConfigResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                (u.Provider ?? string.Empty).Contains(searchKey) ||
+                (u.Remark ?? string.Empty).Contains(searchKey))
+            .WhereIF(!string.IsNullOrWhiteSpace(provider), u => u.Provider == provider)
+            .WhereIF(input.IsEnabled.HasValue, u => (u.IsEnabled ?? false) == input.IsEnabled.Value)
+            .Select<ObjectStorageConfigResponse>();
     }
 
     /// <summary>
@@ -76,17 +76,11 @@ public class ObjectStorageConfigService
         {
             var tran = await Repository.Context.Ado.UseTranAsync(async () =>
             {
-                if (entity.IsEnabled == true)
-                {
-                    await DeactivateOthersAsync(entity.Id);
-                }
+                if (entity.IsEnabled == true) await DeactivateOthersAsync(entity.Id);
 
                 await Repository.InsertAsync(entity);
             });
-            if (!tran.IsSuccess)
-            {
-                throw BusinessError.Oh(FileErrorCode.StorageSaveFailed);
-            }
+            if (!tran.IsSuccess) throw BusinessError.Oh(FileErrorCode.StorageSaveFailed);
         }
         finally
         {
@@ -105,16 +99,10 @@ public class ObjectStorageConfigService
     public override async Task UpdateAsync(UpdateObjectStorageConfigRequest input)
     {
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(FileErrorCode.StorageNotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(FileErrorCode.StorageNotFound);
 
         var provider = NormalizeProvider(input.Provider);
-        if (!string.Equals(provider, entity.Provider, StringComparison.OrdinalIgnoreCase))
-        {
-            throw BusinessError.Oh(FileErrorCode.ProviderImmutable);
-        }
+        if (!string.Equals(provider, entity.Provider, StringComparison.OrdinalIgnoreCase)) throw BusinessError.Oh(FileErrorCode.ProviderImmutable);
 
         entity.PathTemplate = input.PathTemplate;
         entity.MaxFileSizeBytes = input.MaxFileSizeBytes;
@@ -132,29 +120,23 @@ public class ObjectStorageConfigService
         {
             var tran = await Repository.Context.Ado.UseTranAsync(async () =>
             {
-                if (entity.IsEnabled == true)
-                {
-                    await DeactivateOthersAsync(entity.Id);
-                }
+                if (entity.IsEnabled == true) await DeactivateOthersAsync(entity.Id);
 
                 await Repository.AsUpdateable(entity)
-                                .IncludeVersionedColumns(e => new
-                                {
-                                    e.PathTemplate,
-                                    e.MaxFileSizeBytes,
-                                    e.AllowedContentTypesJson,
-                                    e.EnableMd5,
-                                    e.IsEnabled,
-                                    e.Remark,
-                                    e.ConfigJson,
-                                    e.RowVersion,
-                                })
-                                .ExecuteCommandWithOptLockAsync(true);
+                    .IncludeVersionedColumns(e => new
+                    {
+                        e.PathTemplate,
+                        e.MaxFileSizeBytes,
+                        e.AllowedContentTypesJson,
+                        e.EnableMd5,
+                        e.IsEnabled,
+                        e.Remark,
+                        e.ConfigJson,
+                        e.RowVersion
+                    })
+                    .ExecuteCommandWithOptLockAsync(true);
             });
-            if (!tran.IsSuccess)
-            {
-                throw BusinessError.Oh(FileErrorCode.StorageUpdateFailed);
-            }
+            if (!tran.IsSuccess) throw BusinessError.Oh(FileErrorCode.StorageUpdateFailed);
         }
         finally
         {
@@ -162,9 +144,15 @@ public class ObjectStorageConfigService
         }
     }
 
-    protected override void PreparePageResponse(ObjectStorageConfigResponse response) => response.ConfigJson = SensitiveFieldMask.MaskValue;
+    protected override void PreparePageResponse(ObjectStorageConfigResponse response)
+    {
+        response.ConfigJson = SensitiveFieldMask.MaskValue;
+    }
 
-    protected override ObjectStorageConfigResponse MissingDetail() => throw BusinessError.Oh(FileErrorCode.StorageNotFound);
+    protected override ObjectStorageConfigResponse MissingDetail()
+    {
+        throw BusinessError.Oh(FileErrorCode.StorageNotFound);
+    }
 
     protected override Task PrepareDetailResponseAsync(ObjectStorageConfigEntity entity, ObjectStorageConfigResponse response)
     {
@@ -201,15 +189,9 @@ public class ObjectStorageConfigService
     public async Task<bool> TestConnectionAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(FileErrorCode.StorageNotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(FileErrorCode.StorageNotFound);
 
-        if (!_adapterFactory.TryResolve(entity.Provider, out var adapter))
-        {
-            throw BusinessError.Oh(FileErrorCode.ProviderUnsupported);
-        }
+        if (!_adapterFactory.TryResolve(entity.Provider, out var adapter)) throw BusinessError.Oh(FileErrorCode.ProviderUnsupported);
 
         var context = _adapterFactory.BuildContext(entity.Provider, ObjectStorageConfigCrypto.DecryptConfigJson(entity.Provider, entity.ConfigJson), entity.PathTemplate);
         return await adapter.TestConnectionAsync(context, default);
@@ -218,17 +200,14 @@ public class ObjectStorageConfigService
     private async Task DeactivateOthersAsync(long currentId)
     {
         await Repository.AsUpdateable()
-                        .SetColumns(e => new ObjectStorageConfigEntity { IsEnabled = false, })
-                        .Where(e => e.IsEnabled == true && e.Id != currentId)
-                        .ExecuteCommandAsync();
+            .SetColumns(e => new ObjectStorageConfigEntity { IsEnabled = false })
+            .Where(e => e.IsEnabled == true && e.Id != currentId)
+            .ExecuteCommandAsync();
     }
 
     private static void EnsureProviderRegistered(string provider)
     {
-        if (!ObjectStorageProviderRegistry.TryGet(provider, out _))
-        {
-            throw BusinessError.Oh(FileErrorCode.ProviderUnsupported);
-        }
+        if (!ObjectStorageProviderRegistry.TryGet(provider, out _)) throw BusinessError.Oh(FileErrorCode.ProviderUnsupported);
     }
 
     private static string NormalizeProvider(string provider)

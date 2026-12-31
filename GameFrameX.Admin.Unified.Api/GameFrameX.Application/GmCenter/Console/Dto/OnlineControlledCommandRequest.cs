@@ -10,7 +10,6 @@ namespace GameFrameX.Application.GmCenter.Console.Dto;
 /// </summary>
 public class OnlineControlledCommandRequest
 {
-
     /// <summary>
     /// 区服作用域（必填，经 OnlineScopeContextFactory 校验区服归属）。
     /// </summary>

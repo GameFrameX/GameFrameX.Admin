@@ -9,9 +9,9 @@ namespace GameFrameX.Application.Platform.GlobalPlatform;
 [PlatformScoped]
 public class GlobalPlatformService : IAdminApiController
 {
-    private readonly SqlSugarRepository<GameFrameX.Entity.Global.GlobalPlatformEntity> _repository;
+    private readonly SqlSugarRepository<Entity.Global.GlobalPlatformEntity> _repository;
 
-    public GlobalPlatformService(SqlSugarRepository<GameFrameX.Entity.Global.GlobalPlatformEntity> repository)
+    public GlobalPlatformService(SqlSugarRepository<Entity.Global.GlobalPlatformEntity> repository)
     {
         _repository = repository;
     }
@@ -27,13 +27,13 @@ public class GlobalPlatformService : IAdminApiController
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await _repository.AsQueryable()
-                                     .Where(u => u.IsDeleted == false)
-                                     .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
-                                     .Take(pageSize)
-                                     .ToListAsync();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
+            .Take(pageSize)
+            .ToListAsync();
 
-        return query.Select(u => new BaseSelectPageResponse { Id = u.Id, Value = u.Name ?? string.Empty, Label = u.Description ?? string.Empty, })
-                    .ToList();
+        return query.Select(u => new BaseSelectPageResponse { Id = u.Id, Value = u.Name ?? string.Empty, Label = u.Description ?? string.Empty })
+            .ToList();
     }
 
     /// <summary>
@@ -47,12 +47,12 @@ public class GlobalPlatformService : IAdminApiController
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await _repository.AsQueryable()
-                                     .Where(u => u.IsDeleted == false)
-                                     .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
-                                     .Take(pageSize)
-                                     .ToListAsync();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => (u.Name ?? string.Empty).Contains(searchKey))
+            .Take(pageSize)
+            .ToListAsync();
 
-        return query.Select(u => new BaseSelectPageStringResponse { Id = u.Id.ToString(), Value = u.Name ?? string.Empty, Label = u.Description, })
-                     .ToList();
+        return query.Select(u => new BaseSelectPageStringResponse { Id = u.Id.ToString(), Value = u.Name ?? string.Empty, Label = u.Description })
+            .ToList();
     }
 }

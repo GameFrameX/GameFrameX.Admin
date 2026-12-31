@@ -15,7 +15,7 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 /// 发货、重试、核对与累充全部由统一发货账本承担。
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
-public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.Game.GameWebShopOrderEntity, AddGameWebShopOrderEntityRequest, UpdateGameWebShopOrderEntityRequest, GameWebShopOrderResponse, PageGameWebShopOrderEntityRequest>
+public class GameWebShopOrderService : GenericCrudSelectService<GameWebShopOrderEntity, AddGameWebShopOrderEntityRequest, UpdateGameWebShopOrderEntityRequest, GameWebShopOrderResponse, PageGameWebShopOrderEntityRequest>
 {
     private readonly GamePlayerOrderFulfillmentIntentService _intents;
     private readonly GamePlayerOrderFulfillmentService _fulfillment;
@@ -28,7 +28,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     /// <param name="fulfillment">玩家订单履约服务：补发与账本页「重发」走同一方法。</param>
     /// <returns></returns>
     public GameWebShopOrderService(
-        SqlSugarRepository<Entity.Business.Game.GameWebShopOrderEntity> repository,
+        SqlSugarRepository<GameWebShopOrderEntity> repository,
         GamePlayerOrderFulfillmentIntentService intents,
         GamePlayerOrderFulfillmentService fulfillment) : base(repository)
     {
@@ -51,11 +51,11 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     protected override ISugarQueryable<GameWebShopOrderResponse> BuildPageQuery(PageGameWebShopOrderEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u =>
-                                      u.Name.Contains(input.SearchKey.Trim())
-                         )
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Name.Contains(input.Title.Trim()))
-                         .Select<GameWebShopOrderResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u =>
+                u.Name.Contains(input.SearchKey.Trim())
+            )
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Name.Contains(input.Title.Trim()))
+            .Select<GameWebShopOrderResponse>();
     }
 
     /// <summary>
@@ -69,34 +69,29 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     public async Task RedoAsync(BaseUpdateRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameWebShopOrder/redo");
-        if (Repository.Context.Ado.Transaction != null)
-            { throw new InvalidOperationException("Order delivery requires an independently committed claim."); }
+        if (Repository.Context.Ado.Transaction != null) throw new InvalidOperationException("Order delivery requires an independently committed claim.");
         var ledgerId = await InMutationTransactionAsync(async () =>
         {
-            var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
+            var entity = await ParentApplicationMutation.RequireRowAsync<GameWebShopOrderEntity>(Repository.Context, input.Id);
             ParentSnapshots.Track(entity);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
-            if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+            if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
-            if (entity.OrderStatus)
-            {
-                throw new Exception("已经补发过");
-            }
+            if (entity.OrderStatus) throw new Exception("已经补发过");
 
             // 侧表 OrderId 即订单公开单号，应用内唯一索引保证至多一张订单；跨应用的订单不会被当前应用命中。
-            var order = await Repository.Context.Queryable<Entity.Business.Game.GamePlayerOrderEntity>()
-                               .FirstAsync(u => u.ApplicationId == applicationId && u.OrderId == entity.OrderId && u.IsDeleted == false)
-                           ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            var order = await Repository.Context.Queryable<GamePlayerOrderEntity>()
+                            .FirstAsync(u => u.ApplicationId == applicationId && u.OrderId == entity.OrderId && u.IsDeleted == false)
+                        ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             var ledger = await _intents.FindPurchaseAsync(applicationId, order.Id)
                          ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             return ledger.Id;
         });
         // 重做走账本页「重发」同一方法（重发语义）：结果不明的行被 70100004 拒绝，异常先于标记抛出，侧表行不会被标记为已受理。
-        await _fulfillment.ResendRowAsync(ledgerId, applicationId, reconcileOnly: false);
+        await _fulfillment.ResendRowAsync(ledgerId, applicationId, false);
         await InMutationTransactionAsync(async () =>
         {
-            var entity = await ParentApplicationMutation.RequireRowAsync<Entity.Business.Game.GameWebShopOrderEntity>(Repository.Context, input.Id);
+            var entity = await ParentApplicationMutation.RequireRowAsync<GameWebShopOrderEntity>(Repository.Context, input.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
             // 账本行已被接续（入账、作废或安排核对）即视为已补发；只有仍为未补发的失败单才标记。
             entity.OrderStatus = true;

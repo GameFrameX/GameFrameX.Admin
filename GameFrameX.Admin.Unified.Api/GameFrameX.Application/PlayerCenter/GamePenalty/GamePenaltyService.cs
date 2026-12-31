@@ -16,14 +16,14 @@ namespace GameFrameX.Application.PlayerCenter.GamePenalty;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePenaltyService
-    : GenericCrudService<Entity.Business.Game.GamePenaltyEntity,
+    : GenericCrudService<GamePenaltyEntity,
         AddGamePenaltyEntityRequest, UpdateGamePenaltyEntityRequest,
         GamePenaltyResponse, PageGamePenaltyEntityRequest>
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly OnlinePenaltyLinkCommandService _penaltyLinkCommandService;
 
-    public GamePenaltyService(SqlSugarRepository<Entity.Business.Game.GamePenaltyEntity> repository,
+    public GamePenaltyService(SqlSugarRepository<GamePenaltyEntity> repository,
         CurrentUserContext currentUserContext,
         OnlinePenaltyLinkCommandService penaltyLinkCommandService)
         : base(repository)
@@ -38,26 +38,20 @@ public class GamePenaltyService
     [DisplayName("新增玩家处罚")]
     public override async Task<GamePenaltyResponse> AddAsync(AddGamePenaltyEntityRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/add");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/add");
         return await AddForApplicationAsync(input, applicationId);
     }
 
     /// <summary>已授权处置流复用处罚写入，不改用另一个 HTTP 动作的权限；关联仍全部重新校验。</summary>
     internal async Task<GamePenaltyResponse> AddForApplicationAsync(AddGamePenaltyEntityRequest input, long applicationId)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GamePenaltyEntity>(), applicationId);
-        if (string.IsNullOrWhiteSpace(input.TargetId))
-        {
-            throw BusinessError.Oh(OnlineModerationErrorCode.TargetRequired);
-        }
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GamePenaltyEntity>(), applicationId);
+        if (string.IsNullOrWhiteSpace(input.TargetId)) throw BusinessError.Oh(OnlineModerationErrorCode.TargetRequired);
 
-        if (string.IsNullOrWhiteSpace(input.Reason))
-        {
-            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyReasonRequired);
-        }
+        if (string.IsNullOrWhiteSpace(input.Reason)) throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyReasonRequired);
 
-        var entity = input.Adapt<Entity.Business.Game.GamePenaltyEntity>();
+        var entity = input.Adapt<GamePenaltyEntity>();
         entity.ApplicationId = applicationId;
         entity.Status = PenaltyStatusEnum.Active;
         entity.OperatorId = _currentUserContext.UserId;
@@ -68,8 +62,8 @@ public class GamePenaltyService
     /// <summary>编辑处罚前校验对象、区服和来源举报均属于本应用。</summary>
     protected override async Task OnUpdatingAsync(UpdateGamePenaltyEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GamePenaltyEntity>(), context.RequiredApplicationId);
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GamePenaltyEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>
@@ -78,12 +72,11 @@ public class GamePenaltyService
     protected override ISugarQueryable<GamePenaltyResponse> BuildPageQuery(PageGamePenaltyEntityRequest input)
     {
         return Repository.AsQueryable()
-
-                         .WhereIF(input.TargetType.HasValue, p => p.TargetType == input.TargetType.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.TargetId), p => p.TargetId == input.TargetId)
-                         .WhereIF(input.Status.HasValue, p => p.Status == input.Status.Value)
-                         .WhereIF(input.ActionType.HasValue, p => p.ActionType == input.ActionType.Value)
-                         .Select<GamePenaltyResponse>();
+            .WhereIF(input.TargetType.HasValue, p => p.TargetType == input.TargetType.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.TargetId), p => p.TargetId == input.TargetId)
+            .WhereIF(input.Status.HasValue, p => p.Status == input.Status.Value)
+            .WhereIF(input.ActionType.HasValue, p => p.ActionType == input.ActionType.Value)
+            .Select<GamePenaltyResponse>();
     }
 
     /// <summary>
@@ -95,26 +88,20 @@ public class GamePenaltyService
     [DisplayName("撤销玩家处罚")]
     public async Task RevokeAsync(RevokeGamePenaltyEntityRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/revoke");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/revoke");
         var entity = await Repository.GetFirstAsync(p => p.Id == input.Id && p.ApplicationId == applicationId && p.IsDeleted == false);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
-        if (entity.Status != PenaltyStatusEnum.Active)
-        {
-            throw BusinessError.Oh(OnlineModerationErrorCode.RevocationRequiresActivePenalty);
-        }
+        if (entity.Status != PenaltyStatusEnum.Active) throw BusinessError.Oh(OnlineModerationErrorCode.RevocationRequiresActivePenalty);
 
         entity.Status = PenaltyStatusEnum.Revoked;
         entity.RevokeOperatorId = _currentUserContext.UserId;
         entity.RevokeReason = input.Reason;
         entity.RevokeTime = TimerHelper.UnixTimeSeconds();
-        GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
-                        .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId)
-                        .UpdateColumns(p => new { p.Status, p.RevokeOperatorId, p.RevokeReason, p.RevokeTime, })
-                        .ExecuteCommandAsync());
+        GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+            .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId)
+            .UpdateColumns(p => new { p.Status, p.RevokeOperatorId, p.RevokeReason, p.RevokeTime })
+            .ExecuteCommandAsync());
     }
 
     /// <summary>
@@ -128,8 +115,8 @@ public class GamePenaltyService
     [DisplayName("同步Online运行时")]
     public async Task<OnlinePenaltyLinkResponse> SyncOnlineRuntimeAsync(SyncOnlineRuntimeGamePenaltyRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/syncOnlineRuntime");
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.PenaltyAsync(Repository.Context, input.Id, applicationId);
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/syncOnlineRuntime");
+        await GmCenter.OperationsApplicationReferences.PenaltyAsync(Repository.Context, input.Id, applicationId);
         var command = await MapActionTypeToLinkCommand(input.Id);
         return await _penaltyLinkCommandService.ExecuteLinkAsync(input.Id, command);
     }
@@ -144,10 +131,7 @@ public class GamePenaltyService
     private async Task<OnlinePenaltyCommandKind> MapActionTypeToLinkCommand(long penaltyId)
     {
         var entity = await Repository.GetFirstAsync(p => p.Id == penaltyId);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
         return entity.ActionType == PenaltyActionTypeEnum.Ban || entity.ActionType == PenaltyActionTypeEnum.RestrictLogin
             ? OnlinePenaltyCommandKind.Ban

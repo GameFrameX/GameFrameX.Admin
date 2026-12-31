@@ -24,8 +24,8 @@ public class GameAppAssetPackageSeedData : ISqlSugarEntitySeedData<GameAppAssetP
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31950206882437,
-            },
+                Id = 31950206882437
+            }
         };
 
         #region 处理 JsonIgnore 的Property

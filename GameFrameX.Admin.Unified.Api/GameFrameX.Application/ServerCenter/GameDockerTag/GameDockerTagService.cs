@@ -8,20 +8,20 @@ namespace GameFrameX.Application.ServerCenter.GameDockerTag;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameDockerTagService
-    : GenericCrudSelectService<Entity.Business.Game.GameDockerTagEntity,
+    : GenericCrudSelectService<GameDockerTagEntity,
         AddGameDockerTagEntityRequest, UpdateGameDockerTagEntityRequest,
         GameDockerTagResponse, PageGameDockerTagEntityRequest>
 {
-
-    public GameDockerTagService(SqlSugarRepository<Entity.Business.Game.GameDockerTagEntity> repository)
+    public GameDockerTagService(SqlSugarRepository<GameDockerTagEntity> repository)
         : base(repository)
     {
     }
+
     protected override ISugarQueryable<GameDockerTagResponse> BuildPageQuery(PageGameDockerTagEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .Select<GameDockerTagResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .Select<GameDockerTagResponse>();
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

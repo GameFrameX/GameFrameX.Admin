@@ -11,10 +11,7 @@ internal static class AuditActorVisibility
 {
     internal static Expression<Func<TLog, bool>> For<TLog>(ISqlSugarClient database, CurrentUserContext actor) where TLog : EntityBase, new()
     {
-        if (actor.SuperAdmin)
-        {
-            return row => true;
-        }
+        if (actor.SuperAdmin) return row => true;
 
         // 包含软删账号，防止账号退场后旧日志重新对普通运营可见。
         var administrators = database.Queryable<SystemUserEntity>()
@@ -26,7 +23,7 @@ internal static class AuditActorVisibility
         var createdId = Expression.Convert(Expression.Property(parameter, nameof(EntityBase.CreatedId)), typeof(long?));
         var containsIdentity = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new[] { typeof(long?) }, Expression.Constant(identities), createdId);
         Expression body = Expression.OrElse(Expression.Equal(createdId, Expression.Constant(null, typeof(long?))), Expression.Not(containsIdentity));
-        var accountProperty = typeof(TLog).GetProperty(nameof(GameFrameX.Entity.Log.LogVisitFields.Account));
+        var accountProperty = typeof(TLog).GetProperty(nameof(Entity.Log.LogVisitFields.Account));
         if (accountProperty != null)
         {
             var account = Expression.Property(parameter, accountProperty);

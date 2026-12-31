@@ -40,40 +40,50 @@ public class AdvertisementCallbackConfigService
         var searchKey = input.SearchKey?.Trim();
         var provider = NormalizeProvider(input.Provider, false);
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => u.Remark.Contains(searchKey) || u.CallbackUrl.Contains(searchKey))
-                         .WhereIF(!string.IsNullOrWhiteSpace(provider), u => u.Provider == provider)
-                         .WhereIF(input.PackageId.HasValue, u => u.PackageId == input.PackageId.Value)
-                         .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
-                         .Select<AdvertisementCallbackConfigResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => u.Remark.Contains(searchKey) || u.CallbackUrl.Contains(searchKey))
+            .WhereIF(!string.IsNullOrWhiteSpace(provider), u => u.Provider == provider)
+            .WhereIF(input.PackageId.HasValue, u => u.PackageId == input.PackageId.Value)
+            .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
+            .Select<AdvertisementCallbackConfigResponse>();
     }
 
-    protected override Task InsertEntityAsync(Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity entity) => Repository.InsertAsync(entity);
+    protected override Task InsertEntityAsync(Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity entity)
+    {
+        return Repository.InsertAsync(entity);
+    }
 
     protected override Task<int> UpdateEntityAsync(IUpdateable<Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity> update)
     {
         return update.IncludeVersionedColumns(e => new
-        {
-            e.Provider,
-            e.PackageId,
-            e.CallbackUrl,
-            e.SigningSecret,
-            e.VerificationKeys,
-            e.ConfigJson,
-            e.ParameterPurposeJson,
-            e.IsEnabled,
-            e.Remark,
-            e.RowVersion,
-        })
+            {
+                e.Provider,
+                e.PackageId,
+                e.CallbackUrl,
+                e.SigningSecret,
+                e.VerificationKeys,
+                e.ConfigJson,
+                e.ParameterPurposeJson,
+                e.IsEnabled,
+                e.Remark,
+                e.RowVersion
+            })
             .ExecuteCommandWithOptLockAsync(true);
     }
 
-    protected override void PrepareAddResponse(AdvertisementCallbackConfigResponse response) => MaskSecrets(response, false);
+    protected override void PrepareAddResponse(AdvertisementCallbackConfigResponse response)
+    {
+        MaskSecrets(response, false);
+    }
 
     protected override Task PrepareAddEntityAsync(AddAdvertisementCallbackConfigRequest input, MutationContext context)
-        => PrepareConfigurationAsync(input.Provider, input.PackageId, input.ConfigJson, context);
+    {
+        return PrepareConfigurationAsync(input.Provider, input.PackageId, input.ConfigJson, context);
+    }
 
     protected override Task PrepareUpdateEntityAsync(UpdateAdvertisementCallbackConfigRequest input, MutationContext context)
-        => PrepareConfigurationAsync(input.Provider, input.PackageId, input.ConfigJson, context);
+    {
+        return PrepareConfigurationAsync(input.Provider, input.PackageId, input.ConfigJson, context);
+    }
 
     private async Task PrepareConfigurationAsync(string providerName, long? packageIdentifier, string configuration, MutationContext context)
     {
@@ -91,7 +101,10 @@ public class AdvertisementCallbackConfigService
         entity.ParameterPurposeJson = BuildParameterPurposeJson(provider);
     }
 
-    protected override void PreparePageResponse(AdvertisementCallbackConfigResponse response) => MaskSecrets(response, true);
+    protected override void PreparePageResponse(AdvertisementCallbackConfigResponse response)
+    {
+        MaskSecrets(response, true);
+    }
 
     protected override Task PrepareDetailResponseAsync(Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity entity, AdvertisementCallbackConfigResponse response)
     {
@@ -127,18 +140,12 @@ public class AdvertisementCallbackConfigService
     /// </summary>
     private async Task<long> ValidatePackageAsync(long? packageId, long applicationId)
     {
-        if (packageId == null || packageId <= 0)
-        {
-            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageIdRequired);
-        }
+        if (packageId == null || packageId <= 0) throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageIdRequired);
 
         var package = await ParentApplicationMutation.RequireRowAsync<GameAppPackageEntity>(_packageRepository.Context, packageId.Value);
         ParentSnapshots.Track(package);
         ApplicationMutationGuard.RequireSameApplication(applicationId, package.ApplicationId);
-        if (package.IsEnabled != true)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (package.IsEnabled != true) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         return packageId.Value;
     }
@@ -146,21 +153,15 @@ public class AdvertisementCallbackConfigService
     private async Task CheckUniqueScopeAsync(long packageId, string provider, long? excludeId)
     {
         var exists = excludeId.HasValue
-                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.IsDeleted == false && x.PackageId == packageId && x.Provider == provider && x.Id != excludeId.Value)
-                         : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.IsDeleted == false && x.PackageId == packageId && x.Provider == provider);
-        if (exists)
-        {
-            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageProviderAlreadyExists);
-        }
+            ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.IsDeleted == false && x.PackageId == packageId && x.Provider == provider && x.Id != excludeId.Value)
+            : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.IsDeleted == false && x.PackageId == packageId && x.Provider == provider);
+        if (exists) throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.PackageProviderAlreadyExists);
     }
 
     private static string NormalizeProvider(string provider, bool required)
     {
         var value = AdvertisementCallbackConfigSchemaProvider.NormalizeProvider(provider);
-        if (value.Length == 0 && !required)
-        {
-            return string.Empty;
-        }
+        if (value.Length == 0 && !required) return string.Empty;
 
         return value.Length > 0 ? value : throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ProviderUnsupported);
     }
@@ -168,35 +169,23 @@ public class AdvertisementCallbackConfigService
     private string NormalizeConfigJson(string provider, string configJson, string? existingConfigJson)
     {
         var schema = _schemaProvider.GetSchema(provider);
-        if (schema == null)
-        {
-            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ProviderUnsupported);
-        }
+        if (schema == null) throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ProviderUnsupported);
 
-        if (string.IsNullOrWhiteSpace(configJson))
-        {
-            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ConfigurationRequired);
-        }
+        if (string.IsNullOrWhiteSpace(configJson)) throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ConfigurationRequired);
 
         JsonObject? current;
         JsonObject? existing = null;
         try
         {
             current = JsonNode.Parse(configJson) as JsonObject;
-            if (!string.IsNullOrWhiteSpace(existingConfigJson))
-            {
-                existing = JsonNode.Parse(existingConfigJson) as JsonObject;
-            }
+            if (!string.IsNullOrWhiteSpace(existingConfigJson)) existing = JsonNode.Parse(existingConfigJson) as JsonObject;
         }
         catch (JsonException)
         {
             throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.InvalidJson);
         }
 
-        if (current == null)
-        {
-            throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ObjectRequired);
-        }
+        if (current == null) throw BusinessError.Oh(AdvertisementCallbackConfigErrorCode.ObjectRequired);
 
         foreach (var field in schema.Fields)
         {
@@ -213,10 +202,7 @@ public class AdvertisementCallbackConfigService
                 value = current[field.Key];
             }
 
-            if (field.Required && IsEmpty(value))
-            {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
+            if (field.Required && IsEmpty(value)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
 
         return JsonHelper.Serialize(current, JsonSerializerOptions.Default);
@@ -231,15 +217,9 @@ public class AdvertisementCallbackConfigService
 
     private static bool IsEmpty(JsonNode? value)
     {
-        if (value == null)
-        {
-            return true;
-        }
+        if (value == null) return true;
 
-        if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out var text))
-        {
-            return string.IsNullOrWhiteSpace(text) || SensitiveFieldMask.MaskValue.Equals(text, StringComparison.Ordinal);
-        }
+        if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out var text)) return string.IsNullOrWhiteSpace(text) || SensitiveFieldMask.MaskValue.Equals(text, StringComparison.Ordinal);
 
         return false;
     }
@@ -262,16 +242,13 @@ public class AdvertisementCallbackConfigService
         {
             provider,
             callbackHandling = "clientApiPublicCallback",
-            source = "schema",
+            source = "schema"
         }, JsonSerializerOptions.Default);
     }
 
     private static string GetConfigString(string configJson, string key)
     {
-        if (string.IsNullOrWhiteSpace(configJson))
-        {
-            return string.Empty;
-        }
+        if (string.IsNullOrWhiteSpace(configJson)) return string.Empty;
 
         try
         {
@@ -280,8 +257,8 @@ public class AdvertisementCallbackConfigService
                 return document.RootElement.ValueKind == JsonValueKind.Object &&
                        document.RootElement.TryGetProperty(key, out var value) &&
                        value.ValueKind == JsonValueKind.String
-                           ? value.GetString() ?? string.Empty
-                           : string.Empty;
+                    ? value.GetString() ?? string.Empty
+                    : string.Empty;
             }
         }
         catch (JsonException)
@@ -294,10 +271,7 @@ public class AdvertisementCallbackConfigService
     {
         output.SigningSecret = string.IsNullOrWhiteSpace(output.SigningSecret) ? string.Empty : SensitiveFieldMask.MaskValue;
         output.VerificationKeys = string.IsNullOrWhiteSpace(output.VerificationKeys) ? string.Empty : SensitiveFieldMask.MaskValue;
-        if (string.IsNullOrWhiteSpace(output.ConfigJson))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(output.ConfigJson)) return;
 
         if (maskWholeConfig)
         {
@@ -320,12 +294,8 @@ public class AdvertisementCallbackConfigService
         }
 
         foreach (var field in schema.Fields.Where(IsSensitiveField))
-        {
             if (current.TryGetPropertyValue(field.Key, out var value) && !IsEmpty(value))
-            {
                 current[field.Key] = SensitiveFieldMask.MaskValue;
-            }
-        }
 
         output.ConfigJson = JsonHelper.Serialize(current, JsonSerializerOptions.Default);
     }

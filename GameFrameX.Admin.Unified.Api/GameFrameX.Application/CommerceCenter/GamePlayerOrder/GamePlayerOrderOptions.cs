@@ -64,7 +64,7 @@ public sealed class GamePlayerOrderOptions : IWeChatMiniGameOptionsSource
     /// WeChat mini-game virtual payment options per application and environment. Credentials come only from server configuration;
     /// an incomplete entry makes the channel unavailable.
     /// </remarks>
-    public List<GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptions> WeChatMiniGames { get; } = new();
+    public List<WeChatMiniGameOptions> WeChatMiniGames { get; } = new();
 
     /// <summary>
     /// 渠道程序集经 <see cref="IWeChatMiniGameOptionsSource"/> 读取同一份配置列表；显式桥接，公共属性的类型与配置绑定保持不变。

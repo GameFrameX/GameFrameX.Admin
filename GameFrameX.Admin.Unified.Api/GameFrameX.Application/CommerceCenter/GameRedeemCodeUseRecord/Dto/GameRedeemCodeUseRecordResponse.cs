@@ -3,7 +3,7 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeUseRecord.Dto;
 /// <summary>
 /// 兑换记录输出参数
 /// </summary>
-public class GameRedeemCodeUseRecordResponse : IBasePageResponse<Entity.Business.Game.GameRedeemCodeUseRecordEntity>
+public class GameRedeemCodeUseRecordResponse : IBasePageResponse<GameRedeemCodeUseRecordEntity>
 {
     /// <summary>
     /// Id

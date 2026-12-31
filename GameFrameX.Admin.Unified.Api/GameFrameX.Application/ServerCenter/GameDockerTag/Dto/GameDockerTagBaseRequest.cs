@@ -21,5 +21,4 @@ public abstract class GameDockerTagBaseRequest : BaseUpdateRequest
     /// tag
     /// </summary>
     public string ServerVersion { get; set; } = null!;
-
 }

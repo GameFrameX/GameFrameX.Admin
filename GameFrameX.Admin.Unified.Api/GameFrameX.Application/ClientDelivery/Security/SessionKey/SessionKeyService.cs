@@ -23,12 +23,14 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     /// <summary>
     /// 分页查询会话密钥（元数据，密钥固定脱敏 ******，明文永不回显）。
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("分页查询会话密钥")]
     public Task<SqlSugarPagedList<SessionKeyResponse>> PageAsync(PageSessionKeyRequest input)
-        => ReadPageAsync(input);
+    {
+        return ReadPageAsync(input);
+    }
 
     /// <summary>
     /// 新增会话密钥：服务端随机生成 Kid + AES 密钥明文，响应一次性回显。
@@ -38,7 +40,9 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     [ApiDescriptionSettings(Name = "Add")]
     [DisplayName("新增会话密钥")]
     public Task<SessionKeyRevealResponse> AddAsync(SessionKeyAddRequest input)
-        => AddKeyAsync(input.NotBeforeTime, input.ExpireTime, input.Remark);
+    {
+        return AddKeyAsync(input.NotBeforeTime, input.ExpireTime, input.Remark);
+    }
 
     /// <summary>
     /// 查询单条会话密钥元数据（密钥脱敏 ******）。
@@ -50,14 +54,11 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/sessionKey/detail", "GET");
         var item = await Repository.AsQueryable()
-                                   .Where(u => u.ApplicationId == applicationId)
-                                   .Where(u => u.IsDeleted == false && u.Id == input.Id)
-                                   .Select<SessionKeyResponse>()
-                                   .FirstAsync();
-        if (item == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false && u.Id == input.Id)
+            .Select<SessionKeyResponse>()
+            .FirstAsync();
+        if (item == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         // SqlSugar 按列名投影会带出密文，此处强制重置为脱敏占位
         item.Secret = SensitiveFieldMask.MaskValue;
@@ -74,7 +75,9 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     [ApiDescriptionSettings(Name = "Rotate")]
     [DisplayName("轮换会话密钥")]
     public Task<SessionKeyRevealResponse> RotateAsync(SessionKeyRotateRequest input)
-        => RotateKeyAsync(input.OldKeyExpireTime, input.Remark);
+    {
+        return RotateKeyAsync(input.OldKeyExpireTime, input.Remark);
+    }
 
     /// <summary>
     /// 启用密钥。
@@ -83,7 +86,9 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     [ApiDescriptionSettings(Name = "Enable")]
     [DisplayName("启用会话密钥")]
     public Task EnableAsync(BaseIdRequest input)
-        => SetEnabledAsync(input.Id, true);
+    {
+        return SetEnabledAsync(input.Id, true);
+    }
 
     /// <summary>
     /// 禁用密钥：立即拒用该 key 的信封（20300005），不影响同应用其余 key（单 key 失效不殃及全应用）。
@@ -92,7 +97,9 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     [ApiDescriptionSettings(Name = "Disable")]
     [DisplayName("停用会话密钥")]
     public Task DisableAsync(BaseIdRequest input)
-        => SetEnabledAsync(input.Id, false);
+    {
+        return SetEnabledAsync(input.Id, false);
+    }
 
     /// <summary>
     /// 续租：仅更新到期时间（null = 改为永不过期），不产生新密钥、不改动 Kid 与明文。
@@ -102,5 +109,7 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
     [ApiDescriptionSettings(Name = "Renew")]
     [DisplayName("续期会话密钥")]
     public Task RenewAsync(SessionKeyRenewRequest input)
-        => RenewKeyAsync(input.Id, input.ExpireTime);
+    {
+        return RenewKeyAsync(input.Id, input.ExpireTime);
+    }
 }

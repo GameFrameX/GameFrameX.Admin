@@ -59,10 +59,14 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     /// <summary>入口范围由服务类型固定，调用者不能用查询参数切换。</summary>
     protected virtual bool PlatformAudit => false;
 
-    private string ActionRoute(string action) => $"api/{GetType().Name.Replace("Service", string.Empty)}/{action}";
+    private string ActionRoute(string action)
+    {
+        return $"api/{GetType().Name.Replace("Service", string.Empty)}/{action}";
+    }
 
     /// <summary>平台审计入口只读取的事件范围；应用审计入口只读取 <see cref="ApplicationScope"/>。</summary>
     private const string GlobalScope = "Global";
+
     private const string ApplicationScope = "Application";
 
     /// <summary>在 SQL 内限定可信事件及来源模块，未知记录不会进入列表或计数。</summary>
@@ -75,6 +79,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
             return QueryFiltered(SystemLogRepository, input, range)
                 .Where(log => log.EventScope == GlobalScope && log.ApplicationId == null).Select<TProjection>();
         }
+
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute(action));
         var sources = await LogRepository.AsQueryable()
             .Where(log => log.EventScope == ApplicationScope && log.ApplicationId == applicationId)
@@ -89,7 +94,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     {
         var row = Expression.Parameter(typeof(TEntity), "row");
         var contains = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new[] { typeof(string) },
-            Expression.Constant(sources), Expression.Property(row, nameof(GameFrameX.Entity.Log.LogAuditFields.SourceModule)));
+            Expression.Constant(sources), Expression.Property(row, nameof(LogAuditFields.SourceModule)));
         return Expression.Lambda<Func<TEntity, bool>>(contains, row);
     }
 
@@ -112,12 +117,9 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     {
         var query = await ScopedQueryAsync<TDto>(input, "page");
         var page = await query.MergeTable().ClearFilter()
-                                        .ApplyPageOrder(input.OrderBy, input.IsDescending)
-                                        .ToPagedListAsync(input.Page, input.PageSize);
-        foreach (var item in page.Items)
-        {
-            RedactSnapshot(item);
-        }
+            .ApplyPageOrder(input.OrderBy, input.IsDescending)
+            .ToPagedListAsync(input.Page, input.PageSize);
+        foreach (var item in page.Items) RedactSnapshot(item);
 
         return page;
     }
@@ -138,13 +140,13 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
                 .Where(AuditActorVisibility.For<TSystemLog>(SystemLogRepository.Context, CurrentUserContext))
                 .Where(log => log.EventScope == GlobalScope && log.ApplicationId == null).ExecuteCommandAsync() > 0;
         }
+
         var applicationId = await ApplicationReadGuard.RequireAsync(LogRepository.Context, ActionRoute("clear"));
         var sources = await LogRepository.AsQueryable()
             .Where(log => log.EventScope == ApplicationScope && log.ApplicationId == applicationId)
             .Select<string>(log => log.SourceModule!).Distinct().ToListAsync();
         var allowed = await MixedScopeReadGuard.ReadableSourcesAsync(LogRepository.Context, applicationId, sources);
-        if (sources.Any(source => !allowed.Contains(source)))
-            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
+        if (sources.Any(source => !allowed.Contains(source))) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         return await LogRepository.AsDeleteable()
             .Where(AuditActorVisibility.For<TLog>(LogRepository.Context, CurrentUserContext))
             .Where(log => log.EventScope == ApplicationScope && log.ApplicationId == applicationId)
@@ -161,10 +163,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         var pageInput = new PageLogRequest { StartTime = input.StartTime, EndTime = input.EndTime };
         var query = await ScopedQueryAsync<ExportLogResponse>(pageInput, "export");
         var rows = await query.OrderBy(row => row.LogDateTime, OrderByType.Desc).ToListAsync();
-        foreach (var row in rows)
-        {
-            RedactSnapshot(row);
-        }
+        foreach (var row in rows) RedactSnapshot(row);
 
         return rows;
     }
@@ -177,23 +176,22 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     {
         var searchKey = input.SearchKey?.Trim();
         return repo.AsQueryable()
-                         .Where(AuditActorVisibility.For<TLog>(repo.Context, CurrentUserContext))
-                         .Where(log => log.IsDeleted == false)
-                         .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= timestampRange.StartTimestamp)
-                         .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= timestampRange.EndTimestamp)
-                         .WhereIF(!string.IsNullOrWhiteSpace(searchKey) && SearchableTextColumns.Count > 0,
-                                  BuildSearchKeyFilter<TLog>(searchKey!));
+            .Where(AuditActorVisibility.For<TLog>(repo.Context, CurrentUserContext))
+            .Where(log => log.IsDeleted == false)
+            .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= timestampRange.StartTimestamp)
+            .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= timestampRange.EndTimestamp)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey) && SearchableTextColumns.Count > 0,
+                BuildSearchKeyFilter<TLog>(searchKey!));
     }
 
 
     private static void RedactSnapshot(object item)
     {
-        var snapshot = global::System.Text.Json.Nodes.JsonNode.Parse(SensitiveLogRedactor.Redact(JsonHelper.Serialize(item, global::System.Text.Json.JsonSerializerOptions.Default))!)!;
+        var snapshot = System.Text.Json.Nodes.JsonNode.Parse(SensitiveLogRedactor.Redact(JsonHelper.Serialize(item, JsonSerializerOptions.Default))!)!;
         foreach (var property in item.GetType().GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
-        {
-            property.SetValue(item, item is GameFrameX.Entity.Log.LogDiffFields && property.Name is "Sql" or "Parameters"
-                ? SensitiveLogRedactor.Mask : snapshot[property.Name]?.GetValue<string>());
-        }
+            property.SetValue(item, item is LogDiffFields && property.Name is "Sql" or "Parameters"
+                ? SensitiveLogRedactor.Mask
+                : snapshot[property.Name]?.GetValue<string>());
     }
 
     /// <summary>
@@ -213,10 +211,7 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
         foreach (var columnName in SearchableTextColumns)
         {
             var property = typeof(TLog).GetProperty(columnName, BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
-            if (property == null || property.PropertyType != typeof(string))
-            {
-                continue;
-            }
+            if (property == null || property.PropertyType != typeof(string)) continue;
 
             var propertyAccess = Expression.Property(parameter, property);
             // u.Col.Contains(searchKey) —— SqlSugar 对 string.Contains(string) 可翻译；空值由 SQL NULL 语义处理。

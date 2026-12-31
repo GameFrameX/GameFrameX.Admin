@@ -3,7 +3,7 @@ namespace GameFrameX.Application.ClientDelivery.ClientApiPolicy.Dto;
 /// <summary>
 /// Client API 运行策略输出参数
 /// </summary>
-public class ClientApiPolicyResponse : IBasePageResponse<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity>
+public class ClientApiPolicyResponse : IBasePageResponse<Entity.Business.ClientApiConfig.ClientApiPolicyEntity>
 {
     /// <summary>
     /// 是否要求请求签名。

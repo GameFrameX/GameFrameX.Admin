@@ -20,11 +20,9 @@ public static class CredentialEncryptionMigration
 {
     public static int Run(ISqlSugarClient database, bool apply)
     {
-        if (database.CurrentConnectionConfig.DbType != global::SqlSugar.DbType.PostgreSQL ||
+        if (database.CurrentConnectionConfig.DbType != SqlSugar.DbType.PostgreSQL ||
             string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable)))
-        {
             throw new InvalidOperationException("凭证迁移需要 PostgreSQL 和业务凭证加密密钥。");
-        }
 
         var changed = 0;
         database.Ado.BeginTran(IsolationLevel.Serializable);
@@ -45,10 +43,7 @@ public static class CredentialEncryptionMigration
             });
             Transform<AdvertisementCallbackConfigEntity>(row => new { row.SigningSecret, row.VerificationKeys, row.ConfigJson }, row =>
             {
-                if (new AdvertisementCallbackConfigSchemaProvider().GetSchema(row.Provider) == null)
-                {
-                    throw new InvalidOperationException("无法识别广告渠道，迁移已中止。");
-                }
+                if (new AdvertisementCallbackConfigSchemaProvider().GetSchema(row.Provider) == null) throw new InvalidOperationException("无法识别广告渠道，迁移已中止。");
                 row.SigningSecret = Protect(row.SigningSecret)!;
                 row.VerificationKeys = Protect(row.VerificationKeys)!;
                 row.ConfigJson = ProtectConfiguration(row.Provider, row.ConfigJson,
@@ -56,23 +51,16 @@ public static class CredentialEncryptionMigration
             });
             Transform<ObjectStorageConfigEntity>(row => row.ConfigJson, row =>
             {
-                if (!GameFrameX.ObjectStorage.Abstract.ObjectStorageProviderRegistry.TryGet(row.Provider, out _))
-                {
-                    throw new InvalidOperationException("无法识别对象存储渠道，迁移已中止。");
-                }
+                if (!ObjectStorage.Abstract.ObjectStorageProviderRegistry.TryGet(row.Provider, out _)) throw new InvalidOperationException("无法识别对象存储渠道，迁移已中止。");
                 row.ConfigJson = ProtectConfiguration(row.Provider, row.ConfigJson,
                     ObjectStorageConfigCrypto.EncryptConfigJson, ObjectStorageConfigCrypto.DecryptConfigJson);
             });
             Transform<GamePaymentConfigEntity>(row => row.ConfigJson, row => row.ConfigJson = ProtectPayment(row.PayChannel, row.ConfigJson));
             Transform<GamePaymentConfigVersionEntity>(row => row.ConfigJson, row => row.ConfigJson = ProtectPayment(row.PayChannel, row.ConfigJson));
             if (apply)
-            {
                 database.Ado.CommitTran();
-            }
             else
-            {
                 database.Ado.RollbackTran();
-            }
             return changed;
         }
         catch
@@ -93,24 +81,20 @@ public static class CredentialEncryptionMigration
                     var previous = lastIdentifier.Value;
                     query = query.Where(row => row.Id > previous);
                 }
+
                 var rows = query.OrderBy(row => row.Id).Take(200).ToList();
-                if (rows.Count == 0)
-                {
-                    break;
-                }
+                if (rows.Count == 0) break;
                 foreach (var row in rows)
                 {
                     var before = snapshot(row);
                     transform(row);
                     if (!Equals(before, snapshot(row)))
                     {
-                        if (apply && database.Updateable(row).UpdateColumns(columns).ExecuteCommand() != 1)
-                        {
-                            throw new InvalidOperationException("凭证迁移未能唯一更新目标记录。");
-                        }
+                        if (apply && database.Updateable(row).UpdateColumns(columns).ExecuteCommand() != 1) throw new InvalidOperationException("凭证迁移未能唯一更新目标记录。");
                         changed++;
                     }
                 }
+
                 lastIdentifier = rows[^1].Id;
             }
         }
@@ -120,38 +104,23 @@ public static class CredentialEncryptionMigration
     {
         var encrypted = SecretCrypto.Encrypt(value);
         var plain = SecretCrypto.Decrypt(encrypted);
-        if (!SecretCrypto.IsEncrypted(value) && plain != value)
-        {
-            throw new InvalidOperationException("凭证回读校验失败。");
-        }
+        if (!SecretCrypto.IsEncrypted(value) && plain != value) throw new InvalidOperationException("凭证回读校验失败。");
         return encrypted;
     }
 
     private static string ProtectPayment(string channel, string json)
     {
-        if (string.Equals(channel, "wechatminigame", StringComparison.OrdinalIgnoreCase))
-        {
-            return Protect(json)!;
-        }
-        if (PaymentChannelRegistry.GetOptionType(channel) == null)
-        {
-            throw new InvalidOperationException("无法识别支付渠道，迁移已中止。");
-        }
+        if (string.Equals(channel, "wechatminigame", StringComparison.OrdinalIgnoreCase)) return Protect(json)!;
+        if (PaymentChannelRegistry.GetOptionType(channel) == null) throw new InvalidOperationException("无法识别支付渠道，迁移已中止。");
         return ProtectConfiguration(channel, json, PaymentConfigCrypto.EncryptConfigJson, PaymentConfigCrypto.DecryptConfigJson);
     }
 
     private static string ProtectConfiguration(string provider, string json, Func<string, string, string> encrypt, Func<string, string, string> decrypt)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return json;
-        }
+        if (string.IsNullOrWhiteSpace(json)) return json;
         var original = JsonNode.Parse(decrypt(provider, json))?.AsObject() ?? throw new InvalidOperationException("配置为空。");
         var result = encrypt(provider, json);
-        if (!JsonNode.DeepEquals(original, JsonNode.Parse(decrypt(provider, result))))
-        {
-            throw new InvalidOperationException("配置回读校验失败。");
-        }
+        if (!JsonNode.DeepEquals(original, JsonNode.Parse(decrypt(provider, result)))) throw new InvalidOperationException("配置回读校验失败。");
         return JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(result)) ? json : result;
     }
 }

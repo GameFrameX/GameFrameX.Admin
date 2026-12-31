@@ -8,7 +8,6 @@ namespace GameFrameX.Application.ServerCenter.GameAreaClassify.Dto;
 // 导致新增报 {"Version":["版本号不能为空"]}。业务字段在此直接声明（与 GameAreaClassifyBaseRequest 镜像），与 AddGameAppRequest 约定一致。
 public class AddGameAreaClassifyEntityRequest : BaseAddRequest
 {
-
     /// <summary>
     /// 名称
     /// </summary>

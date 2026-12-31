@@ -45,7 +45,7 @@ public class OnlineMatchTicketQueryService : IAdminApiController
     [HttpPost("failurePage")]
     [ApiDescriptionSettings(Name = "FailurePage")]
     [DisplayName("匹配失败原因分页查询")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchFailurePageResponse> FailurePageAsync(PageOnlineMatchFailureRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "match-failure-page");
@@ -55,7 +55,7 @@ public class OnlineMatchTicketQueryService : IAdminApiController
             StartTime = input.StartTime,
             EndTime = input.EndTime,
             Cursor = input.Cursor,
-            PageSize = input.PageSize,
+            PageSize = input.PageSize
         }, scope);
 
         return new OnlineMatchFailurePageResponse
@@ -67,12 +67,12 @@ public class OnlineMatchTicketQueryService : IAdminApiController
                 ReasonCode = entry.ReasonCode,
                 ReasonDisplayKey = OnlineMatchTicketDisplayMap.MapFailureReasonToDisplayKey(entry.ReasonCode),
                 ReasonText = entry.ReasonText,
-                OccurredAt = entry.OccurredAt,
+                OccurredAt = entry.OccurredAt
             }).ToList(),
             ReasonSummary = data.ReasonSummary,
             NextCursor = data.NextCursor,
             HasMore = data.HasMore,
-            ServerTime = data.ServerTime,
+            ServerTime = data.ServerTime
         };
     }
 
@@ -84,7 +84,7 @@ public class OnlineMatchTicketQueryService : IAdminApiController
     [HttpPost("abnormalPage")]
     [ApiDescriptionSettings(Name = "AbnormalPage")]
     [DisplayName("异常Ticket分页查询")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchAbnormalTicketPageResponse> AbnormalPageAsync(PageOnlineMatchAbnormalTicketRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "match-abnormal-page");
@@ -92,7 +92,7 @@ public class OnlineMatchTicketQueryService : IAdminApiController
         {
             AbnormalKind = input.AbnormalKind,
             Cursor = input.Cursor,
-            PageSize = input.PageSize,
+            PageSize = input.PageSize
         }, scope);
 
         return new OnlineMatchAbnormalTicketPageResponse
@@ -108,11 +108,11 @@ public class OnlineMatchTicketQueryService : IAdminApiController
                 CreatedAt = entry.CreatedAt,
                 ExpiresAt = entry.ExpiresAt,
                 WaitingSeconds = entry.WaitingSeconds,
-                CancelCount = entry.CancelCount,
+                CancelCount = entry.CancelCount
             }).ToList(),
             NextCursor = data.NextCursor,
             HasMore = data.HasMore,
-            ServerTime = data.ServerTime,
+            ServerTime = data.ServerTime
         };
     }
 }

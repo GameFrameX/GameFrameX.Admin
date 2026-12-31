@@ -32,22 +32,14 @@ public static class GameServerEndpointUrlBuilder
     /// <exception cref="InvalidOperationException">根地址缺失/非法，或对应能力前缀为空。</exception>
     public static string Build(GameAreaEntity area, GameServerEndpointKindEnum kind, string action)
     {
-        if (area == null)
-        {
-            throw new ArgumentNullException(nameof(area));
-        }
+        if (area == null) throw new ArgumentNullException(nameof(area));
 
-        if (string.IsNullOrWhiteSpace(area.HttpManageUrl))
-        {
-            throw new InvalidOperationException("区服游戏服 HTTP 根地址（HttpManageUrl）未配置");
-        }
+        if (string.IsNullOrWhiteSpace(area.HttpManageUrl)) throw new InvalidOperationException("区服游戏服 HTTP 根地址（HttpManageUrl）未配置");
 
         var root = area.HttpManageUrl.Trim();
         if (!Uri.TryCreate(root, UriKind.Absolute, out var rootUri)
             || (rootUri.Scheme != Uri.UriSchemeHttp && rootUri.Scheme != Uri.UriSchemeHttps))
-        {
             throw new InvalidOperationException("区服游戏服 HTTP 根地址（HttpManageUrl）不是合法的 http/https 绝对地址");
-        }
 
         var prefix = ResolvePrefix(area, kind);
 
@@ -56,8 +48,8 @@ public static class GameServerEndpointUrlBuilder
         var normalizedAction = string.IsNullOrWhiteSpace(action) ? string.Empty : action.TrimStart('/');
 
         return normalizedPrefix.Length == 0
-                   ? normalizedRoot + "/" + normalizedAction
-                   : normalizedRoot + "/" + normalizedPrefix + "/" + normalizedAction;
+            ? normalizedRoot + "/" + normalizedAction
+            : normalizedRoot + "/" + normalizedPrefix + "/" + normalizedAction;
     }
 
     /// <summary>
@@ -69,50 +61,35 @@ public static class GameServerEndpointUrlBuilder
         {
             case GameServerEndpointKindEnum.ClientDispatch:
             {
-                if (string.IsNullOrWhiteSpace(area.ClientDispatchApiPrefix))
-                {
-                    throw new InvalidOperationException("区服未配置 ClientDispatch 能力前缀（ClientDispatchApiPrefix），拒绝构造 ClientDispatch 调用 URL");
-                }
+                if (string.IsNullOrWhiteSpace(area.ClientDispatchApiPrefix)) throw new InvalidOperationException("区服未配置 ClientDispatch 能力前缀（ClientDispatchApiPrefix），拒绝构造 ClientDispatch 调用 URL");
 
                 return area.ClientDispatchApiPrefix;
             }
 
             case GameServerEndpointKindEnum.Fulfillment:
             {
-                if (string.IsNullOrWhiteSpace(area.FulfillmentApiPrefix))
-                {
-                    throw new InvalidOperationException("区服未配置 Fulfillment 能力前缀（FulfillmentApiPrefix），拒绝构造 Fulfillment 调用 URL");
-                }
+                if (string.IsNullOrWhiteSpace(area.FulfillmentApiPrefix)) throw new InvalidOperationException("区服未配置 Fulfillment 能力前缀（FulfillmentApiPrefix），拒绝构造 Fulfillment 调用 URL");
 
                 return area.FulfillmentApiPrefix;
             }
 
             case GameServerEndpointKindEnum.Gm:
             {
-                if (string.IsNullOrWhiteSpace(area.GmApiPrefix))
-                {
-                    throw new InvalidOperationException("区服未配置 GM 能力前缀（GmApiPrefix），拒绝构造 GM 调用 URL");
-                }
+                if (string.IsNullOrWhiteSpace(area.GmApiPrefix)) throw new InvalidOperationException("区服未配置 GM 能力前缀（GmApiPrefix），拒绝构造 GM 调用 URL");
 
                 return area.GmApiPrefix;
             }
 
             case GameServerEndpointKindEnum.Control:
             {
-                if (string.IsNullOrWhiteSpace(area.ControlApiPrefix))
-                {
-                    throw new InvalidOperationException("区服未配置管理控制能力前缀（ControlApiPrefix），拒绝构造控制调用 URL");
-                }
+                if (string.IsNullOrWhiteSpace(area.ControlApiPrefix)) throw new InvalidOperationException("区服未配置管理控制能力前缀（ControlApiPrefix），拒绝构造控制调用 URL");
 
                 return area.ControlApiPrefix;
             }
 
             case GameServerEndpointKindEnum.OnlineAdmin:
             {
-                if (string.IsNullOrWhiteSpace(area.OnlineAdminApiPrefix))
-                {
-                    throw new InvalidOperationException("区服未配置 Online 平台管理能力前缀（OnlineAdminApiPrefix），拒绝构造 Online 管理调用 URL");
-                }
+                if (string.IsNullOrWhiteSpace(area.OnlineAdminApiPrefix)) throw new InvalidOperationException("区服未配置 Online 平台管理能力前缀（OnlineAdminApiPrefix），拒绝构造 Online 管理调用 URL");
 
                 return area.OnlineAdminApiPrefix;
             }

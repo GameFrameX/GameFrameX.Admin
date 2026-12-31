@@ -8,15 +8,15 @@ namespace GameFrameX.Application.NoticeCenter.GameMailTemplate;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameMailTemplateService
-    : GenericCrudSelectService<Entity.Business.Game.GameMailTemplateEntity,
+    : GenericCrudSelectService<GameMailTemplateEntity,
         AddGameMailTemplateEntityRequest, UpdateGameMailTemplateEntityRequest,
         GameMailTemplateResponse, PageGameMailTemplateEntityRequest>
 {
-    private readonly SqlSugarRepository<Entity.Business.Game.GameMailTemplateCategoryEntity> _categoryRepository;
+    private readonly SqlSugarRepository<GameMailTemplateCategoryEntity> _categoryRepository;
 
     public GameMailTemplateService(
-        SqlSugarRepository<Entity.Business.Game.GameMailTemplateEntity> repository,
-        SqlSugarRepository<Entity.Business.Game.GameMailTemplateCategoryEntity> categoryRepository)
+        SqlSugarRepository<GameMailTemplateEntity> repository,
+        SqlSugarRepository<GameMailTemplateCategoryEntity> categoryRepository)
         : base(repository)
     {
         _categoryRepository = categoryRepository;
@@ -25,35 +25,35 @@ public class GameMailTemplateService
     protected override ISugarQueryable<GameMailTemplateResponse> BuildPageQuery(PageGameMailTemplateEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u => u.Name.Contains(input.SearchKey.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .WhereIF(input.CategoryId.HasValue, u => u.CategoryId == input.CategoryId.Value)
-                         .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
-                         // 分类标题也属于应用内容，损坏的跨应用外键不能带出名称。
-                         .LeftJoin<Entity.Business.Game.GameMailTemplateCategoryEntity>((t, c) => t.CategoryId == c.Id && c.ApplicationId == t.ApplicationId && c.IsDeleted == false)
-                         .Select((t, c) => new GameMailTemplateResponse
-                         {
-                             Id = t.Id,
-                             Name = t.Name,
-                             Description = t.Description,
-                             CategoryId = t.CategoryId,
-                             CategoryIdName = c.Name,
-                             TitleTemplate = t.TitleTemplate,
-                             SubTitleTemplate = t.SubTitleTemplate,
-                             BodyTemplate = t.BodyTemplate,
-                             DefaultAttachmentsJson = t.DefaultAttachmentsJson,
-                             DefaultMailType = t.DefaultMailType,
-                             DefaultExpirationDays = t.DefaultExpirationDays,
-                             Sort = t.Sort,
-                             IsEnabled = t.IsEnabled,
-                             CreatedTime = t.CreatedTime,
-                             UpdateTime = t.UpdateTime,
-                             CreatedName = t.CreatedName,
-                             UpdatedName = t.UpdatedName,
-                             // 手写投影漏版本号：响应 RowVersion 恒 null → 前端编辑提交 rowVersion=null →
-                             // 乐观锁以 null 参数比较版本列（Postgres bigint = text）500。左连接投影必须显式带上。
-                             RowVersion = t.RowVersion,
-                         });
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u => u.Name.Contains(input.SearchKey.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .WhereIF(input.CategoryId.HasValue, u => u.CategoryId == input.CategoryId.Value)
+            .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
+            // 分类标题也属于应用内容，损坏的跨应用外键不能带出名称。
+            .LeftJoin<GameMailTemplateCategoryEntity>((t, c) => t.CategoryId == c.Id && c.ApplicationId == t.ApplicationId && c.IsDeleted == false)
+            .Select((t, c) => new GameMailTemplateResponse
+            {
+                Id = t.Id,
+                Name = t.Name,
+                Description = t.Description,
+                CategoryId = t.CategoryId,
+                CategoryIdName = c.Name,
+                TitleTemplate = t.TitleTemplate,
+                SubTitleTemplate = t.SubTitleTemplate,
+                BodyTemplate = t.BodyTemplate,
+                DefaultAttachmentsJson = t.DefaultAttachmentsJson,
+                DefaultMailType = t.DefaultMailType,
+                DefaultExpirationDays = t.DefaultExpirationDays,
+                Sort = t.Sort,
+                IsEnabled = t.IsEnabled,
+                CreatedTime = t.CreatedTime,
+                UpdateTime = t.UpdateTime,
+                CreatedName = t.CreatedName,
+                UpdatedName = t.UpdatedName,
+                // 手写投影漏版本号：响应 RowVersion 恒 null → 前端编辑提交 rowVersion=null →
+                // 乐观锁以 null 参数比较版本列（Postgres bigint = text）500。左连接投影必须显式带上。
+                RowVersion = t.RowVersion
+            });
     }
 
     /// <summary>
@@ -61,14 +61,14 @@ public class GameMailTemplateService
     /// </summary>
     protected override async Task OnAddingAsync(AddGameMailTemplateEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), context.RequiredApplicationId);
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GameMailTemplateEntity>(), context.RequiredApplicationId);
     }
 
     protected override async Task OnUpdatingAsync(UpdateGameMailTemplateEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameMailTemplateEntity>(), context.RequiredApplicationId);
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GameMailTemplateEntity>(), context.RequiredApplicationId);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

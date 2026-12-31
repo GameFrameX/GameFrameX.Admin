@@ -25,20 +25,17 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<GlobalDictionaryDataResponse>> PageAsync(PageDictionaryDataRequest input)
     {
-        if (input.DictionaryTypeId <= 0)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
-        }
+        if (input.DictionaryTypeId <= 0) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
 
         var code = input.Code?.Trim() ?? string.Empty;
         var value = input.Value?.Trim() ?? string.Empty;
         return await Repository.AsQueryable()
-                                       .Where(u => u.DictionaryTypeId == input.DictionaryTypeId)
-                                       .WhereIF(!string.IsNullOrEmpty(code), u => u.Code.Contains(code))
-                                       .WhereIF(!string.IsNullOrEmpty(value), u => u.Value.Contains(value))
-                                       .OrderBy(u => new { u.OrderNo, u.Code, })
-                                       .Select<GlobalDictionaryDataResponse>()
-                                       .ToPagedListAsync(input.Page, input.PageSize);
+            .Where(u => u.DictionaryTypeId == input.DictionaryTypeId)
+            .WhereIF(!string.IsNullOrEmpty(code), u => u.Code.Contains(code))
+            .WhereIF(!string.IsNullOrEmpty(value), u => u.Value.Contains(value))
+            .OrderBy(u => new { u.OrderNo, u.Code })
+            .Select<GlobalDictionaryDataResponse>()
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -85,7 +82,7 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     private async Task<GlobalDictionaryDataEntity> RequireDictionaryDataAsync(long identifier)
     {
         return await Repository.GetFirstAsync(row => row.Id == identifier)
-            ?? throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataNotFound);
+               ?? throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataNotFound);
     }
 
     private async Task ValidateDictionaryDataAsync(AddDictionaryDataRequest input, long? excludedIdentifier)
@@ -98,19 +95,15 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
             var identifier = excludedIdentifier.Value;
             query = query.Where(row => row.Id != identifier);
         }
-        if (await query.AnyAsync())
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataAlreadyExists);
-        }
+
+        if (await query.AnyAsync()) throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataAlreadyExists);
     }
 
     private async Task EnsureDictionaryTypeExistsAsync(long dictionaryTypeId)
     {
         if (dictionaryTypeId <= 0 || !await Repository.Context.Queryable<GlobalDictionaryTypeEntity>()
                 .AnyAsync(u => u.Id == dictionaryTypeId))
-        {
             throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
-        }
     }
 
     /// <summary>
@@ -164,10 +157,10 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     public async Task<List<GlobalDictionaryDataResponse>> GetDictionaryDataListByDictionaryTypeIdAsync(long dictionaryTypeId)
     {
         return await Repository.AsQueryable()
-                                       .Where(u => u.DictionaryTypeId == dictionaryTypeId)
-                                       .OrderBy(u => new { u.OrderNo, u.Code, })
-                                       .Select<GlobalDictionaryDataResponse>()
-                                       .ToListAsync();
+            .Where(u => u.DictionaryTypeId == dictionaryTypeId)
+            .OrderBy(u => new { u.OrderNo, u.Code })
+            .Select<GlobalDictionaryDataResponse>()
+            .ToListAsync();
     }
 
     /// <summary>
@@ -207,6 +200,7 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
             var status = enabled.Value;
             query = query.Where((type, data) => data.IsEnabled == status);
         }
+
         var list = await query.OrderBy((type, data) => new { data.OrderNo, data.Code })
             .Select((type, data) => data).ToListAsync();
         return list.Adapt<List<GlobalDictionaryDataResponse>>();

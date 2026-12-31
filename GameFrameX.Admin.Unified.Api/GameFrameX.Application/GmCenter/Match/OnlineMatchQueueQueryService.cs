@@ -39,21 +39,21 @@ public class OnlineMatchQueueQueryService : IAdminApiController
     [HttpPost("overview")]
     [ApiDescriptionSettings(Name = "Overview")]
     [DisplayName("匹配队列总览查询")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchOverviewResponse> OverviewAsync(OnlineMatchOverviewRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "match-queue-overview");
         var data = await _onlineServerClient.PostAsync<OnlineMatchOverviewQueryResultResponse>(QueryMatchQueueOverviewAction, new OnlineMatchOverviewQueryRequest
         {
             Mode = input.Mode,
-            Region = input.Region,
+            Region = input.Region
         }, scope);
 
         return new OnlineMatchOverviewResponse
         {
             Queues = data.Queues,
             ServerTime = data.ServerTime,
-            SnapshotNote = "运行态快照（Online 侧生成），非权威状态，请勿缓存",
+            SnapshotNote = "运行态快照（Online 侧生成），非权威状态，请勿缓存"
         };
     }
 }

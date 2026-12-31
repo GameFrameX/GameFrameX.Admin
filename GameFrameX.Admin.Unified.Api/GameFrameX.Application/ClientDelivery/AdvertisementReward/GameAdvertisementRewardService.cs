@@ -14,11 +14,11 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameAdvertisementRewardService
-    : GenericReadOnlyService<Entity.Business.Game.GameAdvertisementRewardEntity,
+    : GenericReadOnlyService<GameAdvertisementRewardEntity,
         GameAdvertisementRewardResponse, PageGameAdvertisementRewardEntityRequest>
 {
     public GameAdvertisementRewardService(
-        SqlSugarRepository<Entity.Business.Game.GameAdvertisementRewardEntity> repository)
+        SqlSugarRepository<GameAdvertisementRewardEntity> repository)
         : base(repository)
     {
     }
@@ -29,25 +29,25 @@ public class GameAdvertisementRewardService
     protected override ISugarQueryable<GameAdvertisementRewardResponse> BuildPageQuery(PageGameAdvertisementRewardEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Provider), u => u.Provider == input.Provider)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.TransactionId), u => u.TransactionId == input.TransactionId)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
-                         .WhereIF(input.UserId.HasValue, u => u.UserId == input.UserId.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.AdvertisementUnit), u => u.AdvertisementUnit.Contains(input.AdvertisementUnit.Trim()))
-                         .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
-                         .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
-                                  u => u.TransactionId.Contains(input.SearchKey.Trim()) || u.PlayerId.Contains(input.SearchKey.Trim()))
-                         .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
-                                  u => u.CreatedTime >= input.CreateTimeRange[0]
-                                       && u.CreatedTime <= input.CreateTimeRange[1])
-                         .Select<GameAdvertisementRewardResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Provider), u => u.Provider == input.Provider)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.TransactionId), u => u.TransactionId == input.TransactionId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
+            .WhereIF(input.UserId.HasValue, u => u.UserId == input.UserId.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.AdvertisementUnit), u => u.AdvertisementUnit.Contains(input.AdvertisementUnit.Trim()))
+            .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
+            .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
+                u => u.TransactionId.Contains(input.SearchKey.Trim()) || u.PlayerId.Contains(input.SearchKey.Trim()))
+            .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
+                u => u.CreatedTime >= input.CreateTimeRange[0]
+                     && u.CreatedTime <= input.CreateTimeRange[1])
+            .Select<GameAdvertisementRewardResponse>();
     }
 
     /// <summary>
     /// 导出当前过滤条件下的账本列表（上限 1000 行；生成 Excel 文件）。
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Export)]
     [ApiDescriptionSettings(Name = "Export")]
     [DisplayName("导出广告奖励账本")]
@@ -55,7 +55,7 @@ public class GameAdvertisementRewardService
     public async Task<IActionResult> ExportAsync(DataExportRequest<PageGameAdvertisementRewardEntityRequest> input)
     {
         EnsureInputNotNull(input);
-        return await ExportCoreAsync(input.Query, input.Columns, input.Range, "广告奖励发放账本", maximumRows: 1000);
+        return await ExportCoreAsync(input.Query, input.Columns, input.Range, "广告奖励发放账本", 1000);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

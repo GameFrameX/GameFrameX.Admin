@@ -5,7 +5,6 @@ namespace GameFrameX.Application.ServerCenter.GameAreaClassify.Dto;
 /// </summary>
 public class PageGameAreaClassifyEntityRequest : BasePageRequest
 {
-
     /// <summary>
     /// 名称
     /// </summary>

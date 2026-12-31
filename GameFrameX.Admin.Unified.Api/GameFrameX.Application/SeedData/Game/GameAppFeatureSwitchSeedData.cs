@@ -36,8 +36,8 @@ public class GameAppFeatureSwitchSeedData : ISqlSugarEntitySeedData<GameAppFeatu
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.FeatureSwitchId,
-            },
+                Id = GameBusinessSeedIds.FeatureSwitchId
+            }
         };
 
         return records;

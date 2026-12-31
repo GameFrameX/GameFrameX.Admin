@@ -64,7 +64,7 @@ public class OnlineReportCaseService : IAdminApiController
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("举报案件分页查询")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineReportCasePageResponse> PageAsync(PageOnlineReportCaseRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "report-case-page");
@@ -75,14 +75,14 @@ public class OnlineReportCaseService : IAdminApiController
             StartTime = input.StartTime,
             EndTime = input.EndTime,
             Cursor = input.Cursor,
-            PageSize = input.PageSize,
+            PageSize = input.PageSize
         }, scope);
 
         return new OnlineReportCasePageResponse
         {
             Items = data.Items.Select(MapCaseToResponse).ToList(),
             NextCursor = data.NextCursor,
-            HasMore = data.HasMore,
+            HasMore = data.HasMore
         };
     }
 
@@ -107,30 +107,23 @@ public class OnlineReportCaseService : IAdminApiController
 
         // 第一步（仅 Mute/Ban）：处罚事实源写入。先落账后联动——事实源是 Admin 侧唯一处罚事实。
         long? penaltyId = null;
-        if (input.Decision == OnlineReportDecisionKind.Mute || input.Decision == OnlineReportDecisionKind.Ban)
-        {
-            penaltyId = (await WritePenaltyFactAsync(input, handledAt, applicationId)).Id;
-        }
+        if (input.Decision == OnlineReportDecisionKind.Mute || input.Decision == OnlineReportDecisionKind.Ban) penaltyId = (await WritePenaltyFactAsync(input, handledAt, applicationId)).Id;
 
         // 第二步（仅 Mute/Ban）：联动命令下发（Online 运行时生效）。失败不回滚事实源，明细进响应可重试。
         OnlinePenaltyLinkResponse? linkCommand = null;
-        if (penaltyId.HasValue)
-        {
-            linkCommand = await _penaltyLinkCommandService.ExecuteLinkAsync(penaltyId.Value, MapDecisionToLinkCommand(input.Decision));
-        }
+        if (penaltyId.HasValue) linkCommand = await _penaltyLinkCommandService.ExecuteLinkAsync(penaltyId.Value, MapDecisionToLinkCommand(input.Decision));
 
         // 第三步之一：当事人通知（Warn/Mute/Ban；失败不阻断处置，原因落响应）。
         var notified = false;
         string? notifiedFailureReason = null;
         if (NeedsPlayerNotification(input.Decision))
-        {
             try
             {
                 await _onlineServerClient.PostAsync<object>(SendAdminNotificationAction, new OnlineNotificationSendRequest
                 {
                     PlayerId = input.ReportedPlayerId,
                     Title = BuildNotificationTitle(input.Decision),
-                    Content = BuildNotificationContent(input),
+                    Content = BuildNotificationContent(input)
                 }, scope);
                 notified = true;
             }
@@ -138,7 +131,6 @@ public class OnlineReportCaseService : IAdminApiController
             {
                 notifiedFailureReason = exception.Message;
             }
-        }
 
         // 第三步之二：案件状态回写 Online（失败不阻断处置，原因落响应；回写失败须人工重查）。
         var caseUpdated = false;
@@ -149,7 +141,7 @@ public class OnlineReportCaseService : IAdminApiController
             {
                 CaseId = input.CaseId,
                 Status = MapDecisionToCaseStatus(input.Decision),
-                HandleResult = BuildHandleResultSummary(input, penaltyId),
+                HandleResult = BuildHandleResultSummary(input, penaltyId)
             }, scope);
             caseUpdated = true;
         }
@@ -168,7 +160,7 @@ public class OnlineReportCaseService : IAdminApiController
             CaseUpdateFailureReason = caseUpdateFailureReason,
             PlayerNotified = notified,
             NotifiedFailureReason = notifiedFailureReason,
-            HandledAt = handledAt,
+            HandledAt = handledAt
         };
     }
 
@@ -179,10 +171,8 @@ public class OnlineReportCaseService : IAdminApiController
     private async Task<GamePenaltyResponse> WritePenaltyFactAsync(OnlineReportHandleRequest input, long handledAt, long applicationId)
     {
         if (!input.DurationMinutes.HasValue)
-        {
             // Mute / Ban 必带时长（DTO Range 校验不覆盖「必填」语义，服务端兜底）。
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
 
         return await _penaltyEntityService.AddForApplicationAsync(new AddGamePenaltyEntityRequest
         {
@@ -192,7 +182,7 @@ public class OnlineReportCaseService : IAdminApiController
             ActionType = MapDecisionToPenaltyAction(input.Decision),
             Reason = $"[举报案件] {input.Reason}（案件 {input.CaseId}）",
             ExpireTime = handledAt + input.DurationMinutes.Value * 60L,
-            SourceReportId = null,
+            SourceReportId = null
         }, applicationId);
     }
 
@@ -312,7 +302,7 @@ public class OnlineReportCaseService : IAdminApiController
             Status = item.Status,
             HandleResult = item.HandleResult,
             CreatedAt = item.CreatedAt,
-            UpdatedAt = item.UpdatedAt,
+            UpdatedAt = item.UpdatedAt
         };
     }
 }

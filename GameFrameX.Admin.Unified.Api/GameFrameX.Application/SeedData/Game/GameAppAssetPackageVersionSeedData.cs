@@ -33,8 +33,8 @@ public class GameAppAssetPackageVersionSeedData : ISqlSugarEntitySeedData<GameAp
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.AssetPackageVersionId,
-            },
+                Id = GameBusinessSeedIds.AssetPackageVersionId
+            }
         };
 
         return records;

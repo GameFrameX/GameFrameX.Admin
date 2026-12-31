@@ -7,7 +7,6 @@ namespace GameFrameX.Application.GmCenter.Social.Dto;
 /// </summary>
 public class OnlineReportHandleRequest
 {
-
     /// <summary>
     /// 区服作用域（案件所在区服，经 OnlineScopeContextFactory 校验区服归属）。
     /// </summary>

@@ -27,8 +27,8 @@ public class GameDockerTagSeedData : ISqlSugarEntitySeedData<GameDockerTagEntity
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.DockerTagId,
-            },
+                Id = GameBusinessSeedIds.DockerTagId
+            }
         };
 
         return records;

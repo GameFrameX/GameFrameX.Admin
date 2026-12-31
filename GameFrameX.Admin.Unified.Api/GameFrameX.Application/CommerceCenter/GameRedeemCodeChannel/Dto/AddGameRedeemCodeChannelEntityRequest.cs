@@ -5,7 +5,6 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeChannel.Dto;
 /// </summary>
 public class AddGameRedeemCodeChannelEntityRequest : BaseAddRequest
 {
-
     /// <summary>
     /// 主键Id
     /// </summary>

@@ -20,15 +20,12 @@ public class SystemEnumService : IAdminApiController
     public List<EnumTypeResponse> GetEnumTypeList()
     {
         var enumTypeList = ProjectTypeCatalog.EffectiveTypes
-                                             .Where(u => u.IsEnum && u.GetCustomAttribute<AdminEnumAttribute>() != null)
-                                             .OrderBy(u => u.Name)
-                                             .ToList();
+            .Where(u => u.IsEnum && u.GetCustomAttribute<AdminEnumAttribute>() != null)
+            .OrderBy(u => u.Name)
+            .ToList();
 
         var result = new List<EnumTypeResponse>();
-        foreach (var item in enumTypeList)
-        {
-            result.Add(GetEnumDescription(item));
-        }
+        foreach (var item in enumTypeList) result.Add(GetEnumDescription(item));
 
         return result;
     }
@@ -47,7 +44,7 @@ public class SystemEnumService : IAdminApiController
         {
             TypeDescribe = description,
             TypeName = type.Name,
-            TypeRemark = description,
+            TypeRemark = description
         };
     }
 
@@ -62,10 +59,7 @@ public class SystemEnumService : IAdminApiController
     public List<EnumItem> GetEnumDataList([FromQuery] EnumRequest input)
     {
         var enumType = ProjectTypeCatalog.EffectiveTypes.FirstOrDefault(u => u.IsEnum && u.Name == input.EnumName && u.GetCustomAttribute<AdminEnumAttribute>() != null);
-        if (enumType is not { IsEnum: true, })
-        {
-            throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
-        }
+        if (enumType is not { IsEnum: true }) throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
 
         return enumType.EnumToList();
     }
@@ -85,10 +79,7 @@ public class SystemEnumService : IAdminApiController
 
         // 获取字段类型
         var fieldType = entityType.GetProperties().FirstOrDefault(u => u.Name == input.FieldName)?.PropertyType;
-        if (fieldType is not { IsEnum: true, } || fieldType.GetCustomAttribute<AdminEnumAttribute>() == null)
-        {
-            throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
-        }
+        if (fieldType is not { IsEnum: true } || fieldType.GetCustomAttribute<AdminEnumAttribute>() == null) throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
 
         return fieldType.EnumToList();
     }

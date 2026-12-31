@@ -33,11 +33,11 @@ public class GlobalDictionaryTypeService : IAdminApiController
         var code = input.Code?.Trim() ?? string.Empty;
         var name = input.Name?.Trim() ?? string.Empty;
         return await _globalDictionaryTypeRepository.AsQueryable()
-                                       .WhereIF(!string.IsNullOrEmpty(code), u => u.Code.Contains(code))
-                                       .WhereIF(!string.IsNullOrEmpty(name), u => u.Name.Contains(name))
-                                       .OrderBy(u => new { u.OrderNo, u.Code, })
-                                       .Select<GlobalDictionaryTypeResponse>()
-                                       .ToPagedListAsync(input.Page, input.PageSize);
+            .WhereIF(!string.IsNullOrEmpty(code), u => u.Code.Contains(code))
+            .WhereIF(!string.IsNullOrEmpty(name), u => u.Name.Contains(name))
+            .OrderBy(u => new { u.OrderNo, u.Code })
+            .Select<GlobalDictionaryTypeResponse>()
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -50,9 +50,9 @@ public class GlobalDictionaryTypeService : IAdminApiController
     public async Task<List<GlobalDictionaryTypeResponse>> GetListAsync()
     {
         return await _globalDictionaryTypeRepository.AsQueryable()
-                                       .OrderBy(u => new { u.OrderNo, u.Code, })
-                                       .Select<GlobalDictionaryTypeResponse>()
-                                       .ToListAsync();
+            .OrderBy(u => new { u.OrderNo, u.Code })
+            .Select<GlobalDictionaryTypeResponse>()
+            .ToListAsync();
     }
 
     /// <summary>
@@ -67,10 +67,7 @@ public class GlobalDictionaryTypeService : IAdminApiController
     public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync([FromQuery] GetDataDictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Code == input.Code);
-        if (dictionaryType == null)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
-        }
+        if (dictionaryType == null) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
 
         return await _globalDictionaryDataService.GetDictionaryDataListByDictionaryTypeIdAsync(dictionaryType.Id);
     }
@@ -86,10 +83,7 @@ public class GlobalDictionaryTypeService : IAdminApiController
     public async Task AddDictionaryTypeAsync(AddDictionaryTypeRequest input)
     {
         var isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Code == input.Code);
-        if (isExist)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
-        }
+        if (isExist) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
 
         await _globalDictionaryTypeRepository.InsertAsync(input.Adapt<GlobalDictionaryTypeEntity>());
     }
@@ -105,16 +99,10 @@ public class GlobalDictionaryTypeService : IAdminApiController
     public async Task UpdateDictionaryTypeAsync(UpdateDictionaryTypeRequest input)
     {
         var isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Id == input.Id);
-        if (!isExist)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
-        }
+        if (!isExist) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
 
         isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Code == input.Code && u.Id != input.Id);
-        if (isExist)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
-        }
+        if (isExist) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
 
         await _globalDictionaryTypeRepository.Context.UpdateWithOptimisticLockAsync(input.Adapt<GlobalDictionaryTypeEntity>());
     }
@@ -130,10 +118,7 @@ public class GlobalDictionaryTypeService : IAdminApiController
     public async Task DeleteDictionaryTypeAsync(DeleteDictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (dictionaryType == null)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
-        }
+        if (dictionaryType == null) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
 
         // 删除字典值
         await _globalDictionaryTypeRepository.DeleteAsync(dictionaryType);
@@ -164,10 +149,7 @@ public class GlobalDictionaryTypeService : IAdminApiController
     public async Task SetStatusAsync(DictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (dictionaryType == null)
-        {
-            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
-        }
+        if (dictionaryType == null) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
 
         dictionaryType.IsEnabled = input.IsEnabled;
         await _globalDictionaryTypeRepository.Context.UpdateWithOptimisticLockAsync(dictionaryType);
@@ -184,9 +166,9 @@ public class GlobalDictionaryTypeService : IAdminApiController
     public async Task<List<GlobalDictionaryTypeResponse>> GetAllDictionaryListAsync()
     {
         var dictionaryList = await _globalDictionaryTypeRepository.AsQueryable()
-                                               .Includes(u => u.Children)
-                                               .OrderBy(u => new { u.OrderNo, u.Code, })
-                                               .ToListAsync();
+            .Includes(u => u.Children)
+            .OrderBy(u => new { u.OrderNo, u.Code })
+            .ToListAsync();
         // 字典数据项排序
         dictionaryList.ForEach(u => u.Children = u.Children.OrderBy(c => c.OrderNo).ThenBy(c => c.Code).ToList());
         return dictionaryList.Adapt<List<GlobalDictionaryTypeResponse>>();

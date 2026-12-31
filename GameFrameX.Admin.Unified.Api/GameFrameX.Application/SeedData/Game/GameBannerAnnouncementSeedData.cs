@@ -32,8 +32,8 @@ public class GameBannerAnnouncementSeedData : ISqlSugarEntitySeedData<GameBanner
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.BannerAnnouncementId,
-            },
+                Id = GameBusinessSeedIds.BannerAnnouncementId
+            }
         };
 
         return records;

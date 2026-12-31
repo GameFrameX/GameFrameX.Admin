@@ -29,5 +29,5 @@ public enum OnlineControlledCommandKind
     /// <summary>
     /// 匹配隔离/解除隔离（目标标识 = PlayerId；方向必填）。
     /// </summary>
-    MatchIsolation = 4,
+    MatchIsolation = 4
 }

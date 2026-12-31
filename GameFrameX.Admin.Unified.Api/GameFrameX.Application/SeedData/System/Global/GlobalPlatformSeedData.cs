@@ -26,7 +26,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = true,
-                Id = 31850202486597,
+                Id = 31850202486597
             },
             new()
             {
@@ -37,7 +37,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850577223493,
+                Id = 31850577223493
             },
             new()
             {
@@ -48,7 +48,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850582821957,
+                Id = 31850582821957
             },
             new()
             {
@@ -59,7 +59,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850585613125,
+                Id = 31850585613125
             },
             new()
             {
@@ -70,7 +70,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850590968133,
+                Id = 31850590968133
             },
             new()
             {
@@ -81,7 +81,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172933,
+                Id = 31850599172933
             },
             new()
             {
@@ -92,7 +92,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172934,
+                Id = 31850599172934
             },
             new()
             {
@@ -103,7 +103,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172935,
+                Id = 31850599172935
             },
             new()
             {
@@ -114,7 +114,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172936,
+                Id = 31850599172936
             },
             new()
             {
@@ -125,7 +125,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172937,
+                Id = 31850599172937
             },
             new()
             {
@@ -136,7 +136,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172938,
+                Id = 31850599172938
             },
             new()
             {
@@ -147,7 +147,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172939,
+                Id = 31850599172939
             },
             new()
             {
@@ -158,7 +158,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172940,
+                Id = 31850599172940
             },
             new()
             {
@@ -169,7 +169,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172941,
+                Id = 31850599172941
             },
             new()
             {
@@ -180,7 +180,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172942,
+                Id = 31850599172942
             },
             new()
             {
@@ -191,7 +191,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172943,
+                Id = 31850599172943
             },
             new()
             {
@@ -202,7 +202,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172944,
+                Id = 31850599172944
             },
             new()
             {
@@ -213,7 +213,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172945,
+                Id = 31850599172945
             },
             new()
             {
@@ -224,7 +224,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172946,
+                Id = 31850599172946
             },
             new()
             {
@@ -235,7 +235,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172947,
+                Id = 31850599172947
             },
             new()
             {
@@ -246,7 +246,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172948,
+                Id = 31850599172948
             },
             new()
             {
@@ -257,7 +257,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172949,
+                Id = 31850599172949
             },
             new()
             {
@@ -268,7 +268,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172950,
+                Id = 31850599172950
             },
             new()
             {
@@ -279,7 +279,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172951,
+                Id = 31850599172951
             },
             new()
             {
@@ -290,7 +290,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172952,
+                Id = 31850599172952
             },
             new()
             {
@@ -301,7 +301,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172953,
+                Id = 31850599172953
             },
             new()
             {
@@ -312,7 +312,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172954,
+                Id = 31850599172954
             },
             new()
             {
@@ -323,7 +323,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172955,
+                Id = 31850599172955
             },
             new()
             {
@@ -334,7 +334,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172956,
+                Id = 31850599172956
             },
             new()
             {
@@ -345,7 +345,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172957,
+                Id = 31850599172957
             },
             new()
             {
@@ -356,7 +356,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172958,
+                Id = 31850599172958
             },
             new()
             {
@@ -367,7 +367,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172959,
+                Id = 31850599172959
             },
             new()
             {
@@ -378,7 +378,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172960,
+                Id = 31850599172960
             },
             new()
             {
@@ -389,7 +389,7 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172961,
+                Id = 31850599172961
             },
             new()
             {
@@ -400,8 +400,8 @@ public class GlobalPlatformSeedData : ISqlSugarEntitySeedData<GlobalPlatformEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850599172962,
-            },
+                Id = 31850599172962
+            }
         };
 
         #region 处理 JsonIgnore 的Property

@@ -23,10 +23,7 @@ public class LogDiffService : BaseLogService<SystemLogDiffEntity, LogDiffEntity,
     /// <summary>
     /// 日志显示名称
     /// </summary>
-    protected override string LogDisplayName
-    {
-        get { return "差异日志"; }
-    }
+    protected override string LogDisplayName => "差异日志";
 
     /// <summary>
     /// 差异日志可模糊匹配的文本列：DiffType / Sql。
@@ -35,6 +32,6 @@ public class LogDiffService : BaseLogService<SystemLogDiffEntity, LogDiffEntity,
     protected override IReadOnlyCollection<string> SearchableTextColumns { get; } = new[]
     {
         nameof(LogDiffFields.DiffType),
-        nameof(LogDiffFields.Sql),
+        nameof(LogDiffFields.Sql)
     };
 }

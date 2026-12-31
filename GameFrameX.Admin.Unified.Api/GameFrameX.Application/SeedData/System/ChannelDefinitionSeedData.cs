@@ -36,7 +36,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = true,
-                Id = 31850206682437,
+                Id = 31850206682437
             },
             new()
             {
@@ -54,7 +54,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682500,
+                Id = 31850206682500
             },
             new()
             {
@@ -72,7 +72,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682501,
+                Id = 31850206682501
             },
             new()
             {
@@ -90,7 +90,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682502,
+                Id = 31850206682502
             },
             new()
             {
@@ -108,7 +108,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682503,
+                Id = 31850206682503
             },
             new()
             {
@@ -126,7 +126,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682504,
+                Id = 31850206682504
             },
             new()
             {
@@ -144,7 +144,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682505,
+                Id = 31850206682505
             },
             new()
             {
@@ -162,7 +162,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682506,
+                Id = 31850206682506
             },
             new()
             {
@@ -180,7 +180,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682507,
+                Id = 31850206682507
             },
             new()
             {
@@ -198,7 +198,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682508,
+                Id = 31850206682508
             },
             new()
             {
@@ -216,7 +216,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682509,
+                Id = 31850206682509
             },
             new()
             {
@@ -234,7 +234,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682510,
+                Id = 31850206682510
             },
             new()
             {
@@ -252,7 +252,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682511,
+                Id = 31850206682511
             },
             new()
             {
@@ -270,7 +270,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682512,
+                Id = 31850206682512
             },
             new()
             {
@@ -288,7 +288,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682513,
+                Id = 31850206682513
             },
             new()
             {
@@ -306,7 +306,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682514,
+                Id = 31850206682514
             },
             new()
             {
@@ -324,7 +324,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682515,
+                Id = 31850206682515
             },
             new()
             {
@@ -342,7 +342,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682516,
+                Id = 31850206682516
             },
             new()
             {
@@ -360,7 +360,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682517,
+                Id = 31850206682517
             },
             new()
             {
@@ -378,7 +378,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682518,
+                Id = 31850206682518
             },
             new()
             {
@@ -396,7 +396,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682519,
+                Id = 31850206682519
             },
             new()
             {
@@ -414,7 +414,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682520,
+                Id = 31850206682520
             },
             new()
             {
@@ -432,7 +432,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682521,
+                Id = 31850206682521
             },
             new()
             {
@@ -450,7 +450,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682522,
+                Id = 31850206682522
             },
             new()
             {
@@ -468,7 +468,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682523,
+                Id = 31850206682523
             },
             new()
             {
@@ -486,7 +486,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682524,
+                Id = 31850206682524
             },
             new()
             {
@@ -504,7 +504,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682525,
+                Id = 31850206682525
             },
             new()
             {
@@ -522,7 +522,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682526,
+                Id = 31850206682526
             },
             new()
             {
@@ -540,7 +540,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682527,
+                Id = 31850206682527
             },
             new()
             {
@@ -558,7 +558,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682528,
+                Id = 31850206682528
             },
             new()
             {
@@ -576,7 +576,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682529,
+                Id = 31850206682529
             },
             new()
             {
@@ -594,7 +594,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682530,
+                Id = 31850206682530
             },
             new()
             {
@@ -612,7 +612,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682531,
+                Id = 31850206682531
             },
             new()
             {
@@ -630,7 +630,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682532,
+                Id = 31850206682532
             },
             new()
             {
@@ -648,7 +648,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682533,
+                Id = 31850206682533
             },
             new()
             {
@@ -666,7 +666,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682534,
+                Id = 31850206682534
             },
             new()
             {
@@ -684,7 +684,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682535,
+                Id = 31850206682535
             },
             new()
             {
@@ -702,7 +702,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682536,
+                Id = 31850206682536
             },
             new()
             {
@@ -720,7 +720,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682537,
+                Id = 31850206682537
             },
             new()
             {
@@ -738,7 +738,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682538,
+                Id = 31850206682538
             },
             new()
             {
@@ -756,7 +756,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682539,
+                Id = 31850206682539
             },
             new()
             {
@@ -774,7 +774,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682540,
+                Id = 31850206682540
             },
             new()
             {
@@ -792,7 +792,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682541,
+                Id = 31850206682541
             },
             new()
             {
@@ -810,7 +810,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682542,
+                Id = 31850206682542
             },
             new()
             {
@@ -828,7 +828,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682543,
+                Id = 31850206682543
             },
             new()
             {
@@ -846,7 +846,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682544,
+                Id = 31850206682544
             },
             new()
             {
@@ -864,7 +864,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682545,
+                Id = 31850206682545
             },
             new()
             {
@@ -882,7 +882,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682546,
+                Id = 31850206682546
             },
             new()
             {
@@ -900,7 +900,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682547,
+                Id = 31850206682547
             },
             new()
             {
@@ -918,7 +918,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682548,
+                Id = 31850206682548
             },
             new()
             {
@@ -936,7 +936,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682549,
+                Id = 31850206682549
             },
             new()
             {
@@ -954,7 +954,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682550,
+                Id = 31850206682550
             },
             new()
             {
@@ -972,7 +972,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682551,
+                Id = 31850206682551
             },
             new()
             {
@@ -990,7 +990,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682552,
+                Id = 31850206682552
             },
             new()
             {
@@ -1008,7 +1008,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682553,
+                Id = 31850206682553
             },
             new()
             {
@@ -1026,7 +1026,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682554,
+                Id = 31850206682554
             },
             new()
             {
@@ -1044,7 +1044,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682555,
+                Id = 31850206682555
             },
             new()
             {
@@ -1062,7 +1062,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682556,
+                Id = 31850206682556
             },
             new()
             {
@@ -1080,7 +1080,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682557,
+                Id = 31850206682557
             },
             new()
             {
@@ -1098,7 +1098,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682558,
+                Id = 31850206682558
             },
             new()
             {
@@ -1116,7 +1116,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682559,
+                Id = 31850206682559
             },
             new()
             {
@@ -1134,7 +1134,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682560,
+                Id = 31850206682560
             },
             new()
             {
@@ -1152,7 +1152,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682561,
+                Id = 31850206682561
             },
             new()
             {
@@ -1170,7 +1170,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682562,
+                Id = 31850206682562
             },
             new()
             {
@@ -1188,7 +1188,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682563,
+                Id = 31850206682563
             },
             new()
             {
@@ -1206,7 +1206,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682564,
+                Id = 31850206682564
             },
             new()
             {
@@ -1224,7 +1224,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682565,
+                Id = 31850206682565
             },
             new()
             {
@@ -1242,7 +1242,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682566,
+                Id = 31850206682566
             },
             new()
             {
@@ -1260,7 +1260,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682567,
+                Id = 31850206682567
             },
             new()
             {
@@ -1278,7 +1278,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682568,
+                Id = 31850206682568
             },
             new()
             {
@@ -1296,7 +1296,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682569,
+                Id = 31850206682569
             },
             new()
             {
@@ -1314,7 +1314,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682570,
+                Id = 31850206682570
             },
             new()
             {
@@ -1332,7 +1332,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682571,
+                Id = 31850206682571
             },
             new()
             {
@@ -1350,7 +1350,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682572,
+                Id = 31850206682572
             },
             new()
             {
@@ -1368,7 +1368,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682573,
+                Id = 31850206682573
             },
             new()
             {
@@ -1386,7 +1386,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682574,
+                Id = 31850206682574
             },
             new()
             {
@@ -1404,7 +1404,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682575,
+                Id = 31850206682575
             },
             new()
             {
@@ -1422,7 +1422,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682576,
+                Id = 31850206682576
             },
             new()
             {
@@ -1440,7 +1440,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682577,
+                Id = 31850206682577
             },
             new()
             {
@@ -1458,7 +1458,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682578,
+                Id = 31850206682578
             },
             new()
             {
@@ -1476,7 +1476,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682579,
+                Id = 31850206682579
             },
             new()
             {
@@ -1494,7 +1494,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682580,
+                Id = 31850206682580
             },
             new()
             {
@@ -1512,7 +1512,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682581,
+                Id = 31850206682581
             },
             new()
             {
@@ -1530,7 +1530,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682582,
+                Id = 31850206682582
             },
             new()
             {
@@ -1548,7 +1548,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682583,
+                Id = 31850206682583
             },
             new()
             {
@@ -1566,7 +1566,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682584,
+                Id = 31850206682584
             },
             new()
             {
@@ -1584,7 +1584,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682585,
+                Id = 31850206682585
             },
             new()
             {
@@ -1602,7 +1602,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682586,
+                Id = 31850206682586
             },
             new()
             {
@@ -1620,7 +1620,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682587,
+                Id = 31850206682587
             },
             new()
             {
@@ -1638,7 +1638,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682588,
+                Id = 31850206682588
             },
             new()
             {
@@ -1656,7 +1656,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682589,
+                Id = 31850206682589
             },
             new()
             {
@@ -1674,7 +1674,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682590,
+                Id = 31850206682590
             },
             new()
             {
@@ -1692,7 +1692,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682591,
+                Id = 31850206682591
             },
             new()
             {
@@ -1710,7 +1710,7 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682592,
+                Id = 31850206682592
             },
             new()
             {
@@ -1728,8 +1728,8 @@ public class ChannelDefinitionSeedData : ISqlSugarEntitySeedData<GlobalChannelDe
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = false,
-                Id = 31850206682593,
-            },
+                Id = 31850206682593
+            }
         };
 
         #region 处理 JsonIgnore 的Property

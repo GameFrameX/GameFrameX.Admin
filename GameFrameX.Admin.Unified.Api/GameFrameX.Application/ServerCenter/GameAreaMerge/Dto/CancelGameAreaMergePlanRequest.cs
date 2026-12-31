@@ -5,6 +5,5 @@ public class CancelGameAreaMergePlanRequest
 {
     public long Id { get; set; }
 
-    [Required]
-    public string Reason { get; set; } = string.Empty;
+    [Required] public string Reason { get; set; } = string.Empty;
 }

@@ -74,10 +74,7 @@ public sealed class MailCampaignServerClient : IMailCampaignServerClient
 
         var content = await _httpClient.PostJsonToStringAsync(url, request);
         var resultData = content.ToHttpJsonResult<TResponse>();
-        if (!resultData.IsSuccess)
-        {
-            throw new InvalidOperationException($"调用 Server 邮件 Campaign 接口失败：{resultData.Message}");
-        }
+        if (!resultData.IsSuccess) throw new InvalidOperationException($"调用 Server 邮件 Campaign 接口失败：{resultData.Message}");
 
         return resultData.Data;
     }

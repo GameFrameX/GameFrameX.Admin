@@ -16,5 +16,5 @@ public enum ControlledCommandDirection
     /// <summary>
     /// 解除：恢复玩家 / 解除匹配隔离。
     /// </summary>
-    Lift = 2,
+    Lift = 2
 }

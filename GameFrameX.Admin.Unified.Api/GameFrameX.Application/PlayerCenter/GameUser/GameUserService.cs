@@ -9,9 +9,9 @@ namespace GameFrameX.Application.PlayerCenter.GameUser;
 /// 游戏账号服务
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 111)]
-public class GameUserService : GenericCrudSelectService<Entity.Business.Game.GameUserEntity, AddGameUserEntityByMailRequest, UpdateGameUserEntityRequest, GameUserResponse, PageGameUserEntityRequest>
+public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameUserEntityByMailRequest, UpdateGameUserEntityRequest, GameUserResponse, PageGameUserEntityRequest>
 {
-    public GameUserService(SqlSugarRepository<Entity.Business.Game.GameUserEntity> repository) : base(repository)
+    public GameUserService(SqlSugarRepository<GameUserEntity> repository) : base(repository)
     {
     }
 
@@ -20,34 +20,34 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// </summary>
     protected override ISugarQueryable<GameUserResponse> BuildPageQuery(PageGameUserEntityRequest input)
     {
-        var applicationId = GameFrameX.Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(new HttpContextAccessor().HttpContext!.Request)!.Value;
+        var applicationId = Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(new HttpContextAccessor().HttpContext!.Request)!.Value;
         return ActiveProfileUsers()
-                         .WhereIF(input.Id > 0, user => user.Id == input.Id)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.UserName), user => user.UserName.Contains(input.UserName.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), user => user.Name.Contains(input.Name.Trim()))
-                         .WhereIF(input.Status.HasValue, user => SqlFunc.Subqueryable<Entity.Business.Game.GameAppPlayerProfileEntity>()
-                             .Where(profile => profile.UserId == user.Id && profile.ApplicationId == applicationId
-                                 && profile.IsDeleted == false && profile.Status == (int)input.Status.Value).Any())
-                         .Select(user => new GameUserResponse
-                         {
-                             Id = user.Id, UserName = user.UserName, Name = user.Name, Description = user.Description,
-                             CreatedName = user.CreatedName ?? string.Empty, UpdatedName = user.UpdatedName ?? string.Empty, CreatedTime = user.CreatedTime, RowVersion = user.RowVersion,
-                             Status = (GameUserStatus)SqlFunc.Subqueryable<Entity.Business.Game.GameAppPlayerProfileEntity>()
-                                 .Where(profile => profile.UserId == user.Id && profile.ApplicationId == applicationId && profile.IsDeleted == false).Select(profile => profile.Status),
-                         });
+            .WhereIF(input.Id > 0, user => user.Id == input.Id)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.UserName), user => user.UserName.Contains(input.UserName.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), user => user.Name.Contains(input.Name.Trim()))
+            .WhereIF(input.Status.HasValue, user => SqlFunc.Subqueryable<GameAppPlayerProfileEntity>()
+                .Where(profile => profile.UserId == user.Id && profile.ApplicationId == applicationId
+                                                            && profile.IsDeleted == false && profile.Status == (int)input.Status.Value).Any())
+            .Select(user => new GameUserResponse
+            {
+                Id = user.Id, UserName = user.UserName, Name = user.Name, Description = user.Description,
+                CreatedName = user.CreatedName ?? string.Empty, UpdatedName = user.UpdatedName ?? string.Empty, CreatedTime = user.CreatedTime, RowVersion = user.RowVersion,
+                Status = (GameUserStatus)SqlFunc.Subqueryable<GameAppPlayerProfileEntity>()
+                    .Where(profile => profile.UserId == user.Id && profile.ApplicationId == applicationId && profile.IsDeleted == false).Select(profile => profile.Status)
+            });
     }
 
     /// <summary>普通档案读取仅包含当前应用未停用的已有档案，不从角色重建关联。</summary>
-    private ISugarQueryable<Entity.Business.Game.GameUserEntity> ActiveProfileUsers()
+    private ISugarQueryable<GameUserEntity> ActiveProfileUsers()
     {
         var context = new HttpContextAccessor().HttpContext;
-        var applicationId = context == null ? null
-            : GameFrameX.Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(context.Request);
-        if (applicationId is not > 0)
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        var applicationId = context == null
+            ? null
+            : Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(context.Request);
+        if (applicationId is not > 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var target = applicationId.Value;
         return Repository.AsQueryable().Where(user => user.IsDeleted == false)
-            .Where(user => SqlFunc.Subqueryable<Entity.Business.Game.GameAppPlayerProfileEntity>()
+            .Where(user => SqlFunc.Subqueryable<GameAppPlayerProfileEntity>()
                 .Where(profile => profile.ApplicationId == target && profile.UserId == user.Id && profile.IsDeleted == false).Any());
     }
 
@@ -55,7 +55,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     [DisplayName("账号详情")]
     public override async Task<GameUserResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
-        await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameUser/detail", "GET");
+        await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameUser/detail", "GET");
         var item = await BuildPageQuery(new PageGameUserEntityRequest { Id = input.Id }).FirstAsync();
         return item ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
@@ -78,7 +78,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     [DisplayName("新增账号")]
     public override async Task<GameUserResponse> AddAsync(AddGameUserEntityByMailRequest input)
     {
-        await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/add");
+        await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/add");
         throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
     }
 
@@ -91,7 +91,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     [ApiDescriptionSettings(Name = "addByMail")]
     public async Task<GameUserResponse> AddByMailAsync(AddGameUserEntityByMailRequest input)
     {
-        await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/addByMail");
+        await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/addByMail");
         throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
     }
 
@@ -115,7 +115,7 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     [DisplayName("更新账号")]
     public override async Task UpdateAsync(UpdateGameUserEntityRequest input)
     {
-        await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/update");
+        await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/update");
         throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
     }
 
@@ -123,35 +123,28 @@ public class GameUserService : GenericCrudSelectService<Entity.Business.Game.Gam
     [DisplayName("删除账号")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/delete");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/delete");
         var actor = new HttpContextAccessor().HttpContext!.User;
         long.TryParse(actor.FindFirst(ClaimConst.UserId)?.Value, out var actorId);
         var actorName = actor.FindFirst(ClaimConst.RealName)?.Value ?? actor.FindFirst(ClaimConst.Account)?.Value ?? string.Empty;
         var now = TimerHelper.UnixTimeSeconds();
-        var count = await Repository.Context.Updateable<Entity.Business.Game.GameAppPlayerProfileEntity>()
+        var count = await Repository.Context.Updateable<GameAppPlayerProfileEntity>()
             .SetColumns(profile => profile.IsDeleted == true)
             .SetColumns(profile => profile.DeleteTime == now)
             .SetColumns(profile => profile.DeletedId == actorId)
             .SetColumns(profile => profile.DeletedName == actorName)
             .Where(profile => profile.ApplicationId == applicationId && profile.UserId == input.Id && profile.IsDeleted == false).ExecuteCommandAsync();
-        if (count != 1)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (count != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
     /// <summary>仅更新当前应用未停用的档案状态；重复停用、缺档案与其他应用统一为 404。</summary>
     private async Task SetProfileStatusAsync(long userId, int status, string route)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
-        var count = await Repository.Context.Updateable<Entity.Business.Game.GameAppPlayerProfileEntity>()
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
+        var count = await Repository.Context.Updateable<GameAppPlayerProfileEntity>()
             .SetColumns(profile => profile.Status == status)
             .Where(profile => profile.ApplicationId == applicationId && profile.UserId == userId && profile.IsDeleted == false).ExecuteCommandAsync();
-        if (count == 0)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (count == 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
-
 }
 #pragma warning restore CS8602, CS8604, CS8629

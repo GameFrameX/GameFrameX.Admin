@@ -24,8 +24,5 @@ public class GlobalChannelDefinitionService
     }
 
     /// <inheritdoc />
-    protected override ChannelScopeEnum ManagedScope
-    {
-        get { return ChannelScopeEnum.System; }
-    }
+    protected override ChannelScopeEnum ManagedScope => ChannelScopeEnum.System;
 }

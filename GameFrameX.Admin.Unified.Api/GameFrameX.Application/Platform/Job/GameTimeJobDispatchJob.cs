@@ -57,10 +57,7 @@ public class GameTimeJobDispatchJob : IJob
     public async Task ExecuteAsync(JobExecutingContext context, CancellationToken stoppingToken)
     {
         // 引擎侧 Concurrent=false 已保证不重叠；信号量兜底手动执行（任务调度页 RunJob）与扫描并发的边界。
-        if (!await ExecuteLock.WaitAsync(0, stoppingToken))
-        {
-            return;
-        }
+        if (!await ExecuteLock.WaitAsync(0, stoppingToken)) return;
 
         try
         {
@@ -83,10 +80,7 @@ public class GameTimeJobDispatchJob : IJob
         }
 
         var dueTasks = ReconcileTracking(rows, Clock());
-        if (dueTasks.Count == 0)
-        {
-            return;
-        }
+        if (dueTasks.Count == 0) return;
 
         // 每个并行作业须获得独立的 SqlSugar 异步连接，避免继承扫描线程正在使用的 provider。
         Task[] executions;
@@ -94,6 +88,7 @@ public class GameTimeJobDispatchJob : IJob
         {
             executions = dueTasks.Select(task => Task.Run(() => ExecuteBusinessTaskAsync(task, cancellationToken), cancellationToken)).ToArray();
         }
+
         await Task.WhenAll(executions);
     }
 
@@ -109,7 +104,7 @@ public class GameTimeJobDispatchJob : IJob
             var fingerprint = BuildFingerprint(row);
             if (!TrackedTasks.TryGetValue(row.Id, out var tracked))
             {
-                tracked = new TrackedBusinessTask { RowId = row.Id, };
+                tracked = new TrackedBusinessTask { RowId = row.Id };
                 TrackedTasks[row.Id] = tracked;
             }
 
@@ -119,10 +114,8 @@ public class GameTimeJobDispatchJob : IJob
                 tracked.Fingerprint = fingerprint;
                 tracked.NextRun = GetNextOccurrence(row.Cron, now);
                 if (tracked.NextRun == null)
-                {
                     _logger.LogWarning("定时任务 {Description}（Id={RowId}）的 Cron 表达式无效：{Cron}，跳过该行",
-                                       row.Description, row.Id, row.Cron);
-                }
+                        row.Description, row.Id, row.Cron);
             }
 
             if (tracked.NextRun != null && tracked.NextRun <= now)
@@ -134,10 +127,7 @@ public class GameTimeJobDispatchJob : IJob
 
         var liveRowIds = new HashSet<long>(rows.Select(row => row.Id));
         var staleRowIds = TrackedTasks.Keys.Where(rowId => !liveRowIds.Contains(rowId)).ToList();
-        foreach (var staleRowId in staleRowIds)
-        {
-            TrackedTasks.TryRemove(staleRowId, out _);
-        }
+        foreach (var staleRowId in staleRowIds) TrackedTasks.TryRemove(staleRowId, out _);
 
         return dueTasks;
     }
@@ -165,7 +155,7 @@ public class GameTimeJobDispatchJob : IJob
                         // 无论解析成败都推进 NextRun：解析失败的行不得每轮到期（旧引擎空转缺陷的修正）。
                         tracked.NextRun = GetNextOccurrence(row.Cron, Clock());
                         _logger.LogWarning("定时任务 {Description} 的名称解析不到 IScheduleJob 实现: {Name}",
-                                           row.Description, row.Name);
+                            row.Description, row.Name);
                         return;
                     }
 
@@ -178,10 +168,7 @@ public class GameTimeJobDispatchJob : IJob
                     }
 
                     var innerTask = await job.ExecuteAsync(cancellationToken);
-                    if (innerTask != null)
-                    {
-                        await innerTask;
-                    }
+                    if (innerTask != null) await innerTask;
 
                     if (row.IsOnce && row.Id > 0)
                     {
@@ -189,13 +176,14 @@ public class GameTimeJobDispatchJob : IJob
                         var repository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameTimeJobEntity>>();
                         var removed = await repository.Context.Deleteable<GameTimeJobEntity>()
                             .Where(item => item.Id == row.Id && item.ApplicationId == applicationId
-                                && item.InstructionVersion == row.InstructionVersion && item.IsOnce && item.MailId == row.MailId)
+                                                             && item.InstructionVersion == row.InstructionVersion && item.IsOnce && item.MailId == row.MailId)
                             .ExecuteCommandAsync();
                         if (removed == 1)
                         {
                             TrackedTasks.TryRemove(row.Id, out _);
                             _logger.LogInformation("完成执行一次性定时任务并删除记录: {Description}", row.Description);
                         }
+
                         return;
                     }
                 }
@@ -220,7 +208,7 @@ public class GameTimeJobDispatchJob : IJob
     {
         try
         {
-            var schedule = CrontabSchedule.Parse(cronExpression, new CrontabSchedule.ParseOptions { IncludingSeconds = true, });
+            var schedule = CrontabSchedule.Parse(cronExpression, new CrontabSchedule.ParseOptions { IncludingSeconds = true });
             return schedule.GetNextOccurrence(from);
         }
         catch (Exception)
@@ -238,26 +226,28 @@ public class GameTimeJobDispatchJob : IJob
     internal static async Task<long> RequireCurrentInstructionAsync(ISqlSugarClient database, ApplicationExecutionContext instruction)
     {
         var row = await database.Queryable<GameTimeJobEntity>().ClearFilter().FirstAsync(item => item.Id == instruction.JobId
-            && item.ApplicationId == instruction.ApplicationId && item.IsDeleted == false && item.IsEnabled == true);
+                                                                                                 && item.ApplicationId == instruction.ApplicationId && item.IsDeleted == false && item.IsEnabled == true);
         if (row == null || row.InstructionVersion != instruction.InstructionVersion || row.MailId != instruction.MailId
             || (row.SubmittedBy ?? 0) != instruction.UserId || row.InstructionVersion is not > 0)
-            { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
         var system = row.Source == "System" && row.SubmittedBy == null && !(row.CreatedId > 0);
-        if (system && row.MailId > 0 && (row.UpdateCount > 0 || row.UpdateTime > 0 || row.UpdatedId > 0))
-            { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
+        if (system && row.MailId > 0 && (row.UpdateCount > 0 || row.UpdateTime > 0 || row.UpdatedId > 0)) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
         if (system)
         {
-            if (!await database.Queryable<ApplicationEntity>().AnyAsync(app => app.Id == row.ApplicationId && app.IsEnabled == true && app.IsDeleted == false))
-                { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+            if (!await database.Queryable<ApplicationEntity>().AnyAsync(app => app.Id == row.ApplicationId && app.IsEnabled == true && app.IsDeleted == false)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
         else
-            { await ApplicationMutationGuard.RequireAsync(database, row.InstructionVersion == 1 ? "api/gameTimeJob/add" : "api/gameTimeJob/update", row.ApplicationId, instruction.UserId); }
+        {
+            await ApplicationMutationGuard.RequireAsync(database, row.InstructionVersion == 1 ? "api/gameTimeJob/add" : "api/gameTimeJob/update", row.ApplicationId, instruction.UserId);
+        }
+
         if (row.MailId > 0)
         {
             var mail = await database.Queryable<GameMailEntity>().FirstAsync(item => item.Id == row.MailId && item.IsDeleted == false);
             ApplicationMutationGuard.RequireSameApplication(row.ApplicationId, mail?.ApplicationId);
-            if (!system) { await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", row.ApplicationId, instruction.UserId); }
+            if (!system) await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", row.ApplicationId, instruction.UserId);
         }
+
         return row.ApplicationId;
     }
 
@@ -290,8 +280,8 @@ public class GameTimeJobDispatchJob : IJob
         // 改为按项目类型目录解析：先精确匹配带命名空间前缀的 FullName，再按类名匹配本命名空间下的实现。
         var fullName = $"GameFrameX.Application.Platform.Job.{name}";
         return ProjectTypeCatalog.EffectiveTypes.FirstOrDefault(type =>
-                         (type.FullName == fullName || (type.Name == name && type.Namespace == "GameFrameX.Application.Platform.Job"))
-                         && typeof(IScheduleJob).IsAssignableFrom(type));
+            (type.FullName == fullName || (type.Name == name && type.Namespace == "GameFrameX.Application.Platform.Job"))
+            && typeof(IScheduleJob).IsAssignableFrom(type));
     }
 
     /// <summary>

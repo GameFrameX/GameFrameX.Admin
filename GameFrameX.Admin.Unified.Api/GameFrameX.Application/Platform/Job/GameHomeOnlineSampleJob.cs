@@ -31,7 +31,7 @@ public class GameHomeOnlineSampleJob : IJob
             var database = serviceScope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
             var httpClientFactory = serviceScope.ServiceProvider.GetRequiredService<IHttpClientFactory>();
             var bucketTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 900 * 900;
-            var applicationIds = await database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>()
+            var applicationIds = await database.Queryable<ApplicationEntity>()
                 .Where(application => application.IsEnabled == true && application.IsDeleted == false)
                 .Select(application => application.Id).ToListAsync(stoppingToken);
             foreach (var applicationId in applicationIds)
@@ -49,9 +49,9 @@ public class GameHomeOnlineSampleJob : IJob
     /// </summary>
     private static async Task UpsertSampleAsync(ISqlSugarClient mainDb, long applicationId, long bucketTime, int onlineCount, CancellationToken stoppingToken)
     {
-        var existing = await mainDb.Queryable<Entity.Business.Game.GameHomeOnlineSampleEntity>()
-                                     .Where(u => u.ApplicationId == applicationId && u.SampleTime == bucketTime)
-                                     .FirstAsync(stoppingToken);
+        var existing = await mainDb.Queryable<GameHomeOnlineSampleEntity>()
+            .Where(u => u.ApplicationId == applicationId && u.SampleTime == bucketTime)
+            .FirstAsync(stoppingToken);
         if (existing != null)
         {
             existing.OnlineCount = onlineCount;
@@ -59,11 +59,11 @@ public class GameHomeOnlineSampleJob : IJob
             return;
         }
 
-        await mainDb.Insertable(new Entity.Business.Game.GameHomeOnlineSampleEntity
+        await mainDb.Insertable(new GameHomeOnlineSampleEntity
         {
             ApplicationId = applicationId,
             SampleTime = bucketTime,
-            OnlineCount = onlineCount,
+            OnlineCount = onlineCount
         }).ExecuteCommandAsync(stoppingToken);
     }
 }

@@ -37,7 +37,7 @@ public class SystemConstService : IAdminApiController
             {
                 Name = u.CustomAttributes.ToList().FirstOrDefault()?.ConstructorArguments.ToList().FirstOrDefault().Value?.ToString() ?? u.Name,
                 Code = u.Name,
-                Data = GetDataAsync(Convert.ToString(u.Name)),
+                Data = GetDataAsync(Convert.ToString(u.Name))
             }).ToList();
             _systemCacheService.Set(key, constlist);
         }
@@ -64,12 +64,12 @@ public class SystemConstService : IAdminApiController
 
             var isEnum = type.BaseType?.Name == "Enum";
             constlist = type.GetFields()
-                            .Where(isEnum, u => u.FieldType.Name == typeName)
-                            .Select(u => new ConstResponse
-                            {
-                                Name = u.Name,
-                                Code = isEnum ? Convert.ToInt32(u.GetValue(null) ?? 0) : u.GetValue(null) ?? string.Empty,
-                            }).ToList();
+                .Where(isEnum, u => u.FieldType.Name == typeName)
+                .Select(u => new ConstResponse
+                {
+                    Name = u.Name,
+                    Code = isEnum ? Convert.ToInt32(u.GetValue(null) ?? 0) : u.GetValue(null) ?? string.Empty
+                }).ToList();
             _systemCacheService.Set(key, constlist);
         }
 
@@ -83,6 +83,6 @@ public class SystemConstService : IAdminApiController
     private List<Type> GetConstAttributeList()
     {
         return AppDomain.CurrentDomain.GetAssemblies().SelectMany(u => u.GetTypes())
-                        .Where(u => u.CustomAttributes.Any(c => c.AttributeType == typeof(ConstAttribute))).ToList();
+            .Where(u => u.CustomAttributes.Any(c => c.AttributeType == typeof(ConstAttribute))).ToList();
     }
 }

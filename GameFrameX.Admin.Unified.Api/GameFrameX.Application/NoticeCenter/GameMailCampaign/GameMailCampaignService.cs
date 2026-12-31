@@ -28,7 +28,7 @@ public class GameMailCampaignService
         AddGameMailCampaignEntityRequest, UpdateGameMailCampaignEntityRequest,
         GameMailCampaignResponse, PageGameMailCampaignEntityRequest>
 {
-    private readonly SqlSugarRepository<Entity.Business.Game.GameAreaEntity> _gameAreaRepository;
+    private readonly SqlSugarRepository<GameAreaEntity> _gameAreaRepository;
     private readonly IMailCampaignServerClient _serverClient;
     private readonly IOnlineLiveOpsDispatchService _dispatchService;
     private readonly CurrentUserContext _currentUserContext;
@@ -42,7 +42,7 @@ public class GameMailCampaignService
     /// <param name="dispatchService"></param>
     /// <param name="currentUserContext"></param>
     public GameMailCampaignService(SqlSugarRepository<GameMailCampaignEntity> repository,
-        SqlSugarRepository<Entity.Business.Game.GameAreaEntity> gameAreaRepository,
+        SqlSugarRepository<GameAreaEntity> gameAreaRepository,
         IMailCampaignServerClient serverClient,
         IOnlineLiveOpsDispatchService dispatchService,
         CurrentUserContext currentUserContext)
@@ -59,13 +59,13 @@ public class GameMailCampaignService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [DisplayName("获取运营邮件活动详情")]
     public override async Task<GameMailCampaignResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/detail", "GET");
-        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
-            .Where(campaign => campaign.Id == input.Id && (campaign.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/detail", "GET");
+        return await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Where(campaign => campaign.Id == input.Id && (campaign.AreaId <= 0 || SqlFunc.Subqueryable<GameAreaEntity>()
                 .Where(area => area.Id == campaign.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()))
             .Select<GameMailCampaignResponse>()
             .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
@@ -77,15 +77,15 @@ public class GameMailCampaignService
     protected override ISugarQueryable<GameMailCampaignResponse> BuildPageQuery(PageGameMailCampaignEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
-                             .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
-                         .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .WhereIF(input.MailType.HasValue, u => u.MailType == input.MailType.Value)
-                         .WhereIF(input.PublishStatus.HasValue, u => u.PublishStatus == input.PublishStatus.Value)
-                         .WhereIF(input.TemplateId.HasValue, u => u.TemplateId == input.TemplateId.Value)
-                         .WhereIF(input.ServerCampaignId.HasValue, u => u.ServerCampaignId == input.ServerCampaignId.Value)
-                         .Select<GameMailCampaignResponse>();
+            .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<GameAreaEntity>()
+                .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
+            .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .WhereIF(input.MailType.HasValue, u => u.MailType == input.MailType.Value)
+            .WhereIF(input.PublishStatus.HasValue, u => u.PublishStatus == input.PublishStatus.Value)
+            .WhereIF(input.TemplateId.HasValue, u => u.TemplateId == input.TemplateId.Value)
+            .WhereIF(input.ServerCampaignId.HasValue, u => u.ServerCampaignId == input.ServerCampaignId.Value)
+            .Select<GameMailCampaignResponse>();
     }
 
     /// <summary>
@@ -106,10 +106,7 @@ public class GameMailCampaignService
         var applicationId = context.RequiredApplicationId;
         var existing = context.OriginalEntity!;
 
-        if (!IsEditableDraft(existing))
-        {
-            throw BusinessError.Oh(MailCampaignErrorCode.AlreadyPublishedOrRevoked);
-        }
+        if (!IsEditableDraft(existing)) throw BusinessError.Oh(MailCampaignErrorCode.AlreadyPublishedOrRevoked);
 
         input.AreaId = existing.AreaId;
         // 状态机字段回填：编辑只改内容，发布状态/最近服务端结果保持原值
@@ -126,18 +123,12 @@ public class GameMailCampaignService
     [DisplayName("删除邮件活动")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/delete");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/delete");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
+        if (existing == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
-        if (!IsEditableDraft(existing))
-        {
-            throw BusinessError.Oh(MailCampaignErrorCode.AlreadyPublishedOrRevoked);
-        }
+        if (!IsEditableDraft(existing)) throw BusinessError.Oh(MailCampaignErrorCode.AlreadyPublishedOrRevoked);
 
         await base.DeleteAsync(input);
     }
@@ -147,12 +138,12 @@ public class GameMailCampaignService
     /// </summary>
     [HttpPost]
     [ApiDescriptionSettings(Name = "Preview")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<PreviewMailCampaignEntityResponse> PreviewAsync(PreviewMailCampaignEntityRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/preview");
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/preview");
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false)
-            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         // 收件目标预览也会读取关联对象；跨应用模板、渠道、区服与附件必须在远端请求前拒绝。
         await ValidateReferencesAsync(entity, applicationId);
         var gameArea = await ResolveAreaAsync(entity.AreaId);
@@ -163,7 +154,7 @@ public class GameMailCampaignService
         {
             Code = response.Code,
             EstimatedHitCount = response.EstimatedHitCount,
-            Message = response.Message,
+            Message = response.Message
         };
     }
 
@@ -175,14 +166,11 @@ public class GameMailCampaignService
     [ApiDescriptionSettings(Name = "Publish")]
     public async Task<PublishMailCampaignEntityResponse> PublishAsync(PublishMailCampaignEntityRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/publish");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/publish");
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+        Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         await ValidateReferencesAsync(entity, applicationId);
-        if (!IsEditableDraft(entity))
-        {
-            throw BusinessError.Oh(MailCampaignErrorCode.AlreadyPublishedOrRevoked);
-        }
+        if (!IsEditableDraft(entity)) throw BusinessError.Oh(MailCampaignErrorCode.AlreadyPublishedOrRevoked);
 
         var gameArea = await ResolveAreaAsync(entity.AreaId);
         var request = BuildPublishRequest(entity);
@@ -198,10 +186,10 @@ public class GameMailCampaignService
             // 请求可能已被远端执行；保留占位，禁止将网络异常当作可重试失败。
             entity.LastServerCode = MailCampaignServerCode.NetworkError;
             entity.LastServerMessage = "发布结果未知，请核对游戏服记录：" + ex.Message;
-            GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
-                            .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
-                            .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage, })
-                            .ExecuteCommandAsync());
+            GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
+                .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage })
+                .ExecuteCommandAsync());
             throw BusinessError.Oh(MailCampaignErrorCode.ServerCallFailed);
         }
 
@@ -215,22 +203,22 @@ public class GameMailCampaignService
             entity.PublishedTime = response.PublishedTime;
             entity.PublishStatus = MailCampaignPublishStatus.Published;
             entity.PublishOperator = GetCurrentOperator();
-            GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
-                            .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
-                            .UpdateColumns(p => new
-                            {
-                                p.ServerCampaignId, p.PublishVersion, p.PublishedTime, p.PublishStatus,
-                                p.PublishOperator, p.LastServerCode, p.LastServerMessage,
-                            })
-                            .ExecuteCommandAsync());
+            GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
+                .UpdateColumns(p => new
+                {
+                    p.ServerCampaignId, p.PublishVersion, p.PublishedTime, p.PublishStatus,
+                    p.PublishOperator, p.LastServerCode, p.LastServerMessage
+                })
+                .ExecuteCommandAsync());
         }
         else
         {
             entity.PublishStatus = IsDefiniteRejection(response.Code) ? MailCampaignPublishStatus.Failed : MailCampaignPublishStatus.Publishing;
-            GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
-                            .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
-                            .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage, })
-                            .ExecuteCommandAsync());
+            GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Publishing)
+                .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage })
+                .ExecuteCommandAsync());
             throw BusinessError.Oh(MapServerCodeToErrorCode(response.Code));
         }
 
@@ -240,7 +228,7 @@ public class GameMailCampaignService
             CampaignId = response.CampaignId,
             Version = response.Version,
             PublishedTime = response.PublishedTime,
-            Message = response.Message,
+            Message = response.Message
         };
     }
 
@@ -251,20 +239,17 @@ public class GameMailCampaignService
     [ApiDescriptionSettings(Name = "Revoke")]
     public async Task<RevokeMailCampaignEntityResponse> RevokeAsync(RevokeMailCampaignEntityRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/revoke");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/revoke");
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
+        Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         await ValidateReferencesAsync(entity, applicationId);
-        if (entity.PublishStatus != MailCampaignPublishStatus.Published)
-        {
-            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
-        }
+        if (entity.PublishStatus != MailCampaignPublishStatus.Published) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
 
         var gameArea = await ResolveAreaAsync(entity.AreaId);
         var request = new RevokeMailCampaignRequest
         {
             CampaignId = entity.ServerCampaignId,
-            Operator = GetCurrentOperator(),
+            Operator = GetCurrentOperator()
         };
         await ClaimAsync(entity, MailCampaignPublishStatus.Revoking);
         var response = await _serverClient.RevokeAsync(gameArea, request);
@@ -277,15 +262,15 @@ public class GameMailCampaignService
             entity.RevokedTime = response.RevokedTime;
             entity.RevokeOperator = GetCurrentOperator();
             entity.PublishStatus = MailCampaignPublishStatus.Revoked;
-            GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
-                            .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Revoking)
-                            .UpdateColumns(p => new { p.RevokedTime, p.RevokeOperator, p.PublishStatus, p.LastServerCode, p.LastServerMessage, })
-                            .ExecuteCommandAsync());
+            GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+                .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Revoking)
+                .UpdateColumns(p => new { p.RevokedTime, p.RevokeOperator, p.PublishStatus, p.LastServerCode, p.LastServerMessage })
+                .ExecuteCommandAsync());
         }
         else
         {
             entity.PublishStatus = IsDefiniteRejection(response.Code) ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Revoking;
-            GameFrameX.Application.GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
+            GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(entity)
                 .Where(p => p.Id == entity.Id && p.ApplicationId == applicationId && p.RowVersion == entity.RowVersion && p.PublishStatus == MailCampaignPublishStatus.Revoking)
                 .UpdateColumns(p => new { p.PublishStatus, p.LastServerCode, p.LastServerMessage })
                 .ExecuteCommandAsync());
@@ -297,7 +282,7 @@ public class GameMailCampaignService
             Code = response.Code,
             CampaignId = response.CampaignId,
             RevokedTime = response.RevokedTime,
-            Message = response.Message,
+            Message = response.Message
         };
     }
 
@@ -316,15 +301,14 @@ public class GameMailCampaignService
             BusinessKey = input.BusinessKey,
             ServerId = input.ServerId,
             SegmentId = input.SegmentId,
-            Reason = input.Reason,
+            Reason = input.Reason
         });
     }
 
     /// <summary>以应用、对象、原状态和快照版本原子占位；未知结果不释放，不在远端调用期间持有事务。</summary>
     private async Task ClaimAsync(GameMailCampaignEntity entity, MailCampaignPublishStatus pending)
     {
-        if (Repository.Context.Ado.Transaction != null)
-            { throw new InvalidOperationException("发布占位必须独立提交后才能调用游戏服。"); }
+        if (Repository.Context.Ado.Transaction != null) throw new InvalidOperationException("发布占位必须独立提交后才能调用游戏服。");
         var previous = entity.PublishStatus;
         // 旧库空版本首次写入视为零；部分 provider 将读取到的 NULL 映射为实体初始值 0。
         var expected = entity.RowVersion.GetValueOrDefault();
@@ -334,33 +318,35 @@ public class GameMailCampaignService
             .SetColumns(p => p.RowVersion == claimedVersion)
             .SetColumns(p => p.LastServerMessage == "操作中或结果未知；核对游戏服记录前禁止重试。")
             .Where(p => p.Id == entity.Id && p.ApplicationId == entity.ApplicationId && p.IsDeleted == false
-                && p.PublishStatus == previous)
+                        && p.PublishStatus == previous)
             .Where(p => p.RowVersion == expected || (expected == 0 && p.RowVersion == null))
             .ExecuteCommandAsync();
-        if (rows != 1) { throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden); }
+        if (rows != 1) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
         entity.RowVersion = claimedVersion;
         entity.PublishStatus = pending;
     }
 
     /// <summary>历史 Failed 可能来源于网络异常；只有明确未发布的拒绝回执才允许编辑、删除或重试。</summary>
-    private static bool IsEditableDraft(GameMailCampaignEntity entity) =>
-        entity.PublishStatus == MailCampaignPublishStatus.Draft ||
-        entity.PublishStatus == MailCampaignPublishStatus.Failed && IsDefiniteRejection(entity.LastServerCode);
+    private static bool IsEditableDraft(GameMailCampaignEntity entity)
+    {
+        return entity.PublishStatus == MailCampaignPublishStatus.Draft ||
+               (entity.PublishStatus == MailCampaignPublishStatus.Failed && IsDefiniteRejection(entity.LastServerCode));
+    }
 
     /// <summary>仅协议明确的参数校验拒绝可恢复原态；已存在、已撤回和未知码必须先核对。</summary>
-    private static bool IsDefiniteRejection(MailCampaignServerCode code) => code is
-        MailCampaignServerCode.InvalidCampaignParameter or MailCampaignServerCode.InvalidReward or MailCampaignServerCode.Unsupported;
+    private static bool IsDefiniteRejection(MailCampaignServerCode code)
+    {
+        return code is
+            MailCampaignServerCode.InvalidCampaignParameter or MailCampaignServerCode.InvalidReward or MailCampaignServerCode.Unsupported;
+    }
 
     /// <summary>
     /// 解析目标区服（调用 Server 接口的目标地址由区服 HttpManageUrl + FulfillmentApiPrefix 承载，来源 change）。
     /// </summary>
-    private async Task<Entity.Business.Game.GameAreaEntity> ResolveAreaAsync(long areaId)
+    private async Task<GameAreaEntity> ResolveAreaAsync(long areaId)
     {
         var area = await _gameAreaRepository.GetFirstAsync(u => u.Id == areaId);
-        if (area == null || string.IsNullOrWhiteSpace(area.HttpManageUrl))
-        {
-            throw BusinessError.Oh(AreaErrorCode.ManagementAddressMissing);
-        }
+        if (area == null || string.IsNullOrWhiteSpace(area.HttpManageUrl)) throw BusinessError.Oh(AreaErrorCode.ManagementAddressMissing);
 
         return area;
     }
@@ -370,30 +356,22 @@ public class GameMailCampaignService
     {
         var area = await _gameAreaRepository.GetFirstAsync(u => u.Id == entity.AreaId && u.ApplicationId == applicationId && u.IsDeleted == false)
                    ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (entity.TemplateId > 0 && !await Repository.Context.Queryable<Entity.Business.Game.GameMailTemplateEntity>()
-            .AnyAsync(u => u.Id == entity.TemplateId && u.ApplicationId == applicationId && u.IsDeleted == false))
-        {
+        if (entity.TemplateId > 0 && !await Repository.Context.Queryable<GameMailTemplateEntity>()
+                .AnyAsync(u => u.Id == entity.TemplateId && u.ApplicationId == applicationId && u.IsDeleted == false))
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
         var servers = DeserializeList<long>(entity.ServerIdsJson).Distinct().ToList();
         if (servers.Count > 0 && await _gameAreaRepository.AsQueryable()
-            .CountAsync(u => servers.Contains(u.Id) && u.ApplicationId == applicationId && u.IsDeleted == false) != servers.Count)
-        {
+                .CountAsync(u => servers.Contains(u.Id) && u.ApplicationId == applicationId && u.IsDeleted == false) != servers.Count)
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
         var channels = DeserializeList<long>(entity.ChannelIdsJson).Distinct().ToList();
-        if (channels.Count > 0 && await Repository.Context.Queryable<Entity.Business.ChannelDefinitionEntity>()
-            .CountAsync(u => channels.Contains(u.Id) && u.ApplicationId == applicationId && u.IsDeleted == false) != channels.Count)
-        {
+        if (channels.Count > 0 && await Repository.Context.Queryable<ChannelDefinitionEntity>()
+                .CountAsync(u => channels.Contains(u.Id) && u.ApplicationId == applicationId && u.IsDeleted == false) != channels.Count)
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
         var items = DeserializeList<MailCampaignAttachment>(entity.AttachmentsJson).Select(u => u.ItemId).Distinct().ToList();
-        if (items.Count > 0 && await Repository.Context.Queryable<Entity.Business.Game.GameGoodsEntity>()
-            .Where(u => items.Contains(u.ConfigId) && u.ApplicationId == applicationId && u.IsDeleted == false)
-            .Select(u => u.ConfigId).Distinct().CountAsync() != items.Count)
-        {
+        if (items.Count > 0 && await Repository.Context.Queryable<GameGoodsEntity>()
+                .Where(u => items.Contains(u.ConfigId) && u.ApplicationId == applicationId && u.IsDeleted == false)
+                .Select(u => u.ConfigId).Distinct().CountAsync() != items.Count)
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
     }
 
     /// <summary>
@@ -402,20 +380,14 @@ public class GameMailCampaignService
     private static void ValidateDraftContent(string titlesJson, string attachmentsJson)
     {
         var titles = string.IsNullOrWhiteSpace(titlesJson)
-                         ? new List<MailLocalizedContent>()
-                         : JsonHelper.Deserialize<List<MailLocalizedContent>>(titlesJson);
-        if (titles.Count == 0)
-        {
-            throw BusinessError.Oh(MailCampaignErrorCode.TitleRequired);
-        }
+            ? new List<MailLocalizedContent>()
+            : JsonHelper.Deserialize<List<MailLocalizedContent>>(titlesJson);
+        if (titles.Count == 0) throw BusinessError.Oh(MailCampaignErrorCode.TitleRequired);
 
         if (!string.IsNullOrWhiteSpace(attachmentsJson))
         {
             var attachments = JsonHelper.Deserialize<List<MailCampaignAttachment>>(attachmentsJson);
-            if (attachments.Any(a => a.Amount <= 0))
-            {
-                throw BusinessError.Oh(MailCampaignErrorCode.AttachmentQuantityInvalid);
-            }
+            if (attachments.Any(a => a.Amount <= 0)) throw BusinessError.Oh(MailCampaignErrorCode.AttachmentQuantityInvalid);
         }
     }
 
@@ -432,7 +404,7 @@ public class GameMailCampaignService
             MinLevel = entity.MinLevel,
             MaxLevel = entity.MaxLevel,
             ExpireAttachmentPolicy = entity.ExpireAttachmentPolicy,
-            ExpireTime = entity.ExpireTime,
+            ExpireTime = entity.ExpireTime
         };
     }
 
@@ -452,7 +424,7 @@ public class GameMailCampaignService
             MinLevel = entity.MinLevel,
             MaxLevel = entity.MaxLevel,
             ExpireAttachmentPolicy = entity.ExpireAttachmentPolicy,
-            ExpireTime = entity.ExpireTime,
+            ExpireTime = entity.ExpireTime
         };
     }
 
@@ -472,10 +444,7 @@ public class GameMailCampaignService
     private string GetCurrentOperator()
     {
         var realName = _currentUserContext.RealName;
-        if (!string.IsNullOrWhiteSpace(realName))
-        {
-            return realName;
-        }
+        if (!string.IsNullOrWhiteSpace(realName)) return realName;
 
         return _currentUserContext.Account ?? $"user_{_currentUserContext.UserId}";
     }

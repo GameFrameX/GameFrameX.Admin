@@ -8,13 +8,12 @@ namespace GameFrameX.Application.NoticeCenter.GameRewardTemplateGroup;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameRewardTemplateGroupService
-    : GenericCrudSelectService<Entity.Business.Game.GameRewardTemplateGroupEntity,
+    : GenericCrudSelectService<GameRewardTemplateGroupEntity,
         AddGameRewardTemplateGroupEntityRequest, UpdateGameRewardTemplateGroupEntityRequest,
         GameRewardTemplateGroupResponse, PageGameRewardTemplateGroupEntityRequest>
 {
-
     public GameRewardTemplateGroupService(
-        SqlSugarRepository<Entity.Business.Game.GameRewardTemplateGroupEntity> repository)
+        SqlSugarRepository<GameRewardTemplateGroupEntity> repository)
         : base(repository)
     {
     }
@@ -22,32 +21,31 @@ public class GameRewardTemplateGroupService
     protected override ISugarQueryable<GameRewardTemplateGroupResponse> BuildPageQuery(PageGameRewardTemplateGroupEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u => u.Name.Contains(input.SearchKey.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
-                         .Select<GameRewardTemplateGroupResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u => u.Name.Contains(input.SearchKey.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
+            .Select<GameRewardTemplateGroupResponse>();
     }
+
     [HttpPost(CrudActionRoutes.Select)]
     [ApiDescriptionSettings(Name = "Select")]
     [DisplayName("查询奖励模板分组选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRewardTemplateGroup/select");
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRewardTemplateGroup/select");
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var rows = await Repository.AsQueryable()
-                                   .Where(u => u.ApplicationId == applicationId)
-                                   .Where(u => u.IsDeleted == false)
-                                   .Where(u => u.IsEnabled != false)
-                                   .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => u.Name.Contains(searchKey))
-                                   .OrderBy(u => u.Sort)
-                                   .OrderBy(u => u.Id)
-                                   .Take(pageSize)
-                                   .ToListAsync();
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false)
+            .Where(u => u.IsEnabled != false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => u.Name.Contains(searchKey))
+            .OrderBy(u => u.Sort)
+            .OrderBy(u => u.Id)
+            .Take(pageSize)
+            .ToListAsync();
 
-        return rows.Select(u => new BaseSelectPageResponse { Id = u.Id, Value = u.Name, Label = u.Name, }).ToList();
+        return rows.Select(u => new BaseSelectPageResponse { Id = u.Id, Value = u.Name, Label = u.Name }).ToList();
     }
-
-
 }
 #pragma warning restore CS8602, CS8604, CS8629

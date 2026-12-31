@@ -46,7 +46,7 @@ public class OnlineOverviewQueryService : IAdminApiController
     [HttpPost("snapshot")]
     [ApiDescriptionSettings(Name = "Snapshot")]
     [DisplayName("在线总览快照查询")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineOverviewResponse> SnapshotAsync(OnlineOverviewRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "online-overview-snapshot");
@@ -60,7 +60,7 @@ public class OnlineOverviewQueryService : IAdminApiController
             ReconnectRate = data.ReconnectRate,
             QueueSummaries = data.QueueSummaries,
             ServerTime = data.ServerTime,
-            SnapshotNote = "运行态快照（Online 侧生成，玩家侧口径），非权威状态，请勿缓存",
+            SnapshotNote = "运行态快照（Online 侧生成，玩家侧口径），非权威状态，请勿缓存"
         };
     }
 }

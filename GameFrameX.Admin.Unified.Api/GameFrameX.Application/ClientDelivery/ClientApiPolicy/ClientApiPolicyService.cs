@@ -20,7 +20,7 @@ namespace GameFrameX.Application.ClientDelivery.ClientApiPolicy;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 112)]
 public class ClientApiPolicyService
-    : GenericCrudService<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity,
+    : GenericCrudService<Entity.Business.ClientApiConfig.ClientApiPolicyEntity,
         AddClientApiPolicyRequest, UpdateClientApiPolicyRequest,
         ClientApiPolicyResponse, PageClientApiPolicyRequest>
 {
@@ -29,10 +29,10 @@ public class ClientApiPolicyService
     /// </summary>
     private const long TicketExpireSecondsMax = 30L * 24 * 60 * 60;
 
-    private readonly GameFrameX.Core.Service.User.CurrentUserContext _currentUserContext;
+    private readonly Core.Service.User.CurrentUserContext _currentUserContext;
 
-    public ClientApiPolicyService(SqlSugarRepository<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity> repository,
-                                              GameFrameX.Core.Service.User.CurrentUserContext currentUserContext)
+    public ClientApiPolicyService(SqlSugarRepository<Entity.Business.ClientApiConfig.ClientApiPolicyEntity> repository,
+        Core.Service.User.CurrentUserContext currentUserContext)
         : base(repository)
     {
         _currentUserContext = currentUserContext;
@@ -51,17 +51,14 @@ public class ClientApiPolicyService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/rotate");
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
         var plain = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         entity.SigningKey = SecretCrypto.Encrypt(plain) ?? string.Empty;
         entity.UpdateTime = TimerHelper.UnixTimeSeconds();
         await Repository.AsUpdateable(entity)
-                        .UpdateColumns(e => new { e.SigningKey, e.UpdateTime, })
-                        .ExecuteCommandAsync();
+            .UpdateColumns(e => new { e.SigningKey, e.UpdateTime })
+            .ExecuteCommandAsync();
 
         // 审计：密钥生命周期操作结构化审计行；DB 操作日志管线断链期先落应用日志，管线修复后统一接入
         LogHelper.Info($"[KeyAudit] action=PolicySigningKeyRotate policyId={entity.Id} oldKeyRevoked=immediately operator={_currentUserContext.Account}");
@@ -71,28 +68,31 @@ public class ClientApiPolicyService
     {
         var searchKey = input.SearchKey?.Trim();
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => u.Remark.Contains(searchKey))
-                         .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
-                         .Select<ClientApiPolicyResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u => u.Remark.Contains(searchKey))
+            .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
+            .Select<ClientApiPolicyResponse>();
     }
 
-    protected override Task InsertEntityAsync(GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity entity) => Repository.InsertAsync(entity);
+    protected override Task InsertEntityAsync(Entity.Business.ClientApiConfig.ClientApiPolicyEntity entity)
+    {
+        return Repository.InsertAsync(entity);
+    }
 
-    protected override Task<int> UpdateEntityAsync(IUpdateable<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity> update)
+    protected override Task<int> UpdateEntityAsync(IUpdateable<Entity.Business.ClientApiConfig.ClientApiPolicyEntity> update)
     {
         return update.IncludeVersionedColumns(e => new
-        {
-            e.SigningKey,
-            e.LifetimeMinutes,
-            e.TicketExpireTime,
-            e.EnableKeyAutoCreate,
-            e.EnableReturnHttpManager,
-            e.EnableSandBoxRecharge,
-            e.SignatureRequired,
-            e.DeviceProofRequired,
-            e.RiskPolicy,
-            e.Remark,
-        })
+            {
+                e.SigningKey,
+                e.LifetimeMinutes,
+                e.TicketExpireTime,
+                e.EnableKeyAutoCreate,
+                e.EnableReturnHttpManager,
+                e.EnableSandBoxRecharge,
+                e.SignatureRequired,
+                e.DeviceProofRequired,
+                e.RiskPolicy,
+                e.Remark
+            })
             .ExecuteCommandWithOptLockAsync(true);
     }
 
@@ -111,7 +111,10 @@ public class ClientApiPolicyService
         context.CurrentEntity.SigningKey = ResolveSigningKeyForStorage(input.SigningKey, context.OriginalEntity!.SigningKey);
     }
 
-    protected override void PreparePageResponse(ClientApiPolicyResponse response) => response.SigningKey = SensitiveFieldMask.MaskValue;
+    protected override void PreparePageResponse(ClientApiPolicyResponse response)
+    {
+        response.SigningKey = SensitiveFieldMask.MaskValue;
+    }
 
     /// <summary>
     /// 解析签名密钥最终落库值（+ 组合语义）。
@@ -125,15 +128,11 @@ public class ClientApiPolicyService
         if (SensitiveFieldMask.IsMasked(inputKey) || string.IsNullOrWhiteSpace(inputKey))
         {
             if (string.IsNullOrEmpty(storedKey))
-            {
                 // 新增（无库中原值）或库中为空：空白提交 → 服务端生成 64-hex（CSPRNG 32 字节，与传输签名/会话密钥同源风格）
                 plain = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-            }
             else
-            {
                 // 保留库中原值：明文形态（存量）或密文形态（加密后）均由 Encrypt 幂等处理
                 plain = storedKey;
-            }
         }
         else
         {
@@ -149,12 +148,9 @@ public class ClientApiPolicyService
     private async Task CheckUniqueScopeAsync(long applicationId, long? excludeId)
     {
         var exists = excludeId.HasValue
-                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Id != excludeId.Value)
-                         : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false);
-        if (exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
+            ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Id != excludeId.Value)
+            : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false);
+        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
     }
 
     /// <summary>
@@ -162,21 +158,12 @@ public class ClientApiPolicyService
     /// </summary>
     private static void ValidateTicketExpireTime(long ticketExpireTime)
     {
-        if (ticketExpireTime == 0)
-        {
-            return;
-        }
+        if (ticketExpireTime == 0) return;
 
         var now = TimerHelper.UnixTimeSeconds();
-        if (ticketExpireTime <= now)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (ticketExpireTime <= now) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
-        if (ticketExpireTime > now + TicketExpireSecondsMax)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (ticketExpireTime > now + TicketExpireSecondsMax) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 }
 #pragma warning restore CS8604, CS8629

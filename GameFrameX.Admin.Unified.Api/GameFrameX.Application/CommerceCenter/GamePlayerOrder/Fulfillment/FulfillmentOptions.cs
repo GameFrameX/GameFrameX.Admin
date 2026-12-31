@@ -24,10 +24,7 @@ public sealed class FulfillmentOptions
     public static FulfillmentOptions FromConfiguration(IConfiguration configuration)
     {
         var options = configuration.GetSection(SectionName).Get<FulfillmentOptions>() ?? new FulfillmentOptions();
-        if (string.IsNullOrWhiteSpace(options.HttpSignSecret))
-        {
-            options.HttpSignSecret = configuration[HttpSignSecretEnvironmentVariable]?.Trim() ?? string.Empty;
-        }
+        if (string.IsNullOrWhiteSpace(options.HttpSignSecret)) options.HttpSignSecret = configuration[HttpSignSecretEnvironmentVariable]?.Trim() ?? string.Empty;
 
         return options;
     }
@@ -53,10 +50,7 @@ public sealed class FulfillmentOptions
     public int BackoffFor(int attemptCount)
     {
         var retries = RetrySeconds;
-        if (retries.Length == 0)
-        {
-            return 30;
-        }
+        if (retries.Length == 0) return 30;
 
         return retries[Math.Clamp(Math.Max(0, attemptCount - 1), 0, retries.Length - 1)];
     }

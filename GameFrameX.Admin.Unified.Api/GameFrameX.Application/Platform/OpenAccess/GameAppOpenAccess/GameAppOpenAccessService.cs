@@ -46,34 +46,34 @@ public class GameAppOpenAccessService : IAdminApiController
         var subjectName = input.SubjectName?.Trim() ?? string.Empty;
 
         return await _repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false && u.ApplicationId == applicationId)
-                         .LeftJoin<UserEntity>((u, t) => u.BindUserId == t.Id)
-                         .WhereIF(!string.IsNullOrWhiteSpace(accessKey), (u, t) => u.AccessKey.Contains(accessKey))
-                         .WhereIF(!string.IsNullOrWhiteSpace(scenario), (u, t) => u.Scenario == scenario)
-                         .WhereIF(!string.IsNullOrWhiteSpace(subjectName), (u, t) => u.SubjectName.Contains(subjectName))
-                         .WhereIF(input.IsEnabled.HasValue, (u, t) => u.IsEnabled == input.IsEnabled)
-                         .Select((u, t) => new GameAppOpenAccessResponse
-                         {
-                             Id = u.Id,
-                             BindUserId = u.BindUserId,
-                             Scenario = u.Scenario,
-                             Purpose = u.Purpose,
-                             SubjectName = u.SubjectName,
-                             ScopesJson = u.ScopesJson,
-                             AccessKey = u.AccessKey,
-                             // AccessSecret 故意不映射，保持默认 null（永不输出）
-                             ExpiresTime = u.ExpiresTime,
-                             RevokedTime = u.RevokedTime,
-                             RevokeReason = u.RevokeReason,
-                             IsEnabled = u.IsEnabled,
-                             CreatedTime = u.CreatedTime,
-                             CreatedName = u.CreatedName,
-                             UpdateTime = u.UpdateTime ?? 0,
-                             UpdatedName = u.UpdatedName,
-                             RowVersion = u.RowVersion ?? 0,
-                             BindUserAccount = t.Account ?? string.Empty,
-                             BindUserName = t.RealName ?? string.Empty,
-                         })
-                         .ToPagedListAsync(input.Page, input.PageSize);
+            .LeftJoin<UserEntity>((u, t) => u.BindUserId == t.Id)
+            .WhereIF(!string.IsNullOrWhiteSpace(accessKey), (u, t) => u.AccessKey.Contains(accessKey))
+            .WhereIF(!string.IsNullOrWhiteSpace(scenario), (u, t) => u.Scenario == scenario)
+            .WhereIF(!string.IsNullOrWhiteSpace(subjectName), (u, t) => u.SubjectName.Contains(subjectName))
+            .WhereIF(input.IsEnabled.HasValue, (u, t) => u.IsEnabled == input.IsEnabled)
+            .Select((u, t) => new GameAppOpenAccessResponse
+            {
+                Id = u.Id,
+                BindUserId = u.BindUserId,
+                Scenario = u.Scenario,
+                Purpose = u.Purpose,
+                SubjectName = u.SubjectName,
+                ScopesJson = u.ScopesJson,
+                AccessKey = u.AccessKey,
+                // AccessSecret 故意不映射，保持默认 null（永不输出）
+                ExpiresTime = u.ExpiresTime,
+                RevokedTime = u.RevokedTime,
+                RevokeReason = u.RevokeReason,
+                IsEnabled = u.IsEnabled,
+                CreatedTime = u.CreatedTime,
+                CreatedName = u.CreatedName,
+                UpdateTime = u.UpdateTime ?? 0,
+                UpdatedName = u.UpdatedName,
+                RowVersion = u.RowVersion ?? 0,
+                BindUserAccount = t.Account ?? string.Empty,
+                BindUserName = t.RealName ?? string.Empty
+            })
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -108,7 +108,7 @@ public class GameAppOpenAccessService : IAdminApiController
             ScopesJson = NormalizeScopesJson(scopes),
             AccessKey = accessKey,
             AccessSecret = SecretCrypto.Encrypt(accessSecret) ?? string.Empty,
-            ExpiresTime = input.ExpiresTime,
+            ExpiresTime = input.ExpiresTime
         };
         await _repository.InsertAsync(entity);
 
@@ -117,7 +117,7 @@ public class GameAppOpenAccessService : IAdminApiController
             Id = entity.Id,
             AccessKey = accessKey,
             AccessSecret = accessSecret,
-            ScopesJson = entity.ScopesJson,
+            ScopesJson = entity.ScopesJson
         };
     }
 
@@ -198,10 +198,7 @@ public class GameAppOpenAccessService : IAdminApiController
         var existing = await GetCredentialAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
-        if (existing.RevokedTime != null)
-        {
-            throw BusinessError.Oh(OpenAccessErrorCode.CredentialRevokedEnableForbidden);
-        }
+        if (existing.RevokedTime != null) throw BusinessError.Oh(OpenAccessErrorCode.CredentialRevokedEnableForbidden);
 
         existing.IsEnabled = true;
         existing.RowVersion = input.RowVersion;
@@ -253,7 +250,7 @@ public class GameAppOpenAccessService : IAdminApiController
             Id = existing.Id,
             AccessKey = existing.AccessKey,
             AccessSecret = plainSecret,
-            ScopesJson = existing.ScopesJson,
+            ScopesJson = existing.ScopesJson
         };
     }
 
@@ -288,10 +285,7 @@ public class GameAppOpenAccessService : IAdminApiController
     /// <returns>解析后的 scope 列表。</returns>
     public static List<string> EnsureValidScopes(string scopesJson)
     {
-        if (string.IsNullOrWhiteSpace(scopesJson))
-        {
-            throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
-        }
+        if (string.IsNullOrWhiteSpace(scopesJson)) throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
 
         List<string> scopes;
         try
@@ -303,10 +297,7 @@ public class GameAppOpenAccessService : IAdminApiController
             throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
         }
 
-        if (scopes.Count == 0 || scopes.Any(string.IsNullOrWhiteSpace))
-        {
-            throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
-        }
+        if (scopes.Count == 0 || scopes.Any(string.IsNullOrWhiteSpace)) throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
 
         return scopes;
     }
@@ -328,10 +319,7 @@ public class GameAppOpenAccessService : IAdminApiController
     private async Task EnsureBindUserExistsAsync(long bindUserId)
     {
         var exists = await _userRepository.AsQueryable().AnyAsync(u => u.Id == bindUserId);
-        if (!exists)
-        {
-            throw BusinessError.Oh(OpenAccessErrorCode.BoundUserNotFoundOrNotOwned);
-        }
+        if (!exists) throw BusinessError.Oh(OpenAccessErrorCode.BoundUserNotFoundOrNotOwned);
     }
 
     /// <summary>
@@ -342,10 +330,7 @@ public class GameAppOpenAccessService : IAdminApiController
     private async Task<GameAppOpenAccessEntity> GetCredentialAsync(long id)
     {
         var entity = await _repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == id);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         return entity;
     }

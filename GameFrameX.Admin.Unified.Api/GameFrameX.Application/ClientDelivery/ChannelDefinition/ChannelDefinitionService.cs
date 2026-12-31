@@ -30,10 +30,7 @@ public class ChannelDefinitionService
     }
 
     /// <inheritdoc />
-    protected override ChannelScopeEnum ManagedScope
-    {
-        get { return ChannelScopeEnum.Business; }
-    }
+    protected override ChannelScopeEnum ManagedScope => ChannelScopeEnum.Business;
 
     /// <inheritdoc />
     protected override Task<bool> IsPackageReferencedAsync(long channelId)

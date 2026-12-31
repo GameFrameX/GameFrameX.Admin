@@ -8,7 +8,7 @@ public class OnlinePlayerTimelineQueryResultResponse
     /// <summary>
     /// 事件行（Online 事件信封原值）。
     /// </summary>
-    public List<OnlinePlayerTimelineEntryResponse> Events { get; set; } = new List<OnlinePlayerTimelineEntryResponse>();
+    public List<OnlinePlayerTimelineEntryResponse> Events { get; set; } = new();
 
     /// <summary>
     /// 下一页游标（null = 没有更多）。

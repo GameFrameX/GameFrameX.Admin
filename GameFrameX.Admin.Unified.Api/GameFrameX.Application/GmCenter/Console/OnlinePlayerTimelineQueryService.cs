@@ -43,7 +43,7 @@ public class OnlinePlayerTimelineQueryService : IAdminApiController
     [HttpPost("query")]
     [ApiDescriptionSettings(Name = "Query")]
     [DisplayName("玩家时间线查询")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<OnlinePlayerTimelineResponse> QueryAsync(OnlinePlayerTimelineRequest input)
     {
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, $"player-timeline:{input.PlayerId}");
@@ -54,7 +54,7 @@ public class OnlinePlayerTimelineQueryService : IAdminApiController
             StartTime = input.StartTime,
             EndTime = input.EndTime,
             Cursor = input.Cursor,
-            PageSize = input.PageSize,
+            PageSize = input.PageSize
         }, scope);
 
         return new OnlinePlayerTimelineResponse
@@ -62,7 +62,7 @@ public class OnlinePlayerTimelineQueryService : IAdminApiController
             PlayerId = input.PlayerId,
             Events = data.Events,
             NextCursor = data.NextCursor,
-            HasMore = data.HasMore,
+            HasMore = data.HasMore
         };
     }
 }

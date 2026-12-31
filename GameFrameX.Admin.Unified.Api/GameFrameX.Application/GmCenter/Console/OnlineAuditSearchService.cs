@@ -64,10 +64,10 @@ public class OnlineAuditSearchService : IAdminApiController
     [HttpPost("page")]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("统一审计检索分页")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<PageOnlineAuditSearchResponse> PageAsync(PageOnlineAuditSearchRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(_operationLogRepository.Context, "api/onlineAuditSearch/page");
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(_operationLogRepository.Context, "api/onlineAuditSearch/page");
         var cursor = ResolveCursor(input.Cursor);
         var cursorSeconds = cursor?.Time;
 
@@ -88,7 +88,7 @@ public class OnlineAuditSearchService : IAdminApiController
         {
             Items = page,
             NextCursor = nextCursor,
-            HasMore = nextCursor != null,
+            HasMore = nextCursor != null
         };
     }
 
@@ -96,25 +96,28 @@ public class OnlineAuditSearchService : IAdminApiController
     /// 复合游标携带秒值和同秒续读键，兼容历史纯秒游标。
     /// </summary>
     private sealed record SearchCursor(long Time, string? Key);
+
     private static SearchCursor? ResolveCursor(string? cursor)
     {
-        if (string.IsNullOrWhiteSpace(cursor)) { return null; }
+        if (string.IsNullOrWhiteSpace(cursor)) return null;
         var parts = cursor.Split(':', 2);
-        if (!long.TryParse(parts[0], out var time) || parts.Length == 2 && parts[1].Length == 0)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+        if (!long.TryParse(parts[0], out var time) || (parts.Length == 2 && parts[1].Length == 0)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         if (parts.Length == 2)
         {
             var key = parts[1];
             if (key.Length < 2 || !"ABCD".Contains(key[0])
-                || key[0] != 'B' && (key.Length != 21 || !long.TryParse(key.AsSpan(1), out var id) || id.ToString("D20") != key[1..]))
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+                               || (key[0] != 'B' && (key.Length != 21 || !long.TryParse(key.AsSpan(1), out var id) || id.ToString("D20") != key[1..])))
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
+
         return new SearchCursor(time, parts.Length == 2 ? parts[1] : null);
     }
 
-    private static bool IsAfter(OnlineAuditSearchEntryResponse entry, SearchCursor? cursor) =>
-        cursor == null || entry.OccurredAt < cursor.Time
-        || entry.OccurredAt == cursor.Time && cursor.Key != null && string.CompareOrdinal(entry.SortKey, cursor.Key) > 0;
+    private static bool IsAfter(OnlineAuditSearchEntryResponse entry, SearchCursor? cursor)
+    {
+        return cursor == null || entry.OccurredAt < cursor.Time
+                              || (entry.OccurredAt == cursor.Time && cursor.Key != null && string.CompareOrdinal(entry.SortKey, cursor.Key) > 0);
+    }
 
     /// <summary>
     /// A 来源：Admin 操作日志。时间窗 / 操作者账号 / 目标值出现（RequestParam LIKE 预筛）SQL 下推，
@@ -126,7 +129,7 @@ public class OnlineAuditSearchService : IAdminApiController
         var candidates = await _operationLogRepository.Context.Queryable<LogOperationEntity>()
             .Where(row => row.ApplicationId == applicationId && row.EventScope == "Application" && row.IsDeleted == false)
             .Select(row => row.SourceModule).Distinct().ToListAsync();
-        var modules = await GameFrameX.Core.Service.Application.MixedScopeReadGuard.ReadableSourcesAsync(_operationLogRepository.Context, applicationId, candidates);
+        var modules = await Core.Service.Application.MixedScopeReadGuard.ReadableSourcesAsync(_operationLogRepository.Context, applicationId, candidates);
         var query = _operationLogRepository.Context.Queryable<LogOperationEntity>()
             .Where(AuditActorVisibility.For<LogOperationEntity>(_operationLogRepository.Context, new CurrentUserContext(new HttpContextAccessor())))
             .Where(row => row.ApplicationId == applicationId && row.EventScope == "Application" && row.IsDeleted == false)
@@ -138,12 +141,12 @@ public class OnlineAuditSearchService : IAdminApiController
         where T : LogOperationFields, new()
     {
         var filtered = query
-                         .WhereIF(input.StartTime.HasValue, u => (u.LogDateTime ?? u.CreatedTime) >= input.StartTime.Value)
-                         .WhereIF(input.EndTime.HasValue, u => (u.LogDateTime ?? u.CreatedTime) <= input.EndTime.Value)
-                         .WhereIF(cursorSeconds.HasValue, u => (u.LogDateTime ?? u.CreatedTime) <= cursorSeconds.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => (u.RequestParam ?? string.Empty).Contains(input.TargetPlayerId))
-                         .OrderByDescending(u => u.LogDateTime ?? u.CreatedTime)
-                         .OrderBy(u => u.Id);
+            .WhereIF(input.StartTime.HasValue, u => (u.LogDateTime ?? u.CreatedTime) >= input.StartTime.Value)
+            .WhereIF(input.EndTime.HasValue, u => (u.LogDateTime ?? u.CreatedTime) <= input.EndTime.Value)
+            .WhereIF(cursorSeconds.HasValue, u => (u.LogDateTime ?? u.CreatedTime) <= cursorSeconds.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => (u.RequestParam ?? string.Empty).Contains(input.TargetPlayerId))
+            .OrderByDescending(u => u.LogDateTime ?? u.CreatedTime)
+            .OrderBy(u => u.Id);
         return await ScanAsync(filtered, OnlineAuditSourceMap.FromAdminOperation, input, 'A',
             (q, time, id) => q.Where(row => (row.LogDateTime ?? row.CreatedTime) < time || ((row.LogDateTime ?? row.CreatedTime) == time && row.Id > id)));
     }
@@ -157,10 +160,8 @@ public class OnlineAuditSearchService : IAdminApiController
     private async Task<List<OnlineAuditSearchEntryResponse>> QueryOnlineAuditEventSourceAsync(PageOnlineAuditSearchRequest input, long? cursorSeconds, List<OnlineAuditSearchEntryResponse> local)
     {
         if (!input.ServerId.HasValue)
-        {
             // 作用域未锚定：本地两来源仍全量检索，本来源静默跳过（非错误）。
             return new List<OnlineAuditSearchEntryResponse>();
-        }
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId.Value, "audit-search");
         var mapped = new List<OnlineAuditSearchEntryResponse>();
@@ -177,26 +178,28 @@ public class OnlineAuditSearchService : IAdminApiController
                 StartTime = input.StartTime,
                 EndTime = ResolveOnlineWindowEnd(input.EndTime, cursorSeconds),
                 Cursor = remoteCursor,
-                PageSize = input.PageSize + 1,
+                PageSize = input.PageSize + 1
             }, scope);
 
             foreach (var entry in data.Items.Select(OnlineAuditSourceMap.FromOnlineAuditEvent))
             {
                 entry.ServerId = input.ServerId;
-                if (IsAfter(entry, cursor) && MatchesFilters(entry, input)) { mapped.Add(entry); }
+                if (IsAfter(entry, cursor) && MatchesFilters(entry, input)) mapped.Add(entry);
             }
+
             mapped = mapped.OrderByDescending(entry => entry.OccurredAt).ThenBy(entry => entry.SortKey, StringComparer.Ordinal)
                 .DistinctBy(entry => entry.SortKey).Take(input.PageSize + 1).ToList();
-            if (!data.HasMore) { break; }
+            if (!data.HasMore) break;
             if (data.DescendingTime && data.Items.Count > 0)
             {
                 var window = local.Concat(mapped).OrderByDescending(entry => entry.OccurredAt).Take(input.PageSize + 1).ToList();
-                if (window.Count > input.PageSize && data.Items[^1].OccurredAt < window[^1].OccurredAt) { break; }
+                if (window.Count > input.PageSize && data.Items[^1].OccurredAt < window[^1].OccurredAt) break;
             }
+
             remoteCursor = data.NextCursor;
-            if (string.IsNullOrEmpty(remoteCursor) || !visited.Add(remoteCursor))
-                { throw new InvalidDataException("在线审计来源返回无效游标"); }
+            if (string.IsNullOrEmpty(remoteCursor) || !visited.Add(remoteCursor)) throw new InvalidDataException("在线审计来源返回无效游标");
         } while (true);
+
         return mapped;
     }
 
@@ -206,16 +209,10 @@ public class OnlineAuditSearchService : IAdminApiController
     /// </summary>
     private static long? ResolveOnlineWindowEnd(long? endTime, long? cursorSeconds)
     {
-        if (!cursorSeconds.HasValue)
-        {
-            return endTime;
-        }
+        if (!cursorSeconds.HasValue) return endTime;
 
         var cursorTime = cursorSeconds.Value;
-        if (!endTime.HasValue)
-        {
-            return cursorTime;
-        }
+        if (!endTime.HasValue) return cursorTime;
 
         return Math.Min(endTime.Value, cursorTime);
     }
@@ -228,23 +225,23 @@ public class OnlineAuditSearchService : IAdminApiController
         var canReadPenalties = await OperationsReadAuthorization.CanReadAsync(_penaltyRepository.Context, applicationId, "api/gamePenalty/page");
         var canReadRollouts = await OperationsReadAuthorization.CanReadAsync(_rolloutRepository.Context, applicationId, "api/gameOnlineConfigRollout/page");
         var penalties = _penaltyRepository.AsQueryable()
-                          .Where(u => canReadPenalties && u.ApplicationId == applicationId && u.IsDeleted == false)
-                          .WhereIF(input.ServerId.HasValue, u => u.AreaId == input.ServerId.Value)
-                          .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => u.TargetId == input.TargetPlayerId)
-                          .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= input.StartTime.Value)
-                          .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= input.EndTime.Value)
-                          .WhereIF(cursorSeconds.HasValue, u => u.CreatedTime <= cursorSeconds.Value)
-                          .OrderByDescending(u => u.CreatedTime)
-                          .OrderBy(u => u.Id);
+            .Where(u => canReadPenalties && u.ApplicationId == applicationId && u.IsDeleted == false)
+            .WhereIF(input.ServerId.HasValue, u => u.AreaId == input.ServerId.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.TargetPlayerId), u => u.TargetId == input.TargetPlayerId)
+            .WhereIF(input.StartTime.HasValue, u => u.CreatedTime >= input.StartTime.Value)
+            .WhereIF(input.EndTime.HasValue, u => u.CreatedTime <= input.EndTime.Value)
+            .WhereIF(cursorSeconds.HasValue, u => u.CreatedTime <= cursorSeconds.Value)
+            .OrderByDescending(u => u.CreatedTime)
+            .OrderBy(u => u.Id);
 
-        var rollouts = GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(_rolloutRepository.AsQueryable(), applicationId)
-                         .Where(u => canReadRollouts)
-                         .WhereIF(input.ServerId.HasValue, u => u.ServerId == input.ServerId.Value)
-                         .WhereIF(input.StartTime.HasValue, u => u.PublishedTime >= input.StartTime.Value)
-                         .WhereIF(input.EndTime.HasValue, u => u.PublishedTime <= input.EndTime.Value)
-                         .WhereIF(cursorSeconds.HasValue, u => u.PublishedTime <= cursorSeconds.Value)
-                         .OrderByDescending(u => u.PublishedTime)
-                         .OrderBy(u => u.Id);
+        var rollouts = Core.Service.Application.ApplicationReadQuery.Apply(_rolloutRepository.AsQueryable(), applicationId)
+            .Where(u => canReadRollouts)
+            .WhereIF(input.ServerId.HasValue, u => u.ServerId == input.ServerId.Value)
+            .WhereIF(input.StartTime.HasValue, u => u.PublishedTime >= input.StartTime.Value)
+            .WhereIF(input.EndTime.HasValue, u => u.PublishedTime <= input.EndTime.Value)
+            .WhereIF(cursorSeconds.HasValue, u => u.PublishedTime <= cursorSeconds.Value)
+            .OrderByDescending(u => u.PublishedTime)
+            .OrderBy(u => u.Id);
 
         var entries = await ScanAsync(penalties, OnlineAuditSourceMap.FromPenaltyRecord, input, 'C',
             (q, time, id) => q.Where(row => row.CreatedTime < time || (row.CreatedTime == time && row.Id > id)));
@@ -268,14 +265,16 @@ public class OnlineAuditSearchService : IAdminApiController
                 : source > cursor.Key[0] ? long.MinValue : long.Parse(cursor.Key[1..]);
             batch = after(batch, cursor.Time, id);
         }
+
         while (matches.Count <= input.PageSize)
         {
             var rows = await batch.Take(size).ToListAsync();
             matches.AddRange(rows.Select(map).Where(entry => IsAfter(entry, cursor) && MatchesFilters(entry, input)));
-            if (rows.Count < size) { break; }
+            if (rows.Count < size) break;
             var last = map(rows[^1]);
             batch = after(query.Clone(), last.OccurredAt, long.Parse(last.SortKey[1..]));
         }
+
         return matches;
     }
 
@@ -285,25 +284,13 @@ public class OnlineAuditSearchService : IAdminApiController
     /// </summary>
     private static bool MatchesFilters(OnlineAuditSearchEntryResponse entry, PageOnlineAuditSearchRequest input)
     {
-        if (!string.IsNullOrWhiteSpace(input.Operator) && !entry.OperatorIdentifier.Contains(input.Operator, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
+        if (!string.IsNullOrWhiteSpace(input.Operator) && !entry.OperatorIdentifier.Contains(input.Operator, StringComparison.OrdinalIgnoreCase)) return false;
 
-        if (!string.IsNullOrWhiteSpace(input.TargetPlayerId) && !string.Equals(entry.TargetPlayerIdentifier, input.TargetPlayerId, StringComparison.Ordinal))
-        {
-            return false;
-        }
+        if (!string.IsNullOrWhiteSpace(input.TargetPlayerId) && !string.Equals(entry.TargetPlayerIdentifier, input.TargetPlayerId, StringComparison.Ordinal)) return false;
 
-        if (input.ServerId.HasValue && entry.ServerId != input.ServerId.Value)
-        {
-            return false;
-        }
+        if (input.ServerId.HasValue && entry.ServerId != input.ServerId.Value) return false;
 
-        if (!string.IsNullOrWhiteSpace(input.CommandKind) && !entry.CommandType.Contains(input.CommandKind, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
+        if (!string.IsNullOrWhiteSpace(input.CommandKind) && !entry.CommandType.Contains(input.CommandKind, StringComparison.OrdinalIgnoreCase)) return false;
 
         return true;
     }

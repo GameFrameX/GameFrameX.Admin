@@ -18,27 +18,15 @@ public static class SystemEmailDispatcher
     /// 按指定 Provider 配置发送邮件，返回渠道发送结果。
     /// <para>通过 <see cref="EmailSenderRegistry"/> 解析 <see cref="GameFrameX.Entity.System.SystemEmailProviderEntity.Provider"/> 字段并委托对应 <see cref="IEmailSender"/> 实现。</para>
     /// </summary>
-    public static async Task<EmailSendResult> SendAsync(GameFrameX.Entity.System.SystemEmailProviderEntity provider, string receiverEmail, string subject, string body)
+    public static async Task<EmailSendResult> SendAsync(SystemEmailProviderEntity provider, string receiverEmail, string subject, string body)
     {
-        if (provider == null)
-        {
-            throw new InvalidOperationException("平台系统邮件 Provider 配置为空");
-        }
+        if (provider == null) throw new InvalidOperationException("平台系统邮件 Provider 配置为空");
 
-        if (string.IsNullOrWhiteSpace(receiverEmail))
-        {
-            throw new InvalidOperationException("收件人邮箱不能为空");
-        }
+        if (string.IsNullOrWhiteSpace(receiverEmail)) throw new InvalidOperationException("收件人邮箱不能为空");
 
-        if (string.IsNullOrWhiteSpace(provider.Provider))
-        {
-            throw new InvalidOperationException("平台系统邮件 Provider 类型不能为空");
-        }
+        if (string.IsNullOrWhiteSpace(provider.Provider)) throw new InvalidOperationException("平台系统邮件 Provider 类型不能为空");
 
-        if (!EmailSenderRegistry.TryGet(provider.Provider, out var sender))
-        {
-            throw new InvalidOperationException($"未注册的邮件 Provider：{provider.Provider}");
-        }
+        if (!EmailSenderRegistry.TryGet(provider.Provider, out var sender)) throw new InvalidOperationException($"未注册的邮件 Provider：{provider.Provider}");
 
         var options = BuildOptions(provider, receiverEmail, subject, body);
         return await sender.SendAsync(options);
@@ -48,7 +36,7 @@ public static class SystemEmailDispatcher
     /// 把 <see cref="GameFrameX.Entity.System.SystemEmailProviderEntity"/> 映射为 <see cref="EmailSendOptions"/>，按渠道字段屏蔽差异。
     /// 凭证列在此解密（收口点，见类注释）。
     /// </summary>
-    private static EmailSendOptions BuildOptions(GameFrameX.Entity.System.SystemEmailProviderEntity provider, string receiverEmail, string subject, string body)
+    private static EmailSendOptions BuildOptions(SystemEmailProviderEntity provider, string receiverEmail, string subject, string body)
     {
         return new EmailSendOptions
         {
@@ -66,7 +54,7 @@ public static class SystemEmailDispatcher
             SmtpEnableSsl = provider.EnableSsl,
             SmtpUseDefaultCredentials = provider.UseDefaultCredentials,
             SmtpUserName = SecretCrypto.Decrypt(provider.UserName),
-            SmtpPassword = SecretCrypto.Decrypt(provider.Password),
+            SmtpPassword = SecretCrypto.Decrypt(provider.Password)
         };
     }
 }

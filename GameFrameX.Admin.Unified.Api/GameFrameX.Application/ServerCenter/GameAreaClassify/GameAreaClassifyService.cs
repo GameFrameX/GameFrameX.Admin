@@ -8,13 +8,12 @@ namespace GameFrameX.Application.ServerCenter.GameAreaClassify;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameAreaClassifyService
-    : GenericCrudSelectService<Entity.Business.Game.GameAreaClassifyEntity,
+    : GenericCrudSelectService<GameAreaClassifyEntity,
         AddGameAreaClassifyEntityRequest, UpdateGameAreaClassifyEntityRequest,
         GameAreaClassifyResponse, PageGameAreaClassifyEntityRequest>
 {
-
     public GameAreaClassifyService(
-        SqlSugarRepository<Entity.Business.Game.GameAreaClassifyEntity> repository)
+        SqlSugarRepository<GameAreaClassifyEntity> repository)
         : base(repository)
     {
     }
@@ -22,8 +21,8 @@ public class GameAreaClassifyService
     protected override ISugarQueryable<GameAreaClassifyResponse> BuildPageQuery(PageGameAreaClassifyEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .Select<GameAreaClassifyResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .Select<GameAreaClassifyResponse>();
     }
 
     /// <summary>
@@ -34,10 +33,7 @@ public class GameAreaClassifyService
     {
         var existing = context.OriginalEntity!;
 
-        if (string.IsNullOrWhiteSpace(input.DockerPassword))
-        {
-            input.DockerPassword = existing.DockerPassword;
-        }
+        if (string.IsNullOrWhiteSpace(input.DockerPassword)) input.DockerPassword = existing.DockerPassword;
         return Task.CompletedTask;
     }
 }

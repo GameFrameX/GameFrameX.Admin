@@ -5,7 +5,6 @@
 /// </summary>
 public class UpdateGameRedeemCodeEntityRequest : BaseUpdateRequest
 {
-
     /// <summary>
     /// 描述
     /// </summary>

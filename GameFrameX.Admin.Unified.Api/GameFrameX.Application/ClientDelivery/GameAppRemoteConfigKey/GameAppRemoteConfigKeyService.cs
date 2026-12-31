@@ -9,7 +9,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfigKey;
 [ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigKeyEntity, AddGameAppRemoteConfigKeyRequest, UpdateGameAppRemoteConfigKeyRequest, GameAppRemoteConfigKeyResponse, PageGameAppRemoteConfigKeyRequest>
 {
-    private static readonly string[] AllowedValueTypes = { "string", "bool", "long", };
+    private static readonly string[] AllowedValueTypes = { "string", "bool", "long" };
 
     public GameAppRemoteConfigKeyService(SqlSugarRepository<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigKeyEntity> repository) : base(repository)
     {
@@ -26,11 +26,11 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
         var isEnabled = input.IsEnabled.GetValueOrDefault();
 
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrEmpty(keyName), x => x.KeyName.Contains(keyName))
-                         .WhereIF(!string.IsNullOrEmpty(displayName), x => x.DisplayName.Contains(displayName))
-                         .WhereIF(!string.IsNullOrEmpty(input.ValueType), x => x.ValueType == valueType)
-                         .WhereIF(input.IsEnabled.HasValue, x => x.IsEnabled == isEnabled)
-                         .Select<GameAppRemoteConfigKeyResponse>();
+            .WhereIF(!string.IsNullOrEmpty(keyName), x => x.KeyName.Contains(keyName))
+            .WhereIF(!string.IsNullOrEmpty(displayName), x => x.DisplayName.Contains(displayName))
+            .WhereIF(!string.IsNullOrEmpty(input.ValueType), x => x.ValueType == valueType)
+            .WhereIF(input.IsEnabled.HasValue, x => x.IsEnabled == isEnabled)
+            .Select<GameAppRemoteConfigKeyResponse>();
     }
 
     /// <summary>
@@ -44,13 +44,10 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
         input.ValueType = NormalizeValueType(input.ValueType);
 
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
-                                     .Where(x => x.ApplicationId == applicationId)
-                                     .Where(x => x.KeyName == keyName)
-                                     .AnyAsync();
-        if (exists)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
-        }
+            .Where(x => x.ApplicationId == applicationId)
+            .Where(x => x.KeyName == keyName)
+            .AnyAsync();
+        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
     }
 
     /// <summary>
@@ -65,38 +62,23 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
 
         var current = context.OriginalEntity!;
 
-        if (!string.Equals(current.KeyName, input.KeyName, StringComparison.Ordinal))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.MetadataKeyImmutable);
-        }
+        if (!string.Equals(current.KeyName, input.KeyName, StringComparison.Ordinal)) throw BusinessError.Oh(PlatformConfigErrorCode.MetadataKeyImmutable);
 
-        if (!string.Equals(current.ValueType, input.ValueType, StringComparison.OrdinalIgnoreCase))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.MetadataTypeImmutable);
-        }
+        if (!string.Equals(current.ValueType, input.ValueType, StringComparison.OrdinalIgnoreCase)) throw BusinessError.Oh(PlatformConfigErrorCode.MetadataTypeImmutable);
 
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
-                                     .Where(x => x.ApplicationId == applicationId)
-                                     .Where(x => x.KeyName == keyName && x.Id != input.Id)
-                                     .AnyAsync();
-        if (exists)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
-        }
+            .Where(x => x.ApplicationId == applicationId)
+            .Where(x => x.KeyName == keyName && x.Id != input.Id)
+            .AnyAsync();
+        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
     }
 
     private static string NormalizeValueType(string? valueType)
     {
         var normalized = valueType?.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(normalized))
-        {
-            normalized = "string";
-        }
+        if (string.IsNullOrEmpty(normalized)) normalized = "string";
 
-        if (!AllowedValueTypes.Contains(normalized))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.ValueTypeUnsupported);
-        }
+        if (!AllowedValueTypes.Contains(normalized)) throw BusinessError.Oh(PlatformConfigErrorCode.ValueTypeUnsupported);
 
         return normalized;
     }

@@ -53,7 +53,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -81,7 +81,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -109,7 +109,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -137,7 +137,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -165,7 +165,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -193,7 +193,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -221,7 +221,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -249,7 +249,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -277,7 +277,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -305,7 +305,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             // ---- 三个既有运营域页面的 dispatchOnline 按钮（增量，集中本文件）----
             new()
@@ -334,7 +334,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -362,7 +362,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -390,7 +390,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -418,7 +418,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -446,7 +446,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -474,7 +474,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -502,7 +502,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -531,7 +531,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -560,7 +560,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -588,7 +588,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -616,7 +616,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1783612800,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             // ---- 控制台三页面（在线总览 / 玩家时间线 / 统一审计检索）----
             new()
@@ -646,7 +646,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -674,7 +674,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -702,7 +702,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -733,7 +733,7 @@ public partial class GlobalMenuSeedData
                 // 高危命令台：与 onlinePlayerTimeline:execute（OnlineControlledCommandService.ExecuteAsync）同口径，仅管理员角色。
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -761,7 +761,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -789,7 +789,7 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -819,7 +819,7 @@ public partial class GlobalMenuSeedData
                 // 高危：仅管理员角色可见可执行（与资产人工发放/撤销按钮口径一致）；既有处罚/资产操作经各自页面端点直调，不经本按钮。
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -847,8 +847,8 @@ public partial class GlobalMenuSeedData
                 UpdateTime = 1789257600,
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
-                IsDeleted = false,
-            },
+                IsDeleted = false
+            }
         };
     }
 }

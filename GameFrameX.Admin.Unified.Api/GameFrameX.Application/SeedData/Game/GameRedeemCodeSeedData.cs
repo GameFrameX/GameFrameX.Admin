@@ -23,8 +23,8 @@ public class GameRedeemCodeSeedData : ISqlSugarEntitySeedData<GameRedeemCodeEnti
                 Id = GameBusinessSeedIds.GoodsId,
                 ItemId = GameBusinessSeedIds.GoodsConfigId,
                 Count = 1,
-                Star = 0,
-            },
+                Star = 0
+            }
         }, JsonSerializerOptionsProvider.Embedded);
 
         var records = new List<GameRedeemCodeEntity>
@@ -46,8 +46,8 @@ public class GameRedeemCodeSeedData : ISqlSugarEntitySeedData<GameRedeemCodeEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.RedeemCodeId,
-            },
+                Id = GameBusinessSeedIds.RedeemCodeId
+            }
         };
 
         return records;

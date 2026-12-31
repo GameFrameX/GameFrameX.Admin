@@ -27,13 +27,12 @@ public sealed class GamePlayerOrderFulfillmentReconciliationService
         var paidOrders = await _db.Queryable<GamePlayerOrderEntity>()
             .Where(order => order.Status == GamePlayerOrderStatusEnum.NotShipped && order.OrderId != null && order.OrderId != ""
                             && !SqlFunc.Subqueryable<GamePlayerOrderFulfillmentEntity>().Where(ledger => ledger.ApplicationId == order.ApplicationId
-                                && ledger.OrderId == order.Id && ledger.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase).Any())
+                                                                                                         && ledger.OrderId == order.Id && ledger.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase).Any())
             .OrderBy(order => order.Id)
             .Take(limit)
             .ToListAsync();
         var repaired = 0;
         foreach (var order in paidOrders)
-        {
             try
             {
                 await _intents.EnsurePurchaseIntentAsync(order);
@@ -43,7 +42,6 @@ public sealed class GamePlayerOrderFulfillmentReconciliationService
             {
                 // 无法建意图的订单不重试：它会在账本页之外由订单侧的未发货状态暴露给运营。
             }
-        }
 
         return repaired;
     }
@@ -54,7 +52,7 @@ public sealed class GamePlayerOrderFulfillmentReconciliationService
         var threshold = _clock.GetUtcNow().ToUnixTimeSeconds() - olderThanSeconds;
         return await _db.Queryable<GamePlayerOrderFulfillmentEntity>()
             .Where(ledger => (ledger.Status == GamePlayerOrderFulfillmentStatusEnum.Pending || ledger.Status == GamePlayerOrderFulfillmentStatusEnum.InFlight
-                              || ledger.Status == GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt)
+                                                                                            || ledger.Status == GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt)
                              && ledger.FirstAttemptAt != 0 && ledger.FirstAttemptAt <= threshold)
             .CountAsync();
     }

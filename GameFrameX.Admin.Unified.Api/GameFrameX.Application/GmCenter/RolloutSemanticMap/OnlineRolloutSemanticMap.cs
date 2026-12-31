@@ -41,7 +41,7 @@ public static class OnlineRolloutSemanticMap
     {
         "activeDays",
         "retentionDays",
-        "totalPaymentAmount",
+        "totalPaymentAmount"
     };
 
     /// <summary>
@@ -51,6 +51,6 @@ public static class OnlineRolloutSemanticMap
     {
         "gte",
         "lte",
-        "eq",
+        "eq"
     };
 }

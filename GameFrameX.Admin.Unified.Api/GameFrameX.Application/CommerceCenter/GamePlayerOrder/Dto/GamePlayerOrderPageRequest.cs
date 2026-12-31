@@ -76,5 +76,4 @@ public class GamePlayerOrderPageRequest : BaseAreaPageRequest
     /// 所属账号
     /// </summary>
     public string AccountId { get; set; } = null!;
-
 }

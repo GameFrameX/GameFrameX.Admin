@@ -36,8 +36,8 @@ public class GameAppReleaseVersionSeedData : ISqlSugarEntitySeedData<GameAppRele
                 UpdatedName = "超级管理员",
                 Title = "更新标题",
                 IsDeleted = false,
-                Id = 31858563436357,
-            },
+                Id = 31858563436357
+            }
         };
 
         #region 处理 JsonIgnore 的Property

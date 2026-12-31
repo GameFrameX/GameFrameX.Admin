@@ -12,9 +12,9 @@ namespace GameFrameX.Application.ServerCenter.GameArea;
 /// 游戏区服服务
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
-public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.GameAreaEntity, AddGameAreaEntityRequest, UpdateGameAreaEntityRequest, GameAreaResponse, PageGameAreaEntityRequest>
+public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameAreaEntityRequest, UpdateGameAreaEntityRequest, GameAreaResponse, PageGameAreaEntityRequest>
 {
-    private readonly SqlSugarRepository<Entity.Business.Game.GameAreaClassifyEntity> _classifyRepository;
+    private readonly SqlSugarRepository<GameAreaClassifyEntity> _classifyRepository;
     private readonly HttpClient _httpClient;
 
     /// <summary>
@@ -23,7 +23,7 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// <param name="repository"></param>
     /// <param name="classifyRepository"></param>
     /// <param name="httpClient"></param>
-    public GameAreaService(SqlSugarRepository<Entity.Business.Game.GameAreaEntity> repository, SqlSugarRepository<Entity.Business.Game.GameAreaClassifyEntity> classifyRepository, HttpClient httpClient) : base(repository)
+    public GameAreaService(SqlSugarRepository<GameAreaEntity> repository, SqlSugarRepository<GameAreaClassifyEntity> classifyRepository, HttpClient httpClient) : base(repository)
     {
         _classifyRepository = classifyRepository;
         _httpClient = httpClient;
@@ -40,60 +40,60 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
         // 注意：Filter(null, true) 必须放在 LeftJoin 之后——SqlSugar 的 Filter 状态不随 join 链传递，
         // 放 join 前会被 join 重置（实测禁用行被 ISafeEnabledFilter 过滤），放 join 后才对整个查询生效。
         return Repository.AsQueryable()
-                         .Filter(null, true)
-                         .Where(u => u.IsDeleted == false)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .WhereIF(input.IsDefault.HasValue, u => u.IsDefault == input.IsDefault.Value)
-                         .WhereIF(input.IsRecommend.HasValue, u => u.IsRecommend == input.IsRecommend.Value)
-                         .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
-                         .WhereIF(input.Language.HasValue, u => u.Language == input.Language.Value)
-                         // ：分類名改用子查询取值。原 LeftJoin 形态下 SqlSugar 的 Filter/ClearFilter 均不生效
-                         //（join 查询不吃 queryable 级过滤器开关，实测禁用行被 ISafeEnabledFilter 隐藏），
-                         // 改单表 + SqlFunc.Subqueryable 后 Filter(null, true) 才能对主查询生效。
-                         .Select(u => new GameAreaResponse
-                         {
-                             Id = u.Id,
-                             // 乐观锁版本必须下发：编辑回传缺 RowVersion 会让乐观锁以 null 参数比较（Postgres bigint = text）500
-                             RowVersion = u.RowVersion,
-                             Name = u.Name,
-                             Description = u.Description,
-                             IsDefault = u.IsDefault,
-                             IsRecommend = u.IsRecommend,
-                             ClassifyId = u.ClassifyId,
-                             ClassifyIdName = SqlFunc.Subqueryable<Entity.Business.Game.GameAreaClassifyEntity>().Where(classifyid => classifyid.Id == u.ClassifyId && classifyid.ApplicationId == u.ApplicationId && classifyid.IsDeleted == false).Select(classifyid => classifyid.Name),
-                             IsEnabled = u.IsEnabled,
-                             ServerStatus = u.ServerStatus,
-                             MergedIntoServerId = u.MergedIntoServerId,
-                             HttpManageUrl = u.HttpManageUrl,
-                             TcpSocketUrl = u.TcpSocketUrl,
-                             WebSocketUrl = u.WebSocketUrl,
-                             Capacity = u.Capacity,
-                             CurrentLoad = u.CurrentLoad,
-                             CreationTime = u.CreationTime,
-                             LastMaintenanceTime = u.LastMaintenanceTime,
-                             ServerVersion = u.ServerVersion,
-                             ServerContainerId = u.ServerContainerId,
-                             ServerType = u.ServerType,
-                             Language = u.Language,
-                             AllowedPlayerProfile = u.AllowedPlayerProfile,
-                             ServerEvents = u.ServerEvents,
-                             AccessControls = u.AccessControls,
-                             CreatedTime = u.CreatedTime,
-                             UpdateTime = u.UpdateTime,
-                             CreatedName = u.CreatedName,
-                             UpdatedName = u.UpdatedName,
-                             LocalizationKey = u.LocalizationKey,
-                             AppVersion = u.AppVersion,
-                             ChannelId = u.ChannelId,
-                             PackageId = u.PackageId,
-                             PlatformId = u.PlatformId,
-                             ServerParams = u.ServerParams,
-                             ClientDispatchApiPrefix = u.ClientDispatchApiPrefix,
-                             FulfillmentApiPrefix = u.FulfillmentApiPrefix,
-                             GmApiPrefix = u.GmApiPrefix,
-                             ControlApiPrefix = u.ControlApiPrefix,
-                             EnableClientGmApi = u.EnableClientGmApi,
-                         });
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .WhereIF(input.IsDefault.HasValue, u => u.IsDefault == input.IsDefault.Value)
+            .WhereIF(input.IsRecommend.HasValue, u => u.IsRecommend == input.IsRecommend.Value)
+            .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
+            .WhereIF(input.Language.HasValue, u => u.Language == input.Language.Value)
+            // ：分類名改用子查询取值。原 LeftJoin 形态下 SqlSugar 的 Filter/ClearFilter 均不生效
+            //（join 查询不吃 queryable 级过滤器开关，实测禁用行被 ISafeEnabledFilter 隐藏），
+            // 改单表 + SqlFunc.Subqueryable 后 Filter(null, true) 才能对主查询生效。
+            .Select(u => new GameAreaResponse
+            {
+                Id = u.Id,
+                // 乐观锁版本必须下发：编辑回传缺 RowVersion 会让乐观锁以 null 参数比较（Postgres bigint = text）500
+                RowVersion = u.RowVersion,
+                Name = u.Name,
+                Description = u.Description,
+                IsDefault = u.IsDefault,
+                IsRecommend = u.IsRecommend,
+                ClassifyId = u.ClassifyId,
+                ClassifyIdName = SqlFunc.Subqueryable<GameAreaClassifyEntity>().Where(classifyid => classifyid.Id == u.ClassifyId && classifyid.ApplicationId == u.ApplicationId && classifyid.IsDeleted == false).Select(classifyid => classifyid.Name),
+                IsEnabled = u.IsEnabled,
+                ServerStatus = u.ServerStatus,
+                MergedIntoServerId = u.MergedIntoServerId,
+                HttpManageUrl = u.HttpManageUrl,
+                TcpSocketUrl = u.TcpSocketUrl,
+                WebSocketUrl = u.WebSocketUrl,
+                Capacity = u.Capacity,
+                CurrentLoad = u.CurrentLoad,
+                CreationTime = u.CreationTime,
+                LastMaintenanceTime = u.LastMaintenanceTime,
+                ServerVersion = u.ServerVersion,
+                ServerContainerId = u.ServerContainerId,
+                ServerType = u.ServerType,
+                Language = u.Language,
+                AllowedPlayerProfile = u.AllowedPlayerProfile,
+                ServerEvents = u.ServerEvents,
+                AccessControls = u.AccessControls,
+                CreatedTime = u.CreatedTime,
+                UpdateTime = u.UpdateTime,
+                CreatedName = u.CreatedName,
+                UpdatedName = u.UpdatedName,
+                LocalizationKey = u.LocalizationKey,
+                AppVersion = u.AppVersion,
+                ChannelId = u.ChannelId,
+                PackageId = u.PackageId,
+                PlatformId = u.PlatformId,
+                ServerParams = u.ServerParams,
+                ClientDispatchApiPrefix = u.ClientDispatchApiPrefix,
+                FulfillmentApiPrefix = u.FulfillmentApiPrefix,
+                GmApiPrefix = u.GmApiPrefix,
+                ControlApiPrefix = u.ControlApiPrefix,
+                EnableClientGmApi = u.EnableClientGmApi
+            });
     }
 
 
@@ -101,12 +101,12 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
     /// 按 Id 取区服（含禁用行）。启用标记在基类 IsEnabled（归一）后受全局 ISafeEnabledFilter 过滤，
     /// 管理/转发操作必须触达禁用区服，故按 FixPattern 绕过全部过滤器并手动补软删条件。
     /// </summary>
-    private async Task<Entity.Business.Game.GameAreaEntity> GetAreaForManagementAsync(long id)
+    private async Task<GameAreaEntity> GetAreaForManagementAsync(long id)
     {
         return await Repository.AsQueryable()
-                               .Filter(null, true)
-                               .Where(u => u.IsDeleted == false)
-                               .FirstAsync(u => u.Id == id);
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .FirstAsync(u => u.Id == id);
     }
 
     /// <summary>
@@ -172,10 +172,7 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
 
     private static string NormalizeApiPrefix(string value, string fallback)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return fallback;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
 
         var trimmed = value.Trim().Trim('/');
         return trimmed.Length == 0 ? fallback : trimmed;
@@ -193,20 +190,15 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/disableDelete");
         var entity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, entity.ClassifyId);
         var url = gameAreaClassify.HttpManagerUrl;
 
         if (!string.IsNullOrEmpty(url))
-        {
             // 执行停止
-            await _httpClient.PostJsonToStringAsync(url + "api/Containers/Stop", new BaseRequest { Id = entity.ServerContainerId, });
-        }
+            await _httpClient.PostJsonToStringAsync(url + "api/Containers/Stop", new BaseRequest { Id = entity.ServerContainerId });
 
         await Repository.FakeDeleteAsync(entity); //假删除
         //await Repository.DeleteAsync(entity); //真删除
@@ -225,22 +217,13 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
         //获取区服信息
         var entity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, entity.ClassifyId);
         var url = gameAreaClassify?.HttpManagerUrl;
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
-        }
+        if (string.IsNullOrWhiteSpace(url)) throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
 
-        if (!string.IsNullOrWhiteSpace(entity.ServerContainerId))
-        {
-            return;
-        }
+        if (!string.IsNullOrWhiteSpace(entity.ServerContainerId)) return;
 
         var createDockerContainer = new CreateDockerContainer
         {
@@ -252,15 +235,15 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
             {
                 Registry = gameAreaClassify.DockerRegister,
                 Username = gameAreaClassify.DockerUserName,
-                Password = gameAreaClassify.DockerPassword,
+                Password = gameAreaClassify.DockerPassword
             },
             NetworkConfig = new CreateDockerContainerNet
             {
                 Name = gameAreaClassify.ContainerNetName,
                 Gateway = gameAreaClassify.ContainerGateway,
-                Subnet = gameAreaClassify.ContainerSubnet,
+                Subnet = gameAreaClassify.ContainerSubnet
             },
-            Environments = JsonHelper.Deserialize<Dictionary<string, string>>(entity.ServerParams),
+            Environments = JsonHelper.Deserialize<Dictionary<string, string>>(entity.ServerParams)
         };
 
 
@@ -271,10 +254,7 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
             try
             {
                 var resultData = JsonHelper.Deserialize<RespCreateDockerContainer>(content);
-                if (resultData == null || resultData.Code != 0 || string.IsNullOrWhiteSpace(resultData.Data))
-                {
-                    throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
-                }
+                if (resultData == null || resultData.Code != 0 || string.IsNullOrWhiteSpace(resultData.Data)) throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
 
                 entity.ServerContainerId = resultData.Data;
                 await Repository.Context.UpdateWithOptimisticLockAsync(entity);
@@ -302,21 +282,15 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/stop");
         var entity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, entity.ClassifyId);
         var url = gameAreaClassify.HttpManagerUrl;
-        if (string.IsNullOrEmpty(url))
-        {
-            throw new Exception("游戏区服的管理地址未配置");
-        }
+        if (string.IsNullOrEmpty(url)) throw new Exception("游戏区服的管理地址未配置");
 
         // 执行停止
-        await _httpClient.PostJsonToStringAsync(url + "api/Containers/Stop", new BaseRequest { Id = entity.ServerContainerId, });
+        await _httpClient.PostJsonToStringAsync(url + "api/Containers/Stop", new BaseRequest { Id = entity.ServerContainerId });
     }
 
     /// <summary>
@@ -331,30 +305,21 @@ public class GameAreaService : GenericCrudSelectService<Entity.Business.Game.Gam
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/restart");
         var gameAreaEntity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, gameAreaEntity?.ApplicationId);
-        if (gameAreaEntity == null)
-        {
-            throw new Exception("游戏区服不存在");
-        }
+        if (gameAreaEntity == null) throw new Exception("游戏区服不存在");
 
-        if (string.IsNullOrEmpty(gameAreaEntity.ServerContainerId))
-        {
-            throw new Exception("游戏区服的容器ID不存在");
-        }
+        if (string.IsNullOrEmpty(gameAreaEntity.ServerContainerId)) throw new Exception("游戏区服的容器ID不存在");
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, gameAreaEntity.ClassifyId);
         var url = gameAreaClassify.HttpManagerUrl;
 
-        if (string.IsNullOrEmpty(url))
-        {
-            throw new Exception("游戏区服的管理地址未配置");
-        }
+        if (string.IsNullOrEmpty(url)) throw new Exception("游戏区服的管理地址未配置");
 
         // 执行重启
-        await _httpClient.PostJsonToStringAsync(url + "api/Containers/Restart", new BaseRequest { Id = gameAreaEntity.ServerContainerId, });
+        await _httpClient.PostJsonToStringAsync(url + "api/Containers/Restart", new BaseRequest { Id = gameAreaEntity.ServerContainerId });
     }
 
     /// <summary>容器管理配置必须属于已授权应用，先校验再向外部管理器发送请求。</summary>
-    private async Task<Entity.Business.Game.GameAreaClassifyEntity> RequireClassificationAsync(long applicationId, long classifyId)
+    private async Task<GameAreaClassifyEntity> RequireClassificationAsync(long applicationId, long classifyId)
     {
         var classification = await _classifyRepository.AsQueryable().Filter(null, true)
             .FirstAsync(item => item.Id == classifyId && item.IsDeleted == false);

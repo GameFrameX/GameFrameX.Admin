@@ -20,12 +20,12 @@ public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.
     protected override ISugarQueryable<GameBannerAnnouncementResponse> BuildPageQuery(PageGameBannerAnnouncementEntityRequest input)
     {
         var query = Repository.AsQueryable()
-                              .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
-                              .WhereIF(!string.IsNullOrWhiteSpace(input.Content), u => u.Content.Contains(input.Content.Trim()))
-                              .WhereIF(input.Priority > 0, u => u.Priority == input.Priority)
-                              .WhereIF(input.Interval > 0, u => u.Interval == input.Interval)
-                              .WhereIF(input.RepeatCount > 0, u => u.RepeatCount == input.RepeatCount)
-                              .WhereIF(input.IsActive.HasValue, u => u.IsActive == input.IsActive.Value);
+            .WhereIF(input.AreaId > 0, u => u.AreaId == input.AreaId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Content), u => u.Content.Contains(input.Content.Trim()))
+            .WhereIF(input.Priority > 0, u => u.Priority == input.Priority)
+            .WhereIF(input.Interval > 0, u => u.Interval == input.Interval)
+            .WhereIF(input.RepeatCount > 0, u => u.RepeatCount == input.RepeatCount)
+            .WhereIF(input.IsActive.HasValue, u => u.IsActive == input.IsActive.Value);
 
         // 日期条件必须落在实体列上：投影 DTO 的列名不映射物理列，投影后的 WHERE 不能回指 start_time / end_time
         query = ApplyDateRangeFilter(query, input.StartTimeRange, row => row.StartTime);
@@ -41,7 +41,7 @@ public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.
     {
         // 实体列 NOT NULL 且前端无此字段：无本地化 key 语义 = 直接展示 Content，兜底空串
         input.ContentLocalizationKey ??= string.Empty;
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
             input.Adapt<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity>(), context.RequiredApplicationId);
     }
 
@@ -50,7 +50,7 @@ public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameBannerAnnouncementEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
             input.Adapt<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity>(), context.RequiredApplicationId);
     }
 }

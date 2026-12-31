@@ -8,13 +8,12 @@ namespace GameFrameX.Application.NoticeCenter.GameMailTemplateCategory;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameMailTemplateCategoryService
-    : GenericCrudSelectService<Entity.Business.Game.GameMailTemplateCategoryEntity,
+    : GenericCrudSelectService<GameMailTemplateCategoryEntity,
         AddGameMailTemplateCategoryEntityRequest, UpdateGameMailTemplateCategoryEntityRequest,
         GameMailTemplateCategoryResponse, PageGameMailTemplateCategoryEntityRequest>
 {
-
     public GameMailTemplateCategoryService(
-        SqlSugarRepository<Entity.Business.Game.GameMailTemplateCategoryEntity> repository)
+        SqlSugarRepository<GameMailTemplateCategoryEntity> repository)
         : base(repository)
     {
     }
@@ -22,9 +21,9 @@ public class GameMailTemplateCategoryService
     protected override ISugarQueryable<GameMailTemplateCategoryResponse> BuildPageQuery(PageGameMailTemplateCategoryEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
-                         .Select<GameMailTemplateCategoryResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled.Value)
+            .Select<GameMailTemplateCategoryResponse>();
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

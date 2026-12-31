@@ -7,7 +7,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 /// </summary>
 public class GameAppPackageBaseRequest : BaseAddRequest
 {
-
     /// <summary>
     /// 分包名称
     /// </summary>

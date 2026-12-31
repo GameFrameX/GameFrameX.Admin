@@ -3,7 +3,7 @@ namespace GameFrameX.Application.NoticeCenter.GameMailTemplateCategory.Dto;
 /// <summary>
 /// 邮件模板分类输出参数
 /// </summary>
-public class GameMailTemplateCategoryResponse : IBasePageResponse<Entity.Business.Game.GameMailTemplateCategoryEntity>
+public class GameMailTemplateCategoryResponse : IBasePageResponse<GameMailTemplateCategoryEntity>
 {
     /// <summary>
     /// Id

@@ -28,7 +28,7 @@ public sealed class GameAreaMergeClient
         return await _client.PostAsync<GameAreaMergeReportResponse>(action, new GameAreaMergeDispatchRequest
         {
             TargetServerId = targetServerId,
-            SourceServerIds = sourceServerIds,
+            SourceServerIds = sourceServerIds
         }, scope);
     }
 }

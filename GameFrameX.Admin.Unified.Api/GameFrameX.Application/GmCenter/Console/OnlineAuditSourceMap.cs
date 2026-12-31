@@ -41,13 +41,13 @@ public static class OnlineAuditSourceMap
     private static readonly string[] TargetIdentifierKeys =
     {
         "playerId", "PlayerId", "targetId", "TargetId", "targetPlayerId", "TargetPlayerId",
-        "penaltyId", "PenaltyId", "ticketId", "TicketId", "matchId", "MatchId",
+        "penaltyId", "PenaltyId", "ticketId", "TicketId", "matchId", "MatchId"
     };
 
     /// <summary>
     /// RequestParam JSON 中探测区服作用域的已知键（serverId 双形态）。
     /// </summary>
-    private static readonly string[] ScopeKeys = { "serverId", "ServerId", };
+    private static readonly string[] ScopeKeys = { "serverId", "ServerId" };
 
     /// <summary>
     /// Admin 操作日志行 → 统一审计行。
@@ -65,7 +65,7 @@ public static class OnlineAuditSourceMap
             CommandType = BuildAdminOperationCommandType(row),
             OccurredAt = row.LogDateTime ?? row.CreatedTime,
             Summary = FirstNonEmpty(row.DisplayTitle, row.Message),
-            CorrelationId = row.TraceId,
+            CorrelationId = row.TraceId
         };
     }
 
@@ -84,7 +84,7 @@ public static class OnlineAuditSourceMap
             CommandType = entry.CommandType,
             OccurredAt = entry.OccurredAt,
             Summary = entry.Summary,
-            CorrelationId = entry.CorrelationId,
+            CorrelationId = entry.CorrelationId
         };
     }
 
@@ -103,7 +103,7 @@ public static class OnlineAuditSourceMap
             CommandType = "penalty." + penalty.ActionType,
             OccurredAt = penalty.CreatedTime,
             Summary = penalty.Reason,
-            CorrelationId = null,
+            CorrelationId = null
         };
     }
 
@@ -122,7 +122,7 @@ public static class OnlineAuditSourceMap
             CommandType = "configRollout." + rollout.ConfigKind,
             OccurredAt = rollout.PublishedTime,
             Summary = $"{rollout.ConfigKey} v{rollout.ConfigVersion} {rollout.Status}",
-            CorrelationId = null,
+            CorrelationId = null
         };
     }
 
@@ -136,32 +136,24 @@ public static class OnlineAuditSourceMap
     private static RequestJsonProbe ExtractIdentifiersFromRequestJson(string? requestParameterJson)
     {
         var empty = new RequestJsonProbe();
-        if (string.IsNullOrWhiteSpace(requestParameterJson))
-        {
-            return empty;
-        }
+        if (string.IsNullOrWhiteSpace(requestParameterJson)) return empty;
 
         try
         {
             using (var document = JsonDocument.Parse(requestParameterJson))
             {
                 var root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object)
-                {
-                    return empty;
-                }
+                if (root.ValueKind != JsonValueKind.Object) return empty;
 
                 var target = ProbeString(root, TargetIdentifierKeys);
                 if (target == null)
-                {
                     // 下钻一层：MonitorLogging 序列化的 action 参数体常为 {"input":{...}} 包裹。
                     target = ProbeStringOneLevelDeep(root, TargetIdentifierKeys);
-                }
 
                 return new RequestJsonProbe
                 {
                     TargetIdentifier = target,
-                    ServerId = ProbeInt64Deep(root, ScopeKeys[0], ScopeKeys[1]),
+                    ServerId = ProbeInt64Deep(root, ScopeKeys[0], ScopeKeys[1])
                 };
             }
         }
@@ -178,25 +170,20 @@ public static class OnlineAuditSourceMap
     private static string? ProbeString(JsonElement container, string[] keys)
     {
         foreach (var key in keys)
-        {
             if (container.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
             {
                 var text = value.GetString();
-                if (!string.IsNullOrWhiteSpace(text))
+                if (!string.IsNullOrWhiteSpace(text)) return text;
+            }
+            else
+            {
+                if (container.TryGetProperty(key, out var numberValue) && numberValue.ValueKind == JsonValueKind.Number)
                 {
-                    return text;
+                    // 数字 Id（如 penaltyId=123）：原值字符串化，保留精确文本。
+                    var raw = numberValue.GetRawText();
+                    if (!string.IsNullOrWhiteSpace(raw)) return raw;
                 }
             }
-            else { if (container.TryGetProperty(key, out var numberValue) && numberValue.ValueKind == JsonValueKind.Number)
-            {
-                // 数字 Id（如 penaltyId=123）：原值字符串化，保留精确文本。
-                var raw = numberValue.GetRawText();
-                if (!string.IsNullOrWhiteSpace(raw))
-                {
-                    return raw;
-                }
-            } }
-        }
 
         return null;
     }
@@ -207,16 +194,11 @@ public static class OnlineAuditSourceMap
     private static string? ProbeStringOneLevelDeep(JsonElement container, string[] keys)
     {
         foreach (var property in container.EnumerateObject())
-        {
             if (property.Value.ValueKind == JsonValueKind.Object)
             {
                 var probed = ProbeString(property.Value, keys);
-                if (probed != null)
-                {
-                    return probed;
-                }
+                if (probed != null) return probed;
             }
-        }
 
         return null;
     }
@@ -226,13 +208,9 @@ public static class OnlineAuditSourceMap
     /// </summary>
     private static long? ProbeInt64(JsonElement container, string camelKey, string pascalKey)
     {
-        foreach (var key in new[] { camelKey, pascalKey, })
-        {
+        foreach (var key in new[] { camelKey, pascalKey })
             if (container.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var parsed))
-            {
                 return parsed;
-            }
-        }
 
         return null;
     }
@@ -243,22 +221,14 @@ public static class OnlineAuditSourceMap
     private static long? ProbeInt64Deep(JsonElement container, string camelKey, string pascalKey)
     {
         var probed = ProbeInt64(container, camelKey, pascalKey);
-        if (probed.HasValue)
-        {
-            return probed;
-        }
+        if (probed.HasValue) return probed;
 
         foreach (var property in container.EnumerateObject())
-        {
             if (property.Value.ValueKind == JsonValueKind.Object)
             {
                 probed = ProbeInt64(property.Value, camelKey, pascalKey);
-                if (probed.HasValue)
-                {
-                    return probed;
-                }
+                if (probed.HasValue) return probed;
             }
-        }
 
         return null;
     }
@@ -270,20 +240,14 @@ public static class OnlineAuditSourceMap
     {
         var controller = row.ControllerName;
         var action = row.ActionName;
-        if (!string.IsNullOrWhiteSpace(controller) && !string.IsNullOrWhiteSpace(action))
-        {
-            return controller + "." + action;
-        }
+        if (!string.IsNullOrWhiteSpace(controller) && !string.IsNullOrWhiteSpace(action)) return controller + "." + action;
 
         return FirstNonEmpty(row.RequestUrl, FirstNonEmpty(controller, action)) ?? string.Empty;
     }
 
     private static string? FirstNonEmpty(string? first, string? second)
     {
-        if (!string.IsNullOrWhiteSpace(first))
-        {
-            return first;
-        }
+        if (!string.IsNullOrWhiteSpace(first)) return first;
 
         return string.IsNullOrWhiteSpace(second) ? null : second;
     }

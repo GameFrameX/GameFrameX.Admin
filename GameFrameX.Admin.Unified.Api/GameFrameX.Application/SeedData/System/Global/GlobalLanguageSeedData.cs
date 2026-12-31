@@ -27,7 +27,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedName = "超级管理员",
                 IsDeleted = false,
                 IsDefault = true,
-                Id = 31699178000000,
+                Id = 31699178000000
             },
             new()
             {
@@ -39,7 +39,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000000,
+                Id = 31699179000000
             },
             new()
             {
@@ -51,7 +51,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000001,
+                Id = 31699179000001
             },
             new()
             {
@@ -63,7 +63,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000002,
+                Id = 31699179000002
             },
             new()
             {
@@ -75,7 +75,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000003,
+                Id = 31699179000003
             },
             new()
             {
@@ -87,7 +87,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000004,
+                Id = 31699179000004
             },
             new()
             {
@@ -99,7 +99,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000005,
+                Id = 31699179000005
             },
             new()
             {
@@ -111,7 +111,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000006,
+                Id = 31699179000006
             },
             new()
             {
@@ -123,7 +123,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000007,
+                Id = 31699179000007
             },
             new()
             {
@@ -135,7 +135,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000008,
+                Id = 31699179000008
             },
             new()
             {
@@ -147,7 +147,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000009,
+                Id = 31699179000009
             },
             new()
             {
@@ -159,7 +159,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000010,
+                Id = 31699179000010
             },
             new()
             {
@@ -171,7 +171,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000011,
+                Id = 31699179000011
             },
             new()
             {
@@ -183,7 +183,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000012,
+                Id = 31699179000012
             },
             new()
             {
@@ -195,7 +195,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000013,
+                Id = 31699179000013
             },
             new()
             {
@@ -207,7 +207,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000014,
+                Id = 31699179000014
             },
             new()
             {
@@ -219,7 +219,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000015,
+                Id = 31699179000015
             },
             new()
             {
@@ -231,7 +231,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000016,
+                Id = 31699179000016
             },
             new()
             {
@@ -243,7 +243,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000017,
+                Id = 31699179000017
             },
             new()
             {
@@ -255,7 +255,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000018,
+                Id = 31699179000018
             },
             new()
             {
@@ -267,7 +267,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000019,
+                Id = 31699179000019
             },
             new()
             {
@@ -279,7 +279,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000020,
+                Id = 31699179000020
             },
             new()
             {
@@ -291,7 +291,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000021,
+                Id = 31699179000021
             },
             new()
             {
@@ -303,7 +303,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000022,
+                Id = 31699179000022
             },
             new()
             {
@@ -315,7 +315,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000023,
+                Id = 31699179000023
             },
             new()
             {
@@ -327,7 +327,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000024,
+                Id = 31699179000024
             },
             new()
             {
@@ -339,7 +339,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000025,
+                Id = 31699179000025
             },
             new()
             {
@@ -351,7 +351,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000026,
+                Id = 31699179000026
             },
             new()
             {
@@ -363,7 +363,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000027,
+                Id = 31699179000027
             },
             new()
             {
@@ -375,7 +375,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000028,
+                Id = 31699179000028
             },
             new()
             {
@@ -387,7 +387,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000029,
+                Id = 31699179000029
             },
             new()
             {
@@ -399,7 +399,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000030,
+                Id = 31699179000030
             },
             new()
             {
@@ -411,7 +411,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000031,
+                Id = 31699179000031
             },
             new()
             {
@@ -423,7 +423,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000032,
+                Id = 31699179000032
             },
             new()
             {
@@ -435,7 +435,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000033,
+                Id = 31699179000033
             },
             new()
             {
@@ -447,7 +447,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000034,
+                Id = 31699179000034
             },
             new()
             {
@@ -459,7 +459,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000035,
+                Id = 31699179000035
             },
             new()
             {
@@ -471,7 +471,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000036,
+                Id = 31699179000036
             },
             new()
             {
@@ -483,7 +483,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000037,
+                Id = 31699179000037
             },
             new()
             {
@@ -495,7 +495,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000038,
+                Id = 31699179000038
             },
             new()
             {
@@ -507,7 +507,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000039,
+                Id = 31699179000039
             },
             new()
             {
@@ -519,7 +519,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000040,
+                Id = 31699179000040
             },
             new()
             {
@@ -531,7 +531,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000041,
+                Id = 31699179000041
             },
             new()
             {
@@ -543,7 +543,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000042,
+                Id = 31699179000042
             },
             new()
             {
@@ -555,7 +555,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000043,
+                Id = 31699179000043
             },
             new()
             {
@@ -567,7 +567,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000044,
+                Id = 31699179000044
             },
             new()
             {
@@ -579,7 +579,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000045,
+                Id = 31699179000045
             },
             new()
             {
@@ -591,7 +591,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000046,
+                Id = 31699179000046
             },
             new()
             {
@@ -603,7 +603,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000047,
+                Id = 31699179000047
             },
             new()
             {
@@ -615,7 +615,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000048,
+                Id = 31699179000048
             },
             new()
             {
@@ -627,7 +627,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000049,
+                Id = 31699179000049
             },
             new()
             {
@@ -639,7 +639,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000050,
+                Id = 31699179000050
             },
             new()
             {
@@ -651,7 +651,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000051,
+                Id = 31699179000051
             },
             new()
             {
@@ -663,7 +663,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000052,
+                Id = 31699179000052
             },
             new()
             {
@@ -675,7 +675,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000053,
+                Id = 31699179000053
             },
             new()
             {
@@ -687,7 +687,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000054,
+                Id = 31699179000054
             },
             new()
             {
@@ -699,7 +699,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000055,
+                Id = 31699179000055
             },
             new()
             {
@@ -711,7 +711,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000056,
+                Id = 31699179000056
             },
             new()
             {
@@ -723,7 +723,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000057,
+                Id = 31699179000057
             },
             new()
             {
@@ -735,7 +735,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000058,
+                Id = 31699179000058
             },
             new()
             {
@@ -747,7 +747,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000059,
+                Id = 31699179000059
             },
             new()
             {
@@ -759,7 +759,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000060,
+                Id = 31699179000060
             },
             new()
             {
@@ -771,7 +771,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000061,
+                Id = 31699179000061
             },
             new()
             {
@@ -783,7 +783,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000062,
+                Id = 31699179000062
             },
             new()
             {
@@ -795,7 +795,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000063,
+                Id = 31699179000063
             },
             new()
             {
@@ -807,7 +807,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000064,
+                Id = 31699179000064
             },
             new()
             {
@@ -819,7 +819,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000065,
+                Id = 31699179000065
             },
             new()
             {
@@ -831,7 +831,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000066,
+                Id = 31699179000066
             },
             new()
             {
@@ -843,7 +843,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000067,
+                Id = 31699179000067
             },
             new()
             {
@@ -855,7 +855,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000068,
+                Id = 31699179000068
             },
             new()
             {
@@ -867,7 +867,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000069,
+                Id = 31699179000069
             },
             new()
             {
@@ -879,7 +879,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000070,
+                Id = 31699179000070
             },
             new()
             {
@@ -891,7 +891,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000071,
+                Id = 31699179000071
             },
             new()
             {
@@ -903,7 +903,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000072,
+                Id = 31699179000072
             },
             new()
             {
@@ -915,7 +915,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000073,
+                Id = 31699179000073
             },
             new()
             {
@@ -927,7 +927,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000074,
+                Id = 31699179000074
             },
             new()
             {
@@ -939,7 +939,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000075,
+                Id = 31699179000075
             },
             new()
             {
@@ -951,7 +951,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000076,
+                Id = 31699179000076
             },
             new()
             {
@@ -963,7 +963,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000077,
+                Id = 31699179000077
             },
             new()
             {
@@ -975,7 +975,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000078,
+                Id = 31699179000078
             },
             new()
             {
@@ -987,7 +987,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000079,
+                Id = 31699179000079
             },
             new()
             {
@@ -999,7 +999,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000080,
+                Id = 31699179000080
             },
             new()
             {
@@ -1011,7 +1011,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000081,
+                Id = 31699179000081
             },
             new()
             {
@@ -1023,7 +1023,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000082,
+                Id = 31699179000082
             },
             new()
             {
@@ -1035,7 +1035,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000083,
+                Id = 31699179000083
             },
             new()
             {
@@ -1047,7 +1047,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000084,
+                Id = 31699179000084
             },
             new()
             {
@@ -1059,7 +1059,7 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000085,
+                Id = 31699179000085
             },
             new()
             {
@@ -1071,8 +1071,8 @@ public class GlobalLanguageSeedData : ISqlSugarEntitySeedData<GlobalLanguageEnti
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31699179000086,
-            },
+                Id = 31699179000086
+            }
         };
 
         #region 处理 JsonIgnore 的Property

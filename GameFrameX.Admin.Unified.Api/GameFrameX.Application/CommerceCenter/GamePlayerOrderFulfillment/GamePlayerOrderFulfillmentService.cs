@@ -17,7 +17,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePlayerOrderFulfillmentService
-    : GenericReadOnlyService<Entity.Business.Game.GamePlayerOrderFulfillmentEntity,
+    : GenericReadOnlyService<GamePlayerOrderFulfillmentEntity,
         GamePlayerOrderFulfillmentDetailResponse,
         GamePlayerOrderFulfillmentPageRequest>
 {
@@ -25,12 +25,12 @@ public class GamePlayerOrderFulfillmentService
     private readonly GamePlayerOrderFulfillmentDispatcher _dispatcher;
     private readonly GamePlayerOrderRefundService _refundService;
     private readonly GamePlayerOrderChannelRefundService _channelRefundService;
-    private readonly SqlSugarRepository<Entity.Business.Game.GamePlayerOrderEntity> _orderRepository;
+    private readonly SqlSugarRepository<GamePlayerOrderEntity> _orderRepository;
     private readonly CurrentUserContext _currentUserContext;
 
     public GamePlayerOrderFulfillmentService(
-        SqlSugarRepository<Entity.Business.Game.GamePlayerOrderFulfillmentEntity> repository,
-        SqlSugarRepository<Entity.Business.Game.GamePlayerOrderEntity> orderRepository,
+        SqlSugarRepository<GamePlayerOrderFulfillmentEntity> repository,
+        SqlSugarRepository<GamePlayerOrderEntity> orderRepository,
         GamePlayerOrderFulfillmentIntentService intents,
         GamePlayerOrderFulfillmentDispatcher dispatcher,
         GamePlayerOrderRefundService refundService,
@@ -51,13 +51,13 @@ public class GamePlayerOrderFulfillmentService
     /// </summary>
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [DisplayName("获取发货账本详情")]
     public override async Task<GamePlayerOrderFulfillmentDetailResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/detail", "GET");
-        return await GameFrameX.Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
-            .Where(row => row.Id == input.Id && (row.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/detail", "GET");
+        return await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
+            .Where(row => row.Id == input.Id && (row.AreaId <= 0 || SqlFunc.Subqueryable<GameAreaEntity>()
                 .Where(area => area.Id == row.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any()))
             .Select<GamePlayerOrderFulfillmentDetailResponse>()
             .FirstAsync() ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
@@ -69,22 +69,22 @@ public class GamePlayerOrderFulfillmentService
     protected override ISugarQueryable<GamePlayerOrderFulfillmentDetailResponse> BuildPageQuery(GamePlayerOrderFulfillmentPageRequest input)
     {
         return Repository.AsQueryable()
-                         .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
-                             .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
-                         .WhereIF(input.OrderId.HasValue, u => u.OrderId == input.OrderId.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
-                         .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.ProviderTransactionId), u => u.ProviderTransactionId == input.ProviderTransactionId)
-                         .WhereIF(input.Type.HasValue, u => u.Type == input.Type.Value)
-                         .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.AccountId), u => u.AccountId == input.AccountId)
-                         .WhereIF(input.OperatorId.HasValue, u => u.OperatorId == input.OperatorId.Value)
-                         .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
-                                  u => u.CreatedTime >= input.CreateTimeRange[0]
-                                       && u.CreatedTime <= input.CreateTimeRange[1])
-                         .Select<GamePlayerOrderFulfillmentDetailResponse>();
+            .Where(u => u.AreaId <= 0 || SqlFunc.Subqueryable<GameAreaEntity>()
+                .Where(area => area.Id == u.AreaId && area.ApplicationId == u.ApplicationId && area.IsDeleted == false).Any())
+            .WhereIF(input.OrderId.HasValue, u => u.OrderId == input.OrderId.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
+            .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel.Contains(input.PayChannel.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.ProviderTransactionId), u => u.ProviderTransactionId == input.ProviderTransactionId)
+            .WhereIF(input.Type.HasValue, u => u.Type == input.Type.Value)
+            .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.ProductId), u => u.ProductId == input.ProductId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.AccountId), u => u.AccountId == input.AccountId)
+            .WhereIF(input.OperatorId.HasValue, u => u.OperatorId == input.OperatorId.Value)
+            .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
+                u => u.CreatedTime >= input.CreateTimeRange[0]
+                     && u.CreatedTime <= input.CreateTimeRange[1])
+            .Select<GamePlayerOrderFulfillmentDetailResponse>();
     }
 
     /// <summary>
@@ -93,15 +93,14 @@ public class GamePlayerOrderFulfillmentService
     [DisplayName("导出发货账本")]
     [HttpPost(CrudActionRoutes.Export)]
     [ApiDescriptionSettings(Name = "Export")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [NonUnify]
     public async Task<IActionResult> ExportAsync(DataExportRequest<GamePlayerOrderFulfillmentPageRequest> input)
     {
         EnsureInputNotNull(input);
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/export");
-        if (!await GameFrameX.Application.GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrderFulfillment/page"))
-            { throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403); }
-        return await ExportCoreAsync(input.Query, input.Columns, input.Range, "玩家订单履约", maximumRows: 1000);
+        var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/export");
+        if (!await GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrderFulfillment/page")) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        return await ExportCoreAsync(input.Query, input.Columns, input.Range, "玩家订单履约", 1000);
     }
 
     /// <summary>
@@ -118,8 +117,7 @@ public class GamePlayerOrderFulfillmentService
             // 直连退款只登记发起，必须能追溯到已登录的操作人与有效原因。
             var actor = _currentUserContext.UserId;
             var directReason = input.Reason?.Trim();
-            if (actor <= 0 || string.IsNullOrEmpty(directReason) || directReason.Length > 512)
-                { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+            if (actor <= 0 || string.IsNullOrEmpty(directReason) || directReason.Length > 512) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             await _refundService.RequestAsync(order, directReason, actor);
             return new GamePlayerOrderFulfillmentActionResponse { OrderId = order.Id, Type = GamePlayerOrderFulfillmentTypeEnum.Refund };
         }
@@ -127,12 +125,10 @@ public class GamePlayerOrderFulfillmentService
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? "后台退款" : input.Reason;
 
         if (order.Status != GamePlayerOrderStatusEnum.Unpaid)
-        {
             // 渠道退款必须先于本地账本扣除成功执行；渠道失败或不支持时抛统一错误码，本地账本不动。
             await _channelRefundService.RefundByOrderAsync(order, reason);
-        }
 
-        EnsureAccepted(await _refundService.RecordChannelRefundAsync(order.Id, reason, _currentUserContext.UserId), rejectionIsError: false);
+        EnsureAccepted(await _refundService.RecordChannelRefundAsync(order.Id, reason, _currentUserContext.UserId), false);
         return new GamePlayerOrderFulfillmentActionResponse { OrderId = order.Id, Type = GamePlayerOrderFulfillmentTypeEnum.Refund };
     }
 
@@ -170,7 +166,7 @@ public class GamePlayerOrderFulfillmentService
     [ApiDescriptionSettings(Name = "Resend")]
     public async Task<GamePlayerOrderFulfillmentActionResponse> ResendAsync(GamePlayerOrderFulfillmentActionRequest input)
     {
-        return await ResendRowAsync(input.Id, await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/resend"), input.ReconcileOnly);
+        return await ResendRowAsync(input.Id, await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/resend"), input.ReconcileOnly);
     }
 
     /// <summary>
@@ -185,7 +181,7 @@ public class GamePlayerOrderFulfillmentService
     internal async Task<GamePlayerOrderFulfillmentActionResponse> ResendRowAsync(long ledgerId, long applicationId, bool reconcileOnly)
     {
         var ledger = await Repository.GetFirstAsync(row => row.Id == ledgerId && row.IsDeleted == false)
-                    ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var order = await RequireOwnedOrderAsync(ledger, applicationId);
         if (reconcileOnly)
         {
@@ -216,37 +212,29 @@ public class GamePlayerOrderFulfillmentService
     /// <summary>核对只查回执：查到终局回执即入账；仍不明（未查到回执、回执不符、被其他持有者占用）按结果不明或并发冲突返回，账本行可操作性不变。</summary>
     private static void EnsureReconciled(FulfillmentResult result)
     {
-        if (result.Outcome == FulfillmentOutcome.Busy)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
-        }
+        if (result.Outcome == FulfillmentOutcome.Busy) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
 
-        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.NotDue)
-        {
-            throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.FulfillmentOutcomeUnknown);
-        }
+        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.NotDue) throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.FulfillmentOutcomeUnknown);
     }
 
     /// <summary>人工履约只接受账本主键：端点授权后按当前应用逐层校验账本及关联订单归属。</summary>
-    private async Task<Entity.Business.Game.GamePlayerOrderEntity> RequireOrderAsync(long inputId, string route)
+    private async Task<GamePlayerOrderEntity> RequireOrderAsync(long inputId, string route)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
         var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId && u.IsDeleted == false);
-        if (fulfillment == null || fulfillment.OrderId <= 0)
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (fulfillment == null || fulfillment.OrderId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         return await RequireOwnedOrderAsync(fulfillment, applicationId);
     }
 
     /// <summary>账本行及其关联订单都必须属于当前应用，且订单的区服 / 分包等引用在该应用内成立。</summary>
-    private async Task<Entity.Business.Game.GamePlayerOrderEntity> RequireOwnedOrderAsync(Entity.Business.Game.GamePlayerOrderFulfillmentEntity fulfillment, long applicationId)
+    private async Task<GamePlayerOrderEntity> RequireOwnedOrderAsync(GamePlayerOrderFulfillmentEntity fulfillment, long applicationId)
     {
-        if (fulfillment.OrderId <= 0)
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
+        if (fulfillment.OrderId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
         var order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId && u.IsDeleted == false)
-            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
+                    ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
+        await GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, order, applicationId);
         return order;
     }
 
@@ -259,9 +247,7 @@ public class GamePlayerOrderFulfillmentService
     {
         if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue
             || (rejectionIsError && result.Outcome == FulfillmentOutcome.Rejected))
-        {
             throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.OperationFailed);
-        }
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

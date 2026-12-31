@@ -11,7 +11,6 @@ namespace GameFrameX.Application.ClientDelivery.Device.GameAppDevice;
 [ApiDescriptionSettings(Order = 100)]
 public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity, AddGameAppDeviceRequest, UpdateGameAppDeviceRequest, GameAppDeviceResponse, GameAppDeviceRequest>
 {
-
     /// <summary>
     /// 设备码服务
     /// </summary>
@@ -43,17 +42,17 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
     protected override ISugarQueryable<GameAppDeviceResponse> BuildPageQuery(GameAppDeviceRequest input)
     {
         return Repository.AsQueryable()
-                         .Where(u => u.IsDeleted == false)
-                         .WhereIF(input.GroupId > 0,
-                                  u => SqlFunc.Subqueryable<GameAppDeviceGroupEntity>()
-                                      .Where(group => group.Id == input.GroupId.Value && group.ApplicationId == u.ApplicationId && group.IsDeleted == false).Any())
-                         .WhereIF(input.GroupId > 0,
-                                  u => SqlFunc.Subqueryable<GameAppDeviceGroupRelationEntity>()
-                                            .Where(r => r.DeviceId == u.Id && r.DeviceGroupId == input.GroupId.Value)
-                                            .Any())
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
-                                  u => (u.Name ?? string.Empty).Contains((input.SearchKey ?? string.Empty).Trim()))
-                         .Select<GameAppDeviceResponse>();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(input.GroupId > 0,
+                u => SqlFunc.Subqueryable<GameAppDeviceGroupEntity>()
+                    .Where(group => group.Id == input.GroupId.Value && group.ApplicationId == u.ApplicationId && group.IsDeleted == false).Any())
+            .WhereIF(input.GroupId > 0,
+                u => SqlFunc.Subqueryable<GameAppDeviceGroupRelationEntity>()
+                    .Where(r => r.DeviceId == u.Id && r.DeviceGroupId == input.GroupId.Value)
+                    .Any())
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
+                u => (u.Name ?? string.Empty).Contains((input.SearchKey ?? string.Empty).Trim()))
+            .Select<GameAppDeviceResponse>();
     }
 
     /// <summary>
@@ -67,14 +66,14 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppDevice/select");
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var query = await Repository.AsQueryable()
-                                    .Where(u => u.ApplicationId == applicationId)
-                                    .Where(u => u.IsDeleted == false)
-                                    .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                                 (u.Name ?? string.Empty).Contains(searchKey))
-                                    .Take(100)
-                                    .ToListAsync();
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                (u.Name ?? string.Empty).Contains(searchKey))
+            .Take(100)
+            .ToListAsync();
         var list = new List<BaseSelectPageResponse>(query.Count);
-        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name ?? string.Empty, Label = ts.Description ?? string.Empty, }));
+        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name ?? string.Empty, Label = ts.Description ?? string.Empty }));
         return list;
     }
 
@@ -83,17 +82,11 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
     /// </summary>
     private async Task EnsureDeviceUniqueIdentifierUniqueAsync(long applicationId, string? deviceUniqueIdentifier, long? excludeId)
     {
-        if (string.IsNullOrWhiteSpace(deviceUniqueIdentifier))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(deviceUniqueIdentifier)) return;
 
         var exists = excludeId.HasValue
-                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.DeviceUniqueIdentifier == deviceUniqueIdentifier && u.Id != excludeId.Value)
-                         : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.DeviceUniqueIdentifier == deviceUniqueIdentifier);
-        if (exists)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.MachineCodeDuplicate);
-        }
+            ? await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.DeviceUniqueIdentifier == deviceUniqueIdentifier && u.Id != excludeId.Value)
+            : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.DeviceUniqueIdentifier == deviceUniqueIdentifier);
+        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.MachineCodeDuplicate);
     }
 }

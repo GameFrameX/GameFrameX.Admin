@@ -8,7 +8,7 @@ public class PageOnlineAuditSearchResponse
     /// <summary>
     /// 统一审计行（三来源归并，按 OccurredAt 倒序）。
     /// </summary>
-    public List<OnlineAuditSearchEntryResponse> Items { get; set; } = new List<OnlineAuditSearchEntryResponse>();
+    public List<OnlineAuditSearchEntryResponse> Items { get; set; } = new();
 
     /// <summary>
     /// 下一页游标。同秒尚有记录时包含来源和稳定行键，跨秒边界兼容纯秒格式；空值表示已读尽。

@@ -11,7 +11,7 @@ public class OnlineAuditEventQueryResultResponse
     /// <summary>
     /// 审计事件行。
     /// </summary>
-    public List<OnlineAuditEventEntryResponse> Items { get; set; } = new List<OnlineAuditEventEntryResponse>();
+    public List<OnlineAuditEventEntryResponse> Items { get; set; } = new();
 
     /// <summary>
     /// 下一页游标（null = 没有更多）。

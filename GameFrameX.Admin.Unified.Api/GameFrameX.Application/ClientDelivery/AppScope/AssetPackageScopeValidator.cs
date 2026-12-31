@@ -11,17 +11,11 @@ public static class AssetPackageScopeValidator
     public static async Task ValidateAsync(string? assetPackageName, ISugarQueryable<GameAppAssetPackageEntity> assetPackageQuery)
     {
         var normalizedName = assetPackageName?.Trim() ?? string.Empty;
-        if (normalizedName.Length == 0)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.PackageNameRequired);
-        }
+        if (normalizedName.Length == 0) throw BusinessError.Oh(PlatformConfigErrorCode.PackageNameRequired);
 
         var exists = await assetPackageQuery
-                           .Where(u => u.Name == normalizedName)
-                           .AnyAsync();
-        if (!exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+            .Where(u => u.Name == normalizedName)
+            .AnyAsync();
+        if (!exists) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 }

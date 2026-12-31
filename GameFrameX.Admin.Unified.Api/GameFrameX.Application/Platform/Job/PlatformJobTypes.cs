@@ -10,32 +10,41 @@ internal static class PlatformJobTypes
 
     private static readonly PlatformJobTypeEntry[] Types =
     {
-        Entry(typeof(GameFrameX.Core.Job.LogJob)),
-        Entry(typeof(GameFrameX.Core.Job.OnlineUserJob)),
-        Entry(typeof(GameFrameX.Application.Audit.Retention.AuditRetentionJob)),
+        Entry(typeof(LogJob)),
+        Entry(typeof(OnlineUserJob)),
+        Entry(typeof(Audit.Retention.AuditRetentionJob)),
         Entry(typeof(GameHomeOnlineSampleJob)),
-        Entry(typeof(GameTimeJobDispatchJob)),
+        Entry(typeof(GameTimeJobDispatchJob))
     };
 
-    private static PlatformJobTypeEntry Entry(Type type) => new(type, type.Assembly.GetName().Name);
+    private static PlatformJobTypeEntry Entry(Type type)
+    {
+        return new PlatformJobTypeEntry(type, type.Assembly.GetName().Name);
+    }
 
     internal static bool Contains(Type? type)
     {
         foreach (var entry in Types)
-            { if (entry.Type == type) { return true; } }
+            if (entry.Type == type)
+                return true;
+
         return false;
     }
 
     internal static Type? Resolve(string? jobType, string? assemblyName)
     {
         foreach (var type in Types)
-            { if (type.Type.FullName == jobType && type.AssemblyName == assemblyName)
-                { return type.Type; } }
+            if (type.Type.FullName == jobType && type.AssemblyName == assemblyName)
+                return type.Type;
+
         return null;
     }
 
-    internal static Type? Resolve(SystemJobDetailEntity job) =>
-        job.JobScope == "Platform" && job.ApplicationId == null
-        && job.CreateType == JobCreateTypeEnum.BuiltIn && string.IsNullOrWhiteSpace(job.ScriptCode)
-            ? Resolve(job.JobType, job.AssemblyName) : null;
+    internal static Type? Resolve(SystemJobDetailEntity job)
+    {
+        return job.JobScope == "Platform" && job.ApplicationId == null
+                                          && job.CreateType == JobCreateTypeEnum.BuiltIn && string.IsNullOrWhiteSpace(job.ScriptCode)
+            ? Resolve(job.JobType, job.AssemblyName)
+            : null;
+    }
 }

@@ -21,7 +21,7 @@ internal static class CronTriggerScheduleInstaller
 
     private static DateTime ParseNextOccurrence(string expression, DateTime from)
     {
-        var schedule = CrontabSchedule.Parse(expression, new CrontabSchedule.ParseOptions { IncludingSeconds = true, });
+        var schedule = CrontabSchedule.Parse(expression, new CrontabSchedule.ParseOptions { IncludingSeconds = true });
         return schedule.GetNextOccurrence(from);
     }
 }

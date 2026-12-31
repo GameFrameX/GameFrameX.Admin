@@ -27,8 +27,8 @@ public class GameMailTemplateCategorySeedData : ISqlSugarEntitySeedData<GameMail
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.MailTemplateCategoryId,
-            },
+                Id = GameBusinessSeedIds.MailTemplateCategoryId
+            }
         };
 
         return records;

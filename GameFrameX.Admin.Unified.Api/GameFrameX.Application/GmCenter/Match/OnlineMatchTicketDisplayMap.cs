@@ -33,7 +33,7 @@ public static class OnlineMatchTicketDisplayMap
         "onlineMatch.ticketStatus.matched",
         "onlineMatch.ticketStatus.cancelled",
         "onlineMatch.ticketStatus.expired",
-        "onlineMatch.ticketStatus.failed",
+        "onlineMatch.ticketStatus.failed"
     };
 
     /// <summary>
@@ -44,7 +44,7 @@ public static class OnlineMatchTicketDisplayMap
         "onlineMatch.failureReason.timeout",
         "onlineMatch.failureReason.cancelrace",
         "onlineMatch.failureReason.ratelimited",
-        "onlineMatch.failureReason.duplicateticket",
+        "onlineMatch.failureReason.duplicateticket"
     };
 
     /// <summary>
@@ -62,7 +62,7 @@ public static class OnlineMatchTicketDisplayMap
             "Cancelled" => TicketStatusDisplayKeys[3],
             "Expired" => TicketStatusDisplayKeys[4],
             "Failed" => TicketStatusDisplayKeys[5],
-            _ => TicketStatusUnknownDisplayKey,
+            _ => TicketStatusUnknownDisplayKey
         };
     }
 
@@ -79,7 +79,7 @@ public static class OnlineMatchTicketDisplayMap
             "CancelRace" => FailureReasonDisplayKeys[1],
             "RateLimited" => FailureReasonDisplayKeys[2],
             "DuplicateTicket" => FailureReasonDisplayKeys[3],
-            _ => FailureReasonUnknownDisplayKey,
+            _ => FailureReasonUnknownDisplayKey
         };
     }
 }

@@ -26,5 +26,4 @@ public class PageGameWebShopOrderEntityRequest : BaseAreaPageRequest
     /// 邮件类型
     /// </summary>
     public GameMailType? MailType { get; set; }
-
 }

@@ -40,19 +40,17 @@ public class OnlineAssetTransactionQueryService : IAdminApiController
     [HttpGet(CrudActionRoutes.Detail)]
     [ApiDescriptionSettings(Name = "Detail")]
     [DisplayName("资产交易详情查询")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineAssetTransactionDetailResponse> DetailAsync([FromQuery] OnlineAssetTransactionDetailRequest input)
     {
         if (string.IsNullOrWhiteSpace(input.TransactionId))
-        {
             // DTO [Required] 之外的兜底（GET 查询对象绑定不走 ApiController 自动 400）。
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, "asset-transaction-detail");
         return await _onlineServerClient.PostAsync<OnlineAssetTransactionDetailResponse>(QueryTransactionDetailAction, new OnlineAssetTransactionDetailQueryRequest
         {
-            TransactionId = input.TransactionId,
+            TransactionId = input.TransactionId
         }, scope);
     }
 }

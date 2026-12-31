@@ -16,8 +16,8 @@ public sealed class BusinessChannelSeedData : ISqlSugarEntitySeedData<ChannelDef
                 Id = 31950206982437, Code = "business-default", Name = "默认业务渠道",
                 Scope = ChannelScopeEnum.Business, PlatformCode = "all", ChannelType = ChannelTypeEnum.Custom,
                 IsDefault = true, IsEnabled = true, Description = "新装默认业务渠道",
-                CreatedTime = 1745836800, CreatedId = 1300000000101, CreatedName = "超级管理员",
-            },
+                CreatedTime = 1745836800, CreatedId = 1300000000101, CreatedName = "超级管理员"
+            }
         };
     }
 }

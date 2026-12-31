@@ -19,5 +19,5 @@ public enum AbnormalKind
     /// <summary>
     /// 状态机残留孤儿 Ticket（关联 vault 重启恢复）。
     /// </summary>
-    Orphan = 3,
+    Orphan = 3
 }

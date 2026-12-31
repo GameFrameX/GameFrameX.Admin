@@ -22,12 +22,14 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     /// <summary>
     /// 分页查询签名密钥（元数据，密钥固定脱敏 ******，明文永不回显）。
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     [DisplayName("分页查询应用签名密钥")]
     public Task<SqlSugarPagedList<AppSignatureKeyResponse>> PageAsync(PageAppSignatureKeyRequest input)
-        => ReadPageAsync(input);
+    {
+        return ReadPageAsync(input);
+    }
 
     /// <summary>
     /// 新增签名密钥：服务端随机生成 Kid + HMAC 密钥明文，响应一次性回显。
@@ -37,7 +39,9 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     [ApiDescriptionSettings(Name = "Add")]
     [DisplayName("新增应用签名密钥")]
     public Task<AppSignatureKeyRevealResponse> AddAsync(AppSignatureKeyAddRequest input)
-        => AddKeyAsync(input.NotBeforeTime, input.ExpireTime, input.Remark);
+    {
+        return AddKeyAsync(input.NotBeforeTime, input.ExpireTime, input.Remark);
+    }
 
     /// <summary>
     /// 轮换签名密钥（双活语义）：新插一把立即生效的 key，旧 key 不禁用不删除 ——
@@ -49,7 +53,9 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     [ApiDescriptionSettings(Name = "Rotate")]
     [DisplayName("轮换应用签名密钥")]
     public Task<AppSignatureKeyRevealResponse> RotateAsync(AppSignatureKeyRotateRequest input)
-        => RotateKeyAsync(input.OldKeyExpireTime, input.Remark);
+    {
+        return RotateKeyAsync(input.OldKeyExpireTime, input.Remark);
+    }
 
     /// <summary>
     /// 启用密钥。
@@ -58,7 +64,9 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     [ApiDescriptionSettings(Name = "Enable")]
     [DisplayName("启用应用签名密钥")]
     public Task EnableAsync(BaseIdRequest input)
-        => SetEnabledAsync(input.Id, true);
+    {
+        return SetEnabledAsync(input.Id, true);
+    }
 
     /// <summary>
     /// 禁用密钥：立即拒签该 key 的请求（20300003），不影响同应用其余 key（单 key 失效不殃及全应用，R5）。
@@ -67,7 +75,9 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     [ApiDescriptionSettings(Name = "Disable")]
     [DisplayName("停用应用签名密钥")]
     public Task DisableAsync(BaseIdRequest input)
-        => SetEnabledAsync(input.Id, false);
+    {
+        return SetEnabledAsync(input.Id, false);
+    }
 
     /// <summary>
     /// 续租：仅更新到期时间（null = 改为永不过期），不产生新密钥、不改动 Kid 与明文。
@@ -77,5 +87,7 @@ public class AppSignatureKeyService : KeyRingService<AppSignatureKeyEntity, AppS
     [ApiDescriptionSettings(Name = "Renew")]
     [DisplayName("续期应用签名密钥")]
     public Task RenewAsync(AppSignatureKeyRenewRequest input)
-        => RenewKeyAsync(input.Id, input.ExpireTime);
+    {
+        return RenewKeyAsync(input.Id, input.ExpireTime);
+    }
 }

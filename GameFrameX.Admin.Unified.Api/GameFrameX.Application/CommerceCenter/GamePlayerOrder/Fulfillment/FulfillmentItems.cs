@@ -28,10 +28,7 @@ public static class FulfillmentItems
     /// </summary>
     public static List<PropertyItemResponse> Read(GamePlayerOrderEntity order)
     {
-        if (string.IsNullOrWhiteSpace(order.Content))
-        {
-            throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单内容为空");
-        }
+        if (string.IsNullOrWhiteSpace(order.Content)) throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单内容为空");
 
         GamePlayerOrderRewardSnapshot snapshot;
         try
@@ -45,15 +42,9 @@ public static class FulfillmentItems
         }
 
         var noRewards = snapshot.RewardsItem == null || snapshot.RewardsItem.Count == 0;
-        if ((noRewards && !IsTyped(snapshot)) || (!noRewards && snapshot.RewardsItem!.Any(item => item == null || item.Id <= 0 || item.Count <= 0)))
-        {
-            throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单奖励为空或道具编号无效");
-        }
+        if ((noRewards && !IsTyped(snapshot)) || (!noRewards && snapshot.RewardsItem!.Any(item => item == null || item.Id <= 0 || item.Count <= 0))) throw new FulfillmentException(FulfillmentReasons.GrantSpecInvalid, "订单奖励为空或道具编号无效");
 
-        if (!IsVerified(order))
-        {
-            throw new FulfillmentException(FulfillmentReasons.GrantSpecUnverified, "订单快照缺少规范来源证明或摘要不一致，道具标识语义未验证");
-        }
+        if (!IsVerified(order)) throw new FulfillmentException(FulfillmentReasons.GrantSpecUnverified, "订单快照缺少规范来源证明或摘要不一致，道具标识语义未验证");
 
         return noRewards ? new List<PropertyItemResponse>() : snapshot.RewardsItem!;
     }
@@ -100,17 +91,11 @@ public static class FulfillmentItems
     /// <summary>角色是否可发放：角色必须存在、未删除、属于订单区服，且其账号与订单账号一致。返回角色主键。</summary>
     public static async Task<long> RequirePlayerAsync(ISqlSugarClient database, GamePlayerOrderEntity order)
     {
-        if (!long.TryParse(order.PlayerId, out var playerId) || !long.TryParse(order.AccountId, out var accountId))
-        {
-            throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "角色或账号标识无效");
-        }
+        if (!long.TryParse(order.PlayerId, out var playerId) || !long.TryParse(order.AccountId, out var accountId)) throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "角色或账号标识无效");
 
         var player = await database.Queryable<GamePlayerEntity>()
             .FirstAsync(row => row.Id == playerId && row.AreaId == order.AreaId && row.UserId == accountId && row.IsDeleted == false);
-        if (player == null)
-        {
-            throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "角色不存在或不属于订单账号");
-        }
+        if (player == null) throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "角色不存在或不属于订单账号");
 
         return playerId;
     }
@@ -136,11 +121,9 @@ public static class FulfillmentItems
     {
         var area = await database.Queryable<GameAreaEntity>().FirstAsync(row => row.Id == order.AreaId && row.ApplicationId == order.ApplicationId && row.ApplicationId > 0 && row.IsDeleted == false);
         if (area == null || string.IsNullOrWhiteSpace(area.HttpManageUrl)
-            || !Uri.TryCreate(area.HttpManageUrl.Trim(), UriKind.Absolute, out var root)
-            || (root.Scheme != Uri.UriSchemeHttp && root.Scheme != Uri.UriSchemeHttps))
-        {
+                         || !Uri.TryCreate(area.HttpManageUrl.Trim(), UriKind.Absolute, out var root)
+                         || (root.Scheme != Uri.UriSchemeHttp && root.Scheme != Uri.UriSchemeHttps))
             return null;
-        }
 
         return area;
     }

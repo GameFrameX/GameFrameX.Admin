@@ -92,7 +92,7 @@ public class OnlineControlledCommandService : IAdminApiController
     [DisplayName("执行Online受控操作命令")]
     public async Task<OnlineControlledCommandAckResponse> ExecuteAsync(OnlineControlledCommandRequest input)
     {
-        var applicationId = await GameFrameX.Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineControlledCommand/execute");
+        var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineControlledCommand/execute");
         await OperationsApplicationReferences.AreaAsync(_database, input.ServerId, applicationId);
         ValidateReasonAndReviewer(input.Reason, input.ReviewerOperatorId);
         var route = ResolveCommandTarget(input);
@@ -107,7 +107,7 @@ public class OnlineControlledCommandService : IAdminApiController
             Direction = route.Direction?.ToString(),
             Reason = input.Reason,
             ReviewerOperatorId = input.ReviewerOperatorId,
-            IdempotencyKey = BuildIdempotencyKey(route.Action, route.Direction, route.TargetIdentifier, input.ServerId),
+            IdempotencyKey = BuildIdempotencyKey(route.Action, route.Direction, route.TargetIdentifier, input.ServerId)
         }, scope);
     }
 
@@ -116,15 +116,9 @@ public class OnlineControlledCommandService : IAdminApiController
     /// </summary>
     private static void ValidateReasonAndReviewer(string reason, string reviewerOperatorId)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (string.IsNullOrWhiteSpace(reason)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
-        if (string.IsNullOrWhiteSpace(reviewerOperatorId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (string.IsNullOrWhiteSpace(reviewerOperatorId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>
@@ -141,45 +135,34 @@ public class OnlineControlledCommandService : IAdminApiController
         {
             case OnlineControlledCommandKind.CancelTicket:
             {
-                if (string.IsNullOrWhiteSpace(input.TicketId))
-                {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-                }
+                if (string.IsNullOrWhiteSpace(input.TicketId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
                 RejectUnexpectedDirection(input.Direction, input.Command);
-                RejectUnexpectedTargets(input, expectTicketId: false, expectMatchId: true, expectPlayerId: true);
-                return new CommandRoute { Action = CancelMatchTicketAction, TargetIdentifier = input.TicketId, Direction = null, };
+                RejectUnexpectedTargets(input, false, true, true);
+                return new CommandRoute { Action = CancelMatchTicketAction, TargetIdentifier = input.TicketId, Direction = null };
             }
 
             case OnlineControlledCommandKind.EndAbnormalMatch:
             {
-                if (string.IsNullOrWhiteSpace(input.MatchId))
-                {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-                }
+                if (string.IsNullOrWhiteSpace(input.MatchId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
                 RejectUnexpectedDirection(input.Direction, input.Command);
-                RejectUnexpectedTargets(input, expectTicketId: true, expectMatchId: false, expectPlayerId: true);
-                return new CommandRoute { Action = EndAbnormalMatchAction, TargetIdentifier = input.MatchId, Direction = null, };
+                RejectUnexpectedTargets(input, true, false, true);
+                return new CommandRoute { Action = EndAbnormalMatchAction, TargetIdentifier = input.MatchId, Direction = null };
             }
 
             case OnlineControlledCommandKind.SuspendResumePlayer:
             case OnlineControlledCommandKind.MatchIsolation:
             {
-                if (string.IsNullOrWhiteSpace(input.PlayerId))
-                {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-                }
+                if (string.IsNullOrWhiteSpace(input.PlayerId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
                 if (!input.Direction.HasValue)
-                {
                     // 开关型命令必须携带方向：同一目标「暂停」与「恢复」是两次独立命令意图。
                     throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-                }
 
-                RejectUnexpectedTargets(input, expectTicketId: true, expectMatchId: true, expectPlayerId: false);
+                RejectUnexpectedTargets(input, true, true, false);
                 var action = input.Command == OnlineControlledCommandKind.SuspendResumePlayer ? SuspendResumePlayerAction : MatchIsolationAction;
-                return new CommandRoute { Action = action, TargetIdentifier = input.PlayerId, Direction = input.Direction.Value, };
+                return new CommandRoute { Action = action, TargetIdentifier = input.PlayerId, Direction = input.Direction.Value };
             }
 
             default:
@@ -195,10 +178,7 @@ public class OnlineControlledCommandService : IAdminApiController
     /// </summary>
     private static void RejectUnexpectedDirection(ControlledCommandDirection? direction, OnlineControlledCommandKind command)
     {
-        if (direction.HasValue)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (direction.HasValue) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>
@@ -206,20 +186,11 @@ public class OnlineControlledCommandService : IAdminApiController
     /// </summary>
     private static void RejectUnexpectedTargets(OnlineControlledCommandRequest input, bool expectTicketId, bool expectMatchId, bool expectPlayerId)
     {
-        if (expectTicketId && !string.IsNullOrWhiteSpace(input.TicketId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (expectTicketId && !string.IsNullOrWhiteSpace(input.TicketId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
-        if (expectMatchId && !string.IsNullOrWhiteSpace(input.MatchId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (expectMatchId && !string.IsNullOrWhiteSpace(input.MatchId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
-        if (expectPlayerId && !string.IsNullOrWhiteSpace(input.PlayerId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (expectPlayerId && !string.IsNullOrWhiteSpace(input.PlayerId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>

@@ -111,19 +111,19 @@ public class JobClusterServer : IJobClusterServer
                     if (upsert && await _systemJobClusterRepository.IsAnyAsync(u => u.ClusterId == clusterId))
                     {
                         await _systemJobClusterRepository.AsUpdateable()
-                                                  .SetColumns(u => u.Status == status)
-                                                  .Where(u => u.ClusterId == clusterId)
-                                                  .ExecuteCommandAsync();
+                            .SetColumns(u => u.Status == status)
+                            .Where(u => u.ClusterId == clusterId)
+                            .ExecuteCommandAsync();
                         return;
                     }
 
                     if (upsert)
                     {
-                        await _systemJobClusterRepository.AsInsertable(new SystemJobClusterEntity { ClusterId = clusterId, Status = status, }).ExecuteCommandAsync();
+                        await _systemJobClusterRepository.AsInsertable(new SystemJobClusterEntity { ClusterId = clusterId, Status = status }).ExecuteCommandAsync();
                         return;
                     }
 
-                    await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = status, }, u => u.ClusterId == clusterId);
+                    await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = status }, u => u.ClusterId == clusterId);
                 }
             }
             catch (ObjectDisposedException) when (_applicationLifetime.ApplicationStopping.IsCancellationRequested)
@@ -166,7 +166,7 @@ public class JobClusterServer : IJobClusterServer
         {
             var _systemJobClusterRepository = scope.ServiceProvider.GetRequiredService<SqlSugarRepository<SystemJobClusterEntity>>();
             // 在作业集群表中，更新 clusterId 的 status 为 ClusterStatus.Working
-            await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = ClusterStatus.Working, }, u => u.ClusterId == clusterId);
+            await _systemJobClusterRepository.UpdateAsync(u => new SystemJobClusterEntity { Status = ClusterStatus.Working }, u => u.ClusterId == clusterId);
         }
     }
 }

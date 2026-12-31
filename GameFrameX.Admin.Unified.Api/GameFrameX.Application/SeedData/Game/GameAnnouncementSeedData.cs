@@ -33,8 +33,8 @@ public class GameAnnouncementSeedData : ISqlSugarEntitySeedData<GameAnnouncement
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.AnnouncementId,
-            },
+                Id = GameBusinessSeedIds.AnnouncementId
+            }
         };
 
         return records;

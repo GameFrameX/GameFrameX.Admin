@@ -14,37 +14,28 @@ public static class SystemEmailProviderSelector
     /// <param name="db">主库 SqlSugar 客户端，由调用方注入。</param>
     /// <param name="purpose">平台系统邮件用途。传 0 视为通配，匹配默认配置。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    public static async Task<GameFrameX.Entity.System.SystemEmailProviderEntity?> SelectAsync(
+    public static async Task<SystemEmailProviderEntity?> SelectAsync(
         ISqlSugarClient db,
         int purpose,
         CancellationToken cancellationToken = default)
     {
-        if (db == null)
-        {
-            throw new ArgumentNullException(nameof(db));
-        }
+        if (db == null) throw new ArgumentNullException(nameof(db));
 
-        var exact = await db.Queryable<GameFrameX.Entity.System.SystemEmailProviderEntity>()
-                            .Where(c => c.IsEnabled == true && c.Purpose == purpose)
-                            .OrderByDescending(c => c.Priority)
-                            .OrderByDescending(c => c.UpdateTime)
-                            .OrderByDescending(c => c.Id)
-                            .FirstAsync(cancellationToken);
-        if (exact != null)
-        {
-            return exact;
-        }
+        var exact = await db.Queryable<SystemEmailProviderEntity>()
+            .Where(c => c.IsEnabled == true && c.Purpose == purpose)
+            .OrderByDescending(c => c.Priority)
+            .OrderByDescending(c => c.UpdateTime)
+            .OrderByDescending(c => c.Id)
+            .FirstAsync(cancellationToken);
+        if (exact != null) return exact;
 
-        if (purpose == 0)
-        {
-            return null;
-        }
+        if (purpose == 0) return null;
 
-        return await db.Queryable<GameFrameX.Entity.System.SystemEmailProviderEntity>()
-                       .Where(c => c.IsEnabled == true && c.Purpose == 0)
-                       .OrderByDescending(c => c.Priority)
-                       .OrderByDescending(c => c.UpdateTime)
-                       .OrderByDescending(c => c.Id)
-                       .FirstAsync(cancellationToken);
+        return await db.Queryable<SystemEmailProviderEntity>()
+            .Where(c => c.IsEnabled == true && c.Purpose == 0)
+            .OrderByDescending(c => c.Priority)
+            .OrderByDescending(c => c.UpdateTime)
+            .OrderByDescending(c => c.Id)
+            .FirstAsync(cancellationToken);
     }
 }

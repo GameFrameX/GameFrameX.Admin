@@ -10,11 +10,11 @@ namespace GameFrameX.Application.Platform.TimeJob.GameTimeJob;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameTimeJobService
-    : GenericCrudSelectService<Entity.Business.Game.GameTimeJobEntity,
+    : GenericCrudSelectService<GameTimeJobEntity,
         AddGameTimeJobEntityRequest, UpdateGameTimeJobEntityRequest,
         GameTimeJobResponse, PageGameTimeJobEntityRequest>
 {
-    public GameTimeJobService(SqlSugarRepository<Entity.Business.Game.GameTimeJobEntity> repository)
+    public GameTimeJobService(SqlSugarRepository<GameTimeJobEntity> repository)
         : base(repository)
     {
     }
@@ -52,7 +52,7 @@ public class GameTimeJobService
             input.MailId ??= existing!.MailId;
             await RequireMailAsync(applicationId, input.MailId.Value);
             await base.UpdateAsync(input);
-            var submitter = new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).UserId;
+            var submitter = new Core.Service.User.CurrentUserContext(new HttpContextAccessor()).UserId;
             // 以乐观锁更新后的最新行递增指令版本，避免基于读取时的旧快照计算。
             var current = await Repository.Context.Queryable<GameTimeJobEntity>().Filter(null, true).Where(row => row.Id == input.Id).FirstAsync();
             var version = checked(Math.Max(current!.InstructionVersion ?? 1, 1L) + 1);
@@ -76,7 +76,7 @@ public class GameTimeJobService
 
     private async Task RequireMailAsync(long applicationId, long mailId)
     {
-        if (mailId <= 0) { return; }
+        if (mailId <= 0) return;
         var mail = await Repository.Context.Queryable<GameMailEntity>().FirstAsync(row => row.Id == mailId && row.IsDeleted == false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, mail?.ApplicationId);
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMail/send", applicationId);
@@ -85,7 +85,7 @@ public class GameTimeJobService
     protected override ISugarQueryable<GameTimeJobResponse> BuildPageQuery(PageGameTimeJobEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .Select<GameTimeJobResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .Select<GameTimeJobResponse>();
     }
 }

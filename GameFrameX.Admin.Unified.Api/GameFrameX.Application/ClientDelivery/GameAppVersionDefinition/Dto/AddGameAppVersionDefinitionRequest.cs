@@ -5,7 +5,6 @@
 /// </summary>
 public class AddGameAppVersionDefinitionRequest : BaseNamedDescriptionRequest
 {
-
     /// <summary>
     /// 名称
     /// </summary>

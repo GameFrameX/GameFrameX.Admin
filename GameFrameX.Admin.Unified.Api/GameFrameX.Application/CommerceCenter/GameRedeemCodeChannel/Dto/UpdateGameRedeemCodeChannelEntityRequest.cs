@@ -5,7 +5,6 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeChannel.Dto;
 /// </summary>
 public class UpdateGameRedeemCodeChannelEntityRequest : BaseUpdateRequest
 {
-
     /// <summary>
     /// 名称。此前 UpdateRequest 缺此声明：编辑提交的 name 被绑定丢弃，Adapt 后实体 Name=null，
     /// 又被 IgnoreColumns(true)（忽略 null 列）跳过 —— update 200 但名称静默不更新。

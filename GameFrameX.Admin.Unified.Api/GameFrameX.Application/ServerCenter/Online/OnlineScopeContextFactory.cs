@@ -22,8 +22,7 @@ public sealed class OnlineScopeContextFactory
         var applicationId = await RequireCurrentApplicationAsync();
         var gameArea = await ApplicationReadQuery.Apply(_gameAreaRepository.AsQueryable(), applicationId)
             .FirstAsync(u => u.Id == serverId && u.IsEnabled != false);
-        if (gameArea == null)
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (gameArea == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         return new OnlineScopeContext(serverId, requestSummary);
     }
@@ -34,18 +33,18 @@ public sealed class OnlineScopeContextFactory
         var applicationId = await ApplicationMutationGuard.RequireAsync(_gameAreaRepository.Context, route);
         var area = await _gameAreaRepository.AsQueryable().ClearFilter()
             .FirstAsync(item => item.Id == serverId && item.ApplicationId == applicationId
-                && item.IsDeleted == false && item.IsEnabled != false);
+                                                    && item.IsDeleted == false && item.IsEnabled != false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, area?.ApplicationId);
         return new OnlineScopeContext(serverId, requestSummary);
     }
+
     /// <summary>开服登记专用：允许未启用的区服，但仍拒绝已软删区服。</summary>
     public async Task<OnlineScopeContext> CreateForProvisioningAsync(long serverId, string requestSummary = "")
     {
         var applicationId = await RequireCurrentApplicationAsync();
         var gameArea = await ApplicationReadQuery.Apply(_gameAreaRepository.AsQueryable().Filter(null, true), applicationId)
             .FirstAsync(area => area.Id == serverId);
-        if (gameArea == null)
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (gameArea == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         return new OnlineScopeContext(serverId, requestSummary, true);
     }
@@ -55,8 +54,7 @@ public sealed class OnlineScopeContextFactory
     {
         var context = new HttpContextAccessor().HttpContext;
         var route = (context?.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
-        if (route == null)
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (route == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         return ApplicationReadGuard.RequireAsync(_gameAreaRepository.Context, route, context!.Request.Method);
     }
 }

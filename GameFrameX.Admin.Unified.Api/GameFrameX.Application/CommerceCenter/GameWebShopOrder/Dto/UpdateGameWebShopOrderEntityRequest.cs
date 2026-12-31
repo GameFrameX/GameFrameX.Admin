@@ -70,7 +70,7 @@ public class UpdateGameWebShopOrderEntityRequest : BaseUpdateRequest
             RealPrice = RealPrice,
             ItemJson = ItemJson,
             IsUp = IsUp,
-            Weight = Weight,
+            Weight = Weight
         };
     }
 }

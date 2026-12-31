@@ -16,7 +16,7 @@ public class GlobalDictionaryTypeSeedData : ISqlSugarEntitySeedData<GlobalDictio
     {
         return new[]
         {
-            new GlobalDictionaryTypeEntity { Id = 1300000000106, Name = "运营组织类型", Code = "org_type", OrderNo = 105, Remark = "游戏行业运营组织类型", IsEnabled = true, CreatedTime = DateTimeOffset.Parse("2023-02-10 00:00:00").ToUnixTimeSeconds(), },
+            new GlobalDictionaryTypeEntity { Id = 1300000000106, Name = "运营组织类型", Code = "org_type", OrderNo = 105, Remark = "游戏行业运营组织类型", IsEnabled = true, CreatedTime = DateTimeOffset.Parse("2023-02-10 00:00:00").ToUnixTimeSeconds() }
         };
     }
 }

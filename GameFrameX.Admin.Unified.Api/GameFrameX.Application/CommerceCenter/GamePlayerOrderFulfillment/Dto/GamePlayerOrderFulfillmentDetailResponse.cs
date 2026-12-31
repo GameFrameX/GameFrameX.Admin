@@ -8,7 +8,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.Dto;
 /// 玩家订单履约输出参数。投影字段与实体同名：
 /// 发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/ProductId/PlayerId/AreaId/AccountId/Amount）与审计列。
 /// </summary>
-public class GamePlayerOrderFulfillmentDetailResponse : IBasePageResponse<Entity.Business.Game.GamePlayerOrderFulfillmentEntity>
+public class GamePlayerOrderFulfillmentDetailResponse : IBasePageResponse<GamePlayerOrderFulfillmentEntity>
 {
     /// <summary>
     /// Id
@@ -84,25 +84,25 @@ public class GamePlayerOrderFulfillmentDetailResponse : IBasePageResponse<Entity
     public string FailureReason { get; set; } = null!;
 
     /// <summary>仅供列表和详情投影判定，禁止输出历史内容。</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
+    [JsonIgnore]
     public string? ConsumedNegativeReceipts { get; set; }
 
     /// <summary>账本处置，由服务端统一判定。</summary>
     [SugarColumn(IsIgnore = true)]
     [ExportIgnore]
-    public string Disposition => FulfillmentReasons.Classify(new Entity.Business.Game.GamePlayerOrderFulfillmentEntity
-    {
-        Status = Status,
-        AttemptCount = AttemptCount,
-        FailureReason = FailureReason,
-        ConsumedNegativeReceipts = ConsumedNegativeReceipts,
-    }) switch
-    {
-        FulfillmentReasons.Disposition.Redeliverable => "redeliverable",
-        FulfillmentReasons.Disposition.ReconcileOnly => "reconcile-only",
-        FulfillmentReasons.Disposition.Settled => "settled",
-        _ => "blocked",
-    };
+    public string Disposition => FulfillmentReasons.Classify(new GamePlayerOrderFulfillmentEntity
+        {
+            Status = Status,
+            AttemptCount = AttemptCount,
+            FailureReason = FailureReason,
+            ConsumedNegativeReceipts = ConsumedNegativeReceipts
+        }) switch
+        {
+            FulfillmentReasons.Disposition.Redeliverable => "redeliverable",
+            FulfillmentReasons.Disposition.ReconcileOnly => "reconcile-only",
+            FulfillmentReasons.Disposition.Settled => "settled",
+            _ => "blocked"
+        };
 
     /// <summary>已投递次数。初次加三次重投仍未发出即转人工。</summary>
     [ExportIgnore]

@@ -7,7 +7,10 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 public static class ChannelTransactionRecorder
 {
     /// <summary>使用统一支付确认写入的渠道交易号。</summary>
-    public static string? TransactionIdOf(GamePlayerOrderEntity order) => order.ProviderTransactionId;
+    public static string? TransactionIdOf(GamePlayerOrderEntity order)
+    {
+        return order.ProviderTransactionId;
+    }
 
     /// <summary>
     /// 投递前置门的唯一判据：存在与订单应用、环境、渠道、商户域、交易号、金额、币种全等的已确认流水。
@@ -15,10 +18,7 @@ public static class ChannelTransactionRecorder
     public static async Task<bool> HasConfirmedAsync(ISqlSugarClient database, GamePlayerOrderEntity order)
     {
         var transactionId = TransactionIdOf(order);
-        if (string.IsNullOrEmpty(transactionId))
-        {
-            return false;
-        }
+        if (string.IsNullOrEmpty(transactionId)) return false;
 
         var currency = order.Currency ?? string.Empty;
         return await database.Queryable<GamePlayerOrderChannelTransactionEntity>().AnyAsync(row =>

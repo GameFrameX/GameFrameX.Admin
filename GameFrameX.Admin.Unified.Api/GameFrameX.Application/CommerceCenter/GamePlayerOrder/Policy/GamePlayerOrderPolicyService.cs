@@ -34,6 +34,6 @@ public sealed class GamePlayerOrderPolicyService
         IReadOnlyList<GamePlayerOrderPolicyEntity> policies, long areaId)
     {
         return policies.FirstOrDefault(policy => policy.AreaId == areaId)
-            ?? policies.FirstOrDefault(policy => policy.AreaId == 0);
+               ?? policies.FirstOrDefault(policy => policy.AreaId == 0);
     }
 }

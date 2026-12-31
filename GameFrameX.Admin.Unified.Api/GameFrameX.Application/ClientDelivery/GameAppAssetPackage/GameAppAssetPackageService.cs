@@ -20,8 +20,8 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
     {
         var name = input.Name?.Trim() ?? string.Empty;
         return Repository.AsQueryable()
-                                                  .WhereIF(!string.IsNullOrEmpty(name), u => u.Name.Contains(name))
-                         .Select<GameAppAssetPackageResponse>();
+            .WhereIF(!string.IsNullOrEmpty(name), u => u.Name.Contains(name))
+            .Select<GameAppAssetPackageResponse>();
     }
 
     /// <summary>
@@ -35,14 +35,14 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await Repository.AsQueryable()
-                                    .Where(u => u.ApplicationId == applicationId)
-                                    .Where(u => u.IsDeleted == false)
-                                    .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                                 (u.Name ?? string.Empty).Contains(searchKey))
-                                    .OrderBy(u => u.CreatedTime)
-                                    .Take(pageSize)
-                                    .ToListAsync();
-        return query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name, Label = ts.Description, }).ToList();
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                (u.Name ?? string.Empty).Contains(searchKey))
+            .OrderBy(u => u.CreatedTime)
+            .Take(pageSize)
+            .ToListAsync();
+        return query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name, Label = ts.Description }).ToList();
     }
 
     /// <summary>
@@ -72,9 +72,6 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
         }
 
         var exists = await query.AnyAsync();
-        if (exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
+        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
     }
 }

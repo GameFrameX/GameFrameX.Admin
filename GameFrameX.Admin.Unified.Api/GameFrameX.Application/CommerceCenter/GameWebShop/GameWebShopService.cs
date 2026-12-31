@@ -7,7 +7,7 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShop;
 /// 游戏角色服务
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
-public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.GameWebShopEntity, AddGameWebShopEntityRequest, UpdateGameWebShopEntityRequest, GameWebShopResponse, PageGameWebShopEntityRequest>
+public class GameWebShopService : GenericCrudSelectService<GameWebShopEntity, AddGameWebShopEntityRequest, UpdateGameWebShopEntityRequest, GameWebShopResponse, PageGameWebShopEntityRequest>
 {
     private readonly HttpClient _httpClient;
 
@@ -17,7 +17,7 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
     /// <param name="repository"></param>
     /// <param name="httpClient"></param>
     /// <returns></returns>
-    public GameWebShopService(SqlSugarRepository<Entity.Business.Game.GameWebShopEntity> repository, HttpClient httpClient) : base(repository)
+    public GameWebShopService(SqlSugarRepository<GameWebShopEntity> repository, HttpClient httpClient) : base(repository)
     {
         _httpClient = httpClient;
     }
@@ -25,8 +25,8 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
     /// <summary>新增货架时完整校验奖励道具均属于目标应用。</summary>
     protected override async Task OnAddingAsync(AddGameWebShopEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), context.RequiredApplicationId);
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GameWebShopEntity>(), context.RequiredApplicationId);
     }
 
     /// <summary>
@@ -35,11 +35,11 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
     protected override ISugarQueryable<GameWebShopResponse> BuildPageQuery(PageGameWebShopEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u =>
-                                      u.Name.Contains(input.SearchKey.Trim())
-                         )
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Name.Contains(input.Title.Trim()))
-                         .Select<GameWebShopResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey), u =>
+                u.Name.Contains(input.SearchKey.Trim())
+            )
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Name.Contains(input.Title.Trim()))
+            .Select<GameWebShopResponse>();
     }
 
     /// <summary>
@@ -47,8 +47,8 @@ public class GameWebShopService : GenericCrudSelectService<Entity.Business.Game.
     /// </summary>
     protected override async Task OnUpdatingAsync(UpdateGameWebShopEntityRequest input, MutationContext context)
     {
-        await GameFrameX.Application.GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
-            input.Adapt<Entity.Business.Game.GameWebShopEntity>(), context.RequiredApplicationId);
+        await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
+            input.Adapt<GameWebShopEntity>(), context.RequiredApplicationId);
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

@@ -8,11 +8,11 @@ namespace GameFrameX.Application.CommerceCenter.GameGoodsCatalogue;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameGoodsCatalogueService
-    : GenericCrudSelectService<Entity.Business.Game.GameGoodsCatalogueEntity,
+    : GenericCrudSelectService<GameGoodsCatalogueEntity,
         AddGameGoodsCatalogueEntityRequest, UpdateGameGoodsCatalogueEntityRequest,
         GameGoodsCatalogueResponse, PageGameGoodsCatalogueEntityRequest>
 {
-    public GameGoodsCatalogueService(SqlSugarRepository<Entity.Business.Game.GameGoodsCatalogueEntity> repository)
+    public GameGoodsCatalogueService(SqlSugarRepository<GameGoodsCatalogueEntity> repository)
         : base(repository)
     {
     }
@@ -30,9 +30,9 @@ public class GameGoodsCatalogueService
     protected override ISugarQueryable<GameGoodsCatalogueResponse> BuildPageQuery(PageGameGoodsCatalogueEntityRequest input)
     {
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Description), u => u.Description.Contains(input.Description.Trim()))
-                         .Select<GameGoodsCatalogueResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Description), u => u.Description.Contains(input.Description.Trim()))
+            .Select<GameGoodsCatalogueResponse>();
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

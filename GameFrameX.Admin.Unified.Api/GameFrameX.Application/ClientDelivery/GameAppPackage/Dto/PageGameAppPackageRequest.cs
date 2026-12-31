@@ -5,7 +5,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 /// </summary>
 public class PageGameAppPackageRequest : BasePageRequest
 {
-
     /// <summary>
     /// 分包名称
     /// </summary>

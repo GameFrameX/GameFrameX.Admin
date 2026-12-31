@@ -71,11 +71,11 @@ public sealed class FeatureSwitchDeliveryResolver
     {
         var effective = candidates.Where(row => query.ApplicationId > 0 && row.ApplicationId == query.ApplicationId && IsEffective(row, query)).ToList();
         var switches = effective.Where(row => IsScopeMatch(row, query))
-                                .Where(row => IsRolloutHit(row, query))
-                                .GroupBy(row => row.SwitchKey, StringComparer.Ordinal)
-                                .Select(group => SelectWinner(group, query))
-                                .OrderBy(item => item.SwitchKey, StringComparer.Ordinal)
-                                .ToList();
+            .Where(row => IsRolloutHit(row, query))
+            .GroupBy(row => row.SwitchKey, StringComparer.Ordinal)
+            .Select(group => SelectWinner(group, query))
+            .OrderBy(item => item.SwitchKey, StringComparer.Ordinal)
+            .ToList();
         return new FeatureSwitchDeliveryResult(BuildVersion(effective), switches);
     }
 
@@ -88,15 +88,9 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>有效返回 true，否则返回 false。</returns>
     private static bool IsEffective(GameAppFeatureSwitchEntity row, FeatureSwitchDeliveryQuery query)
     {
-        if (row.IsEnabled == false)
-        {
-            return false;
-        }
+        if (row.IsEnabled == false) return false;
 
-        if (!IsAudienceMatch(row.Audience, query.Audience))
-        {
-            return false;
-        }
+        if (!IsAudienceMatch(row.Audience, query.Audience)) return false;
 
         return IsInTimeWindow(row, query.NowUtc);
     }
@@ -109,15 +103,9 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>匹配返回 true，否则返回 false。</returns>
     private static bool IsAudienceMatch(string audience, FeatureSwitchAudience target)
     {
-        if (audience == FeatureSwitchAudienceValues.Both)
-        {
-            return true;
-        }
+        if (audience == FeatureSwitchAudienceValues.Both) return true;
 
-        if (target == FeatureSwitchAudience.Client)
-        {
-            return audience == FeatureSwitchAudienceValues.Client;
-        }
+        if (target == FeatureSwitchAudience.Client) return audience == FeatureSwitchAudienceValues.Client;
 
         return audience == FeatureSwitchAudienceValues.Server;
     }
@@ -131,15 +119,9 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>落在窗内返回 true，否则返回 false。</returns>
     private static bool IsInTimeWindow(GameAppFeatureSwitchEntity row, DateTime nowUtc)
     {
-        if (row.StartTime.HasValue && nowUtc < ToUtc(row.StartTime.Value))
-        {
-            return false;
-        }
+        if (row.StartTime.HasValue && nowUtc < ToUtc(row.StartTime.Value)) return false;
 
-        if (row.EndTime.HasValue && nowUtc >= ToUtc(row.EndTime.Value))
-        {
-            return false;
-        }
+        if (row.EndTime.HasValue && nowUtc >= ToUtc(row.EndTime.Value)) return false;
 
         return true;
     }
@@ -168,10 +150,7 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>匹配返回 true，否则返回 false。</returns>
     private static bool IsDimensionMatch(string rowValue, string? queryValue, string defaultValue)
     {
-        if (rowValue == defaultValue)
-        {
-            return true;
-        }
+        if (rowValue == defaultValue) return true;
 
         return queryValue != null && string.Equals(rowValue, queryValue, StringComparison.Ordinal);
     }
@@ -184,10 +163,7 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>匹配返回 true，否则返回 false。</returns>
     private static bool IsPackageMatch(string rowValue, IReadOnlyList<string>? packageCandidates)
     {
-        if (rowValue == GameDimensionConst.PackageNameDefault)
-        {
-            return true;
-        }
+        if (rowValue == GameDimensionConst.PackageNameDefault) return true;
 
         return packageCandidates != null && packageCandidates.Contains(rowValue, StringComparer.Ordinal);
     }
@@ -200,16 +176,13 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>命中返回 true，否则返回 false。</returns>
     private static bool IsRolloutHit(GameAppFeatureSwitchEntity row, FeatureSwitchDeliveryQuery query)
     {
-        if (query.Audience == FeatureSwitchAudience.Server)
-        {
-            return true;
-        }
+        if (query.Audience == FeatureSwitchAudience.Server) return true;
 
         return StableDeviceRolloutMatcher.IsMatch(
-            recordId: row.Id,
-            deviceId: query.DeviceId,
-            rolloutPercent: row.RolloutPercent,
-            deviceWhitelistJson: row.DeviceWhitelistJson);
+            row.Id,
+            query.DeviceId,
+            row.RolloutPercent,
+            row.DeviceWhitelistJson);
     }
 
     /// <summary>
@@ -221,9 +194,9 @@ public sealed class FeatureSwitchDeliveryResolver
     private static FeatureSwitchEffectiveItem SelectWinner(IGrouping<string, GameAppFeatureSwitchEntity> group, FeatureSwitchDeliveryQuery query)
     {
         var winner = group.OrderByDescending(row => CalculateScore(row, query))
-                          .ThenByDescending(row => row.Priority)
-                          .ThenByDescending(row => row.Id)
-                          .First();
+            .ThenByDescending(row => row.Priority)
+            .ThenByDescending(row => row.Id)
+            .First();
         return new FeatureSwitchEffectiveItem(winner.SwitchKey, winner.ValueJson, ToNullableUtc(winner.StartTime), ToNullableUtc(winner.EndTime));
     }
 
@@ -237,25 +210,13 @@ public sealed class FeatureSwitchDeliveryResolver
     {
         var score = 0;
 
-        if (query.Platform != null && string.Equals(row.Platform, query.Platform, StringComparison.Ordinal))
-        {
-            score += PlatformScopeScore;
-        }
+        if (query.Platform != null && string.Equals(row.Platform, query.Platform, StringComparison.Ordinal)) score += PlatformScopeScore;
 
-        if (query.PackageCandidates != null && query.PackageCandidates.Contains(row.Package, StringComparer.Ordinal))
-        {
-            score += PackageScopeScore;
-        }
+        if (query.PackageCandidates != null && query.PackageCandidates.Contains(row.Package, StringComparer.Ordinal)) score += PackageScopeScore;
 
-        if (query.Language != null && string.Equals(row.Language, query.Language, StringComparison.Ordinal))
-        {
-            score += LanguageScopeScore;
-        }
+        if (query.Language != null && string.Equals(row.Language, query.Language, StringComparison.Ordinal)) score += LanguageScopeScore;
 
-        if (query.Channel != null && string.Equals(row.Channel, query.Channel, StringComparison.Ordinal))
-        {
-            score += ChannelScopeScore;
-        }
+        if (query.Channel != null && string.Equals(row.Channel, query.Channel, StringComparison.Ordinal)) score += ChannelScopeScore;
 
         return score;
     }
@@ -270,26 +231,26 @@ public sealed class FeatureSwitchDeliveryResolver
     private static string BuildVersion(IReadOnlyList<GameAppFeatureSwitchEntity> effective)
     {
         var projection = effective.OrderBy(row => row.SwitchKey, StringComparer.Ordinal)
-                                  .ThenBy(row => row.Id)
-                                  .Select(row => new
-                                  {
-                                      row.Id,
-                                      row.SwitchKey,
-                                      row.DisplayName,
-                                      row.Description,
-                                      row.Audience,
-                                      row.ValueJson,
-                                      row.StartTime,
-                                      row.EndTime,
-                                      row.Platform,
-                                      row.Package,
-                                      row.Language,
-                                      row.Channel,
-                                      row.Priority,
-                                      row.RolloutPercent,
-                                      row.DeviceWhitelistJson,
-                                  })
-                                  .ToList();
+            .ThenBy(row => row.Id)
+            .Select(row => new
+            {
+                row.Id,
+                row.SwitchKey,
+                row.DisplayName,
+                row.Description,
+                row.Audience,
+                row.ValueJson,
+                row.StartTime,
+                row.EndTime,
+                row.Platform,
+                row.Package,
+                row.Language,
+                row.Channel,
+                row.Priority,
+                row.RolloutPercent,
+                row.DeviceWhitelistJson
+            })
+            .ToList();
         var json = JsonHelper.Serialize(projection, JsonSerializerOptions.Default);
         return Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
     }

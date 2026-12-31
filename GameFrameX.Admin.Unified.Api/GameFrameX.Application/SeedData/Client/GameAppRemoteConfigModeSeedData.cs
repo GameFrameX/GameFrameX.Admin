@@ -26,7 +26,7 @@ public class GameAppRemoteConfigModeSeedData : ISqlSugarEntitySeedData<GameAppRe
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850206684001,
+                Id = 31850206684001
             },
             new()
             {
@@ -39,8 +39,8 @@ public class GameAppRemoteConfigModeSeedData : ISqlSugarEntitySeedData<GameAppRe
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850206684002,
-            },
+                Id = 31850206684002
+            }
         };
 
         #region 处理 JsonIgnore 的Property

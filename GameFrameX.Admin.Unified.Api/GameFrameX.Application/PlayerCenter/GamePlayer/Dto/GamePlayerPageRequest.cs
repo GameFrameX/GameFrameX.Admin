@@ -49,5 +49,4 @@ public class GamePlayerPageRequest : BaseAreaPageRequest
     /// 累充最大值(分)
     /// </summary>
     public int? RechargeMax { get; set; }
-
 }

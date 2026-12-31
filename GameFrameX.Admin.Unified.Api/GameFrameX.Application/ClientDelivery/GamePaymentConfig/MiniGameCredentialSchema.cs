@@ -8,20 +8,26 @@ internal static class MiniGameCredentialSchema
 {
     internal const string Channel = "wechatminigame";
     internal const string Label = "微信小游戏";
-    private static PaymentConfigField Field(string key, string type = "text", object? initial = null) =>
-        new() { Key = key, Label = key, Required = type != "bool", Type = type, Default = initial ?? "", Help = "", Options = new() };
 
-    internal static PaymentConfigSchema Build() => new()
+    private static PaymentConfigField Field(string key, string type = "text", object? initial = null)
     {
-        Channel = Channel, Label = Label,
-        Fields = new()
+        return new PaymentConfigField { Key = key, Label = key, Required = type != "bool", Type = type, Default = initial ?? "", Help = "", Options = new List<PaymentConfigOption>() };
+    }
+
+    internal static PaymentConfigSchema Build()
+    {
+        return new PaymentConfigSchema
         {
-            Field("AppId"), Field("AppSecret", "secret"), Field("OfferId"), Field("ZoneId"), // c406-keep（C424 D10 微信小游戏原生 AppId 凭据字段名）
-            Field("AppKey", "secret"), Field("Platform", "text", "android"),
-            Field("MessagePushToken", "secret"), Field("MessagePushEncodingAesKey", "secret"),
-            Field("RequirePurchaseEnvelope", "bool", false), Field("EnableOrderLookup", "bool", true)
-        }
-    };
+            Channel = Channel, Label = Label,
+            Fields = new List<PaymentConfigField>
+            {
+                Field("AppId"), Field("AppSecret", "secret"), Field("OfferId"), Field("ZoneId"), // c406-keep（C424 D10 微信小游戏原生 AppId 凭据字段名）
+                Field("AppKey", "secret"), Field("Platform", "text", "android"),
+                Field("MessagePushToken", "secret"), Field("MessagePushEncodingAesKey", "secret"),
+                Field("RequirePurchaseEnvelope", "bool", false), Field("EnableOrderLookup", "bool", true)
+            }
+        };
+    }
 
     internal static void Validate(string json)
     {
@@ -29,13 +35,11 @@ internal static class MiniGameCredentialSchema
         {
             var fields = Build().Fields.ToDictionary(f => f.Key, StringComparer.OrdinalIgnoreCase);
             foreach (var property in doc.RootElement.EnumerateObject())
-            {
                 if (!fields.Remove(property.Name, out var field) ||
-                    (field.Type == "bool" ? property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) :
-                        property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString())))
-                    { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
-            }
-            if (fields.Values.Any(f => f.Required)) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+                    (field.Type == "bool" ? property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) : property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString())))
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+
+            if (fields.Values.Any(f => f.Required)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         }
     }
 }

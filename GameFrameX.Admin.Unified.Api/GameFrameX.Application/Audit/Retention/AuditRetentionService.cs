@@ -43,7 +43,7 @@ public class AuditRetentionService
     public async Task<AuditRetentionExecutionResult> ExecuteAsync(CancellationToken cancellationToken)
     {
         var startedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var result = new AuditRetentionExecutionResult { Enabled = _options.Enabled, };
+        var result = new AuditRetentionExecutionResult { Enabled = _options.Enabled };
         if (!_options.Enabled)
         {
             result.ElapsedMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - startedAt;
@@ -65,7 +65,7 @@ public class AuditRetentionService
         }
 
         result.ElapsedMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - startedAt;
-        _logger.LogInformation("审计日志归档完成：{Summary}", JsonHelper.Serialize(result, System.Text.Json.JsonSerializerOptions.Default));
+        _logger.LogInformation("审计日志归档完成：{Summary}", JsonHelper.Serialize(result, JsonSerializerOptions.Default));
         return result;
     }
 
@@ -76,18 +76,15 @@ public class AuditRetentionService
         where TSource : LogVisitFields, new()
         where TArchive : EntityBase, IArchiveTimestamped, new()
     {
-        var tableResult = new AuditRetentionTableResult { LogKind = logKind, };
+        var tableResult = new AuditRetentionTableResult { LogKind = logKind };
         while (!cancellationToken.IsCancellationRequested)
         {
             var sourceRows = await db.Queryable<TSource>()
-                                     .Where(u => u.CreatedTime < cutoffSeconds)
-                                     .OrderBy(u => u.Id)
-                                     .Take(batchLimit)
-                                     .ToListAsync(cancellationToken);
-            if (sourceRows.Count == 0)
-            {
-                break;
-            }
+                .Where(u => u.CreatedTime < cutoffSeconds)
+                .OrderBy(u => u.Id)
+                .Take(batchLimit)
+                .ToListAsync(cancellationToken);
+            if (sourceRows.Count == 0) break;
 
             var archivedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var archiveRows = sourceRows.Select(row =>
@@ -103,16 +100,10 @@ public class AuditRetentionService
                 await db.Insertable(archiveRows).ExecuteCommandAsync(cancellationToken);
                 await db.Deleteable<TSource>().In(sourceIds).ExecuteCommandAsync(cancellationToken);
             });
-            if (!moved.IsSuccess)
-            {
-                throw moved.ErrorException ?? new InvalidOperationException($"审计日志归档事务失败：{logKind}");
-            }
+            if (!moved.IsSuccess) throw moved.ErrorException ?? new InvalidOperationException($"审计日志归档事务失败：{logKind}");
 
             tableResult.ArchivedCount += sourceRows.Count;
-            if (sourceRows.Count < batchLimit)
-            {
-                break;
-            }
+            if (sourceRows.Count < batchLimit) break;
         }
 
         return tableResult;
@@ -128,21 +119,15 @@ public class AuditRetentionService
         while (!cancellationToken.IsCancellationRequested)
         {
             var archiveIds = await db.Queryable<TArchive>()
-                                     .Where(u => u.ArchivedTime < cutoffSeconds)
-                                     .OrderBy(u => u.Id)
-                                     .Take(batchLimit)
-                                     .Select(u => u.Id)
-                                     .ToListAsync(cancellationToken);
-            if (archiveIds.Count == 0)
-            {
-                break;
-            }
+                .Where(u => u.ArchivedTime < cutoffSeconds)
+                .OrderBy(u => u.Id)
+                .Take(batchLimit)
+                .Select(u => u.Id)
+                .ToListAsync(cancellationToken);
+            if (archiveIds.Count == 0) break;
 
             purgedCount += await db.Deleteable<TArchive>().In(archiveIds).ExecuteCommandAsync(cancellationToken);
-            if (archiveIds.Count < batchLimit)
-            {
-                break;
-            }
+            if (archiveIds.Count < batchLimit) break;
         }
 
         return purgedCount;

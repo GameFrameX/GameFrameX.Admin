@@ -15,5 +15,5 @@ public enum FeatureSwitchAudience
     /// <summary>
     /// 游戏服务器通道（Hub.Api 凭证同步，无设备身份，不做设备灰度）
     /// </summary>
-    Server,
+    Server
 }

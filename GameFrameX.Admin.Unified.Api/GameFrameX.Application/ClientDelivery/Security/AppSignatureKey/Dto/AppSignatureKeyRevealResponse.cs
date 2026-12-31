@@ -1,4 +1,5 @@
 using GameFrameX.Application.ClientDelivery.Security.KeyRing;
+
 namespace GameFrameX.Application.ClientDelivery.Security.AppSignatureKey.Dto;
 
 /// <summary>

@@ -32,10 +32,7 @@ public class DbJobPersistence : IJobPersistence
                 return PlatformJobTypes.Contains(job.JobType);
             }).ToList();
             // 若数据库不存在任何作业，则直接返回
-            if (!await jobDetailRepository.IsAnyAsync(u => true, stoppingToken))
-            {
-                return allJobs;
-            }
+            if (!await jobDetailRepository.IsAnyAsync(u => true, stoppingToken)) return allJobs;
 
             // 遍历所有定义的作业
             for (var index = allJobs.Count - 1; index >= 0; index--)
@@ -46,10 +43,7 @@ public class DbJobPersistence : IJobPersistence
 
                 // 加载数据库数据
                 var dbDetail = jobDetailRepository.GetFirst(u => u.JobId == jobBuilder.JobId);
-                if (dbDetail == null)
-                {
-                    continue;
-                }
+                if (dbDetail == null) continue;
                 if (PlatformJobTypes.Resolve(dbDetail) == null)
                 {
                     allJobs.RemoveAt(index);
@@ -75,10 +69,7 @@ public class DbJobPersistence : IJobPersistence
                 {
                     // 加载数据库数据
                     var dbTrigger = dbTriggers.FirstOrDefault(u => u.JobId == jobBuilder.JobId && u.TriggerId == triggerBuilder.TriggerId);
-                    if (dbTrigger == null)
-                    {
-                        continue;
-                    }
+                    if (dbTrigger == null) continue;
 
                     LoadFromDb(dbTrigger, triggerBuilder).Updated(); // 标记更新
                 }
@@ -86,10 +77,7 @@ public class DbJobPersistence : IJobPersistence
                 // 遍历所有非编译时定义的触发器加入到作业中
                 foreach (var dbTrigger in dbTriggers)
                 {
-                    if (schedulerBuilder.GetTriggerBuilder(dbTrigger.TriggerId)?.JobId == jobBuilder.JobId)
-                    {
-                        continue;
-                    }
+                    if (schedulerBuilder.GetTriggerBuilder(dbTrigger.TriggerId)?.JobId == jobBuilder.JobId) continue;
 
                     var triggerBuilder = LoadFromDb(dbTrigger, TriggerBuilder.Create(dbTrigger.TriggerId));
                     schedulerBuilder.AddTriggerBuilder(triggerBuilder); // 先添加
@@ -105,14 +93,14 @@ public class DbJobPersistence : IJobPersistence
             var storedJobs = jobDetailRepository.GetList(u => u.CreateType == JobCreateTypeEnum.BuiltIn && u.JobScope == "Platform" && u.ApplicationId == null);
             foreach (var dbDetail in storedJobs)
             {
-                if (registeredIds.Contains(dbDetail.JobId)) { continue; }
+                if (registeredIds.Contains(dbDetail.JobId)) continue;
                 var jobType = PlatformJobTypes.Resolve(dbDetail);
-                if (jobType == null) { continue; }
+                if (jobType == null) continue;
                 var jobBuilder = LoadFromDb(
                     dbDetail,
                     JobBuilder.Create(jobType)
-                              .SetGroupName(dbDetail.GroupName ?? "default")
-                              .SetJobType(dbDetail.AssemblyName, jobType.FullName));
+                        .SetGroupName(dbDetail.GroupName ?? "default")
+                        .SetJobType(dbDetail.AssemblyName, jobType.FullName));
 
                 DisableAnnotationTriggerRescan(jobBuilder);
 
@@ -169,7 +157,7 @@ public class DbJobPersistence : IJobPersistence
                 Concurrent = context.JobDetail.Concurrent,
                 IncludeAnnotations = context.JobDetail.IncludeAnnotations,
                 Properties = context.JobDetail.Properties ?? "{}",
-                UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(context.JobDetail.UpdatedTime),
+                UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(context.JobDetail.UpdatedTime)
             };
             switch (context.Behavior)
             {
@@ -179,10 +167,11 @@ public class DbJobPersistence : IJobPersistence
                         jobDetail.JobScope = BuiltInScope(jobDetail.JobId);
                         jobDetailRepository.AsInsertable(jobDetail).ExecuteCommand();
                     }
+
                     break;
 
                 case PersistenceBehavior.Updated:
-                    jobDetailRepository.AsUpdateable(jobDetail).WhereColumns(u => new { u.JobId, }).IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, u.ApplicationId, u.JobScope, }).ExecuteCommand();
+                    jobDetailRepository.AsUpdateable(jobDetail).WhereColumns(u => new { u.JobId }).IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, u.ApplicationId, u.JobScope }).ExecuteCommand();
                     break;
 
                 case PersistenceBehavior.Removed:
@@ -231,7 +220,7 @@ public class DbJobPersistence : IJobPersistence
                 StartNow = context.Trigger.StartNow,
                 RunOnStart = context.Trigger.RunOnStart,
                 ResetOnlyOnce = context.Trigger.ResetOnlyOnce,
-                UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(context.Trigger.UpdatedTime),
+                UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(context.Trigger.UpdatedTime)
             };
             switch (context.Behavior)
             {
@@ -240,7 +229,7 @@ public class DbJobPersistence : IJobPersistence
                     break;
 
                 case PersistenceBehavior.Updated:
-                    jobTriggerRepository.AsUpdateable(jobTrigger).WhereColumns(u => new { u.TriggerId, u.JobId, }).IgnoreColumns(u => new { u.Id, }).ExecuteCommand();
+                    jobTriggerRepository.AsUpdateable(jobTrigger).WhereColumns(u => new { u.TriggerId, u.JobId }).IgnoreColumns(u => new { u.Id }).ExecuteCommand();
                     break;
 
                 case PersistenceBehavior.Removed:
@@ -270,41 +259,36 @@ public class DbJobPersistence : IJobPersistence
 
             var detailEntity = ToDetailEntity(jobDetail);
             if (await jobDetailRepository.IsAnyAsync(u => u.JobId == detailEntity.JobId, stoppingToken))
-            {
                 await jobDetailRepository.AsUpdateable(detailEntity)
-                                         .WhereColumns(u => new { u.JobId, })
-                                         .IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, u.ApplicationId, u.JobScope, })
-                                         .ExecuteCommandAsync(stoppingToken);
-            }
+                    .WhereColumns(u => new { u.JobId })
+                    .IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, u.ApplicationId, u.JobScope })
+                    .ExecuteCommandAsync(stoppingToken);
             else
-            {
                 await jobDetailRepository.AsInsertable(detailEntity).ExecuteCommandAsync(stoppingToken);
-            }
 
             foreach (var trigger in triggers)
             {
                 var triggerEntity = ToTriggerEntity(trigger);
                 if (await jobTriggerRepository.IsAnyAsync(u => u.JobId == triggerEntity.JobId && u.TriggerId == triggerEntity.TriggerId, stoppingToken))
-                {
                     await jobTriggerRepository.AsUpdateable(triggerEntity)
-                                              .WhereColumns(u => new { u.TriggerId, u.JobId, })
-                                              .IgnoreColumns(u => new { u.Id, })
-                                              .ExecuteCommandAsync(stoppingToken);
-                }
+                        .WhereColumns(u => new { u.TriggerId, u.JobId })
+                        .IgnoreColumns(u => new { u.Id })
+                        .ExecuteCommandAsync(stoppingToken);
                 else
-                {
                     await jobTriggerRepository.AsInsertable(triggerEntity).ExecuteCommandAsync(stoppingToken);
-                }
             }
         }
     }
 
     /// <summary>全局扫描器属于平台系统任务，不归任意应用成员控制；未知作业保留隔离。</summary>
-    private static string BuiltInScope(string? jobId) => jobId switch
+    private static string BuiltInScope(string? jobId)
     {
-        "job_auditRetention" or "job_log" or "job_onlineUser" or "job_homeOnlineSample" or "job_gameTimeJobDispatch" => "Platform",
-        _ => "Unknown",
-    };
+        return jobId switch
+        {
+            "job_auditRetention" or "job_log" or "job_onlineUser" or "job_homeOnlineSample" or "job_gameTimeJobDispatch" => "Platform",
+            _ => "Unknown"
+        };
+    }
 
     private static SystemJobDetailEntity ToDetailEntity(JobDetail jobDetail)
     {
@@ -320,7 +304,7 @@ public class DbJobPersistence : IJobPersistence
             Concurrent = jobDetail.Concurrent,
             IncludeAnnotations = jobDetail.IncludeAnnotations,
             Properties = jobDetail.Properties ?? "{}",
-            UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(jobDetail.UpdatedTime),
+            UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(jobDetail.UpdatedTime)
         };
     }
 
@@ -348,7 +332,7 @@ public class DbJobPersistence : IJobPersistence
             StartNow = trigger.StartNow,
             RunOnStart = trigger.RunOnStart,
             ResetOnlyOnce = trigger.ResetOnlyOnce,
-            UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(trigger.UpdatedTime),
+            UpdatedTime = ScheduleTimeBridge.ToUnixSeconds(trigger.UpdatedTime)
         };
     }
 

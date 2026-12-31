@@ -3,7 +3,7 @@ namespace GameFrameX.Application.Platform.Email.Dto;
 /// <summary>
 /// 平台系统邮件 Provider 配置输出参数（敏感字段已脱敏）。
 /// </summary>
-public class SystemEmailProviderResponse : IBasePageResponse<GameFrameX.Entity.System.SystemEmailProviderEntity>
+public class SystemEmailProviderResponse : IBasePageResponse<SystemEmailProviderEntity>
 {
     /// <summary>
     /// Id

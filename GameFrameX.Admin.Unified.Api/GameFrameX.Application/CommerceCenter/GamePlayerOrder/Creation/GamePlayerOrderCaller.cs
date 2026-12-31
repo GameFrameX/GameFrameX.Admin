@@ -75,7 +75,7 @@ public sealed record GamePlayerOrderCaller
             AccountId = UserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             PlayerId = PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             AreaId = AreaId,
-            Environment = environment,
+            Environment = environment
         };
     }
 }

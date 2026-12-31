@@ -27,7 +27,7 @@ public class GameAppRemoteConfigKeySeedData : ISqlSugarEntitySeedData<GameAppRem
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850206683001,
+                Id = 31850206683001
             },
             new()
             {
@@ -41,7 +41,7 @@ public class GameAppRemoteConfigKeySeedData : ISqlSugarEntitySeedData<GameAppRem
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850206683002,
+                Id = 31850206683002
             },
             new()
             {
@@ -55,7 +55,7 @@ public class GameAppRemoteConfigKeySeedData : ISqlSugarEntitySeedData<GameAppRem
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850206683003,
+                Id = 31850206683003
             },
             new()
             {
@@ -69,8 +69,8 @@ public class GameAppRemoteConfigKeySeedData : ISqlSugarEntitySeedData<GameAppRem
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = 31850206683004,
-            },
+                Id = 31850206683004
+            }
         };
 
         #region 处理 JsonIgnore 的Property

@@ -67,11 +67,12 @@ public sealed class GamePlayerOrderPaymentService
         {
             if (string.IsNullOrWhiteSpace(fact.Channel) || string.IsNullOrWhiteSpace(fact.ProviderTransactionId) ||
                 string.IsNullOrWhiteSpace(fact.OutTradeNo) || fact.Currency?.Length != 3 ||
-                (fact.AmountYuan == null && fact.AmountMinor <= 0) || fact.AmountYuan is <= 0 or > (long.MaxValue / 100m))
+                (fact.AmountYuan == null && fact.AmountMinor <= 0) || fact.AmountYuan is <= 0 or > long.MaxValue / 100m)
             {
                 await _database.Ado.RollbackTranAsync();
                 return Reject(GamePlayerOrderPaymentRejectionReasons.FactInvalid, null, fact);
             }
+
             if (fact.AmountYuan is { } yuan)
             {
                 var minor = yuan * 100m;
@@ -80,6 +81,7 @@ public sealed class GamePlayerOrderPaymentService
                     await _database.Ado.RollbackTranAsync();
                     return Reject(GamePlayerOrderPaymentRejectionReasons.AmountFractional, null, fact);
                 }
+
                 fact = fact with { AmountMinor = (long)minor };
             }
 
@@ -91,8 +93,9 @@ public sealed class GamePlayerOrderPaymentService
                 await _database.Ado.RollbackTranAsync();
                 return Reject(GamePlayerOrderPaymentRejectionReasons.FactInvalid, null, fact);
             }
+
             if (repeated != null && (repeated.Environment != environment || repeated.OutTradeNo != fact.OutTradeNo
-                || repeated.AmountMinor != fact.AmountMinor || repeated.Currency != fact.Currency))
+                                                                         || repeated.AmountMinor != fact.AmountMinor || repeated.Currency != fact.Currency))
             {
                 await _database.Ado.CommitTranAsync();
                 return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict };
@@ -104,34 +107,30 @@ public sealed class GamePlayerOrderPaymentService
                     ? null
                     : await _database.Queryable<GamePlayerOrderEntity>().Where(row => row.Id == repeated.OrderId && row.ApplicationId == applicationId).FirstAsync();
                 var matches = repeatedOrder != null && Matches(repeatedOrder, environment, fact);
-                if (matches && fact.ReceiptReplay)
-                {
-                    matches = repeatedOrder!.Status.IsPaid() && repeatedOrder.ProviderTransactionId == fact.ProviderTransactionId;
-                }
+                if (matches && fact.ReceiptReplay) matches = repeatedOrder!.Status.IsPaid() && repeatedOrder.ProviderTransactionId == fact.ProviderTransactionId;
                 if (matches && fact.Report is { } report)
                 {
                     var existing = repeatedOrder!;
                     matches = existing.Status.IsPaid() && existing.ProviderTransactionId == fact.ProviderTransactionId &&
-                        await _database.Updateable<GamePlayerOrderEntity>()
-                            .SetColumns(row => new GamePlayerOrderEntity { Level = report.Level, StrScene = report.StrScene, ReportKey = report.OrderId })
-                            .Where(row => row.Id == existing.Id && row.ApplicationId == applicationId && !row.IsDirectPurchase &&
-                                row.IsDeleted == false && row.AccountId == existing.AccountId && row.SourcePackageId == report.PackageId &&
-                                row.Status == existing.Status && row.PayChannel == fact.Channel && row.ProviderTransactionId == fact.ProviderTransactionId &&
-                                row.Amount == existing.Amount && row.Currency == fact.Currency &&
-                                (row.ReportKey == report.OrderId || (row.ReportKey == null && row.OrderId == report.OrderId)))
-                            .ExecuteCommandAsync() == 1;
+                              await _database.Updateable<GamePlayerOrderEntity>()
+                                  .SetColumns(row => new GamePlayerOrderEntity { Level = report.Level, StrScene = report.StrScene, ReportKey = report.OrderId })
+                                  .Where(row => row.Id == existing.Id && row.ApplicationId == applicationId && !row.IsDirectPurchase &&
+                                                row.IsDeleted == false && row.AccountId == existing.AccountId && row.SourcePackageId == report.PackageId &&
+                                                row.Status == existing.Status && row.PayChannel == fact.Channel && row.ProviderTransactionId == fact.ProviderTransactionId &&
+                                                row.Amount == existing.Amount && row.Currency == fact.Currency &&
+                                                (row.ReportKey == report.OrderId || (row.ReportKey == null && row.OrderId == report.OrderId)))
+                                  .ExecuteCommandAsync() == 1;
                 }
+
                 await _database.Ado.CommitTranAsync();
                 if (!matches)
-                {
                     // 同一渠道交易已绑定的订单不再与本次事实一致（例如属于另一张订单）：不能按重复通知处理。
                     return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict, Order = repeatedOrder };
-                }
 
                 return new GamePlayerOrderPaymentOutcome
                 {
                     Result = repeated.Result == ChannelTransactionResult.Confirmed ? ChannelTransactionResult.Duplicate : repeated.Result,
-                    Order = repeatedOrder,
+                    Order = repeatedOrder
                 };
             }
 
@@ -147,10 +146,8 @@ public sealed class GamePlayerOrderPaymentService
             if (rejection != null)
             {
                 if (rejection == GamePlayerOrderPaymentRejectionReasons.CurrencyMissing)
-                {
                     // 订单币种为空：不认领、不写流水，只留一条待人工账本行转核查，原因码 currency-missing。
                     await _intents.InsertPurchaseReviewAsync(order, FulfillmentReasons.CurrencyMissing, fact.RawPayloadJson, now);
-                }
 
                 await _database.Ado.CommitTranAsync();
                 return Reject(rejection, order, fact);
@@ -172,18 +169,11 @@ public sealed class GamePlayerOrderPaymentService
                 return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict, Order = order };
             }
 
-            if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0)
-                { fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value }; }
+            if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0) fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value };
 
             var claim = _database.Updateable<GamePlayerOrderEntity>();
-            if (fact.ReceiptAccount != null)
-            {
-                claim = claim.Where(row => row.IsDirectPurchase == false && row.AccountId == fact.ReceiptAccount && row.Status == GamePlayerOrderStatusEnum.Unpaid);
-            }
-            if (fact.RequiredConfigVersion != null)
-            {
-                claim = claim.Where(row => row.PaymentConfigVersionId == fact.RequiredConfigVersion && row.Status == GamePlayerOrderStatusEnum.Unpaid);
-            }
+            if (fact.ReceiptAccount != null) claim = claim.Where(row => row.IsDirectPurchase == false && row.AccountId == fact.ReceiptAccount && row.Status == GamePlayerOrderStatusEnum.Unpaid);
+            if (fact.RequiredConfigVersion != null) claim = claim.Where(row => row.PaymentConfigVersionId == fact.RequiredConfigVersion && row.Status == GamePlayerOrderStatusEnum.Unpaid);
             var affected = await claim
                 .SetColumns(row => new GamePlayerOrderEntity
                 {
@@ -196,24 +186,24 @@ public sealed class GamePlayerOrderPaymentService
                     AppleTransactionId = fact.AppleTransactionId ?? row.AppleTransactionId,
                     AppleOriginalTransactionId = fact.AppleOriginalTransactionId ?? row.AppleOriginalTransactionId,
                     AppleReceiptEnvironment = fact.AppleReceiptEnvironment ?? row.AppleReceiptEnvironment,
-                    AppleVerifiedTime = fact.AppleTransactionId == null ? row.AppleVerifiedTime : now,
+                    AppleVerifiedTime = fact.AppleTransactionId == null ? row.AppleVerifiedTime : now
                 })
                 .Where(row => row.Id == order.Id && row.Status == order.Status && row.ApplicationId == applicationId && row.Environment == environment
-                    && row.PayChannel == fact.Channel && row.Amount == order.Amount && row.Currency == fact.Currency && row.IsDeleted == false
-                    && row.SourcePackageId == order.SourcePackageId && row.EffectivePackageId == order.EffectivePackageId)
+                              && row.PayChannel == fact.Channel && row.Amount == order.Amount && row.Currency == fact.Currency && row.IsDeleted == false
+                              && row.SourcePackageId == order.SourcePackageId && row.EffectivePackageId == order.EffectivePackageId)
                 .ExecuteCommandAsync();
             if (affected != 1)
             {
                 // 并发认领失败：另一路已推进订单。同一交易是输掉了认领竞争（重复通知，Contended），否则是串单。
                 var current = await _database.Queryable<GamePlayerOrderEntity>().Where(row => row.Id == order.Id && row.ApplicationId == applicationId).FirstAsync();
                 var sameTransaction = current != null && current.Status.IsPaid() && Matches(current, environment, fact)
-                    && string.Equals(current.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal);
+                                      && string.Equals(current.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal);
                 await _database.Ado.CommitTranAsync();
                 return new GamePlayerOrderPaymentOutcome
                 {
                     Result = sameTransaction ? ChannelTransactionResult.Duplicate : ChannelTransactionResult.Conflict,
                     Order = current,
-                    Contended = sameTransaction,
+                    Contended = sameTransaction
                 };
             }
 
@@ -229,15 +219,12 @@ public sealed class GamePlayerOrderPaymentService
             {
                 Result = ChannelTransactionResult.Confirmed,
                 Order = confirmed,
-                NewlyPaid = true,
+                NewlyPaid = true
             };
         }
         catch
         {
-            if (_database.Ado.Transaction != null)
-            {
-                await _database.Ado.RollbackTranAsync();
-            }
+            if (_database.Ado.Transaction != null) await _database.Ado.RollbackTranAsync();
             throw;
         }
     }
@@ -254,27 +241,19 @@ public sealed class GamePlayerOrderPaymentService
     {
         if ((fact.ReceiptAccount != null && (order.IsDirectPurchase || order.AccountId != fact.ReceiptAccount)) ||
             (fact.RequiredConfigVersion != null && order.PaymentConfigVersionId != fact.RequiredConfigVersion))
-            { return GamePlayerOrderPaymentRejectionReasons.PackageMismatch; }
-        if (order.IsDeleted == true || order.Environment != environment || !string.Equals(order.PayChannel, fact.Channel, StringComparison.Ordinal))
-            { return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch; }
+            return GamePlayerOrderPaymentRejectionReasons.PackageMismatch;
+        if (order.IsDeleted == true || order.Environment != environment || !string.Equals(order.PayChannel, fact.Channel, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch;
         if ((fact.SourcePackageId is { } packageId && order.SourcePackageId != packageId) ||
             (fact.EffectivePackageId is { } effective && order.EffectivePackageId != effective))
-            { return GamePlayerOrderPaymentRejectionReasons.PackageMismatch; }
-        if (!string.Equals(order.OrderId, fact.OutTradeNo, StringComparison.Ordinal))
-            { return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch; }
-        if (!string.Equals(order.MerchantScope ?? string.Empty, fact.MerchantScope ?? string.Empty, StringComparison.Ordinal))
-            { return GamePlayerOrderPaymentRejectionReasons.PackageMismatch; }
-        if (string.IsNullOrWhiteSpace(order.Currency))
-            { return GamePlayerOrderPaymentRejectionReasons.CurrencyMissing; }
+            return GamePlayerOrderPaymentRejectionReasons.PackageMismatch;
+        if (!string.Equals(order.OrderId, fact.OutTradeNo, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch;
+        if (!string.Equals(order.MerchantScope ?? string.Empty, fact.MerchantScope ?? string.Empty, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.PackageMismatch;
+        if (string.IsNullOrWhiteSpace(order.Currency)) return GamePlayerOrderPaymentRejectionReasons.CurrencyMissing;
 
-        if (!string.Equals(order.Currency, fact.Currency, StringComparison.Ordinal))
-            { return GamePlayerOrderPaymentRejectionReasons.CurrencyMismatch; }
-        if (order.Amount != fact.AmountMinor)
-            { return GamePlayerOrderPaymentRejectionReasons.AmountMismatch; }
-        if (fact.ProductId != null && order.ProductId != fact.ProductId)
-            { return GamePlayerOrderPaymentRejectionReasons.ProductMismatch; }
-        if (fact.PayerDigest != null && order.ChannelPayerDigest != fact.PayerDigest)
-            { return GamePlayerOrderPaymentRejectionReasons.PayerMismatch; }
+        if (!string.Equals(order.Currency, fact.Currency, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.CurrencyMismatch;
+        if (order.Amount != fact.AmountMinor) return GamePlayerOrderPaymentRejectionReasons.AmountMismatch;
+        if (fact.ProductId != null && order.ProductId != fact.ProductId) return GamePlayerOrderPaymentRejectionReasons.ProductMismatch;
+        if (fact.PayerDigest != null && order.ChannelPayerDigest != fact.PayerDigest) return GamePlayerOrderPaymentRejectionReasons.PayerMismatch;
         return null;
     }
 
@@ -304,7 +283,7 @@ public sealed class GamePlayerOrderPaymentService
             PaidAt = fact.PaidAt,
             Result = result,
             OrderId = orderId,
-            RawPayloadJson = fact.RawPayloadJson,
+            RawPayloadJson = fact.RawPayloadJson
         }).ExecuteCommandAsync();
     }
 
@@ -317,10 +296,7 @@ public sealed class GamePlayerOrderPaymentService
         var byTransaction = await _database.Queryable<GamePlayerOrderEntity>()
             .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
             .FirstAsync();
-        if (byTransaction != null)
-        {
-            return byTransaction;
-        }
+        if (byTransaction != null) return byTransaction;
 
         return await _database.Queryable<GamePlayerOrderEntity>()
             .WhereIF(!string.IsNullOrEmpty(fact.MerchantScope), row => row.MerchantScope == fact.MerchantScope)

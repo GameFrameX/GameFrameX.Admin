@@ -5,7 +5,6 @@
 /// </summary>
 public class UpdateGameAppVersionDefinitionRequest : BaseUpdateRequest
 {
-
     /// <summary>
     /// 名称
     /// </summary>

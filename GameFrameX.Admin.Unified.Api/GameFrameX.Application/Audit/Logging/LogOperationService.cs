@@ -24,10 +24,7 @@ public class LogOperationService : BaseLogService<SystemLogOperationEntity, LogO
     /// <summary>
     /// 日志显示名称
     /// </summary>
-    protected override string LogDisplayName
-    {
-        get { return "操作日志"; }
-    }
+    protected override string LogDisplayName => "操作日志";
 
     /// <summary>
     /// 操作日志可模糊匹配的文本列：访问日志列 + RequestUrl + Message。
@@ -44,7 +41,7 @@ public class LogOperationService : BaseLogService<SystemLogOperationEntity, LogO
         nameof(LogVisitFields.Browser),
         nameof(LogVisitFields.Os),
         nameof(LogOperationFields.RequestUrl),
-        nameof(LogOperationFields.Message),
+        nameof(LogOperationFields.Message)
     };
 
     /// <summary>

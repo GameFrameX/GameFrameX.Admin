@@ -26,8 +26,8 @@ public class GameRewardTemplateGroupSeedData : ISqlSugarEntitySeedData<GameRewar
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.RewardTemplateGroupId,
-            },
+                Id = GameBusinessSeedIds.RewardTemplateGroupId
+            }
         };
 
         return records;

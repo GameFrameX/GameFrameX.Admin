@@ -72,19 +72,19 @@ public static class FulfillmentReasons
     /// <summary>待人工（Review）且允许人工补发的原因：投递前置门失败与未发送重试耗尽。</summary>
     public static readonly IReadOnlySet<string> RedeliverableReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        PaymentUnverified, TargetInvalid, GrantSpecInvalid, GrantSpecUnverified, OrderNotPaid, RefundStateChanged, InvalidProductId, NotSentExhausted,
+        PaymentUnverified, TargetInvalid, GrantSpecInvalid, GrantSpecUnverified, OrderNotPaid, RefundStateChanged, InvalidProductId, NotSentExhausted
     };
 
     /// <summary>待人工（Review）且结果不明、只允许核对的原因。</summary>
     public static readonly IReadOnlySet<string> ReconcileOnlyReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        Overdue, OutcomeUnknown, ReceiptMismatch, Rejected, RetryExhausted,
+        Overdue, OutcomeUnknown, ReceiptMismatch, Rejected, RetryExhausted
     };
 
     /// <summary>待人工（Review）且不可人工操作的原因。</summary>
     public static readonly IReadOnlySet<string> BlockedReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        RefundFreeze, OrderMissing, CurrencyMissing,
+        RefundFreeze, OrderMissing, CurrencyMissing
     };
 
     /// <summary>账本行对人工动作的分类。</summary>
@@ -100,7 +100,7 @@ public static class FulfillmentReasons
         ReconcileOnly,
 
         /// <summary>不可操作：由退款流程或订单侧处理。</summary>
-        Blocked,
+        Blocked
     }
 
     /// <summary>
@@ -119,13 +119,11 @@ public static class FulfillmentReasons
                 return Disposition.ReconcileOnly;
             case GamePlayerOrderFulfillmentStatusEnum.Pending:
                 return HasOnlyUnsentAttempts(ledger) && ledger.FailureReason is not (Rejected or RetryExhausted)
-                    ? Disposition.Redeliverable : Disposition.ReconcileOnly;
+                    ? Disposition.Redeliverable
+                    : Disposition.ReconcileOnly;
             default:
                 var reason = ledger.FailureReason ?? string.Empty;
-                if (RedeliverableReviewReasons.Contains(reason) && HasOnlyUnsentAttempts(ledger))
-                {
-                    return Disposition.Redeliverable;
-                }
+                if (RedeliverableReviewReasons.Contains(reason) && HasOnlyUnsentAttempts(ledger)) return Disposition.Redeliverable;
 
                 return BlockedReviewReasons.Contains(reason) ? Disposition.Blocked : Disposition.ReconcileOnly;
         }
@@ -135,6 +133,6 @@ public static class FulfillmentReasons
     private static bool HasOnlyUnsentAttempts(GamePlayerOrderFulfillmentEntity ledger)
     {
         return ledger.ConsumedNegativeReceipts == null &&
-            (ledger.AttemptCount == 0 || ledger.FailureReason is NotSent or NotSentExhausted);
+               (ledger.AttemptCount == 0 || ledger.FailureReason is NotSent or NotSentExhausted);
     }
 }

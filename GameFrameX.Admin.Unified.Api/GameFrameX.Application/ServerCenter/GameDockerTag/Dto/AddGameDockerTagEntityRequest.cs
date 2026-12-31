@@ -24,5 +24,4 @@ public class AddGameDockerTagEntityRequest : BaseAddRequest
     /// tag
     /// </summary>
     public string ServerVersion { get; set; } = null!;
-
 }

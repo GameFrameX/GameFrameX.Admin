@@ -37,39 +37,39 @@ public class GameAppPackageService
     protected override ISugarQueryable<GameAppPackageResponse> BuildPageQuery(PageGameAppPackageRequest input)
     {
         return Repository.AsQueryable()
-                         .Filter(null, true)
-                         .Where(u => u.IsDeleted == false)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PackageName), u => u.PackageName.Contains(input.PackageName.Trim()))
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PackageVersion), u => u.PackageVersion.Contains(input.PackageVersion.Trim()))
-                         .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled)
-                         .Select(u => new GameAppPackageResponse
-                         {
-                             Id = u.Id,
-                             Name = u.Name,
-                             PackageName = u.PackageName,
-                             PlatformCode = u.PlatformCode,
-                             PlatformName = u.PlatformName,
-                             ChannelId = u.ChannelId,
-                             ChannelCode = u.ChannelCode,
-                             ChannelName = u.ChannelName,
-                             ParentPackageId = u.ParentPackageId,
-                             PackageKind = u.PackageKind,
-                             PlatformInheritanceMode = u.PlatformInheritanceMode,
-                             PackageVersion = u.PackageVersion,
-                             IsDefault = u.IsDefault,
-                             IsEnabled = u.IsEnabled,
-                             CreatedTime = u.CreatedTime,
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PackageName), u => u.PackageName.Contains(input.PackageName.Trim()))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PackageVersion), u => u.PackageVersion.Contains(input.PackageVersion.Trim()))
+            .WhereIF(input.IsEnabled.HasValue, u => u.IsEnabled == input.IsEnabled)
+            .Select(u => new GameAppPackageResponse
+            {
+                Id = u.Id,
+                Name = u.Name,
+                PackageName = u.PackageName,
+                PlatformCode = u.PlatformCode,
+                PlatformName = u.PlatformName,
+                ChannelId = u.ChannelId,
+                ChannelCode = u.ChannelCode,
+                ChannelName = u.ChannelName,
+                ParentPackageId = u.ParentPackageId,
+                PackageKind = u.PackageKind,
+                PlatformInheritanceMode = u.PlatformInheritanceMode,
+                PackageVersion = u.PackageVersion,
+                IsDefault = u.IsDefault,
+                IsEnabled = u.IsEnabled,
+                CreatedTime = u.CreatedTime,
 #pragma warning disable CS8601 // u.CreatedName 来自实体（string?），DTO CreatedName 字段在 DB 实际允许 null；下游序列化容忍 null
-                             CreatedName = u.CreatedName,
+                CreatedName = u.CreatedName,
 #pragma warning restore CS8601
-                             UpdateTime = u.UpdateTime ?? 0,
+                UpdateTime = u.UpdateTime ?? 0,
 #pragma warning disable CS8601 // u.UpdatedName 来自实体（string?），DTO UpdatedName 字段在 DB 实际允许 null；下游序列化容忍 null
-                             UpdatedName = u.UpdatedName,
+                UpdatedName = u.UpdatedName,
 #pragma warning restore CS8601
-                             RowVersion = u.RowVersion ?? 0,
-                             Remark = u.Remark,
-                         });
+                RowVersion = u.RowVersion ?? 0,
+                Remark = u.Remark
+            });
     }
 
     /// <summary>
@@ -84,31 +84,31 @@ public class GameAppPackageService
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var packages = await Repository.AsQueryable()
-                                       .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
-                                       .Where(u => u.IsEnabled != false)
-                                       .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                                    u.Name.Contains(searchKey) ||
-                                                    u.PackageName.Contains(searchKey) ||
-                                                    u.PackageVersion.Contains(searchKey))
-                                       .OrderByDescending(u => u.IsDefault)
-                                       .OrderBy(u => u.CreatedTime)
-                                       .Take(pageSize)
-                                       .Select(u => new
-                                       {
-                                           u.Id,
-                                           u.Name,
-                                           u.PackageName,
-                                           u.PackageVersion,
-                                       })
-                                       .ToListAsync();
+            .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
+            .Where(u => u.IsEnabled != false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                u.Name.Contains(searchKey) ||
+                u.PackageName.Contains(searchKey) ||
+                u.PackageVersion.Contains(searchKey))
+            .OrderByDescending(u => u.IsDefault)
+            .OrderBy(u => u.CreatedTime)
+            .Take(pageSize)
+            .Select(u => new
+            {
+                u.Id,
+                u.Name,
+                u.PackageName,
+                u.PackageVersion
+            })
+            .ToListAsync();
 
         return packages.Select(u => new BaseSelectPageResponse
-                       {
-                           Id = u.Id,
-                           Value = u.Name,
-                           Label = FormatPackageLabel(u.PackageName, u.PackageVersion),
-                       })
-                       .ToList();
+            {
+                Id = u.Id,
+                Value = u.Name,
+                Label = FormatPackageLabel(u.PackageName, u.PackageVersion)
+            })
+            .ToList();
     }
 
     /// <summary>
@@ -129,7 +129,7 @@ public class GameAppPackageService
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
             entity.IsEnabled = true;
-            if (entity.IsDefault) { await ClearOtherDefaultsAsync(entity.Id, applicationId); }
+            if (entity.IsDefault) await ClearOtherDefaultsAsync(entity.Id, applicationId);
             await Repository.AsInsertable(entity).ExecuteCommandAsync();
         });
 
@@ -157,17 +157,17 @@ public class GameAppPackageService
             NormalizePackageKind(entity);
             if (input.RetireOwnPaymentConfigs)
             {
-                if (entity.PlatformInheritanceMode != InheritanceModeEnum.Inherit)
-                    { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected); }
+                if (entity.PlatformInheritanceMode != InheritanceModeEnum.Inherit) throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
                 await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/delete");
                 await GamePaymentConfig.PaymentConfigRetirement.RetireAsync(Repository.Context, applicationId, input.Id, null, null);
             }
+
             await ValidatePaymentModeAsync(entity);
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
-            if (input.IsDefault) { await ClearOtherDefaultsAsync(input.Id, applicationId); }
+            if (input.IsDefault) await ClearOtherDefaultsAsync(input.Id, applicationId);
             await Repository.AsUpdateable(entity)
-                .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName, })
+                .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName })
                 .IgnoreColumns(true)
                 .ExecuteCommandWithOptLockAsync(true);
         });
@@ -182,21 +182,21 @@ public class GameAppPackageService
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppPackage/list", "GET");
         return await Repository.AsQueryable()
-                               .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
-                               .Where(u => u.IsEnabled != false)
-                               .OrderByDescending(u => u.IsDefault)
-                               .OrderBy(u => u.CreatedTime)
-                               .Select(u => new GameAppPackageListResponse
-                               {
-                                   Id = u.Id,
-                                   Name = u.Name,
-                                   PackageName = u.PackageName,
-                                   PackageVersion = u.PackageVersion,
-                                   ParentPackageId = u.ParentPackageId,
-                                   PlatformInheritanceMode = u.PlatformInheritanceMode,
-                                   IsDefault = u.IsDefault,
-                               })
-                               .ToListAsync();
+            .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
+            .Where(u => u.IsEnabled != false)
+            .OrderByDescending(u => u.IsDefault)
+            .OrderBy(u => u.CreatedTime)
+            .Select(u => new GameAppPackageListResponse
+            {
+                Id = u.Id,
+                Name = u.Name,
+                PackageName = u.PackageName,
+                PackageVersion = u.PackageVersion,
+                ParentPackageId = u.ParentPackageId,
+                PlatformInheritanceMode = u.PlatformInheritanceMode,
+                IsDefault = u.IsDefault
+            })
+            .ToListAsync();
     }
 
     /// <summary>
@@ -210,18 +210,15 @@ public class GameAppPackageService
         await WritePackagesAsync(applicationId, async () =>
         {
             var entity = await Repository.AsQueryable()
-                                         .Filter(null, true)
-                                         .Where(u => u.IsDeleted == false)
-                                         .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                .Filter(null, true)
+                .Where(u => u.IsDeleted == false)
+                .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
-            if (!input.IsEnabled) { await RejectInheritedChildrenAsync(entity.Id); }
+            if (!input.IsEnabled) await RejectInheritedChildrenAsync(entity.Id);
             entity.IsEnabled = input.IsEnabled;
-            if (!input.IsEnabled)
-            {
-                entity.IsDefault = false;
-            }
+            if (!input.IsEnabled) entity.IsDefault = false;
 
-            await Repository.AsUpdateable(entity).UpdateColumns(u => new { u.IsEnabled, u.IsDefault, }).ExecuteCommandAsync();
+            await Repository.AsUpdateable(entity).UpdateColumns(u => new { u.IsEnabled, u.IsDefault }).ExecuteCommandAsync();
         });
     }
 
@@ -237,10 +234,7 @@ public class GameAppPackageService
         {
             var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.IsDeleted == false) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
-            if (entity.IsEnabled == false)
-            {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
+            if (entity.IsEnabled == false) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
             await ClearOtherDefaultsAsync(entity.Id, applicationId);
             entity.IsDefault = true;
@@ -272,18 +266,12 @@ public class GameAppPackageService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
             excludeId.HasValue ? "api/gameAppPackage/update" : "api/gameAppPackage/add");
         var exists = excludeId.HasValue
-                         ? await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.PackageName == packageName && u.Id != excludeId.Value)
-                         : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.PackageName == packageName);
-        if (exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
+            ? await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.PackageName == packageName && u.Id != excludeId.Value)
+            : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.PackageName == packageName);
+        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
 
         var platformExists = await _globalPlatformRepository.IsAnyAsync(u => u.Name == platformCode && (u.IsEnabled == true || u.IsEnabled == null));
-        if (!platformExists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound);
-        }
+        if (!platformExists) throw BusinessError.Oh(CommonErrorCode.NotFound);
 
         return await ResolveAvailableChannelAsync(channelId, applicationId);
     }
@@ -300,25 +288,16 @@ public class GameAppPackageService
     {
         EnsurePackageKindConsistency(parentPackageId, packageKind);
 
-        if (!parentPackageId.HasValue || parentPackageId.Value <= 0)
-        {
-            return;
-        }
+        if (!parentPackageId.HasValue || parentPackageId.Value <= 0) return;
 
-        if (currentId.HasValue && parentPackageId.Value == currentId.Value)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
-        }
+        if (currentId.HasValue && parentPackageId.Value == currentId.Value) throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context,
             currentId.HasValue ? "api/gameAppPackage/update" : "api/gameAppPackage/add");
 
         var parent = await Repository.GetFirstAsync(u => u.Id == parentPackageId.Value) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         ApplicationMutationGuard.RequireSameApplication(applicationId, parent.ApplicationId);
-        if (parent.IsEnabled != true || parent.IsDeleted == true) { throw BusinessError.Oh(CommonErrorCode.NotFound); }
-        if (parent.ParentPackageId.HasValue)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
-        }
+        if (parent.IsEnabled != true || parent.IsDeleted == true) throw BusinessError.Oh(CommonErrorCode.NotFound);
+        if (parent.ParentPackageId.HasValue) throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
     }
 
     /// <summary>
@@ -328,10 +307,7 @@ public class GameAppPackageService
     internal static void EnsurePackageKindConsistency(long? parentPackageId, PackageKindEnum packageKind)
     {
         var hasParent = parentPackageId.HasValue && parentPackageId.Value > 0;
-        if (!hasParent && packageKind == PackageKindEnum.Derived)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
-        }
+        if (!hasParent && packageKind == PackageKindEnum.Derived) throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
     }
 
     /// <summary>
@@ -340,35 +316,33 @@ public class GameAppPackageService
     /// </summary>
     internal static void NormalizePackageKind(GameAppPackageEntity entity)
     {
-        if (entity.ParentPackageId.HasValue)
-        {
-            entity.PackageKind = PackageKindEnum.Derived;
-        }
+        if (entity.ParentPackageId.HasValue) entity.PackageKind = PackageKindEnum.Derived;
     }
 
     private async Task RejectInheritedChildrenAsync(long id)
     {
         if (await Repository.IsAnyAsync(c => c.ParentPackageId == id && c.IsDeleted == false &&
-                c.PlatformInheritanceMode == InheritanceModeEnum.Inherit))
-            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected); }
+                                             c.PlatformInheritanceMode == InheritanceModeEnum.Inherit))
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
     }
 
     private async Task ValidatePaymentModeAsync(GameAppPackageEntity entity)
     {
         if (entity.Id > 0 && (entity.PlatformInheritanceMode != InheritanceModeEnum.Override ||
-            entity.ParentPackageId != null || entity.IsEnabled == false)) { await RejectInheritedChildrenAsync(entity.Id); }
-        if (entity.PlatformInheritanceMode is InheritanceModeEnum.Disable or InheritanceModeEnum.Override) { return; }
+                              entity.ParentPackageId != null || entity.IsEnabled == false))
+            await RejectInheritedChildrenAsync(entity.Id);
+        if (entity.PlatformInheritanceMode is InheritanceModeEnum.Disable or InheritanceModeEnum.Override) return;
         if (entity.PlatformInheritanceMode != InheritanceModeEnum.Inherit || entity.ParentPackageId is not > 0 ||
             entity.PackageKind != PackageKindEnum.Derived)
-            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected); }
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
         var parentId = entity.ParentPackageId.Value;
         if (!await Repository.IsAnyAsync(p => p.Id == parentId && p.ApplicationId == entity.ApplicationId &&
-            p.IsEnabled == true && p.IsDeleted == false && p.ParentPackageId == null &&
-            p.PackageKind != PackageKindEnum.Derived && p.PlatformInheritanceMode == InheritanceModeEnum.Override))
-            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected); }
-        if (entity.Id > 0 && await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigEntity>()
+                                              p.IsEnabled == true && p.IsDeleted == false && p.ParentPackageId == null &&
+                                              p.PackageKind != PackageKindEnum.Derived && p.PlatformInheritanceMode == InheritanceModeEnum.Override))
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
+        if (entity.Id > 0 && await Repository.Context.Queryable<GamePaymentConfigEntity>()
                 .ClearFilter().AnyAsync(c => c.PackageId == entity.Id && c.IsDeleted == false))
-            { throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected); }
+            throw BusinessError.Oh(PaymentErrorCode.PaymentInheritRejected);
     }
 
     private async Task FillSnapshotsAsync(GameAppPackageEntity entity)
@@ -397,22 +371,19 @@ public class GameAppPackageService
     private async Task<GameFrameX.Entity.System.ChannelDefinition> FindAvailableChannelByIdAsync(long channelId, long applicationId)
     {
         var globalChannel = await _globalChannelDefinitionRepository.AsQueryable()
-                                                                    .Filter(null, true)
-                                                                    .Where(u => u.IsDeleted == false)
-                                                                    .Where(u => (u.IsEnabled == true || u.IsEnabled == null) &&
-                                                                                u.Scope == ChannelScopeEnum.System)
-                                                                    .FirstAsync(u => u.Id == channelId);
-        if (globalChannel != null)
-        {
-            return globalChannel;
-        }
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .Where(u => (u.IsEnabled == true || u.IsEnabled == null) &&
+                        u.Scope == ChannelScopeEnum.System)
+            .FirstAsync(u => u.Id == channelId);
+        if (globalChannel != null) return globalChannel;
 
         return await _channelDefinitionRepository.AsQueryable()
-                                                       .Filter(null, true)
-                                                       .Where(u => u.IsDeleted == false)
-                                                       .Where(u => u.ApplicationId == applicationId)
-                                                       .Where(u => (u.IsEnabled == true || u.IsEnabled == null))
-                                                       .FirstAsync(u => u.Id == channelId);
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsEnabled == true || u.IsEnabled == null)
+            .FirstAsync(u => u.Id == channelId);
     }
 
     private static void FillChannel(GameAppPackageEntity entity, GameFrameX.Entity.System.ChannelDefinition channel)
@@ -425,8 +396,8 @@ public class GameAppPackageService
     private static string FormatPackageLabel(string packageName, string packageVersion)
     {
         return string.IsNullOrWhiteSpace(packageVersion)
-                   ? packageName
-                   : $"{packageName} / {packageVersion}";
+            ? packageName
+            : $"{packageName} / {packageVersion}";
     }
 
     /// <summary>先以所属应用主行的版本条件确认串行化同应用的全部分包写入（清旧默认与写新默认之间没有并发写入），再清旧默认和写入目标分包；任何写入失败均整体回滚，版本冲突时重试。</summary>
@@ -436,8 +407,7 @@ public class GameAppPackageService
         return new SqlSugarTransactionRunner(database).ExecuteAsync(async () =>
         {
             var application = await RowVersionGuard.ReadAsync<ApplicationEntity>(database, applicationId);
-            if (application?.IsDeleted != false || application.IsEnabled != true)
-                { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+            if (application?.IsDeleted != false || application.IsEnabled != true) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             await RowVersionGuard.ConfirmUnchangedAsync(database, application);
             await write();
         });
@@ -446,10 +416,10 @@ public class GameAppPackageService
     private async Task ClearOtherDefaultsAsync(long currentPackageId, long applicationId)
     {
         await Repository.AsUpdateable()
-                        .SetColumns(u => u.IsDefault == false)
-                        .Where(u => u.Id != currentPackageId && u.IsDefault)
-                        .Where(u => u.ApplicationId == applicationId)
-                        .ExecuteCommandAsync();
+            .SetColumns(u => u.IsDefault == false)
+            .Where(u => u.Id != currentPackageId && u.IsDefault)
+            .Where(u => u.ApplicationId == applicationId)
+            .ExecuteCommandAsync();
     }
 }
 #pragma warning restore CS8602, CS8629

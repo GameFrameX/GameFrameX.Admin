@@ -72,10 +72,8 @@ public sealed class FulfillmentClient
     {
         var secret = _options.HttpSignSecret?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(secret))
-        {
             // 未配置密钥时请求尚未发出，可以在配置修复后按原键重试。
             return new FulfillmentResponse { NotSent = true, Error = SignNotConfigured };
-        }
 
         string raw;
         try
@@ -91,8 +89,8 @@ public sealed class FulfillmentClient
             }
         }
         catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.NameResolutionError ||
-            (exception.HttpRequestError == HttpRequestError.ConnectionError &&
-             exception.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused }))
+                                                     (exception.HttpRequestError == HttpRequestError.ConnectionError &&
+                                                      exception.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused }))
         {
             // 仅解析失败和建立连接被拒可以确认未发送。连接重置、超时和普通网络异常均不在此列。
             return new FulfillmentResponse { NotSent = true, Error = "transport:" + exception.HttpRequestError };
@@ -132,10 +130,7 @@ public sealed class FulfillmentClient
     /// <summary>规范串：<c>{command}\n{timestamp}\n{nonce}</c> 后接除 sign/timestamp/nonce 外的顶层键，按 Ordinal 排序，每项 <c>\n{k}={v}</c>；v 取 <see cref="JsonElement.ToString()"/>（字符串原文、数字原文、布尔为 True / False、数组与对象为原始 JSON 文本，null 为空串）。</summary>
     internal static string BuildCanonical(string command, JsonElement root)
     {
-        if (root.ValueKind != JsonValueKind.Object)
-        {
-            throw new InvalidOperationException("发货请求体必须是 JSON 对象");
-        }
+        if (root.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("发货请求体必须是 JSON 对象");
 
         var builder = new StringBuilder(256);
         builder.Append(command).Append('\n').Append(RequiredString(root, "timestamp")).Append('\n').Append(RequiredString(root, "nonce"));
@@ -147,7 +142,7 @@ public sealed class FulfillmentClient
             {
                 JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
                 JsonValueKind.String => property.Value.GetString() ?? string.Empty,
-                _ => property.Value.ToString(),
+                _ => property.Value.ToString()
             });
         }
 
@@ -176,31 +171,19 @@ public sealed class FulfillmentClient
     /// </summary>
     internal static FulfillmentResponse Parse(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return new FulfillmentResponse { Error = "envelope-empty", RawBody = raw };
-        }
+        if (string.IsNullOrWhiteSpace(raw)) return new FulfillmentResponse { Error = "envelope-empty", RawBody = raw };
 
         try
         {
             using var document = JsonDocument.Parse(raw);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return new FulfillmentResponse { Error = "envelope-unreadable", RawBody = raw };
-            }
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return new FulfillmentResponse { Error = "envelope-unreadable", RawBody = raw };
 
-            if (!TryGetProperty(document.RootElement, "code", out var code) || code.ValueKind != JsonValueKind.Number || !code.TryGetInt32(out var businessCode))
-            {
-                return new FulfillmentResponse { Error = "envelope-unreadable", RawBody = raw };
-            }
+            if (!TryGetProperty(document.RootElement, "code", out var code) || code.ValueKind != JsonValueKind.Number || !code.TryGetInt32(out var businessCode)) return new FulfillmentResponse { Error = "envelope-unreadable", RawBody = raw };
 
             var message = TryGetProperty(document.RootElement, "message", out var messageElement) && messageElement.ValueKind == JsonValueKind.String
                 ? messageElement.GetString() ?? string.Empty
                 : string.Empty;
-            if (businessCode != FulfillmentEnvelope.SuccessCode)
-            {
-                return new FulfillmentResponse { TransportSucceeded = true, BusinessCode = businessCode, Message = message, RawBody = raw };
-            }
+            if (businessCode != FulfillmentEnvelope.SuccessCode) return new FulfillmentResponse { TransportSucceeded = true, BusinessCode = businessCode, Message = message, RawBody = raw };
 
             GamePlayerOrderDeliveryReceiptResponse? receipt = null;
             if (TryGetProperty(document.RootElement, "data", out var data) && data.ValueKind is JsonValueKind.String or JsonValueKind.Object)
@@ -215,10 +198,8 @@ public sealed class FulfillmentClient
                         TryGetProperty(root, "granted", out var granted) && granted.ValueKind is JsonValueKind.True or JsonValueKind.False &&
                         TryGetProperty(root, "final", out var final) && final.ValueKind is JsonValueKind.True or JsonValueKind.False &&
                         (granted.GetBoolean() || (TryGetProperty(root, "receiptId", out var identifier) && identifier.ValueKind == JsonValueKind.String &&
-                            TryGetProperty(root, "committedAt", out var committed) && committed.ValueKind == JsonValueKind.Number && committed.TryGetInt64(out _))))
-                    {
+                                                  TryGetProperty(root, "committedAt", out var committed) && committed.ValueKind == JsonValueKind.Number && committed.TryGetInt64(out _))))
                         receipt = JsonHelper.Deserialize<GamePlayerOrderDeliveryReceiptResponse>(receiptJson);
-                    }
                 }
             }
 
@@ -233,13 +214,11 @@ public sealed class FulfillmentClient
     private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
     {
         foreach (var property in element.EnumerateObject())
-        {
             if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
             {
                 value = property.Value;
                 return true;
             }
-        }
 
         value = default;
         return false;

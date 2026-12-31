@@ -31,10 +31,7 @@ public sealed class GamePlayerOrderQueryService
     /// <returns>可见订单；不存在或不可见返回 null / Visible order, or null when absent or invisible</returns>
     public async Task<GamePlayerOrderEntity?> FindVisibleAsync(GamePlayerOrderScope scope, string publicOrderId)
     {
-        if (string.IsNullOrEmpty(publicOrderId) || publicOrderId.Length > 64)
-        {
-            return null;
-        }
+        if (string.IsNullOrEmpty(publicOrderId) || publicOrderId.Length > 64) return null;
 
         return await ScopeQuery(database, scope)
             .Where(order => order.OrderId == publicOrderId)
@@ -61,10 +58,7 @@ public sealed class GamePlayerOrderQueryService
         long? idAfter = null;
         if (!string.IsNullOrEmpty(cursor))
         {
-            if (!_cursorCodec.TryDecode(cursor, out var cursorCreatedTime, out var cursorOrderId))
-            {
-                throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidCursor);
-            }
+            if (!_cursorCodec.TryDecode(cursor, out var cursorCreatedTime, out var cursorOrderId)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidCursor);
 
             createdBefore = cursorCreatedTime;
             idAfter = cursorOrderId;
@@ -73,11 +67,8 @@ public sealed class GamePlayerOrderQueryService
         // 在途订单：待支付、已付待发、退款处理中；已作废、已发货、已退款为终态，不再返回。
         var query = ScopeQuery(database, scope)
             .Where(order => order.Status == GamePlayerOrderStatusEnum.Unpaid || order.Status == GamePlayerOrderStatusEnum.NotShipped
-                            || order.Status == GamePlayerOrderStatusEnum.InitiateRefund);
-        if (createdBefore is long since && idAfter is long after)
-        {
-            query = query.Where(order => order.CreatedTime < since || (order.CreatedTime == since && order.Id < after));
-        }
+                                                                             || order.Status == GamePlayerOrderStatusEnum.InitiateRefund);
+        if (createdBefore is long since && idAfter is long after) query = query.Where(order => order.CreatedTime < since || (order.CreatedTime == since && order.Id < after));
 
         // 多取一条判断是否还有下一页；排序键与游标一致，保证翻页不重不漏。
         var (rows, nextCursor) = await query.OrderBy(order => order.CreatedTime, OrderByType.Desc).OrderBy(order => order.Id, OrderByType.Desc)
@@ -86,19 +77,21 @@ public sealed class GamePlayerOrderQueryService
         {
             AsOf = _clock.GetUtcNow().ToUnixTimeSeconds(),
             Orders = rows,
-            NextCursor = nextCursor,
+            NextCursor = nextCursor
         };
     }
+
     internal static ISugarQueryable<GamePlayerOrderEntity> ScopeQuery(ISqlSugarClient database, GamePlayerOrderScope scope)
     {
         var query = database.Queryable<GamePlayerOrderEntity>()
             .Where(order => order.IsDirectPurchase && order.ApplicationId == scope.ApplicationId
-                            && order.SourcePackageId == scope.SourcePackageId
-                            && order.AccountId == scope.AccountId
-                            && order.PlayerId == scope.PlayerId
-                            && order.AreaId == scope.AreaId);
-        return scope.WeChatPayerDigest == null ? query : query.Where(order => order.PayChannel == "wechatminigame" &&
-            order.Environment == scope.Environment && order.ChannelPayerDigest == scope.WeChatPayerDigest);
+                                                   && order.SourcePackageId == scope.SourcePackageId
+                                                   && order.AccountId == scope.AccountId
+                                                   && order.PlayerId == scope.PlayerId
+                                                   && order.AreaId == scope.AreaId);
+        return scope.WeChatPayerDigest == null
+            ? query
+            : query.Where(order => order.PayChannel == "wechatminigame" &&
+                                   order.Environment == scope.Environment && order.ChannelPayerDigest == scope.WeChatPayerDigest);
     }
-
 }

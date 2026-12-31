@@ -68,18 +68,12 @@ public class OnlineAssetGrantCommandService : IAdminApiController
         ValidateReason(input.Reason);
         ValidatePlayerId(input.PlayerId);
         if (input.GrantItems == null || input.GrantItems.Count == 0)
-        {
             // 发放必须至少携带一条明细（DTO [Required] 之外的兜底：集合空值语义）。
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
 
         foreach (var item in input.GrantItems)
-        {
             if (item == null || string.IsNullOrWhiteSpace(item.ItemOrCurrencyType) || item.Quantity <= 0)
-            {
                 throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
-        }
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, $"asset-grant:{input.PlayerId}");
         var businessOrderNumber = ResolveBusinessOrderNumber(input.BusinessOrderNumber, GrantOrderNumberPrefix);
@@ -89,7 +83,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
             GrantItems = input.GrantItems,
             Reason = input.Reason,
             BusinessOrderNumber = businessOrderNumber,
-            IdempotencyKey = businessOrderNumber,
+            IdempotencyKey = businessOrderNumber
         }, scope);
     }
 
@@ -106,10 +100,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
         await _applicationMutationAuthorizer.RequireAreaAsync("api/onlineAssetGrantCommand/revoke", input.ServerId);
         ValidateReason(input.Reason);
         ValidatePlayerId(input.PlayerId);
-        if (string.IsNullOrWhiteSpace(input.TransactionId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (string.IsNullOrWhiteSpace(input.TransactionId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId, $"asset-revoke:{input.TransactionId}");
         var businessOrderNumber = ResolveBusinessOrderNumber(input.BusinessOrderNumber, RevokeOrderNumberPrefix);
@@ -119,7 +110,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
             TransactionId = input.TransactionId,
             Reason = input.Reason,
             BusinessOrderNumber = businessOrderNumber,
-            IdempotencyKey = businessOrderNumber,
+            IdempotencyKey = businessOrderNumber
         }, scope);
     }
 
@@ -128,10 +119,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     /// </summary>
     private static void ValidateReason(string reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (string.IsNullOrWhiteSpace(reason)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>
@@ -139,10 +127,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     /// </summary>
     private static void ValidatePlayerId(string playerId)
     {
-        if (string.IsNullOrWhiteSpace(playerId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (string.IsNullOrWhiteSpace(playerId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>
@@ -167,10 +152,7 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     /// <returns>幂等键（= 业务单号）。</returns>
     private static string ResolveBusinessOrderNumber(string? requested, string prefix)
     {
-        if (!string.IsNullOrWhiteSpace(requested))
-        {
-            return requested;
-        }
+        if (!string.IsNullOrWhiteSpace(requested)) return requested;
 
         return $"{prefix}-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }

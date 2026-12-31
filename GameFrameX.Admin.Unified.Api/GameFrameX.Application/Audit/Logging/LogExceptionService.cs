@@ -24,10 +24,7 @@ public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogE
     /// <summary>
     /// 日志显示名称
     /// </summary>
-    protected override string LogDisplayName
-    {
-        get { return "异常日志"; }
-    }
+    protected override string LogDisplayName => "异常日志";
 
     /// <summary>
     /// 异常日志可模糊匹配的文本列：访问日志列 + RequestUrl + Message。
@@ -44,7 +41,7 @@ public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogE
         nameof(LogVisitFields.Browser),
         nameof(LogVisitFields.Os),
         nameof(LogOperationFields.RequestUrl),
-        nameof(LogOperationFields.Message),
+        nameof(LogOperationFields.Message)
     };
 
     /// <summary>

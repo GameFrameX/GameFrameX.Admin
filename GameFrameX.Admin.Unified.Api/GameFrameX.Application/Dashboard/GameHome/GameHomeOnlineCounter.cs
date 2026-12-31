@@ -20,25 +20,20 @@ public static class GameHomeOnlineCounter
     /// <returns>启用区服在线人数之和。</returns>
     public static async Task<int> GetTotalOnlineAsync(ISqlSugarClient mainDb, IHttpClientFactory httpClientFactory, long applicationId)
     {
-        var areas = await mainDb.Queryable<Entity.Business.Game.GameAreaEntity>()
-                                  // 系统采样与实时读取都必须明确应用，不保留全库聚合入口。
-                                  .Where(u => u.ApplicationId == applicationId)
-                                  .Where(u => u.IsDeleted == false)
-                                  .Where(u => u.IsEnabled == true && u.HttpManageUrl != null && u.HttpManageUrl != "")
-                                  .ToListAsync();
+        var areas = await mainDb.Queryable<GameAreaEntity>()
+            // 系统采样与实时读取都必须明确应用，不保留全库聚合入口。
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false)
+            .Where(u => u.IsEnabled == true && u.HttpManageUrl != null && u.HttpManageUrl != "")
+            .ToListAsync();
 
         if (areas == null || areas.Count == 0)
-        {
             // ponytail: 首页只需要在线人数摘要；无可用区服时降级为 0。
             return 0;
-        }
 
         var client = httpClientFactory.CreateClient();
         var total = 0;
-        foreach (var area in areas)
-        {
-            total += await GetAreaOnlineAsync(client, area);
-        }
+        foreach (var area in areas) total += await GetAreaOnlineAsync(client, area);
 
         return total;
     }
@@ -47,7 +42,7 @@ public static class GameHomeOnlineCounter
     /// 查询单个区服在线人数。Control 能力前缀为空（构造器抛异常）或调用异常时降级为 0，
     /// 与历史「全局地址缺失 / 游戏服不可达降级 0」语义一致（来源 change）。
     /// </summary>
-    private static async Task<int> GetAreaOnlineAsync(HttpClient client, Entity.Business.Game.GameAreaEntity area)
+    private static async Task<int> GetAreaOnlineAsync(HttpClient client, GameAreaEntity area)
     {
         string url;
         try

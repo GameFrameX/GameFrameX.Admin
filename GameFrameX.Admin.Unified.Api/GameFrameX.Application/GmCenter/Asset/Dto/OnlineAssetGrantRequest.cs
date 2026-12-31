@@ -6,7 +6,6 @@ namespace GameFrameX.Application.GmCenter.Asset.Dto;
 /// </summary>
 public class OnlineAssetGrantRequest
 {
-
     /// <summary>
     /// 区服作用域（必填，经 OnlineScopeContextFactory 校验区服归属）。
     /// </summary>

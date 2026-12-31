@@ -5,9 +5,9 @@ using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Http.Normalization;
-
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.GmCenter;
+
 namespace GameFrameX.Application.Dashboard.GameHome;
 
 /// <summary>
@@ -32,14 +32,14 @@ public class GameHomeService : IAdminApiController
     [HttpPost("getOnline")]
     [ApiDescriptionSettings(Name = "GetOnline")]
     [DisplayName("获取在线玩家信息")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<HttpJsonResultData<GameHomeOnlineResponse>> GetOnlineAsync()
     {
         var mainDb = ResolveDb("首页在线人数");
         var applicationId = await ApplicationReadGuard.RequireAsync(mainDb, "api/gameHome/getOnline");
         var canRead = await OperationsReadAuthorization.CanReadAsync(mainDb, applicationId, "api/gameArea/page");
         var total = canRead ? await GameHomeOnlineCounter.GetTotalOnlineAsync(mainDb, _httpClientFactory, applicationId) : 0;
-        return HttpJsonResultData<GameHomeOnlineResponse>.Success(new GameHomeOnlineResponse { OnlineCount = total, });
+        return HttpJsonResultData<GameHomeOnlineResponse>.Success(new GameHomeOnlineResponse { OnlineCount = total });
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public class GameHomeService : IAdminApiController
     [HttpPost("overview")]
     [ApiDescriptionSettings(Name = "Overview")]
     [DisplayName("首页运营驾驶舱聚合读数")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<HttpJsonResultData<GameHomeOverviewResponse>> OverviewAsync()
     {
         var mainDb = ResolveDb("首页运营驾驶舱聚合读数");
@@ -63,25 +63,25 @@ public class GameHomeService : IAdminApiController
         var todayStart = new DateTimeOffset(DateTime.Now.Date).ToUnixTimeSeconds();
 
         // 订单读数：今日订单数 + 待办细分（待发货/退款中为全量待办视角，不限下单日期）
-        var orders = mainDb.Queryable<Entity.Business.Game.GamePlayerOrderEntity>()
+        var orders = mainDb.Queryable<GamePlayerOrderEntity>()
             .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
-            .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
+            .Where(u => SqlFunc.Subqueryable<GameAreaEntity>()
                 .Where(area => area.Id == u.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any());
         var todayOrderCount = canReadOrders ? await orders.Clone().Where(u => u.CreatedTime >= todayStart).CountAsync() : 0;
         var pendingShipmentCount = canReadOrders ? await orders.Clone().Where(u => u.Status == GamePlayerOrderStatusEnum.NotShipped).CountAsync() : 0;
         var refundingCount = canReadOrders ? await orders.Clone().Where(u => u.Status == GamePlayerOrderStatusEnum.InitiateRefund || u.Status == GamePlayerOrderStatusEnum.RefundAgreement).CountAsync() : 0;
 
         // 有效档案决定集合，保留的角色不能恢复停用玩家；新增时间取本应用建档时间。
-        var profiles = mainDb.Queryable<Entity.Business.Game.GameAppPlayerProfileEntity>()
+        var profiles = mainDb.Queryable<GameAppPlayerProfileEntity>()
             .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
-            .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameUserEntity>().Where(user => user.Id == u.UserId && user.IsDeleted == false).Any());
+            .Where(u => SqlFunc.Subqueryable<GameUserEntity>().Where(user => user.Id == u.UserId && user.IsDeleted == false).Any());
         var playerTotalCount = canReadPlayers ? await profiles.Clone().CountAsync() : 0;
         var playerTodayNewCount = canReadPlayers ? await profiles.Clone().Where(u => u.CreatedTime >= todayStart).CountAsync() : 0;
 
-        var areaStatusCounts = await mainDb.Queryable<Entity.Business.Game.GameAreaEntity>()
+        var areaStatusCounts = await mainDb.Queryable<GameAreaEntity>()
             .Where(u => canReadAreas && u.ApplicationId == applicationId && u.IsDeleted == false)
             .GroupBy(u => u.ServerStatus)
-            .Select(u => new { ServerStatus = u.ServerStatus, Count = SqlFunc.AggregateCount(u.Id), })
+            .Select(u => new { ServerStatus = u.ServerStatus, Count = SqlFunc.AggregateCount(u.Id) })
             .ToListAsync();
         var areaTotalCount = 0;
         var areaRunningCount = 0;
@@ -93,10 +93,10 @@ public class GameHomeService : IAdminApiController
             {
                 areaRunningCount += row.Count;
             }
-            else { if (row.ServerStatus == GameServerStatus.Maintenance)
+            else
             {
-                areaMaintenanceCount += row.Count;
-            } }
+                if (row.ServerStatus == GameServerStatus.Maintenance) areaMaintenanceCount += row.Count;
+            }
         }
 
         var onlineCount = canReadAreas ? await GameHomeOnlineCounter.GetTotalOnlineAsync(mainDb, _httpClientFactory, applicationId) : 0;
@@ -111,7 +111,7 @@ public class GameHomeService : IAdminApiController
             PlayerTodayNewCount = playerTodayNewCount,
             AreaTotalCount = areaTotalCount,
             AreaRunningCount = areaRunningCount,
-            AreaMaintenanceCount = areaMaintenanceCount,
+            AreaMaintenanceCount = areaMaintenanceCount
         });
     }
 
@@ -122,7 +122,7 @@ public class GameHomeService : IAdminApiController
     [HttpPost("onlineTrend")]
     [ApiDescriptionSettings(Name = "OnlineTrend")]
     [DisplayName("首页 24h 在线人数时序")]
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Core.Authorization.ApplicationReadAction]
     public async Task<HttpJsonResultData<GameHomeOnlineTrendResponse>> OnlineTrendAsync()
     {
         var mainDb = ResolveDb("首页在线趋势");
@@ -134,11 +134,11 @@ public class GameHomeService : IAdminApiController
         var earliestBucket = currentBucket - 23 * 3600;
 
         // 一次回读窗口内全部采样，内存中按桶归并取每桶最后采样
-        var samples = await mainDb.Queryable<Entity.Business.Game.GameHomeOnlineSampleEntity>()
-                                    .Where(u => canReadAreas && u.ApplicationId == applicationId && u.IsDeleted == false)
-                                    .Where(u => u.SampleTime >= earliestBucket && u.SampleTime < currentBucket + 3600)
-                                    .OrderBy(u => u.SampleTime)
-                                    .ToListAsync();
+        var samples = await mainDb.Queryable<GameHomeOnlineSampleEntity>()
+            .Where(u => canReadAreas && u.ApplicationId == applicationId && u.IsDeleted == false)
+            .Where(u => u.SampleTime >= earliestBucket && u.SampleTime < currentBucket + 3600)
+            .OrderBy(u => u.SampleTime)
+            .ToListAsync();
         var lastSampleByHour = new Dictionary<long, int>();
         foreach (var sample in samples)
         {
@@ -154,11 +154,11 @@ public class GameHomeService : IAdminApiController
             points.Add(new GameHomeOnlineTrendPointResponse
             {
                 BucketTime = bucket,
-                OnlineCount = lastSampleByHour.ContainsKey(bucket) ? lastSample : null,
+                OnlineCount = lastSampleByHour.ContainsKey(bucket) ? lastSample : null
             });
         }
 
-        return HttpJsonResultData<GameHomeOnlineTrendResponse>.Success(new GameHomeOnlineTrendResponse { Points = points, });
+        return HttpJsonResultData<GameHomeOnlineTrendResponse>.Success(new GameHomeOnlineTrendResponse { Points = points });
     }
 
     /// <summary>
@@ -168,10 +168,7 @@ public class GameHomeService : IAdminApiController
     private ISqlSugarClient ResolveDb(string operationName)
     {
         var mainDb = _dbConnectionProvider;
-        if (mainDb == null)
-        {
-            throw BusinessError.Oh(GameHomeErrorCode.DbUnavailable);
-        }
+        if (mainDb == null) throw BusinessError.Oh(GameHomeErrorCode.DbUnavailable);
 
         return mainDb;
     }

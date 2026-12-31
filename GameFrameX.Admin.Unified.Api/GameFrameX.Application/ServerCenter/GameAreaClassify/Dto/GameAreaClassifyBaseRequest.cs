@@ -5,7 +5,6 @@ namespace GameFrameX.Application.ServerCenter.GameAreaClassify.Dto;
 /// </summary>
 public abstract class GameAreaClassifyBaseRequest : BaseUpdateRequest
 {
-
     /// <summary>
     /// 名称
     /// </summary>

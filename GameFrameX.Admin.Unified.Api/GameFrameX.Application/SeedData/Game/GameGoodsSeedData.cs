@@ -28,8 +28,8 @@ public class GameGoodsSeedData : ISqlSugarEntitySeedData<GameGoodsEntity>
                 CreatedId = 1300000000101,
                 CreatedName = "超级管理员",
                 IsDeleted = false,
-                Id = GameBusinessSeedIds.GoodsId,
-            },
+                Id = GameBusinessSeedIds.GoodsId
+            }
         };
 
         return records;

@@ -11,7 +11,6 @@ namespace GameFrameX.Application.ClientDelivery.Device.DeviceGroup;
 [ApiDescriptionSettings(Order = 100)]
 public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEntity, AddDeviceGroupRequest, UpdateDeviceGroupRequest, DeviceGroupResponse, DeviceGroupRequest>
 {
-
     /// <summary>
     /// 设备码分组服务
     /// </summary>
@@ -32,26 +31,26 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/deviceGroup/add");
         return await InMutationTransactionAsync(async () =>
         {
-        await EnsureDevicesExistAsync(input.DeviceIds, applicationId);
+            await EnsureDevicesExistAsync(input.DeviceIds, applicationId);
 
-        var diviceGroup = new GameAppDeviceGroupEntity
-        {
-            ApplicationId = applicationId,
-            Name = input.Name ?? string.Empty,
-            Description = input.Description,
-        };
-        var result = await Repository.InsertAsync(diviceGroup);
-        if (result && input.DeviceIds != null && input.DeviceIds.Count > 0)
-        {
-            var relation = input.DeviceIds.Select(did => new GameAppDeviceGroupRelationEntity
+            var diviceGroup = new GameAppDeviceGroupEntity
             {
-                DeviceGroupId = diviceGroup.Id,
-                DeviceId = did,
-            }).ToList();
-            await Repository.AsSugarClient().Insertable(relation).ExecuteCommandAsync();
-        }
+                ApplicationId = applicationId,
+                Name = input.Name ?? string.Empty,
+                Description = input.Description
+            };
+            var result = await Repository.InsertAsync(diviceGroup);
+            if (result && input.DeviceIds != null && input.DeviceIds.Count > 0)
+            {
+                var relation = input.DeviceIds.Select(did => new GameAppDeviceGroupRelationEntity
+                {
+                    DeviceGroupId = diviceGroup.Id,
+                    DeviceId = did
+                }).ToList();
+                await Repository.AsSugarClient().Insertable(relation).ExecuteCommandAsync();
+            }
 
-        return diviceGroup.Adapt<DeviceGroupResponse>();
+            return diviceGroup.Adapt<DeviceGroupResponse>();
         });
     }
 
@@ -81,17 +80,18 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
             var current = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceGroupRelationEntity>(Repository.Context, relation.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, current, applicationId);
         }
+
         await EnsureDevicesExistAsync(input.DeviceIds, applicationId);
         //删除旧的关系
         await Repository.AsSugarClient().Deleteable<GameAppDeviceGroupRelationEntity>()
-                        .Where(g => g.DeviceGroupId == input.Id).ExecuteCommandAsync();
+            .Where(g => g.DeviceGroupId == input.Id).ExecuteCommandAsync();
         //插入新关系
         if (input.DeviceIds != null && input.DeviceIds.Count > 0)
         {
             var relation = input.DeviceIds.Select(did => new GameAppDeviceGroupRelationEntity
             {
                 DeviceGroupId = input.Id,
-                DeviceId = did,
+                DeviceId = did
             }).ToList();
             await Repository.AsSugarClient().Insertable(relation).ExecuteCommandAsync();
         }
@@ -106,21 +106,18 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     public async Task<DeviceGroupResponse> GetDetailAsync(BaseIdRequest input)
     {
         var deviceGroup = await Repository.GetByIdAsync(input.Id);
-        if (deviceGroup == null)
-        {
-            return new DeviceGroupResponse();
-        }
+        if (deviceGroup == null) return new DeviceGroupResponse();
 
         //查询分组关联设备
         var devices = await Repository.AsSugarClient().Queryable<GameAppDeviceGroupRelationEntity>()
-                                      .Where(d => d.DeviceGroupId == deviceGroup.Id).Select(x => x.DeviceId).ToListAsync();
+            .Where(d => d.DeviceGroupId == deviceGroup.Id).Select(x => x.DeviceId).ToListAsync();
 
         var returndeviceGroup = new DeviceGroupResponse
         {
             Id = deviceGroup.Id,
             Name = deviceGroup.Name,
             Description = deviceGroup.Description,
-            DeviceIds = devices,
+            DeviceIds = devices
         };
 
         return returndeviceGroup;
@@ -132,10 +129,10 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     protected override ISugarQueryable<DeviceGroupResponse> BuildPageQuery(DeviceGroupRequest input)
     {
         return Repository.AsQueryable()
-                         .Where(u => u.IsDeleted == false)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
-                                  u => (u.Name ?? string.Empty).Contains((input.SearchKey ?? string.Empty).Trim()))
-                         .Select<DeviceGroupResponse>();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
+                u => (u.Name ?? string.Empty).Contains((input.SearchKey ?? string.Empty).Trim()))
+            .Select<DeviceGroupResponse>();
     }
 
     /// <summary>
@@ -150,14 +147,14 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await Repository.AsQueryable()
-                                    .Where(u => u.ApplicationId == applicationId)
-                                    .Where(u => u.IsDeleted == false)
-                                    .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                                 (u.Name ?? string.Empty).Contains(searchKey))
-                                    .Take(pageSize)
-                                    .ToListAsync();
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                (u.Name ?? string.Empty).Contains(searchKey))
+            .Take(pageSize)
+            .ToListAsync();
         var list = new List<BaseSelectPageResponse>(query.Count);
-        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name ?? string.Empty, Label = ts.Description ?? string.Empty, }));
+        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name ?? string.Empty, Label = ts.Description ?? string.Empty }));
         return list;
     }
 
@@ -166,17 +163,14 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// </summary>
     private async Task EnsureDevicesExistAsync(List<long>? deviceIds, long applicationId)
     {
-        if (deviceIds == null || deviceIds.Count == 0)
-        {
-            return;
-        }
+        if (deviceIds == null || deviceIds.Count == 0) return;
 
         foreach (var id in deviceIds.Distinct().OrderBy(id => id))
         {
             var device = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceEntity>(Repository.Context, id);
             ParentSnapshots.Track(device);
             ApplicationMutationGuard.RequireSameApplication(applicationId, device.ApplicationId);
-            if (device.IsEnabled == false) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+            if (device.IsEnabled == false) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         }
     }
 }

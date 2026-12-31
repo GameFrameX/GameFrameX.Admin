@@ -5,7 +5,6 @@
 /// </summary>
 public class PageGameTimeJobEntityRequest : BasePageRequest
 {
-
     /// <summary>
     /// 名称
     /// </summary>

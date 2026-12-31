@@ -5,7 +5,6 @@
 /// </summary>
 public class AddGameRedeemCodeEntityRequest : BaseAddRequest
 {
-
     /// <summary>
     /// 主键Id
     /// </summary>

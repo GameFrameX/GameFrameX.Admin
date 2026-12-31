@@ -58,12 +58,10 @@ public sealed class GamePlayerOrderRefundService
                 .Where(row => row.Id == refund.Id && row.Status == GamePlayerOrderFulfillmentStatusEnum.Pending)
                 .ExecuteCommandAsync();
             if (current.IsDirectPurchase && current.Status is GamePlayerOrderStatusEnum.NotShipped or GamePlayerOrderStatusEnum.Shipped)
-            {
                 await _db.Updateable<GamePlayerOrderEntity>()
                     .SetColumns(row => row.Status == GamePlayerOrderStatusEnum.InitiateRefund)
                     .Where(row => row.Id == current.Id && (row.Status == GamePlayerOrderStatusEnum.NotShipped || row.Status == GamePlayerOrderStatusEnum.Shipped))
                     .ExecuteCommandAsync();
-            }
 
             return refund;
         }, OptimisticRetry.IsVersionConflict);
@@ -84,10 +82,7 @@ public sealed class GamePlayerOrderRefundService
                 var now = _clock.GetUtcNow().ToUnixTimeSeconds();
                 var order = await ReadOrderAsync(orderId);
                 var refund = await ReadRefundAsync(order.ApplicationId, order.Id);
-                if (refund == null)
-                {
-                    throw new InvalidOperationException("退款意图不存在，请先登记退款");
-                }
+                if (refund == null) throw new InvalidOperationException("退款意图不存在，请先登记退款");
 
                 await RowVersionGuard.ConfirmUnchangedAsync(_db, order);
                 await RowVersionGuard.ConfirmUnchangedAsync(_db, refund);
@@ -119,7 +114,7 @@ public sealed class GamePlayerOrderRefundService
                     await _db.Updateable<GamePlayerOrderEntity>()
                         .SetColumns(row => row.Status == GamePlayerOrderStatusEnum.Voided)
                         .Where(row => row.Id == order.Id && (row.Status == GamePlayerOrderStatusEnum.Unpaid || row.Status == GamePlayerOrderStatusEnum.NotShipped
-                                                             || row.Status == GamePlayerOrderStatusEnum.InitiateRefund || row.Status == GamePlayerOrderStatusEnum.RefundAgreement))
+                                                                                                            || row.Status == GamePlayerOrderStatusEnum.InitiateRefund || row.Status == GamePlayerOrderStatusEnum.RefundAgreement))
                         .ExecuteCommandAsync();
                     await _db.Ado.CommitTranAsync();
                     return new RefundConfirmation(new FulfillmentResult(FulfillmentOutcome.Voided, "订单未发放，已作废"), 0);
@@ -140,7 +135,7 @@ public sealed class GamePlayerOrderRefundService
                     await _db.Updateable<GamePlayerOrderEntity>()
                         .SetColumns(row => row.Status == GamePlayerOrderStatusEnum.Refunded)
                         .Where(row => row.Id == order.Id && (row.Status == GamePlayerOrderStatusEnum.InitiateRefund || row.Status == GamePlayerOrderStatusEnum.Shipped
-                                                             || row.Status == GamePlayerOrderStatusEnum.RefundAgreement))
+                                                                                                                    || row.Status == GamePlayerOrderStatusEnum.RefundAgreement))
                         .ExecuteCommandAsync();
                     await _db.Updateable<GamePlayerOrderFulfillmentEntity>()
                         .SetColumns(row => new GamePlayerOrderFulfillmentEntity
@@ -149,14 +144,14 @@ public sealed class GamePlayerOrderRefundService
                             FailureReason = RecordedWithoutClawback,
                             NextRetryAt = null,
                             LeaseOwner = null,
-                            LeaseUntil = 0,
+                            LeaseUntil = 0
                         })
                         .Where(row => row.Id == refund.Id && row.Status == GamePlayerOrderFulfillmentStatusEnum.Pending)
                         .ExecuteCommandAsync();
                     await _db.Ado.CommitTranAsync();
                     // 已发放的直连订单只登记退款（不扣回）；从未发放的订单没有任何权益变动，按作废回报。
                     var delivered = await _db.Queryable<GamePlayerOrderFulfillmentEntity>().AnyAsync(row => row.ApplicationId == order.ApplicationId
-                        && row.OrderId == order.Id && row.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase && row.Status == GamePlayerOrderFulfillmentStatusEnum.Success);
+                                                                                                            && row.OrderId == order.Id && row.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase && row.Status == GamePlayerOrderFulfillmentStatusEnum.Success);
                     return new RefundConfirmation(
                         delivered ? new FulfillmentResult(FulfillmentOutcome.Settled, "退款已登记") : new FulfillmentResult(FulfillmentOutcome.Voided, "订单未发放，退款已登记"),
                         0);
@@ -182,7 +177,7 @@ public sealed class GamePlayerOrderRefundService
             }
         }, OptimisticRetry.IsVersionConflict);
 
-        if (outcome.Result != null) { return outcome.Result; }
+        if (outcome.Result != null) return outcome.Result;
         return await _dispatcher.DispatchAsync(outcome.RefundId, GamePlayerOrderFulfillmentDispatcher.InlineWorker, cancellationToken);
     }
 

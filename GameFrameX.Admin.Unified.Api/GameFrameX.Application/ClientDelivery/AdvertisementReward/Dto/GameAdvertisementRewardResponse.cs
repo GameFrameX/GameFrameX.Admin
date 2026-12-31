@@ -7,7 +7,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward.Dto;
 /// 广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：
 /// Provider/TransactionId/AdvertisementUnit/PlayerId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
 /// </summary>
-public class GameAdvertisementRewardResponse : IBasePageResponse<Entity.Business.Game.GameAdvertisementRewardEntity>
+public class GameAdvertisementRewardResponse : IBasePageResponse<GameAdvertisementRewardEntity>
 {
     /// <summary>
     /// Id

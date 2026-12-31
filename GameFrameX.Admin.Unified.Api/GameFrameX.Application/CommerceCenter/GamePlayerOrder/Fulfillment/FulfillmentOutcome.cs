@@ -22,5 +22,5 @@ public enum FulfillmentOutcome
     Busy,
 
     /// <summary>尚未到达重试时间。</summary>
-    NotDue,
+    NotDue
 }

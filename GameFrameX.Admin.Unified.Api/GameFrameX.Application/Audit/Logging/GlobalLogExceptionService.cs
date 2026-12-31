@@ -10,6 +10,9 @@ namespace GameFrameX.Application.Audit.Logging;
 public sealed class GlobalLogExceptionService : LogExceptionService
 {
     public GlobalLogExceptionService(SqlSugarRepository<SystemLogExceptionEntity> platform, SqlSugarRepository<LogExceptionEntity> application, CurrentUserContext user)
-        : base(platform, application, user) { }
+        : base(platform, application, user)
+    {
+    }
+
     protected override bool PlatformAudit => true;
 }

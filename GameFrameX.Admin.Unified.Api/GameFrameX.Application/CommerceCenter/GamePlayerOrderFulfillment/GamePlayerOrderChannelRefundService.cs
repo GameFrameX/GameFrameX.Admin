@@ -36,43 +36,31 @@ public class GamePlayerOrderChannelRefundService
     /// <param name="order">订单实体（PayChannel / ProviderTransactionId / Amount / IsSandbox 等路由与上下文来源）</param>
     /// <param name="reason">退款原因（管理员填写，透传渠道描述字段并落账本 FailureReason）</param>
     /// <exception cref="BusinessException">渠道未注册（PayChannelNotSupported）/ 配置缺失（RefundConfigMissing）/ 不支持主动退款（RefundNotSupported）/ 渠道返回失败（RefundChannelFailed）</exception>
-    public async Task RefundByOrderAsync(Entity.Business.Game.GamePlayerOrderEntity order, string reason)
+    public async Task RefundByOrderAsync(GamePlayerOrderEntity order, string reason)
     {
         var channel = NormalizeChannel(order.PayChannel);
         var refundManager = RequireRefundManager(channel);
 
-        if (!refundManager.SupportsProactiveRefund)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported);
-        }
+        if (!refundManager.SupportsProactiveRefund) throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported);
 
         var optionSetting = ResolveOptionSetting(channel, order);
-        if (optionSetting == null)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
-        }
+        if (optionSetting == null) throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
 
         var context = BuildContext(channel, order, reason);
         var result = await refundManager.RefundAsync(context, optionSetting, _httpClientFactory.CreateClient());
-        if (!result.IsSuccess)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.RefundChannelFailed);
-        }
+        if (!result.IsSuccess) throw BusinessError.Oh(PaymentErrorCode.RefundChannelFailed);
     }
 
     /// <summary>
     /// 查询渠道侧退款状态（按订单渠道路由，供管理员核对渠道退款进展）。
     /// </summary>
-    public async Task<PaymentChannelRefundQueryResponse> QueryByOrderAsync(Entity.Business.Game.GamePlayerOrderEntity order)
+    public async Task<PaymentChannelRefundQueryResponse> QueryByOrderAsync(GamePlayerOrderEntity order)
     {
         var channel = NormalizeChannel(order.PayChannel);
         var refundManager = RequireRefundManager(channel);
 
         var optionSetting = ResolveOptionSetting(channel, order);
-        if (optionSetting == null)
-        {
-            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
-        }
+        if (optionSetting == null) throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
 
         var context = BuildContext(channel, order, string.Empty);
         return await refundManager.QueryRefundAsync(context, optionSetting, _httpClientFactory.CreateClient());
@@ -81,46 +69,44 @@ public class GamePlayerOrderChannelRefundService
     /// <summary>已接入支付但没有退款适配器的渠道，先于订单配置返回能力不足。</summary>
     private IRefundManager RequireRefundManager(string channel)
     {
-        if (_refundManagers.TryGetValue(channel, out var manager)) { return manager; }
+        if (_refundManagers.TryGetValue(channel, out var manager)) return manager;
         // 渠道注册表按已加载程序集建立。微信没有管理器，能力判定不应依赖主机加载顺序。
         var code = channel == "wechat" || PaymentChannelRegistry.TryGet(channel, out _)
-            ? PaymentErrorCode.RefundNotSupported : PaymentErrorCode.PayChannelNotSupported;
+            ? PaymentErrorCode.RefundNotSupported
+            : PaymentErrorCode.PayChannelNotSupported;
         throw BusinessError.Oh(code);
     }
 
     /// <summary>
     /// 只使用原单绑定的商户版本和支付环境。
     /// </summary>
-    private static string NormalizeChannel(string? channel) => channel?.Trim().ToLowerInvariant() switch
+    private static string NormalizeChannel(string? channel)
     {
-        "100" => "apple",
-        "7" => "google",
-        "66" => "amazon",
-        var name => name ?? string.Empty
-    };
+        return channel?.Trim().ToLowerInvariant() switch
+        {
+            "100" => "apple",
+            "7" => "google",
+            "66" => "amazon",
+            var name => name ?? string.Empty
+        };
+    }
 
-    private IPaymentOptionSetting? ResolveOptionSetting(string channel, Entity.Business.Game.GamePlayerOrderEntity order)
+    private IPaymentOptionSetting? ResolveOptionSetting(string channel, GamePlayerOrderEntity order)
     {
         var isSandbox = order.IsSandbox ?? false;
-        if (order.PaymentConfigVersionId is not > 0 || order.IsSandbox == null) { return null; }
+        if (order.PaymentConfigVersionId is not > 0 || order.IsSandbox == null) return null;
         var best = _db.Queryable<GamePaymentConfigVersionEntity>().First(u => u.Id == order.PaymentConfigVersionId &&
-            u.ApplicationId == order.ApplicationId && u.PackageId == order.EffectivePackageId && u.RevokedTime == null && u.IsDeleted == false &&
-            u.PayChannel == channel && u.IsSandbox == isSandbox);
-        if (best == null)
-        {
-            return null;
-        }
+                                                                              u.ApplicationId == order.ApplicationId && u.PackageId == order.EffectivePackageId && u.RevokedTime == null && u.IsDeleted == false &&
+                                                                              u.PayChannel == channel && u.IsSandbox == isSandbox);
+        if (best == null) return null;
 
         var optionType = PaymentChannelRegistry.GetOptionType(channel);
-        if (optionType == null)
-        {
-            return null;
-        }
+        if (optionType == null) return null;
 
         try
         {
             var plain = PaymentConfigCrypto.DecryptConfigJson(channel, best.ConfigJson);
-            if (PaymentVersions.Fingerprint(channel, plain) != best.MerchantFingerprint) { return null; }
+            if (PaymentVersions.Fingerprint(channel, plain) != best.MerchantFingerprint) return null;
             return JsonHelper.Deserialize(plain, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or System.Security.Cryptography.CryptographicException)
@@ -133,7 +119,7 @@ public class GamePlayerOrderChannelRefundService
     /// <summary>
     /// 构造渠道退款上下文：渠道交易号按渠道挑选（Apple 优先 originalTransactionId，其余用 ProviderTransactionId）。
     /// </summary>
-    private static RefundOrderContext BuildContext(string channel, Entity.Business.Game.GamePlayerOrderEntity order, string reason)
+    private static RefundOrderContext BuildContext(string channel, GamePlayerOrderEntity order, string reason)
     {
         var transactionId = order.ProviderTransactionId ?? string.Empty;
         if (string.Equals(channel, "apple", StringComparison.Ordinal))
@@ -149,7 +135,7 @@ public class GamePlayerOrderChannelRefundService
             Amount = order.Amount,
             Currency = order.Currency ?? string.Empty,
             Description = string.IsNullOrWhiteSpace(reason) ? "管理后台发起退款" : reason,
-            IsSandbox = order.IsSandbox ?? false,
+            IsSandbox = order.IsSandbox ?? false
         };
     }
 }

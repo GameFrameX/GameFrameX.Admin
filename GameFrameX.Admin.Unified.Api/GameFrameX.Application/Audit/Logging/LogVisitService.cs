@@ -23,10 +23,7 @@ public class LogVisitService : BaseLogService<SystemLogVisitEntity, LogVisitEnti
     /// <summary>
     /// 日志显示名称
     /// </summary>
-    protected override string LogDisplayName
-    {
-        get { return "访问日志"; }
-    }
+    protected override string LogDisplayName => "访问日志";
 
     /// <summary>
     /// 访问日志可模糊匹配的文本列：显示标题 / 方法名 / 账号 / 真实姓名 / IP / 登录地点 / 浏览器 / 操作系统。
@@ -40,6 +37,6 @@ public class LogVisitService : BaseLogService<SystemLogVisitEntity, LogVisitEnti
         nameof(LogVisitFields.RemoteIp),
         nameof(LogVisitFields.Location),
         nameof(LogVisitFields.Browser),
-        nameof(LogVisitFields.Os),
+        nameof(LogVisitFields.Os)
     };
 }

@@ -13,7 +13,7 @@ namespace GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePaymentConfigService
-    : GenericCrudService<Entity.Business.Game.GamePaymentConfigEntity,
+    : GenericCrudService<GamePaymentConfigEntity,
         AddGamePaymentConfigRequest, UpdateGamePaymentConfigRequest,
         GamePaymentConfigResponse, PageGamePaymentConfigRequest>
 {
@@ -21,7 +21,7 @@ public class GamePaymentConfigService
     private readonly IPaymentConfigSchemaProvider _schemaProvider;
 
     public GamePaymentConfigService(
-        SqlSugarRepository<Entity.Business.Game.GamePaymentConfigEntity> repository,
+        SqlSugarRepository<GamePaymentConfigEntity> repository,
         SqlSugarRepository<GameAppPackageEntity> packageRepository,
         IPaymentConfigSchemaProvider schemaProvider)
         : base(repository)
@@ -33,10 +33,9 @@ public class GamePaymentConfigService
     /// <summary>核验应用启用，并把分包主行快照登记到当前事务：支付配置的发布、更新、移除与分包模式变更在提交时以版本条件互斥。</summary>
     private async Task RequireApplicationAsync(long applicationId, long? packageId)
     {
-        var app = await RowVersionGuard.ReadAsync<Entity.Business.ApplicationEntity>(Repository.Context, applicationId);
-        if (app?.IsDeleted != false || app.IsEnabled != true) { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
-        if (packageId is > 0)
-            { ParentSnapshots.Track(await ParentApplicationMutation.RequireRowAsync<GameAppPackageEntity>(Repository.Context, packageId.Value)); }
+        var app = await RowVersionGuard.ReadAsync<ApplicationEntity>(Repository.Context, applicationId);
+        if (app?.IsDeleted != false || app.IsEnabled != true) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (packageId is > 0) ParentSnapshots.Track(await ParentApplicationMutation.RequireRowAsync<GameAppPackageEntity>(Repository.Context, packageId.Value));
     }
 
     /// <summary>支付配置写入事务：分包主行快照在提交前以版本条件确认，版本冲突时回滚重试；重试后仍失败按原语义折算为并发冲突提示。</summary>
@@ -62,7 +61,7 @@ public class GamePaymentConfigService
         await new SqlSugarTransactionRunner(Repository.Context).ExecuteAsync(async () =>
         {
             var entity = await Repository.GetFirstAsync(c => c.Id == input.Id && c.ApplicationId == app)
-                ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                         ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             await RequireApplicationAsync(app, entity.PackageId);
             await PaymentConfigRetirement.RetireAsync(Repository.Context, app, entity.PackageId, entity.Id, input.RowVersion);
             return true;
@@ -73,14 +72,14 @@ public class GamePaymentConfigService
     {
         var searchKey = input.SearchKey?.Trim();
         return Repository.AsQueryable().ClearFilter<GameFrameX.Foundation.Orm.Entity.Filter.ISafeEnabledFilter>().Where(u => u.IsDeleted == false)
-                         .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                      u.PayChannel.Contains(searchKey) ||
-                                      u.Remark.Contains(searchKey))
-                         .WhereIF(input.PackageId.HasValue, u => u.PackageId == input.PackageId.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel == NormalizeChannel(input.PayChannel))
-                         .WhereIF(input.IsSandbox.HasValue, u => u.IsSandbox == input.IsSandbox.Value)
-                         .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
-                         .Select<GamePaymentConfigResponse>();
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                u.PayChannel.Contains(searchKey) ||
+                u.Remark.Contains(searchKey))
+            .WhereIF(input.PackageId.HasValue, u => u.PackageId == input.PackageId.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.PayChannel), u => u.PayChannel == NormalizeChannel(input.PayChannel))
+            .WhereIF(input.IsSandbox.HasValue, u => u.IsSandbox == input.IsSandbox.Value)
+            .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
+            .Select<GamePaymentConfigResponse>();
     }
 
     /// <summary>
@@ -92,13 +91,13 @@ public class GamePaymentConfigService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/add");
         ValidateConfigJson(input.ConfigJson);
         var payChannel = NormalizeChannel(input.PayChannel);
-        if (payChannel == MiniGameCredentialSchema.Channel) { MiniGameCredentialSchema.Validate(input.ConfigJson); }
-        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+        if (payChannel == MiniGameCredentialSchema.Channel) MiniGameCredentialSchema.Validate(input.ConfigJson);
+        if (input.PackageId is not > 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox);
 
-        var entity = input.Adapt<Entity.Business.Game.GamePaymentConfigEntity>();
+        var entity = input.Adapt<GamePaymentConfigEntity>();
         entity.ApplicationId = applicationId;
         entity.PayChannel = payChannel;
         ApplyScope(entity, scope);
@@ -110,8 +109,11 @@ public class GamePaymentConfigService
             await RequireApplicationAsync(applicationId, scope.PackageId);
             await ValidateScopeAsync(scope.PackageId, applicationId);
             var retired = await Repository.AsQueryable().ClearFilter().FirstAsync(c => c.ApplicationId == applicationId &&
-                c.PackageId == entity.PackageId && c.PayChannel == payChannel && c.IsSandbox == input.IsSandbox && c.IsDeleted == true);
-            if (retired == null) { await Repository.InsertAsync(entity); }
+                                                                                       c.PackageId == entity.PackageId && c.PayChannel == payChannel && c.IsSandbox == input.IsSandbox && c.IsDeleted == true);
+            if (retired == null)
+            {
+                await Repository.InsertAsync(entity);
+            }
             else
             {
                 entity.Id = retired.Id;
@@ -120,6 +122,7 @@ public class GamePaymentConfigService
                 await Repository.AsUpdateable(entity).UpdateColumns(c => new { c.ConfigJson, c.Remark, c.IsEnabled, c.IsDeleted })
                     .Where(c => c.Id == retired.Id && c.IsDeleted == true).ExecuteCommandAsync();
             }
+
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
         });
         var response = entity.Adapt<GamePaymentConfigResponse>();
@@ -136,20 +139,16 @@ public class GamePaymentConfigService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/update");
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound);
-        }
+        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound);
 
         var payChannel = NormalizeChannel(input.PayChannel);
-        if (payChannel == MiniGameCredentialSchema.Channel) { MiniGameCredentialSchema.Validate(input.ConfigJson); }
-        if (input.PackageId is not > 0) { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+        if (payChannel == MiniGameCredentialSchema.Channel) MiniGameCredentialSchema.Validate(input.ConfigJson);
+        if (input.PackageId is not > 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         var scope = BuildScope(input.PackageId);
         await ValidateScopeAsync(scope.PackageId, applicationId);
         await CheckUniqueAsync(scope.PackageId, payChannel, input.IsSandbox, input.Id);
 
-        if (entity.PackageId != scope.PackageId || entity.PayChannel != payChannel || entity.IsSandbox != input.IsSandbox)
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+        if (entity.PackageId != scope.PackageId || entity.PayChannel != payChannel || entity.IsSandbox != input.IsSandbox) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         ApplyScope(entity, scope);
         entity.PayChannel = payChannel;
         entity.IsSandbox = input.IsSandbox;
@@ -165,25 +164,28 @@ public class GamePaymentConfigService
             await RequireApplicationAsync(applicationId, scope.PackageId);
             await ValidateScopeAsync(scope.PackageId, applicationId);
             await Repository.AsUpdateable(entity)
-                        .IncludeVersionedColumns(e => new
-                        {
-                            e.PackageId,
-                            e.PayChannel,
-                            e.IsSandbox,
-                            e.ConfigJson,
-                            e.Remark,
-                        })
-                        .ExecuteCommandWithOptLockAsync(true);
+                .IncludeVersionedColumns(e => new
+                {
+                    e.PackageId,
+                    e.PayChannel,
+                    e.IsSandbox,
+                    e.ConfigJson,
+                    e.Remark
+                })
+                .ExecuteCommandWithOptLockAsync(true);
             await PaymentVersions.PublishAsync(Repository.Context, entity, input.ConfigJson);
         });
     }
 
-    protected override void PreparePageResponse(GamePaymentConfigResponse response) => response.ConfigJson = SensitiveFieldMask.MaskValue;
+    protected override void PreparePageResponse(GamePaymentConfigResponse response)
+    {
+        response.ConfigJson = SensitiveFieldMask.MaskValue;
+    }
 
-    protected override async Task PrepareDetailResponseAsync(Entity.Business.Game.GamePaymentConfigEntity entity, GamePaymentConfigResponse response)
+    protected override async Task PrepareDetailResponseAsync(GamePaymentConfigEntity entity, GamePaymentConfigResponse response)
     {
         PreparePageResponse(response);
-        response.Versions = await Repository.Context.Queryable<Entity.Business.Game.GamePaymentConfigVersionEntity>()
+        response.Versions = await Repository.Context.Queryable<GamePaymentConfigVersionEntity>()
             .Where(v => v.ApplicationId == entity.ApplicationId && v.PackageId == entity.PackageId && v.ConfigId == entity.Id)
             .OrderByDescending(v => v.VersionNumber).Select<PaymentVersionSummaryResponse>().ToListAsync();
     }
@@ -215,15 +217,15 @@ public class GamePaymentConfigService
 
     public static PaymentConfigScope BuildScope(long? packageId)
     {
-        if (packageId is not > 0) { throw new ArgumentOutOfRangeException(nameof(packageId), "分包必须为正整数"); }
+        if (packageId is not > 0) throw new ArgumentOutOfRangeException(nameof(packageId), "分包必须为正整数");
         return new PaymentConfigScope(packageId.Value);
     }
 
-    public static Entity.Business.Game.GamePaymentConfigEntity? PickBestConfig(
-        IEnumerable<Entity.Business.Game.GamePaymentConfigEntity> configs,
+    public static GamePaymentConfigEntity? PickBestConfig(
+        IEnumerable<GamePaymentConfigEntity> configs,
         long? packageId)
     {
-        if (packageId is not > 0) { return null; }
+        if (packageId is not > 0) return null;
         var matches = configs.Where(c => c.PackageId == packageId).Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
     }
@@ -234,27 +236,22 @@ public class GamePaymentConfigService
             excludeId.HasValue ? "api/gamePaymentConfig/update" : "api/gamePaymentConfig/add");
         var slotPackageId = BuildScope(packageId).PackageId;
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
-                                     .Where(x => x.ApplicationId == applicationId)
-                                     .Where(x => x.PackageId == slotPackageId &&
-                                                 x.PayChannel == payChannel && x.IsSandbox == isSandbox)
-                                     .WhereIF(excludeId.HasValue, x => x.Id != excludeId.Value)
-                                     .AnyAsync();
-        if (exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
+            .Where(x => x.ApplicationId == applicationId)
+            .Where(x => x.PackageId == slotPackageId &&
+                        x.PayChannel == payChannel && x.IsSandbox == isSandbox)
+            .WhereIF(excludeId.HasValue, x => x.Id != excludeId.Value)
+            .AnyAsync();
+        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
     }
 
     private async Task ValidateScopeAsync(long? packageId, long applicationId)
     {
         if (packageId.HasValue && !await ApplicationResourceQuery.EnabledPackages(_packageRepository.Context, applicationId)
-                .AnyAsync(u => u.Id == packageId.Value && u.PlatformInheritanceMode == GameFrameX.Entity.Enum.InheritanceModeEnum.Override))
-        {
+                .AnyAsync(u => u.Id == packageId.Value && u.PlatformInheritanceMode == Entity.Enum.InheritanceModeEnum.Override))
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
     }
 
-    private static void ApplyScope(Entity.Business.Game.GamePaymentConfigEntity entity, PaymentConfigScope scope)
+    private static void ApplyScope(GamePaymentConfigEntity entity, PaymentConfigScope scope)
     {
         entity.PackageId = scope.PackageId;
     }
@@ -266,19 +263,13 @@ public class GamePaymentConfigService
 
     private static void ValidateConfigJson(string configJson)
     {
-        if (string.IsNullOrWhiteSpace(configJson))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (string.IsNullOrWhiteSpace(configJson)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
         try
         {
             using (var document = JsonDocument.Parse(configJson))
             {
-                if (document.RootElement.ValueKind != JsonValueKind.Object)
-                {
-                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-                }
+                if (document.RootElement.ValueKind != JsonValueKind.Object) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }
         }
         catch (JsonException)

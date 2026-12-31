@@ -5,7 +5,6 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeChannel.Dto;
 /// </summary>
 public class PageGameRedeemCodeChannelEntityRequest : BasePageRequest
 {
-
     /// <summary>
     /// 名称
     /// </summary>

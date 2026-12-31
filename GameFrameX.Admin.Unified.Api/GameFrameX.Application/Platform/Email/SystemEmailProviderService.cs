@@ -17,13 +17,13 @@ namespace GameFrameX.Application.Platform.Email;
 [ApiDescriptionSettings(GameConst.GroupName, Order = 105)]
 [PlatformScoped]
 public class SystemEmailProviderService
-    : GenericCrudService<GameFrameX.Entity.System.SystemEmailProviderEntity,
+    : GenericCrudService<SystemEmailProviderEntity,
         AddSystemEmailProviderRequest, UpdateSystemEmailProviderRequest,
         SystemEmailProviderResponse, PageSystemEmailProviderRequest>
 {
     private readonly ILogger<SystemEmailProviderService> _logger;
 
-    public SystemEmailProviderService(SqlSugarRepository<GameFrameX.Entity.System.SystemEmailProviderEntity> repository,
+    public SystemEmailProviderService(SqlSugarRepository<SystemEmailProviderEntity> repository,
         ILogger<SystemEmailProviderService> logger)
         : base(repository)
     {
@@ -36,42 +36,45 @@ public class SystemEmailProviderService
         // superadmin 上下文会跳过全局 QueryFilter（SqlSugarSetup 超管豁免），
         // 软删除行会漏进列表；与 GenericCrudService 默认 BuildPageQuery 一致显式过滤
         return Repository.AsQueryable()
-                         .Where(u => u.IsDeleted == false)
-                         .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                      (u.DefaultFromEmail ?? string.Empty).Contains(searchKey) ||
-                                      (u.Remark ?? string.Empty).Contains(searchKey))
-                         .WhereIF(input.Purpose.HasValue, u => u.Purpose == input.Purpose.Value)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.Provider), u => u.Provider == input.Provider)
-                         .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
-                         .Select<SystemEmailProviderResponse>();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                (u.DefaultFromEmail ?? string.Empty).Contains(searchKey) ||
+                (u.Remark ?? string.Empty).Contains(searchKey))
+            .WhereIF(input.Purpose.HasValue, u => u.Purpose == input.Purpose.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Provider), u => u.Provider == input.Provider)
+            .WhereIF(input.IsActive.HasValue, u => u.IsEnabled == input.IsActive.Value)
+            .Select<SystemEmailProviderResponse>();
     }
 
-    protected override Task InsertEntityAsync(GameFrameX.Entity.System.SystemEmailProviderEntity entity) => Repository.InsertAsync(entity);
+    protected override Task InsertEntityAsync(SystemEmailProviderEntity entity)
+    {
+        return Repository.InsertAsync(entity);
+    }
 
-    protected override Task<int> UpdateEntityAsync(IUpdateable<GameFrameX.Entity.System.SystemEmailProviderEntity> update)
+    protected override Task<int> UpdateEntityAsync(IUpdateable<SystemEmailProviderEntity> update)
     {
         return update.IncludeVersionedColumns(e => new
-        {
-            e.Purpose,
-            e.Provider,
-            e.Host,
-            e.Port,
-            e.EnableSsl,
-            e.UseDefaultCredentials,
-            e.UserName,
-            e.Password,
-            e.Region,
-            e.SecretId,
-            e.SecretKey,
-            e.DefaultFromEmail,
-            e.DefaultFromName,
-            e.DefaultToEmail,
-            e.TemplateId,
-            e.TemplateDataJson,
-            e.Priority,
-            e.IsEnabled,
-            e.Remark,
-        })
+            {
+                e.Purpose,
+                e.Provider,
+                e.Host,
+                e.Port,
+                e.EnableSsl,
+                e.UseDefaultCredentials,
+                e.UserName,
+                e.Password,
+                e.Region,
+                e.SecretId,
+                e.SecretKey,
+                e.DefaultFromEmail,
+                e.DefaultFromName,
+                e.DefaultToEmail,
+                e.TemplateId,
+                e.TemplateDataJson,
+                e.Priority,
+                e.IsEnabled,
+                e.Remark
+            })
             .ExecuteCommandWithOptLockAsync(true);
     }
 
@@ -93,15 +96,21 @@ public class SystemEmailProviderService
         return Task.CompletedTask;
     }
 
-    private static void PrepareProvider(GameFrameX.Entity.System.SystemEmailProviderEntity entity)
+    private static void PrepareProvider(SystemEmailProviderEntity entity)
     {
         ValidateProviderRequiredFields(entity.Provider, entity.DefaultFromEmail, entity.Host, entity.Port, entity.SecretId, entity.SecretKey, entity.TemplateId);
         EncryptProviderSecrets(entity);
     }
 
-    protected override void PreparePageResponse(SystemEmailProviderResponse response) => MaskSensitiveFields(response);
+    protected override void PreparePageResponse(SystemEmailProviderResponse response)
+    {
+        MaskSensitiveFields(response);
+    }
 
-    protected override SystemEmailProviderResponse MissingDetail() => throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+    protected override SystemEmailProviderResponse MissingDetail()
+    {
+        throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+    }
 
     /// <summary>
     /// 受权限控制的测试发送接口。
@@ -111,21 +120,12 @@ public class SystemEmailProviderService
     [ApiDescriptionSettings(Name = "SendTest")]
     public async Task<bool> SendTestEmailAsync(SystemEmailProviderTestSendRequest input)
     {
-        if (input == null)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.TestEmailRequired);
-        }
+        if (input == null) throw BusinessError.Oh(PlatformConfigErrorCode.TestEmailRequired);
 
-        if (input.Id <= 0)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.EmailIdentifierRequired);
-        }
+        if (input.Id <= 0) throw BusinessError.Oh(PlatformConfigErrorCode.EmailIdentifierRequired);
 
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id && e.IsEnabled == true);
-        if (entity == null)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.EmailUnavailable);
-        }
+        if (entity == null) throw BusinessError.Oh(PlatformConfigErrorCode.EmailUnavailable);
 
         EmailSendResult result;
         try
@@ -152,10 +152,7 @@ public class SystemEmailProviderService
     /// </summary>
     private static void MaskSensitiveFields(SystemEmailProviderResponse output)
     {
-        if (output == null)
-        {
-            return;
-        }
+        if (output == null) return;
 
         output.UserName = SensitiveFieldMask.MaskIfNotEmpty(output.UserName);
         output.Password = SensitiveFieldMask.MaskIfNotEmpty(output.Password);
@@ -167,7 +164,7 @@ public class SystemEmailProviderService
     /// 凭证敏感字段落库前静态加密（<see cref="SecretCrypto"/> 收口）：新明文加密为 <c>enc:sec:v1:</c> 密文，
     /// <see cref="SensitiveFieldMask.PreserveIfMasked"/> 保留的库中旧值已是密文则幂等透传。
     /// </summary>
-    private static void EncryptProviderSecrets(GameFrameX.Entity.System.SystemEmailProviderEntity entity)
+    private static void EncryptProviderSecrets(SystemEmailProviderEntity entity)
     {
         entity.UserName = SecretCrypto.Encrypt(entity.UserName);
         entity.Password = SecretCrypto.Encrypt(entity.Password);
@@ -180,35 +177,20 @@ public class SystemEmailProviderService
     /// </summary>
     private static void ValidateProviderRequiredFields(string provider, string? defaultFromEmail, string? host, int? port, string? secretId, string? secretKey, ulong? templateId)
     {
-        if (string.IsNullOrWhiteSpace(defaultFromEmail))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.SenderRequired);
-        }
+        if (string.IsNullOrWhiteSpace(defaultFromEmail)) throw BusinessError.Oh(PlatformConfigErrorCode.SenderRequired);
 
         if (string.Equals(provider, "Smtp", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(host))
-            {
-                throw BusinessError.Oh(PlatformConfigErrorCode.MailHostRequired);
-            }
+            if (string.IsNullOrWhiteSpace(host)) throw BusinessError.Oh(PlatformConfigErrorCode.MailHostRequired);
 
-            if (!port.HasValue || port.Value <= 0)
-            {
-                throw BusinessError.Oh(PlatformConfigErrorCode.MailPortInvalid);
-            }
+            if (!port.HasValue || port.Value <= 0) throw BusinessError.Oh(PlatformConfigErrorCode.MailPortInvalid);
         }
 
         if (string.Equals(provider, "TencentCloudSes", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(secretId) || string.IsNullOrWhiteSpace(secretKey))
-            {
-                throw BusinessError.Oh(PlatformConfigErrorCode.EmailCredentialsRequired);
-            }
+            if (string.IsNullOrWhiteSpace(secretId) || string.IsNullOrWhiteSpace(secretKey)) throw BusinessError.Oh(PlatformConfigErrorCode.EmailCredentialsRequired);
 
-            if (!templateId.HasValue || templateId.Value == 0)
-            {
-                throw BusinessError.Oh(PlatformConfigErrorCode.EmailTemplateRequired);
-            }
+            if (!templateId.HasValue || templateId.Value == 0) throw BusinessError.Oh(PlatformConfigErrorCode.EmailTemplateRequired);
         }
     }
 }

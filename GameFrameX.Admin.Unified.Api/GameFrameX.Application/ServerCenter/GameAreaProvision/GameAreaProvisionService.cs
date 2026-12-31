@@ -55,7 +55,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
         {
             TemplateId = template.Id,
             ClonedFields = fields,
-            RequiredFields = new[] { "ServerId", "Name", "HttpManageUrl", "TcpSocketUrl", "WebSocketUrl", "ServerParameters" },
+            RequiredFields = new[] { "ServerId", "Name", "HttpManageUrl", "TcpSocketUrl", "WebSocketUrl", "ServerParameters" }
         };
     }
 
@@ -76,10 +76,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
             if (existing != null)
             {
                 ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
-                if (existing.IsDeleted == true || !MatchesRequest(existing, input))
-                {
-                    throw BusinessError.Oh(AreaProvisionErrorCode.ServerConflict);
-                }
+                if (existing.IsDeleted == true || !MatchesRequest(existing, input)) throw BusinessError.Oh(AreaProvisionErrorCode.ServerConflict);
 
                 return BuildStatus(existing);
             }
@@ -112,10 +109,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
             {
                 // 另一个宿主可能已写入同一幂等键，只有完全相同的请求才可继续。
                 existing = await FindAsync(input.ServerId);
-                if (existing != null && MatchesRequest(existing, input))
-                {
-                    return BuildStatus(existing);
-                }
+                if (existing != null && MatchesRequest(existing, input)) return BuildStatus(existing);
 
                 throw new BusinessException(AreaProvisionErrorCode.PersistenceFailed, innerException: exception);
             }
@@ -141,61 +135,42 @@ public sealed class GameAreaProvisionService : IAdminApiController
             var area = await FindAsync(input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             ApplicationMutationGuard.RequireSameApplication(applicationId, area.ApplicationId);
             await RequireReferencesAsync(area);
-            if (area.IsEnabled == true)
-            {
-                return BuildStatus(area, await QueryCalendarAsync(area));
-            }
+            if (area.IsEnabled == true) return BuildStatus(area, await QueryCalendarAsync(area));
 
-            if (area.CreationTime > 0)
-            {
-                throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
-            }
+            if (area.CreationTime > 0) throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
 
             if (string.IsNullOrWhiteSpace(area.ServerContainerId))
-            {
                 try
                 {
                     await _areaService.OpenAsync(input);
                     area = await RequireAreaAsync(input.Id);
-                    if (string.IsNullOrWhiteSpace(area.ServerContainerId))
-                    {
-                        throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
-                    }
+                    if (string.IsNullOrWhiteSpace(area.ServerContainerId)) throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
                 }
                 catch (Exception exception)
                 {
                     throw new BusinessException(AreaProvisionErrorCode.ContainerFailed, innerException: exception);
                 }
-            }
 
             var calendar = await QueryCalendarAsync(area);
-            if (calendar.MergedIntoServerId > 0)
-            {
-                throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
-            }
+            if (calendar.MergedIntoServerId > 0) throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
 
             if (!calendar.Registered)
-            {
                 try
                 {
                     var scope = await _scopeFactory.CreateForProvisioningAsync(area.Id, "register_server_open");
                     var registration = await _onlineClient.PostAsync<GameAreaProvisionRegistrationResponse>(
                         "register_server_open", new { }, scope);
-                    if (registration == null || registration.ServerId != area.Id || registration.OpenedAtUnixMilliseconds <= 0)
-                    {
-                        throw BusinessError.Oh(AreaProvisionErrorCode.RegistrationFailed);
-                    }
+                    if (registration == null || registration.ServerId != area.Id || registration.OpenedAtUnixMilliseconds <= 0) throw BusinessError.Oh(AreaProvisionErrorCode.RegistrationFailed);
 
                     calendar = new GameAreaProvisionCalendarResponse
                     {
-                        ServerId = area.Id, Registered = true, OpenedAtUnixMilliseconds = registration.OpenedAtUnixMilliseconds,
+                        ServerId = area.Id, Registered = true, OpenedAtUnixMilliseconds = registration.OpenedAtUnixMilliseconds
                     };
                 }
                 catch (Exception exception)
                 {
                     throw new BusinessException(AreaProvisionErrorCode.RegistrationFailed, innerException: exception);
                 }
-            }
 
             // 同一个乐观锁更新原子落下锚点与启用；外部修改行版本时拒绝覆盖。
             area.CreationTime = calendar.OpenedAtUnixMilliseconds / 1000;
@@ -226,7 +201,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
         ApplicationMutationGuard.RequireSameApplication(area.ApplicationId, classification?.ApplicationId);
         if (area.PackageId is > 0)
         {
-            var package = await _repository.Context.Queryable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>().ClearFilter()
+            var package = await _repository.Context.Queryable<Entity.Business.Game.App.GameAppPackageEntity>().ClearFilter()
                 .FirstAsync(item => item.Id == area.PackageId && item.IsDeleted == false);
             ApplicationMutationGuard.RequireSameApplication(area.ApplicationId, package?.ApplicationId);
         }
@@ -250,10 +225,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
                 ? await _scopeFactory.CreateAsync(area.Id, "query_server_calendar")
                 : await _scopeFactory.CreateForProvisioningAsync(area.Id, "query_server_calendar");
             var calendar = await _onlineClient.PostAsync<GameAreaProvisionCalendarResponse>("query_server_calendar", new { }, scope);
-            if (calendar == null || calendar.ServerId != area.Id || (calendar.Registered && calendar.OpenedAtUnixMilliseconds <= 0))
-            {
-                throw BusinessError.Oh(AreaProvisionErrorCode.CalendarFailed);
-            }
+            if (calendar == null || calendar.ServerId != area.Id || (calendar.Registered && calendar.OpenedAtUnixMilliseconds <= 0)) throw BusinessError.Oh(AreaProvisionErrorCode.CalendarFailed);
 
             return calendar;
         }
@@ -268,8 +240,8 @@ public sealed class GameAreaProvisionService : IAdminApiController
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, route, "GET");
         return await ApplicationReadQuery.Apply(_repository.AsQueryable().Filter(null, true), applicationId)
-            .FirstAsync(area => area.Id == identifier)
-            ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+                   .FirstAsync(area => area.Id == identifier)
+               ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
     private Task<GameAreaEntity> FindAsync(long identifier)
@@ -291,16 +263,13 @@ public sealed class GameAreaProvisionService : IAdminApiController
             Registered = calendar?.Registered ?? area.CreationTime > 0,
             OpenedAtUnixMilliseconds = calendar?.OpenedAtUnixMilliseconds ?? area.CreationTime * 1000,
             MergedIntoServerId = calendar?.MergedIntoServerId ?? 0,
-            IsEnabled = area.IsEnabled == true,
+            IsEnabled = area.IsEnabled == true
         };
     }
 
     private static void ValidateIdentifier(BaseIdRequest input)
     {
-        if (input == null || input.Id <= 0 || input.Id > 9007199254740991L)
-        {
-            throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
-        }
+        if (input == null || input.Id <= 0 || input.Id > 9007199254740991L) throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
     }
 
     private static void ValidateCreate(GameAreaProvisionCreateRequest input)
@@ -309,9 +278,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
             || input.ServerId == input.TemplateId || string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 256
             || !IsAddress(input.HttpManageUrl, "http", "https") || !IsAddress(input.TcpSocketUrl, "tcp", "tcps")
             || !IsAddress(input.WebSocketUrl, "ws", "wss") || string.IsNullOrWhiteSpace(input.ServerParameters))
-        {
             throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
-        }
 
         ParseServerParameters(input.ServerParameters);
     }
@@ -324,18 +291,15 @@ public sealed class GameAreaProvisionService : IAdminApiController
     private static bool MatchesRequest(GameAreaEntity area, GameAreaProvisionCreateRequest input)
     {
         return area.Name == input.Name.Trim() && area.HttpManageUrl == input.HttpManageUrl.Trim().TrimEnd('/')
-            && area.TcpSocketUrl == input.TcpSocketUrl.Trim() && area.WebSocketUrl == input.WebSocketUrl.Trim()
-            && MatchesServerParameters(area.ServerParams, input.ServerParameters);
+                                              && area.TcpSocketUrl == input.TcpSocketUrl.Trim() && area.WebSocketUrl == input.WebSocketUrl.Trim()
+                                              && MatchesServerParameters(area.ServerParams, input.ServerParameters);
     }
 
     // DTO 使用完整单词 ServerParameters，显式写入实体的存量 ServerParams；不依赖按名映射。
     private static string MergeServerParameters(string templateParameters, string overrides)
     {
         var parameters = ParseServerParameters(templateParameters);
-        foreach (var pair in ParseServerParameters(overrides))
-        {
-            parameters[pair.Key] = pair.Value;
-        }
+        foreach (var pair in ParseServerParameters(overrides)) parameters[pair.Key] = pair.Value;
 
         return JsonHelper.Serialize(parameters, JsonSerializerOptions.Default);
     }
@@ -351,10 +315,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
         try
         {
             var parsed = JsonHelper.Deserialize<Dictionary<string, string>>(string.IsNullOrWhiteSpace(parameters) ? "{}" : parameters, JsonSerializerOptions.Default);
-            if (parsed == null || parsed.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null))
-            {
-                throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
-            }
+            if (parsed == null || parsed.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null)) throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
 
             return parsed;
         }
@@ -368,7 +329,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
     {
         "Description", "ClassifyId", "Capacity", "ServerVersion", "ServerType", "LocalizationKey", "Language",
         "AllowedPlayerProfile", "AccessControls", "ChannelId", "PlatformId", "PackageId", "AppVersion",
-        "ClientDispatchApiPrefix", "FulfillmentApiPrefix", "GmApiPrefix", "ControlApiPrefix", "OnlineAdminApiPrefix",
+        "ClientDispatchApiPrefix", "FulfillmentApiPrefix", "GmApiPrefix", "ControlApiPrefix", "OnlineAdminApiPrefix"
     };
 
     private static GameAreaEntity CloneConfiguration(GameAreaEntity template)
@@ -381,7 +342,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
             Language = template.Language, AllowedPlayerProfile = template.AllowedPlayerProfile, AccessControls = template.AccessControls,
             ChannelId = template.ChannelId, PlatformId = template.PlatformId, PackageId = template.PackageId, AppVersion = template.AppVersion,
             ClientDispatchApiPrefix = template.ClientDispatchApiPrefix, FulfillmentApiPrefix = template.FulfillmentApiPrefix,
-            GmApiPrefix = template.GmApiPrefix, ControlApiPrefix = template.ControlApiPrefix, OnlineAdminApiPrefix = template.OnlineAdminApiPrefix,
+            GmApiPrefix = template.GmApiPrefix, ControlApiPrefix = template.ControlApiPrefix, OnlineAdminApiPrefix = template.OnlineAdminApiPrefix
         };
     }
 }

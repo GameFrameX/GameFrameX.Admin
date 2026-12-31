@@ -5,7 +5,6 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShop.Dto;
 /// </summary>
 public abstract class GameWebShopBaseRequest : BaseUpdateRequest
 {
-
     /// <summary>
     /// 商品名称
     /// </summary>
@@ -71,7 +70,7 @@ public abstract class GameWebShopBaseRequest : BaseUpdateRequest
             RealPrice = RealPrice,
             ItemJson = ItemJson,
             IsUp = IsUp,
-            Weight = Weight,
+            Weight = Weight
         };
     }
 }

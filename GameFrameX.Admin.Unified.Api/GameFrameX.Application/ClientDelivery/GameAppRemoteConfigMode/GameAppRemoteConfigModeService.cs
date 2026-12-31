@@ -23,10 +23,10 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
         var isEnabled = input.IsEnabled.GetValueOrDefault();
 
         return Repository.AsQueryable()
-                         .WhereIF(!string.IsNullOrEmpty(modeCode), x => x.ModeCode.Contains(modeCode))
-                         .WhereIF(!string.IsNullOrEmpty(displayName), x => x.DisplayName.Contains(displayName))
-                         .WhereIF(input.IsEnabled.HasValue, x => x.IsEnabled == isEnabled)
-                         .Select<GameAppRemoteConfigModeResponse>();
+            .WhereIF(!string.IsNullOrEmpty(modeCode), x => x.ModeCode.Contains(modeCode))
+            .WhereIF(!string.IsNullOrEmpty(displayName), x => x.DisplayName.Contains(displayName))
+            .WhereIF(input.IsEnabled.HasValue, x => x.IsEnabled == isEnabled)
+            .Select<GameAppRemoteConfigModeResponse>();
     }
 
     /// <summary>
@@ -50,13 +50,10 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
         var applicationId = context.RequiredApplicationId;
         var modeCode = input.ModeCode?.Trim() ?? string.Empty;
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
-                                     .Where(x => x.ApplicationId == applicationId)
-                                     .Where(x => x.ModeCode == modeCode)
-                                     .AnyAsync();
-        if (exists)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
-        }
+            .Where(x => x.ApplicationId == applicationId)
+            .Where(x => x.ModeCode == modeCode)
+            .AnyAsync();
+        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
     }
 
     /// <summary>
@@ -67,12 +64,9 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
         var applicationId = context.RequiredApplicationId;
         var modeCode = input.ModeCode?.Trim() ?? string.Empty;
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
-                                     .Where(x => x.ApplicationId == applicationId)
-                                     .Where(x => x.ModeCode == modeCode && x.Id != input.Id)
-                                     .AnyAsync();
-        if (exists)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
-        }
+            .Where(x => x.ApplicationId == applicationId)
+            .Where(x => x.ModeCode == modeCode && x.Id != input.Id)
+            .AnyAsync();
+        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
     }
 }

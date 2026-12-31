@@ -29,5 +29,4 @@ public class PageGameRedeemCodeEntityRequest : BaseAreaPageRequest
     /// 兑换码渠道ID
     /// </summary>
     public long? ChannelId { get; set; }
-
 }
