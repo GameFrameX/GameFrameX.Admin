@@ -15,6 +15,6 @@ public sealed class VerifiedPayload
 
     public static VerifiedPayload Invalid()
     {
-        return new VerifiedPayload { IsValid = false, };
+        return new VerifiedPayload { IsValid = false };
     }
 }

@@ -12,10 +12,7 @@ namespace GameFrameX.Advertisement.Pangle;
 /// </summary>
 public sealed class PangleAdvertisementCallbackHandler : AdvertisementCallbackHandlerBase, IAdvertisementCallbackHandler
 {
-    public string ProviderName
-    {
-        get { return "Pangle"; }
-    }
+    public string ProviderName => "Pangle";
 
     public PangleAdvertisementCallbackHandler(SqlSugarRepository<GamePlayerEntity> playerRepository) : base(playerRepository)
     {
@@ -23,30 +20,21 @@ public sealed class PangleAdvertisementCallbackHandler : AdvertisementCallbackHa
 
     public OptionVerification Verify(AdvertisementCallbackOptions advertisementOptions, IQueryCollection query)
     {
-        if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.PangleSecurityKey))
-        {
-            return OptionVerification.Invalid(null);
-        }
+        if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.PangleSecurityKey)) return OptionVerification.Invalid(null);
 
         // 验签材料取 ConfigJson 的 signingSecret（Provider 层保证必填）；ConfigJson 未携带参数名时回落 Option 默认参数名（TransId/Sign）
         var option = DeserializeOption<PangleAdvertisementCallbackOption>(advertisementOptions) ?? new PangleAdvertisementCallbackOption();
         var transId = QueryValue(query, option.transactionIdParam);
         var sign = QueryValue(query, option.signParam);
-        if (string.IsNullOrWhiteSpace(transId) || string.IsNullOrWhiteSpace(sign))
-        {
-            return OptionVerification.Invalid(option);
-        }
+        if (string.IsNullOrWhiteSpace(transId) || string.IsNullOrWhiteSpace(sign)) return OptionVerification.Invalid(option);
 
         var rawData = advertisementOptions.PangleSecurityKey + ":" + transId;
-        if (!Sha256Helper.VerifyHash(rawData, sign))
-        {
-            return OptionVerification.Invalid(option);
-        }
+        if (!Sha256Helper.VerifyHash(rawData, sign)) return OptionVerification.Invalid(option);
 
         return OptionVerification.Valid(option, new VerifiedPayload
         {
             IsValid = true,
-            TransactionId = transId,
+            TransactionId = transId
         });
     }
 
