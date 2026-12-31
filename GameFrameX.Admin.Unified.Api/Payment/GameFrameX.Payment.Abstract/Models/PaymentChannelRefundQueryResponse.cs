@@ -65,7 +65,7 @@ public sealed class PaymentChannelRefundQueryResponse
         {
             IsSuccess = true,
             Status = status,
-            RawResponse = rawResponse ?? string.Empty,
+            RawResponse = rawResponse ?? string.Empty
         };
     }
 
@@ -85,7 +85,7 @@ public sealed class PaymentChannelRefundQueryResponse
             IsSuccess = false,
             Status = RefundChannelStatusEnum.Unknown,
             ErrorMessage = errorMessage ?? string.Empty,
-            RawResponse = rawResponse ?? string.Empty,
+            RawResponse = rawResponse ?? string.Empty
         };
     }
 }

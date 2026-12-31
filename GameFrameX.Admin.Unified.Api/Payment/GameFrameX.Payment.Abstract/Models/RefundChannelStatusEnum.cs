@@ -60,5 +60,5 @@ public enum RefundChannelStatusEnum
     /// <remarks>
     /// The channel provides no status that can be normalized (reported honestly when the query is limited instead of pretending success).
     /// </remarks>
-    Unknown = 5,
+    Unknown = 5
 }

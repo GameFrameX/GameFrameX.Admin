@@ -67,7 +67,7 @@ public sealed class PaymentChannelCreateOrderResponse
         {
             IsSuccess = true,
             OrderEntity = entity,
-            Output = output,
+            Output = output
         };
     }
 
@@ -84,7 +84,7 @@ public sealed class PaymentChannelCreateOrderResponse
         return new PaymentChannelCreateOrderResponse
         {
             IsSuccess = false,
-            ErrorMessage = errorMessage,
+            ErrorMessage = errorMessage
         };
     }
 }

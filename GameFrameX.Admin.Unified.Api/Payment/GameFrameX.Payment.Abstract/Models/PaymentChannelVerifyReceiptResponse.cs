@@ -67,7 +67,7 @@ public sealed class PaymentChannelVerifyReceiptResponse
         {
             IsSuccess = true,
             OrderEntity = entity,
-            Output = output,
+            Output = output
         };
     }
 
@@ -84,7 +84,7 @@ public sealed class PaymentChannelVerifyReceiptResponse
         return new PaymentChannelVerifyReceiptResponse
         {
             IsSuccess = false,
-            ErrorMessage = errorMessage,
+            ErrorMessage = errorMessage
         };
     }
 }

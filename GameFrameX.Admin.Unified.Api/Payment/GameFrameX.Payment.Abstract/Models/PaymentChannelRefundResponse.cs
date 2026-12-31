@@ -65,7 +65,7 @@ public sealed class PaymentChannelRefundResponse
         {
             IsSuccess = true,
             ChannelRefundId = channelRefundId ?? string.Empty,
-            RawResponse = rawResponse ?? string.Empty,
+            RawResponse = rawResponse ?? string.Empty
         };
     }
 
@@ -84,7 +84,7 @@ public sealed class PaymentChannelRefundResponse
         {
             IsSuccess = false,
             ErrorMessage = errorMessage ?? string.Empty,
-            RawResponse = rawResponse ?? string.Empty,
+            RawResponse = rawResponse ?? string.Empty
         };
     }
 }

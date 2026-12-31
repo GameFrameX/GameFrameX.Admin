@@ -36,6 +36,7 @@ public sealed class PurchasePaymentOrder
 
     /// <summary>签名请求与登录会话共同核验的来源分包。</summary>
     public long SourcePackageId { get; init; }
+
     public long EffectivePackageId { get; init; }
     public long? PaymentConfigVersionId { get; init; }
 
