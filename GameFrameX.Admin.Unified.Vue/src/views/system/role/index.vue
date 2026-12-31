@@ -33,34 +33,25 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.roleData" style="width: 100%" v-block-loading="state.loading" showGridlines
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.roleData" style="width: 100%" v-block-loading="state.loading" showGridlines
                        :totalRecords="state.tableParams.total"
                        :rows="state.tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100]"
                        :first="(state.tableParams.page - 1) * state.tableParams.pageSize"
                        @page="onPageChange">
-          <Column field="name" :header="t('system.role.roleName')" />
-          <Column field="code" :header="t('system.role.roleCode')" />
-          <Column :header="t('system.role.dataScope')">
-            <template #body="{ data }">
+          <template #body-dataScope="{ data }">
               <Tag v-if="data.dataScope === 1">{{ t('system.role.allData') }}</Tag>
               <Tag v-else-if="data.dataScope === 2">{{ t('system.role.deptAndBelowData') }}</Tag>
               <Tag v-else-if="data.dataScope === 3">{{ t('system.role.deptData') }}</Tag>
               <Tag v-else-if="data.dataScope === 4">{{ t('system.role.selfData') }}</Tag>
               <Tag v-else-if="data.dataScope === 5">{{ t('system.role.customData') }}</Tag>
             </template>
-          </Column>
-          <Column field="orderNo" :header="t('common.label.sort')" style="width: 70px" />
-          <Column :header="t('common.label.status')" style="width: 70px">
-            <template #body="{ data }">
+          <template #body-status="{ data }">
               <Tag v-if="isEnabled(data)" severity="success">{{ t('common.label.enable') }}</Tag>
               <Tag v-else severity="danger">{{ t('common.label.disable') }}</Tag>
             </template>
-          </Column>
-          <TimeColumn field="createdTime" :header="t('common.label.createTime')" />
-          <Column field="remark" :header="t('common.label.remark')" />
-          <Column :header="t('common.table.action')" style="width: 110px">
-            <template #body="{ data }">
+          <template #body-createdTime="{ data }">{{ formatUnix(data['createdTime']) }}</template>
+          <template #body-action="{ data }">
               <Button size="small" link v-auth="'systemRole:update'" @click="openEditRole(data)">
                 <i :class="faPenToSquare" class="mr-1"></i>
                 {{ t('common.button.edit') }}
@@ -69,7 +60,6 @@
                 <i :class="faEllipsisVertical" class="mr-1"></i>
               </Button>
             </template>
-          </Column>
         </CrudDataTable>
       </template>
     </Card>
@@ -81,6 +71,9 @@
 </template>
 
 <script lang="ts" setup name="systemRole">
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import { faArrowsRotate, faEllipsisVertical, faMagnifyingGlass, faPenToSquare, faPlus } from '../../../utils/icons.ts';
 
 import {computed, onMounted, reactive, ref} from 'vue';
@@ -95,7 +88,6 @@ import {isEnabled} from '../../../utils/isEnabled.ts';
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
-import Column from 'primevue/column';
 import Tag from 'primevue/tag';
 import CrudDataTable from '/@/components/crud-data-table/index.vue';
 import Menu from 'primevue/menu';
@@ -177,4 +169,15 @@ const onPageChange = (event: any) => {
   state.tableParams.page = Math.floor(event.first / event.rows) + 1;
   onQuery();
 };
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'name', header: t('system.role.roleName') },
+  { field: 'code', header: t('system.role.roleCode') },
+  { field: 'dataScope', header: t('system.role.dataScope'), bodyKey: 'dataScope' },
+  { field: 'orderNo', header: t('common.label.sort'), width: '70px', numeric: true },
+  { field: 'status', header: t('common.label.status'), width: '70px', bodyKey: 'status' },
+  { field: 'createdTime', header: t('common.label.createTime'), bodyKey: 'createdTime' },
+  { field: 'remark', header: t('common.label.remark') },
+  { field: 'action', header: t('common.table.action'), width: '110px', bodyKey: 'action' },
+]);
 </script>

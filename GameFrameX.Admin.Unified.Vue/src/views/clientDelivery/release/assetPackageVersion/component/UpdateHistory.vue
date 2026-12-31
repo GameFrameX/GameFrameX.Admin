@@ -4,22 +4,17 @@
             :header="`${queryParams.assetPackageName} ${t('message.client.updateHistory')}`">
       <Card style="margin-top: 8px">
         <template #content>
-          <CrudDataTable :value="tableData" v-block-loading="loading" showGridlines stripedRows rowKey="id"
+          <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="tableData" v-block-loading="loading" showGridlines stripedRows rowKey="id"
                          :totalRecords="tableParams.total" :rows="tableParams.pageSize"
                          :rowsPerPageOptions="[10, 20, 50, 100, 200, 500]"
                          @page="onPage">
-            <TimeColumn field="createdTime" :header="t('common.label.createTime')" width="240px" />
-            <Column field="oldVersion" :header="t('message.client.oldAssetVersion')" style="min-width: 160px"/>
-            <Column field="resourceVersion" :header="t('message.client.newAssetVersion')" style="min-width: 160px"/>
-            <Column :header="t('message.common.table.action')" style="width: 140px" align="center"
-                    v-if="auth('gameAppAssetPackageVersion:return')">
-              <template #body="{ data }">
+            <template #body-createdTime="{ data }">{{ formatUnix(data['createdTime']) }}</template>
+            <template #body-action="{ data }">
                 <Button link @click="restoreGameAppAssetPackageVersionHistory(data)"
                         v-auth="'gameAppAssetPackageVersion:return'">
                   <i :class="faPenToSquare.className" class="mr-1"></i>{{ t('message.client.restore') }}
                 </Button>
               </template>
-            </Column>
           </CrudDataTable>
         </template>
       </Card>
@@ -31,6 +26,10 @@
 </template>
 
 <script lang="ts" setup="" name="gameAppAssetPackageVersionHistory">
+import { computed } from 'vue';
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import { faPenToSquare } from '../../../../../utils/icons.ts';
 import {ref} from "vue";
 import {showConfirm, showSuccess} from '../../../../../utils/message.ts';
@@ -99,4 +98,11 @@ onQuery();
 
 //将属性或者函数暴露给父组件
 defineExpose({openDialog});
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'createdTime', header: t('common.label.createTime'), width: '240px', bodyKey: 'createdTime' },
+  { field: 'oldVersion', header: t('message.client.oldAssetVersion'), width: '160px' },
+  { field: 'resourceVersion', header: t('message.client.newAssetVersion'), width: '160px' },
+  ...(auth('gameAppAssetPackageVersion:return') ? [{ field: 'action', header: t('message.common.table.action'), width: '140px', align: 'center', bodyKey: 'action' } satisfies CrudColumnConfig] : []),
+]);
 </script>

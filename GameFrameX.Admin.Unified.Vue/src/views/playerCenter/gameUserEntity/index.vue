@@ -26,7 +26,7 @@
                        @page="onPage" showIdColumn idColumnWidth="180px">
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
           <template #body-status="{ data }">
-            <Tag :value="getEnumDesc(data.status, getEnumStatusData_Index)" />
+            <Tag :value="getEnumDesc(data.status, availableStatusOptions)" />
           </template>
         </CrudDataTable>
         <mailDialog ref="mailDialogRef" :title="addGameUserEntityTitle" @reloadTable="onQuery" />
@@ -50,15 +50,14 @@ import commonFunction from '../../../utils/commonFunction.ts'
 import {useCrudTable} from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumStatusData_Index = ref<any>([])
+const availableStatusOptions = ref<any>([])
 const {getEnumDesc} = commonFunction()
 
 const mailDialogRef = ref()
 const addGameUserEntityTitle = t('message.gameBusiness.user.addAccount')
 
 const statusOptions = computed(() =>
-  getEnumStatusData_Index.value.map((item: any) => ({
+  availableStatusOptions.value.map((item: any) => ({
     label: `[${item.value}]  ${item.name} ${item.describe}`,
     value: item.value
   }))
@@ -86,7 +85,7 @@ const {
 
 const onQuery = async () => {
   await doQuery()
-  getEnumStatusData_Index.value = (await systemEnumEnumDataListGet({ EnumName: 'GameUserStatus' })).data.data ?? []
+  availableStatusOptions.value = (await systemEnumEnumDataListGet({ EnumName: 'GameUserStatus' })).data.data ?? []
 }
 
 const onPage = usePrimeTablePage(tableParams, doQuery)

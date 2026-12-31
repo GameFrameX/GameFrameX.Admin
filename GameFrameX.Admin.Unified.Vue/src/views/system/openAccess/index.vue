@@ -24,17 +24,14 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.openAccessData" v-block-loading="state.loading" showGridlines stripedRows style="width: 100%"
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.openAccessData" v-block-loading="state.loading" showGridlines stripedRows style="width: 100%"
                        :totalRecords="tableParams.total"
                        :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100]"
                        authPrefix="systemOpenAccess"
                        :actions="actions"
                        @page="onPage" showIdColumn :idColumnHeader="t('common.label.id')" idColumnWidth="180px">
-          <Column field="accessKey" :header="t('system.openAccess.accessName')"/>
-          <Column field="accessSecret" :header="t('message.system.openAccess.accessSecret')"/>
-          <Column field="bindUserAccount" :header="t('message.system.openAccess.bindUserAccount')"/>
-          <TimeColumn field="createdTime" :header="t('common.label.createTime')" align="center" />
+          <template #body-createdTime="{ data }">{{ formatUnix(data['createdTime']) }}</template>
         </CrudDataTable>
       </template>
     </Card>
@@ -45,6 +42,9 @@
 </template>
 
 <script lang="ts" setup name="systemOpenAccess">
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../utils/message.ts';
 import EditOpenAccess from '/@/views/system/openAccess/component/EditOpenAccess.vue';
@@ -122,4 +122,11 @@ const actions = {
   edit: openEditOpenAccess,
   delete: delOpenAccess,
 }
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'accessKey', header: t('system.openAccess.accessName'), sensitive: true },
+  { field: 'accessSecret', header: t('message.system.openAccess.accessSecret'), sensitive: true },
+  { field: 'bindUserAccount', header: t('message.system.openAccess.bindUserAccount') },
+  { field: 'createdTime', header: t('common.label.createTime'), align: 'center', bodyKey: 'createdTime' },
+]);
 </script>

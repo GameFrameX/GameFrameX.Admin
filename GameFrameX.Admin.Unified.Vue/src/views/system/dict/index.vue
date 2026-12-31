@@ -17,25 +17,18 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.dictTypeData" v-block-loading="state.loading" showGridlines stripedRows
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.dictTypeData" v-block-loading="state.loading" showGridlines stripedRows
                        style="width: 100%"
                        :totalRecords="tableParams.total"
                        :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100]"
                        @page="onPage">
-          <Column field="name" :header="t('system.dict.dictName')"/>
-          <Column field="code" :header="t('system.dict.dictCode')"/>
-          <Column field="isEnabled" :header="t('common.label.status')" style="width: 70px" align="center">
-            <template #body="{ data }">
+          <template #body-isEnabled="{ data }">
               <Tag v-if="isEnabled(data)" severity="success" :value="t('common.label.enable')"/>
               <Tag v-else severity="danger" :value="t('common.label.disable')"/>
             </template>
-          </Column>
-          <Column field="orderNo" :header="t('common.label.sort')" style="width: 70px" align="center"/>
-          <TimeColumn field="createdTime" :header="t('common.label.createTime')" align="center" />
-          <Column field="remark" :header="t('common.label.remark')"/>
-          <Column :header="t('common.table.action')" style="width: 200px" align="center">
-            <template #body="{ data }">
+          <template #body-createdTime="{ data }">{{ formatUnix(data['createdTime']) }}</template>
+          <template #body-action="{ data }">
               <Button link @click="openEditDictType(data)" v-auth="'systemDictionaryType:update'">
                 <i class="fa-solid fa-pen-to-square mr-1"></i>
                 {{ t('common.button.edit') }}
@@ -49,7 +42,6 @@
                 {{ t('common.button.delete') }}
               </Button>
             </template>
-          </Column>
         </CrudDataTable>
       </template>
     </Card>
@@ -60,6 +52,9 @@
 </template>
 
 <script lang="ts" setup name="systemDict">
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../utils/message.ts';
 import EditDictType from '/@/views/system/dict/component/EditDictType.vue';
@@ -138,4 +133,14 @@ const delDictType = async (row: any) => {
 };
 
 const onPage = usePrimeTablePage(tableParams, onQuery)
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'name', header: t('system.dict.dictName') },
+  { field: 'code', header: t('system.dict.dictCode') },
+  { field: 'isEnabled', header: t('common.label.status'), width: '70px', align: 'center', bodyKey: 'isEnabled' },
+  { field: 'orderNo', header: t('common.label.sort'), width: '70px', numeric: true },
+  { field: 'createdTime', header: t('common.label.createTime'), align: 'center', bodyKey: 'createdTime' },
+  { field: 'remark', header: t('common.label.remark') },
+  { field: 'action', header: t('common.table.action'), width: '200px', align: 'center', bodyKey: 'action' },
+]);
 </script>

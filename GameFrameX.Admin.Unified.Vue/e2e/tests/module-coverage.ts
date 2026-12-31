@@ -730,11 +730,17 @@ async function probeSearchAreaButtons(page: Page, report: LeafReport, issues: st
     const afterAuditExport = await page.locator('.audit-page').count()
       ? page.waitForRequest(request => request.method() === 'POST' && auditListUrl.test(request.url()))
       : undefined;
+    const emptyExport = page.waitForResponse(response =>
+      response.request().method() === 'POST' && /\/api\/[^/]+\/export$/i.test(new URL(response.url()).pathname) && response.status() === 204,
+      { timeout: 8000 }).then(() => 'empty' as const).catch(() => null);
     const downloadPromise = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
     await button.click().catch(() => undefined);
-    const download = await downloadPromise;
+    const download = await Promise.race([downloadPromise, emptyExport]);
     if (afterAuditExport) exportedAuditList = await afterAuditExport;
-    if (download) {
+    if (download === 'empty') {
+      await expect(page.getByText('没有数据可以导出', { exact: true }).first()).toBeVisible();
+      await expect(page.locator('.p-datatable-tbody > tr[data-p-index]')).toHaveCount(0);
+    } else if (download) {
       report.exportDownloaded = (download.suggestedFilename() ?? '').length > 0;
       await download.cancel().catch(() => undefined);
     } else {

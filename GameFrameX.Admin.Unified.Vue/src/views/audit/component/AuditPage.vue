@@ -14,17 +14,10 @@
         </template>
       </SearchForm>
       <Message v-if="failed" severity="error" :closable="false">{{ t('audit.loadFailed') }}</Message>
-      <CrudDataTable :value="rows" :loading="loading" :totalRecords="total" :rows="pageSize" :rowsPerPageOptions="[10, 20, 50, 100]" showGridlines stripedRows showIdColumn @page="paginate">
+      <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="rows" :loading="loading" :totalRecords="total" :rows="pageSize" :rowsPerPageOptions="[10, 20, 50, 100]" showGridlines stripedRows showIdColumn @page="paginate">
         <template #empty>{{ t('audit.empty') }}</template>
-        <Column v-if="kind !== 'diff'" field="displayTitle" :header="t('system.log.displayName')" />
-        <Column v-if="kind !== 'diff'" field="actionName" :header="t('system.log.methodName')" />
-        <Column v-if="kind !== 'diff'" field="account" :header="t('system.log.accountName')" />
-        <Column v-if="kind !== 'diff'" field="status" :header="t('common.label.status')" />
-        <Column v-if="kind === 'diff'" field="diffType" :header="t('audit.diffType')" />
-        <TimeColumn :field="kind === 'diff' ? 'createdTime' : 'logDateTime'" :header="t('system.log.logDateTime')" />
-        <Column :header="t('common.table.action')">
-          <template #body="{ data }"><Button text :label="t('audit.detail')" @click="detail = data" /></template>
-        </Column>
+        <template #body-logDateTime="{ data }">{{ formatUnix(data[kind === 'diff' ? 'createdTime' : 'logDateTime']) }}</template>
+        <template #body-action="{ data }"><Button text :label="t('audit.detail')" @click="detail = data" /></template>
       </CrudDataTable>
       <p class="audit-count" role="status">{{ t('audit.count', { total }) }}</p>
     </template>
@@ -39,6 +32,8 @@
 </template>
 
 <script setup lang="ts" name="auditPage">
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useApplicationStore } from '/@/stores/application';
 import { useUserInfoStore } from '/@/stores/userInfo';
@@ -194,6 +189,16 @@ watch(() => [props.scope, props.scope === 'application' ? `${application.selecte
 }, { immediate: true, flush: 'sync' });
 watch(kind, () => { filters.value = {}; search(); });
 onBeforeUnmount(invalidate);
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  ...(kind.value !== 'diff' ? [{ field: 'displayTitle', header: t('system.log.displayName') } satisfies CrudColumnConfig] : []),
+  ...(kind.value !== 'diff' ? [{ field: 'actionName', header: t('system.log.methodName') } satisfies CrudColumnConfig] : []),
+  ...(kind.value !== 'diff' ? [{ field: 'account', header: t('system.log.accountName') } satisfies CrudColumnConfig] : []),
+  ...(kind.value !== 'diff' ? [{ field: 'status', header: t('common.label.status') } satisfies CrudColumnConfig] : []),
+  ...(kind.value === 'diff' ? [{ field: 'diffType', header: t('audit.diffType') } satisfies CrudColumnConfig] : []),
+  { field: kind.value === 'diff' ? 'createdTime' : 'logDateTime', header: t('system.log.logDateTime'), bodyKey: 'logDateTime' },
+  { field: 'action', header: t('common.table.action'), bodyKey: 'action' },
+]);
 </script>
 
 <style scoped>

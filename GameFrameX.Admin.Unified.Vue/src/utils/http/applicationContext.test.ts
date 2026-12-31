@@ -9,7 +9,7 @@ vi.mock('../message', () => ({ showError: vi.fn() }));
 const baseURL = 'http://127.0.0.1:29992';
 
 vi.stubGlobal('__env__', { VITE_API_URL: baseURL });
-const { axiosInstance, sharedHttpClient } = await import('../request');
+const { sharedHttpClient } = await import('../request');
 const { gamePlayerOrderPagePost, gamePlayerOrderExportPost } = await import('../../api/gamePlayerOrder');
 const { globalLogOperationPagePost } = await import('../../api/globalLogOperation');
 const { systemAuthUserInfoGet } = await import('../../api/systemAuth');
@@ -24,16 +24,15 @@ beforeEach(() => {
 
 describe('application request isolation', () => {
     it('shares timeout defaults across generated and handwritten requests and honors overrides', async () => {
-        expect(sharedHttpClient.instance).toBe(axiosInstance);
-        expect(axiosInstance.defaults.timeout).toBe(30_000);
+        expect(sharedHttpClient.instance.defaults.timeout).toBe(30_000);
         const adapter = async (config: InternalAxiosRequestConfig) => ({
             data: { code: 0 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '',
         });
         const generated = await sharedHttpClient.request({ path: '/api/gamePlayerOrder/page', method: 'POST', adapter });
         expect(generated.config.timeout).toBe(30_000);
-        expect((await axiosInstance.get('/api/user/baseInfo', { adapter })).config.timeout).toBe(30_000);
-        expect((await axiosInstance.get('/api/application/myList', { adapter })).config.timeout).toBe(30_000);
-        expect((await axiosInstance.get('/api/application/myList', { adapter, timeout: 50_000 })).config.timeout).toBe(50_000);
+        expect((await sharedHttpClient.instance.get('/api/user/baseInfo', { adapter })).config.timeout).toBe(30_000);
+        expect((await sharedHttpClient.instance.get('/api/application/myList', { adapter })).config.timeout).toBe(30_000);
+        expect((await sharedHttpClient.instance.get('/api/application/myList', { adapter, timeout: 50_000 })).config.timeout).toBe(50_000);
     });
 
     it('uses generated metadata for required, optional, and independent operations', async () => {

@@ -36,8 +36,10 @@ function visibleActions(superAdministrator: boolean, keys: string[]) {
             stubs: {
                 Card: { template: '<section><slot name="content" /></section>' },
                 Button: { template: '<button><slot /></button>' },
-                CrudDataTable: { template: '<section><slot /></section>' },
-                Column: { template: '<section><slot name="body" :data="{}" /></section>' },
+                CrudDataTable: {
+                    props: ['columns'],
+                    template: '<section><template v-for="column in columns" :key="column.field"><slot v-if="column.bodyKey" :name="`body-${column.bodyKey}`" :data="{}" /></template></section>',
+                },
             },
         },
     })

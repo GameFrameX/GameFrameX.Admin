@@ -69,7 +69,7 @@
             <DataTable :value="summaryData.statusBreakdown" size="small" stripedRows>
               <Column field="status" :header="t('message.gameBusiness.order.orderStatus')">
                 <template #body="{ data }">
-                  <Tag :value="getEnumDesc(data.status, getEnumStatusData_Index)" />
+                  <Tag :value="getEnumDesc(data.status, statusOptions)" />
                 </template>
               </Column>
               <Column field="amount" headerStyle="text-align: right" bodyStyle="text-align: right" bodyClass="tabular-nums" :header="t('message.gameBusiness.order.totalAmount')" />
@@ -95,7 +95,7 @@
                        :exportQuery="queryParams"
                        @page="onPage" showIdColumn :idColumnHeader="t('message.gameBusiness.order.orderId')" idColumnWidth="160px">
           <template #body-status="{ data }">
-            <Tag :value="getEnumDesc(data.status, getEnumStatusData_Index)" :severity="data.status === 3 ? undefined : 'danger'" />
+            <Tag :value="getEnumDesc(data.status, statusOptions)" :severity="data.status === 3 ? undefined : 'danger'" />
           </template>
           <template #body-amount="{ data }">
             <span class="font-bold">{{ data.amount }}</span>
@@ -117,7 +117,7 @@
           <template #body-roleRegisterTime="{ data }">{{ formatUnix(data.roleRegisterTime) }}</template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
         </CrudDataTable>
-        <detailDialog ref="detailDialogRef" :areaList="areaList" :statusOptions="getEnumStatusData_Index" />
+        <detailDialog ref="detailDialogRef" :areaList="areaList" :statusOptions="statusOptions" />
       </template>
     </Card>
   </div>
@@ -148,8 +148,7 @@ import { usePrimeTablePage } from '../../../composables'
 
 import { mapAvailableChannelDefinitions } from '../../../utils/channelDefinition.ts'
 
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumStatusData_Index = ref<any>([])
+const statusOptions = ref<any>([])
 
 const { getEnumDesc } = commonFunction()
 const detailDialogRef = ref()
@@ -157,7 +156,7 @@ const getEnumChannelData = ref<any>([])
 const getEnumPlatformData = ref<any>([])
 
 const enumStatusOptions = computed(() =>
-  (getEnumStatusData_Index.value || []).map((item: any) => ({ label: `[${item.value}] ${item.describe}`, value: item.value }))
+  (statusOptions.value || []).map((item: any) => ({ label: `[${item.value}] ${item.describe}`, value: item.value }))
 )
 const enumChannelOptions = computed(() =>
   (getEnumChannelData.value || []).map((item: any) => ({ label: `[${item.value}]-[${item.label}]`, value: item.value }))
@@ -254,8 +253,8 @@ const openDetailDialog = (row: any) => {
 const sendShowButton = (row: any) => {
   // 上报订单的外部单号也可能以 PO 开头，直连订单只看建单时落库的直连标记。
   if (row.isDirectPurchase) return false
-  for (let valueKey in getEnumStatusData_Index.value) {
-    const enumItem = getEnumStatusData_Index.value[valueKey]
+  for (let valueKey in statusOptions.value) {
+    const enumItem = statusOptions.value[valueKey]
     if (enumItem && row.status == enumItem.value && enumItem.name == 'NotShipped') {
       return true
     }
@@ -316,7 +315,7 @@ const loadAreaList = async () => {
 }
 
 const loadPage = async () => {
-  getEnumStatusData_Index.value = (await systemEnumEnumDataListGet({ enumName: 'GamePlayerOrderStatusEnum' })).data.data ?? []
+  statusOptions.value = (await systemEnumEnumDataListGet({ enumName: 'GamePlayerOrderStatusEnum' })).data.data ?? []
   await queryOrders()
   if (auth('gameAreaEntity:SelectString')) await loadAreaList()
   if (auth('channelDefinition:available')) {

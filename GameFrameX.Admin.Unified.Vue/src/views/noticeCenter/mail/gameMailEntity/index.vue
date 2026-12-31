@@ -40,7 +40,7 @@
             <Tag :value="getEnumDesc(data.status, statusOptions)"/>
           </template>
           <template #body-mailType="{ data }">
-            <Tag :value="getEnumDesc(data.mailType, getEnumMailTypeData_Index)"/>
+            <Tag :value="getEnumDesc(data.mailType, mailTypeOptions)"/>
           </template>
           <template #body-expirationTime="{ data }">{{ formatUnix(data.expirationTime) }}</template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
@@ -77,8 +77,7 @@ const mailStatuses = ref<EnumItem[]>([])
 const statusOptions = computed(() => mailStatuses.value.map(option => Number(option.value) === GameMailStatus.Sending
   ? { ...option, describe: t('message.gameBusiness.mail.statusSending') }
   : option))
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumMailTypeData_Index = ref<any>([])
+const mailTypeOptions = ref<any>([])
 const {getEnumDesc} = commonFunction()
 
 const editDialogRef = ref()
@@ -104,7 +103,7 @@ const getAreaList = async () => {
 const searchFields = computed(() => [
   { key: 'areaId', label: t('message.gameBusiness.mail.areaId'), type: 'select', options: areaList.value, optionLabel: 'value', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
   { key: 'status', label: t('message.gameBusiness.mail.mailStatus'), type: 'select', options: statusOptions.value, optionLabel: 'describe', optionValue: 'value', placeholder: t('message.gameBusiness.mail.pleaseSelectMailStatus'), advanced: true },
-  { key: 'mailType', label: t('message.gameBusiness.mail.mailType'), type: 'select', options: getEnumMailTypeData_Index.value, optionLabel: 'describe', optionValue: 'value', placeholder: t('message.gameBusiness.mail.pleaseSelectMailTypeDefault'), advanced: true },
+  { key: 'mailType', label: t('message.gameBusiness.mail.mailType'), type: 'select', options: mailTypeOptions.value, optionLabel: 'describe', optionValue: 'value', placeholder: t('message.gameBusiness.mail.pleaseSelectMailTypeDefault'), advanced: true },
 ])
 
 const {
@@ -124,7 +123,7 @@ const onPage = usePrimeTablePage(tableParams, onQuery)
 // Load enum data
 const loadEnums = async () => {
   mailStatuses.value = (await systemEnumEnumDataListGet({ EnumName: 'GameMailStatus' })).data.data ?? []
-  getEnumMailTypeData_Index.value = (await systemEnumEnumDataListGet({ EnumName: 'GameMailType' })).data.data ?? []
+  mailTypeOptions.value = (await systemEnumEnumDataListGet({ EnumName: 'GameMailType' })).data.data ?? []
 }
 loadEnums()
 

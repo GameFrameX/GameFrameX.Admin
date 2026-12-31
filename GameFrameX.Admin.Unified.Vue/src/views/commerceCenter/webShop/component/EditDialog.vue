@@ -44,17 +44,12 @@
           <Button @click="addOneItem">{{ t('message.gameBusiness.webshop.add') }}</Button>
         </div>
         <div style="margin-top: 20px;">
-          <CrudDataTable :value="itemDataList" style="width: 100%" showGridlines stripedRows :showPagination="false">
-            <Column field="Label" :header="t('message.gameBusiness.name')" style="width: 200px" alignHeader="center" align="center"/>
-            <Column field="Count" :header="t('message.gameBusiness.webshop.count')"/>
-            <Column field="Star" :header="t('message.gameBusiness.goods.starLevel')"/>
-            <Column :header="t('message.common.table.action')" style="width: 140px" alignHeader="center" align="center">
-              <template #body="{ data }">
+          <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="itemDataList" style="width: 100%" showGridlines stripedRows :showPagination="false">
+            <template #body-action="{ data }">
                 <Button link severity="danger" @click="delOneItem(data)">
                   <i :class="faTrash.className" class="mr-1"></i>{{ t('message.common.button.delete') }}
                 </Button>
               </template>
-            </Column>
           </CrudDataTable>
         </div>
       </div>
@@ -89,6 +84,9 @@
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
+import { computed } from 'vue';
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import InputText from 'primevue/inputtext'
@@ -96,7 +94,6 @@ import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Button from 'primevue/button'
-import Column from 'primevue/column'
 import Message from 'primevue/message'
 import FormField from '@primevue/forms/formfield'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
@@ -193,4 +190,11 @@ const onGoodsListChange = (itemId: number) => {
 defineExpose({
   openDialog: (row: any) => dialogRef.value?.openDialog(row),
 })
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'Label', header: t('message.gameBusiness.name'), width: '200px', align: 'center' },
+  { field: 'Count', header: t('message.gameBusiness.webshop.count'), numeric: true },
+  { field: 'Star', header: t('message.gameBusiness.goods.starLevel'), numeric: true },
+  { field: 'action', header: t('message.common.table.action'), width: '140px', align: 'center', bodyKey: 'action' },
+]);
 </script>

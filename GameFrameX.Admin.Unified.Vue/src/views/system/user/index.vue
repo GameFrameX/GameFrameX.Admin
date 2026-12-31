@@ -34,16 +34,13 @@
 
       <Card style="margin-top: 8px">
         <template #content>
-          <CrudDataTable :value="state.userData" style="width: 100%" v-block-loading="state.loading" showGridlines
+          <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.userData" style="width: 100%" v-block-loading="state.loading" showGridlines
                          :totalRecords="state.tableParams.total"
                          :rows="state.tableParams.pageSize"
                          :rowsPerPageOptions="[10, 20, 50, 100]"
                          :first="(state.tableParams.page - 1) * state.tableParams.pageSize"
                          @page="onPageChange" showIdColumn :idColumnHeader="t('common.label.id')" idColumnWidth="180px">
-            <Column field="account" :header="t('common.label.account')" style="width: 120px" />
-            <Column field="realName" :header="t('system.user.realName')" style="width: 120px" />
-            <Column :header="t('common.label.avatar')" style="width: 80px">
-              <template #body="{ data }">
+            <template #body-avatar="{ data }">
                 <!-- PrimeVue Avatar 的默认插槽会抑制内部 image 分支（renderSlot fallback），
                      有头像时必须走纯 :image 形态，无头像才渲染首字插槽 -->
                 <Avatar v-if="avatarImageUrl(data)" :image="avatarImageUrl(data)" size="normal" shape="circle"/>
@@ -51,35 +48,24 @@
                   {{ data.nickName?.slice(0, 1) ?? data.realName?.slice(0, 1) }}
                 </Avatar>
               </template>
-            </Column>
-            <Column field="phone" :header="t('common.label.phone')" style="width: 120px" />
-            <TimeColumn field="birthdayTime" :header="t('system.user.birthday')" width="100px" format="YYYY-mm-dd" />
-            <Column :header="t('system.user.sex')" style="width: 70px">
-              <template #body="{ data }">
+            <template #body-birthdayTime="{ data }">{{ formatUnix(data['birthdayTime'], 'YYYY-mm-dd') }}</template>
+            <template #body-sex="{ data }">
                 <Tag v-if="data.sex === 1" severity="success">{{ t('common.label.male') }}</Tag>
                 <Tag v-else-if="data.sex === 2" severity="danger">{{ t('common.label.female') }}</Tag>
                 <Tag v-else severity="secondary">{{ t('common.label.other') }}</Tag>
               </template>
-            </Column>
-            <Column :header="t('system.user.accountType')" style="width: 110px">
-              <template #body="{ data }">
+            <template #body-accountType="{ data }">
                 <Tag v-if="data.accountType === 888">{{ t('system.user.accountType_superAdmin') }}</Tag>
                 <Tag v-else-if="data.accountType === 777">{{ t('system.user.accountType_normal') }}</Tag>
                 <Tag v-else-if="data.accountType === 666">{{ t('system.user.accountType_member') }}</Tag>
                 <Tag v-else>{{ t('common.label.other') }}</Tag>
               </template>
-            </Column>
-            <Column :header="t('common.label.status')" style="width: 70px">
-              <template #body="{ data }">
+            <template #body-status="{ data }">
                 <ToggleSwitch v-model="data.isEnabled"
                               @change="changeStatus(data)" v-auth="'systemUser:setStatus'" />
               </template>
-            </Column>
-            <Column field="orderNo" :header="t('common.label.sort')" style="width: 70px" />
-            <TimeColumn field="createdTime" :header="t('common.label.createTime')" width="160px" />
-            <Column field="remark" :header="t('common.label.remark')" />
-            <Column :header="t('common.table.action')" style="width: 110px">
-              <template #body="{ data }">
+            <template #body-createdTime="{ data }">{{ formatUnix(data['createdTime']) }}</template>
+            <template #body-action="{ data }">
                 <Button size="small" link v-auth="'systemUser:update'" @click="openEditUser(data)">
                   <i :class="faPenToSquare" class="mr-1"></i>
                   {{ t('common.button.edit') }}
@@ -88,7 +74,6 @@
                   <i :class="faEllipsisVertical" class="mr-1"></i>
                 </Button>
               </template>
-            </Column>
           </CrudDataTable>
         </template>
       </Card>
@@ -101,6 +86,9 @@
 </template>
 
 <script lang="ts" setup name="systemUser">
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import { faArrowsRotate, faEllipsisVertical, faMagnifyingGlass, faPenToSquare, faPlus } from '../../../utils/icons.ts';
 
 import {computed, onMounted, reactive, ref} from 'vue';
@@ -116,7 +104,6 @@ import {normalizeIsEnabled} from '../../../utils/isEnabled.ts';
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
-import Column from 'primevue/column';
 import Tag from 'primevue/tag';
 import Avatar from 'primevue/avatar';
 import ToggleSwitch from 'primevue/toggleswitch';
@@ -239,4 +226,19 @@ const resetUserPwd = async (row: any) => {
   showSuccess(`${t('system.user.resetPwdSuccess')}：${res.data.data?.newPassword}`);
 };
 
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'account', header: t('common.label.account'), width: '120px' },
+  { field: 'realName', header: t('system.user.realName'), width: '120px' },
+  { field: 'avatar', header: t('common.label.avatar'), width: '80px', bodyKey: 'avatar' },
+  { field: 'phone', header: t('common.label.phone'), width: '120px', sensitive: true },
+  { field: 'birthdayTime', header: t('system.user.birthday'), width: '100px', bodyKey: 'birthdayTime' },
+  { field: 'sex', header: t('system.user.sex'), width: '70px', bodyKey: 'sex' },
+  { field: 'accountType', header: t('system.user.accountType'), width: '110px', bodyKey: 'accountType' },
+  { field: 'status', header: t('common.label.status'), width: '70px', bodyKey: 'status' },
+  { field: 'orderNo', header: t('common.label.sort'), width: '70px', numeric: true },
+  { field: 'createdTime', header: t('common.label.createTime'), width: '160px', bodyKey: 'createdTime' },
+  { field: 'remark', header: t('common.label.remark') },
+  { field: 'action', header: t('common.table.action'), width: '110px', bodyKey: 'action' },
+]);
 </script>

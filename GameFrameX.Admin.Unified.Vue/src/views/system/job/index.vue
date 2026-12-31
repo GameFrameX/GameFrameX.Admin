@@ -43,33 +43,24 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.jobData" v-block-loading="state.loading" showGridlines stripedRows
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.jobData" v-block-loading="state.loading" showGridlines stripedRows
                        style="width: 100%" v-model:expandedRows="expandedRows"
                        :totalRecords="tableParams.total"
                        :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100]"
                        @page="onPage">
-          <Column expander style="width: 40px"/>
-          <Column field="jobDetail.jobId" :header="t('system.job.jobId')" style="width: 180px">
-            <template #body="{ data }">
+          <template #extra-columns><Column expander style="width: 40px"/></template>
+          <template #body-jobDetailJobId="{ data }">
               <div style="display: flex; align-items: center">
                 <i class="fa-solid fa-clock mr-1"></i>
                 <span>{{ (data as JobResponse).jobDetail?.jobId }}</span>
               </div>
             </template>
-          </Column>
-          <Column field="jobDetail.groupName" :header="t('system.job.groupName')" style="width: 100px" align="center"/>
-          <Column field="jobDetail.jobType" :header="t('common.label.type')"/>
-          <Column field="jobDetail.description" :header="t('common.label.description')"/>
-          <Column field="jobDetail.concurrent" :header="t('system.job.executeMode')" style="width: 90px" align="center">
-            <template #body="{ data }">
+          <template #body-jobDetailConcurrent="{ data }">
               <Tag v-if="(data as JobResponse).jobDetail?.concurrent == true" severity="success" :value="t('system.job.parallel')"/>
               <Tag v-else severity="warn" :value="t('system.job.serial')"/>
             </template>
-          </Column>
-          <Column field="jobDetail.createType" :header="t('message.system.job.createType')" style="width: 110px"
-                  align="center">
-            <template #body="{ data }">
+          <template #body-jobDetailCreateType="{ data }">
               <Tag v-if="(data as JobResponse).jobDetail?.createType == JobCreateTypeEnum.Value0" severity="info"
                    :value="t('system.job.builtIn')"/>
               <Tag v-if="(data as JobResponse).jobDetail?.createType == JobCreateTypeEnum.Value1" severity="warn"
@@ -77,15 +68,10 @@
               <Tag v-if="(data as JobResponse).jobDetail?.createType == JobCreateTypeEnum.Value2" severity="success"
                    :value="t('system.job.httpRequest')"/>
             </template>
-          </Column>
-          <Column field="jobDetail.updatedTime" :header="t('message.common.label.updateTime')" style="width: 130px"
-                  align="center">
-            <template #body="{ data }">
+          <template #body-jobDetailUpdatedTime="{ data }">
               {{ formatUnix((data as JobResponse).jobDetail?.updatedTime) }}
             </template>
-          </Column>
-          <Column field="jobDetail.properties" :header="t('system.job.extraData')">
-            <template #body="{ data }">
+          <template #body-jobDetailProperties="{ data }">
               <span v-if="(data as JobResponse).jobDetail?.createType != JobCreateTypeEnum.Value2">
                 {{ (data as JobResponse).jobDetail?.properties }}
               </span>
@@ -115,9 +101,7 @@
                      @mouseover="($refs.op as any)?.show($event)" @mouseleave="($refs.op as any)?.hide()"/>
               </div>
             </template>
-          </Column>
-          <Column :header="t('common.table.action')" style="width: 200px" align="center">
-            <template #body="{ data }">
+          <template #body-action="{ data }">
               <Button link v-if="canOperateJob('addJobTrigger')" @click="openAddJobTrigger(data)" v-tooltip="t('system.job.addTriggerTip')">
                 <i class="fa-solid fa-circle-plus"></i>
               </Button>
@@ -138,7 +122,6 @@
                 <i class="fa-solid fa-trash"></i>
               </Button>
             </template>
-          </Column>
           <template #expansion="{ data }">
             <DataTable :value="(data as JobResponse).jobTriggers" showGridlines style="margin-left: 48px; width: calc(100% - 48px)"
                        size="small">
@@ -228,6 +211,8 @@
 </template>
 
 <script lang="ts" setup name="systemJob">
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
 
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../utils/message.ts';
@@ -465,4 +450,16 @@ const getHttpMethodDesc = (httpMethodStr: string | undefined | null): string => 
 };
 
 const onPage = usePrimeTablePage(tableParams, onQuery)
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'jobDetail.jobId', header: t('system.job.jobId'), width: '180px', align: 'center', bodyKey: 'jobDetailJobId' },
+  { field: 'jobDetail.groupName', header: t('system.job.groupName'), width: '100px', align: 'center' },
+  { field: 'jobDetail.jobType', header: t('common.label.type') },
+  { field: 'jobDetail.description', header: t('common.label.description') },
+  { field: 'jobDetail.concurrent', header: t('system.job.executeMode'), width: '90px', align: 'center', bodyKey: 'jobDetailConcurrent' },
+  { field: 'jobDetail.createType', header: t('message.system.job.createType'), width: '110px', align: 'center', bodyKey: 'jobDetailCreateType' },
+  { field: 'jobDetail.updatedTime', header: t('message.common.label.updateTime'), width: '130px', align: 'center', bodyKey: 'jobDetailUpdatedTime' },
+  { field: 'jobDetail.properties', header: t('system.job.extraData'), bodyKey: 'jobDetailProperties' },
+  { field: 'action', header: t('common.table.action'), width: '200px', align: 'center', bodyKey: 'action' },
+]);
 </script>

@@ -16,38 +16,27 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.logData" v-block-loading="state.loading" showGridlines stripedRows
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.logData" v-block-loading="state.loading" showGridlines stripedRows
                        style="width: 100%"
                        :totalRecords="tableParams.total"
                        :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100]"
                        @page="onPage" showIdColumn :idColumnHeader="t('common.label.id')" idColumnWidth="180px">
-          <Column field="diffType" :header="t('system.log.differenceTable')"/>
-          <Column field="elapsed" :header="t('system.log.elapsed')"/>
-          <Column field="message" :header="t('system.log.logDetail')"/>
-          <Column field="beforeData" :header="t('system.log.differenceBefore')">
-            <template #body="slotProps">
+          <template #body-beforeData="slotProps">
               <DiffFields :raw="slotProps.data.beforeData"/>
             </template>
-          </Column>
-          <Column field="afterData" :header="t('system.log.differenceAfter')">
-            <template #body="slotProps">
+          <template #body-afterData="slotProps">
               <DiffFields :raw="slotProps.data.afterData"/>
             </template>
-          </Column>
-          <Column field="snapshot" :header="t('system.log.differenceField')">
-            <template #body="slotProps">
+          <template #body-snapshot="slotProps">
               <DiffFields :raw="slotProps.data.snapshot"/>
             </template>
-          </Column>
-          <Column :header="t('common.table.action')" align="center" style="width: 80px">
-            <template #body="slotProps">
+          <template #body-action="slotProps">
               <Button link size="small" @click="openDetail(slotProps.data)">
                 {{ t('system.log.logDetail') }}
               </Button>
             </template>
-          </Column>
-          <TimeColumn field="createdTime" :header="t('common.label.createTime')" align="center" />
+          <template #body-createdTime="{ data }">{{ formatUnix(data['createdTime']) }}</template>
         </CrudDataTable>
       </template>
     </Card>
@@ -57,6 +46,10 @@
 </template>
 
 <script lang="ts" setup name="systemDiffLog">
+import { computed } from 'vue';
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import {faTrashCan} from '../../../utils/icons.ts';
 
 import {onMounted, reactive, ref} from 'vue';
@@ -127,4 +120,15 @@ const clearLog = async () => {
 };
 
 const onPage = usePrimeTablePage(tableParams, onQuery)
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'diffType', header: t('system.log.differenceTable') },
+  { field: 'elapsed', header: t('system.log.elapsed'), numeric: true },
+  { field: 'message', header: t('system.log.logDetail') },
+  { field: 'beforeData', header: t('system.log.differenceBefore'), bodyKey: 'beforeData' },
+  { field: 'afterData', header: t('system.log.differenceAfter'), bodyKey: 'afterData' },
+  { field: 'snapshot', header: t('system.log.differenceField'), bodyKey: 'snapshot' },
+  { field: 'action', header: t('common.table.action'), width: '80px', align: 'center', bodyKey: 'action' },
+  { field: 'createdTime', header: t('common.label.createTime'), align: 'center', bodyKey: 'createdTime' },
+]);
 </script>

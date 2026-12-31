@@ -16,28 +16,17 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.logData" v-block-loading="state.loading" showGridlines stripedRows
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.logData" v-block-loading="state.loading" showGridlines stripedRows
                        style="width: 100%"
                        :totalRecords="tableParams.total"
                        :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100]"
                        @page="onPage" showIdColumn :idColumnHeader="t('common.label.id')" idColumnWidth="180px">
-          <Column field="displayTitle" :header="t('system.log.displayName')" style="width: 150px" align="center"/>
-          <Column field="actionName" :header="t('system.log.methodName')" style="width: 150px"/>
-          <Column field="account" :header="t('system.log.accountName')" style="width: 100px" align="center"/>
-          <Column field="realName" :header="t('system.log.realName')" style="width: 100px" align="center"/>
-          <Column field="remoteIp" :header="t('system.log.remoteIp')" align="center"/>
-          <Column field="location" :header="t('system.log.location')" align="center"/>
-          <Column field="browser" :header="t('system.log.browser')" align="center"/>
-          <Column field="os" :header="t('system.log.os')" style="width: 120px" align="center"/>
-          <Column field="status" :header="t('common.label.status')" style="width: 70px" align="center">
-            <template #body="{ data }">
+          <template #body-status="{ data }">
               <Tag v-if="data.status === '200'" severity="success" :value="t('system.log.opSuccess')"/>
               <Tag v-else severity="danger" :value="t('system.log.opFail')"/>
             </template>
-          </Column>
-          <Column field="elapsed" :header="t('system.log.elapsed')" style="width: 90px" align="center"/>
-          <TimeColumn field="logDateTime" :header="t('system.log.logDateTime')" width="160px" align="center" />
+          <template #body-logDateTime="{ data }">{{ formatUnix(data['logDateTime']) }}</template>
         </CrudDataTable>
       </template>
     </Card>
@@ -45,6 +34,10 @@
 </template>
 
 <script lang="ts" setup name="systemVisLog">
+import { computed } from 'vue';
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import {faTrashCan} from '../../../utils/icons.ts';
 
 import {onMounted, reactive, ref} from 'vue';
@@ -106,4 +99,18 @@ const clearLog = async () => {
 };
 
 const onPage = usePrimeTablePage(tableParams, onQuery)
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'displayTitle', header: t('system.log.displayName'), width: '150px', align: 'center' },
+  { field: 'actionName', header: t('system.log.methodName'), width: '150px' },
+  { field: 'account', header: t('system.log.accountName'), width: '100px', align: 'center' },
+  { field: 'realName', header: t('system.log.realName'), width: '100px', align: 'center' },
+  { field: 'remoteIp', header: t('system.log.remoteIp'), align: 'center' },
+  { field: 'location', header: t('system.log.location'), align: 'center' },
+  { field: 'browser', header: t('system.log.browser'), align: 'center' },
+  { field: 'os', header: t('system.log.os'), width: '120px', align: 'center' },
+  { field: 'status', header: t('common.label.status'), width: '70px', align: 'center', bodyKey: 'status' },
+  { field: 'elapsed', header: t('system.log.elapsed'), width: '90px', numeric: true },
+  { field: 'logDateTime', header: t('system.log.logDateTime'), width: '160px', align: 'center', bodyKey: 'logDateTime' },
+]);
 </script>

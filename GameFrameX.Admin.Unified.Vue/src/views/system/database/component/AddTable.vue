@@ -33,65 +33,48 @@
       <Divider align="left">
         <FormLabel required>{{ t('system.database.columnInfo') }}</FormLabel>
       </Divider>
-      <CrudDataTable :value="state.tableData" style="width: 100%" :scrollable="true" scrollHeight="400px" :showPagination="false">
-        <Column field="dbColumnName" :header="t('system.database.fieldName')" style="width: 220px">
-          <template #body="{ data }">
+      <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.tableData" style="width: 100%" :scrollable="true" scrollHeight="400px" :showPagination="false">
+        <template #body-dbColumnName="{ data }">
             <FieldHelp name="dbColumnName" kind="text">
               <InputText v-model="data.dbColumnName" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column field="columnDescription" :header="t('common.label.description')" style="width: 220px">
-          <template #body="{ data }">
+        <template #body-columnDescription="{ data }">
             <FieldHelp name="columnDescription" kind="text">
               <InputText v-model="data.columnDescription" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column field="isPrimarykey" :header="t('system.database.isPrimarykey')" style="width: 100px">
-          <template #body="{ data }">
+        <template #body-isPrimarykey="{ data }">
             <FieldHelp name="isPrimarykey" kind="select">
               <Select v-model="data.isPrimarykey" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column field="isIdentity" :header="t('system.database.isIdentity')" style="width: 100px">
-          <template #body="{ data }">
+        <template #body-isIdentity="{ data }">
             <FieldHelp name="isIdentity" kind="select">
               <Select v-model="data.isIdentity" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column field="dataType" :header="t('system.database.dataType')" style="width: 150px">
-          <template #body="{ data }">
+        <template #body-dataType="{ data }">
             <FieldHelp name="dataType" kind="select">
               <Select v-model="data.dataType" :options="dataTypeOptions" filter optionLabel="label" optionValue="value" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column field="isNullable" :header="t('system.database.isNullable')" style="width: 100px">
-          <template #body="{ data }">
+        <template #body-isNullable="{ data }">
             <FieldHelp name="isNullable" kind="select">
               <Select v-model="data.isNullable" :options="yesNoOptions" filter optionLabel="label" optionValue="value" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column field="length" :header="t('system.database.length')" style="width: 100px">
-          <template #body="{ data }">
+        <template #body-length="{ data }">
             <FieldHelp name="length" kind="number">
               <InputNumber v-model="data.length" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column field="decimalDigits" :header="t('system.database.decimalDigits')" style="width: 100px">
-          <template #body="{ data }">
+        <template #body-decimalDigits="{ data }">
             <FieldHelp name="decimalDigits" kind="number">
               <InputNumber v-model="data.decimalDigits" class="w100"/>
             </FieldHelp>
           </template>
-        </Column>
-        <Column :header="t('common.table.action')" style="min-width: 200px" align="center">
-          <template #body="{ data, index }">
+        <template #body-action="{ data, index }">
             <Button link severity="danger" @click="onColDelete(index)">
               <i class="fa-solid fa-trash mr-1"></i>
               {{ t('common.button.delete') }}
@@ -105,7 +88,6 @@
               {{ t('system.database.moveDown') }}
             </Button>
           </template>
-        </Column>
       </CrudDataTable>
       <div style="text-align: left; margin-top: 10px" class="flex gap-2">
         <Button severity="secondary" @click="addPrimaryColumn">
@@ -131,6 +113,8 @@
 </template>
 
 <script lang="ts" setup name="systemAddTable">
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
 
 import {computed, reactive, ref} from 'vue';
@@ -319,4 +303,16 @@ function changeExForArray(index1: number, index2: number, array: Array<EditRecor
 
 // 导出对象
 defineExpose({openDialog});
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'dbColumnName', header: t('system.database.fieldName'), width: '220px', bodyKey: 'dbColumnName' },
+  { field: 'columnDescription', header: t('common.label.description'), width: '220px', bodyKey: 'columnDescription' },
+  { field: 'isPrimarykey', header: t('system.database.isPrimarykey'), width: '100px', bodyKey: 'isPrimarykey' },
+  { field: 'isIdentity', header: t('system.database.isIdentity'), width: '100px', bodyKey: 'isIdentity' },
+  { field: 'dataType', header: t('system.database.dataType'), width: '150px', bodyKey: 'dataType' },
+  { field: 'isNullable', header: t('system.database.isNullable'), width: '100px', bodyKey: 'isNullable' },
+  { field: 'length', header: t('system.database.length'), width: '100px', numeric: true, bodyKey: 'length' },
+  { field: 'decimalDigits', header: t('system.database.decimalDigits'), width: '100px', numeric: true, bodyKey: 'decimalDigits' },
+  { field: 'action', header: t('common.table.action'), width: '200px', align: 'center', bodyKey: 'action' },
+]);
 </script>

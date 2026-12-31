@@ -6,7 +6,7 @@
         <slot name="toolbar-left" />
       </div>
       <div class="crud-data-table-toolbar-actions">
-        <!-- 列设置：仅声明式 columns 模式下可用（slot 模式无列元数据，无法配置） -->
+        <!-- 列设置：按页面设置显示 -->
         <Button
           v-if="hasColumns && showColumnConfig"
           text
@@ -73,8 +73,6 @@
           </template>
         </Column>
       </template>
-      <!-- 默认 slot 模式：未传 columns 时向后兼容，使用方继续手摆 <Column> -->
-      <slot v-else />
       <!-- 行展开插槽透传：使用方的 #expansion 需要直达内部 DataTable 才能渲染展开行；
            仅在使用方提供时启用，不影响其他页面 -->
       <template v-if="$slots.expansion" #expansion="expansionProps">
@@ -190,11 +188,11 @@ const props = withDefaults(defineProps<{
   idColumnWidth?: string
   actionColumnWidth?: string
   actionColumnHeader?: string
-  /** 声明式列配置：传入则启用列设置/导出能力，走 v-for 渲染；不传则回退默认 slot（向后兼容） */
-  columns?: CrudColumnConfig[]
+  /** 声明式列配置，具名插槽负责单元格内容 */
+  columns: CrudColumnConfig[]
   /** 列偏好持久化 key 后缀，默认取 authPrefix（按实体隔离） */
   storageKey?: string
-  /** 是否显示列设置齿轮按钮，默认 true（仅 columns 模式生效） */
+  /** 是否显示列设置齿轮按钮，默认 true */
   showColumnConfig?: boolean
   /** 由调用方提供生成的导出方法，沿用该操作的应用头契约。 */
   exportRequest?: (input: { columns: ExportColumnRequest[], query: Record<string, unknown> }, options: RequestParams) => Promise<AxiosResponse<Blob>>
@@ -225,8 +223,7 @@ const dataTableRef = ref()
 const columnConfigPanelRef = ref()
 
 // ── 列配置 + 本地持久化 ──────────────────────────
-// 仅 columns 模式启用；slot 模式下 columnsList 为空，composable 内部无副作用。
-const columnsList = computed<CrudColumnConfig[]>(() => props.columns ?? [])
+const columnsList = computed<CrudColumnConfig[]>(() => props.columns)
 const {
   configurableColumns,
   visibleColumns,
@@ -244,6 +241,7 @@ const hasColumns = computed(() => columnsList.value.length > 0)
 // 列设置面板 / 偏好持久化 / 导出均不受影响（导出走 visibleColumns）。
 const isNarrowViewport = useMediaQueryMatch('(max-width: 767px)')
 const renderColumns = computed(() => {
+  if (!props.showColumnConfig) return columnsList.value
   if (!isNarrowViewport.value) return visibleColumns.value
   return visibleColumns.value.filter((c) => (c.responsivePriority ?? 1) < 2)
 })

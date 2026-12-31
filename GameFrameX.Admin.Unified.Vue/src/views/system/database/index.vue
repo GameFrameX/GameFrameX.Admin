@@ -35,33 +35,20 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.columnData" v-block-loading="state.loading1" showGridlines stripedRows style="width: 100%" :showPagination="false">
-          <Column field="dbColumnName" :header="t('system.database.fieldName')" align="center"/>
-          <Column field="dataType" :header="t('system.database.dataType')" align="center"/>
-          <Column field="isPrimarykey" :header="t('system.database.isPrimarykey')" style="width: 70px" align="center">
-            <template #body="{ data }">
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.columnData" v-block-loading="state.loading1" showGridlines stripedRows style="width: 100%" :showPagination="false">
+          <template #body-isPrimarykey="{ data }">
               <Tag v-if="data.isPrimarykey === true" severity="success" :value="t('common.label.yes')"/>
               <Tag v-else severity="info" :value="t('common.label.no')"/>
             </template>
-          </Column>
-          <Column field="isIdentity" :header="t('system.database.isIdentity')" style="width: 70px" align="center">
-            <template #body="{ data }">
+          <template #body-isIdentity="{ data }">
               <Tag v-if="data.isIdentity === true" severity="success" :value="t('common.label.yes')"/>
               <Tag v-else severity="info" :value="t('common.label.no')"/>
             </template>
-          </Column>
-          <Column field="isNullable" :header="t('system.database.isNullable')" style="width: 70px" align="center">
-            <template #body="{ data }">
+          <template #body-isNullable="{ data }">
               <Tag v-if="data.isNullable === true" :value="t('common.label.yes')"/>
               <Tag v-else severity="info" :value="t('common.label.no')"/>
             </template>
-          </Column>
-          <Column field="length" :header="t('system.database.length')" style="width: 70px" align="center"/>
-          <Column field="decimalDigits" :header="t('system.database.precision')" style="width: 70px" align="center"/>
-          <Column field="defaultValue" :header="t('system.database.defaultValue')" align="center"/>
-          <Column field="columnDescription" :header="t('common.label.description')"/>
-          <Column :header="t('common.table.action')" style="width: 140px" align="center">
-            <template #body="{ data }">
+          <template #body-action="{ data }">
               <Button link @click="openEditColumn(data)" v-if="userInfo.isSuperAdmin" v-auth="'systemDatabase:updateColumn'">
                 <i class="fa-solid fa-pen-to-square mr-1"></i>
                 {{ t('common.button.edit') }}
@@ -71,7 +58,6 @@
                 {{ t('common.button.delete') }}
               </Button>
             </template>
-          </Column>
         </CrudDataTable>
       </template>
     </Card>
@@ -84,6 +70,8 @@
 </template>
 
 <script lang="ts" setup name="systemDatabase">
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
 
 import {useUserInfoStore} from '../../../stores/userInfo';
 import {computed, onMounted, reactive, ref} from 'vue';
@@ -268,4 +256,17 @@ const delColumn = async (row: any) => {
   onQueryTable();
   showSuccess(t('system.database.columnDeleteSuccess'));
 };
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'dbColumnName', header: t('system.database.fieldName'), align: 'center' },
+  { field: 'dataType', header: t('system.database.dataType'), align: 'center' },
+  { field: 'isPrimarykey', header: t('system.database.isPrimarykey'), width: '70px', align: 'center', bodyKey: 'isPrimarykey' },
+  { field: 'isIdentity', header: t('system.database.isIdentity'), width: '70px', align: 'center', bodyKey: 'isIdentity' },
+  { field: 'isNullable', header: t('system.database.isNullable'), width: '70px', align: 'center', bodyKey: 'isNullable' },
+  { field: 'length', header: t('system.database.length'), width: '70px', numeric: true },
+  { field: 'decimalDigits', header: t('system.database.precision'), width: '70px', numeric: true },
+  { field: 'defaultValue', header: t('system.database.defaultValue'), align: 'center' },
+  { field: 'columnDescription', header: t('common.label.description') },
+  { field: 'action', header: t('common.table.action'), width: '140px', align: 'center', bodyKey: 'action' },
+]);
 </script>

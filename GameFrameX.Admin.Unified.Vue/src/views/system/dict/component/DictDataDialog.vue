@@ -31,38 +31,28 @@
         </template>
       </Card>
 
-      <CrudDataTable :value="state.dictDataData" v-block-loading="state.loading" showGridlines stripedRows
+      <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.dictDataData" v-block-loading="state.loading" showGridlines stripedRows
                      style="width: 100%"
                      :totalRecords="tableParams.total"
                      :rows="tableParams.pageSize"
                      :rowsPerPageOptions="[10, 20, 50, 100]"
                      @page="onPage">
-        <Column field="value" :header="t('system.dict.dictValue')" style="width: 140px">
-          <template #body="{ data }">
+        <template #body-value="{ data }">
             <Tag :severity="tagSeverityMap[data.tagType]" :style="data.styleSetting" :class="data.classSetting">
               {{ data.value }}
             </Tag>
           </template>
-        </Column>
-        <Column field="code" :header="t('common.label.code')" style="width: 90px"/>
-        <Column field="isEnabled" :header="t('common.label.status')" style="width: 70px" align="center">
-          <template #body="{ data }">
+        <template #body-isEnabled="{ data }">
             <Tag v-if="isEnabled(data)" severity="success" :value="t('common.label.enable')"/>
             <Tag v-else severity="danger" :value="t('common.label.disable')"/>
           </template>
-        </Column>
-        <Column field="orderNo" :header="t('common.label.sort')" style="width: 70px" align="center"/>
-        <TimeColumn field="createdTime" :header="t('common.label.createTime')" width="120px" align="center" />
-        <Column field="remark" :header="t('common.label.remark')"/>
-        <Column field="extData" :header="t('system.dict.extData')" style="width: 90px">
-          <template #body="{ data }">
+        <template #body-createdTime="{ data }">{{ formatUnix(data['createdTime']) }}</template>
+        <template #body-extData="{ data }">
             <Tag v-if="data.extData == null || data.extData == ''" severity="warn"
                  :value="t('system.dict.extDataEmpty')"/>
             <Tag v-else severity="success" :value="t('system.dict.extDataHasValue')"/>
           </template>
-        </Column>
-        <Column :header="t('common.table.action')" style="width: 140px" align="center">
-          <template #body="{ data }">
+        <template #body-action="{ data }">
             <Button link @click="openEditDictData(data)">
               <i class="fa-solid fa-pen-to-square mr-1"></i>
               {{ t('common.button.edit') }}
@@ -72,7 +62,6 @@
               {{ t('common.button.delete') }}
             </Button>
           </template>
-        </Column>
       </CrudDataTable>
     </Dialog>
 
@@ -82,6 +71,10 @@
 </template>
 
 <script lang="ts" setup name="systemDictData">
+import { computed } from 'vue';
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import {reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../../utils/message.ts';
 import EditDictData from '/@/views/system/dict/component/EditDictData.vue';
@@ -172,4 +165,15 @@ const delDictData = async (row: any) => {
 const onPage = usePrimeTablePage(tableParams, onQuery)
 
 defineExpose({openDialog});
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'value', header: t('system.dict.dictValue'), width: '140px', bodyKey: 'value' },
+  { field: 'code', header: t('common.label.code'), width: '90px' },
+  { field: 'isEnabled', header: t('common.label.status'), width: '70px', align: 'center', bodyKey: 'isEnabled' },
+  { field: 'orderNo', header: t('common.label.sort'), width: '70px', numeric: true },
+  { field: 'createdTime', header: t('common.label.createTime'), width: '120px', align: 'center', bodyKey: 'createdTime' },
+  { field: 'remark', header: t('common.label.remark') },
+  { field: 'extData', header: t('system.dict.extData'), width: '90px', bodyKey: 'extData' },
+  { field: 'action', header: t('common.table.action'), width: '140px', align: 'center', bodyKey: 'action' },
+]);
 </script>

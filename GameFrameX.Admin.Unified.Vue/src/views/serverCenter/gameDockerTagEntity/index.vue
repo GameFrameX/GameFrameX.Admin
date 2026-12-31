@@ -48,10 +48,8 @@ const searchFields = computed(() => [
   { key: 'name', label: t('message.gameBusiness.name'), type: 'input', placeholder: t('message.gameBusiness.pleaseEnterName') },
 ])
 
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumLanguageData_Index = ref<any>([])
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumServerStatusData_Index = ref<any>([])
+const languageOptions = ref<any>([])
+const serverStatusOptions = ref<any>([])
 const editDialogRef = ref()
 const editgameDockerEntityTitle = ref('')
 
@@ -72,8 +70,8 @@ const {
 
 const onQuery = async () => {
   await doQuery()
-  getEnumLanguageData_Index.value = (await systemEnumEnumDataListGet({ EnumName: 'GameLanguage' })).data.data ?? []
-  getEnumServerStatusData_Index.value = (await systemEnumEnumDataListGet({ EnumName: 'GameServerStatus' })).data.data ?? []
+  languageOptions.value = (await systemEnumEnumDataListGet({ EnumName: 'GameLanguage' })).data.data ?? []
+  serverStatusOptions.value = (await systemEnumEnumDataListGet({ EnumName: 'GameServerStatus' })).data.data ?? []
 }
 
 const onPage = usePrimeTablePage(tableParams, onQuery)

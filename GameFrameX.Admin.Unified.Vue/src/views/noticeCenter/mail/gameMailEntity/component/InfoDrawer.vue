@@ -23,7 +23,7 @@
       </div>
       <div class="mb10">
         <label class="font-bold">{{ t('message.gameBusiness.mail.mailType') }}: </label>
-        <b>{{ getEnumDesc(formInfo.mailType, getEnumMailTypeData_Index) }}</b>
+        <b>{{ getEnumDesc(formInfo.mailType, mailTypeOptions) }}</b>
       </div>
       <div class="mb10">
         <label class="font-bold">{{ t('message.gameBusiness.mail.sendToAll') }}: </label>
@@ -72,8 +72,7 @@ import {formatUnix} from "../../../../../utils/formatTime.ts";
 import {parseRewardItems} from "../../../../../components/reward-items-editor/rewardItems.ts";
 import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts';
 const {getEnumDesc} = commonFunction();
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumMailTypeData_Index = ref<any>([]);
+const mailTypeOptions = ref<any>([]);
 const getGoodsList = ref<any>([]);
 const formInfo = ref<any>({});
 // Area list cache
@@ -145,7 +144,7 @@ const cancel = () => {
 
 // On mounted
 onMounted(async () => {
-  getEnumMailTypeData_Index.value =
+  mailTypeOptions.value =
       (await systemEnumEnumDataListGet({ EnumName: "GameMailType" })).data
           .data ?? [];
 });

@@ -39,10 +39,10 @@
             <Tag v-else severity="danger" :value="t('message.gameBusiness.no')"/>
           </template>
           <template #body-serverStatus="{ data }">
-            <Tag :value="data.serverStatus === 5 ? t('message.gameAreaMerge.merged') : getEnumDesc(data.serverStatus, getEnumServerStatusData_Index)"/>
+            <Tag :value="data.serverStatus === 5 ? t('message.gameAreaMerge.merged') : getEnumDesc(data.serverStatus, serverStatusOptions)"/>
           </template>
           <template #body-language="{ data }">
-            <Tag :value="getEnumDesc(data.language, getEnumLanguageData_Index)"/>
+            <Tag :value="getEnumDesc(data.language, availableLanguageOptions)"/>
           </template>
           <template #body-creationTime="{ data }">{{ formatUnix(data.creationTime) }}</template>
           <template #body-updateTime="{ data }">{{ formatUnix(data.updateTime) }}</template>
@@ -70,15 +70,13 @@ import {systemEnumEnumDataListGet} from '../../../api/systemEnum';
 import commonFunction from '../../../utils/commonFunction.ts'
 import {formatUnix} from '../../../utils/formatTime.ts'
 
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumLanguageData_Index = ref<any>([])
-// eslint-disable-next-line @typescript-eslint/naming-convention -- TODO(命名治理): 存量 PascalCase 命名（枚举映射表/C# 风格函数式命名），待配套治理 issue 改名
-const getEnumServerStatusData_Index = ref<any>([])
+const availableLanguageOptions = ref<any>([])
+const serverStatusOptions = ref<any>([])
 const {getEnumDesc} = commonFunction()
 
 
 const languageOptions = computed(() =>
-    getEnumLanguageData_Index.value.map((item: any) => ({
+    availableLanguageOptions.value.map((item: any) => ({
       label: `[${item.value}] ${item.describe}`,
       value: item.value
     }))
@@ -108,8 +106,8 @@ const onPage = usePrimeTablePage(tableParams, onQuery)
 
 // Load enum data
 const loadEnums = async () => {
-  getEnumLanguageData_Index.value = (await systemEnumEnumDataListGet({ EnumName: 'GameLanguage' })).data.data ?? []
-  getEnumServerStatusData_Index.value = (await systemEnumEnumDataListGet({ EnumName: 'GameServerStatus' })).data.data ?? []
+  availableLanguageOptions.value = (await systemEnumEnumDataListGet({ EnumName: 'GameLanguage' })).data.data ?? []
+  serverStatusOptions.value = (await systemEnumEnumDataListGet({ EnumName: 'GameServerStatus' })).data.data ?? []
 }
 loadEnums()
 

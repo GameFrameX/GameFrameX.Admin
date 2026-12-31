@@ -20,51 +20,30 @@
 
     <Card style="margin-top: 8px">
       <template #content>
-        <CrudDataTable :value="state.logData" @sort="sortChange" showGridlines stripedRows style="width: 100%"
+        <CrudDataTable :columns="tableColumns" :showColumnConfig="false" :value="state.logData" @sort="sortChange" showGridlines stripedRows style="width: 100%"
                        :rowClass="rowClass"
                        :totalRecords="state.tableParams.total"
                        :rows="state.tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100]"
                        @page="onPage" showIdColumn :idColumnHeader="t('common.label.id')" idColumnWidth="180px">
-          <Column field="controllerName" :header="t('system.log.moduleName')" style="width: 100px"/>
-          <Column field="displayTitle" :header="t('system.log.displayName')" style="width: 170px"/>
-          <Column field="actionName" :header="t('system.log.methodName')" style="width: 150px"/>
-          <Column field="httpMethod" :header="t('system.log.httpMethod')" style="width: 90px" align="center"/>
-          <Column field="requestUrl" :header="t('system.log.requestUrl')" style="width: 300px"/>
-          <Column field="logLevel" :header="t('system.log.logLevel')" style="width: 70px" align="center">
-            <template #body="{ data }">
+          <template #body-logLevel="{ data }">
               <Tag v-if="data.logLevel === 1" :value="t('system.log.logLevel_debug')"/>
               <Tag v-else-if="data.logLevel === 2" severity="info" :value="t('system.log.logLevel_info')"/>
               <Tag v-else-if="data.logLevel === 3" severity="warn" :value="t('system.log.logLevel_warn')"/>
               <Tag v-else-if="data.logLevel === 4" severity="danger" :value="t('system.log.logLevel_error')"/>
               <Tag v-else :value="t('common.label.other')"/>
             </template>
-          </Column>
-          <Column field="eventId" :header="t('system.log.eventId')" style="width: 70px" align="center"/>
-          <Column field="threadId" :header="t('system.log.threadId')" sortable style="width: 90px" align="center"/>
-          <Column field="traceId" :header="t('system.log.traceId')" sortable style="width: 150px"/>
-          <Column field="account" :header="t('system.log.accountName')" style="width: 100px" align="center"/>
-          <Column field="realName" :header="t('system.log.realName')" style="width: 100px" align="center"/>
-          <Column field="remoteIp" :header="t('system.log.remoteIp')" style="width: 120px" align="center"/>
-          <Column field="location" :header="t('system.log.location')" style="width: 120px" align="center"/>
-          <Column field="browser" :header="t('system.log.browser')" style="width: 160px" align="center"/>
-          <Column field="os" :header="t('system.log.os')" style="width: 120px" align="center"/>
-          <Column field="status" :header="t('common.label.status')" style="width: 70px" align="center">
-            <template #body="{ data }">
+          <template #body-status="{ data }">
               <Tag v-if="data.status === '200'" severity="success" :value="t('system.log.opSuccess')"/>
               <Tag v-else severity="danger" :value="t('system.log.opFail')"/>
             </template>
-          </Column>
-          <Column field="elapsed" :header="t('system.log.elapsed')" style="width: 90px" align="center"/>
-          <TimeColumn field="logDateTime" :header="t('system.log.logDateTime')" width="160px" align="center" />
-          <Column :header="t('common.table.action')" style="width: 80px" align="center">
-            <template #body="{ data }">
+          <template #body-logDateTime="{ data }">{{ formatUnix(data['logDateTime']) }}</template>
+          <template #body-action="{ data }">
               <Button link @click="viewDetail(data)" v-auth="'systemLogOp:page'">
                 <i class="fa-solid fa-circle-info mr-1"></i>
                 {{ t('common.button.detail') }}
               </Button>
             </template>
-          </Column>
         </CrudDataTable>
       </template>
     </Card>
@@ -76,6 +55,10 @@
 </template>
 
 <script lang="ts" setup name="systemOpLog">
+import { computed } from 'vue';
+import { t } from '/@/i18n';
+import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { formatUnix } from '/@/utils/formatTime';
 import {faFolderOpen, faTrashCan} from '../../../utils/icons.ts';
 
 import {onMounted, reactive} from 'vue';
@@ -167,6 +150,28 @@ const onPage = (event: any) => {
   state.tableParams.page = event.page + 1
   onQuery()
 }
+
+const tableColumns = computed<CrudColumnConfig[]>(() => [
+  { field: 'controllerName', header: t('system.log.moduleName'), width: '100px' },
+  { field: 'displayTitle', header: t('system.log.displayName'), width: '170px' },
+  { field: 'actionName', header: t('system.log.methodName'), width: '150px' },
+  { field: 'httpMethod', header: t('system.log.httpMethod'), width: '90px', align: 'center' },
+  { field: 'requestUrl', header: t('system.log.requestUrl'), width: '300px' },
+  { field: 'logLevel', header: t('system.log.logLevel'), width: '70px', align: 'center', bodyKey: 'logLevel' },
+  { field: 'eventId', header: t('system.log.eventId'), width: '70px', numeric: true },
+  { field: 'threadId', header: t('system.log.threadId'), width: '90px', numeric: true, sortable: true },
+  { field: 'traceId', header: t('system.log.traceId'), width: '150px', align: 'center', sortable: true },
+  { field: 'account', header: t('system.log.accountName'), width: '100px', align: 'center' },
+  { field: 'realName', header: t('system.log.realName'), width: '100px', align: 'center' },
+  { field: 'remoteIp', header: t('system.log.remoteIp'), width: '120px', align: 'center' },
+  { field: 'location', header: t('system.log.location'), width: '120px', align: 'center' },
+  { field: 'browser', header: t('system.log.browser'), width: '160px', align: 'center' },
+  { field: 'os', header: t('system.log.os'), width: '120px', align: 'center' },
+  { field: 'status', header: t('common.label.status'), width: '70px', align: 'center', bodyKey: 'status' },
+  { field: 'elapsed', header: t('system.log.elapsed'), width: '90px', numeric: true },
+  { field: 'logDateTime', header: t('system.log.logDateTime'), width: '160px', align: 'center', bodyKey: 'logDateTime' },
+  { field: 'action', header: t('common.table.action'), width: '80px', align: 'center', bodyKey: 'action' },
+]);
 </script>
 
 <style lang="scss" scoped>

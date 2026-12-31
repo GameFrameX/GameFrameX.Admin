@@ -5,7 +5,6 @@
  * 响应规范化、应用隔离）。所有 Api class 共享同一个 HttpClient 实例，复用拦截器与 baseURL。
  */
 
-import type {AxiosInstance} from 'axios';
 import {HttpClient} from '../api/_shared/http-client';
 
 import {interceptRequest, interceptResponse, onRequestError, onResponseError} from './http/shared';
@@ -26,12 +25,9 @@ export const sharedHttpClient = new HttpClient({
     timeout: 30_000,
 });
 
-// axios 实例（兼容既有 axiosInstance 引用）
-export const axiosInstance: AxiosInstance = sharedHttpClient.instance;
-
 // 手写请求与生成的 API 共用同一实例，每个方向只注册一次。
-axiosInstance.interceptors.request.use(interceptRequest, onRequestError);
-axiosInstance.interceptors.response.use(interceptResponse, onResponseError);
+sharedHttpClient.instance.interceptors.request.use(interceptRequest, onRequestError);
+sharedHttpClient.instance.interceptors.response.use(interceptResponse, onResponseError);
 
 /**
  * 包装 Promise 并返回 [Error, any]
