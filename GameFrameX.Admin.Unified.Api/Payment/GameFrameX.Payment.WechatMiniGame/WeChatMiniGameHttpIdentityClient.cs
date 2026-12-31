@@ -53,27 +53,25 @@ public sealed class WeChatMiniGameHttpIdentityClient : IWeChatMiniGameIdentityCl
             {
                 var body = await response.Content.ReadAsStringAsync(cancellationToken);
                 // 非 2xx 一律视为失败：默认结果的 Success 为 false、错误码为 0。
-                if (!response.IsSuccessStatusCode) { return new WeChatMiniGameIdentityResult(); }
+                if (!response.IsSuccessStatusCode) return new WeChatMiniGameIdentityResult();
                 using (var document = JsonDocument.Parse(body))
                 {
                     var root = document.RootElement;
                     // errcode 缺失或为 0 即视为成功。
                     if (root.TryGetProperty(WeChatMiniGameResponseFields.ErrorCode, out var errorCode) && !(errorCode.TryGetInt32(out var codeValue) && codeValue == 0))
-                    {
                         return new WeChatMiniGameIdentityResult
                         {
                             Success = false,
                             ErrorCode = errorCode.TryGetInt32(out var value) ? value : 0,
-                            ErrorMessage = root.TryGetProperty(WeChatMiniGameResponseFields.ErrorMessage, out var errorMessage) ? errorMessage.GetString() ?? string.Empty : string.Empty,
+                            ErrorMessage = root.TryGetProperty(WeChatMiniGameResponseFields.ErrorMessage, out var errorMessage) ? errorMessage.GetString() ?? string.Empty : string.Empty
                         };
-                    }
 
                     return new WeChatMiniGameIdentityResult
                     {
                         Success = true,
                         OpenId = root.TryGetProperty(WeChatMiniGameResponseFields.OpenIdentifier, out var openId) ? openId.GetString() ?? string.Empty : string.Empty,
                         SessionKey = root.TryGetProperty(WeChatMiniGameResponseFields.SessionKey, out var sessionKey) ? sessionKey.GetString() ?? string.Empty : string.Empty,
-                        UnionId = root.TryGetProperty(WeChatMiniGameResponseFields.UnionIdentifier, out var unionId) ? unionId.GetString() ?? string.Empty : string.Empty,
+                        UnionId = root.TryGetProperty(WeChatMiniGameResponseFields.UnionIdentifier, out var unionId) ? unionId.GetString() ?? string.Empty : string.Empty
                     };
                 }
             }

@@ -25,7 +25,6 @@ public static class WechatMiniGamePaymentServiceExtensions
     /// <returns>便于链式调用的服务集合 / The service collection, for chaining</returns>
     public static IServiceCollection AddWechatMiniGamePayment(this IServiceCollection services)
     {
-
         services.AddHttpClient(nameof(WeChatMiniGameHttpIdentityClient)).RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient(nameof(WeChatMiniGameHttpOrderQueryClient)).RemoveAllLoggers()

@@ -25,31 +25,32 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
     /// <inheritdoc />
     public WeChatMiniGameOptions? FindForPackage(long applicationId, long? packageId)
     {
-        if (packageId is not > 0) { return null; }
+        if (packageId is not > 0) return null;
         var rows = _source.WeChatMiniGames.Where(x => x.ApplicationId == applicationId &&
-            x.PackageId == packageId && x.Enabled).ToArray();
-        if (rows.Length == 0) { return null; }
+                                                      x.PackageId == packageId && x.Enabled).ToArray();
+        if (rows.Length == 0) return null;
         var first = rows[0];
         if (string.IsNullOrWhiteSpace(first.AppId) || string.IsNullOrWhiteSpace(first.AppSecret) ||
             rows.Any(x => x.AppId != first.AppId || x.AppSecret != first.AppSecret ||
-                x.MessagePushToken != first.MessagePushToken || x.MessagePushEncodingAesKey != first.MessagePushEncodingAesKey ||
-                x.RequirePurchaseEnvelope != first.RequirePurchaseEnvelope)) { return null; }
+                          x.MessagePushToken != first.MessagePushToken || x.MessagePushEncodingAesKey != first.MessagePushEncodingAesKey ||
+                          x.RequirePurchaseEnvelope != first.RequirePurchaseEnvelope))
+            return null;
 
         // 只投影共享凭据，调用方拿不到任何环境的支付密钥。
         return new WeChatMiniGameOptions
         {
             ApplicationId = applicationId, PackageId = packageId, AppId = first.AppId, AppSecret = first.AppSecret,
             MessagePushToken = first.MessagePushToken, MessagePushEncodingAesKey = first.MessagePushEncodingAesKey,
-            RequirePurchaseEnvelope = first.RequirePurchaseEnvelope,
+            RequirePurchaseEnvelope = first.RequirePurchaseEnvelope
         };
     }
 
     /// <inheritdoc />
     public WeChatMiniGameOptions? FindPayment(long applicationId, long packageId, string environment)
     {
-        if (packageId <= 0) { return null; }
+        if (packageId <= 0) return null;
         return Unique(_source.WeChatMiniGames.Where(x => x.ApplicationId == applicationId &&
-            x.PackageId == packageId && x.Environment == environment));
+                                                         x.PackageId == packageId && x.Environment == environment));
     }
 
     public WeChatMiniGameOptions? FindBound(long applicationId, long source, long effective, string environment, long? versionId)

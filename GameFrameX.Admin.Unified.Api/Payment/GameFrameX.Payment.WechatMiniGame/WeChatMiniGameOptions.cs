@@ -21,6 +21,7 @@ public sealed class WeChatMiniGameOptions
     /// </remarks>
     /// <value>应用主键 / Application primary key</value>
     public long ApplicationId { get; set; }
+
     public long ConfigId { get; set; }
     public long VersionId { get; set; }
     public long EffectivePackageId { get; set; }
@@ -162,7 +163,7 @@ public sealed class WeChatMiniGameOptions
     /// <returns>可用返回 <c>true</c>；否则返回 <c>false</c> / <c>true</c> when usable; otherwise <c>false</c></returns>
     public bool IsUsable()
     {
-        return Enabled && ApplicationId > 0 && Environment is ("sandbox" or "release")
+        return Enabled && ApplicationId > 0 && Environment is "sandbox" or "release"
                && !string.IsNullOrEmpty(AppId) && !string.IsNullOrEmpty(AppSecret)
                && !string.IsNullOrEmpty(OfferId) && !string.IsNullOrEmpty(ZoneId) && !string.IsNullOrEmpty(AppKey);
     }

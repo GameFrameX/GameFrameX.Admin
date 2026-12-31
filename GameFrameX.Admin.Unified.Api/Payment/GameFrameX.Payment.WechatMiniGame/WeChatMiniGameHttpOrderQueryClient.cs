@@ -53,15 +53,15 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
         CancellationToken cancellationToken)
     {
         var accessToken = await GetAccessTokenAsync(options, cancellationToken);
-        if (string.IsNullOrEmpty(accessToken))
-        {
-            return new WeChatMiniGameOrderQueryResult { Success = false, ErrorCode = -1, ErrorMessage = "access_token 获取失败" };
-        }
+        if (string.IsNullOrEmpty(accessToken)) return new WeChatMiniGameOrderQueryResult { Success = false, ErrorCode = -1, ErrorMessage = "access_token 获取失败" };
 
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         // 请求体字段固定：env 沙盒为 1、正式为 0，biz_id 固定为 2。
-        var body = JsonHelper.Serialize(new { openid = session.OpenId, ts = timestamp,
-            env = options.Environment == "sandbox" ? 1 : 0, out_trade_no = outTradeNo, offer_id = options.OfferId, zone_id = options.ZoneId, biz_id = 2 }, JsonSerializerOptions.Default);
+        var body = JsonHelper.Serialize(new
+        {
+            openid = session.OpenId, ts = timestamp,
+            env = options.Environment == "sandbox" ? 1 : 0, out_trade_no = outTradeNo, offer_id = options.OfferId, zone_id = options.ZoneId, biz_id = 2
+        }, JsonSerializerOptions.Default);
         // 用户登录态签名与 pay_sig 都基于同一串请求体原文，发送时不得重新序列化。
         var signature = WeChatMiniGameSignature.ComputeClientSignature(session.SessionKey, body);
         var paySig = WeChatMiniGameSignature.ComputePaySig(options.AppKey, QueryUri, body);
@@ -70,9 +70,9 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
         using (var client = _httpClientFactory.CreateClient(nameof(WeChatMiniGameHttpOrderQueryClient)))
         {
             using (var request = new HttpRequestMessage(HttpMethod.Post, url)
-            {
-                Content = new StringContent(body, Encoding.UTF8, new MediaTypeHeaderValue("application/json")),
-            })
+                   {
+                       Content = new StringContent(body, Encoding.UTF8, new MediaTypeHeaderValue("application/json"))
+                   })
             {
                 using (var response = await client.SendAsync(request, cancellationToken))
                 {
@@ -82,14 +82,12 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
                         var root = document.RootElement;
                         var errorCode = root.TryGetProperty(WeChatMiniGameResponseFields.ErrorCode, out var error) && error.TryGetInt32(out var code) ? code : -1;
                         if (!response.IsSuccessStatusCode || errorCode != 0)
-                        {
                             return new WeChatMiniGameOrderQueryResult
                             {
                                 Success = false,
                                 ErrorCode = errorCode,
-                                ErrorMessage = root.TryGetProperty(WeChatMiniGameResponseFields.ErrorMessage, out var message) ? message.GetString() ?? string.Empty : string.Empty,
+                                ErrorMessage = root.TryGetProperty(WeChatMiniGameResponseFields.ErrorMessage, out var message) ? message.GetString() ?? string.Empty : string.Empty
                             };
-                        }
 
                         return new WeChatMiniGameOrderQueryResult
                         {
@@ -100,7 +98,7 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
                             DeliverState = root.TryGetProperty(WeChatMiniGameResponseFields.DeliverState, out var deliverState) && deliverState.TryGetInt32(out var deliver) ? deliver : 0,
                             TransactionId = root.TryGetProperty(WeChatMiniGameResponseFields.TransactionIdentifier, out var transactionId) ? transactionId.GetString() ?? string.Empty : string.Empty,
                             MchOrderNo = root.TryGetProperty(WeChatMiniGameResponseFields.MerchantOrderNumber, out var mchOrderNo) ? mchOrderNo.GetString() ?? string.Empty : string.Empty,
-                            PayFinishTime = root.TryGetProperty(WeChatMiniGameResponseFields.PayFinishTime, out var finishTime) && finishTime.TryGetInt64(out var finish) ? finish : 0,
+                            PayFinishTime = root.TryGetProperty(WeChatMiniGameResponseFields.PayFinishTime, out var finishTime) && finishTime.TryGetInt64(out var finish) ? finish : 0
                         };
                     }
                 }
@@ -115,7 +113,7 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
             var url = $"{_baseAddress}/cgi-bin/token?grant_type=client_credential&appid={Uri.EscapeDataString(options.AppId)}&secret={Uri.EscapeDataString(options.AppSecret)}";
             using (var response = await client.GetAsync(url, cancellationToken))
             {
-                if (!response.IsSuccessStatusCode) { return string.Empty; }
+                if (!response.IsSuccessStatusCode) return string.Empty;
                 using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
                 {
                     return document.RootElement.TryGetProperty(WeChatMiniGameResponseFields.AccessToken, out var token) ? token.GetString() ?? string.Empty : string.Empty;

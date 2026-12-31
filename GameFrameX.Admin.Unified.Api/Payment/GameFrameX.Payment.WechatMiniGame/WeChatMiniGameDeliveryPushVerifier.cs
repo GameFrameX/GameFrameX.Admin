@@ -38,31 +38,22 @@ public static class WeChatMiniGameDeliveryPushVerifier
             {
                 if (document.RootElement.TryGetProperty(WeChatMiniGameDeliveryFields.Encrypt, out var encrypted))
                 {
-                    if (string.IsNullOrEmpty(msgSignature) || string.IsNullOrEmpty(options.MessagePushEncodingAesKey))
-                    {
-                        return new WeChatMiniGamePushVerification { Failure = "安全模式消息缺少 msg_signature 或未配置 EncodingAESKey" };
-                    }
+                    if (string.IsNullOrEmpty(msgSignature) || string.IsNullOrEmpty(options.MessagePushEncodingAesKey)) return new WeChatMiniGamePushVerification { Failure = "安全模式消息缺少 msg_signature 或未配置 EncodingAESKey" };
 
                     var cipherText = encrypted.GetString() ?? string.Empty;
                     var expected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, cipherText);
-                    if (!FixedTimeEquals(expected, msgSignature))
-                    {
-                        return new WeChatMiniGamePushVerification { Failure = "消息推送签名校验失败" };
-                    }
+                    if (!FixedTimeEquals(expected, msgSignature)) return new WeChatMiniGamePushVerification { Failure = "消息推送签名校验失败" };
 
                     return new WeChatMiniGamePushVerification
                     {
                         Success = true,
-                        Message = WeChatMiniGameSignature.DecryptPushMessage(options.MessagePushEncodingAesKey, cipherText, options.AppId),
+                        Message = WeChatMiniGameSignature.DecryptPushMessage(options.MessagePushEncodingAesKey, cipherText, options.AppId)
                     };
                 }
 
-                if (!string.IsNullOrEmpty(options.MessagePushEncodingAesKey)) { return new WeChatMiniGamePushVerification { Failure = "该入口要求安全模式" }; }
+                if (!string.IsNullOrEmpty(options.MessagePushEncodingAesKey)) return new WeChatMiniGamePushVerification { Failure = "该入口要求安全模式" };
                 var plaintextExpected = WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, null);
-                if (!FixedTimeEquals(plaintextExpected, signature))
-                {
-                    return new WeChatMiniGamePushVerification { Failure = "消息推送签名校验失败" };
-                }
+                if (!FixedTimeEquals(plaintextExpected, signature)) return new WeChatMiniGamePushVerification { Failure = "消息推送签名校验失败" };
 
                 return new WeChatMiniGamePushVerification { Success = true, Message = body };
             }
@@ -97,15 +88,10 @@ public static class WeChatMiniGameDeliveryPushVerifier
                 var root = document.RootElement;
                 eventName = root.TryGetProperty(WeChatMiniGameDeliveryFields.Event, out var eventElement) ? eventElement.GetString() ?? string.Empty : string.Empty;
                 if (eventName != WeChatMiniGameDeliveryEvents.InGameDeliveryEvent)
-                {
                     // 仅接受道具直购（游戏内）发货事件，其它事件类型直接拒绝。
                     return Failed("不支持的事件类型");
-                }
 
-                if (!root.TryGetProperty(WeChatMiniGameDeliveryFields.MiniGame, out var miniGame))
-                {
-                    return Failed("缺少 MiniGame 节点");
-                }
+                if (!root.TryGetProperty(WeChatMiniGameDeliveryFields.MiniGame, out var miniGame)) return Failed("缺少 MiniGame 节点");
 
                 payload = miniGame.TryGetProperty(WeChatMiniGameDeliveryFields.Payload, out var payloadElement) ? payloadElement.GetString() ?? string.Empty : string.Empty;
                 payEventSig = miniGame.TryGetProperty(WeChatMiniGameDeliveryFields.PaymentEventSignature, out var sigElement) ? sigElement.GetString() ?? string.Empty : string.Empty;
@@ -117,10 +103,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
         }
 
         var expected = WeChatMiniGameSignature.ComputePayEventSig(options.AppKey, eventName, payload);
-        if (!FixedTimeEquals(expected, payEventSig))
-        {
-            return Failed("PayEventSig 校验失败");
-        }
+        if (!FixedTimeEquals(expected, payEventSig)) return Failed("PayEventSig 校验失败");
 
         string outTradeNo;
         long actualPrice;
@@ -130,7 +113,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
         string payer;
         try
         {
-        // 验签通过后才解析载荷，取出订单号、金额、商品与交易号。
+            // 验签通过后才解析载荷，取出订单号、金额、商品与交易号。
             using (var document = JsonDocument.Parse(payload))
             {
                 var root = document.RootElement;
@@ -140,8 +123,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
                 transactionId = root.TryGetProperty(WeChatMiniGameDeliveryFields.WeChatPayInfo, out var payInfo) && payInfo.TryGetProperty(WeChatMiniGameDeliveryFields.TransactionIdentifier, out var transaction) ? transaction.GetString() ?? string.Empty : string.Empty;
                 payer = root.GetProperty(WeChatMiniGameDeliveryFields.OpenIdentifier).GetString() ?? string.Empty;
                 // 道具数量必须为 1，且分区必须与配置一致。
-                if (goods.GetProperty(WeChatMiniGameDeliveryFields.Quantity).GetInt32() != 1 || goods.GetProperty(WeChatMiniGameDeliveryFields.ZoneIdentifier).GetString() != options.ZoneId)
-                    { return Failed("道具数量或分区不匹配"); }
+                if (goods.GetProperty(WeChatMiniGameDeliveryFields.Quantity).GetInt32() != 1 || goods.GetProperty(WeChatMiniGameDeliveryFields.ZoneIdentifier).GetString() != options.ZoneId) return Failed("道具数量或分区不匹配");
                 env = root.TryGetProperty(WeChatMiniGameDeliveryFields.Environment, out var envElement) && envElement.TryGetInt32(out var envValue) ? envValue : -1;
             }
         }
@@ -151,10 +133,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
         }
 
         // 载荷里的交易环境必须与配置一致，否则即使签名正确也不采纳。
-        if (string.IsNullOrEmpty(outTradeNo) || actualPrice <= 0 || string.IsNullOrEmpty(transactionId) || string.IsNullOrEmpty(productId) || string.IsNullOrEmpty(payer) || env != (options.Environment == "sandbox" ? 1 : 0))
-        {
-            return Failed("发货载荷缺少订单号或金额");
-        }
+        if (string.IsNullOrEmpty(outTradeNo) || actualPrice <= 0 || string.IsNullOrEmpty(transactionId) || string.IsNullOrEmpty(productId) || string.IsNullOrEmpty(payer) || env != (options.Environment == "sandbox" ? 1 : 0)) return Failed("发货载荷缺少订单号或金额");
 
         return new WeChatMiniGameDeliveryVerification
         {
@@ -166,8 +145,8 @@ public static class WeChatMiniGameDeliveryPushVerifier
                 TransactionId = transactionId,
                 ProductId = productId,
                 PayerDigest = WeChatMiniGameSignature.PayerDigest(options.AppId, payer),
-                Environment = env == 1 ? "sandbox" : "release",
-            },
+                Environment = env == 1 ? "sandbox" : "release"
+            }
         };
     }
 
@@ -189,7 +168,7 @@ public static class WeChatMiniGameDeliveryPushVerifier
         if (!long.TryParse(timestamp, out _) || string.IsNullOrEmpty(nonce) || nonce.Length > 256 ||
             string.IsNullOrEmpty(echo) || echo.Length > 1024 ||
             !FixedTimeEquals(WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, timestamp, nonce, null), signature))
-            { return false; }
+            return false;
         return true;
     }
 
