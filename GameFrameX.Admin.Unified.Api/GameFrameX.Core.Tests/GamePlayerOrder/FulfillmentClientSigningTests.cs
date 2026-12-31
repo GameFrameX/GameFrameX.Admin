@@ -111,8 +111,8 @@ public sealed class FulfillmentClientSigningTests
         Assert.Equal(1, handler.RequestBodies.Count);
         using (var body = JsonDocument.Parse(handler.RequestBodies[0]))
         {
-            Assert.Equal(2001, body.RootElement.GetProperty("RoleId").GetInt64());
-            Assert.False(body.RootElement.TryGetProperty("PlayerId", out _));
+            Assert.Equal(2001, body.RootElement.GetProperty("PlayerId").GetInt64());
+            Assert.False(body.RootElement.TryGetProperty("RoleId", out _));
         }
         AssertSigned(handler.RequestBodies[0], FulfillmentClient.RevokeRoute, FulfillmentTestOptions.SignSecret);
     }
