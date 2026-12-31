@@ -46,7 +46,7 @@ public sealed class GamePlayerOrderRegistrationTests
                 Assert.NotNull(scope.ServiceProvider.GetRequiredService<GamePlayerOrderController>());
                 var workers = provider.GetServices<IHostedService>().ToArray();
                 Assert.Single(workers.OfType<FulfillmentWorker>());
-                Assert.Single(workers.OfType<WeChatMiniGameOrderLookupWorker>());
+                Assert.Single(workers.OfType<PaymentReconciliationWorker>());
                 Assert.Single(scope.ServiceProvider.GetServices<IPurchasePaymentPayloadProvider>());
             }
         }

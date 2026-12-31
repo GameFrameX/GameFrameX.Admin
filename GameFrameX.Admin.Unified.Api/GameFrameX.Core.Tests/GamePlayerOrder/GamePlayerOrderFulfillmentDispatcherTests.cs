@@ -47,7 +47,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     }
 
     [Fact]
-    public async Task DeliverAsync_LegacyPaidOrder_RecordsConfirmedTransactionAndSettles()
+    public async Task DeliverAsync_ConfirmedPayment_SettlesWithoutCreatingAnotherTransaction()
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
 
@@ -69,6 +69,18 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.NotNull(ledger.CommittedAt);
         Assert.Equal(1, ledger.AttemptCount);
         Assert.Equal(0, ledger.OperatorId);
+    }
+
+    [Fact]
+    public async Task MissingPaymentEvidence_DoesNotCreateTransactionOrGrant()
+    {
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
+        await _db.Deleteable<GamePlayerOrderChannelTransactionEntity>().Where(row => row.OrderId == OrderId).ExecuteCommandAsync();
+        var result = await _dispatcher.DeliverAsync(OrderId);
+        Assert.False(result.IsSettled);
+        Assert.Equal(0, _gameServer.GrantCalls);
+        Assert.Empty(await _db.Queryable<GamePlayerOrderChannelTransactionEntity>().ToListAsync());
+        Assert.Equal("payment-unverified", (await PurchaseAsync()).FailureReason);
     }
 
     [Fact]
@@ -315,10 +327,10 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         await _db.Updateable<GamePlayerOrderFulfillmentEntity>()
             .SetColumns(row => new GamePlayerOrderFulfillmentEntity { FailureReason = reason })
             .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
-        // 原因已处理：补齐交易号并按旧渠道口径补记已确认流水，人工补发复位原意图后应照常结算。
+        // 原因已处理：补齐交易号并提供经渠道核验的支付流水，人工补发复位原意图后应照常结算。
         await _db.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.ProviderTransactionId == "txn-7001")
             .Where(row => row.Id == OrderId).ExecuteCommandAsync();
-        await ChannelTransactionRecorder.EnsureConfirmedForLegacyAsync(_db, await OrderAsync(), 0);
+        await FulfillmentTestSeed.SeedConfirmedTransactionAsync(_db, OrderId);
 
         var result = await _dispatcher.RetryManuallyAsync(ledger.Id);
 
@@ -340,7 +352,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         await _dispatcher.DeliverAsync(OrderId);
         var ledger = await PurchaseAsync();
         await _db.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.ProviderTransactionId == "txn-7001").Where(row => row.Id == OrderId).ExecuteCommandAsync();
-        await ChannelTransactionRecorder.EnsureConfirmedForLegacyAsync(_db, await OrderAsync(), 0);
+        await FulfillmentTestSeed.SeedConfirmedTransactionAsync(_db, OrderId);
         await _db.Updateable<GamePlayerOrderFulfillmentEntity>()
             .SetColumns(row => new GamePlayerOrderFulfillmentEntity { FailureReason = reason, AttemptCount = 1 })
             .Where(row => row.Id == ledger.Id).ExecuteCommandAsync();
@@ -548,7 +560,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId, status: initial);
         await _db.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity { PaymentConfigVersionId = 42, ExpiresAt = expires }).Where(o => o.Id == OrderId).ExecuteCommandAsync();
-        var expiry = new LegacyPaymentExpiry(_db, new ClientApiTestHttpClientFactory(_gameServer), _dispatcher);
+        var expiry = new ChannelPaymentExpiry(_db, new ClientApiTestHttpClientFactory(_gameServer), _dispatcher);
 
         await expiry.RunAsync(100, default);
         await expiry.RunAsync(100, default);
@@ -578,7 +590,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
             transaction_id = 901, external_id = "7001", status = "done", user = new { id = "20001" },
             amount = new { amount = 1, currency }, purchase = new { items = new[] { new { sku = "30001", quantity = 1 } } },
         } } });
-        await new LegacyPaymentExpiry(_db, new ClientApiTestHttpClientFactory(_gameServer), _dispatcher).RunAsync(100, default);
+        await new ChannelPaymentExpiry(_db, new ClientApiTestHttpClientFactory(_gameServer), _dispatcher).RunAsync(100, default);
         Assert.Equal(confirmed ? GamePlayerOrderStatusEnum.Shipped : GamePlayerOrderStatusEnum.Unpaid, (await OrderAsync()).Status);
         Assert.Equal(confirmed ? 1 : 0, _gameServer.GrantCalls);
         Assert.Equal(confirmed ? 1 : 0, (await LedgersAsync()).Count);
@@ -651,6 +663,10 @@ internal static class FulfillmentTestSeed
             Content = content,
             GrantDigest = FulfillmentItems.CanonicalDigest(content),
         }).ExecuteCommandAsync();
+        if (!isDirect && status == GamePlayerOrderStatusEnum.NotShipped && !string.IsNullOrWhiteSpace(providerTransactionId))
+        {
+            await SeedConfirmedTransactionAsync(db, orderId);
+        }
     }
 
     /// <summary>改写订单快照：内容与摘要分别指定（摘要缺省置空），用于模拟旧快照或摘要不一致。</summary>

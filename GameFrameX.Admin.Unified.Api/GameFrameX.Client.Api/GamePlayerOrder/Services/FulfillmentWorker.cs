@@ -55,7 +55,6 @@ public sealed class FulfillmentWorker : BackgroundService
                         var dispatcher = scope.ServiceProvider.GetRequiredService<GamePlayerOrderFulfillmentDispatcher>();
                         await dispatcher.DispatchDueAsync(_workerId, cancellationToken: stoppingToken).ConfigureAwait(false);
                         var now = TimeProvider.System.GetUtcNow();
-                        await scope.ServiceProvider.GetRequiredService<LegacyPaymentExpiry>().RunAsync(now.ToUnixTimeSeconds(), stoppingToken);
                         if (now >= nextReconciliation)
                         {
                             nextReconciliation = now.AddMinutes(1);

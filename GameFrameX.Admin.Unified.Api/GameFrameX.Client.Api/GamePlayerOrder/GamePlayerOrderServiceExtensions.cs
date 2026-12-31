@@ -42,9 +42,9 @@ internal static class GamePlayerOrderServiceExtensions
         services.AddScoped<GamePlayerOrderRefundService>();
         services.AddScoped<GamePlayerOrderFulfillmentReconciliationService>();
         services.AddScoped<GamePlayerOrderPaymentService>();
-        services.AddTransient<LegacyPaymentExpiry>();
+        services.AddTransient<ChannelPaymentExpiry>();
         services.AddHostedService<FulfillmentWorker>();
         services.AddScoped<WeChatMiniGameOrderLookup>();
-        services.AddHostedService<WeChatMiniGameOrderLookupWorker>();
+        services.AddHostedService<PaymentReconciliationWorker>();
     }
 }

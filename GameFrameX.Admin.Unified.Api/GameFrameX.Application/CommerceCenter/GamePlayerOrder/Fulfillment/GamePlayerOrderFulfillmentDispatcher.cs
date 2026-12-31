@@ -555,12 +555,6 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
             }
         }
 
-        // 历史已付单可能没有流水：投递前按订单行补记已确认流水，使内联投递、后台领取与人工补发走同一道门；直连流水只由支付确认事务写入。
-        if (!order.IsDirectPurchase)
-        {
-            await ChannelTransactionRecorder.EnsureConfirmedForLegacyAsync(_db, order, 0);
-        }
-
         if (ledger.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase && !await ChannelTransactionRecorder.HasConfirmedAsync(_db, order))
         {
             throw new FulfillmentException(FulfillmentReasons.PaymentUnverified, "订单缺少已确认的渠道流水");

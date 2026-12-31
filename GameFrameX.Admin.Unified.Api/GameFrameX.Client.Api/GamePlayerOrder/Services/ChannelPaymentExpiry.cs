@@ -10,14 +10,14 @@ using SqlSugar;
 
 namespace GameFrameX.Client.Api.GamePlayerOrder.Services;
 
-/// <summary>仅对到期且尚未确认支付的旧渠道订单对账。直连订单由对应的对账器负责。</summary>
-internal sealed class LegacyPaymentExpiry
+/// <summary>按渠道核对非直连未付订单，微信小游戏由专用查询器处理。</summary>
+internal sealed class ChannelPaymentExpiry
 {
     private readonly ISqlSugarClient db;
     private readonly IHttpClientFactory clients;
     private readonly GamePlayerOrderFulfillmentDispatcher dispatcher;
 
-    public LegacyPaymentExpiry(ISqlSugarClient db, IHttpClientFactory clients, GamePlayerOrderFulfillmentDispatcher dispatcher)
+    public ChannelPaymentExpiry(ISqlSugarClient db, IHttpClientFactory clients, GamePlayerOrderFulfillmentDispatcher dispatcher)
     {
         this.db = db;
         this.clients = clients;
@@ -28,7 +28,7 @@ internal sealed class LegacyPaymentExpiry
     {
         var expired = await db.Queryable<GamePlayerOrderEntity>()
             .Where(o => o.Status == GamePlayerOrderStatusEnum.Unpaid && o.IsDeleted == false && o.ExpiresAt > 0 && o.ExpiresAt <= now &&
-                !o.IsDirectPurchase)
+                !o.IsDirectPurchase && o.PayChannel != "wechatminigame")
             .OrderBy(o => o.ExpiresAt).Take(50).ToListAsync(token);
         foreach (var order in expired)
         {
@@ -46,8 +46,12 @@ internal sealed class LegacyPaymentExpiry
         var version = await db.Queryable<GamePaymentConfigVersionEntity>().FirstAsync(v =>
             v.Id == order.PaymentConfigVersionId && v.ApplicationId == order.ApplicationId && v.PackageId == order.EffectivePackageId &&
             v.PayChannel == order.PayChannel && v.IsSandbox == order.IsSandbox && v.RevokedTime == null);
-        if (version == null) { LogHelper.Warning($"到期未付订单无可用原配置 order={order.Id}"); }
-        else { if (order.PayChannel == "xsolla")
+        if (version == null && order.PayChannel == "xsolla")
+        {
+            LogHelper.Warning($"到期未付订单无可用原配置 order={order.Id}");
+            return;
+        }
+        if (version != null && order.PayChannel == "xsolla")
         {
             var plain = PaymentConfigCrypto.DecryptConfigJson(version.PayChannel, version.ConfigJson);
             if (PaymentVersions.Fingerprint(version.PayChannel, plain) != version.MerchantFingerprint)
@@ -90,7 +94,7 @@ internal sealed class LegacyPaymentExpiry
                     if (trade.Status is not ("canceled" or "rejected")) { throw new InvalidOperationException("渠道交易状态待核实"); }
                 }
             }
-        } }
+        }
         await db.Updateable<GamePlayerOrderEntity>().SetColumns(o => o.Status == GamePlayerOrderStatusEnum.Voided)
             .Where(o => o.Id == order.Id && o.Status == GamePlayerOrderStatusEnum.Unpaid && o.ExpiresAt <= now).ExecuteCommandAsync();
     }
