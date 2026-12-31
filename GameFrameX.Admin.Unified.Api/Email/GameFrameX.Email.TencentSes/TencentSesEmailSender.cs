@@ -18,43 +18,22 @@ public sealed class TencentSesEmailSender : IEmailSender
     private const string DefaultRegion = "ap-hongkong";
 
     /// <inheritdoc />
-    public string ProviderName
-    {
-        get { return "TencentCloudSes"; }
-    }
+    public string ProviderName => "TencentCloudSes";
 
     /// <inheritdoc />
     public Task<EmailSendResult> SendAsync(EmailSendOptions options, CancellationToken cancellationToken = default)
     {
-        if (options == null)
-        {
-            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
-        }
+        if (options == null) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
 
-        if (string.IsNullOrWhiteSpace(options.SecretId) || string.IsNullOrWhiteSpace(options.SecretKey))
-        {
-            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
-        }
+        if (string.IsNullOrWhiteSpace(options.SecretId) || string.IsNullOrWhiteSpace(options.SecretKey)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
 
-        if (!options.TemplateId.HasValue || options.TemplateId.Value == 0)
-        {
-            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
-        }
+        if (!options.TemplateId.HasValue || options.TemplateId.Value == 0) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
 
-        if (string.IsNullOrWhiteSpace(options.FromEmailAddress))
-        {
-            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
-        }
+        if (string.IsNullOrWhiteSpace(options.FromEmailAddress)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
 
-        if (string.IsNullOrWhiteSpace(options.ReceiverEmail))
-        {
-            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
-        }
+        if (string.IsNullOrWhiteSpace(options.ReceiverEmail)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
 
-        if (string.IsNullOrWhiteSpace(options.Subject))
-        {
-            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
-        }
+        if (string.IsNullOrWhiteSpace(options.Subject)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
 
         try
         {
@@ -64,12 +43,12 @@ public sealed class TencentSesEmailSender : IEmailSender
                 ReceiverEmail = options.ReceiverEmail,
                 TemplateID = options.TemplateId.Value,
                 FromEmailAddress = options.FromEmailAddress,
-                TemplateData = BuildTemplateData(options.TemplateDataJson, options.Body ?? string.Empty),
+                TemplateData = BuildTemplateData(options.TemplateDataJson, options.Body ?? string.Empty)
             };
             var credential = new Credential
             {
                 SecretId = options.SecretId,
-                SecretKey = options.SecretKey,
+                SecretKey = options.SecretKey
             };
 
             return SendInternalAsync(template, credential, cancellationToken);
@@ -88,22 +67,22 @@ public sealed class TencentSesEmailSender : IEmailSender
             {
                 HttpProfile = new HttpProfile
                 {
-                    Endpoint = "ses.ap-hongkong.tencentcloudapi.com",
-                },
+                    Endpoint = "ses.ap-hongkong.tencentcloudapi.com"
+                }
             };
 
             var client = new SesClient(credential, DefaultRegion, clientProfile);
             var request = new SendEmailRequest
             {
                 FromEmailAddress = template.FromEmailAddress,
-                Destination = new[] { template.ReceiverEmail, },
+                Destination = new[] { template.ReceiverEmail },
                 Subject = template.Subject,
                 Template = new Template
                 {
                     TemplateID = template.TemplateID,
-                    TemplateData = template.TemplateData.ToJson(),
+                    TemplateData = template.TemplateData.ToJson()
                 },
-                TriggerType = 1,
+                TriggerType = 1
             };
 
             await client.SendEmail(request);
@@ -123,12 +102,9 @@ public sealed class TencentSesEmailSender : IEmailSender
     private static SendEmailTemplateData BuildTemplateData(string? templateDataJson, string body)
     {
         var data = string.IsNullOrWhiteSpace(templateDataJson)
-                       ? new SendEmailTemplateData()
-                       : SendEmailTemplateData.Parse(templateDataJson) ?? new SendEmailTemplateData();
-        if (string.IsNullOrWhiteSpace(data.Username))
-        {
-            data.Username = body ?? string.Empty;
-        }
+            ? new SendEmailTemplateData()
+            : SendEmailTemplateData.Parse(templateDataJson) ?? new SendEmailTemplateData();
+        if (string.IsNullOrWhiteSpace(data.Username)) data.Username = body ?? string.Empty;
 
         return data;
     }

@@ -13,38 +13,20 @@ namespace GameFrameX.Email.Smtp;
 public sealed class SmtpEmailSender : IEmailSender
 {
     /// <inheritdoc />
-    public string ProviderName
-    {
-        get { return "Smtp"; }
-    }
+    public string ProviderName => "Smtp";
 
     /// <inheritdoc />
     public async Task<EmailSendResult> SendAsync(EmailSendOptions options, CancellationToken cancellationToken = default)
     {
-        if (options == null)
-        {
-            return EmailSendResult.Fail(EmailSendFailureReason.InvalidInput);
-        }
+        if (options == null) return EmailSendResult.Fail(EmailSendFailureReason.InvalidInput);
 
-        if (string.IsNullOrWhiteSpace(options.SmtpHost) || !options.SmtpPort.HasValue)
-        {
-            return EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials);
-        }
+        if (string.IsNullOrWhiteSpace(options.SmtpHost) || !options.SmtpPort.HasValue) return EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials);
 
-        if (string.IsNullOrWhiteSpace(options.FromEmailAddress))
-        {
-            return EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials);
-        }
+        if (string.IsNullOrWhiteSpace(options.FromEmailAddress)) return EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials);
 
-        if (string.IsNullOrWhiteSpace(options.ReceiverEmail))
-        {
-            return EmailSendResult.Fail(EmailSendFailureReason.InvalidInput);
-        }
+        if (string.IsNullOrWhiteSpace(options.ReceiverEmail)) return EmailSendResult.Fail(EmailSendFailureReason.InvalidInput);
 
-        if (string.IsNullOrWhiteSpace(options.Subject))
-        {
-            return EmailSendResult.Fail(EmailSendFailureReason.InvalidInput);
-        }
+        if (string.IsNullOrWhiteSpace(options.Subject)) return EmailSendResult.Fail(EmailSendFailureReason.InvalidInput);
 
         try
         {
@@ -54,16 +36,14 @@ public sealed class SmtpEmailSender : IEmailSender
                 client.UseDefaultCredentials = options.SmtpUseDefaultCredentials ?? false;
                 if (!client.UseDefaultCredentials &&
                     !string.IsNullOrEmpty(options.SmtpUserName))
-                {
                     client.Credentials = new System.Net.NetworkCredential(options.SmtpUserName, options.SmtpPassword ?? string.Empty);
-                }
 
                 using (var message = new MailMessage
                        {
                            From = new MailAddress(options.FromEmailAddress, options.FromDisplayName ?? string.Empty),
                            Subject = options.Subject,
                            Body = options.Body ?? string.Empty,
-                           IsBodyHtml = false,
+                           IsBodyHtml = false
                        })
                 {
                     message.To.Add(options.ReceiverEmail);

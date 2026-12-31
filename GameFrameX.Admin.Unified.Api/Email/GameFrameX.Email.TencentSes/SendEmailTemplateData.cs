@@ -16,7 +16,10 @@ public sealed class SendEmailTemplateData
         return JsonHelper.DeserializeFromUtf8Bytes<SendEmailTemplateData>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.PlainSnakeCaseLower);
     }
 
-    public string ToJson() => JsonHelper.Serialize(this, JsonSerializerOptionsProvider.PlainSnakeCaseLower);
+    public string ToJson()
+    {
+        return JsonHelper.Serialize(this, JsonSerializerOptionsProvider.PlainSnakeCaseLower);
+    }
 
     /// <summary>
     /// 用户名（兜底字段，正文通过该字段携带）。

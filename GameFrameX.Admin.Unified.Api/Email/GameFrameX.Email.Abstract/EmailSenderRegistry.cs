@@ -61,16 +61,10 @@ public static class EmailSenderRegistry
         var result = new Dictionary<string, IEmailSender>(StringComparer.OrdinalIgnoreCase);
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly == null)
-            {
-                continue;
-            }
+            if (assembly == null) continue;
 
             var name = assembly.GetName().Name;
-            if (string.IsNullOrEmpty(name) || !name.StartsWith(AssemblyPrefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
+            if (string.IsNullOrEmpty(name) || !name.StartsWith(AssemblyPrefix, StringComparison.Ordinal)) continue;
 
             Type[] types;
             try
@@ -84,31 +78,16 @@ public static class EmailSenderRegistry
 
             foreach (var type in types)
             {
-                if (type == null || type.IsAbstract || type.IsInterface)
-                {
-                    continue;
-                }
+                if (type == null || type.IsAbstract || type.IsInterface) continue;
 
-                if (!typeof(IEmailSender).IsAssignableFrom(type))
-                {
-                    continue;
-                }
+                if (!typeof(IEmailSender).IsAssignableFrom(type)) continue;
 
                 var attribute = type.GetCustomAttribute<EmailProviderAttribute>();
-                if (attribute == null)
-                {
-                    continue;
-                }
+                if (attribute == null) continue;
 
-                if (string.IsNullOrWhiteSpace(attribute.Name))
-                {
-                    continue;
-                }
+                if (string.IsNullOrWhiteSpace(attribute.Name)) continue;
 
-                if (Activator.CreateInstance(type) is not IEmailSender sender)
-                {
-                    continue;
-                }
+                if (Activator.CreateInstance(type) is not IEmailSender sender) continue;
 
                 var key = Normalize(attribute.Name);
                 result[key] = sender;

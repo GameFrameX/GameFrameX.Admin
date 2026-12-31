@@ -22,11 +22,11 @@ public sealed class EmailSendResult
 
     public static EmailSendResult Ok()
     {
-        return new EmailSendResult { IsSuccess = true, };
+        return new EmailSendResult { IsSuccess = true };
     }
 
     public static EmailSendResult Fail(EmailSendFailureReason reason, Exception? exception = null)
     {
-        return new EmailSendResult { IsSuccess = false, FailureReason = reason, FailureException = exception, };
+        return new EmailSendResult { IsSuccess = false, FailureReason = reason, FailureException = exception };
     }
 }

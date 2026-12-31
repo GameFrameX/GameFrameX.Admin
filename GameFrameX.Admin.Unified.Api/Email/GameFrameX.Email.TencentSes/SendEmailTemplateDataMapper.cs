@@ -14,25 +14,13 @@ public static class SendEmailTemplateDataMapper
     public static SendEmailTemplateData FromDictionary(IDictionary<string, string> templateData)
     {
         var data = new SendEmailTemplateData();
-        if (templateData == null || templateData.Count == 0)
-        {
-            return data;
-        }
+        if (templateData == null || templateData.Count == 0) return data;
 
-        if (templateData.TryGetValue(EmailTemplateFields.Username, out var username))
-        {
-            data.Username = username ?? string.Empty;
-        }
+        if (templateData.TryGetValue(EmailTemplateFields.Username, out var username)) data.Username = username ?? string.Empty;
 
-        if (templateData.TryGetValue(EmailTemplateFields.VerificationCode, out var code))
-        {
-            data.VerificationCode = code ?? string.Empty;
-        }
+        if (templateData.TryGetValue(EmailTemplateFields.VerificationCode, out var code)) data.VerificationCode = code ?? string.Empty;
 
-        if (templateData.TryGetValue(EmailTemplateFields.ExpiryMinutes, out var minutes))
-        {
-            data.ExpiryMinutes = minutes ?? string.Empty;
-        }
+        if (templateData.TryGetValue(EmailTemplateFields.ExpiryMinutes, out var minutes)) data.ExpiryMinutes = minutes ?? string.Empty;
 
         return data;
     }

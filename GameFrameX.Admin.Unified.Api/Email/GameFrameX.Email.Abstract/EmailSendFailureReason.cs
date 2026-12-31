@@ -19,5 +19,5 @@ public enum EmailSendFailureReason
     /// <summary>
     /// 输入参数不合法。
     /// </summary>
-    InvalidInput = 3,
+    InvalidInput = 3
 }
