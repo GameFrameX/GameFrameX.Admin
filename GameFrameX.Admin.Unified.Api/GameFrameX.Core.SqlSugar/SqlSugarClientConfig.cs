@@ -34,25 +34,25 @@ public static class SqlSugarClientConfig
         {
             ConfigId = mainConfig.ConfigId,
             DbType = mainConfig.DbType,
-            ConnectionString = mainConfig.ConnectionString,
+            ConnectionString = mainConfig.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(dbConfig);
 
         var sqlSugarClient = new SqlSugarScope(dbConfig,
-                                               db =>
-                                               {
-                                                   db.Aop.DataExecuting = (oldValue, entityInfo) =>
-                                                   {
-                                                       SqlSugarAopHelper.HandleBaseAudit(oldValue, entityInfo);
+            db =>
+            {
+                db.Aop.DataExecuting = (oldValue, entityInfo) =>
+                {
+                    SqlSugarAopHelper.HandleBaseAudit(oldValue, entityInfo);
 
-                                                       // host 特有的操作人审计（如 Hub 的 CreatedId / UpdatedId claims 填充）
-                                                       userAuditHandler?.Invoke(entityInfo);
-                                                   };
-                                                   // 配置软删除过滤器
-                                                   SqlSugarUnifiedConfig.ConfigureBaseFilters(db);
-                                                   // 配置启用禁用过滤器
-                                                   SqlSugarUnifiedConfig.ConfigureClientFilters(db);
-                                               });
+                    // host 特有的操作人审计（如 Hub 的 CreatedId / UpdatedId claims 填充）
+                    userAuditHandler?.Invoke(entityInfo);
+                };
+                // 配置软删除过滤器
+                SqlSugarUnifiedConfig.ConfigureBaseFilters(db);
+                // 配置启用禁用过滤器
+                SqlSugarUnifiedConfig.ConfigureClientFilters(db);
+            });
         return sqlSugarClient;
     }
 }

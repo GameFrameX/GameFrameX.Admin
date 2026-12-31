@@ -52,7 +52,7 @@ public static class PageOrdering
         var properties = OutputProperties.GetOrAdd(output, CreateIndex);
         var requested = Resolve(properties, orderBy);
         var field = requested ?? Resolve(properties, defaultField)
-                    ?? throw new ArgumentException($"排序字段 {defaultField} 不是 {output.Name} 的属性名", nameof(defaultField));
+            ?? throw new ArgumentException($"排序字段 {defaultField} 不是 {output.Name} 的属性名", nameof(defaultField));
         var tieBreaker = Resolve(properties, TieBreakerField);
         return new PageOrder(field, requested is null || descending, tieBreaker == field ? null : tieBreaker);
     }
@@ -60,10 +60,7 @@ public static class PageOrdering
     private static Dictionary<string, PropertyInfo> CreateIndex(Type type)
     {
         var index = new Dictionary<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            index.TryAdd(property.Name, property);
-        }
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)) index.TryAdd(property.Name, property);
 
         return index;
     }

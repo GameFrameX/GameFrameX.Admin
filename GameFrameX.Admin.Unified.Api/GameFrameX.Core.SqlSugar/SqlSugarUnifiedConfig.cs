@@ -17,10 +17,7 @@ public static class SqlSugarUnifiedConfig
     {
         var configureExternalServices = new ConfigureExternalServices();
         SqlSugarEntityConfig.ConfigureEntityServices(configureExternalServices);
-        if (cacheService != null)
-        {
-            configureExternalServices.DataInfoCacheService = cacheService;
-        }
+        if (cacheService != null) configureExternalServices.DataInfoCacheService = cacheService;
 
         config.ConfigureExternalServices = configureExternalServices;
         config.InitKeyType = InitKeyType.Attribute;
@@ -30,7 +27,7 @@ public static class SqlSugarUnifiedConfig
             IsAutoRemoveDataCache = true,
             IsAutoDeleteQueryFilter = true,
             IsAutoUpdateQueryFilter = true,
-            SqlServerCodeFirstNvarchar = true,
+            SqlServerCodeFirstNvarchar = true
         };
     }
 

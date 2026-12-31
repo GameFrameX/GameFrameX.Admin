@@ -25,7 +25,8 @@ public static class ApplicationOwnedEntities
     public const string ApplicationIdentifierMember = nameof(GameAreaEntity.ApplicationId);
 
     /// <summary>直接归属实体的唯一清单。</summary>
-    public static IReadOnlyList<Type> DirectEntityTypes { get; } = Array.AsReadOnly(new Type[] {
+    public static IReadOnlyList<Type> DirectEntityTypes { get; } = Array.AsReadOnly(new Type[]
+    {
         typeof(AppSignatureKeyEntity), typeof(ChannelDefinitionEntity), typeof(ClientApiPolicyEntity), typeof(EmailConfigEntity),
         typeof(GameAnnouncementEntity), typeof(GameAntiCheatEventEntity), typeof(GameAppAssetPackageEntity), typeof(GameAppAssetPackageVersionEntity),
         typeof(GameAppDeviceEntity), typeof(GameAppDeviceGroupEntity), typeof(GameAppFeatureSwitchEntity), typeof(GameAppOpenAccessEntity),
@@ -39,13 +40,14 @@ public static class ApplicationOwnedEntities
         typeof(GameRedeemCodeEntity), typeof(GameReportEntity), typeof(GameRewardTemplateEntity), typeof(GameRewardTemplateGroupEntity),
         typeof(GameTimeJobEntity), typeof(GameUserArchiveEntity), typeof(GameUserEmailEntity), typeof(GameUserLogoutRecordEntity),
         typeof(GameUserRewardEntity), typeof(GameWebShopEntity), typeof(LogAuditEntity), typeof(LogDiffEntity), typeof(LogExceptionEntity),
-        typeof(LogOperationEntity), typeof(LogVisitEntity), typeof(SessionKeyEntity), typeof(OperationsParentMutationEntity),
+        typeof(LogOperationEntity), typeof(LogVisitEntity), typeof(SessionKeyEntity), typeof(OperationsParentMutationEntity)
     });
 
     /// <summary>审计实体：同样直接归属，但历史事件以事件范围与来源模块隔离，空应用绝不等于全局。</summary>
-    public static IReadOnlyList<Type> AuditEntityTypes { get; } = Array.AsReadOnly(new Type[] {
+    public static IReadOnlyList<Type> AuditEntityTypes { get; } = Array.AsReadOnly(new Type[]
+    {
         typeof(LogAuditEntity), typeof(LogDiffEntity), typeof(LogExceptionEntity), typeof(LogOperationEntity), typeof(LogVisitEntity),
         typeof(SystemLogAuditEntity), typeof(SystemLogDiffEntity), typeof(SystemLogExceptionEntity), typeof(SystemLogOperationEntity),
-        typeof(SystemLogVisitEntity), typeof(SystemLogOperationArchiveEntity), typeof(SystemLogVisitArchiveEntity),
+        typeof(SystemLogVisitEntity), typeof(SystemLogOperationArchiveEntity), typeof(SystemLogVisitArchiveEntity)
     });
 }

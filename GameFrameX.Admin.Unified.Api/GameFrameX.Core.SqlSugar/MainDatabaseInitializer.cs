@@ -32,8 +32,7 @@ public static class MainDatabaseInitializer
     /// <param name="config">主库连接配置。PostgreSQL 数据库须已存在；SQLite 文件的父目录不存在时自动创建。</param>
     public static void EnsureReady(ConnectionConfig config)
     {
-        for (var attempt = 1; ; attempt++)
-        {
+        for (var attempt = 1;; attempt++)
             try
             {
                 using (var db = OpenMaintenanceConnection(config))
@@ -46,7 +45,8 @@ public static class MainDatabaseInitializer
                         RenameWeChatApplicationColumns(db);
                         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                                      .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
-                            { db.CodeFirst.InitTables(type); }
+                            db.CodeFirst.InitTables(type);
+
                         // TODO(GamePlayerMigration): 随历史快照迁移移除此调用，保留后续约束初始化。
                         GamePlayerSnapshotMigration.Apply(db);
                         EnsureAdvertisementRewardKeys(db);
@@ -54,7 +54,11 @@ public static class MainDatabaseInitializer
                         ApplicationReferences.Ensure(db);
                         db.Ado.CommitTran();
                     }
-                    catch { db.Ado.RollbackTran(); throw; }
+                    catch
+                    {
+                        db.Ado.RollbackTran();
+                        throw;
+                    }
                 }
 
                 return;
@@ -64,16 +68,12 @@ public static class MainDatabaseInitializer
                 // 另一宿主正在同时初始化：待其提交后，本轮幂等安装只会看到已就绪的状态。
                 Thread.Sleep(attempt * 200);
             }
-        }
     }
 
     /// <summary>在 CodeFirst 补列前原地改名，保留微信凭据和唯一索引。新旧列同时存在时让事务失败，避免覆盖数据。</summary>
     private static void RenameWeChatApplicationColumns(ISqlSugarClient database)
     {
-        if (database.CurrentConnectionConfig.DbType != DbType.PostgreSQL)
-        {
-            return;
-        }
+        if (database.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return;
 
         void Rename<TEntity>(string previousName, string propertyName)
         {
@@ -82,10 +82,8 @@ public static class MainDatabaseInitializer
             var currentName = entity.Columns.Single(column => column.PropertyName == propertyName).DbColumnName;
             if (database.Ado.GetInt(@"SELECT COUNT(*) FROM information_schema.columns
                 WHERE table_schema = current_schema() AND table_name = @table AND column_name = @previousName",
-                new SugarParameter("@table", table), new SugarParameter("@previousName", previousName)) != 0)
-            {
+                    new SugarParameter("@table", table), new SugarParameter("@previousName", previousName)) != 0)
                 database.Ado.ExecuteCommand($"ALTER TABLE {Q(database, table)} RENAME COLUMN {Q(database, previousName)} TO {Q(database, currentName)}");
-            }
         }
 
         const string previousApplicationColumn = "app_id"; // c406-keep（微信旧表列名，仅用于升级）
@@ -100,11 +98,12 @@ public static class MainDatabaseInitializer
     {
         for (var current = exception; current != null; current = current.InnerException!)
         {
-            if (current is Npgsql.PostgresException { SqlState: var state } && ConcurrentStates.Contains(state)) { return true; }
-            if (current is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 5 or 6 }) { return true; }
+            if (current is Npgsql.PostgresException { SqlState: var state } && ConcurrentStates.Contains(state)) return true;
+            if (current is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 5 or 6 }) return true;
             if (current is not Npgsql.PostgresException
                 && (current.Message.Contains("database is locked", StringComparison.OrdinalIgnoreCase)
-                    || current.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase))) { return true; }
+                    || current.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase)))
+                return true;
         }
 
         return false;
@@ -121,28 +120,32 @@ public static class MainDatabaseInitializer
                      .Where(type => !ApplicationOwnedEntities.AuditEntityTypes.Contains(type)))
         {
             var table = Table(db, type);
-            if (!Exists(db, table)) { continue; }
+            if (!Exists(db, table)) continue;
             SetNotNull(db, table, ApplicationIdentifierColumn);
             AddCheck(db, table, "ownership_application", "application_id > 0");
         }
+
         var profileTable = Table(db, typeof(GameAppPlayerProfileEntity));
         if (Exists(db, profileTable))
         {
             SetNotNull(db, profileTable, UserIdentifierColumn);
             AddCheck(db, profileTable, "profile_user", "user_id > 0");
         }
+
         foreach (var type in ApplicationOwnedEntities.AuditEntityTypes)
         {
             var table = Table(db, type);
-            if (Exists(db, table)) { AddCheck(db, table, "ownership_scope", AuditCheckExpression(type)); }
+            if (Exists(db, table)) AddCheck(db, table, "ownership_scope", AuditCheckExpression(type));
         }
+
         foreach (var type in MixedEntityTypes)
         {
             var table = Table(db, type);
-            if (Exists(db, table)) { AddCheck(db, table, "ownership_scope", MixedCheckExpression(type)); }
+            if (Exists(db, table)) AddCheck(db, table, "ownership_scope", MixedCheckExpression(type));
         }
+
         var bindingTable = Table(db, typeof(GameWeChatMiniGameBindingEntity));
-        if (Exists(db, bindingTable)) { AddCheck(db, bindingTable, "binding_scope", "application_id > 0 AND user_id > 0"); }
+        if (Exists(db, bindingTable)) AddCheck(db, bindingTable, "binding_scope", "application_id > 0 AND user_id > 0");
         EnsureActiveUniqueIndex<ApplicationEntity>(db, "ux_application_active_name", row => row.Name, row => row.IsDeleted == false, "is_deleted = false");
         EnsureActiveUniqueIndex<GameAppPackageEntity>(db, "ux_game_app_package_active_default", row => row.ApplicationId,
             row => row.IsDefault == true && row.IsDeleted == false, "is_default = true AND is_deleted = false");
@@ -158,7 +161,7 @@ public static class MainDatabaseInitializer
         var config = new ConnectionConfig { ConfigId = "main", DbType = source.DbType, ConnectionString = source.ConnectionString };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         config.IsAutoCloseConnection = false;
-        if (config.DbType == DbType.Sqlite) { EnsureSqliteDataDirectory(config.ConnectionString); }
+        if (config.DbType == DbType.Sqlite) EnsureSqliteDataDirectory(config.ConnectionString);
         var db = new SqlSugarClient(config);
         db.Ado.Open();
         return db;
@@ -170,9 +173,8 @@ public static class MainDatabaseInitializer
         Expression<Func<TEntity, bool>> predicate, string predicateSql) where TEntity : EntityBase, new()
     {
         var table = Table(db, typeof(TEntity));
-        if ((!IsPostgres(db) && !IsSqlite(db)) || !Exists(db, table)) { return; }
-        if (db.Queryable<TEntity>().ClearFilter().Where(predicate).GroupBy(key).Having(row => SqlFunc.AggregateCount(row.Id) > 1).Count() > 0)
-            { throw new InvalidOperationException($"存量记录重复，无法创建唯一索引 {name}。"); }
+        if ((!IsPostgres(db) && !IsSqlite(db)) || !Exists(db, table)) return;
+        if (db.Queryable<TEntity>().ClearFilter().Where(predicate).GroupBy(key).Having(row => SqlFunc.AggregateCount(row.Id) > 1).Count() > 0) throw new InvalidOperationException($"存量记录重复，无法创建唯一索引 {name}。");
         var keyMember = key.Body is UnaryExpression unary ? (MemberExpression)unary.Operand : (MemberExpression)key.Body;
         var keyColumn = db.EntityMaintenance.GetEntityInfoNoCache(typeof(TEntity)).Columns.Single(column => column.PropertyName == keyMember.Member.Name).DbColumnName;
         db.Ado.ExecuteCommand($"CREATE UNIQUE INDEX IF NOT EXISTS {Q(db, name)} ON {Q(db, table)} ({Q(db, keyColumn)}) WHERE {predicateSql}");
@@ -181,23 +183,31 @@ public static class MainDatabaseInitializer
     private static void SetNotNull(ISqlSugarClient db, string table, string name)
     {
         if (IsPostgres(db))
-            { db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, table)} ALTER COLUMN {Q(db, name)} SET NOT NULL, ALTER COLUMN {Q(db, name)} DROP DEFAULT"); }
-        else { if (IsSqlite(db)) { SetSqliteNotNull(db, table, name); }
+        {
+            db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, table)} ALTER COLUMN {Q(db, name)} SET NOT NULL, ALTER COLUMN {Q(db, name)} DROP DEFAULT");
+        }
         else
         {
-            var column = db.DbMaintenance.GetColumnInfosByTableName(table, false).Single(column => column.DbColumnName == name);
-            if (column.IsNullable)
+            if (IsSqlite(db))
             {
-                column.IsNullable = false;
-                db.DbMaintenance.UpdateColumn(table, column);
+                SetSqliteNotNull(db, table, name);
             }
-        } }
+            else
+            {
+                var column = db.DbMaintenance.GetColumnInfosByTableName(table, false).Single(column => column.DbColumnName == name);
+                if (column.IsNullable)
+                {
+                    column.IsNullable = false;
+                    db.DbMaintenance.UpdateColumn(table, column);
+                }
+            }
+        }
     }
 
     private static void SetSqliteNotNull(ISqlSugarClient db, string table, string name)
     {
         var columns = db.DbMaintenance.GetColumnInfosByTableName(table, false);
-        if (!columns.Single(column => column.DbColumnName == name).IsNullable) { return; }
+        if (!columns.Single(column => column.DbColumnName == name).IsNullable) return;
         var sql = db.Ado.GetString("SELECT sql FROM sqlite_master WHERE type='table' AND name=@name", new SugarParameter("@name", table));
         var pattern = "(?i)([\\\"`\\[]?" + System.Text.RegularExpressions.Regex.Escape(name) + "[\\\"`\\]]?\\s+\\w+(?:\\([^)]*\\))?)(?:\\s+NULL\\b)?";
         var updated = System.Text.RegularExpressions.Regex.Replace(sql, pattern, match => match.Groups[1].Value + " NOT NULL");
@@ -214,36 +224,31 @@ public static class MainDatabaseInitializer
         db.Ado.ExecuteCommand($"INSERT INTO {Q(db, temporary)} ({columnNames}) SELECT {columnNames} FROM {Q(db, table)}");
         db.Ado.ExecuteCommand($"DROP TABLE {Q(db, table)}");
         db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, temporary)} RENAME TO {Q(db, table)}");
-        foreach (System.Data.DataRow item in schema.Rows) { db.Ado.ExecuteCommand((string)item["sql"]); }
+        foreach (DataRow item in schema.Rows) db.Ado.ExecuteCommand((string)item["sql"]);
     }
 
     /// <summary>在初始化事务内升级广告账本。约束是完成标记，重复键、缺少归属或未知格式均阻止升级。</summary>
     public static void EnsureAdvertisementRewardKeys(ISqlSugarClient database)
     {
-        if (!IsPostgres(database))
-        {
-            return;
-        }
+        if (!IsPostgres(database)) return;
 
         var table = Table(database, typeof(GameAdvertisementRewardEntity));
         const string suffix = "_package_key";
         var name = CheckName(table, suffix);
         if (database.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name AND convalidated",
-            new SugarParameter("@table", table), new SugarParameter("@name", name)) > 0)
-        {
+                new SugarParameter("@table", table), new SugarParameter("@name", name)) > 0)
             return;
-        }
 
         // 保留交易号原文（可能含冒号），只为可识别的旧键插入已有分包编号。唯一索引仲裁冲突。
         database.Ado.ExecuteCommand($"UPDATE {Q(database, table)} SET idempotency_key = 'adreward:' || package_id || ':' || substring(idempotency_key FROM 10) " +
-            "WHERE package_id > 0 AND idempotency_key ~ '^adreward:(topon|admob|unityads|pangle):' " +
-            "AND idempotency_key = 'adreward:' || split_part(idempotency_key, ':', 2) || ':' || transaction_id");
+                                    "WHERE package_id > 0 AND idempotency_key ~ '^adreward:(topon|admob|unityads|pangle):' " +
+                                    "AND idempotency_key = 'adreward:' || split_part(idempotency_key, ':', 2) || ':' || transaction_id");
         const string providerKey = "CASE lower(replace(trim(provider), '_', '')) " +
-            "WHEN 'googleadmob' THEN 'admob' WHEN 'admob' THEN 'admob' WHEN 'topon' THEN 'topon' " +
-            "WHEN 'pangleglobal' THEN 'pangle' WHEN 'pangle' THEN 'pangle' WHEN 'unityads' THEN 'unityads' ELSE '' END";
+                                   "WHEN 'googleadmob' THEN 'admob' WHEN 'admob' THEN 'admob' WHEN 'topon' THEN 'topon' " +
+                                   "WHEN 'pangleglobal' THEN 'pangle' WHEN 'pangle' THEN 'pangle' WHEN 'unityads' THEN 'unityads' ELSE '' END";
         AddCheck(database, table, suffix, "package_id IS NOT NULL AND package_id > 0 AND idempotency_key IS NOT NULL " +
-            "AND transaction_id IS NOT NULL AND transaction_id <> '' AND (" + providerKey + ") <> '' " +
-            "AND idempotency_key = 'adreward:' || package_id || ':' || (" + providerKey + ") || ':' || transaction_id");
+                                          "AND transaction_id IS NOT NULL AND transaction_id <> '' AND (" + providerKey + ") <> '' " +
+                                          "AND idempotency_key = 'adreward:' || package_id || ':' || (" + providerKey + ") || ':' || transaction_id");
     }
 
     private static void AddCheck(ISqlSugarClient db, string table, string suffix, string expression)
@@ -251,29 +256,40 @@ public static class MainDatabaseInitializer
         var name = CheckName(table, suffix);
         if (IsPostgres(db))
         {
-            if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name", new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0)
-                { db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, table)} ADD CONSTRAINT {Q(db, name)} CHECK ({expression})"); }
+            if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name", new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0) db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, table)} ADD CONSTRAINT {Q(db, name)} CHECK ({expression})");
         }
-        else { if (IsSqlite(db))
+        else
         {
-            var sql = db.Ado.GetString("SELECT sql FROM sqlite_master WHERE type='table' AND name=@name", new SugarParameter("@name", table));
-            if (!sql.Contains(Q(db, name), StringComparison.Ordinal))
+            if (IsSqlite(db))
             {
-                var closer = sql.LastIndexOf(')');
-                RebuildSqlite(db, table, sql.Insert(closer, $", CONSTRAINT {Q(db, name)} CHECK ({expression})"));
+                var sql = db.Ado.GetString("SELECT sql FROM sqlite_master WHERE type='table' AND name=@name", new SugarParameter("@name", table));
+                if (!sql.Contains(Q(db, name), StringComparison.Ordinal))
+                {
+                    var closer = sql.LastIndexOf(')');
+                    RebuildSqlite(db, table, sql.Insert(closer, $", CONSTRAINT {Q(db, name)} CHECK ({expression})"));
+                }
             }
-        } }
+        }
     }
 
-    private static string AuditCheckExpression(Type type) => ApplicationOwnedEntities.DirectEntityTypes.Contains(type)
-        ? "event_scope IS NOT NULL AND ((event_scope = 'Unknown' AND application_id IS NULL) OR (event_scope = 'Application' AND application_id IS NOT NULL AND application_id > 0 AND source_module IS NOT NULL AND length(trim(source_module)) > 0))"
-        : "event_scope IS NOT NULL AND (event_scope = 'Unknown' OR event_scope = 'Global') AND application_id IS NULL";
+    private static string AuditCheckExpression(Type type)
+    {
+        return ApplicationOwnedEntities.DirectEntityTypes.Contains(type)
+            ? "event_scope IS NOT NULL AND ((event_scope = 'Unknown' AND application_id IS NULL) OR (event_scope = 'Application' AND application_id IS NOT NULL AND application_id > 0 AND source_module IS NOT NULL AND length(trim(source_module)) > 0))"
+            : "event_scope IS NOT NULL AND (event_scope = 'Unknown' OR event_scope = 'Global') AND application_id IS NULL";
+    }
 
-    private static string MixedCheckExpression(Type type) => type == typeof(FileEntity)
-        ? "file_scope IS NOT NULL AND (((file_scope = 'Unknown' OR file_scope = 'Platform') AND application_id IS NULL) OR (file_scope = 'Self' AND application_id IS NULL AND owner_user_id IS NOT NULL AND owner_user_id > 0) OR (file_scope = 'Application' AND application_id IS NOT NULL AND application_id > 0 AND source_module IS NOT NULL AND length(trim(source_module)) > 0))"
-        : "job_scope IS NOT NULL AND (((job_scope = 'Unknown' OR job_scope = 'Platform') AND application_id IS NULL) OR (job_scope = 'Application' AND application_id IS NOT NULL AND application_id > 0))";
+    private static string MixedCheckExpression(Type type)
+    {
+        return type == typeof(FileEntity)
+            ? "file_scope IS NOT NULL AND (((file_scope = 'Unknown' OR file_scope = 'Platform') AND application_id IS NULL) OR (file_scope = 'Self' AND application_id IS NULL AND owner_user_id IS NOT NULL AND owner_user_id > 0) OR (file_scope = 'Application' AND application_id IS NOT NULL AND application_id > 0 AND source_module IS NOT NULL AND length(trim(source_module)) > 0))"
+            : "job_scope IS NOT NULL AND (((job_scope = 'Unknown' OR job_scope = 'Platform') AND application_id IS NULL) OR (job_scope = 'Application' AND application_id IS NOT NULL AND application_id > 0))";
+    }
 
-    private static string CheckName(string table, string suffix) => "ck_own_" + table + (suffix == "ownership_application" ? "_app" : suffix == "profile_user" ? "_user" : suffix);
+    private static string CheckName(string table, string suffix)
+    {
+        return "ck_own_" + table + (suffix == "ownership_application" ? "_app" : suffix == "profile_user" ? "_user" : suffix);
+    }
 
     /// <summary>确保 SQLite 连接串中 DataSource 指向文件的父目录存在。</summary>
     private static void EnsureSqliteDataDirectory(string connectionString)
@@ -281,26 +297,46 @@ public static class MainDatabaseInitializer
         foreach (var segment in connectionString.Split(';'))
         {
             var separatorIndex = segment.IndexOf('=');
-            if (separatorIndex <= 0) { continue; }
+            if (separatorIndex <= 0) continue;
 
             var key = segment[..separatorIndex].Trim();
             if (!string.Equals(key, "DataSource", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(key, "Data Source", StringComparison.OrdinalIgnoreCase)) { continue; }
+                && !string.Equals(key, "Data Source", StringComparison.OrdinalIgnoreCase))
+                continue;
 
             var dataSource = segment[(separatorIndex + 1)..].Trim();
-            if (dataSource.Contains(":memory:")) { return; }
+            if (dataSource.Contains(":memory:")) return;
 
             var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
-            if (!string.IsNullOrEmpty(directory)) { Directory.CreateDirectory(directory); }
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
             return;
         }
     }
 
     // DDL 读取当前连接的实际映射，不使用进程级实体缓存。
-    private static string Table(ISqlSugarClient db, Type type) => db.EntityMaintenance.GetEntityInfoNoCache(type).DbTableName;
-    private static bool Exists(ISqlSugarClient db, string table) => db.DbMaintenance.IsAnyTable(table, false);
-    private static bool IsPostgres(ISqlSugarClient db) => db.CurrentConnectionConfig.DbType == DbType.PostgreSQL;
-    private static bool IsSqlite(ISqlSugarClient db) => db.CurrentConnectionConfig.DbType == DbType.Sqlite;
-    private static string Q(ISqlSugarClient db, string name) => db.Queryable<ApplicationEntity>().SqlBuilder.GetTranslationTableName(name);
+    private static string Table(ISqlSugarClient db, Type type)
+    {
+        return db.EntityMaintenance.GetEntityInfoNoCache(type).DbTableName;
+    }
+
+    private static bool Exists(ISqlSugarClient db, string table)
+    {
+        return db.DbMaintenance.IsAnyTable(table, false);
+    }
+
+    private static bool IsPostgres(ISqlSugarClient db)
+    {
+        return db.CurrentConnectionConfig.DbType == DbType.PostgreSQL;
+    }
+
+    private static bool IsSqlite(ISqlSugarClient db)
+    {
+        return db.CurrentConnectionConfig.DbType == DbType.Sqlite;
+    }
+
+    private static string Q(ISqlSugarClient db, string name)
+    {
+        return db.Queryable<ApplicationEntity>().SqlBuilder.GetTranslationTableName(name);
+    }
 }

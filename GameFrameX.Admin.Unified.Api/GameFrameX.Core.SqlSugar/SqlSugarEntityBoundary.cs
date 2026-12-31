@@ -15,10 +15,16 @@ public static class SqlSugarEntityBoundary
     public const string GlobalTablePrefix = "global_";
 
     /// <summary>物理表名以平台前缀开头即为平台表。</summary>
-    public static bool IsPlatformTable(Type entityType) => BoundaryPrefix(entityType) == PlatformTablePrefix;
+    public static bool IsPlatformTable(Type entityType)
+    {
+        return BoundaryPrefix(entityType) == PlatformTablePrefix;
+    }
 
     /// <summary>既无平台前缀也无全局前缀的实体属于业务表。</summary>
-    public static bool IsBusinessTable(Type entityType) => BoundaryPrefix(entityType).Length == 0;
+    public static bool IsBusinessTable(Type entityType)
+    {
+        return BoundaryPrefix(entityType).Length == 0;
+    }
 
     /// <summary>物理表名：[SugarTable] 声明的表名或类型名，按驼峰转下划线。</summary>
     public static string GetPhysicalTableName(Type entityType, string currentTableName)
@@ -31,10 +37,7 @@ public static class SqlSugarEntityBoundary
     private static string BoundaryPrefix(Type entityType)
     {
         var physicalName = GetPhysicalTableName(entityType, entityType.Name);
-        if (physicalName.StartsWith(PlatformTablePrefix, StringComparison.Ordinal))
-        {
-            return PlatformTablePrefix;
-        }
+        if (physicalName.StartsWith(PlatformTablePrefix, StringComparison.Ordinal)) return PlatformTablePrefix;
 
         return physicalName.StartsWith(GlobalTablePrefix, StringComparison.Ordinal) ? GlobalTablePrefix : string.Empty;
     }

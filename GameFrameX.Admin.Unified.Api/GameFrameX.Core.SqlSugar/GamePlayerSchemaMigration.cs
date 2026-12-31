@@ -8,10 +8,7 @@ public static class GamePlayerSchemaMigration
 {
     public static void Apply(ISqlSugarClient database)
     {
-        if (database.CurrentConnectionConfig.DbType != DbType.PostgreSQL)
-        {
-            return;
-        }
+        if (database.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return;
 
         database.Ado.ExecuteCommand(@"
             DO $migration$

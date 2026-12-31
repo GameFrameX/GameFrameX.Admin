@@ -22,6 +22,7 @@ public sealed class LauncherOptions
     /// </summary>
     [Option(nameof(ConnectionString), Required = false, EnvironmentVariable = "CONNECTIONSTRING", Sensitive = true)]
     public string ConnectionString { get; set; } = null!;
+
     /// <summary>
     /// Grafana Loki 服务的 URL 地址。进程级日志管道在业务请求前初始化，Loki endpoint 属于 host 观测设施，不随请求切换。
     /// </summary>
