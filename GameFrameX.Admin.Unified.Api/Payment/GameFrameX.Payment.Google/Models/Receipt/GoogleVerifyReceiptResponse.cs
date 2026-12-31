@@ -102,8 +102,8 @@ public class GoogleVerifyReceiptResponse : ProductPurchase, IPaymentVerifyReceip
     /// <value>支付渠道交易号 / Payment channel transaction identifier</value>
     public string ChannelTransactionId
     {
-        get { return OrderId ?? string.Empty; }
-        set { OrderId = value; }
+        get => OrderId ?? string.Empty;
+        set => OrderId = value;
     }
 
     /// <summary>
@@ -113,10 +113,7 @@ public class GoogleVerifyReceiptResponse : ProductPurchase, IPaymentVerifyReceip
     /// Gets the purchase time (UTC), converted from the purchase time in milliseconds; <see cref="DateTime.MinValue"/> when the milliseconds are missing.
     /// </remarks>
     /// <value>购买时间 / Purchase time</value>
-    public DateTime PurchaseTime
-    {
-        get { return PurchaseTimeMillis.HasValue ? DateTimeOffset.FromUnixTimeMilliseconds(PurchaseTimeMillis.Value).DateTime : default; }
-    }
+    public DateTime PurchaseTime => PurchaseTimeMillis.HasValue ? DateTimeOffset.FromUnixTimeMilliseconds(PurchaseTimeMillis.Value).DateTime : default;
 
     /// <summary>
     /// 是否为沙盒环境。

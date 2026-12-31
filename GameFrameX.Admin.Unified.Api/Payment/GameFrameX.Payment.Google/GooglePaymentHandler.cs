@@ -23,10 +23,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
     /// Gets the payment channel name, which is fixed to "google".
     /// </remarks>
     /// <value>支付渠道名称 / Payment channel name</value>
-    public string ChannelName
-    {
-        get { return "google"; }
-    }
+    public string ChannelName => "google";
 
     /// <summary>
     /// 创建订单。不调用 Google 接口，只把订单的玩家与商品整理成下单结果返回；
@@ -51,7 +48,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
             {
                 IsNeedPay = true,
                 PlayerId = entity.PlayerId,
-                ProductId = entity.ProductId,
+                ProductId = entity.ProductId
             };
 
             return PaymentChannelCreateOrderResponse.Success(entity, output);
@@ -85,128 +82,81 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
             ArgumentNullException.ThrowIfNull(httpClient);
             ArgumentNullException.ThrowIfNull(optionSetting);
 
-            if (optionSetting is not GooglePaymentOptionSetting googlePayOptionSetting)
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail("Google支付配置类型错误");
-            }
+            if (optionSetting is not GooglePaymentOptionSetting googlePayOptionSetting) return PaymentChannelVerifyReceiptResponse.Fail("Google支付配置类型错误");
 
-            if (transactionData is not GoogleTransactionData googleTransactionData)
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail("Google交易数据类型错误");
-            }
+            if (transactionData is not GoogleTransactionData googleTransactionData) return PaymentChannelVerifyReceiptResponse.Fail("Google交易数据类型错误");
 
             // 购买令牌与商品 ID 缺一不可，直接拒绝。
-            if (string.IsNullOrEmpty(googleTransactionData.PurchaseToken))
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail("购买令牌不能为空");
-            }
+            if (string.IsNullOrEmpty(googleTransactionData.PurchaseToken)) return PaymentChannelVerifyReceiptResponse.Fail("购买令牌不能为空");
 
-            if (string.IsNullOrEmpty(googleTransactionData.ProductId))
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail("产品ID不能为空");
-            }
+            if (string.IsNullOrEmpty(googleTransactionData.ProductId)) return PaymentChannelVerifyReceiptResponse.Fail("产品ID不能为空");
 
             var packageName = !string.IsNullOrEmpty(googleTransactionData.PackageName) ? googleTransactionData.PackageName : googlePayOptionSetting.GooglePaymentPackageName;
 
-            if (string.IsNullOrEmpty(packageName) || packageName != googlePayOptionSetting.GooglePaymentPackageName)
-            {
-                return PaymentChannelVerifyReceiptResponse.Fail("应用包名不能为空");
-            }
+            if (string.IsNullOrEmpty(packageName) || packageName != googlePayOptionSetting.GooglePaymentPackageName) return PaymentChannelVerifyReceiptResponse.Fail("应用包名不能为空");
 
             // 使用当前订单绑定的服务账号。
             using (var publisher = new GooglePlayApiManager(googlePayOptionSetting))
             {
-
                 // Google 接口调用失败时返回 null，按未找到购买处理。
                 var purchase = await publisher.VerifyPurchaseAsync(packageName, googleTransactionData.ProductId, googleTransactionData.PurchaseToken);
 
-                if (purchase == null)
-                {
-                    return PaymentChannelVerifyReceiptResponse.Fail("未找到对应的购买记录");
-                }
+                if (purchase == null) return PaymentChannelVerifyReceiptResponse.Fail("未找到对应的购买记录");
 
                 // 购买状态必须是 0（已购买），已取消或待处理均拒绝。
-                if (!GooglePlayApiManager.IsPurchaseValid(purchase) || googleTransactionData.IsSandbox != (purchase.PurchaseType is 0))
-                {
-                    return PaymentChannelVerifyReceiptResponse.Fail($"购买状态无效: {purchase.PurchaseState}");
-                }
+                if (!GooglePlayApiManager.IsPurchaseValid(purchase) || googleTransactionData.IsSandbox != purchase.PurchaseType is 0) return PaymentChannelVerifyReceiptResponse.Fail($"购买状态无效: {purchase.PurchaseState}");
 
                 if (!string.IsNullOrEmpty(purchase.ProductId) &&
                     !string.Equals(purchase.ProductId, googleTransactionData.ProductId, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"产品ID不匹配，期望: {googleTransactionData.ProductId}, 实际: {purchase.ProductId}");
-                }
 
                 if (!string.IsNullOrWhiteSpace(entity.ProductId) &&
                     !string.Equals(entity.ProductId, googleTransactionData.ProductId, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"订单商品不匹配，期望: {entity.ProductId}, 实际: {googleTransactionData.ProductId}");
-                }
 
                 if (!string.IsNullOrWhiteSpace(googleTransactionData.UserId) &&
                     !string.Equals(entity.PlayerId, googleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.PlayerId}, 实际: {googleTransactionData.UserId}");
-                }
 
                 // 以下订单号与归属核对项仅在提供了对应值时才比较。
                 if (!string.IsNullOrWhiteSpace(googleTransactionData.OrderId) &&
                     !string.Equals(purchase.OrderId, googleTransactionData.OrderId, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"Google订单ID不匹配，期望: {googleTransactionData.OrderId}, 实际: {purchase.OrderId}");
-                }
 
                 if (!string.IsNullOrWhiteSpace(entity.OrderId) &&
                     !string.Equals(purchase.OrderId, entity.OrderId, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"订单实体Google订单ID不匹配，期望: {entity.OrderId}, 实际: {purchase.OrderId}");
-                }
 
                 // 订单归属：优先用交易数据里的混淆账号 ID，否则用订单主键；购买记录必须带该值且完全一致。
                 var expectedObfuscatedAccountId = !string.IsNullOrWhiteSpace(googleTransactionData.ObfuscatedExternalAccountId)
-                                                      ? googleTransactionData.ObfuscatedExternalAccountId
-                                                      : entity.Id.ToString();
+                    ? googleTransactionData.ObfuscatedExternalAccountId
+                    : entity.Id.ToString();
                 if (string.IsNullOrWhiteSpace(purchase.ObfuscatedExternalAccountId) ||
                     !string.Equals(purchase.ObfuscatedExternalAccountId, expectedObfuscatedAccountId, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"订单归属不匹配，期望: {expectedObfuscatedAccountId}, 实际: {purchase.ObfuscatedExternalAccountId}");
-                }
 
                 // 用户归属：优先用交易数据里的混淆配置文件 ID，否则用用户 ID；期望值为空时跳过。
                 var expectedObfuscatedProfileId = !string.IsNullOrWhiteSpace(googleTransactionData.ObfuscatedExternalProfileId)
-                                                      ? googleTransactionData.ObfuscatedExternalProfileId
-                                                      : googleTransactionData.UserId;
+                    ? googleTransactionData.ObfuscatedExternalProfileId
+                    : googleTransactionData.UserId;
                 if (!string.IsNullOrWhiteSpace(expectedObfuscatedProfileId) &&
                     !string.Equals(purchase.ObfuscatedExternalProfileId, expectedObfuscatedProfileId, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"用户归属不匹配，期望: {expectedObfuscatedProfileId}, 实际: {purchase.ObfuscatedExternalProfileId}");
-                }
 
                 // 验证开发者载荷（如果提供了）
                 if (!string.IsNullOrEmpty(googleTransactionData.DeveloperPayload) &&
                     !string.Equals(purchase.DeveloperPayload, googleTransactionData.DeveloperPayload, StringComparison.OrdinalIgnoreCase))
-                {
                     return PaymentChannelVerifyReceiptResponse.Fail($"开发者载荷不匹配");
-                }
 
                 // 验证消耗状态（如果指定了期望状态）
-                if (googleTransactionData.ExpectedConsumptionState.HasValue && purchase.ConsumptionState != googleTransactionData.ExpectedConsumptionState.Value)
-                {
-                    return PaymentChannelVerifyReceiptResponse.Fail($"消耗状态不匹配，期望: {googleTransactionData.ExpectedConsumptionState}, 实际: {purchase.ConsumptionState}");
-                }
+                if (googleTransactionData.ExpectedConsumptionState.HasValue && purchase.ConsumptionState != googleTransactionData.ExpectedConsumptionState.Value) return PaymentChannelVerifyReceiptResponse.Fail($"消耗状态不匹配，期望: {googleTransactionData.ExpectedConsumptionState}, 实际: {purchase.ConsumptionState}");
 
                 // 验证确认状态（如果指定了期望状态）
-                if (googleTransactionData.ExpectedAcknowledgementState.HasValue && purchase.AcknowledgementState != googleTransactionData.ExpectedAcknowledgementState.Value)
-                {
-                    return PaymentChannelVerifyReceiptResponse.Fail($"确认状态不匹配，期望: {googleTransactionData.ExpectedAcknowledgementState}, 实际: {purchase.AcknowledgementState}");
-                }
+                if (googleTransactionData.ExpectedAcknowledgementState.HasValue && purchase.AcknowledgementState != googleTransactionData.ExpectedAcknowledgementState.Value) return PaymentChannelVerifyReceiptResponse.Fail($"确认状态不匹配，期望: {googleTransactionData.ExpectedAcknowledgementState}, 实际: {purchase.AcknowledgementState}");
 
                 // 创建验证成功的结果
                 var total = await publisher.GetPaidTotalAsync(packageName, purchase.OrderId ?? string.Empty, googleTransactionData.PurchaseToken);
-                if (total == null)
-                {
-                    return PaymentChannelVerifyReceiptResponse.Fail("Google 实付金额或币种缺失");
-                }
+                if (total == null) return PaymentChannelVerifyReceiptResponse.Fail("Google 实付金额或币种缺失");
 
                 var verificationResult = new GoogleVerifyReceiptResponse
                 {
@@ -235,7 +185,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
                     Quantity = purchase.Quantity ?? 1,
                     RefundableQuantity = purchase.RefundableQuantity ?? 0,
                     IsSandbox = googleTransactionData.IsSandbox,
-                    PackageName = packageName,
+                    PackageName = packageName
                 };
 
                 return PaymentChannelVerifyReceiptResponse.Success(entity, verificationResult);

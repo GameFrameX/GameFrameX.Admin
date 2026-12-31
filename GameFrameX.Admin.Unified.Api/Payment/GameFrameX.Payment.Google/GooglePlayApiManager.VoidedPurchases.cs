@@ -33,15 +33,9 @@ public sealed partial class GooglePlayApiManager
     {
         var request = _androidPublisherService.Purchases.Voidedpurchases.List(packageName);
         request.MaxResults = maxResults;
-        if (startTimeUnixMilliseconds.HasValue)
-        {
-            request.StartTime = startTimeUnixMilliseconds.Value;
-        }
+        if (startTimeUnixMilliseconds.HasValue) request.StartTime = startTimeUnixMilliseconds.Value;
 
-        if (endTimeUnixMilliseconds.HasValue)
-        {
-            request.EndTime = endTimeUnixMilliseconds.Value;
-        }
+        if (endTimeUnixMilliseconds.HasValue) request.EndTime = endTimeUnixMilliseconds.Value;
 
         var response = await request.ExecuteAsync();
         return response.VoidedPurchases ?? new List<VoidedPurchase>();

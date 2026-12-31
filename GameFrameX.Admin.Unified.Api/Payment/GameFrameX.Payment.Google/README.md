@@ -12,30 +12,30 @@ Google Play 支付验证基于 Google Play Developer API v3，通过服务账号
 
 交易数据模型，包含验证所需的信息：
 
-| 属性                         | 类型   | 必需 | 说明                           |
-|------------------------------|--------|------|--------------------------------|
-| PurchaseToken                | string | ✅   | 购买令牌（从客户端获取）       |
-| ProductId                    | string | ✅   | 商品编号（与 Google Play 产品 ID 同一字符串） |
-| PackageName                  | string | ✅   | 应用包名                       |
-| OrderId                      | string | ❌   | 订单ID（用于验证）             |
-| UserId                       | string | ❌   | 用户ID                         |
-| ExpectedPurchaseState        | int    | ❌   | 期望的购买状态（默认0-已购买） |
-| ExpectedConsumptionState     | int?   | ❌   | 期望的消耗状态                 |
-| ExpectedAcknowledgementState | int?   | ❌   | 期望的确认状态                 |
-| DeveloperPayload             | string | ❌   | 开发者载荷                     |
-| IsSandbox                    | bool   | ❌   | 是否为沙盒环境                 |
+| 属性                           | 类型     | 必需 | 说明                              |
+|------------------------------|--------|----|---------------------------------|
+| PurchaseToken                | string | ✅  | 购买令牌（从客户端获取）                    |
+| ProductId                    | string | ✅  | 商品编号（与 Google Play 产品 ID 同一字符串） |
+| PackageName                  | string | ✅  | 应用包名                            |
+| OrderId                      | string | ❌  | 订单ID（用于验证）                      |
+| UserId                       | string | ❌  | 用户ID                            |
+| ExpectedPurchaseState        | int    | ❌  | 期望的购买状态（默认0-已购买）                |
+| ExpectedConsumptionState     | int?   | ❌  | 期望的消耗状态                         |
+| ExpectedAcknowledgementState | int?   | ❌  | 期望的确认状态                         |
+| DeveloperPayload             | string | ❌  | 开发者载荷                           |
+| IsSandbox                    | bool   | ❌  | 是否为沙盒环境                         |
 
 ### 2. GooglePayOptionSetting
 
 Google Play 支付配置：
 
-| 属性                  | 类型   | 说明                                           |
-|-----------------------|--------|------------------------------------------------|
-| PackageName           | string | Google Play 应用包名                           |
+| 属性                    | 类型     | 说明                         |
+|-----------------------|--------|----------------------------|
+| PackageName           | string | Google Play 应用包名           |
 | ServiceAccountKey     | string | 服务账号密钥 JSON 内容（运行时注入，禁止入库） |
-| IsSandbox             | bool   | 是否为沙盒环境                                 |
-| TimeoutSeconds        | int    | API 超时时间（秒）                             |
-| EnableDetailedLogging | bool   | 是否启用详细日志                               |
+| IsSandbox             | bool   | 是否为沙盒环境                    |
+| TimeoutSeconds        | int    | API 超时时间（秒）                |
+| EnableDetailedLogging | bool   | 是否启用详细日志                   |
 
 ### 3. GooglePlayApiManager
 
@@ -64,28 +64,28 @@ Google Play API 管理器，负责与 Google Play Developer API 交互。
 
 Google专用的验证结果类，包含详细的购买信息：
 
-| 属性                        | 类型     | 说明                                     |
-|-----------------------------|----------|------------------------------------------|
-| IsSuccess                   | bool     | 验证是否成功                             |
-| ProductId                   | string   | 商品编号                                 |
-| RoleId                      | string   | 角色ID                                   |
-| OrderId                     | string   | 订单ID                                   |
-| PurchaseToken               | string   | 购买令牌                                 |
-| ProductId                   | string   | 产品ID                                   |
+| 属性                          | 类型       | 说明                      |
+|-----------------------------|----------|-------------------------|
+| IsSuccess                   | bool     | 验证是否成功                  |
+| ProductId                   | string   | 商品编号                    |
+| RoleId                      | string   | 角色ID                    |
+| OrderId                     | string   | 订单ID                    |
+| PurchaseToken               | string   | 购买令牌                    |
+| ProductId                   | string   | 产品ID                    |
 | PurchaseState               | int      | 购买状态（0=已购买，1=已取消，2=待处理） |
-| ConsumptionState            | int      | 消耗状态（0=尚未消耗，1=已消耗）         |
-| AcknowledgementState        | int      | 确认状态（0=尚未确认，1=已确认）         |
-| PurchaseType                | int?     | 购买类型（0=测试，1=促销，2=奖励）       |
-| PurchaseTimeMillis          | long     | 购买时间（毫秒时间戳）                   |
-| PurchaseTime                | DateTime | 购买时间                                 |
-| RegionCode                  | string   | 地区代码                                 |
-| DeveloperPayload            | string   | 开发者载荷                               |
-| ObfuscatedExternalAccountId | string   | 混淆的外部账户ID                         |
-| ObfuscatedExternalProfileId | string   | 混淆的外部配置文件ID                     |
-| Quantity                    | int      | 购买数量                                 |
-| RefundableQuantity          | int      | 可退款数量                               |
-| IsSandbox                   | bool     | 是否为沙盒环境                           |
-| PackageName                 | string   | 应用包名                                 |
+| ConsumptionState            | int      | 消耗状态（0=尚未消耗，1=已消耗）      |
+| AcknowledgementState        | int      | 确认状态（0=尚未确认，1=已确认）      |
+| PurchaseType                | int?     | 购买类型（0=测试，1=促销，2=奖励）    |
+| PurchaseTimeMillis          | long     | 购买时间（毫秒时间戳）             |
+| PurchaseTime                | DateTime | 购买时间                    |
+| RegionCode                  | string   | 地区代码                    |
+| DeveloperPayload            | string   | 开发者载荷                   |
+| ObfuscatedExternalAccountId | string   | 混淆的外部账户ID               |
+| ObfuscatedExternalProfileId | string   | 混淆的外部配置文件ID             |
+| Quantity                    | int      | 购买数量                    |
+| RefundableQuantity          | int      | 可退款数量                   |
+| IsSandbox                   | bool     | 是否为沙盒环境                 |
+| PackageName                 | string   | 应用包名                    |
 
 ## 使用方法
 

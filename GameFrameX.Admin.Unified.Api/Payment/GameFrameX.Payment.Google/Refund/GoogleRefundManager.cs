@@ -27,10 +27,7 @@ public sealed class GoogleRefundManager : IRefundManager
     /// Gets the payment channel name, which is fixed to "google" and aligned with the channel attribute on <see cref="GooglePaymentOptionSetting"/>.
     /// </remarks>
     /// <value>支付渠道名称 / Payment channel name</value>
-    public string ChannelName
-    {
-        get { return "google"; }
-    }
+    public string ChannelName => "google";
 
     /// <summary>
     /// 是否支持商家主动发起退款。Google Play 官方未提供退款接口，固定为 false。
@@ -39,10 +36,7 @@ public sealed class GoogleRefundManager : IRefundManager
     /// Gets a value indicating whether merchant-initiated refunds are supported. Google Play offers no refund API, so this is always false.
     /// </remarks>
     /// <value>固定为 <c>false</c> / Always <c>false</c></value>
-    public bool SupportsProactiveRefund
-    {
-        get { return false; }
-    }
+    public bool SupportsProactiveRefund => false;
 
     /// <summary>
     /// 发起商家主动退款。Google Play 官方无退款接口，始终返回携带说明的失败结果，不调用任何接口。
@@ -85,15 +79,9 @@ public sealed class GoogleRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not GooglePaymentOptionSetting settings)
-        {
-            return PaymentChannelRefundQueryResponse.Fail("Google 退款查询配置类型错误");
-        }
+        if (optionSetting is not GooglePaymentOptionSetting settings) return PaymentChannelRefundQueryResponse.Fail("Google 退款查询配置类型错误");
 
-        if (string.IsNullOrWhiteSpace(settings.GooglePaymentPackageName))
-        {
-            return PaymentChannelRefundQueryResponse.Fail("Google 退款查询失败：应用包名（GooglePaymentPackageName）未配置");
-        }
+        if (string.IsNullOrWhiteSpace(settings.GooglePaymentPackageName)) return PaymentChannelRefundQueryResponse.Fail("Google 退款查询失败：应用包名（GooglePaymentPackageName）未配置");
 
         try
         {
@@ -102,14 +90,10 @@ public sealed class GoogleRefundManager : IRefundManager
                 var voidedPurchases = await publisher.GetVoidedPurchasesAsync(settings.GooglePaymentPackageName);
 
                 foreach (var voidedPurchase in voidedPurchases)
-                {
                     // 只能按购买令牌匹配：已作废交易不含可用于比对的其它订单标识。
                     if (voidedPurchase.PurchaseToken == context.TransactionId)
-                    {
                         return PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.Refunded,
                             $"purchaseToken 命中已作废交易：transactionId={context.TransactionId}, voidedTimeMillis={voidedPurchase.VoidedTimeMillis}, voidedReason={voidedPurchase.VoidedReason}");
-                    }
-                }
 
                 return PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.None,
                     $"未在已作废交易中命中 transactionId={context.TransactionId}（注意：Google 按.purchaseToken 匹配，订单未持久化 purchaseToken 时该查询无法精确判断）");

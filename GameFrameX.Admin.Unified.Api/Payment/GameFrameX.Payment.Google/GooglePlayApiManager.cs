@@ -30,33 +30,33 @@ public sealed partial class GooglePlayApiManager : IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
         var key = settings.GooglePaymentServiceAccountKey;
-        if (string.IsNullOrWhiteSpace(key))
-            { throw new InvalidOperationException("Google Play 服务账号凭证缺失"); }
+        if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException("Google Play 服务账号凭证缺失");
         var credential = CredentialFactory.FromJson<ServiceAccountCredential>(key)
             .ToGoogleCredential().CreateScoped(AndroidPublisherService.Scope.Androidpublisher);
         _androidPublisherService = new AndroidPublisherService(new BaseClientService.Initializer
         {
             HttpClientInitializer = credential,
-            ApplicationName = "GameFrameX Payment System",
+            ApplicationName = "GameFrameX Payment System"
         });
     }
 
     /// <summary>仅返回已处理且同时匹配渠道订单号和购买令牌的实付总额。</summary>
     public async Task<(decimal Amount, string Currency)?> GetPaidTotalAsync(string packageName, string orderId, string purchaseToken)
     {
-        if (string.IsNullOrWhiteSpace(orderId) || string.IsNullOrWhiteSpace(purchaseToken)) { return null; }
+        if (string.IsNullOrWhiteSpace(orderId) || string.IsNullOrWhiteSpace(purchaseToken)) return null;
         var order = await _androidPublisherService.Orders.Get(packageName, orderId).ExecuteAsync();
         if (order?.State != "PROCESSED" || order.OrderId != orderId || order.PurchaseToken != purchaseToken ||
             order.Total == null || string.IsNullOrWhiteSpace(order.Total.CurrencyCode))
-        {
             return null;
-        }
 
         var amount = (order.Total.Units ?? 0L) + (order.Total.Nanos ?? 0) / 1000000000m;
         return amount > 0 ? (amount, order.Total.CurrencyCode) : null;
     }
 
-    public void Dispose() => _androidPublisherService.Dispose();
+    public void Dispose()
+    {
+        _androidPublisherService.Dispose();
+    }
 
     /// <summary>
     /// 查询应用内购买。Google 接口调用失败时记录错误日志并返回 null，不抛出；须先完成初始化。
@@ -103,7 +103,7 @@ public sealed partial class GooglePlayApiManager : IDisposable
         {
             var acknowledgeRequest = new ProductPurchasesAcknowledgeRequest
             {
-                DeveloperPayload = developerPayload,
+                DeveloperPayload = developerPayload
             };
 
             var request = _androidPublisherService.Purchases.Products.Acknowledge(acknowledgeRequest, packageName, productId, purchaseToken);
@@ -138,9 +138,7 @@ public sealed partial class GooglePlayApiManager : IDisposable
             var purchase = await VerifyPurchaseAsync(packageName, productId, purchaseToken);
 
             if (purchase.ConsumptionState != 1) // 1 表示已消耗
-            {
                 return false;
-            }
 
             return true;
         }
@@ -161,10 +159,7 @@ public sealed partial class GooglePlayApiManager : IDisposable
     /// <returns>有效返回 <c>true</c>；无效或购买信息为 null 返回 <c>false</c> / <c>true</c> when valid; otherwise <c>false</c>, including a null purchase</returns>
     public static bool IsPurchaseValid(ProductPurchase purchase)
     {
-        if (purchase == null)
-        {
-            return false;
-        }
+        if (purchase == null) return false;
 
         // 检查购买状态：0=已购买，1=已取消，2=待处理
         return purchase.PurchaseState == 0;
@@ -180,10 +175,7 @@ public sealed partial class GooglePlayApiManager : IDisposable
     /// <returns>尚未确认返回 <c>true</c>；已确认或购买信息为 null 返回 <c>false</c> / <c>true</c> when not yet acknowledged; otherwise <c>false</c>, including a null purchase</returns>
     public static bool RequiresAcknowledgement(ProductPurchase purchase)
     {
-        if (purchase == null)
-        {
-            return false;
-        }
+        if (purchase == null) return false;
 
         // 确认状态：0=尚未确认，1=已确认
         return purchase.AcknowledgementState == 0;
@@ -199,10 +191,7 @@ public sealed partial class GooglePlayApiManager : IDisposable
     /// <returns>已消耗返回 <c>true</c>；未消耗或购买信息为 null 返回 <c>false</c> / <c>true</c> when consumed; otherwise <c>false</c>, including a null purchase</returns>
     public static bool IsConsumed(ProductPurchase purchase)
     {
-        if (purchase == null)
-        {
-            return false;
-        }
+        if (purchase == null) return false;
 
         // 消耗状态：0=尚未消耗，1=已消耗
         return purchase.ConsumptionState == 1;
