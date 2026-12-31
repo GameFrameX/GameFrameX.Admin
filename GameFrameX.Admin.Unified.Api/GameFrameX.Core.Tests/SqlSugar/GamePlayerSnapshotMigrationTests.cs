@@ -5,6 +5,7 @@ using SqlSugar;
 
 namespace GameFrameX.Core.Tests.SqlSugar;
 
+// TODO(GamePlayerMigration): 随历史快照迁移移除此测试类，保留常规履约摘要验证。
 public sealed class GamePlayerSnapshotMigrationTests
 {
     private const string Snapshot = "{ \"RoleId\":42, \"RewardsItem\":[{\"Id\":7,\"Count\":2}], \"Note\":\"角色 RoleId\", \"nested\":{\"RoleId\":11}}";

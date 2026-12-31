@@ -5,6 +5,7 @@ using SqlSugar;
 
 namespace GameFrameX.Core.SqlSugar;
 
+// TODO(GamePlayerMigration): 所有主库完成版本 1 且旧快照不再写入或恢复后，移除此类及启动调用。保留履约共用的 GamePlayerOrderSnapshotDigest。
 /// <summary>在主库初始化的同一事务中迁移历史订单和运营操作。迁移记录与数据一起提交，避免每次启动扫描全表。</summary>
 public static class GamePlayerSnapshotMigration
 {
@@ -20,6 +21,7 @@ public static class GamePlayerSnapshotMigration
             throw new InvalidOperationException("角色快照迁移必须在初始化事务内执行");
         }
 
+        // TODO(GamePlayerMigration): 所有宿主停用此迁移且回滚窗口结束后，确认无其他版本使用再清理 game_player_schema_migration 表。
         database.Ado.ExecuteCommand(@"CREATE TABLE IF NOT EXISTS game_player_schema_migration
             (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP)");
         if (database.Ado.ExecuteCommand("INSERT INTO game_player_schema_migration (version) VALUES (1) ON CONFLICT DO NOTHING") == 0)

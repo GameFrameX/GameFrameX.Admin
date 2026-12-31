@@ -2,6 +2,7 @@ using SqlSugar;
 
 namespace GameFrameX.Core.SqlSugar;
 
+// TODO(GamePlayerMigration): 所有主库完成表、列和索引升级，且不再支持从旧结构直接升级或恢复后，移除此类及启动调用。
 /// <summary>在主库初始化事务中原地升级角色表。旧名仅作为持久化标识使用，冲突时交由事务回滚。</summary>
 public static class GamePlayerSchemaMigration
 {

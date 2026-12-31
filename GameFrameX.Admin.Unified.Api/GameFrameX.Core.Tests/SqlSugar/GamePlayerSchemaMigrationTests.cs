@@ -6,6 +6,7 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 
 public sealed class GamePlayerSchemaMigrationTests
 {
+    // TODO(GamePlayerMigration): 随表结构迁移移除此用例，菜单授权测试独立保留。
     [Fact]
     public void UpgradePreservesReferencesAndQuotaAcrossRestarts()
     {
@@ -44,6 +45,7 @@ public sealed class GamePlayerSchemaMigrationTests
         }
     }
 
+    // TODO(GamePlayerMigration): 移除菜单旧键映射时，将此用例改为验证新主键与存量授权引用的一致性。
     [Fact]
     public void PublishedMenuAndGrantIdentifiersRemainStable()
     {

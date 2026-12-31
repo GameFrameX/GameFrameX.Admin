@@ -41,10 +41,12 @@ public static class MainDatabaseInitializer
                     db.Ado.BeginTran(IsolationLevel.Serializable);
                     try
                     {
+                        // TODO(GamePlayerMigration): 随旧表结构迁移移除此调用，保留下方 CodeFirst 建表流程。
                         GamePlayerSchemaMigration.Apply(db);
                         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                                      .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
                             { db.CodeFirst.InitTables(type); }
+                        // TODO(GamePlayerMigration): 随历史快照迁移移除此调用，保留后续约束初始化。
                         GamePlayerSnapshotMigration.Apply(db);
                         EnsureAdvertisementRewardKeys(db);
                         InstallIntegrityConstraints(db);
