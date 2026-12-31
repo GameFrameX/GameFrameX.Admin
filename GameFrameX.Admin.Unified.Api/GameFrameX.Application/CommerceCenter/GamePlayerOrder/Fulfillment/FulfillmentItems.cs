@@ -3,8 +3,6 @@ using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Json;
 using SqlSugar;
-using System.Security.Cryptography;
-using System.Text;
 using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
@@ -19,7 +17,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 public static class FulfillmentItems
 {
     /// <summary>规范快照摘要的版本前缀：只有建单入口会写出带此前缀的摘要。</summary>
-    public const string CanonicalDigestPrefix = "v2:";
+    public const string CanonicalDigestPrefix = GamePlayerOrderSnapshotDigest.Prefix;
 
     /// <summary>类型化发放的 <see cref="GamePlayerOrderRewardSnapshot.GrantKind"/> 取值：道具由游戏服按 GrantSpec 规格在目录中定位，快照允许没有 RewardsItem。</summary>
     public const string TypedGrantKind = "typed";
@@ -72,26 +70,19 @@ public static class FulfillmentItems
     /// </summary>
     public static bool IsVerified(GamePlayerOrderEntity order)
     {
-        var expected = order.GrantDigest?.Trim();
-        if (string.IsNullOrWhiteSpace(expected) || !expected.StartsWith(CanonicalDigestPrefix, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(order.Content))
-        {
-            return false;
-        }
-
-        var hex = expected[CanonicalDigestPrefix.Length..];
-        return hex.Length == 64 && hex.All(Uri.IsHexDigit) && string.Equals(Sha256Hex(order.Content), hex, StringComparison.OrdinalIgnoreCase);
+        return GamePlayerOrderSnapshotDigest.IsVerified(order.Content, order.GrantDigest);
     }
 
     /// <summary>规范快照摘要：建单入口对将要原样写入 Content 的规范快照计算，写作 <c>v2:</c> + SHA-256（小写十六进制）。</summary>
     public static string CanonicalDigest(string content)
     {
-        return CanonicalDigestPrefix + Sha256Hex(content);
+        return GamePlayerOrderSnapshotDigest.Compute(content);
     }
 
     /// <summary>摘要的计算口径：对文本按 UTF-8 取 SHA-256，小写十六进制。</summary>
     public static string Sha256Hex(string text)
     {
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+        return GamePlayerOrderSnapshotDigest.Sha256Hex(text);
     }
 
     /// <summary>意图的道具摘要：对账本行道具明细的规范 JSON 取 SHA-256，随发放 / 核对请求发往游戏服并由回执回显；只有回显一致的回执才算与意图匹配。</summary>

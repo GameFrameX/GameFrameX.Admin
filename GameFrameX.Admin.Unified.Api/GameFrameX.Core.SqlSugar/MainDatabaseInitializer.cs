@@ -45,6 +45,7 @@ public static class MainDatabaseInitializer
                         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                                      .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
                             { db.CodeFirst.InitTables(type); }
+                        GamePlayerSnapshotMigration.Apply(db);
                         EnsureAdvertisementRewardKeys(db);
                         InstallIntegrityConstraints(db);
                         ApplicationReferences.Ensure(db);
