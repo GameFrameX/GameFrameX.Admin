@@ -117,9 +117,12 @@ public sealed class GamePlayerOrderContractTests
         Assert.Contains("\"PlayerId\":\"3001\"", wire);
         Assert.Equal(GamePlayerOrderIntentParser.Parse(GamePlayerOrderTestContext.Create(1)),
             GamePlayerOrderIntentParser.Parse(JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(wire, HostJson)!));
-        foreach (var json in new[] { wire.Replace("\"PlayerId\"", "\"playerId\""), wire.Insert(1, "\"PlayerId\":\"3001\",") })
-            { Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(json, HostJson)); }
-        const string old = "{\"playerId\":\"3001\"}";
+        // 固定使用退役字段的原始拼写，验证客户端单独或混合提交旧字段时都会被拒绝。
+        var retiredFieldOnly = wire.Replace("\"PlayerId\"", "\"roleId\"");
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(retiredFieldOnly, HostJson));
+        var bothFields = wire.Insert(1, "\"RoleId\":\"3001\",");
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(bothFields, HostJson));
+        const string old = "{\"roleId\":\"3001\"}";
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderPageRequest>(old, HostJson));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderFulfillmentPageRequest>(old, HostJson));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderQueryRequest>(old, HostJson));
@@ -143,7 +146,7 @@ public sealed class GamePlayerOrderContractTests
         Assert.Equal("PO1", wire.GetProperty("OrderId").GetString());
         Assert.Equal(JsonValueKind.Number, wire.GetProperty("PlayerId").ValueKind);
         Assert.Equal(3001, wire.GetProperty("PlayerId").GetInt64());
-        Assert.False(wire.TryGetProperty("PlayerId", out _));
+        Assert.False(wire.TryGetProperty("RoleId", out _));
         Assert.False(wire.TryGetProperty("Payload", out _));
         Assert.All(wire.EnumerateObject(), property => Assert.True(char.IsUpper(property.Name[0]), property.Name));
         var item = Assert.Single(wire.GetProperty("Items").EnumerateArray());
@@ -164,7 +167,7 @@ public sealed class GamePlayerOrderContractTests
             {
                 var columns = db.MainDb.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToList();
                 Assert.Contains("player_id", columns);
-                Assert.DoesNotContain("player_id", columns);
+                Assert.DoesNotContain("role_id", columns);
                 Assert.DoesNotContain("historical_credit", columns);
                 Assert.DoesNotContain("recharge_evidence", columns);
             }
