@@ -50,33 +50,33 @@
 
 Xsolla专用的验证结果类，实现了 `IPaymentVerifyReceiptResponse` 接口，包含详细的交易信息：
 
-| 属性              | 类型                          | 说明           |
-|-------------------|-------------------------------|----------------|
-| IsSuccess         | bool                          | 验证是否成功   |
-| ProductId        | string                        | 商品编号       |
-| RoleId            | string                        | 角色ID         |
-| OrderId           | string                        | 订单ID         |
-| TransactionId     | string                        | Xsolla交易ID   |
+| 属性                | 类型                            | 说明         |
+|-------------------|-------------------------------|------------|
+| IsSuccess         | bool                          | 验证是否成功     |
+| ProductId         | string                        | 商品编号       |
+| RoleId            | string                        | 角色ID       |
+| OrderId           | string                        | 订单ID       |
+| TransactionId     | string                        | Xsolla交易ID |
 | ExternalId        | string                        | 外部订单ID     |
 | Amount            | decimal                       | 交易金额       |
 | Currency          | string                        | 货币代码       |
 | TransactionStatus | string                        | 交易状态       |
 | TransactionTime   | DateTime                      | 交易时间       |
-| IsSandbox         | bool                          | 是否为沙盒环境 |
+| IsSandbox         | bool                          | 是否为沙盒环境    |
 | UserEmail         | string                        | 用户邮箱       |
-| Items             | List<XsollaVerifyReceiptItem> | 购买的商品列表 |
+| Items             | List<XsollaVerifyReceiptItem> | 购买的商品列表    |
 
 ### XsollaVerifyReceiptItem
 
 商品项详细信息：
 
-| 属性     | 类型    | 说明     |
-|----------|---------|----------|
+| 属性       | 类型      | 说明                               |
+|----------|---------|----------------------------------|
 | Sku      | string  | 商品 sku（镜像 Xsolla 交易商品外部字段，仅边界映射） |
-| Name     | string  | 商品名称 |
-| Quantity | int     | 商品数量 |
-| Price    | decimal | 商品价格 |
-| Currency | string  | 价格货币 |
+| Name     | string  | 商品名称                             |
+| Quantity | int     | 商品数量                             |
+| Price    | decimal | 商品价格                             |
+| Currency | string  | 价格货币                             |
 
 ## 使用方法
 
@@ -151,15 +151,15 @@ else
 
 ### 支持的验证字段
 
-| 字段          | 类型    | 必需 | 说明                   |
-|---------------|---------|------|------------------------|
-| TransactionId | string  | 否   | Xsolla交易ID           |
-| ExternalId    | string  | 否   | 外部订单ID（推荐使用） |
-| UserId        | string  | 否   | 用户ID                 |
-| Amount        | decimal | 否   | 交易金额               |
-| Currency      | string  | 否   | 货币代码               |
-| ProductId    | string  | 否   | 商品编号                |
-| IsSandbox     | bool    | 是   | 是否为沙盒环境         |
+| 字段            | 类型      | 必需 | 说明           |
+|---------------|---------|----|--------------|
+| TransactionId | string  | 否  | Xsolla交易ID   |
+| ExternalId    | string  | 否  | 外部订单ID（推荐使用） |
+| UserId        | string  | 否  | 用户ID         |
+| Amount        | decimal | 否  | 交易金额         |
+| Currency      | string  | 否  | 货币代码         |
+| ProductId     | string  | 否  | 商品编号         |
+| IsSandbox     | bool    | 是  | 是否为沙盒环境      |
 
 > **注意**: TransactionId 和 ExternalId 至少需要提供一个用于查询交易。
 

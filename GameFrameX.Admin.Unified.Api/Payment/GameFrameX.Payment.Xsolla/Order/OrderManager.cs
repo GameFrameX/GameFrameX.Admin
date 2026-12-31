@@ -36,7 +36,7 @@ public class OrderManager : IOrderManager
     public static OrderParamsCreateResponse ParseCreateResponse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        return JsonHelper.DeserializeFromUtf8Bytes<OrderParamsCreateResponse>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationSnakeCaseLower) ?? throw new JsonException("Empty Xsolla order response.");
+        return JsonHelper.DeserializeFromUtf8Bytes<OrderParamsCreateResponse>(Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationSnakeCaseLower) ?? throw new JsonException("Empty Xsolla order response.");
     }
 
     /// <summary>
@@ -223,18 +223,18 @@ public class OrderManager : IOrderManager
     /// </remarks>
     public sealed class OrderParamsCreateItem
     {
-    /// <summary>
-    /// 初始化商品项实例。
-    /// </summary>
-    /// <remarks>
-    /// Initializes a purchased item.
-    /// </remarks>
-    /// <param name="quantity">商品数量 / Item quantity</param>
-    /// <param name="sku">Xsolla 令牌请求体的商品 sku（外部渠道字段 sku，仅边界映射） / External channel item sku</param>
+        /// <summary>
+        /// 初始化商品项实例。
+        /// </summary>
+        /// <remarks>
+        /// Initializes a purchased item.
+        /// </remarks>
+        /// <param name="quantity">商品数量 / Item quantity</param>
+        /// <param name="sku">Xsolla 令牌请求体的商品 sku（外部渠道字段 sku，仅边界映射） / External channel item sku</param>
         public OrderParamsCreateItem(int quantity, string sku)
         {
-            this.Quantity = quantity;
-            this.Sku = sku;
+            Quantity = quantity;
+            Sku = sku;
         }
 
         /// <summary>
@@ -272,6 +272,7 @@ public class OrderManager : IOrderManager
         /// </remarks>
         /// <value>支付令牌 / Payment token</value>
         public string Token { get; set; } = null!;
+
         /// <summary>
         /// 获取或设置 Xsolla 订单 ID。
         /// </summary>
@@ -313,10 +314,7 @@ public class OrderManager : IOrderManager
         var postData = new StringContent(orderParamsCreate.ToString(), Encoding.UTF8, "application/json");
         var request = await httpClient.PostAsync("https://store.xsolla.com/api/v3/project/" + xsollaPayOptionSetting.XsollaPaymentProjectId + "/admin/payment/token", postData);
         var response = await request.Content.ReadAsStringAsync();
-        if (request.IsSuccessStatusCode)
-        {
-            return ParseCreateResponse(response);
-        }
+        if (request.IsSuccessStatusCode) return ParseCreateResponse(response);
 
         throw new Exception(response);
     }
@@ -371,7 +369,7 @@ public class OrderManager : IOrderManager
         var base64String = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{xsollaPayOptionSetting.XsollaPaymentMerchantId}:{xsollaPayOptionSetting.XsollaPaymentApiKey}"));
         httpClient.DefaultRequestHeaders.Add("Authorization", $"Basic {base64String}");
         // 时间按不变文化输出为请求体的 created_date_from / created_date_until，字段名使用 snake_case。
-        var param = new { created_date_from = orderParams.StartTime.ToString(CultureInfo.InvariantCulture), created_date_until = orderParams.EndTime.ToString(CultureInfo.InvariantCulture), limit = orderParams.Limit, offset = orderParams.Offset, };
+        var param = new { created_date_from = orderParams.StartTime.ToString(CultureInfo.InvariantCulture), created_date_until = orderParams.EndTime.ToString(CultureInfo.InvariantCulture), limit = orderParams.Limit, offset = orderParams.Offset };
         var postData = new StringContent(JsonHelper.Serialize(param), Encoding.UTF8, "application/json");
         var request = await httpClient.PostAsync("https://store.xsolla.com/api/v3/project/" + xsollaPayOptionSetting.XsollaPaymentProjectId + "/admin/order/search", postData);
         var response = await request.Content.ReadAsStringAsync();

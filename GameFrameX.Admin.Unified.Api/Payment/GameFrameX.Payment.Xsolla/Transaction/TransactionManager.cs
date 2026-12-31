@@ -4,7 +4,6 @@ using GameFrameX.Foundation.Json;
 // 本项目主要遵循 MIT 许可证和 Apache 许可证（版本 2.0）进行分发和使用。许可证位于源代码树根目录中的 LICENSE 文件。
 // 
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
-
 using System.Text;
 using GameFrameX.Payment.Xsolla.Models;
 using GameFrameX.Payment.Xsolla.Option;
@@ -49,7 +48,7 @@ public class TransactionManager
             {
                 $"external_id={Uri.EscapeDataString(externalId)}",
                 "limit=10", // 限制返回数量
-                "offset=0", // 偏移量
+                "offset=0" // 偏移量
             };
 
             var fullUrl = $"{url}?{string.Join("&", queryParams)}";
@@ -113,15 +112,18 @@ public class TransactionManager
 
                 return transaction;
             }
-            else { if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            {
-                return null; // 交易不存在
-            }
             else
             {
-                var errorContent = await response.Content.ReadAsStringAsync();
-                throw new HttpRequestException($"Xsolla API请求失败: {response.StatusCode}, 内容: {errorContent}");
-            } }
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    return null; // 交易不存在
+                }
+                else
+                {
+                    var errorContent = await response.Content.ReadAsStringAsync();
+                    throw new HttpRequestException($"Xsolla API请求失败: {response.StatusCode}, 内容: {errorContent}");
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -139,10 +141,7 @@ public class TransactionManager
     /// <returns>交易为 <c>null</c> 或状态不是成功状态时返回 <c>false</c>，否则返回 <c>true</c> / <c>false</c> when the transaction is <c>null</c> or its status is not a success status; otherwise <c>true</c></returns>
     public static bool IsTransactionSuccessful(XsollaTransaction transaction)
     {
-        if (transaction == null)
-        {
-            return false;
-        }
+        if (transaction == null) return false;
 
         // Xsolla的成功状态通常为 "done" 或 "paid"
         return transaction.Status.Equals("done", StringComparison.OrdinalIgnoreCase) ||
@@ -159,12 +158,9 @@ public class TransactionManager
     /// <returns>交易为 <c>null</c> 或状态不是最终状态时返回 <c>false</c>，否则返回 <c>true</c> / <c>false</c> when the transaction is <c>null</c> or its status is not a final status; otherwise <c>true</c></returns>
     public static bool IsTransactionCompleted(XsollaTransaction transaction)
     {
-        if (transaction == null)
-        {
-            return false;
-        }
+        if (transaction == null) return false;
 
-        var completedStatuses = new[] { "done", "paid", "canceled", "rejected", "refunded", };
+        var completedStatuses = new[] { "done", "paid", "canceled", "rejected", "refunded" };
         return completedStatuses.Contains(transaction.Status.ToLowerInvariant());
     }
 

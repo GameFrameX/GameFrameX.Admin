@@ -32,10 +32,7 @@ public sealed class XsollaRefundManager : IRefundManager
     /// Gets the payment channel name, fixed to "xsolla".
     /// </remarks>
     /// <value>支付渠道名称 / Payment channel name</value>
-    public string ChannelName
-    {
-        get { return "xsolla"; }
-    }
+    public string ChannelName => "xsolla";
 
     /// <summary>
     /// 是否支持商家主动发起退款。Xsolla 支持，固定为 <c>true</c>。
@@ -44,10 +41,7 @@ public sealed class XsollaRefundManager : IRefundManager
     /// Gets a value indicating whether merchant-initiated refunds are supported. Xsolla supports them, so this is always <c>true</c>.
     /// </remarks>
     /// <value>是否支持商家主动发起退款 / Whether merchant-initiated refunds are supported</value>
-    public bool SupportsProactiveRefund
-    {
-        get { return true; }
-    }
+    public bool SupportsProactiveRefund => true;
 
     /// <summary>
     /// 发起 Xsolla 退款（全额）。
@@ -68,15 +62,9 @@ public sealed class XsollaRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not XsollaPayOptionSetting settings)
-        {
-            return PaymentChannelRefundResponse.Fail("Xsolla 退款配置类型错误");
-        }
+        if (optionSetting is not XsollaPayOptionSetting settings) return PaymentChannelRefundResponse.Fail("Xsolla 退款配置类型错误");
 
-        if (string.IsNullOrWhiteSpace(context.TransactionId))
-        {
-            return PaymentChannelRefundResponse.Fail("Xsolla 退款失败：渠道交易号（transactionId）为空");
-        }
+        if (string.IsNullOrWhiteSpace(context.TransactionId)) return PaymentChannelRefundResponse.Fail("Xsolla 退款失败：渠道交易号（transactionId）为空");
 
         var request = new HttpRequestMessage(HttpMethod.Put, $"https://api.xsolla.com/merchant/v2/merchants/{settings.XsollaPaymentMerchantId}/reports/transactions/{context.TransactionId}/refund");
         AddBasicAuthorization(request, settings);
@@ -85,10 +73,7 @@ public sealed class XsollaRefundManager : IRefundManager
         using (var response = await httpClient.SendAsync(request))
         {
             var body = await response.Content.ReadAsStringAsync();
-            if (!response.IsSuccessStatusCode)
-            {
-                return PaymentChannelRefundResponse.Fail($"Xsolla 退款接口返回失败：HTTP {(int)response.StatusCode}, transactionId={context.TransactionId}, response={body}", body);
-            }
+            if (!response.IsSuccessStatusCode) return PaymentChannelRefundResponse.Fail($"Xsolla 退款接口返回失败：HTTP {(int)response.StatusCode}, transactionId={context.TransactionId}, response={body}", body);
 
             return PaymentChannelRefundResponse.Success(context.TransactionId, body);
         }
@@ -114,19 +99,13 @@ public sealed class XsollaRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not XsollaPayOptionSetting settings)
-        {
-            return PaymentChannelRefundQueryResponse.Fail("Xsolla 退款查询配置类型错误");
-        }
+        if (optionSetting is not XsollaPayOptionSetting settings) return PaymentChannelRefundQueryResponse.Fail("Xsolla 退款查询配置类型错误");
 
-        if (string.IsNullOrWhiteSpace(context.TransactionId))
-        {
-            return PaymentChannelRefundQueryResponse.Fail("Xsolla 退款查询失败：渠道交易号（transactionId）为空");
-        }
+        if (string.IsNullOrWhiteSpace(context.TransactionId)) return PaymentChannelRefundQueryResponse.Fail("Xsolla 退款查询失败：渠道交易号（transactionId）为空");
 
         var findRequest = new Search.FindRequest
         {
-            TransactionId = context.TransactionId,
+            TransactionId = context.TransactionId
         };
         var raw = await Search.FindAsync(httpClient, findRequest, settings);
 
@@ -134,17 +113,11 @@ public sealed class XsollaRefundManager : IRefundManager
         {
             using (var document = JsonDocument.Parse(raw))
             {
-                if (document.RootElement.ValueKind != JsonValueKind.Array)
-                {
-                    return PaymentChannelRefundQueryResponse.Fail($"Xsolla 退款查询返回非预期结构：{raw}", raw);
-                }
+                if (document.RootElement.ValueKind != JsonValueKind.Array) return PaymentChannelRefundQueryResponse.Fail($"Xsolla 退款查询返回非预期结构：{raw}", raw);
 
                 foreach (var element in document.RootElement.EnumerateArray())
                 {
-                    if (!element.TryGetProperty(XsollaRefundFields.Status, out var statusElement))
-                    {
-                        continue;
-                    }
+                    if (!element.TryGetProperty(XsollaRefundFields.Status, out var statusElement)) continue;
 
                     var status = statusElement.GetString();
                     return PaymentChannelRefundQueryResponse.Success(MapStatus(status), raw);

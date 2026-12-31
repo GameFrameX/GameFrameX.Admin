@@ -183,70 +183,31 @@ public static class Search
         // 日期按 yyyy-MM-dd 拼接且不做转义；为 default 或空的字段不会出现在查询串中。
         var queryParams = new StringBuilder();
 
-        if (findParams.DatetimeFrom != default)
-        {
-            queryParams.Append($"datetime_from={findParams.DatetimeFrom:yyyy-MM-dd}&");
-        }
+        if (findParams.DatetimeFrom != default) queryParams.Append($"datetime_from={findParams.DatetimeFrom:yyyy-MM-dd}&");
 
-        if (findParams.DatetimeTo != default)
-        {
-            queryParams.Append($"datetime_to={findParams.DatetimeTo:yyyy-MM-dd}&");
-        }
+        if (findParams.DatetimeTo != default) queryParams.Append($"datetime_to={findParams.DatetimeTo:yyyy-MM-dd}&");
 
-        if (!string.IsNullOrEmpty(findParams.TransactionId))
-        {
-            queryParams.Append($"transaction_id={findParams.TransactionId}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.TransactionId)) queryParams.Append($"transaction_id={findParams.TransactionId}&");
 
-        if (!string.IsNullOrEmpty(findParams.Type))
-        {
-            queryParams.Append($"type={findParams.Type}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.Type)) queryParams.Append($"type={findParams.Type}&");
 
-        if (!string.IsNullOrEmpty(findParams.Phone))
-        {
-            queryParams.Append($"phone={Uri.EscapeDataString(findParams.Phone)}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.Phone)) queryParams.Append($"phone={Uri.EscapeDataString(findParams.Phone)}&");
 
-        if (!string.IsNullOrEmpty(findParams.UserId))
-        {
-            queryParams.Append($"user_id={Uri.EscapeDataString(findParams.UserId)}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.UserId)) queryParams.Append($"user_id={Uri.EscapeDataString(findParams.UserId)}&");
 
-        if (!string.IsNullOrEmpty(findParams.UserName))
-        {
-            queryParams.Append($"user_name={Uri.EscapeDataString(findParams.UserName)}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.UserName)) queryParams.Append($"user_name={Uri.EscapeDataString(findParams.UserName)}&");
 
-        if (!string.IsNullOrEmpty(findParams.UserCustom))
-        {
-            queryParams.Append($"user_custom={Uri.EscapeDataString(findParams.UserCustom)}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.UserCustom)) queryParams.Append($"user_custom={Uri.EscapeDataString(findParams.UserCustom)}&");
 
-        if (!string.IsNullOrEmpty(findParams.Email))
-        {
-            queryParams.Append($"email={Uri.EscapeDataString(findParams.Email)}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.Email)) queryParams.Append($"email={Uri.EscapeDataString(findParams.Email)}&");
 
-        if (!string.IsNullOrEmpty(findParams.ExternalId))
-        {
-            queryParams.Append($"external_id={Uri.EscapeDataString(findParams.ExternalId)}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.ExternalId)) queryParams.Append($"external_id={Uri.EscapeDataString(findParams.ExternalId)}&");
 
-        if (findParams.Offset != default)
-        {
-            queryParams.Append($"offset={findParams.Offset}&");
-        }
+        if (findParams.Offset != default) queryParams.Append($"offset={findParams.Offset}&");
 
-        if (findParams.Limit != default)
-        {
-            queryParams.Append($"limit={findParams.Limit}&");
-        }
+        if (findParams.Limit != default) queryParams.Append($"limit={findParams.Limit}&");
 
-        if (!string.IsNullOrEmpty(findParams.Status))
-        {
-            queryParams.Append($"status={findParams.Status}&");
-        }
+        if (!string.IsNullOrEmpty(findParams.Status)) queryParams.Append($"status={findParams.Status}&");
 
         // 移除最后一个&符号
         var finalQueryString = queryParams.ToString().TrimEnd('&');
