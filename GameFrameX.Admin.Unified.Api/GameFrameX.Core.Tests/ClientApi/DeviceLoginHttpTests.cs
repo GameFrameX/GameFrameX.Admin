@@ -313,7 +313,7 @@ public sealed class DeviceLoginHttpTests
         }
     }
 
-    private static TestServer CreateServer(ClientApiTestDb db)
+    internal static TestServer CreateServer(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserEmailEntity), typeof(SessionKeyEntity), typeof(GameLoginIdentityEntity));
         db.InitBusinessTables(typeof(GameAppPackageEntity));
@@ -334,6 +334,7 @@ public sealed class DeviceLoginHttpTests
             services.AddSingleton<IGameAppRiskEnforcementModeResolver, EnforceSignatures>();
             services.AddSingleton<GameFrameX.Client.Api.Services.Email.IEmailSender>(new ClientApiUserEmailEndpointTests.RecordingEmailSender());
             services.AddMainDatabase(db.MainDb);
+            services.AddScoped<ApplicationRuntimeResolver>();
             services.AddSingleton(new ApplicationPlayerProfileService(db.MainDb));
             services.AddScoped<IGameLoginProvider, BindingLoginProvider>();
             services.AddScoped<IGameLoginProvider, PasswordLoginProvider>();
@@ -391,7 +392,7 @@ public sealed class DeviceLoginHttpTests
         return await SendSignedAsync(client, applicationId, path, body, bearer);
     }
 
-    private static async Task<HttpResponseMessage> SendSignedAsync(HttpClient client, long applicationId,
+    internal static async Task<HttpResponseMessage> SendSignedAsync(HttpClient client, long applicationId,
         string path, string body, string bearer = "")
     {
         var kid = "player-test-" + applicationId;

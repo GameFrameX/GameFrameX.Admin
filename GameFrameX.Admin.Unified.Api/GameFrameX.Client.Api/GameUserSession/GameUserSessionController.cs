@@ -66,11 +66,8 @@ public class GameUserSessionController : BaseController
     public async Task<HttpJsonResultData<GameUserSessionLoginResponse>> Login([FromBody] GameUserSessionLoginRequest request)
     {
         var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_userRepository.Context).RequireAsync(HttpContext);
-        var authorization = Request.Headers.Authorization.ToString();
-        var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? authorization[7..] : string.Empty;
-        var identity = await HttpContext.RequestServices.GetRequiredService<GameFrameX.Client.Api.Services.Auth.ClientApiTokenIssuer>().ValidateAsync(token);
-        if (!identity.IsValid || identity.UserId != request.UserId || (identity.ApplicationId != 0 && identity.ApplicationId != applicationId))
-            { throw new BadHttpRequestException("授权无效", 403); }
+        await GameFrameX.Client.Api.Services.Auth.PlayerSession.RequireIdentityAsync(HttpContext, applicationId,
+            request.UserId, allowLegacyToken: true);
         // 已注销账号保留旧协议拒绝码，不签发会话、不创建应用档案。
         var user = await _userRepository.GetFirstAsync(x => x.Id == request.UserId);
         if (user != null && user.Status == GameUserStatus.Deleted)

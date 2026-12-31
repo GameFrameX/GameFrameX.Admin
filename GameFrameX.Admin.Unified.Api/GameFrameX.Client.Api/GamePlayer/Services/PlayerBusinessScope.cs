@@ -12,19 +12,8 @@ internal static class PlayerBusinessScope
         var context = controller.HttpContext;
         var services = context.RequestServices;
         var applicationId = await services.GetRequiredService<ApplicationRuntimeResolver>().RequireAsync(context, areaId: areaId);
-        if (string.IsNullOrWhiteSpace(accessToken))
-        {
-            var authorization = context.Request.Headers.Authorization.ToString();
-            if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-                { throw new BadHttpRequestException("缺少玩家身份凭证", StatusCodes.Status403Forbidden); }
-            accessToken = authorization[7..].Trim();
-        }
-
-        var identity = validatedIdentity ?? await services.GetRequiredService<ClientApiTokenIssuer>().ValidateAsync(accessToken);
-        // 旧令牌只证明全局身份，应用仍必须由唯一有效的验签凭证确定。
-        if (!identity.IsValid || (userId.HasValue && identity.UserId != userId.Value) ||
-            (identity.ApplicationId > 0 && identity.ApplicationId != applicationId))
-            { throw new BadHttpRequestException("玩家身份或应用不一致", StatusCodes.Status403Forbidden); }
+        var identity = await PlayerSession.RequireIdentityAsync(context, applicationId, userId, accessToken,
+            allowLegacyToken: true, validatedIdentity: validatedIdentity);
         await services.GetRequiredService<ApplicationPlayerProfileService>().EnsureAsync(applicationId, identity.UserId);
         return applicationId;
     }

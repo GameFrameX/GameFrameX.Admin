@@ -65,21 +65,6 @@ internal static class PaymentPackageScope
     }
 
     /// <summary>
-    /// 核对不带玩家会话的请求（登录、商城列表）：分包必须属于已验签应用。
-    /// </summary>
-    /// <remarks>
-    /// Validates requests without a player session (login, shop listing): the package must belong to the verified-signature application.
-    /// </remarks>
-    /// <param name="database">主库连接 / Main database connection</param>
-    /// <param name="context">当前 HTTP 上下文，可为 null / Current HTTP context, may be null</param>
-    /// <param name="packageId">请求体声明的分包 / Package declared in the request body</param>
-    /// <returns>分包属于已验签应用时为 <c>true</c>；否则为 <c>false</c> / <c>true</c> when the package belongs to the verified application; otherwise <c>false</c></returns>
-    internal static async Task<bool> IsApplicationPackageAsync(ISqlSugarClient database, HttpContext? context, long packageId)
-    {
-        return context != null && await RequireApplicationAsync(database, context, packageId) != null;
-    }
-
-    /// <summary>
     /// 核对带玩家会话的支付与准支付请求：分包属于已验签应用（含区服归属），Bearer 令牌有效且属于该应用，
     /// 并且令牌对应的会话已绑定同一分包。
     /// </summary>
@@ -103,19 +88,7 @@ internal static class PaymentPackageScope
             return null;
         }
 
-        var authorization = context.Request.Headers.Authorization.ToString();
-        if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new BadHttpRequestException("缺少玩家身份凭证", StatusCodes.Status403Forbidden);
-        }
-
-        // 旧令牌只证明全局身份，应用仍必须由唯一有效的验签凭证确定。
-        var identity = await context.RequestServices.GetRequiredService<ClientApiTokenIssuer>().ValidateAsync(authorization[7..].Trim());
-        if (!identity.IsValid || (identity.ApplicationId > 0 && identity.ApplicationId != applicationId.Value))
-        {
-            throw new BadHttpRequestException("玩家身份或应用不一致", StatusCodes.Status403Forbidden);
-        }
-
+        var identity = await PlayerSession.RequireIdentityAsync(context, applicationId.Value, allowLegacyToken: true);
         return await IsSessionPackageAsync(database, identity, applicationId.Value, packageId) ? new Caller(applicationId.Value, identity) : null;
     }
 

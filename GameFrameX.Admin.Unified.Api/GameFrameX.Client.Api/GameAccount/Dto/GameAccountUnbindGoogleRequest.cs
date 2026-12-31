@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Services.Auth;
 using System.ComponentModel.DataAnnotations;
 
 namespace GameFrameX.Client.Api.GameAccount.Dto;
@@ -5,7 +6,7 @@ namespace GameFrameX.Client.Api.GameAccount.Dto;
 /// <summary>
 /// 谷歌账号解绑输入参数
 /// </summary>
-public class GameAccountUnbindGoogleRequest
+public class GameAccountUnbindGoogleRequest : IPlayerIdentityRequest
 {
     /// <summary>
     /// 用户ID

@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Services.Auth;
 using System.ComponentModel.DataAnnotations;
 
 namespace GameFrameX.Client.Api.GameAccount.Dto;
@@ -5,7 +6,7 @@ namespace GameFrameX.Client.Api.GameAccount.Dto;
 /// <summary>
 /// 绑定手机号输入参数（D-29：手机号为可解绑绑定项，AccessToken 鉴权）
 /// </summary>
-public class GameAccountBindPhoneRequest
+public class GameAccountBindPhoneRequest : IPlayerAccessTokenRequest
 {
     /// <summary>
     /// 用户ID

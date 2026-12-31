@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Services.Auth;
 using System.ComponentModel.DataAnnotations;
 
 namespace GameFrameX.Client.Api.GameAccount.Dto;
@@ -5,7 +6,7 @@ namespace GameFrameX.Client.Api.GameAccount.Dto;
 /// <summary>
 /// QQ账号解绑输入参数
 /// </summary>
-public class GameAccountUnbindQQRequest
+public class GameAccountUnbindQQRequest : IPlayerIdentityRequest
 {
     /// <summary>
     /// 用户ID

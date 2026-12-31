@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Services.Auth;
 using System.ComponentModel.DataAnnotations;
 
 namespace GameFrameX.Client.Api.GameAccount.Dto;
@@ -5,7 +6,7 @@ namespace GameFrameX.Client.Api.GameAccount.Dto;
 /// <summary>
 /// WeChat账号绑定输入参数
 /// </summary>
-public sealed class GameAccountBindWeChatRequest
+public sealed class GameAccountBindWeChatRequest : IPlayerIdentityRequest
 {
     /// <summary>
     /// 用户ID

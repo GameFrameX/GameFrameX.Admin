@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.GameAccount.Dto;
@@ -63,23 +66,19 @@ public sealed class ClientApiAccountEndpointTests
     public async Task GameUser_Get_RejectsAccessTokenFromAnotherUser()
     {
         using (var db = new ClientApiTestDb())
+        using (var server = DeviceLoginHttpTests.CreateServer(db))
+        using (var client = server.CreateClient())
         {
             var tokenUser = db.SeedUser(1001, "guest-token");
             db.SeedUser(1002, "guest-target");
-            var issuer = CreateTokenIssuer();
-            var token = await issuer.IssueAsync(tokenUser, "Guest");
-            var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.Get));
+            var issuer = server.Services.GetRequiredService<ClientApiTokenIssuer>();
+            var token = await issuer.IssueAsync(tokenUser, "Guest", db.TestApplication.Id);
 
-            var result = await controller.Get(new GameAccountQueryByIdRequest
+            _ = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.Get), new GameAccountQueryByIdRequest
             {
                 Id = 1002,
                 AccessToken = token.Token,
-            });
-
-            var root = ClientApiResultReader.Read(result);
-            Assert.Equal((int)AuthErrorCode.AuthorizeInvalid, ClientApiResultReader.Code(root));
-            Assert.Equal("授权无效", ClientApiResultReader.Message(root));
+            }, HttpStatusCode.Forbidden);
         }
     }
 
@@ -87,23 +86,22 @@ public sealed class ClientApiAccountEndpointTests
     public async Task GameUser_LogOff_WithValidTokenMarksAccountDeleting()
     {
         using (var db = new ClientApiTestDb())
+        using (var server = DeviceLoginHttpTests.CreateServer(db))
+        using (var client = server.CreateClient())
         {
             var user = db.SeedUser(1001, "guest-c108");
-            var issuer = CreateTokenIssuer();
-            var token = await issuer.IssueAsync(user, "Guest");
-            var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.LogOff));
+            var issuer = server.Services.GetRequiredService<ClientApiTokenIssuer>();
+            var token = await issuer.IssueAsync(user, "Guest", db.TestApplication.Id);
 
-            var result = await controller.LogOff(new GameAccountLogOffRequest
+            var result = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.LogOff), new GameAccountLogOffRequest
             {
                 Id = user.Id,
                 AccessToken = token.Token,
             });
 
-            var root = ClientApiResultReader.Read(result);
             var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == user.Id);
-            Assert.Equal(0, ClientApiResultReader.Code(root));
-            Assert.Empty(ClientApiResultReader.Data(root).EnumerateObject());
+            Assert.Equal(0, ClientApiResultReader.Code(result));
+            Assert.Empty(ClientApiResultReader.Data(result).EnumerateObject());
             Assert.Equal(GameUserStatus.Deleted, saved.Status);
             Assert.NotNull(saved.DeletedTime);
         }
@@ -113,23 +111,22 @@ public sealed class ClientApiAccountEndpointTests
     public async Task GameUser_BindPhone_WithValidTokenBindsAndPersists()
     {
         using (var db = new ClientApiTestDb())
+        using (var server = DeviceLoginHttpTests.CreateServer(db))
+        using (var client = server.CreateClient())
         {
             var user = db.SeedUser(1001, "guest-c108");
-            var issuer = CreateTokenIssuer();
-            var token = await issuer.IssueAsync(user, "Guest");
-            var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.BindPhone));
+            var issuer = server.Services.GetRequiredService<ClientApiTokenIssuer>();
+            var token = await issuer.IssueAsync(user, "Guest", db.TestApplication.Id);
 
-            var result = await controller.BindPhone(new GameAccountBindPhoneRequest
+            var result = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.BindPhone), new GameAccountBindPhoneRequest
             {
                 UserId = user.Id,
                 Phone = "13800138000",
                 AccessToken = token.Token,
             });
 
-            var root = ClientApiResultReader.Read(result);
             var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == user.Id);
-            Assert.Equal(0, ClientApiResultReader.Code(root));
+            Assert.Equal(0, ClientApiResultReader.Code(result));
             Assert.Equal("13800138000", saved.Phone);
         }
     }
@@ -138,28 +135,28 @@ public sealed class ClientApiAccountEndpointTests
     public async Task GameUser_Unbind_PhoneAndEmail_ClearBoundFields()
     {
         using (var db = new ClientApiTestDb())
+        using (var server = DeviceLoginHttpTests.CreateServer(db))
+        using (var client = server.CreateClient())
         {
             var user = db.SeedUser(2001, "player@example.test", "right-password", email: "player@example.test");
-            var issuer = CreateTokenIssuer();
-            var token = await issuer.IssueAsync(user, "Guest");
-            var controller = CreateController(db, issuer);
-            ClientIdentityTestContext.Attach(db, controller, nameof(GameAccountController.BindPhone));
+            var issuer = server.Services.GetRequiredService<ClientApiTokenIssuer>();
+            var token = await issuer.IssueAsync(user, "Guest", db.TestApplication.Id);
 
-            var bindResult = await controller.BindPhone(new GameAccountBindPhoneRequest
+            var bindResult = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.BindPhone), new GameAccountBindPhoneRequest
             {
                 UserId = user.Id,
                 Phone = "13800138000",
                 AccessToken = token.Token,
             });
-            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(bindResult)));
+            Assert.Equal(0, ClientApiResultReader.Code(bindResult));
 
-            var unbindPhone = await controller.Unbind(new GameAccountUnbindRequest
+            var unbindPhone = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.Unbind), new GameAccountUnbindRequest
             {
                 Id = user.Id,
                 Type = "phone",
                 AccessToken = token.Token,
             });
-            var unbindEmail = await controller.Unbind(new GameAccountUnbindRequest
+            var unbindEmail = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.Unbind), new GameAccountUnbindRequest
             {
                 Id = user.Id,
                 Type = "email",
@@ -167,11 +164,113 @@ public sealed class ClientApiAccountEndpointTests
             });
 
             var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == user.Id);
-            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(unbindPhone)));
-            Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(unbindEmail)));
+            Assert.Equal(0, ClientApiResultReader.Code(unbindPhone));
+            Assert.Equal(0, ClientApiResultReader.Code(unbindEmail));
             Assert.Null(saved.Phone);
             Assert.Null(saved.Email);
             Assert.Null(saved.EmailPassword);
+        }
+    }
+
+    private static async Task<JsonElement> SendAccountAsync(HttpClient client, long applicationId, string action,
+        object request, HttpStatusCode expected = HttpStatusCode.OK, string bearer = "")
+    {
+        using (var response = await DeviceLoginHttpTests.SendSignedAsync(client, applicationId,
+            "/api/GameAccount/" + action, JsonSerializer.Serialize(request), bearer))
+        {
+            Assert.Equal(expected, response.StatusCode);
+            using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+            {
+                return document.RootElement.Clone();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task PlatformBindingsRoundTripIndependentlyWithBearerSession()
+    {
+        using (var database = new ClientApiTestDb())
+        using (var server = DeviceLoginHttpTests.CreateServer(database))
+        using (var client = server.CreateClient())
+        {
+            var applicationId = database.TestApplication.Id;
+            var owner = database.SeedUser(1001, "platform-owner");
+            var issuer = server.Services.GetRequiredService<ClientApiTokenIssuer>();
+            var token = await issuer.IssueAsync(owner, "Guest", applicationId);
+            async Task VerifyAsync(string bind, object bindRequest, string unbind, object unbindRequest,
+                Func<GameUserEntity, string?> readBinding)
+            {
+                var result = await SendAccountAsync(client, applicationId, bind, bindRequest, bearer: "Bearer " + token.Token);
+                Assert.Equal(0, ClientApiResultReader.Code(result));
+                Assert.Equal("platform-identifier", readBinding(await database.MainDb.Queryable<GameUserEntity>().InSingleAsync(owner.Id)));
+                if (unbindRequest is GameAccountUnbindAppleRequest apple)
+                {
+                    apple.Password = "wrong-password";
+                    var denied = await SendAccountAsync(client, applicationId, unbind, apple, bearer: "Bearer " + token.Token);
+                    Assert.Equal((int)AccountErrorCode.AccountOrPasswordError, ClientApiResultReader.Code(denied));
+                    apple.Password = string.Empty;
+                }
+                result = await SendAccountAsync(client, applicationId, unbind, unbindRequest, bearer: "Bearer " + token.Token);
+                Assert.Equal(0, ClientApiResultReader.Code(result));
+                Assert.Null(readBinding(await database.MainDb.Queryable<GameUserEntity>().InSingleAsync(owner.Id)));
+            }
+
+            var rejected = await SendAccountAsync(client, applicationId, nameof(GameAccountController.BindAppleGameUser),
+                new GameAccountBindAppleRequest { UserId = owner.Id, AppleId = "known" }, bearer: "Bearer " + token.Token);
+            Assert.Equal((int)AccountErrorCode.AccountAppleIdByOtherUser, ClientApiResultReader.Code(rejected));
+            await VerifyAsync(nameof(GameAccountController.BindAppleGameUser),
+                new GameAccountBindAppleRequest { UserId = owner.Id, AppleId = "platform-identifier" },
+                nameof(GameAccountController.UnbindAppleGameUser),
+                new GameAccountUnbindAppleRequest { UserId = owner.Id }, account => account.AppleId);
+            await VerifyAsync(nameof(GameAccountController.BindGoogleGameUser),
+                new GameAccountBindGoogleRequest { UserId = owner.Id, GoogleId = "platform-identifier" },
+                nameof(GameAccountController.UnbindGoogleGameUser),
+                new GameAccountUnbindGoogleRequest { UserId = owner.Id }, account => account.GoogleId);
+            await VerifyAsync(nameof(GameAccountController.BindFacebook),
+                new GameAccountBindFacebookRequest { UserId = owner.Id, FacebookId = "platform-identifier" },
+                nameof(GameAccountController.UnbindFacebookGameUser),
+                new GameAccountUnbindFacebookRequest { UserId = owner.Id }, account => account.FacebookId);
+            await VerifyAsync(nameof(GameAccountController.BindQQ),
+                new GameAccountBindQQRequest { UserId = owner.Id, QQId = "platform-identifier" },
+                nameof(GameAccountController.UnbindQQGameUser),
+                new GameAccountUnbindQQRequest { UserId = owner.Id }, account => account.QqId);
+            await VerifyAsync(nameof(GameAccountController.BindWeChat),
+                new GameAccountBindWeChatRequest { UserId = owner.Id, WeChatId = "platform-identifier" },
+                nameof(GameAccountController.UnbindWeChatGameUser),
+                new GameAccountUnbindWeChatRequest { UserId = owner.Id }, account => account.WeChatId);
+        }
+    }
+
+    [Fact]
+    public async Task AccountChangesRejectForeignPlayersAndApplicationsBeforeWriting()
+    {
+        using (var database = new ClientApiTestDb())
+        using (var server = DeviceLoginHttpTests.CreateServer(database))
+        using (var client = server.CreateClient())
+        {
+            var applicationId = database.TestApplication.Id;
+            var owner = database.SeedUser(1001, "owner", email: "owner@example.test");
+            var other = database.SeedUser(1002, "other", email: "other@example.test");
+            var issuer = server.Services.GetRequiredService<ClientApiTokenIssuer>();
+            var token = await issuer.IssueAsync(owner, "Email", applicationId);
+            var foreign = await issuer.IssueAsync(owner, "Email", applicationId + 1);
+            var legacy = await issuer.IssueAsync(owner, "Email");
+            var bearer = "Bearer " + token.Token;
+            foreach (var credential in new[] { "", "Bearer invalid", "Bearer " + foreign.Token, "Bearer " + legacy.Token })
+            {
+                await SendAccountAsync(client, applicationId, nameof(GameAccountController.ReActive),
+                    new GameAccountReactivateRequest { Id = owner.Id }, HttpStatusCode.Forbidden, credential);
+            }
+            await SendAccountAsync(client, applicationId, nameof(GameAccountController.BindPhone),
+                new GameAccountBindPhoneRequest { UserId = other.Id, Phone = "13800138000", AccessToken = token.Token },
+                HttpStatusCode.Forbidden);
+            await SendAccountAsync(client, applicationId, nameof(GameAccountController.LogOff),
+                new GameAccountLogOffRequest { Id = owner.Id, AccessToken = foreign.Token }, HttpStatusCode.Forbidden, bearer);
+            await SendAccountAsync(client, applicationId, nameof(GameAccountController.EmailReset),
+                new GameAccountResetPasswordRequest { UserName = other.Email!, Code = "123456", Password = "new-password" },
+                HttpStatusCode.Forbidden, bearer);
+            Assert.Equal(GameUserStatus.Active, (await database.MainDb.Queryable<GameUserEntity>().InSingleAsync(owner.Id)).Status);
+            Assert.True(string.IsNullOrEmpty((await database.MainDb.Queryable<GameUserEntity>().InSingleAsync(other.Id)).Phone));
         }
     }
 
@@ -203,12 +302,12 @@ public sealed class ClientApiAccountEndpointTests
         }
     }
 
-    private static GameAccountController CreateController(ClientApiTestDb db, ClientApiTokenIssuer? issuer = null)
+    private static GameAccountController CreateController(ClientApiTestDb db)
     {
         db.InitBusinessTables(typeof(GameUserEntity), typeof(GameUserEmailEntity), typeof(SessionKeyEntity));
         return new GameAccountController(
             db.Repository<GameUserEntity>(),
-            issuer ?? CreateTokenIssuer(),
+            CreateTokenIssuer(),
             new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()),
             db.Repository<GameUserEmailEntity>(),
             new GameUserPasswordService());
