@@ -3,6 +3,7 @@ namespace GameFrameX.Client.Api.GameWebShop;
 /// <summary>固定字段契约，保留原始大小写与拼写。</summary>
 internal static class WebShopPaymentFields
 {
+    // 商城支付协议要求保留此键，清理历史迁移时不得随同删除。
     /// <summary>固定键 <c>RoleId</c>。</summary>
     internal const string PlayerIdentifier = "RoleId";
     /// <summary>固定键 <c>AreaId</c>。</summary>
