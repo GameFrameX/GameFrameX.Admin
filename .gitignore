@@ -25,3 +25,4 @@ node_modules/
 /postgres-data
 gfx-doc
 **/__pycache__
+*.xlsx
