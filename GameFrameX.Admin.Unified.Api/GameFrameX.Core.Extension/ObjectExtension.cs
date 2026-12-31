@@ -114,10 +114,7 @@ public static partial class ObjectExtension
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(str))
-            {
-                return DateTime.MinValue;
-            }
+            if (string.IsNullOrWhiteSpace(str)) return DateTime.MinValue;
 
             if (str.Contains('-') || str.Contains('/'))
             {
@@ -167,10 +164,7 @@ public static partial class ObjectExtension
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(str))
-            {
-                return defaultValue.GetValueOrDefault();
-            }
+            if (string.IsNullOrWhiteSpace(str)) return defaultValue.GetValueOrDefault();
 
             if (str.Contains('-') || str.Contains('/'))
             {

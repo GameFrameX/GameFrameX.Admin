@@ -16,7 +16,7 @@ public static class EnumExtension
     public static string? GetDescription(this object value)
     {
         return value.GetType().GetMember(value.ToString() ?? string.Empty).FirstOrDefault()
-                    ?.GetCustomAttribute<DescriptionAttribute>()?.Description;
+            ?.GetCustomAttribute<DescriptionAttribute>()?.Description;
     }
 
     /// <summary>
@@ -26,21 +26,18 @@ public static class EnumExtension
     /// <returns></returns>
     public static List<EnumItem> EnumToList(this Type type)
     {
-        if (!type.IsEnum)
-        {
-            throw new ArgumentException("Type '" + type.Name + "' is not an enum.");
-        }
+        if (!type.IsEnum) throw new ArgumentException("Type '" + type.Name + "' is not an enum.");
 
-        var arr = System.Enum.GetNames(type);
+        var arr = Enum.GetNames(type);
         return arr.Select(sl =>
         {
-            var item = System.Enum.Parse(type, sl);
+            var item = Enum.Parse(type, sl);
             var name = item.ToString() ?? string.Empty;
             return new EnumItem
             {
                 Name = name,
                 Describe = item.GetDescription() ?? name,
-                Value = item.GetHashCode(),
+                Value = item.GetHashCode()
             };
         }).ToList();
     }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+
 // [Upgrade] 历史框架.RemoteRequest 已移除，改用 HttpClient
 // using 历史框架.RemoteRequest.Extensions;
 
@@ -22,8 +23,8 @@ public class ShellUtil
                 Arguments = $"-c \"{escapedArgs}\"",
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
-                CreateNoWindow = true,
-            },
+                CreateNoWindow = true
+            }
         };
         process.Start();
         var result = process.StandardOutput.ReadToEnd();
@@ -49,10 +50,7 @@ public class ShellUtil
 
         using (var process = Process.Start(info))
         {
-            if (process == null)
-            {
-                return output;
-            }
+            if (process == null) return output;
 
             output = process.StandardOutput.ReadToEnd();
         }

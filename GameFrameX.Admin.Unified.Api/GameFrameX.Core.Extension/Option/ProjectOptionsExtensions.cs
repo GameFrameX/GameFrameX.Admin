@@ -14,8 +14,8 @@ public static class ProjectOptionsExtensions
         where TOptions : class
     {
         var sectionName = typeof(TOptions).GetCustomAttributes(typeof(OptionsSettingsAttribute), false)
-                                          .OfType<OptionsSettingsAttribute>()
-                                          .FirstOrDefault()?.Path
+                              .OfType<OptionsSettingsAttribute>()
+                              .FirstOrDefault()?.Path
                           ?? typeof(TOptions).Name;
         services.AddOptions<TOptions>().BindConfiguration(sectionName);
         return services;

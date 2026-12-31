@@ -19,19 +19,19 @@ public static class JsonSerializerOptionsProvider
     /// <summary>腾讯云 SES 使用严格下划线命名，保留 null 和数字枚举。</summary>
     public static readonly JsonSerializerOptions PlainSnakeCaseLower = MakeReadOnly(new JsonSerializerOptions
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     });
 
     /// <summary>Xsolla 交易查询使用下划线命名，并接受大小写不同的响应字段。</summary>
     public static readonly JsonSerializerOptions PlainSnakeCaseLowerCaseInsensitive = MakeReadOnly(new JsonSerializerOptions(PlainSnakeCaseLower)
     {
-        PropertyNameCaseInsensitive = true,
+        PropertyNameCaseInsensitive = true
     });
 
     /// <summary>Apple JWS 头只匹配小驼峰字段，不启用 Web 或 Foundation 的宽松读取。</summary>
     public static readonly JsonSerializerOptions PlainCamelCase = MakeReadOnly(new JsonSerializerOptions
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     });
 
     /// <summary>登录凭证拒绝未知字段和重复键，限制嵌套深度。</summary>
@@ -39,7 +39,7 @@ public static class JsonSerializerOptionsProvider
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
-        MaxDepth = 8,
+        MaxDepth = 8
     });
 
     /// <summary>管理端手动序列化与 MVC、SignalR 共用 Configure 规则。</summary>
@@ -51,7 +51,7 @@ public static class JsonSerializerOptionsProvider
     /// </summary>
     public static readonly JsonSerializerOptions PlainCaseInsensitive = MakeReadOnly(new JsonSerializerOptions
     {
-        PropertyNameCaseInsensitive = true,
+        PropertyNameCaseInsensitive = true
     });
 
     /// <summary>
@@ -60,7 +60,7 @@ public static class JsonSerializerOptionsProvider
     /// </summary>
     public static readonly JsonSerializerOptions FoundationSnakeCaseLower = MakeReadOnly(new JsonSerializerOptions(JsonHelper.DefaultOptions)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     });
 
     /// <summary>
@@ -69,7 +69,7 @@ public static class JsonSerializerOptionsProvider
     /// </summary>
     public static readonly JsonSerializerOptions FoundationCamelCase = MakeReadOnly(new JsonSerializerOptions(JsonHelper.DefaultOptions)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     });
 
     /// <summary>
@@ -90,7 +90,7 @@ public static class JsonSerializerOptionsProvider
     /// </summary>
     public static readonly JsonSerializerOptions PlainRelaxedEscaping = MakeReadOnly(new JsonSerializerOptions
     {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     });
 
     /// <summary>
@@ -99,7 +99,7 @@ public static class JsonSerializerOptionsProvider
     /// </summary>
     public static readonly JsonSerializerOptions PlainIndentedRelaxedEscaping = MakeReadOnly(new JsonSerializerOptions(PlainRelaxedEscaping)
     {
-        WriteIndented = true,
+        WriteIndented = true
     });
 
     /// <summary>监控日志按运行时忽略规则缓存，不能在不同规则之间共享解析器。</summary>
@@ -109,7 +109,7 @@ public static class JsonSerializerOptionsProvider
         return MakeReadOnly(new JsonSerializerOptions(PlainRelaxedEscaping)
         {
             ReferenceHandler = ReferenceHandler.IgnoreCycles,
-            TypeInfoResolver = resolver,
+            TypeInfoResolver = resolver
         });
     }
 
@@ -127,7 +127,7 @@ public static class JsonSerializerOptionsProvider
     /// </summary>
     private static JsonSerializerOptions MakeReadOnly(JsonSerializerOptions options)
     {
-        options.MakeReadOnly(populateMissingResolver: true);
+        options.MakeReadOnly(true);
         return options;
     }
 
@@ -178,24 +178,14 @@ public static class JsonSerializerOptionsProvider
             {
                 var retired = typeInfo.Properties.FirstOrDefault(property =>
                     string.Equals(property.Name, nameof(IHttpJsonResult.ErrorCode), StringComparison.OrdinalIgnoreCase));
-                if (retired != null)
-                {
-                    typeInfo.Properties.Remove(retired);
-                }
+                if (retired != null) typeInfo.Properties.Remove(retired);
             }
 
-            if (!formatIdentifiers)
-            {
-                return;
-            }
+            if (!formatIdentifiers) return;
 
             foreach (var property in typeInfo.Properties)
-            {
                 if (IsIdentifierProperty(property))
-                {
                     property.NumberHandling = JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString;
-                }
-            }
         });
 
         return resolver;
@@ -228,23 +218,15 @@ public static class JsonSerializerOptionsProvider
     {
         public override List<long> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            if (reader.TokenType == JsonTokenType.Null)
-            {
-                return new List<long>();
-            }
+            if (reader.TokenType == JsonTokenType.Null) return new List<long>();
 
             var list = new List<long>();
-            if (reader.TokenType != JsonTokenType.StartArray)
-            {
-                throw new JsonException($"期望 long 数组，实际 {reader.TokenType}");
-            }
+            if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException($"期望 long 数组，实际 {reader.TokenType}");
 
             while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
-            {
                 list.Add(reader.TokenType == JsonTokenType.String
-                             ? long.Parse(reader.GetString()!, CultureInfo.InvariantCulture)
-                             : reader.GetInt64());
-            }
+                    ? long.Parse(reader.GetString()!, CultureInfo.InvariantCulture)
+                    : reader.GetInt64());
 
             return list;
         }
@@ -252,10 +234,7 @@ public static class JsonSerializerOptionsProvider
         public override void Write(Utf8JsonWriter writer, List<long> value, JsonSerializerOptions options)
         {
             writer.WriteStartArray();
-            foreach (var item in value)
-            {
-                writer.WriteStringValue(item.ToString(CultureInfo.InvariantCulture));
-            }
+            foreach (var item in value) writer.WriteStringValue(item.ToString(CultureInfo.InvariantCulture));
 
             writer.WriteEndArray();
         }
@@ -268,10 +247,7 @@ public static class JsonSerializerOptionsProvider
         public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             var value = reader.GetString();
-            if (DateTime.TryParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed))
-            {
-                return parsed;
-            }
+            if (DateTime.TryParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed)) return parsed;
 
             return DateTime.Parse(value!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         }

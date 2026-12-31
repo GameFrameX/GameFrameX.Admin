@@ -23,7 +23,6 @@ public class BaseSelectPageRequest : IBaseRequest
     public string? SearchKey { get; set; }
 
 
-
     /// <summary>
     /// 返回数量上限。默认 500，最大 1000。
     /// </summary>
