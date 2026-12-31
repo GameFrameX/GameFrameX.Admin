@@ -53,5 +53,5 @@ public enum Status
     /// <remarks>
     /// The subscription is revoked.
     /// </remarks>
-    REVOKED = 5,
+    REVOKED = 5
 }

@@ -22,5 +22,5 @@ public enum GetTransactionHistoryVersion
     /// <remarks>
     /// Version 2: requests /inApps/v2/history/{transactionId}; recommended because it is more complete.
     /// </remarks>
-    V2,
+    V2
 }

@@ -53,5 +53,5 @@ public enum UserStatus
     /// <remarks>
     /// The account has limited access.
     /// </remarks>
-    LIMITED_ACCESS = 4,
+    LIMITED_ACCESS = 4
 }

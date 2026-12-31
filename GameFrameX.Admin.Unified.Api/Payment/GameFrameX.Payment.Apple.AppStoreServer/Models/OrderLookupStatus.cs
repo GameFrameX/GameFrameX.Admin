@@ -29,5 +29,5 @@ public enum OrderLookupStatus
     /// <remarks>
     /// The order ID is invalid.
     /// </remarks>
-    INVALID = 1,
+    INVALID = 1
 }

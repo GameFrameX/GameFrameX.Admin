@@ -176,5 +176,5 @@ public enum NotificationTypeV2
     /// <remarks>
     /// A notification type that indicates the customer revoked their consent for authorized means of bill payment.
     /// </remarks>
-    RESCIND_CONSENT,
+    RESCIND_CONSENT
 }

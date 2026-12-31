@@ -48,5 +48,5 @@ public enum ApplePayEnvironment
     /// <remarks>
     /// LocalTesting
     /// </remarks>
-    LocalTesting,
+    LocalTesting
 }

@@ -32,5 +32,5 @@ public enum TransactionReason
     /// <remarks>
     /// The system initiated the purchase because of an auto-renewable subscription renewal.
     /// </remarks>
-    RENEWAL,
+    RENEWAL
 }

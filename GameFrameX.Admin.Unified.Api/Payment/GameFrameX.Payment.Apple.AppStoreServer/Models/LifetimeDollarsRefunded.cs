@@ -77,5 +77,5 @@ public enum LifetimeDollarsRefunded
     /// <remarks>
     /// &gt;= 2000.00 USD
     /// </remarks>
-    TWO_THOUSAND_DOLLARS_OR_GREATER = 7,
+    TWO_THOUSAND_DOLLARS_OR_GREATER = 7
 }

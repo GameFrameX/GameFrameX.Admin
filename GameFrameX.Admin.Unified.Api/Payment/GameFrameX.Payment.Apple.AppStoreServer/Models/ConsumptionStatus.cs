@@ -45,5 +45,5 @@ public enum ConsumptionStatus
     /// <remarks>
     /// Fully consumed
     /// </remarks>
-    FULLY_CONSUMED = 3,
+    FULLY_CONSUMED = 3
 }

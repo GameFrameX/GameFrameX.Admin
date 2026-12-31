@@ -33,5 +33,5 @@ public enum Order
     /// Descending order.
     /// </remarks>
     [JsonStringEnumMemberName("DESCENDING")]
-    DESCENDING,
+    DESCENDING
 }

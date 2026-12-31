@@ -56,5 +56,5 @@ public enum ConsumptionRequestReason
     /// <remarks>
     /// The customer requested a refund for another reason.
     /// </remarks>
-    OTHER,
+    OTHER
 }

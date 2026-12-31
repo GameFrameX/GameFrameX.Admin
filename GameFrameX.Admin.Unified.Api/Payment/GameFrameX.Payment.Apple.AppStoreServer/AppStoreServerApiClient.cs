@@ -168,10 +168,7 @@ public sealed class AppStoreServerApiClient
     {
         var response = await SendRequest(path, method, queryParameters, body, contentType);
 
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
+        if (response.IsSuccessStatusCode) return;
 
         await ThrowApiException(response);
     }
@@ -198,10 +195,7 @@ public sealed class AppStoreServerApiClient
         if (response.IsSuccessStatusCode)
         {
             var responseBody = await response.Content.ReadAsStringAsync();
-            if (responseBody.IsNullOrEmptyOrWhiteSpace())
-            {
-                return new T();
-            }
+            if (responseBody.IsNullOrEmptyOrWhiteSpace()) return new T();
 
             return JsonHelper.Deserialize<T>(responseBody, JsonSerializerOptionsProvider.FoundationCamelCase)!;
         }
@@ -230,16 +224,11 @@ public sealed class AppStoreServerApiClient
         {
             var queryString = new StringBuilder();
             foreach (var param in queryParameters)
+            foreach (var val in param.Value)
             {
-                foreach (var val in param.Value)
-                {
-                    if (queryString.Length > 0)
-                    {
-                        queryString.Append("&");
-                    }
+                if (queryString.Length > 0) queryString.Append("&");
 
-                    queryString.Append($"{Uri.EscapeDataString(param.Key)}={Uri.EscapeDataString(val)}");
-                }
+                queryString.Append($"{Uri.EscapeDataString(param.Key)}={Uri.EscapeDataString(val)}");
             }
 
             requestUrl += "?" + queryString;
@@ -254,10 +243,7 @@ public sealed class AppStoreServerApiClient
             if (body is byte[] byteBody)
             {
                 var content = new ByteArrayContent(byteBody);
-                if (!string.IsNullOrEmpty(contentType))
-                {
-                    content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-                }
+                if (!string.IsNullOrEmpty(contentType)) content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
 
                 request.Content = content;
             }
@@ -295,21 +281,15 @@ public sealed class AppStoreServerApiClient
                 {
                     errorCode = code;
                 }
-                else { if (errorResponse.ContainsKey(AppStoreErrorFields.ErrorCode) && int.TryParse(errorResponse[AppStoreErrorFields.ErrorCode]?.ToString(), out var parsedCode))
+                else
                 {
-                    errorCode = parsedCode;
-                } }
-
-                if (errorResponse.ContainsKey(AppStoreErrorFields.ErrorMessage))
-                {
-                    errorMessage = errorResponse[AppStoreErrorFields.ErrorMessage]?.ToString();
+                    if (errorResponse.ContainsKey(AppStoreErrorFields.ErrorCode) && int.TryParse(errorResponse[AppStoreErrorFields.ErrorCode]?.ToString(), out var parsedCode)) errorCode = parsedCode;
                 }
+
+                if (errorResponse.ContainsKey(AppStoreErrorFields.ErrorMessage)) errorMessage = errorResponse[AppStoreErrorFields.ErrorMessage]?.ToString();
             }
 
-            if (errorCode.HasValue)
-            {
-                throw new ApiException((int)response.StatusCode, errorCode.Value, errorMessage);
-            }
+            if (errorCode.HasValue) throw new ApiException((int)response.StatusCode, errorCode.Value, errorMessage);
 
             throw new ApiException((int)response.StatusCode, null, errorMessage);
         }
@@ -364,10 +344,7 @@ public sealed class AppStoreServerApiClient
         if (status != null)
         {
             var statusList = new List<string>();
-            foreach (var s in status)
-            {
-                statusList.Add(((int)s).ToString());
-            }
+            foreach (var s in status) statusList.Add(((int)s).ToString());
 
             queryParameters.Add("status", statusList);
         }
@@ -388,10 +365,7 @@ public sealed class AppStoreServerApiClient
     public async Task<RefundHistoryResponse> GetRefundHistory(string transactionId, string revision)
     {
         var queryParameters = new Dictionary<string, List<string>>();
-        if (revision != null)
-        {
-            queryParameters.Add("revision", new List<string> { revision, });
-        }
+        if (revision != null) queryParameters.Add("revision", new List<string> { revision });
 
         return await MakeRequest<RefundHistoryResponse>("/inApps/v2/refund/lookup/" + transactionId, "GET", queryParameters, null);
     }
@@ -438,10 +412,7 @@ public sealed class AppStoreServerApiClient
     public async Task<NotificationHistoryResponse> GetNotificationHistory(string paginationToken, NotificationHistoryRequest notificationHistoryRequest)
     {
         var queryParameters = new Dictionary<string, List<string>>();
-        if (paginationToken != null)
-        {
-            queryParameters.Add("paginationToken", new List<string> { paginationToken, });
-        }
+        if (paginationToken != null) queryParameters.Add("paginationToken", new List<string> { paginationToken });
 
         return await MakeRequest<NotificationHistoryResponse>("/inApps/v1/notifications/history", "POST", queryParameters, notificationHistoryRequest);
     }
@@ -462,61 +433,34 @@ public sealed class AppStoreServerApiClient
     public async Task<HistoryResponse> GetTransactionHistory(string transactionId, string revision, TransactionHistoryRequest transactionHistoryRequest, GetTransactionHistoryVersion version = GetTransactionHistoryVersion.V1)
     {
         var queryParameters = new Dictionary<string, List<string>>();
-        if (revision != null)
-        {
-            queryParameters.Add("revision", new List<string> { revision, });
-        }
+        if (revision != null) queryParameters.Add("revision", new List<string> { revision });
 
         var startDate = transactionHistoryRequest.StartDate;
-        if (startDate != null)
-        {
-            queryParameters.Add("startDate", new List<string> { startDate.ToString() ?? string.Empty, });
-        }
+        if (startDate != null) queryParameters.Add("startDate", new List<string> { startDate.ToString() ?? string.Empty });
 
         var endDate = transactionHistoryRequest.EndDate;
-        if (endDate != null)
-        {
-            queryParameters.Add("endDate", new List<string> { endDate.ToString() ?? string.Empty, });
-        }
+        if (endDate != null) queryParameters.Add("endDate", new List<string> { endDate.ToString() ?? string.Empty });
 
-        if (transactionHistoryRequest.ProductIds != null)
-        {
-            queryParameters.Add("productId", transactionHistoryRequest.ProductIds);
-        }
+        if (transactionHistoryRequest.ProductIds != null) queryParameters.Add("productId", transactionHistoryRequest.ProductIds);
 
         if (transactionHistoryRequest.ProductTypes != null)
         {
             var types = new List<string>();
-            foreach (var t in transactionHistoryRequest.ProductTypes)
-            {
-                types.Add(t.ToString());
-            }
+            foreach (var t in transactionHistoryRequest.ProductTypes) types.Add(t.ToString());
 
             queryParameters.Add("productType", types);
         }
 
         var sort = transactionHistoryRequest.Sort;
-        if (sort != null)
-        {
-            queryParameters.Add("sort", new List<string> { sort.ToString() ?? string.Empty, });
-        }
+        if (sort != null) queryParameters.Add("sort", new List<string> { sort.ToString() ?? string.Empty });
 
-        if (transactionHistoryRequest.SubscriptionGroupIdentifiers != null)
-        {
-            queryParameters.Add("subscriptionGroupIdentifier", transactionHistoryRequest.SubscriptionGroupIdentifiers);
-        }
+        if (transactionHistoryRequest.SubscriptionGroupIdentifiers != null) queryParameters.Add("subscriptionGroupIdentifier", transactionHistoryRequest.SubscriptionGroupIdentifiers);
 
         var inAppOwnershipType = transactionHistoryRequest.InAppOwnershipType;
-        if (inAppOwnershipType != null)
-        {
-            queryParameters.Add("inAppOwnershipType", new List<string> { inAppOwnershipType.ToString() ?? string.Empty, });
-        }
+        if (inAppOwnershipType != null) queryParameters.Add("inAppOwnershipType", new List<string> { inAppOwnershipType.ToString() ?? string.Empty });
 
         var revoked = transactionHistoryRequest.Revoked;
-        if (revoked != null)
-        {
-            queryParameters.Add("revoked", new List<string> { revoked.ToString() ?? string.Empty, });
-        }
+        if (revoked != null) queryParameters.Add("revoked", new List<string> { revoked.ToString() ?? string.Empty });
 
         var versionPath = version == GetTransactionHistoryVersion.V1 ? "v1" : "v2";
         return await MakeRequest<HistoryResponse>("/inApps/" + versionPath + "/history/" + transactionId, "GET", queryParameters, null);
@@ -741,16 +685,16 @@ public sealed class AppStoreServerApiClient
                 {
                     { "iss", _issuerId },
                     { "aud", "appstoreconnect-v1" },
-                    { "bid", _bundleId },
+                    { "bid", _bundleId }
                 },
-                TokenType = "JWT",
+                TokenType = "JWT"
             };
 
             var securityKey = new ECDsaSecurityKey(prvKey)
             {
                 KeyId = _keyId,
                 // 私钥仅存活于本次调用，缓存签名提供者会跨调用引用已释放的句柄。
-                CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false },
+                CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false }
             };
 
             securityDescriptor.SigningCredentials = new SigningCredentials(securityKey, SecurityAlgorithms.EcdsaSha256);

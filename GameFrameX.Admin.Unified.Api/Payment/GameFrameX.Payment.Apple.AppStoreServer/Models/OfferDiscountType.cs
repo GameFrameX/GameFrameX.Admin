@@ -48,5 +48,5 @@ public enum OfferDiscountType
     /// <remarks>
     /// A payment mode of a product discount that customers pay once.
     /// </remarks>
-    ONE_TIME,
+    ONE_TIME
 }

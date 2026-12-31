@@ -104,5 +104,5 @@ public enum SendAttemptResult
     /// <remarks>
     /// Other.
     /// </remarks>
-    OTHER,
+    OTHER
 }

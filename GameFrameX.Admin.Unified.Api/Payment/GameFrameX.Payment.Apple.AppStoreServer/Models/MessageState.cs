@@ -40,5 +40,5 @@ public enum MessageState
     /// <remarks>
     /// The message is rejected.
     /// </remarks>
-    REJECTED,
+    REJECTED
 }

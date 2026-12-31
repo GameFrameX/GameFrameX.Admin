@@ -77,5 +77,5 @@ public enum PlayTime
     /// <remarks>
     /// The play time is over 16 days.
     /// </remarks>
-    OVER_SIXTEEN_DAYS = 7,
+    OVER_SIXTEEN_DAYS = 7
 }

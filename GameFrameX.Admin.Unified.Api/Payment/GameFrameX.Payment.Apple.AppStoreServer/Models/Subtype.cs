@@ -152,5 +152,5 @@ public enum Subtype
     /// <remarks>
     /// Applies to the SUBSCRIBED notificationType. A notification with this subtype indicates that the user purchased the subscription, but the app didn't report the event.
     /// </remarks>
-    UNREPORTED,
+    UNREPORTED
 }

@@ -5,6 +5,7 @@ internal static class AppStoreErrorFields
 {
     /// <summary>固定键 <c>errorCode</c>。</summary>
     internal const string ErrorCode = "errorCode";
+
     /// <summary>固定键 <c>errorMessage</c>。</summary>
     internal const string ErrorMessage = "errorMessage";
 }

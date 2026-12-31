@@ -45,5 +45,5 @@ public enum OfferType
     /// <remarks>
     /// A win-back offer.
     /// </remarks>
-    WIN_BACK_OFFER = 4,
+    WIN_BACK_OFFER = 4
 }

@@ -37,5 +37,5 @@ public enum Platform
     /// <remarks>
     /// The platform is non-Apple.
     /// </remarks>
-    NON_APPLE = 2,
+    NON_APPLE = 2
 }

@@ -40,5 +40,5 @@ public enum ImageState
     /// <remarks>
     /// The image is rejected.
     /// </remarks>
-    REJECTED,
+    REJECTED
 }

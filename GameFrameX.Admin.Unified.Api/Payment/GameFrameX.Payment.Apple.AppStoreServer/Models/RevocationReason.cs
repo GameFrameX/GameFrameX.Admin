@@ -29,5 +29,5 @@ public enum RevocationReason
     /// <remarks>
     /// The App Store refunded the transaction on behalf of the customer due to an actual or perceived issue within your app.
     /// </remarks>
-    REFUNDED_DUE_TO_ISSUE = 1,
+    REFUNDED_DUE_TO_ISSUE = 1
 }

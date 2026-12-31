@@ -51,5 +51,5 @@ public enum ProductType
     /// A non-consumable in-app purchase.
     /// </remarks>
     [JsonStringEnumMemberName("NON_CONSUMABLE")]
-    NON_CONSUMABLE,
+    NON_CONSUMABLE
 }

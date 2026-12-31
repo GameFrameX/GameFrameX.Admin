@@ -40,5 +40,5 @@ public enum RefundPreference
     /// <remarks>
     /// Grant the refund request.
     /// </remarks>
-    GRANT_PRORATED,
+    GRANT_PRORATED
 }

@@ -77,5 +77,5 @@ public enum AccountTenure
     /// <remarks>
     /// &gt; 365 days
     /// </remarks>
-    GREATER_THAN_THREE_HUNDRED_SIXTY_FIVE_DAYS = 7,
+    GREATER_THAN_THREE_HUNDRED_SIXTY_FIVE_DAYS = 7
 }

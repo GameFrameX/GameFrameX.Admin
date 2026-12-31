@@ -52,5 +52,5 @@ public enum Type
     /// A non-renewing subscription.
     /// </remarks>
     [JsonStringEnumMemberName("Non-Renewing Subscription")]
-    NonRenewingSubscription,
+    NonRenewingSubscription
 }

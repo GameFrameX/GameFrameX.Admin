@@ -40,5 +40,5 @@ public enum RevocationType
     /// <remarks>
     /// The App Store revoked the transaction because the user revoked family sharing.
     /// </remarks>
-    FAMILY_REVOKE,
+    FAMILY_REVOKE
 }

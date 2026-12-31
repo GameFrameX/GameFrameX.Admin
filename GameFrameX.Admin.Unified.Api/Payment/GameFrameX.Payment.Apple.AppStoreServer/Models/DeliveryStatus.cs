@@ -56,5 +56,5 @@ public enum DeliveryStatus
     /// <remarks>
     /// The app didn’t deliver the consumable content for other reasons.
     /// </remarks>
-    UNDELIVERED_OTHER = 5,
+    UNDELIVERED_OTHER = 5
 }

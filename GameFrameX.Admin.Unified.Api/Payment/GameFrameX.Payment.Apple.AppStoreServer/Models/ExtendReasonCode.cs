@@ -45,5 +45,5 @@ public enum ExtendReasonCode
     /// <remarks>
     /// The customer canceled the subscription because of a service issue or outage.
     /// </remarks>
-    SERVICE_ISSUE_OR_OUTAGE = 3,
+    SERVICE_ISSUE_OR_OUTAGE = 3
 }

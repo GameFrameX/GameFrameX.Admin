@@ -32,5 +32,5 @@ public enum InAppOwnershipType
     /// <remarks>
     /// The transaction belongs to the purchaser.
     /// </remarks>
-    PURCHASED,
+    PURCHASED
 }
