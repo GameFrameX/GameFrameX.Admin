@@ -25,5 +25,5 @@ public enum MessageTypeEnum
     /// <summary>
     /// 错误提示
     /// </summary>
-    [Description("错误")] Error = 3,
+    [Description("错误")] Error = 3
 }

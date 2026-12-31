@@ -10,7 +10,13 @@ public sealed class GameWeChatMiniGameBindingEntity : EntityBasic
 {
     [SugarColumn(IsNullable = false)] public long ApplicationId { get; set; }
     [SugarColumn(IsNullable = false)] public long UserId { get; set; }
-    [SugarColumn(Length = EntityStringLength.Length256)] public string WeChatApplicationId { get; set; } = string.Empty;
-    [SugarColumn(Length = EntityStringLength.Length256)] public string PayerDigest { get; set; } = string.Empty;
-    [SugarColumn(Length = EntityStringLength.Length256)] public string VerificationSource { get; set; } = string.Empty;
+
+    [SugarColumn(Length = EntityStringLength.Length256)]
+    public string WeChatApplicationId { get; set; } = string.Empty;
+
+    [SugarColumn(Length = EntityStringLength.Length256)]
+    public string PayerDigest { get; set; } = string.Empty;
+
+    [SugarColumn(Length = EntityStringLength.Length256)]
+    public string VerificationSource { get; set; } = string.Empty;
 }

@@ -27,5 +27,5 @@ public enum AntiCheatTargetTypeEnum
     /// <summary>
     /// IP 地址。
     /// </summary>
-    [Description("IP")] Ip = 4,
+    [Description("IP")] Ip = 4
 }

@@ -81,7 +81,11 @@ public class GamePlayerOrderEntity : EntityBasic
 
     /// <summary>可信支付流水上报所占用的外部订单号。未上报订单为空。</summary>
     [SugarColumn(ColumnDescription = "上报流水键", IsNullable = true)]
-    public string? ReportKey { get => _reportKey; set => _reportKey = string.IsNullOrWhiteSpace(value) ? null : value; }
+    public string? ReportKey
+    {
+        get => _reportKey;
+        set => _reportKey = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
 
     /// <summary>
     /// 商品编号：业务唯一编号，与目录 productId 一致，写作十进制字符串。
@@ -232,14 +236,11 @@ public class GamePlayerOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "期次", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? SeasonId { get; set; }
 
-    [SugarColumn(IsNullable = true)]
-    public long? SeasonStartAt { get; set; }
+    [SugarColumn(IsNullable = true)] public long? SeasonStartAt { get; set; }
 
-    [SugarColumn(IsNullable = true)]
-    public long? SeasonEndAt { get; set; }
+    [SugarColumn(IsNullable = true)] public long? SeasonEndAt { get; set; }
 
-    [SugarColumn(IsNullable = true)]
-    public long? PaymentObservedAt { get; set; }
+    [SugarColumn(IsNullable = true)] public long? PaymentObservedAt { get; set; }
 
     [SugarColumn(ColumnDescription = "选择项", Length = EntityStringLength.Length1024, IsNullable = true)]
     public string? SelectionJson { get; set; }
@@ -265,13 +266,12 @@ public class GamePlayerOrderEntity : EntityBasic
     [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)]
     public string? ObservedChannelTransactionId { get; set; }
 
-    [SugarColumn(IsNullable = true)]
-    public long? ObservedChannelPaidAt { get; set; }
+    [SugarColumn(IsNullable = true)] public long? ObservedChannelPaidAt { get; set; }
 
-    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)] public string? PaymentReviewOwner { get; set; }
+    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)]
+    public string? PaymentReviewOwner { get; set; }
 
-    [SugarColumn(IsNullable = true)]
-    public long? PaymentReviewDueAt { get; set; }
+    [SugarColumn(IsNullable = true)] public long? PaymentReviewDueAt { get; set; }
 
     [SugarColumn(ColumnDescription = "支付确认时间", IsNullable = true)]
     public long? PaidAt { get; set; }

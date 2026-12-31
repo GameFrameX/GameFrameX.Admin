@@ -15,5 +15,5 @@ public enum ChannelScopeEnum
     /// <summary>
     /// 业务自定义渠道
     /// </summary>
-    [Description("业务")] Business = 2,
+    [Description("业务")] Business = 2
 }

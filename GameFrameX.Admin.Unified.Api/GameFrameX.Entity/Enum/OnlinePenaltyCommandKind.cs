@@ -22,5 +22,5 @@ public enum OnlinePenaltyCommandKind
     /// <summary>
     /// 禁言：限制发言（事实源对应 PenaltyActionTypeEnum.Mute），不阻断登录与支付。
     /// </summary>
-    [Description("禁言")] Mute = 3,
+    [Description("禁言")] Mute = 3
 }

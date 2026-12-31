@@ -43,5 +43,5 @@ public enum GameMailStatus
     [Description("无效")] Invalid,
 
     /// <summary>已占用发送权；正在发送或结果未知。必须核对远端记录后人工落定，禁止自动恢复草稿重发。</summary>
-    [Description("发送中/待核对")] Sending = 7,
+    [Description("发送中/待核对")] Sending = 7
 }

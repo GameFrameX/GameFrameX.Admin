@@ -26,5 +26,5 @@ public enum AntiCheatProviderEnum
     /// <summary>
     /// 自定义 Provider（名称记录在实体 ProviderName 字段）。
     /// </summary>
-    [Description("自定义")] Custom = 99,
+    [Description("自定义")] Custom = 99
 }

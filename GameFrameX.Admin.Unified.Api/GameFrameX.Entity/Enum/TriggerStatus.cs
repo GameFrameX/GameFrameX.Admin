@@ -9,5 +9,5 @@ public enum TriggerStatus
     Ready = 0,
     Running = 1,
     Pause = 2,
-    Completed = 3,
+    Completed = 3
 }

@@ -21,5 +21,5 @@ public enum AdvertisementRewardStatusEnum
     /// <summary>
     /// 发放失败。FailureReason 必填；同 IdempotencyKey 可重试，复用同一账本行从 Failed 翻回 Pending/Success。
     /// </summary>
-    [Description("发放失败")] Failed = 3,
+    [Description("发放失败")] Failed = 3
 }

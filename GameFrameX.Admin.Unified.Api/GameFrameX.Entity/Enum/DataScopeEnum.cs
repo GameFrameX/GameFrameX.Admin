@@ -30,5 +30,5 @@ public enum DataScopeEnum
     /// <summary>
     /// 自定义数据
     /// </summary>
-    [Description("自定义数据")] Define = 5,
+    [Description("自定义数据")] Define = 5
 }

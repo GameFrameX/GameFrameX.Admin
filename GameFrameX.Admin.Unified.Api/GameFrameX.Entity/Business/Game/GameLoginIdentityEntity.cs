@@ -10,12 +10,13 @@ public sealed class GameLoginIdentityEntity : EntityBasic
     [SugarColumn(ColumnDescription = "应用Id", DefaultValue = "0")]
     public long ApplicationId { get; set; }
 
-    [SugarColumn(DefaultValue = "0")]
-    public long PackageId { get; set; }
+    [SugarColumn(DefaultValue = "0")] public long PackageId { get; set; }
 
-    [SugarColumn(DefaultValue = "0")]
-    public long UserId { get; set; }
+    [SugarColumn(DefaultValue = "0")] public long UserId { get; set; }
 
-    [SugarColumn(Length = EntityStringLength.Length256)] public string SubjectDigest { get; set; } = string.Empty;
-    [SugarColumn(Length = EntityStringLength.Length256)] public string PayerDigest { get; set; } = string.Empty;
+    [SugarColumn(Length = EntityStringLength.Length256)]
+    public string SubjectDigest { get; set; } = string.Empty;
+
+    [SugarColumn(Length = EntityStringLength.Length256)]
+    public string PayerDigest { get; set; } = string.Empty;
 }

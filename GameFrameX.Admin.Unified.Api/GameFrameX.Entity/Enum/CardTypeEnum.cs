@@ -35,5 +35,5 @@ public enum CardTypeEnum
     /// <summary>
     /// 营业执照
     /// </summary>
-    [Description("营业执照")] License = 5,
+    [Description("营业执照")] License = 5
 }

@@ -20,5 +20,5 @@ public enum PackageKindEnum
     /// <summary>
     /// 子包
     /// </summary>
-    [Description("子包")] Derived = 3,
+    [Description("子包")] Derived = 3
 }

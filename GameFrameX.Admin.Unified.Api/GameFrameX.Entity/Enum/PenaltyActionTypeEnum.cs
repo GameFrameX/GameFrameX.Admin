@@ -32,5 +32,5 @@ public enum PenaltyActionTypeEnum
     /// <summary>
     /// 限制匹配：仅落账。
     /// </summary>
-    [Description("限制匹配")] RestrictMatch = 5,
+    [Description("限制匹配")] RestrictMatch = 5
 }

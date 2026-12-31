@@ -25,5 +25,5 @@ public enum MailCampaignMailType
     /// <summary>
     /// 补偿邮件：针对单角色或小范围的定向补偿，复用 Campaign 落库但不走全服过滤命中。
     /// </summary>
-    Compensation = 2,
+    Compensation = 2
 }

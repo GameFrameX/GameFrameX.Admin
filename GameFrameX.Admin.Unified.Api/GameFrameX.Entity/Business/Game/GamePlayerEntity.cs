@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GamePlayerEntity : EntityBasicSelect
 {
-
     /// <summary>
     /// 用户ID
     /// </summary>

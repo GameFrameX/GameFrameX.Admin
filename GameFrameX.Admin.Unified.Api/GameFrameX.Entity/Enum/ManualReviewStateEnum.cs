@@ -27,5 +27,5 @@ public enum ManualReviewStateEnum
     /// <summary>
     /// 升级处理（需更高权限人工介入）。
     /// </summary>
-    [Description("升级处理")] Escalated = 4,
+    [Description("升级处理")] Escalated = 4
 }

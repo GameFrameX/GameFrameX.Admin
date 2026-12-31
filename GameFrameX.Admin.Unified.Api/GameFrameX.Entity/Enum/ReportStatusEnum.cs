@@ -25,5 +25,5 @@ public enum ReportStatusEnum
     /// <summary>
     /// 已驳回。
     /// </summary>
-    [Description("已驳回")] Dismissed = 4,
+    [Description("已驳回")] Dismissed = 4
 }

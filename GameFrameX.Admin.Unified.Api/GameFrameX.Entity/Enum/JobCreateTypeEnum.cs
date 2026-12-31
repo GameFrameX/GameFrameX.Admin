@@ -20,5 +20,5 @@ public enum JobCreateTypeEnum
     /// <summary>
     /// HTTP请求
     /// </summary>
-    [Description("HTTP请求")] Http = 2,
+    [Description("HTTP请求")] Http = 2
 }

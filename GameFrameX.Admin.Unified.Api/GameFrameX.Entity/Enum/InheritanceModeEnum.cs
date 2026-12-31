@@ -20,5 +20,5 @@ public enum InheritanceModeEnum
     /// <summary>
     /// 显式禁用配置
     /// </summary>
-    [Description("禁用")] Disable = 3,
+    [Description("禁用")] Disable = 3
 }

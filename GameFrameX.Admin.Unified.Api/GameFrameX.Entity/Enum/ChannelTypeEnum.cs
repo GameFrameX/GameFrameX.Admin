@@ -25,5 +25,5 @@ public enum ChannelTypeEnum
     /// <summary>
     /// 自定义渠道
     /// </summary>
-    [Description("自定义")] Custom = 4,
+    [Description("自定义")] Custom = 4
 }

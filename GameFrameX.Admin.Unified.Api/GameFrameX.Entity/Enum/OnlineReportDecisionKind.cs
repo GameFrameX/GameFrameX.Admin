@@ -30,5 +30,5 @@ public enum OnlineReportDecisionKind
     /// <summary>
     /// 转人工处罚流：不自动处置，转 gamePenaltyEntity 页由人工建处罚。
     /// </summary>
-    [Description("转人工处罚")] ForwardPenalty = 5,
+    [Description("转人工处罚")] ForwardPenalty = 5
 }

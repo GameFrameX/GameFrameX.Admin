@@ -20,5 +20,5 @@ public enum GamePlayerOrderFulfillmentTypeEnum
     /// <summary>
     /// 人工补偿/重发：高风险人工操作，必须记录 OperatorId 审计。
     /// </summary>
-    [Description("人工补偿")] Compensate = 3,
+    [Description("人工补偿")] Compensate = 3
 }

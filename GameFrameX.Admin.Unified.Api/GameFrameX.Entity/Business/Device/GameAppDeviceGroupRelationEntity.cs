@@ -11,7 +11,6 @@ namespace GameFrameX.Entity.Business.Device;
 [IncrementTable]
 public class GameAppDeviceGroupRelationEntity : EntityBasic
 {
-
     /// <summary>
     /// 设备 Id
     /// </summary>

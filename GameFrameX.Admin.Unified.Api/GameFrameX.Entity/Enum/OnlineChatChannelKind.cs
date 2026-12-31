@@ -25,5 +25,5 @@ public enum OnlineChatChannelKind
     /// <summary>
     /// 世界频道：App/Server 级策略与频控。
     /// </summary>
-    [Description("世界频道")] Global = 4,
+    [Description("世界频道")] Global = 4
 }

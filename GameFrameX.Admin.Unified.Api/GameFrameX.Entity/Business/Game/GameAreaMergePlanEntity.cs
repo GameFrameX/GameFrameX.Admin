@@ -87,5 +87,4 @@ public class GameAreaMergePlanEntity : EntityBasic
     /// <summary>取消原因。</summary>
     [SugarColumn(ColumnDescription = "取消原因", IsNullable = true, ColumnDataType = StaticConfig.CodeFirst_BigString)]
     public string? CancellationReason { get; set; }
-
 }

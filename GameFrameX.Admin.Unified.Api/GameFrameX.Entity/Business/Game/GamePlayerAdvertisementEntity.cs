@@ -10,7 +10,6 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GamePlayerAdvertisementEntity : EntityBase
 {
-
     /// <summary>
     /// 广告回调命中的游戏应用分包 Id（与 <see cref="Game.App.GameAppPackageEntity.Id"/> 一致），来自公开回调 URL 的 packageId 路由段；
     /// 与该笔回调验签所选配置的分包一致。新装库才有值，历史行为 0。

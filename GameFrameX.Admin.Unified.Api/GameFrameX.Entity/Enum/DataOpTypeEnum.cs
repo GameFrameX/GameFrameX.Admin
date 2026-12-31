@@ -70,5 +70,5 @@ public enum DataOpTypeEnum
     /// <summary>
     /// 清空
     /// </summary>
-    [Description("清空")] Clean,
+    [Description("清空")] Clean
 }

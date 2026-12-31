@@ -15,5 +15,5 @@ public enum NoticeTypeEnum
     /// <summary>
     /// 公告
     /// </summary>
-    [Description("公告")] ANNOUNCEMENT = 2,
+    [Description("公告")] ANNOUNCEMENT = 2
 }

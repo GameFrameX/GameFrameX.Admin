@@ -25,5 +25,5 @@ public enum NoticeStatusEnum
     /// <summary>
     /// 删除
     /// </summary>
-    [Description("删除")] DELETED = 3,
+    [Description("删除")] DELETED = 3
 }

@@ -36,5 +36,5 @@ public enum MailCampaignPublishStatus
     Publishing = 4,
 
     /// <summary>撤回权已持久化占用；调用中或结果未知，核对远端记录前不可重复撤回。</summary>
-    Revoking = 5,
+    Revoking = 5
 }

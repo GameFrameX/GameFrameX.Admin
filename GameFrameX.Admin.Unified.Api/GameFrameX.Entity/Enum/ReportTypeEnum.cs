@@ -31,5 +31,5 @@ public enum ReportTypeEnum
     /// <summary>
     /// 其他。
     /// </summary>
-    [Description("其他")] Other = 5,
+    [Description("其他")] Other = 5
 }

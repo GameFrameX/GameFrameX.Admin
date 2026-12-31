@@ -20,5 +20,5 @@ public enum MenuTypeEnum
     /// <summary>
     /// 按钮
     /// </summary>
-    [Description("按钮")] Button = 3,
+    [Description("按钮")] Button = 3
 }

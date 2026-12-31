@@ -18,7 +18,6 @@ namespace GameFrameX.Entity.Business.Game.Online;
 [IncrementTable]
 public class GameOnlineConfigRolloutEntity : EntityBasic
 {
-
     /// <summary>
     /// 目标区服Id（Online 区服 ServerId的 ServerId；灰度下发面向特定区服的 Online Runtime）。
     /// </summary>
@@ -37,7 +36,7 @@ public class GameOnlineConfigRolloutEntity : EntityBasic
     [SugarColumn(ColumnDescription = "配置业务键", Length = EntityStringLength.Length256)]
     public string ConfigKey { get; set; } = null!;
 
-        [SugarColumn(ColumnDescription = "下发版本号", DefaultValue = "0")]
+    [SugarColumn(ColumnDescription = "下发版本号", DefaultValue = "0")]
     public int ConfigVersion { get; set; }
 
     /// <summary>

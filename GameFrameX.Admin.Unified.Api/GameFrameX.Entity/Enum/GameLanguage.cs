@@ -267,5 +267,5 @@ public enum GameLanguage
     /// <summary>
     /// 越南语。
     /// </summary>
-    [Description("越南语")] Vietnamese,
+    [Description("越南语")] Vietnamese
 }

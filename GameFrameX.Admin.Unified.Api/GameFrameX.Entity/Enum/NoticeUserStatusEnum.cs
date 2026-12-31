@@ -15,5 +15,5 @@ public enum NoticeUserStatusEnum
     /// <summary>
     /// 已读
     /// </summary>
-    [Description("已读")] READ = 1,
+    [Description("已读")] READ = 1
 }

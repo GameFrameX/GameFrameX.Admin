@@ -27,5 +27,5 @@ public enum AntiCheatSuggestedActionEnum
     /// <summary>
     /// 建议封禁。
     /// </summary>
-    [Description("建议封禁")] Ban = 4,
+    [Description("建议封禁")] Ban = 4
 }

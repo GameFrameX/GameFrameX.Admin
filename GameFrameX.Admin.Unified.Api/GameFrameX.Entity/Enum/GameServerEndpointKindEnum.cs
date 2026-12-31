@@ -35,5 +35,5 @@ public enum GameServerEndpointKindEnum
     /// GFX Online 平台管理接口（Admin→Online Runtime 的作用域调用，来源 change / vault: .7）。
     /// <para>前缀取区服 <c>OnlineAdminApiPrefix</c>，默认 <c>online/admin</c>；空值拒绝构造 URL（同 Gm/Control 守卫，空表示该区服未开放 Online 管理）。</para>
     /// </summary>
-    [Description("Online 平台管理")] OnlineAdmin = 5,
+    [Description("Online 平台管理")] OnlineAdmin = 5
 }

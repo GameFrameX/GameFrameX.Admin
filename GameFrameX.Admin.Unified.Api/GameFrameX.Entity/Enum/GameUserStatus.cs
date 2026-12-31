@@ -59,5 +59,5 @@ public enum GameUserStatus
     /// 限制
     /// 账号的某些功能被限制，比如不能发言、交易等，通常是因为不良行为导致的临时惩罚。
     /// </summary>
-    [Description("限制")] Limited = 8,
+    [Description("限制")] Limited = 8
 }

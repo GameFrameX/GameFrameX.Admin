@@ -20,5 +20,5 @@ public enum AppealStatusEnum
     /// <summary>
     /// 审核驳回。
     /// </summary>
-    [Description("审核驳回")] Rejected = 3,
+    [Description("审核驳回")] Rejected = 3
 }

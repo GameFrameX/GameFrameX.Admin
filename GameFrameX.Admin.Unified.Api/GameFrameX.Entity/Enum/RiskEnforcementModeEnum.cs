@@ -23,5 +23,5 @@ public enum RiskEnforcementModeEnum
     /// <summary>
     /// 失败关闭：校验不可用时拒绝（默认安全）。
     /// </summary>
-    [Description("失败关闭")] FailClosed = 3,
+    [Description("失败关闭")] FailClosed = 3
 }

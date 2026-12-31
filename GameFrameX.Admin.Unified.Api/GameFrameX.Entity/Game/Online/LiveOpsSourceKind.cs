@@ -44,5 +44,5 @@ public enum LiveOpsSourceKind
     /// 运营邮件 Campaign（<c>GameMailCampaignEntity</c>；复用既有 <c>publish_mail_campaign</c> 链路，
     /// 同目标已发布时合并返回首次回执，不重复下发）。
     /// </summary>
-    [Description("邮件 Campaign")] MailCampaign = 5,
+    [Description("邮件 Campaign")] MailCampaign = 5
 }

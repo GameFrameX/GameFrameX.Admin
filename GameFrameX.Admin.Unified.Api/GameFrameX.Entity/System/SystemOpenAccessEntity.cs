@@ -22,7 +22,6 @@ public class SystemOpenAccessEntity : EntityBasic
     public virtual string AccessSecret { get; set; } = string.Empty;
 
 
-
     /// <summary>
     /// 绑定用户Id
     /// </summary>

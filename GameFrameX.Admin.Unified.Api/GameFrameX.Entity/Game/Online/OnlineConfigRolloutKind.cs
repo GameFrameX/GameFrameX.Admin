@@ -36,5 +36,5 @@ public enum OnlineConfigRolloutKind
     /// <summary>
     /// 定时任务（ConfigKey = <c>GameTimeJobEntity.Id</c>）。
     /// </summary>
-    [Description("定时任务")] ScheduledTask = 4,
+    [Description("定时任务")] ScheduledTask = 4
 }

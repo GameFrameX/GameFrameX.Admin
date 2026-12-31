@@ -29,5 +29,5 @@ public enum OnlineConfigRolloutStatus
     [Description("已回退")] RolledBack = 2,
 
     /// <summary>下发已持久化，尚未完成成功回执与本地状态确认；结果待核对，禁止盲目重试。</summary>
-    [Description("下发中／待核对")] Dispatching = 3,
+    [Description("下发中／待核对")] Dispatching = 3
 }

@@ -9,7 +9,6 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameWebShopOrderEntity : EntityBasicSelect
 {
-
     /// <summary>
     /// 网页商城商品id
     /// </summary>

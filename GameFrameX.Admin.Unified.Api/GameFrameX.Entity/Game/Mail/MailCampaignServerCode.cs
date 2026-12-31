@@ -50,5 +50,5 @@ public enum MailCampaignServerCode
     /// <summary>
     /// Server 调用网络级失败（不可达/超时/信封异常），非 Server 返回的业务码。
     /// </summary>
-    NetworkError = 7,
+    NetworkError = 7
 }

@@ -20,5 +20,5 @@ public enum GenderEnum
     /// <summary>
     /// 其他
     /// </summary>
-    [Description("其他")] Other = 3,
+    [Description("其他")] Other = 3
 }

@@ -30,5 +30,5 @@ public enum PlatformTypeEnum
     /// <summary>
     /// Gitee
     /// </summary>
-    [Description("Gitee")] Gitee = 5,
+    [Description("Gitee")] Gitee = 5
 }

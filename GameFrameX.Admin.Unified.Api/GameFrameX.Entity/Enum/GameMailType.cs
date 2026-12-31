@@ -40,5 +40,5 @@ public enum GameMailType
     /// <summary>
     /// 通过游戏内交易系统处理的邮件，包含交易物品和货币。
     /// </summary>
-    [Description("交易邮件")] TradeMail = 7,
+    [Description("交易邮件")] TradeMail = 7
 }

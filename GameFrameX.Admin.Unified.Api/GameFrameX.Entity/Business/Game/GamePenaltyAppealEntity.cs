@@ -12,7 +12,6 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GamePenaltyAppealEntity : EntityBasic
 {
-
     /// <summary>
     /// 关联处罚 Id（GamePenaltyEntity.Id）。
     /// </summary>

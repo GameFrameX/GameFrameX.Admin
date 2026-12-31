@@ -26,5 +26,5 @@ public enum RoleUsageEnum
     /// <remarks>
     /// Application role template: application actions can be bound; only takes effect through an explicit membership of the target application.
     /// </remarks>
-    ApplicationTemplate = 1,
+    ApplicationTemplate = 1
 }

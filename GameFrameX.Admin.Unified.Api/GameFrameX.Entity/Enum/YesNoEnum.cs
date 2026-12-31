@@ -15,5 +15,5 @@ public enum YesNoEnum
     /// <summary>
     /// 否
     /// </summary>
-    [Description("否")] N = 2,
+    [Description("否")] N = 2
 }

@@ -20,5 +20,5 @@ public enum PenaltyStatusEnum
     /// <summary>
     /// 已过期：保留枚举值；本期无定时任务写入，过期由 Enforcement 读取时 ExpireTime &gt; now 判定，Status 仍为 Active。
     /// </summary>
-    [Description("已过期")] Expired = 3,
+    [Description("已过期")] Expired = 3
 }

@@ -7,6 +7,8 @@ namespace GameFrameX.Entity.Business.Game;
 [SugarIndex("idx_purchase_nonce_expiry", nameof(ExpiresAt), OrderByType.Asc)]
 public sealed class GamePlayerOrderSignatureNonceEntity : EntityBasic
 {
-    [SugarColumn(Length = EntityStringLength.Length256)] public string Digest { get; set; } = string.Empty;
+    [SugarColumn(Length = EntityStringLength.Length256)]
+    public string Digest { get; set; } = string.Empty;
+
     [SugarColumn(DefaultValue = "0")] public long ExpiresAt { get; set; }
 }

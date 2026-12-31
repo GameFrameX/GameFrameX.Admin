@@ -26,5 +26,5 @@ public enum RiskLevelEnum
     /// <summary>
     /// 严重风险：建议封禁。
     /// </summary>
-    [Description("严重风险")] Critical = 4,
+    [Description("严重风险")] Critical = 4
 }

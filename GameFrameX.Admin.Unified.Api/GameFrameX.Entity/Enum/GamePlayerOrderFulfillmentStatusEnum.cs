@@ -33,5 +33,5 @@ public enum GamePlayerOrderFulfillmentStatusEnum
     [Description("投递中")] InFlight = 7,
 
     /// <summary>需人工处理：重试耗尽、支付未证实、找不到投递目标、退款冻结、超时或终局未发放。</summary>
-    [Description("待人工")] Review = 8,
+    [Description("待人工")] Review = 8
 }

@@ -75,13 +75,11 @@ public sealed class GamePlayerOrderPolicyEntity : EntityBasic
     /// </remarks>
     [SugarColumn(ColumnDescription = "可支付秒数", DefaultValue = "1800")]
     public int OrderPayableSeconds { get; set; } = 1800;
-    
+
     /// <summary>运营在当前策略发布的常规战令售卖期，左右边界为 UTC 秒，结束时刻不含在内。</summary>
     [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)]
     public string? BattlePassSeason { get; set; }
-    [SugarColumn(IsNullable = true)]
-    public long? SeasonStartAt { get; set; }
-    [SugarColumn(IsNullable = true)]
-    public long? SeasonEndAt { get; set; }
 
+    [SugarColumn(IsNullable = true)] public long? SeasonStartAt { get; set; }
+    [SugarColumn(IsNullable = true)] public long? SeasonEndAt { get; set; }
 }

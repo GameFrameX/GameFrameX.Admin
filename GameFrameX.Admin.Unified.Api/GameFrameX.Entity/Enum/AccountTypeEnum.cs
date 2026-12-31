@@ -25,5 +25,5 @@ public enum AccountTypeEnum
     /// <summary>
     /// 会员
     /// </summary>
-    [Description("会员")] Member = 666,
+    [Description("会员")] Member = 666
 }

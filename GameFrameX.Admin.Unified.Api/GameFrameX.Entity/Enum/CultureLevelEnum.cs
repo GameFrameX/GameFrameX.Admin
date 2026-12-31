@@ -65,5 +65,5 @@ public enum CultureLevelEnum
     /// <summary>
     /// 博士研究生
     /// </summary>
-    [Description("博士研究生")] Level11 = 11,
+    [Description("博士研究生")] Level11 = 11
 }

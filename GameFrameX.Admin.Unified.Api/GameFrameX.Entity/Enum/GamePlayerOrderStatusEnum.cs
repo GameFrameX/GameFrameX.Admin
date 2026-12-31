@@ -50,5 +50,5 @@ public enum GamePlayerOrderStatusEnum
     /// <summary>
     /// 已作废
     /// </summary>
-    [Description("已作废")] Voided,
+    [Description("已作废")] Voided
 }

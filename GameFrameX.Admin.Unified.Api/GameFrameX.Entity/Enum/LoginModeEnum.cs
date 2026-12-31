@@ -15,5 +15,5 @@ public enum LoginModeEnum
     /// <summary>
     /// APP
     /// </summary>
-    [Description("APP")] APP = 2,
+    [Description("APP")] APP = 2
 }

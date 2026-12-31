@@ -18,7 +18,7 @@ public class SystemEmailProviderEntity : EntityBasic
     /// <summary>
     /// 平台系统邮件用途（<see cref="Core.Service.Message.SystemEmailPurpose"/>）。0 表示默认配置。
     /// </summary>
-    [SugarColumn(ColumnDescription = "平台系统邮件用途", IndexGroupNameList = new[] { "idx_purpose", }, DefaultValue = "0")]
+    [SugarColumn(ColumnDescription = "平台系统邮件用途", IndexGroupNameList = new[] { "idx_purpose" }, DefaultValue = "0")]
     public int Purpose { get; set; }
 
     /// <summary>

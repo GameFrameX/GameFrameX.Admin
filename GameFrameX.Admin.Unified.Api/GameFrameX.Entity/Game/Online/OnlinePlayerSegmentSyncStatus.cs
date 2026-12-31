@@ -31,5 +31,5 @@ public enum OnlinePlayerSegmentSyncStatus
     /// <summary>
     /// 同步失败：Online 拒绝（条件字段非法等），<c>LastServerCode/LastServerMessage</c> 记录原因，修正后可重试。
     /// </summary>
-    [Description("同步失败")] Failed = 2,
+    [Description("同步失败")] Failed = 2
 }

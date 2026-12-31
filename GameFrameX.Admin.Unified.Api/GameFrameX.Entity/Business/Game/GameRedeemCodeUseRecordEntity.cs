@@ -15,7 +15,6 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameRedeemCodeUseRecordEntity : EntityBasic
 {
-
     /// <summary>
     /// 区服ID
     /// </summary>

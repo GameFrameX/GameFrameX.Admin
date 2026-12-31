@@ -25,5 +25,5 @@ public enum MailCampaignExpirePolicy
     /// <summary>
     /// 自动入袋：未领取附件通过统一奖励发放接口自动发放到玩家账户（需谨慎，可能突破发放窗口限制）。
     /// </summary>
-    AutoClaim = 2,
+    AutoClaim = 2
 }

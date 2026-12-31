@@ -8,5 +8,5 @@ public enum ClusterStatus
 {
     Waiting = 0,
     Working = 1,
-    Crashed = 2,
+    Crashed = 2
 }

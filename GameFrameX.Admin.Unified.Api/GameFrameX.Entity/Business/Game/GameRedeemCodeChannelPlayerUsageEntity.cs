@@ -18,7 +18,6 @@ namespace GameFrameX.Entity.Business.Game;
 [IncrementTable]
 public class GameRedeemCodeChannelPlayerUsageEntity : EntityBasic
 {
-
     /// <summary>
     /// 兑换码渠道/分组 Id，来自兑换码 <c>ChannelId</c>（<see cref="GameRedeemCodeEntity.ChannelId"/>）。
     /// </summary>

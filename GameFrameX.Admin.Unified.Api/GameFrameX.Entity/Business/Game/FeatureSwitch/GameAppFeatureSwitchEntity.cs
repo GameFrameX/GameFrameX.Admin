@@ -67,7 +67,7 @@ public sealed class GameAppFeatureSwitchEntity : EntityBasic
     [SugarColumn(ColumnDescription = "平台", Length = EntityStringLength.Length256, DefaultValue = "default")]
     public string Platform { get; set; } = null!;
 
-        [SugarColumn(ColumnDescription = "包名", Length = EntityStringLength.Length256, DefaultValue = "default")]
+    [SugarColumn(ColumnDescription = "包名", Length = EntityStringLength.Length256, DefaultValue = "default")]
     public string Package { get; set; } = null!;
 
     /// <summary>

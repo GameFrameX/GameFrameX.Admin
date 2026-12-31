@@ -280,5 +280,5 @@ public enum WechatReturnCodeEnum
     此模版已被封禁_无法选用 = 200013, // 0x00030D4D
     模版tid参数错误 = 200014, // 0x00030D4E
     关键词列表kidList参数错误 = 200020, // 0x00030D54
-    场景描述sceneDesc参数错误 = 200021, // 0x00030D55
+    场景描述sceneDesc参数错误 = 200021 // 0x00030D55
 }
