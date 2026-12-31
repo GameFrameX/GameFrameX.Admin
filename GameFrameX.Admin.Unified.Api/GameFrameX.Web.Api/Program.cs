@@ -11,17 +11,15 @@ if (args.Contains("--migrate-credentials", StringComparer.Ordinal))
 {
     if (args.Length > 2 || args.Any(argument => argument is not ("--migrate-credentials" or "--apply")) ||
         string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CONNECTIONSTRING")))
-    {
         throw new InvalidOperationException("请显式设置 CONNECTIONSTRING 并使用 --migrate-credentials [--apply]。");
-    }
     var apply = args.Contains("--apply", StringComparer.Ordinal);
     try
     {
         using (var database = MainDatabaseInitializer.OpenMaintenanceConnection(new SqlSugar.ConnectionConfig
-        {
-            DbType = SqlSugar.DbType.PostgreSQL,
-            ConnectionString = Environment.GetEnvironmentVariable("CONNECTIONSTRING")
-        }))
+               {
+                   DbType = SqlSugar.DbType.PostgreSQL,
+                   ConnectionString = Environment.GetEnvironmentVariable("CONNECTIONSTRING")
+               }))
         {
             var count = GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, apply);
             Console.WriteLine($"凭证迁移{(apply ? "已提交" : "预检")}，涉及 {count} 行。");
@@ -32,6 +30,7 @@ if (args.Contains("--migrate-credentials", StringComparer.Ordinal))
         Console.Error.WriteLine($"凭证迁移失败，检查连接、密钥和配置完整性。错误类型 {exception.GetType().Name}");
         Environment.ExitCode = 1;
     }
+
     return;
 }
 

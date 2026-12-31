@@ -38,10 +38,7 @@ public sealed class AdminResultOperationFilter : IOperationFilter
             return;
         }
 
-        if (!ReturnsHttpJsonResult(context))
-        {
-            WrapSuccessResponses(operation);
-        }
+        if (!ReturnsHttpJsonResult(context)) WrapSuccessResponses(operation);
 
         EnsureOperationId(operation, context);
     }
@@ -49,26 +46,14 @@ public sealed class AdminResultOperationFilter : IOperationFilter
     private static bool ShouldSkip(OperationFilterContext context)
     {
         var methodInfo = context.MethodInfo;
-        if (methodInfo == null)
-        {
-            return true;
-        }
+        if (methodInfo == null) return true;
 
-        if (methodInfo.GetCustomAttributes(true).OfType<NonActionAttribute>().Any())
-        {
-            return true;
-        }
+        if (methodInfo.GetCustomAttributes(true).OfType<NonActionAttribute>().Any()) return true;
 
-        if (methodInfo.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any())
-        {
-            return true;
-        }
+        if (methodInfo.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
 
         var declaringType = methodInfo.DeclaringType;
-        if (declaringType != null && declaringType.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any())
-        {
-            return true;
-        }
+        if (declaringType != null && declaringType.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
 
         return false;
     }
@@ -79,10 +64,7 @@ public sealed class AdminResultOperationFilter : IOperationFilter
     private static bool ReturnsHttpJsonResult(OperationFilterContext context)
     {
         var returnType = context.MethodInfo.ReturnType;
-        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
-        {
-            returnType = returnType.GetGenericArguments()[0];
-        }
+        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>)) returnType = returnType.GetGenericArguments()[0];
 
         return typeof(IHttpJsonResult).IsAssignableFrom(returnType);
     }
@@ -90,27 +72,15 @@ public sealed class AdminResultOperationFilter : IOperationFilter
     private static void WrapSuccessResponses(OpenApiOperation operation)
     {
         // operation.Responses 的 key 即 HTTP 状态码（"200"/"201"/...），2.0 不再在 response 上暴露 StatusCode。
-        if (operation.Responses == null)
-        {
-            return;
-        }
+        if (operation.Responses == null) return;
 
         foreach (var pair in operation.Responses)
         {
-            if (!IsSuccessStatus(pair.Key))
-            {
-                continue;
-            }
+            if (!IsSuccessStatus(pair.Key)) continue;
 
-            if (pair.Value?.Content == null)
-            {
-                continue;
-            }
+            if (pair.Value?.Content == null) continue;
 
-            foreach (var mediaType in pair.Value.Content.Values)
-            {
-                mediaType.Schema = WrapWithHttpJsonResult(mediaType.Schema);
-            }
+            foreach (var mediaType in pair.Value.Content.Values) mediaType.Schema = WrapWithHttpJsonResult(mediaType.Schema);
         }
     }
 
@@ -133,13 +103,13 @@ public sealed class AdminResultOperationFilter : IOperationFilter
             Type = JsonSchemaType.Object,
             Properties = new Dictionary<string, IOpenApiSchema>
             {
-                [CodeField] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32", Description = "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）", },
-                [MessageField] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "错误或提示信息", },
+                [CodeField] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32", Description = "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）" },
+                [MessageField] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "错误或提示信息" },
                 [DataField] = dataSchema ?? new OpenApiSchema(),
-                [TrackIdField] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "链路追踪标识，未启用追踪时为 null", },
-                [TypeField] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "响应类型（success/warning/error）", },
-                [TimeField] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Description = "Unix 时间戳（秒）", },
-                [ExtrasField] = new OpenApiSchema { Type = JsonSchemaType.Object | JsonSchemaType.Null, },
+                [TrackIdField] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "链路追踪标识，未启用追踪时为 null" },
+                [TypeField] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "响应类型（success/warning/error）" },
+                [TimeField] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Description = "Unix 时间戳（秒）" },
+                [ExtrasField] = new OpenApiSchema { Type = JsonSchemaType.Object | JsonSchemaType.Null }
             },
             Required = new HashSet<string>
             {
@@ -149,17 +119,14 @@ public sealed class AdminResultOperationFilter : IOperationFilter
                 TrackIdField,
                 TypeField,
                 TimeField,
-                ExtrasField,
-            },
+                ExtrasField
+            }
         };
     }
 
     private static void EnsureOperationId(OpenApiOperation operation, OperationFilterContext context)
     {
-        if (!string.IsNullOrWhiteSpace(operation.OperationId))
-        {
-            return;
-        }
+        if (!string.IsNullOrWhiteSpace(operation.OperationId)) return;
 
         operation.OperationId = BuildOperationId(context);
     }
@@ -176,8 +143,8 @@ public sealed class AdminResultOperationFilter : IOperationFilter
 
         var pathPart = relativePath.Split('?')[0];
         var segments = pathPart.Split('/', StringSplitOptions.RemoveEmptyEntries)
-                               .Where(segment => !IsApiPrefix(segment) && !IsRouteParameter(segment))
-                               .Select(ToPascalCase);
+            .Where(segment => !IsApiPrefix(segment) && !IsRouteParameter(segment))
+            .Select(ToPascalCase);
 
         return string.Concat(segments) + ToPascalCase(httpMethod.ToLowerInvariant());
     }
@@ -194,10 +161,7 @@ public sealed class AdminResultOperationFilter : IOperationFilter
 
     private static string ToPascalCase(string value)
     {
-        if (string.IsNullOrEmpty(value))
-        {
-            return value;
-        }
+        if (string.IsNullOrEmpty(value)) return value;
 
         return char.ToUpperInvariant(value[0]) + value.Substring(1);
     }

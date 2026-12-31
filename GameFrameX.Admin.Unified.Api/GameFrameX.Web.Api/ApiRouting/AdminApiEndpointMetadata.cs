@@ -26,22 +26,13 @@ public static class AdminApiEndpointMetadata
         var platform = Find<PlatformScopedAttribute>() != null;
         var header = ApplicationHeaderRequirement.Required;
         if (Find<MixedScopedAttribute>() != null)
-        {
             // 混合资源由服务根据实际对象校验应用或平台权限。
             header = ApplicationHeaderRequirement.Optional;
-        }
         else if (isPublic)
-        {
             header = ApplicationHeaderRequirement.None;
-        }
         else if (authenticated != null)
-        {
             header = authenticated.ApplicationHeader;
-        }
-        else if (platform)
-        {
-            header = ApplicationHeaderRequirement.None;
-        }
+        else if (platform) header = ApplicationHeaderRequirement.None;
 
         return (isPublic, authenticated != null, platform, header);
     }
@@ -52,16 +43,13 @@ public static class AdminApiEndpointMetadata
     public static IReadOnlyList<string> GetHttpMethods(IEnumerable<object> endpointMetadata)
     {
         var methods = endpointMetadata.OfType<IHttpMethodMetadata>()
-                                      .SelectMany(m => m.HttpMethods ?? Array.Empty<string>())
-                                      .Concat(endpointMetadata.OfType<HttpMethodAttribute>().SelectMany(m => m.HttpMethods ?? Array.Empty<string>()))
-                                      .Where(m => !string.IsNullOrWhiteSpace(m))
-                                      .Distinct(StringComparer.OrdinalIgnoreCase)
-                                      .ToList();
+            .SelectMany(m => m.HttpMethods ?? Array.Empty<string>())
+            .Concat(endpointMetadata.OfType<HttpMethodAttribute>().SelectMany(m => m.HttpMethods ?? Array.Empty<string>()))
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        if (methods.Count == 0)
-        {
-            methods.Add("POST");
-        }
+        if (methods.Count == 0) methods.Add("POST");
 
         return methods;
     }

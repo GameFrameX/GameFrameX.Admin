@@ -31,16 +31,10 @@ public sealed class AdminInvalidModelStateFilter : IActionFilter
 
     public void OnActionExecuting(ActionExecutingContext context)
     {
-        if (!HasBindingFailure(context))
-        {
-            return;
-        }
+        if (!HasBindingFailure(context)) return;
 
         // 孤立宿主/测试未配置工厂时保持既有放行行为，不在防线自身引入 NRE
-        if (_options.InvalidModelStateResponseFactory == null)
-        {
-            return;
-        }
+        if (_options.InvalidModelStateResponseFactory == null) return;
 
         context.Result = _options.InvalidModelStateResponseFactory(context);
     }
@@ -52,15 +46,9 @@ public sealed class AdminInvalidModelStateFilter : IActionFilter
     private static bool HasBindingFailure(ActionExecutingContext context)
     {
         foreach (var entry in context.ModelState.Values)
-        {
-            foreach (var error in entry.Errors)
-            {
-                if (error.Exception != null || string.IsNullOrEmpty(error.ErrorMessage))
-                {
-                    return true;
-                }
-            }
-        }
+        foreach (var error in entry.Errors)
+            if (error.Exception != null || string.IsNullOrEmpty(error.ErrorMessage))
+                return true;
 
         return false;
     }

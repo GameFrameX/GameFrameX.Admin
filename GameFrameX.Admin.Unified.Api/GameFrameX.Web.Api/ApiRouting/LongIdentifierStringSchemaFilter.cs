@@ -21,26 +21,18 @@ public sealed class LongIdentifierStringSchemaFilter : ISchemaFilter
 
     public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {
-        if (schema.Properties == null || schema.Properties.Count == 0)
-        {
-            return;
-        }
+        if (schema.Properties == null || schema.Properties.Count == 0) return;
 
         foreach (var property in schema.Properties)
-        {
             if (IsInt64(property.Value) && JsonSerializerOptionsProvider.IsLongIdentifierName(property.Key))
             {
                 // IOpenApiSchema 接口的 Type/Format 只读；标量属性为内联 OpenApiSchema 实例（复杂类型才走 $ref 引用）
-                if (property.Value is not OpenApiSchema mutable)
-                {
-                    continue;
-                }
+                if (property.Value is not OpenApiSchema mutable) continue;
 
                 // 保留可空组合标志（JsonSchemaType.String | JsonSchemaType.Null），仅替换数值类型位
                 mutable.Type = JsonSchemaType.String | (mutable.Type!.Value & JsonSchemaType.Null);
                 mutable.Format = null;
             }
-        }
     }
 
     /// <summary>

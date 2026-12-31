@@ -21,7 +21,7 @@ public static class ProjectDependencyInjectionSetup
         //（手动执行/触发器管理端点全部 NotFound）。登记 Singleton 保持全进程单一实例。
         "GameFrameX.Core.Job.ProjectSchedulerFactory",
         "GameFrameX.Core.Service.PlatformCaptcha.PlatformCaptchaStorage",
-        "GameFrameX.Core.Service.PlatformRateLimit.PlatformRateLimitConfigProvider",
+        "GameFrameX.Core.Service.PlatformRateLimit.PlatformRateLimitConfigProvider"
     };
 
     private static readonly HashSet<string> ScopedTypes = new(StringComparer.Ordinal)
@@ -31,7 +31,7 @@ public static class ProjectDependencyInjectionSetup
         "GameFrameX.Application.PlayerCenter.GamePenalty.GamePenaltyEnforcementService",
         "GameFrameX.Application.PlayerCenter.GameUser.GameUserPasswordService",
         "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentClient",
-        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentDispatcher",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentDispatcher"
     };
 
     /// <summary>
@@ -44,10 +44,7 @@ public static class ProjectDependencyInjectionSetup
             var lifetime = ResolveLifetime(implementationType);
             AddServiceDescriptor(services, implementationType, implementationType, lifetime);
 
-            foreach (var serviceType in implementationType.GetInterfaces().Where(IsProjectServiceInterface))
-            {
-                AddServiceDescriptor(services, serviceType, implementationType, lifetime);
-            }
+            foreach (var serviceType in implementationType.GetInterfaces().Where(IsProjectServiceInterface)) AddServiceDescriptor(services, serviceType, implementationType, lifetime);
         }
 
         AddServiceDescriptor(services, typeof(IJobClusterServer), typeof(JobClusterServer), ServiceLifetime.Singleton);
@@ -61,7 +58,7 @@ public static class ProjectDependencyInjectionSetup
 
     private static bool IsServiceImplementation(Type type)
     {
-        return type is { IsClass: true, IsAbstract: false, IsPublic: true, }
+        return type is { IsClass: true, IsAbstract: false, IsPublic: true }
                && !type.ContainsGenericParameters
                && IsApplicationAssembly(type.Assembly.GetName().Name)
                && (typeof(IAdminApiController).IsAssignableFrom(type)
@@ -73,9 +70,9 @@ public static class ProjectDependencyInjectionSetup
     private static bool IsApplicationAssembly(string? assemblyName)
     {
         return assemblyName is "GameFrameX.Application"
-                   or "GameFrameX.Core"
-                   or "GameFrameX.Core.Utility"
-                   or "GameFrameX.ObjectStorage.Local";
+            or "GameFrameX.Core"
+            or "GameFrameX.Core.Utility"
+            or "GameFrameX.ObjectStorage.Local";
     }
 
     private static bool IsServiceLikeName(string name)
@@ -95,22 +92,16 @@ public static class ProjectDependencyInjectionSetup
     private static ServiceLifetime ResolveLifetime(Type type)
     {
         var fullName = type.FullName ?? string.Empty;
-        if (SingletonTypes.Contains(fullName))
-        {
-            return ServiceLifetime.Singleton;
-        }
+        if (SingletonTypes.Contains(fullName)) return ServiceLifetime.Singleton;
 
-        if (ScopedTypes.Contains(fullName))
-        {
-            return ServiceLifetime.Scoped;
-        }
+        if (ScopedTypes.Contains(fullName)) return ServiceLifetime.Scoped;
 
         return ServiceLifetime.Transient;
     }
 
     private static bool IsProjectServiceInterface(Type type)
     {
-        return type is { IsInterface: true, IsGenericTypeDefinition: false, }
+        return type is { IsInterface: true, IsGenericTypeDefinition: false }
                && type != typeof(IDisposable)
                && type != typeof(IAsyncDisposable)
                && type != typeof(IAdminApiController)
@@ -119,10 +110,7 @@ public static class ProjectDependencyInjectionSetup
 
     private static void AddServiceDescriptor(IServiceCollection services, Type serviceType, Type implementationType, ServiceLifetime lifetime)
     {
-        if (services.Any(descriptor => descriptor.ServiceType == serviceType && descriptor.ImplementationType == implementationType))
-        {
-            return;
-        }
+        if (services.Any(descriptor => descriptor.ServiceType == serviceType && descriptor.ImplementationType == implementationType)) return;
 
         services.Add(new ServiceDescriptor(serviceType, implementationType, lifetime));
     }

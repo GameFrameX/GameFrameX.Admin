@@ -46,35 +46,35 @@ public sealed class MenuEndpointBindingDiagnosticsService
         {
             LiveEndpoints = CollectLiveEndpoints(),
             EndpointRows = await _endpointRepository.AsQueryable()
-                                             .Select(u => new EndpointRowSnapshot
-                                             {
-                                                 Id = u.Id,
-                                                 HttpMethod = u.HttpMethod,
-                                                 RoutePath = u.RoutePath,
-                                                 IsPublic = u.IsPublic,
-                                                 IsAuthenticatedOnly = u.IsAuthenticatedOnly,
-                                                 IsOrphan = u.IsOrphan,
-                                                 IsEnabled = u.IsEnabled == true,
-                                             })
-                                             .ToListAsync(),
+                .Select(u => new EndpointRowSnapshot
+                {
+                    Id = u.Id,
+                    HttpMethod = u.HttpMethod,
+                    RoutePath = u.RoutePath,
+                    IsPublic = u.IsPublic,
+                    IsAuthenticatedOnly = u.IsAuthenticatedOnly,
+                    IsOrphan = u.IsOrphan,
+                    IsEnabled = u.IsEnabled == true
+                })
+                .ToListAsync(),
             Bindings = await _bindingRepository.AsQueryable()
-                                        .Select(u => new BindingSnapshot
-                                        {
-                                            MenuId = u.MenuId,
-                                            EndpointId = u.EndpointId,
-                                            IsAuto = u.IsAuto,
-                                        })
-                                        .ToListAsync(),
+                .Select(u => new BindingSnapshot
+                {
+                    MenuId = u.MenuId,
+                    EndpointId = u.EndpointId,
+                    IsAuto = u.IsAuto
+                })
+                .ToListAsync(),
             Menus = await _menuRepository.AsQueryable()
-                                  .Select(u => new MenuSnapshot
-                                  {
-                                      Id = u.Id,
-                                      Type = (int)u.Type,
-                                      Permission = u.Permission,
-                                      IsEnabled = u.IsEnabled == true,
-                                      IsDeleted = u.IsDeleted == true,
-                                  })
-                                  .ToListAsync(),
+                .Select(u => new MenuSnapshot
+                {
+                    Id = u.Id,
+                    Type = (int)u.Type,
+                    Permission = u.Permission,
+                    IsEnabled = u.IsEnabled == true,
+                    IsDeleted = u.IsDeleted == true
+                })
+                .ToListAsync()
         };
 
         return MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -87,27 +87,15 @@ public sealed class MenuEndpointBindingDiagnosticsService
         var map = new Dictionary<string, LiveEndpointSnapshot>(StringComparer.OrdinalIgnoreCase);
         foreach (var ad in _actionDescriptors.ActionDescriptors.Items)
         {
-            if (ad is not ControllerActionDescriptor cad)
-            {
-                continue;
-            }
+            if (ad is not ControllerActionDescriptor cad) continue;
 
             var template = cad.AttributeRouteInfo?.Template;
-            if (string.IsNullOrWhiteSpace(template))
-            {
-                continue;
-            }
+            if (string.IsNullOrWhiteSpace(template)) continue;
 
             var routePath = ApiEndpointIdentity.NormalizeRoutePath(template);
-            if (string.IsNullOrEmpty(routePath) || !routePath.StartsWith("api/", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+            if (string.IsNullOrEmpty(routePath) || !routePath.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) continue;
 
-            if (cad.MethodInfo.GetCustomAttribute<NonActionAttribute>() != null)
-            {
-                continue;
-            }
+            if (cad.MethodInfo.GetCustomAttribute<NonActionAttribute>() != null) continue;
 
             var isPublic = cad.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any()
                            || cad.MethodInfo.GetCustomAttribute<AllowAnonymousAttribute>() != null;
@@ -117,10 +105,7 @@ public sealed class MenuEndpointBindingDiagnosticsService
             {
                 var method = ApiEndpointIdentity.NormalizeHttpMethod(httpMethod);
                 var key = ApiEndpointIdentity.ToEndpointKey(method, routePath);
-                if (string.IsNullOrEmpty(key) || map.ContainsKey(key))
-                {
-                    continue;
-                }
+                if (string.IsNullOrEmpty(key) || map.ContainsKey(key)) continue;
 
                 map[key] = new LiveEndpointSnapshot
                 {
@@ -128,7 +113,7 @@ public sealed class MenuEndpointBindingDiagnosticsService
                     RoutePath = routePath,
                     IsPublic = isPublic,
                     Controller = cad.ControllerName,
-                    Action = cad.ActionName,
+                    Action = cad.ActionName
                 };
             }
         }

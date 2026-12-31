@@ -15,19 +15,13 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
     {
         foreach (var controller in application.Controllers)
         {
-            if (!typeof(IAdminApiController).IsAssignableFrom(controller.ControllerType.AsType()))
-            {
-                continue;
-            }
+            if (!typeof(IAdminApiController).IsAssignableFrom(controller.ControllerType.AsType())) continue;
 
             var controllerSegment = AdminApiRouteRules.GetControllerRouteSegment(controller.ControllerType.AsType());
             controller.ControllerName = controllerSegment;
             controller.ApiExplorer.GroupName = AdminApiRouteRules.GetApiExplorerGroupName(controller.ControllerType.AsType());
 
-            foreach (var action in controller.Actions)
-            {
-                ApplyActionRoute(controllerSegment, action);
-            }
+            foreach (var action in controller.Actions) ApplyActionRoute(controllerSegment, action);
         }
     }
 
@@ -42,12 +36,9 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
             var actionSegment = AdminApiRouteRules.GetActionRouteSegment(action.ActionMethod, null);
             var routeParameterName = GetRouteParameterName(action, method);
             var routeTemplate = AdminApiRouteRules.CombineRoute(controllerSegment, actionSegment, null);
-            if (!string.IsNullOrEmpty(routeParameterName))
-            {
-                routeTemplate += $"/{{{routeParameterName}}}";
-            }
+            if (!string.IsNullOrEmpty(routeParameterName)) routeTemplate += $"/{{{routeParameterName}}}";
 
-            AddSelector(action, new[] { method, }, routeTemplate);
+            AddSelector(action, new[] { method }, routeTemplate);
             ApplyParameterBinding(action, method, routeParameterName);
             return;
         }
@@ -55,7 +46,7 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
         foreach (var attribute in httpMethodAttributes)
         {
             var actionSegment = AdminApiRouteRules.GetActionRouteSegment(action.ActionMethod, attribute);
-            var methods = attribute.HttpMethods.Any() ? attribute.HttpMethods.ToArray() : new[] { "POST", };
+            var methods = attribute.HttpMethods.Any() ? attribute.HttpMethods.ToArray() : new[] { "POST" };
             AddSelector(action, methods, AdminApiRouteRules.CombineRoute(controllerSegment, actionSegment, attribute.Template));
             ApplyParameterBinding(action, methods[0], null);
         }
@@ -65,12 +56,9 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
     {
         var selector = new SelectorModel
         {
-            AttributeRouteModel = new AttributeRouteModel(new RouteAttribute(routeTemplate)),
+            AttributeRouteModel = new AttributeRouteModel(new RouteAttribute(routeTemplate))
         };
-        foreach (var attribute in action.Controller.Attributes.Concat(action.Attributes))
-        {
-            selector.EndpointMetadata.Add(attribute);
-        }
+        foreach (var attribute in action.Controller.Attributes.Concat(action.Attributes)) selector.EndpointMetadata.Add(attribute);
 
         selector.ActionConstraints.Add(new HttpMethodActionConstraint(httpMethods));
         selector.EndpointMetadata.Add(new HttpMethodMetadata(httpMethods));
@@ -81,28 +69,25 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
     {
         foreach (var parameter in action.Parameters)
         {
-            if (parameter.BindingInfo?.BindingSource != null)
-            {
-                continue;
-            }
+            if (parameter.BindingInfo?.BindingSource != null) continue;
 
             if (string.Equals(parameter.ParameterName, routeParameterName, StringComparison.OrdinalIgnoreCase))
             {
-                parameter.BindingInfo = new BindingInfo { BindingSource = BindingSource.Path, };
+                parameter.BindingInfo = new BindingInfo { BindingSource = BindingSource.Path };
                 continue;
             }
 
             if (IsFormFile(parameter.ParameterInfo.ParameterType))
             {
-                parameter.BindingInfo = new BindingInfo { BindingSource = BindingSource.FormFile, };
+                parameter.BindingInfo = new BindingInfo { BindingSource = BindingSource.FormFile };
                 continue;
             }
 
             parameter.BindingInfo = new BindingInfo
             {
                 BindingSource = IsBodyParameter(parameter.ParameterInfo.ParameterType, httpMethod)
-                                    ? BindingSource.Body
-                                    : BindingSource.Query,
+                    ? BindingSource.Body
+                    : BindingSource.Query
             };
         }
     }
@@ -112,9 +97,7 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
         if (!string.Equals(httpMethod, "POST", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(httpMethod, "PUT", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(httpMethod, "PATCH", StringComparison.OrdinalIgnoreCase))
-        {
             return false;
-        }
 
         var targetType = Nullable.GetUnderlyingType(type) ?? type;
         return targetType != typeof(string)
@@ -128,10 +111,7 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
 
     private static bool IsFormFile(Type type)
     {
-        if (typeof(IFormFile).IsAssignableFrom(type))
-        {
-            return true;
-        }
+        if (typeof(IFormFile).IsAssignableFrom(type)) return true;
 
         return type.IsGenericType
                && typeof(IEnumerable<IFormFile>).IsAssignableFrom(type);
@@ -139,16 +119,10 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
 
     private static string? GetRouteParameterName(ActionModel action, string httpMethod)
     {
-        if (!string.Equals(httpMethod, "GET", StringComparison.OrdinalIgnoreCase) || action.Parameters.Count != 1)
-        {
-            return null;
-        }
+        if (!string.Equals(httpMethod, "GET", StringComparison.OrdinalIgnoreCase) || action.Parameters.Count != 1) return null;
 
         var parameter = action.Parameters[0];
-        if (parameter.BindingInfo?.BindingSource != null || !IsRouteParameter(parameter.ParameterInfo.ParameterType))
-        {
-            return null;
-        }
+        if (parameter.BindingInfo?.BindingSource != null || !IsRouteParameter(parameter.ParameterInfo.ParameterType)) return null;
 
         return parameter.ParameterName;
     }

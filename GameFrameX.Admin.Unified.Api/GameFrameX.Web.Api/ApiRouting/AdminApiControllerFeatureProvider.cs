@@ -9,12 +9,10 @@ public sealed class AdminApiControllerFeatureProvider : ControllerFeatureProvide
     protected override bool IsController(TypeInfo typeInfo)
     {
         if (typeof(IAdminApiController).IsAssignableFrom(typeInfo.AsType()))
-        {
             return typeInfo.IsClass
                    && typeInfo.IsPublic
                    && !typeInfo.IsAbstract
                    && !typeInfo.ContainsGenericParameters;
-        }
 
         return base.IsController(typeInfo);
     }

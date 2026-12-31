@@ -64,9 +64,9 @@ public class Startup
         // 配置选项
         services.AddProjectOptions();
         //  / R3：审计留存配置（Configuration/AuditRetention.json，默认值在 AuditRetentionOptions）
-        services.Configure<GameFrameX.Application.Audit.Retention.AuditRetentionOptions>(configuration.GetSection(GameFrameX.Application.Audit.Retention.AuditRetentionOptions.ConfigurationSectionName));
+        services.Configure<Application.Audit.Retention.AuditRetentionOptions>(configuration.GetSection(Application.Audit.Retention.AuditRetentionOptions.ConfigurationSectionName));
         // 发货投递器与签名密钥：配置节 Fulfillment，密钥为空时回退环境变量 GAMEFRAMEX_GAME_HTTP_SIGN_SECRET（缺省不发送）
-        services.AddSingleton(GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentOptions.FromConfiguration(configuration));
+        services.AddSingleton(Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentOptions.FromConfiguration(configuration));
         services.AddSingleton(TimeProvider.System);
         services.AddProjectDependencyInjection();
         // 密码哈希统一 Argon2id，无需启动期密钥注入；密码强度策略由 PlatformPasswordPolicyConfigProvider 快照驱动。
@@ -79,10 +79,10 @@ public class Startup
         // 支付配置 schema 提供器（供 GamePaymentConfigService 在 admin 主机解析）
         services.AddScoped<IPaymentConfigSchemaProvider, PaymentConfigSchemaProvider>();
         // 仅注册已接入的四个退款适配器。微信暂无适配器，退款与查询均由路由服务返回 RefundNotSupported。
-        services.AddScoped<IRefundManager, GameFrameX.Payment.Xsolla.Refund.XsollaRefundManager>();
+        services.AddScoped<IRefundManager, Payment.Xsolla.Refund.XsollaRefundManager>();
         services.AddScoped<IRefundManager, GameFrameX.Payment.Apple.Refund.AppleRefundManager>();
         services.AddScoped<IRefundManager, GameFrameX.Payment.Google.Refund.GoogleRefundManager>();
-        services.AddScoped<IRefundManager, GameFrameX.Payment.AliPay.Refund.AliPayRefundManager>();
+        services.AddScoped<IRefundManager, Payment.AliPay.Refund.AliPayRefundManager>();
         // 广告回调配置 schema 提供器（供 AdvertisementCallbackConfigService 动态渲染和校验）
         services.AddScoped<IAdvertisementCallbackConfigSchemaProvider, AdvertisementCallbackConfigSchemaProvider>();
         // 平台系统邮件发送器（ISystemEmailSender 实现位于 Application.Platform；从主库 SystemEmailProviderEntity 读取）
@@ -90,12 +90,12 @@ public class Startup
         // 对象存储配置 schema 提供器（供 ObjectStorageConfigService 动态渲染和校验）
         services.AddScoped<IObjectStorageConfigSchemaProvider, ObjectStorageConfigSchemaProvider>();
         // 对象存储 Adapter 工厂（单例；供 FileService 与 TestConnectionAsync 端点解析对象存储配置）
-        services.AddSingleton<IObjectStorageAdapterFactory, ObjectStorage.Abstract.DefaultObjectStorageAdapterFactory>();
+        services.AddSingleton<IObjectStorageAdapterFactory, DefaultObjectStorageAdapterFactory>();
         services.AddHttpClient();
         services.AddHttpClient<IMailCampaignServerClient, MailCampaignServerClient>();
         //  / vault: .7：Online 平台管理客户端基座（作用域注入 + 镜像错误码映射）。
         services.AddScoped<OnlineScopeContextFactory>();
-        services.AddScoped<GameFrameX.Application.ServerCenter.GameAreaProvision.GameAreaProvisionService>();
+        services.AddScoped<Application.ServerCenter.GameAreaProvision.GameAreaProvisionService>();
         services.AddScoped<IOnlineServerEndpointResolver, OnlineServerEndpointResolver>();
         services.AddHttpClient<IOnlineServerClient, OnlineServerClient>();
         services.AddGameAreaMergeClient();
@@ -124,31 +124,29 @@ public class Startup
         if (!string.IsNullOrWhiteSpace(corsOrigins))
         {
             var origins = corsOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                                     .Select(o => o.Trim())
-                                     .Where(o => !string.IsNullOrWhiteSpace(o))
-                                     .ToArray();
+                .Select(o => o.Trim())
+                .Where(o => !string.IsNullOrWhiteSpace(o))
+                .ToArray();
             if (origins.Length > 0)
-            {
                 services.AddCors(options =>
                 {
                     options.AddDefaultPolicy(policy => policy.AllowAnyHeader()
-                                                             .AllowAnyMethod()
-                                                             .WithOrigins(origins)
-                                                             // 跨域默认读不到 Content-Disposition，导出文件名会丢（getFileName 崩溃）
-                                                             .WithExposedHeaders("Content-Disposition", "X-Export-File-Id", "X-Export-Download-Path", "X-Authorization-Version")
-                                                             .AllowCredentials());
+                        .AllowAnyMethod()
+                        .WithOrigins(origins)
+                        // 跨域默认读不到 Content-Disposition，导出文件名会丢（getFileName 崩溃）
+                        .WithExposedHeaders("Content-Disposition", "X-Export-File-Id", "X-Export-Download-Path", "X-Authorization-Version")
+                        .AllowCredentials());
                 });
-            }
         }
         else
         {
             services.AddCors(options =>
             {
                 options.AddDefaultPolicy(policy => policy.AllowAnyHeader()
-                                                         .AllowAnyMethod()
-                                                         .SetIsOriginAllowed(_ => true)
-                                                         .WithExposedHeaders("Content-Disposition", "X-Export-File-Id", "X-Export-Download-Path", "X-Authorization-Version")
-                                                         .AllowCredentials());
+                    .AllowAnyMethod()
+                    .SetIsOriginAllowed(_ => true)
+                    .WithExposedHeaders("Content-Disposition", "X-Export-File-Id", "X-Export-Download-Path", "X-Authorization-Version")
+                    .AllowCredentials());
             });
         }
 
@@ -169,25 +167,25 @@ public class Startup
         }
 
         services.AddControllersWithViews()
-                .AddAdminServiceControllers()
-                .AddJsonOptions(options => JsonSerializerOptionsProvider.Configure(options.JsonSerializerOptions))
-                //.AddXmlSerializerFormatters()
-                //.AddXmlDataContractSerializerFormatters()
-                .AddMvcOptions(options =>
-                {
-                    // 全局授权：所有 MVC action 默认需登录，[AllowAnonymous] 放行。
-                    // 取代 FallbackPolicy —— FallbackPolicy 连 Swagger 中间件路径、404 路径都拦截，
-                    // 是 Swagger 返回 401 的根因；AuthorizeFilter 只作用于 MVC action，文档中间件天然匿名。
-                    options.Filters.Add(new AuthorizeFilter());
-                    options.Filters.Add<AdminResultFilter>();
-                });
+            .AddAdminServiceControllers()
+            .AddJsonOptions(options => JsonSerializerOptionsProvider.Configure(options.JsonSerializerOptions))
+            //.AddXmlSerializerFormatters()
+            //.AddXmlDataContractSerializerFormatters()
+            .AddMvcOptions(options =>
+            {
+                // 全局授权：所有 MVC action 默认需登录，[AllowAnonymous] 放行。
+                // 取代 FallbackPolicy —— FallbackPolicy 连 Swagger 中间件路径、404 路径都拦截，
+                // 是 Swagger 返回 401 的根因；AuthorizeFilter 只作用于 MVC action，文档中间件天然匿名。
+                options.Filters.Add(new AuthorizeFilter());
+                options.Filters.Add<AdminResultFilter>();
+            });
         services.Configure<ApiBehaviorOptions>(options =>
         {
             options.InvalidModelStateResponseFactory = context =>
             {
                 return new JsonResult(HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)))
                 {
-                    StatusCode = StatusCodes.Status400BadRequest,
+                    StatusCode = StatusCodes.Status400BadRequest
                 };
             };
         });
@@ -213,19 +211,16 @@ public class Startup
                 var settings = context.RequestServices.GetRequiredService<PlatformRateLimitConfigProvider>().GetSnapshot();
                 var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
                 var partitionKey = PlatformRateLimitConfigProvider.BuildPartitionKey(settings, ip);
-                if (!settings.IsEnabled)
-                {
-                    return RateLimitPartition.GetNoLimiter(partitionKey);
-                }
+                if (!settings.IsEnabled) return RateLimitPartition.GetNoLimiter(partitionKey);
 
                 return RateLimitPartition.GetFixedWindowLimiter(partitionKey,
-                                                                _ => new FixedWindowRateLimiterOptions
-                                                                {
-                                                                    PermitLimit = settings.PermitLimit,
-                                                                    Window = TimeSpan.FromSeconds(settings.WindowSeconds),
-                                                                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                                                                    QueueLimit = settings.QueueLimit,
-                                                                });
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = settings.PermitLimit,
+                        Window = TimeSpan.FromSeconds(settings.WindowSeconds),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = settings.QueueLimit
+                    });
             });
         });
 
@@ -265,34 +260,20 @@ public class Startup
 
     private static void AddKnownProxies(ForwardedHeadersOptions options, string? proxies)
     {
-        if (string.IsNullOrWhiteSpace(proxies))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(proxies)) return;
 
         foreach (var proxy in proxies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
             if (IPAddress.TryParse(proxy, out var ipAddress))
-            {
                 options.KnownProxies.Add(ipAddress);
-            }
-        }
     }
 
     private static void AddKnownNetworks(ForwardedHeadersOptions options, string? networks)
     {
-        if (string.IsNullOrWhiteSpace(networks))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(networks)) return;
 
         foreach (var network in networks.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
             if (System.Net.IPNetwork.TryParse(network, out var ipNetwork))
-            {
                 options.KnownIPNetworks.Add(ipNetwork);
-            }
-        }
     }
 
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
@@ -317,10 +298,10 @@ public class Startup
         // 特定文件类型（文件后缀）处理
         var contentTypeProvider = new FileExtensionContentTypeProvider();
         // contentTypeProvider.Mappings[".文件后缀"] = "MIME 类型";
-        GameFrameX.Core.Service.File.ManagedFileStaticAccess.UseManagedFileStaticAccess(app);
+        Core.Service.File.ManagedFileStaticAccess.UseManagedFileStaticAccess(app);
         app.UseStaticFiles(new StaticFileOptions
         {
-            ContentTypeProvider = contentTypeProvider,
+            ContentTypeProvider = contentTypeProvider
         });
 
         // 请求语言解析（Accept-Language → CurrentUICulture，错误码文案按请求语言返回）
@@ -362,7 +343,7 @@ public class Startup
         // 否则 JwtHandler 对未登记端点 fail-closed（JwtHandler.CheckAuthorizeAsync），/health 返回 401，
         // docker healthcheck 期望 200 会判定 unhealthy，进而阻塞 depends_on: service_healthy 的下游服务。
         // 端点映射与三 host 共用 Core Bootstrap，Admin 特有要求：全局鉴权下必须 allowAnonymous。
-        endpoints.MapHostHealthChecks(allowAnonymous: true);
+        endpoints.MapHostHealthChecks(true);
 
         // 注册动态 API controller 端点。此前靠 c47ff90d 误删的 MapControllerRoute("default") 顺带注册
         // attribute-routed controllers，删除后全部 /api/** 404（容器旧镜像仍含旧路由，回归未暴露）。
@@ -379,10 +360,7 @@ public class Startup
     private static T ResolveStartupService<T>(IServiceCollection services) where T : class
     {
         var descriptor = services.LastOrDefault(item => item.ServiceType == typeof(T));
-        if (descriptor?.ImplementationInstance is T instance)
-        {
-            return instance;
-        }
+        if (descriptor?.ImplementationInstance is T instance) return instance;
 
         // ponytail: Startup 仍保留无参激活路径；若启动期改为构造注入，删除这个兜底。
         using (var provider = services.BuildServiceProvider())
@@ -398,14 +376,11 @@ public class Startup
         {
             // 收敛为单个 web.api 文档：不再按业务模块拆 SwaggerDoc，模块分类改由 Swagger Tag（左侧菜单）承担。
             // DocInclusionPredicate 收所有 IAdminApiController，忽略各 Controller 上残留的 GroupName。
-            options.SwaggerDoc(AdminOpenApiGroups.Web, new OpenApiInfo { Title = AdminOpenApiGroups.WebGroup.Title, Version = "v1", });
+            options.SwaggerDoc(AdminOpenApiGroups.Web, new OpenApiInfo { Title = AdminOpenApiGroups.WebGroup.Title, Version = "v1" });
             options.DocInclusionPredicate((documentName, apiDescription) => string.Equals(documentName, AdminOpenApiGroups.Web, StringComparison.OrdinalIgnoreCase));
 
             var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
-            foreach (var fileInfo in directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories))
-            {
-                options.IncludeXmlComments(fileInfo.FullName, true);
-            }
+            foreach (var fileInfo in directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories)) options.IncludeXmlComments(fileInfo.FullName, true);
 
             options.ResolveConflictingActions(apiDescriptions => apiDescriptions.First());
             options.OrderActionsBy(apiDescription => apiDescription.RelativePath);

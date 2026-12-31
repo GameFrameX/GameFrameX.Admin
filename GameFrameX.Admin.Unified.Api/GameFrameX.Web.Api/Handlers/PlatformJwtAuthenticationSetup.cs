@@ -22,13 +22,13 @@ public static class PlatformJwtAuthenticationSetup
     public static AuthenticationBuilder AddPlatformJwt(this IServiceCollection services)
     {
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.TypeInfoResolver = GameFrameX.Core.Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
+            options.SerializerOptions.TypeInfoResolver = Core.Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
         services.AddSingleton<IAuthorizationHandler, JwtHandler>();
         services.AddAuthorization(options =>
         {
             var policy = new AuthorizationPolicyBuilder()
-                         .AddRequirements(new AdminJwtRequirement())
-                         .Build();
+                .AddRequirements(new AdminJwtRequirement())
+                .Build();
             // 仅设 DefaultPolicy（供 MVC 全局 AuthorizeFilter 使用），不设 FallbackPolicy。
             // FallbackPolicy 会对所有"无授权元数据的端点"兜底拦截——包括 Swagger 中间件路径
             // （纯中间件、无端点）和 404 路径，是 Swagger 返回 401 的根因。MVC action 改由 Startup
@@ -49,20 +49,14 @@ public static class PlatformJwtAuthenticationSetup
                     // SignalR WebSocket 握手无法携带 Authorization header，客户端以 ?access_token= 传递
                     // （ASP.NET Core 官方推荐做法）；仅对 Hub 路径放行 query token，其余端点仍只认 header。
                     var accessToken = context.Request.Query["access_token"];
-                    if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
-                    {
-                        context.Token = accessToken;
-                    }
+                    if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs")) context.Token = accessToken;
                     var provider = context.HttpContext.RequestServices.GetRequiredService<PlatformJwtRuntimeProvider>();
                     context.Options.TokenValidationParameters = await provider.CreateValidationParametersAsync();
                 },
                 OnTokenValidated = async context =>
                 {
                     var tokenService = context.HttpContext.RequestServices.GetRequiredService<PlatformJwtTokenService>();
-                    if (context.Principal == null || !await tokenService.ValidateTokenVersionAsync(context.Principal))
-                    {
-                        context.Fail("平台JWT令牌版本已失效");
-                    }
+                    if (context.Principal == null || !await tokenService.ValidateTokenVersionAsync(context.Principal)) context.Fail("平台JWT令牌版本已失效");
                 },
                 OnAuthenticationFailed = context =>
                 {
@@ -77,14 +71,11 @@ public static class PlatformJwtAuthenticationSetup
                 OnForbidden = async context =>
                 {
                     // 应用授权拒绝已按“目标不存在”写出 404，主体失效已写出 401：响应已开始，不再覆盖为 403。
-                    if (context.Response.HasStarted)
-                    {
-                        return;
-                    }
+                    if (context.Response.HasStarted) return;
 
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     await context.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
-                },
+                }
             };
         });
     }
@@ -96,10 +87,7 @@ public static class PlatformJwtAuthenticationSetup
     internal static async Task WriteUnauthorizedAsync(HttpContext httpContext)
     {
         // 过期令牌刷新后，授权处理器可能已按失效主体写出 401；后续 challenge 不得再次修改已开始的响应。
-        if (httpContext.Response.HasStarted)
-        {
-            return;
-        }
+        if (httpContext.Response.HasStarted) return;
 
         httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
         await httpContext.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error((int)AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired)));
