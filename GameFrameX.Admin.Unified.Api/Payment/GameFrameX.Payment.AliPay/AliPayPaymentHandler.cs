@@ -27,10 +27,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
     /// Gets the payment channel name, used as the routing key of the handler.
     /// </remarks>
     /// <value>支付渠道名称 / Payment channel name</value>
-    public string ChannelName
-    {
-        get { return "alipay"; }
-    }
+    public string ChannelName => "alipay";
 
     /// <summary>
     /// 创建订单：以 APP 支付（alipay.trade.app.pay）生成已签名的调起参数串，订单金额按最小货币单位（分）换算为两位小数的元字符串，
@@ -52,18 +49,12 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
     public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as AliPayOptionSetting;
-        if (settings == null)
-        {
-            return Task.FromResult(PaymentChannelCreateOrderResponse.Fail("配置类型错误"));
-        }
+        if (settings == null) return Task.FromResult(PaymentChannelCreateOrderResponse.Fail("配置类型错误"));
 
         try
         {
             var validationError = ValidateSettings(settings);
-            if (!string.IsNullOrEmpty(validationError))
-            {
-                return Task.FromResult(PaymentChannelCreateOrderResponse.Fail(validationError));
-            }
+            if (!string.IsNullOrEmpty(validationError)) return Task.FromResult(PaymentChannelCreateOrderResponse.Fail(validationError));
 
             var merchantPrivateKey = NormalizePrivateKey(settings.AliPayMerchantPrivateKey);
             IAopClient client = new DefaultAopClient(settings.AliPayGatewayUrl, settings.AliPayAppId, merchantPrivateKey, settings.AliPayFormat, "1.0", settings.AliPaySignType, settings.AliPayPublicKey, settings.AliPayCharset, false);
@@ -77,7 +68,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                 TimeoutExpress = "30m",
                 TotalAmount = FormatAmount(entity.Amount),
                 ProductCode = settings.AliPayProductCode,
-                PassbackParams = entity.OrderId,
+                PassbackParams = entity.OrderId
             };
 
             request.SetBizModel(model);
@@ -97,7 +88,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                 OrderId = entity.OrderId,
                 ProductId = entity.ProductId,
                 PlayerId = entity.PlayerId,
-                Token = response.Body,
+                Token = response.Body
             };
 
             return Task.FromResult(PaymentChannelCreateOrderResponse.Success(entity, output));
@@ -127,10 +118,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
     public Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as AliPayOptionSetting;
-        if (settings == null)
-        {
-            return Task.FromResult(new PaymentChannelVerifyReceiptResponse { IsSuccess = false, ErrorMessage = "配置类型错误", });
-        }
+        if (settings == null) return Task.FromResult(new PaymentChannelVerifyReceiptResponse { IsSuccess = false, ErrorMessage = "配置类型错误" });
 
         try
         {
@@ -149,7 +137,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
             var request = new AlipayTradeQueryRequest();
             request.BizContent = JsonHelper.Serialize(new
             {
-                out_trade_no = entity.OrderId,
+                out_trade_no = entity.OrderId
             });
 
             var response = client.Execute(request);
@@ -157,7 +145,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
             if (response.IsError)
             {
                 LogHelper.Error($"支付宝查询订单失败: {response.Code} {response.Msg} {response.SubCode} {response.SubMsg}");
-                return Task.FromResult(new PaymentChannelVerifyReceiptResponse { IsSuccess = false, ErrorMessage = $"查询失败: {response.SubMsg ?? response.Msg}", });
+                return Task.FromResult(new PaymentChannelVerifyReceiptResponse { IsSuccess = false, ErrorMessage = $"查询失败: {response.SubMsg ?? response.Msg}" });
             }
 
             // 交易状态：WAIT_BUYER_PAY（交易创建，等待买家付款）、TRADE_CLOSED（未付款交易超时关闭，或支付完成后全额退款）、TRADE_SUCCESS（交易支付成功）、TRADE_FINISHED（交易结束，不可退款）
@@ -177,7 +165,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
                     IsSandbox = entity.IsSandbox,
                     OrderStatus = response.TradeStatus,
                     IdempotencyKey = response.TradeNo ?? entity.OrderId,
-                    TradeNo = response.TradeNo ?? string.Empty, // 支付宝交易号
+                    TradeNo = response.TradeNo ?? string.Empty // 支付宝交易号
                 };
                 return Task.FromResult(PaymentChannelVerifyReceiptResponse.Success(entity, result));
             }
@@ -201,30 +189,15 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
     /// <returns>第一项缺失配置的提示；全部就绪时为空字符串 / The message of the first missing setting, or an empty string when all are present</returns>
     private static string ValidateSettings(AliPayOptionSetting settings)
     {
-        if (string.IsNullOrWhiteSpace(settings.AliPayAppId))
-        {
-            return "支付宝 AppId 未配置";
-        }
+        if (string.IsNullOrWhiteSpace(settings.AliPayAppId)) return "支付宝 AppId 未配置";
 
-        if (string.IsNullOrWhiteSpace(settings.AliPayMerchantPrivateKey))
-        {
-            return "支付宝商户私钥未配置";
-        }
+        if (string.IsNullOrWhiteSpace(settings.AliPayMerchantPrivateKey)) return "支付宝商户私钥未配置";
 
-        if (string.IsNullOrWhiteSpace(settings.AliPayPublicKey))
-        {
-            return "支付宝公钥未配置";
-        }
+        if (string.IsNullOrWhiteSpace(settings.AliPayPublicKey)) return "支付宝公钥未配置";
 
-        if (string.IsNullOrWhiteSpace(settings.AliPayNotifyUrl))
-        {
-            return "支付宝异步通知地址未配置";
-        }
+        if (string.IsNullOrWhiteSpace(settings.AliPayNotifyUrl)) return "支付宝异步通知地址未配置";
 
-        if (string.IsNullOrWhiteSpace(settings.AliPayReturnUrl))
-        {
-            return "支付宝同步跳转地址未配置";
-        }
+        if (string.IsNullOrWhiteSpace(settings.AliPayReturnUrl)) return "支付宝同步跳转地址未配置";
 
         return string.Empty;
     }
@@ -232,13 +205,13 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
     private static string NormalizePrivateKey(string privateKey)
     {
         return privateKey
-               .Replace("-----BEGIN PRIVATE KEY-----", "")
-               .Replace("-----END PRIVATE KEY-----", "")
-               .Replace("-----BEGIN RSA PRIVATE KEY-----", "")
-               .Replace("-----END RSA PRIVATE KEY-----", "")
-               .Replace("\r", "")
-               .Replace("\n", "")
-               .Replace(" ", "");
+            .Replace("-----BEGIN PRIVATE KEY-----", "")
+            .Replace("-----END PRIVATE KEY-----", "")
+            .Replace("-----BEGIN RSA PRIVATE KEY-----", "")
+            .Replace("-----END RSA PRIVATE KEY-----", "")
+            .Replace("\r", "")
+            .Replace("\n", "")
+            .Replace(" ", "");
     }
 
     private static string FormatAmount(long amountInCents)

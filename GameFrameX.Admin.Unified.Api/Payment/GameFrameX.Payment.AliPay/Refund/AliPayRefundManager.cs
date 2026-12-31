@@ -33,10 +33,7 @@ public sealed class AliPayRefundManager : IRefundManager
     /// Gets the payment channel name, used as the routing key of the refund manager.
     /// </remarks>
     /// <value>支付渠道名称 / Payment channel name</value>
-    public string ChannelName
-    {
-        get { return "alipay"; }
-    }
+    public string ChannelName => "alipay";
 
     /// <summary>
     /// 获取是否支持商家主动发起退款；支付宝支持。
@@ -45,10 +42,7 @@ public sealed class AliPayRefundManager : IRefundManager
     /// Gets a value indicating whether the merchant can initiate refunds proactively; Alipay supports it.
     /// </remarks>
     /// <value>是否支持主动退款 / Whether proactive refunds are supported</value>
-    public bool SupportsProactiveRefund
-    {
-        get { return true; }
-    }
+    public bool SupportsProactiveRefund => true;
 
     /// <summary>
     /// 发起支付宝全额退款：按商户订单号退款，金额由最小货币单位（分）换算为两位小数的元字符串，描述为空时使用默认退款原因。
@@ -70,15 +64,9 @@ public sealed class AliPayRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not AliPayOptionSetting settings)
-        {
-            return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款配置类型错误"));
-        }
+        if (optionSetting is not AliPayOptionSetting settings) return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款配置类型错误"));
 
-        if (string.IsNullOrWhiteSpace(context.OutTradeNo))
-        {
-            return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款失败：商户订单号（outTradeNo）为空"));
-        }
+        if (string.IsNullOrWhiteSpace(context.OutTradeNo)) return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款失败：商户订单号（outTradeNo）为空"));
 
         try
         {
@@ -100,7 +88,7 @@ public sealed class AliPayRefundManager : IRefundManager
                 RefundAmount = FormatAmount(context.Amount),
                 RefundReason = string.IsNullOrWhiteSpace(context.Description) ? "商家退款" : context.Description,
                 // 全额退款幂等键：同单号重复退款（如管理员重试）支付宝按幂等语义返回原退款结果
-                OutRequestNo = context.OutTradeNo,
+                OutRequestNo = context.OutTradeNo
             };
             request.SetBizModel(model);
 
@@ -141,15 +129,9 @@ public sealed class AliPayRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not AliPayOptionSetting settings)
-        {
-            return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询配置类型错误"));
-        }
+        if (optionSetting is not AliPayOptionSetting settings) return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询配置类型错误"));
 
-        if (string.IsNullOrWhiteSpace(context.OutTradeNo))
-        {
-            return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询失败：商户订单号（outTradeNo）为空"));
-        }
+        if (string.IsNullOrWhiteSpace(context.OutTradeNo)) return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询失败：商户订单号（outTradeNo）为空"));
 
         try
         {
@@ -169,7 +151,7 @@ public sealed class AliPayRefundManager : IRefundManager
             {
                 OutTradeNo = context.OutTradeNo,
                 OutRequestNo = context.OutTradeNo,
-                TradeNo = context.TransactionId,
+                TradeNo = context.TransactionId
             };
             request.SetBizModel(model);
 
@@ -177,10 +159,7 @@ public sealed class AliPayRefundManager : IRefundManager
             if (response.IsError)
             {
                 // ACQ.TRADE_NOT_EXIST：退款不存在（未发起过退款），归一为 None 而非查询失败
-                if (string.Equals(response.SubCode, "ACQ.TRADE_NOT_EXIST", StringComparison.Ordinal) || string.Equals(response.SubCode, "ACQ.REFUND_NOT_EXIST", StringComparison.Ordinal))
-                {
-                    return Task.FromResult(PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.None, response.Body));
-                }
+                if (string.Equals(response.SubCode, "ACQ.TRADE_NOT_EXIST", StringComparison.Ordinal) || string.Equals(response.SubCode, "ACQ.REFUND_NOT_EXIST", StringComparison.Ordinal)) return Task.FromResult(PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.None, response.Body));
 
                 LogHelper.Error($"支付宝退款查询失败: {response.Code} {response.Msg} {response.SubCode} {response.SubMsg}");
                 return Task.FromResult(PaymentChannelRefundQueryResponse.Fail(
@@ -236,12 +215,12 @@ public sealed class AliPayRefundManager : IRefundManager
     private static string NormalizePrivateKey(string privateKey)
     {
         return privateKey
-               .Replace("-----BEGIN PRIVATE KEY-----", "")
-               .Replace("-----END PRIVATE KEY-----", "")
-               .Replace("-----BEGIN RSA PRIVATE KEY-----", "")
-               .Replace("-----END RSA PRIVATE KEY-----", "")
-               .Replace("\r", "")
-               .Replace("\n", "")
-               .Replace(" ", "");
+            .Replace("-----BEGIN PRIVATE KEY-----", "")
+            .Replace("-----END PRIVATE KEY-----", "")
+            .Replace("-----BEGIN RSA PRIVATE KEY-----", "")
+            .Replace("-----END RSA PRIVATE KEY-----", "")
+            .Replace("\r", "")
+            .Replace("\n", "")
+            .Replace(" ", "");
     }
 }

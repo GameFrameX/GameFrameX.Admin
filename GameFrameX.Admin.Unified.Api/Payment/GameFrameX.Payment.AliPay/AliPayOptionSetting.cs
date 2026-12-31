@@ -28,13 +28,21 @@ public class AliPayOptionSetting : IPaymentOptionSetting
     public string AliPayAppId { get; set; } = null!; // c406-keep（D2.5 支付宝原生 AppId 协议配置）
 
     /// <summary>向内部调用方提供支付宝应用标识，保持历史配置属性与表单字段名称不变。</summary>
-    public string GetApplicationIdentifier() => AliPayAppId;
+    public string GetApplicationIdentifier()
+    {
+        return AliPayAppId;
+    }
 
     /// <summary>创建指定支付宝应用的配置，反序列化沿用无参构造。</summary>
-    public AliPayOptionSetting(string applicationIdentifier) => AliPayAppId = applicationIdentifier;
+    public AliPayOptionSetting(string applicationIdentifier)
+    {
+        AliPayAppId = applicationIdentifier;
+    }
 
     /// <summary>供配置反序列化及渠道注册使用。</summary>
-    public AliPayOptionSetting() { }
+    public AliPayOptionSetting()
+    {
+    }
 
     /// <summary>
     /// 获取或设置商户私钥，用于对发往支付宝的请求签名；可带 PEM 头尾，使用前会去掉头尾与所有空白字符。

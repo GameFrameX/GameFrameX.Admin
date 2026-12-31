@@ -12,6 +12,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>是否验证成功 / Whether the verification succeeded</value>
     public bool IsSuccess { get; set; }
+
     /// <summary>
     /// 获取或设置商品编号（业务唯一编号）。
     /// </summary>
@@ -20,6 +21,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>商品编号 / Product id</value>
     public string ProductId { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置角色 ID。
     /// </summary>
@@ -28,6 +30,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>角色 ID / Player ID</value>
     public string PlayerId { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置订单 ID，即商户订单号。
     /// </summary>
@@ -36,6 +39,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>订单 ID / Order ID</value>
     public string OrderId { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置渠道交易号；此处即支付宝交易号，支付宝未返回时为空字符串。
     /// </summary>
@@ -44,6 +48,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>渠道交易号 / Channel transaction ID</value>
     public string ChannelTransactionId { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置商户订单号。
     /// </summary>
@@ -52,6 +57,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>商户订单号 / Merchant order number</value>
     public string MerchantOrderId { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置账号 ID。
     /// </summary>
@@ -60,6 +66,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>账号 ID / Account ID</value>
     public string AccountId { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置支付金额，单位：元（订单金额由分换算而来）。
     /// </summary>
@@ -68,6 +75,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>支付金额（元） / Payment amount in yuan</value>
     public decimal Amount { get; set; }
+
     /// <summary>
     /// 获取或设置币种代码，取自订单实体的国家或地区字段。
     /// </summary>
@@ -76,6 +84,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>币种代码 / Currency code</value>
     public string Currency { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置是否沙盒环境，沿用订单实体的标记。
     /// </summary>
@@ -84,6 +93,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>是否沙盒环境 / Whether this is the sandbox environment</value>
     public bool IsSandbox { get; set; }
+
     /// <summary>
     /// 获取或设置渠道侧订单状态，即支付宝查单返回的 trade_status。
     /// </summary>
@@ -92,6 +102,7 @@ public class AliPayVerifyReceiptResponse : IPaymentVerifyReceiptResponse
     /// </remarks>
     /// <value>渠道侧订单状态 / Channel-side order status</value>
     public string OrderStatus { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置幂等键：支付宝交易号优先，缺失时回退为商户订单号。
     /// </summary>
