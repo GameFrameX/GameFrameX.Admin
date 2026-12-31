@@ -37,10 +37,10 @@ public class TencentCosObjectStorageAdapter : IObjectStorageAdapter
     private static CosXmlServer CreateServer(TencentCosOptionSetting opt)
     {
         var config = new CosXmlConfig.Builder()
-                     .SetRegion(opt.Region)
-                     .IsHttps(true)
-                     .SetDebugLog(false)
-                     .Build();
+            .SetRegion(opt.Region)
+            .IsHttps(true)
+            .SetDebugLog(false)
+            .Build();
         var credentialProvider = new DefaultQCloudCredentialProvider(opt.SecretId, opt.SecretKey, 600);
         return new CosXmlServer(config, credentialProvider);
     }
@@ -114,8 +114,8 @@ public class TencentCosObjectStorageAdapter : IObjectStorageAdapter
     public string BuildPublicUrl(ObjectStorageAdapterContext context, string objectKey)
     {
         var baseUrl = string.IsNullOrWhiteSpace(context.PublicBaseUrl)
-                          ? "https://" + Host(context)
-                          : context.PublicBaseUrl.TrimEnd('/');
+            ? "https://" + Host(context)
+            : context.PublicBaseUrl.TrimEnd('/');
         return baseUrl + "/" + Key(objectKey);
     }
 }

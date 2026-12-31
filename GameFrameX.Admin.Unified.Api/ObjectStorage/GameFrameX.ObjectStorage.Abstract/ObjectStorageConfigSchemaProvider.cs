@@ -14,9 +14,9 @@ public class ObjectStorageConfigSchemaProvider : IObjectStorageConfigSchemaProvi
     public List<ObjectStorageProviderItem> GetProviders()
     {
         return ObjectStorageProviderRegistry.List()
-                                            .OrderBy(b => b.Provider, StringComparer.Ordinal)
-                                            .Select(b => new ObjectStorageProviderItem { Value = b.Provider, Label = b.Label, })
-                                            .ToList();
+            .OrderBy(b => b.Provider, StringComparer.Ordinal)
+            .Select(b => new ObjectStorageProviderItem { Value = b.Provider, Label = b.Label })
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -33,7 +33,7 @@ public class ObjectStorageConfigSchemaProvider : IObjectStorageConfigSchemaProvi
         {
             Provider = binding.Provider,
             Label = binding.Label,
-            Fields = new List<ObjectStorageConfigField>(),
+            Fields = new List<ObjectStorageConfigField>()
         };
 
         object? defaults = null;
@@ -48,16 +48,10 @@ public class ObjectStorageConfigSchemaProvider : IObjectStorageConfigSchemaProvi
 
         foreach (var prop in binding.OptionType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!prop.CanWrite || prop.GetIndexParameters().Length > 0)
-            {
-                continue;
-            }
+            if (!prop.CanWrite || prop.GetIndexParameters().Length > 0) continue;
 
             var attr = prop.GetCustomAttribute<ObjectStorageFieldAttribute>();
-            if (attr != null && attr.Ignore)
-            {
-                continue;
-            }
+            if (attr != null && attr.Ignore) continue;
 
 #pragma warning disable CS8601 // ObjectStorageConfigField.Help/Options 是 DTO 契约属性（= null!; 声明非空），运行时可为 null 以表达前端表单的"无帮助文本/无可选项"语义；Default 来自 ReadDefault 反射，也可能为 null。属性类型保持非空以避免级联修改跨项目消费者。
             schema.Fields.Add(new ObjectStorageConfigField
@@ -69,7 +63,7 @@ public class ObjectStorageConfigSchemaProvider : IObjectStorageConfigSchemaProvi
                 Help = attr != null ? attr.Help : null,
                 Default = ReadDefault(defaults, prop),
                 Options = attr != null && attr.Options != null && attr.Options.Length > 0 ? attr.Options : null,
-                Sensitive = attr != null && attr.Sensitive,
+                Sensitive = attr != null && attr.Sensitive
             });
 #pragma warning restore CS8601
         }
@@ -79,42 +73,25 @@ public class ObjectStorageConfigSchemaProvider : IObjectStorageConfigSchemaProvi
 
     private static string ResolveType(PropertyInfo prop, ObjectStorageFieldAttribute? attr)
     {
-        if (attr != null && attr.Options != null && attr.Options.Length > 0)
-        {
-            return "select";
-        }
+        if (attr != null && attr.Options != null && attr.Options.Length > 0) return "select";
 
-        if (attr != null && attr.Sensitive)
-        {
-            return "secret";
-        }
+        if (attr != null && attr.Sensitive) return "secret";
 
-        if (attr != null && attr.Multiline)
-        {
-            return "multiline";
-        }
+        if (attr != null && attr.Multiline) return "multiline";
 
         var type = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
-        if (type == typeof(bool))
-        {
-            return "bool";
-        }
+        if (type == typeof(bool)) return "bool";
 
         if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte)
             || type == typeof(decimal) || type == typeof(double) || type == typeof(float))
-        {
             return "number";
-        }
 
         return "text";
     }
 
     private static object? ReadDefault(object? instance, PropertyInfo prop)
     {
-        if (instance == null)
-        {
-            return null;
-        }
+        if (instance == null) return null;
 
         try
         {

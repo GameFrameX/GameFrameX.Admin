@@ -14,10 +14,7 @@ public class DefaultObjectStorageAdapterFactory : IObjectStorageAdapterFactory
     /// <inheritdoc />
     public IObjectStorageAdapter Resolve(string provider)
     {
-        if (!TryResolve(provider, out var adapter))
-        {
-            throw new NotSupportedException("未支持的对象存储 Provider：" + provider);
-        }
+        if (!TryResolve(provider, out var adapter)) throw new NotSupportedException("未支持的对象存储 Provider：" + provider);
 
         return adapter;
     }
@@ -28,10 +25,7 @@ public class DefaultObjectStorageAdapterFactory : IObjectStorageAdapterFactory
 #pragma warning disable CS8625 // Try* 模式：false 返回配套 out 参数置 null；调用方依 false 短路不读取 adapter。跨项目接口 IObjectStorageAdapterFactory.TryResolve 不能加 NotNullWhen(true)，否则级联。
         adapter = null;
 #pragma warning restore CS8625
-        if (string.IsNullOrWhiteSpace(provider))
-        {
-            return false;
-        }
+        if (string.IsNullOrWhiteSpace(provider)) return false;
 
         var key = provider.Trim();
         if (_adapters.TryGetValue(key, out var existing))
@@ -40,22 +34,13 @@ public class DefaultObjectStorageAdapterFactory : IObjectStorageAdapterFactory
             return true;
         }
 
-        if (!ObjectStorageProviderRegistry.TryGet(key, out var binding))
-        {
-            return false;
-        }
+        if (!ObjectStorageProviderRegistry.TryGet(key, out var binding)) return false;
 
         var adapterType = FindAdapterType(binding.OptionType);
-        if (adapterType == null || adapterType.IsAbstract || !typeof(IObjectStorageAdapter).IsAssignableFrom(adapterType))
-        {
-            return false;
-        }
+        if (adapterType == null || adapterType.IsAbstract || !typeof(IObjectStorageAdapter).IsAssignableFrom(adapterType)) return false;
 
         var created = Activator.CreateInstance(adapterType) as IObjectStorageAdapter;
-        if (created == null)
-        {
-            return false;
-        }
+        if (created == null) return false;
 
         adapter = created;
         _adapters[binding.Provider] = created;
@@ -68,10 +53,10 @@ public class DefaultObjectStorageAdapterFactory : IObjectStorageAdapterFactory
         try
         {
             return optionType.Assembly
-                             .GetTypes()
-                             .FirstOrDefault(type => type.Name == adapterTypeName
-                                                     && !type.IsAbstract
-                                                     && typeof(IObjectStorageAdapter).IsAssignableFrom(type));
+                .GetTypes()
+                .FirstOrDefault(type => type.Name == adapterTypeName
+                                        && !type.IsAbstract
+                                        && typeof(IObjectStorageAdapter).IsAssignableFrom(type));
         }
         catch (ReflectionTypeLoadException ex)
         {
@@ -84,15 +69,9 @@ public class DefaultObjectStorageAdapterFactory : IObjectStorageAdapterFactory
 
     private static string ResolveAdapterTypeName(string optionTypeName)
     {
-        if (optionTypeName.EndsWith("ObjectStorageOptionSetting", StringComparison.Ordinal))
-        {
-            return optionTypeName.Substring(0, optionTypeName.Length - "ObjectStorageOptionSetting".Length) + "ObjectStorageAdapter";
-        }
+        if (optionTypeName.EndsWith("ObjectStorageOptionSetting", StringComparison.Ordinal)) return optionTypeName.Substring(0, optionTypeName.Length - "ObjectStorageOptionSetting".Length) + "ObjectStorageAdapter";
 
-        if (optionTypeName.EndsWith("OptionSetting", StringComparison.Ordinal))
-        {
-            return optionTypeName.Substring(0, optionTypeName.Length - "OptionSetting".Length) + "ObjectStorageAdapter";
-        }
+        if (optionTypeName.EndsWith("OptionSetting", StringComparison.Ordinal)) return optionTypeName.Substring(0, optionTypeName.Length - "OptionSetting".Length) + "ObjectStorageAdapter";
 
         return optionTypeName + "Adapter";
     }
@@ -108,7 +87,7 @@ public class DefaultObjectStorageAdapterFactory : IObjectStorageAdapterFactory
             Bucket = ObjectStorageConfigParser.GetBucket(options),
             PublicBaseUrl = ObjectStorageConfigParser.GetPublicBaseUrl(options),
             PathTemplate = pathTemplate,
-            RawConfigJson = configJson,
+            RawConfigJson = configJson
         };
     }
 }

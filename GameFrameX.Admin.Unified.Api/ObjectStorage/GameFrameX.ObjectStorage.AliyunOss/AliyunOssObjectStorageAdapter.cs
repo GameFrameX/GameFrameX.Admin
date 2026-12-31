@@ -52,7 +52,7 @@ public class AliyunOssObjectStorageAdapter : IObjectStorageAdapter
             var opt = Option(context);
             var metadata = new ObjectMetadata
             {
-                ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType,
+                ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType
             };
             CreateClient(opt).PutObject(Bucket(context), Key(objectKey), content, metadata);
         }, cancellationToken);
@@ -121,8 +121,8 @@ public class AliyunOssObjectStorageAdapter : IObjectStorageAdapter
     {
         var opt = Option(context);
         var baseUrl = string.IsNullOrWhiteSpace(context.PublicBaseUrl)
-                          ? "https://" + Bucket(context) + "." + opt.Endpoint
-                          : context.PublicBaseUrl.TrimEnd('/');
+            ? "https://" + Bucket(context) + "." + opt.Endpoint
+            : context.PublicBaseUrl.TrimEnd('/');
         return baseUrl + "/" + Key(objectKey);
     }
 }

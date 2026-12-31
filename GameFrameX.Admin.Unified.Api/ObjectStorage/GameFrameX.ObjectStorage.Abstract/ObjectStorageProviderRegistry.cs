@@ -14,10 +14,7 @@ public static class ObjectStorageProviderRegistry
     private static readonly Lazy<Dictionary<string, ObjectStorageProviderBinding>> _store = new(Build, true);
 
     /// <summary>已注册的 Provider 绑定（键为标准 Provider 名）。</summary>
-    public static IReadOnlyDictionary<string, ObjectStorageProviderBinding> Providers
-    {
-        get { return _store.Value; }
-    }
+    public static IReadOnlyDictionary<string, ObjectStorageProviderBinding> Providers => _store.Value;
 
     /// <summary>按 Provider 名查找（大小写无关）。</summary>
     public static bool TryGet(string provider, out ObjectStorageProviderBinding binding)
@@ -48,10 +45,7 @@ public static class ObjectStorageProviderRegistry
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
             var name = assembly.GetName().Name;
-            if (name == null || !name.StartsWith(AssemblyPrefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
+            if (name == null || !name.StartsWith(AssemblyPrefix, StringComparison.Ordinal)) continue;
 
             Type[] types;
             try
@@ -65,27 +59,15 @@ public static class ObjectStorageProviderRegistry
 
             foreach (var type in types)
             {
-                if (type.IsAbstract || !type.IsClass)
-                {
-                    continue;
-                }
+                if (type.IsAbstract || !type.IsClass) continue;
 
-                if (!typeof(IObjectStorageOptionSetting).IsAssignableFrom(type))
-                {
-                    continue;
-                }
+                if (!typeof(IObjectStorageOptionSetting).IsAssignableFrom(type)) continue;
 
                 var attr = type.GetCustomAttribute<ObjectStorageProviderAttribute>();
-                if (attr == null || string.IsNullOrWhiteSpace(attr.Name))
-                {
-                    continue;
-                }
+                if (attr == null || string.IsNullOrWhiteSpace(attr.Name)) continue;
 
                 var key = attr.Name.Trim();
-                if (dict.ContainsKey(key))
-                {
-                    continue;
-                }
+                if (dict.ContainsKey(key)) continue;
 
                 dict[key] = new ObjectStorageProviderBinding(key, attr.Label, type);
             }
@@ -97,18 +79,12 @@ public static class ObjectStorageProviderRegistry
     private static void LoadObjectStorageAssemblies()
     {
         var baseDirectory = AppContext.BaseDirectory;
-        if (string.IsNullOrWhiteSpace(baseDirectory) || !Directory.Exists(baseDirectory))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(baseDirectory) || !Directory.Exists(baseDirectory)) return;
 
         foreach (var file in Directory.EnumerateFiles(baseDirectory, "GameFrameX.ObjectStorage.*.dll", SearchOption.TopDirectoryOnly))
         {
             var assemblyName = Path.GetFileNameWithoutExtension(file);
-            if (AppDomain.CurrentDomain.GetAssemblies().Any(assembly => assembly.GetName().Name == assemblyName))
-            {
-                continue;
-            }
+            if (AppDomain.CurrentDomain.GetAssemblies().Any(assembly => assembly.GetName().Name == assemblyName)) continue;
 
             try
             {

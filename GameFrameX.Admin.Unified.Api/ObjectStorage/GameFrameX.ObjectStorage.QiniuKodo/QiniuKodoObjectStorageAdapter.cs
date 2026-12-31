@@ -34,18 +34,18 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
     {
         var config = new Config
         {
-            UseHttps = true,
+            UseHttps = true
         };
 
         config.Zone = NormalizeRegion(opt.Region) switch
         {
-            "z0" or "huadong" or "cn-east"         => Zone.ZONE_CN_East,
-            "cn-east-2"                            => Zone.ZONE_CN_East_2,
-            "z1" or "huabei" or "cn-north"         => Zone.ZONE_CN_North,
-            "z2" or "huanan" or "cn-south"         => Zone.ZONE_CN_South,
-            "na0" or "us-north"                    => Zone.ZONE_US_North,
+            "z0" or "huadong" or "cn-east" => Zone.ZONE_CN_East,
+            "cn-east-2" => Zone.ZONE_CN_East_2,
+            "z1" or "huabei" or "cn-north" => Zone.ZONE_CN_North,
+            "z2" or "huanan" or "cn-south" => Zone.ZONE_CN_South,
+            "na0" or "us-north" => Zone.ZONE_US_North,
             "as0" or "ap-southeast" or "singapore" => Zone.ZONE_AS_Singapore,
-            _                                      => config.Zone,
+            _ => config.Zone
         };
 
         return config;
@@ -60,7 +60,7 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
     {
         var policy = new PutPolicy
         {
-            Scope = bucket,
+            Scope = bucket
         };
         policy.SetExpires(3600);
         return new Auth(CreateMac(opt), new AuthOptions()).CreateUploadToken(policy.ToJsonString());
@@ -91,12 +91,9 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
                 CreateUploadToken(opt, Bucket(context)),
                 new PutExtra
                 {
-                    MimeType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType,
+                    MimeType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType
                 });
-            if (result.Code != 200)
-            {
-                throw new InvalidOperationException("七牛 Kodo 上传失败：" + result.Code + " " + result.Text);
-            }
+            if (result.Code != 200) throw new InvalidOperationException("七牛 Kodo 上传失败：" + result.Code + " " + result.Text);
         }, cancellationToken);
     }
 
@@ -109,20 +106,14 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
         {
             cancellationToken.ThrowIfCancellationRequested();
             var baseUrl = PublicBaseUrl(context);
-            if (string.IsNullOrEmpty(baseUrl))
-            {
-                throw new InvalidOperationException("七牛 Kodo 未配置绑定域名，无法读取");
-            }
+            if (string.IsNullOrEmpty(baseUrl)) throw new InvalidOperationException("七牛 Kodo 未配置绑定域名，无法读取");
 
             var url = DownloadManager.CreatePublishUrl(baseUrl, Key(objectKey));
             var tempFile = Path.Combine(Path.GetTempPath(), "gfx-objectstorage-" + Guid.NewGuid().ToString("N"));
             var result = DownloadManager.Download(url, tempFile);
             if (result.Code != 200)
             {
-                if (File.Exists(tempFile))
-                {
-                    File.Delete(tempFile);
-                }
+                if (File.Exists(tempFile)) File.Delete(tempFile);
 
                 throw new InvalidOperationException("七牛 Kodo 读取失败：" + result.Code + " " + result.Text);
             }
@@ -141,10 +132,7 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
             cancellationToken.ThrowIfCancellationRequested();
             var opt = Option(context);
             var result = CreateBucketManager(opt).Delete(Bucket(context), Key(objectKey));
-            if (result.Code != 200 && result.Code != 612)
-            {
-                throw new InvalidOperationException("七牛 Kodo 删除失败：" + result.Code + " " + result.Text);
-            }
+            if (result.Code != 200 && result.Code != 612) throw new InvalidOperationException("七牛 Kodo 删除失败：" + result.Code + " " + result.Text);
         }, cancellationToken);
     }
 

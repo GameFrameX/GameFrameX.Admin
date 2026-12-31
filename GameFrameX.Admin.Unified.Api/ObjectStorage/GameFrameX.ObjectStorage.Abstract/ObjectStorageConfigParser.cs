@@ -14,10 +14,7 @@ public static class ObjectStorageConfigParser
     /// <summary>按 Provider 把 ConfigJson 反序列化为对应 Option 实例。空配置返回该 Option 的默认实例。</summary>
     public static object ParseOptions(string provider, string configJson)
     {
-        if (!ObjectStorageProviderRegistry.TryGet(provider, out var binding))
-        {
-            throw new ArgumentException("未注册的对象存储 Provider：" + provider, nameof(provider));
-        }
+        if (!ObjectStorageProviderRegistry.TryGet(provider, out var binding)) throw new ArgumentException("未注册的对象存储 Provider：" + provider, nameof(provider));
 
         if (string.IsNullOrWhiteSpace(configJson))
         {
@@ -46,16 +43,10 @@ public static class ObjectStorageConfigParser
     private static string ReadString(object option, string propertyName)
     {
 #pragma warning disable CS8603 // ReadString 语义即"按名查找属性值，未找到返回 null"；由 GetBucket/GetPublicBaseUrl 的 ?? 传播到 ObjectStorageAdapterContext.Bucket/PublicBaseUrl（DTO 用 = null!; 承载可空契约）；公共签名不改 string? 以避免跨项目级联。
-        if (option == null)
-        {
-            return null;
-        }
+        if (option == null) return null;
 
         var prop = option.GetType().GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-        if (prop == null)
-        {
-            return null;
-        }
+        if (prop == null) return null;
 
         return prop.GetValue(option) as string;
 #pragma warning restore CS8603

@@ -54,10 +54,7 @@ public static class ObjectStorageSignHelper
     private static string ToHexLower(byte[] bytes)
     {
         var sb = new StringBuilder(bytes.Length * 2);
-        foreach (var b in bytes)
-        {
-            sb.Append(b.ToString("x2"));
-        }
+        foreach (var b in bytes) sb.Append(b.ToString("x2"));
 
         return sb.ToString();
     }
