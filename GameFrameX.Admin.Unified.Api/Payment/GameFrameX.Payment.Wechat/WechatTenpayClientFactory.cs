@@ -5,7 +5,6 @@ using GameFrameX.Foundation.Json;
 // 本项目主要遵循 MIT 许可证和 Apache 许可证（版本 2.0）进行分发和使用。许可证位于源代码树根目录中的 LICENSE 文件。
 //
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
-
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Text;
@@ -47,9 +46,12 @@ public static class WechatTenpayClientFactory
     public static async Task<WechatTenpayClient> GetClientAsync(WechatPayOptionSetting settings)
     {
         // 同一商户可只轮换 APIv3 密钥，避免复用旧密钥或把凭据写入日志。
-        var material = JsonHelper.SerializeToUtf8Bytes(new[] { settings.WechatPayMerchantId,
+        var material = JsonHelper.SerializeToUtf8Bytes(new[]
+        {
+            settings.WechatPayMerchantId,
             settings.WechatPayAppId, settings.WechatPayCertificateSerialNumber, settings.WechatPayApiV3Secret,
-            settings.WechatPayCertificatePrivateKey }, JsonSerializerOptions.Default);
+            settings.WechatPayCertificatePrivateKey
+        }, JsonSerializerOptions.Default);
         var cacheKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(material));
         var client = ClientCache.GetOrAdd(cacheKey, _ => CreateClient(settings));
 
@@ -67,7 +69,7 @@ public static class WechatTenpayClientFactory
             MerchantCertificatePrivateKey = NormalizePrivateKey(settings.WechatPayCertificatePrivateKey),
             PlatformCertificateManager = new InMemoryCertificateManager(),
             // 平台证书引导 / 下单 / 查单的 HTTP 超时（毫秒）：默认值过长，失败场景（无网、DNS 挂起）会拖垮下单主链路
-            Timeout = 15_000,
+            Timeout = 15_000
         };
         return new WechatTenpayClient(options);
     }
@@ -85,10 +87,7 @@ public static class WechatTenpayClientFactory
     /// <param name="apiV3Secret">用于解密证书密文的 APIv3 密钥 / The APIv3 key used to decrypt the certificate ciphertext</param>
     private static async Task EnsurePlatformCertificatesAsync(string cacheKey, WechatTenpayClient client, string apiV3Secret)
     {
-        if (client.PlatformCertificateManager is not InMemoryCertificateManager manager || manager.AllEntries().Any())
-        {
-            return;
-        }
+        if (client.PlatformCertificateManager is not InMemoryCertificateManager manager || manager.AllEntries().Any()) return;
 
         try
         {
@@ -103,7 +102,7 @@ public static class WechatTenpayClientFactory
 
     private static async Task DownloadAndRegisterCertificatesAsync(string cacheKey, WechatTenpayClient client, string apiV3Secret, InMemoryCertificateManager manager)
     {
-        var response = await client.ExecuteQueryCertificatesAsync(new QueryCertificatesRequest { AlgorithmType = "RSA", });
+        var response = await client.ExecuteQueryCertificatesAsync(new QueryCertificatesRequest { AlgorithmType = "RSA" });
         if (!response.IsSuccessful())
         {
             // 平台证书下载失败：下单仍可用（请求签名走商户证书），但回调验签将失败——记录错误并放行，由回调端点给出 FAIL 应答
@@ -141,10 +140,10 @@ public static class WechatTenpayClientFactory
     private static string NormalizePrivateKey(string privateKey)
     {
         return privateKey
-               .Replace("-----BEGIN PRIVATE KEY-----", "")
-               .Replace("-----END PRIVATE KEY-----", "")
-               .Replace("\r", "")
-               .Replace("\n", "")
-               .Replace(" ", "");
+            .Replace("-----BEGIN PRIVATE KEY-----", "")
+            .Replace("-----END PRIVATE KEY-----", "")
+            .Replace("\r", "")
+            .Replace("\n", "")
+            .Replace(" ", "");
     }
 }
